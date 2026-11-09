@@ -36,6 +36,8 @@ vi.mock("./access", () => ({
   getSessionUserId: vi.fn(),
 }));
 
+vi.mock("@/modules/ee/analysis/lib/dataset-topics", () => ({ invalidateDatasetTopics: vi.fn() }));
+
 vi.mock("@/modules/hub/service", () => ({
   listTaxonomyFields: vi.fn(),
   getActiveTaxonomyTree: vi.fn(),

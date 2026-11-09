@@ -244,6 +244,13 @@ describe("@formbricks/cache cacheKeys", () => {
           "fb:hub:workspace-1:enrichment_status"
         );
       });
+
+      test("should create directory topic labels key", () => {
+        expect(createCacheKey.hub.directoryTopicLabels("clfd1")).toBe("fb:hub:clfd1:directory_topic_labels");
+        expect(() => createCacheKey.hub.directoryTopicLabels("")).toThrow(
+          "Invalid Cache key: Parts cannot be empty"
+        );
+      });
     });
 
     describe("posthog namespace", () => {
