@@ -1,7 +1,7 @@
 /**
  * The responses a Response completed workflow can be test-run against (ADR 0049): the row the picker
  * shows, how its first answer is summarized, which row is picked by default, and when the picked
- * response is one the trigger would skip. Pure, so the internal list route and the Test run drawer
+ * response is one the trigger would skip. Pure, so the internal list route and the Test popover
  * share it and it is unit-tested without either.
  */
 
@@ -13,11 +13,15 @@ export type TWorkflowTestResponse = {
   endingId: string | null;
   /** The first question's answer, as text, cut to `TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH`. */
   firstAnswer: string | null;
+  /** The question that answer belongs to: its headline as plain text, and its type (for its icon). */
+  firstAnswerQuestion: string | null;
+  firstAnswerQuestionType: string | null;
 };
 
 export type TWorkflowTestResponsePage = {
   data: TWorkflowTestResponse[];
-  meta: { nextCursor: string | null };
+  /** `surveyName`: the trigger survey's, shown above the list so it reads as that survey's responses. */
+  meta: { nextCursor: string | null; surveyName: string };
 };
 
 export const TEST_RESPONSES_PAGE_SIZE = 20;
@@ -26,13 +30,35 @@ export const TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH = 120;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** The survey's question ids in survey order, read off its `blocks` JSON without trusting its shape. */
-export const getElementIdsFromBlocks = (blocks: unknown): string[] => {
+export type TTestResponseElement = { id: string; type: string | null; headline: string | null };
+
+/** A headline's text: the default language's (or the first one stored), without markup. */
+const toHeadlineText = (headline: unknown): string | null => {
+  if (!isRecord(headline)) return null;
+  const raw = headline.default ?? Object.values(headline).find((value) => typeof value === "string");
+  if (typeof raw !== "string") return null;
+  const text = raw
+    .replaceAll(/<[^>]*>/g, "")
+    .replaceAll(/\s+/g, " ")
+    .trim();
+  return text === "" ? null : text;
+};
+
+/** The survey's questions in survey order, with their type and headline, read off its `blocks` JSON. */
+export const getElementsFromBlocks = (blocks: unknown): TTestResponseElement[] => {
   if (!Array.isArray(blocks)) return [];
   return blocks.flatMap((block) => {
     const elements = isRecord(block) && Array.isArray(block.elements) ? block.elements : [];
     return elements.flatMap((element) =>
-      isRecord(element) && typeof element.id === "string" ? [element.id] : []
+      isRecord(element) && typeof element.id === "string"
+        ? [
+            {
+              id: element.id,
+              type: typeof element.type === "string" ? element.type : null,
+              headline: toHeadlineText(element.headline),
+            },
+          ]
+        : []
     );
   });
 };
@@ -50,18 +76,27 @@ const toAnswerText = (value: unknown): string => {
     .join(", ");
 };
 
+const toAnswerLine = (value: unknown): string | null => {
+  const text = toAnswerText(value).replaceAll(/\s+/g, " ");
+  if (text === "") return null;
+  return text.length > TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH
+    ? `${text.slice(0, TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH - 1)}…`
+    : text;
+};
+
 /**
- * The first answered question's answer, in survey order, as one line of text: what tells one
- * response from another in the picker. Questions the survey no longer has are skipped.
+ * The first answered question's answer, in survey order, as one line of text, with the question it
+ * answers: what tells one response from another in the picker. Questions the survey no longer has are
+ * skipped.
  */
-export const getFirstAnswerText = (elementIds: string[], data: unknown): string | null => {
+export const getFirstAnswer = (
+  elements: TTestResponseElement[],
+  data: unknown
+): { text: string; element: TTestResponseElement } | null => {
   if (!isRecord(data)) return null;
-  for (const elementId of elementIds) {
-    const text = toAnswerText(data[elementId]).replaceAll(/\s+/g, " ");
-    if (text === "") continue;
-    return text.length > TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH
-      ? `${text.slice(0, TEST_RESPONSE_FIRST_ANSWER_MAX_LENGTH - 1)}…`
-      : text;
+  for (const element of elements) {
+    const text = toAnswerLine(data[element.id]);
+    if (text !== null) return { text, element };
   }
   return null;
 };

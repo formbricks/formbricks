@@ -184,7 +184,7 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
           value={endingScope}
           onValueChange={(value) => handleScopeChange(value as TEndingScope)}
           disabled={!isEditable}>
-          <SelectTrigger id="workflow-trigger-ending-scope" className="bg-white">
+          <SelectTrigger id="workflow-trigger-ending-scope" className="h-10 bg-white">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -221,7 +221,7 @@ export const WorkflowTriggerForm = ({ node, isEditable, onChange }: Readonly<Wor
             id="workflow-trigger-survey"
             aria-invalid={isSurveyInvalid}
             aria-describedby={isSurveyInvalid ? "workflow-trigger-survey-error" : undefined}
-            className={cn("bg-white", isSurveyInvalid && "border-red-500")}>
+            className={cn("h-10 bg-white", isSurveyInvalid && "border-red-500")}>
             <SelectValue placeholder={t("workspace.workflows.trigger_survey_placeholder")} />
           </SelectTrigger>
           <SelectContent>

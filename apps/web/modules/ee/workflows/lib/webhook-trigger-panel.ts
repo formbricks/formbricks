@@ -169,6 +169,42 @@ export const toVariableListRows = (variables: TWorkflowSampleVariables): TVariab
   ),
 ];
 
+export type TVariableDiffRow = TVariableListRow & { change: "unchanged" | "added" | "removed" };
+
+/**
+ * A newer call's Variables against the expected payload's: the newer call's rows in its order, each
+ * unchanged or added, then the rows only the expected payload has, as removed. A field whose type
+ * changed is both: the old one removed, the new one added.
+ */
+export const diffVariableListRows = (
+  current: TWorkflowSampleVariables,
+  next: TWorkflowSampleVariables
+): TVariableDiffRow[] => {
+  const currentRows = toVariableListRows(current);
+  const nextRows = toVariableListRows(next);
+  const fieldKey = (row: TVariableListRow) => `${row.path}:${row.typeLabel}`;
+  const currentKeys = new Set(currentRows.map(fieldKey));
+  const nextKeys = new Set(nextRows.map(fieldKey));
+  return [
+    ...nextRows.map(
+      (row): TVariableDiffRow => ({ ...row, change: currentKeys.has(fieldKey(row)) ? "unchanged" : "added" })
+    ),
+    ...currentRows
+      .filter((row) => !nextKeys.has(fieldKey(row)))
+      .map((row): TVariableDiffRow => ({ ...row, change: "removed" })),
+  ];
+};
+
+/** Whether two samples offer different fields: a path added or removed, or a field of another type. */
+export const haveDifferentFields = (a: TWorkflowSampleVariables, b: TWorkflowSampleVariables): boolean => {
+  const key = (variables: TWorkflowSampleVariables) =>
+    toVariableListRows(variables)
+      .map((row) => `${row.path}:${row.typeLabel}`)
+      .sort((x, y) => x.localeCompare(y))
+      .join("|");
+  return key(a) !== key(b);
+};
+
 /** How many Variables a sample offers, as the trigger card counts them. */
 export const countUsableVariables = (variables: TWorkflowSampleVariables): number =>
   toVariableListRows(variables).filter((row) => row.isSupported).length;

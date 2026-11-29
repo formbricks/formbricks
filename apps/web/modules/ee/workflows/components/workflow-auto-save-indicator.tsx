@@ -12,7 +12,7 @@ import {
   workflowSaveErrorAtom,
   workflowValidityAtom,
 } from "@/modules/ee/workflows/state/editor";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 
 const SAVED_FLASH_MS = 3000;
 
@@ -98,7 +98,7 @@ export const WorkflowAutoSaveIndicator = () => {
   const hasTooltip = hasFailed || isBlocked;
 
   return (
-    <TooltipRenderer
+    <InfoTooltipRenderer
       shouldRender={hasTooltip}
       tooltipContent={tooltipContent}
       className="max-w-64 text-center">
@@ -116,6 +116,6 @@ export const WorkflowAutoSaveIndicator = () => {
         {label}
         {hasTooltip ? <span className="sr-only">. {tooltipContent}</span> : null}
       </output>
-    </TooltipRenderer>
+    </InfoTooltipRenderer>
   );
 };

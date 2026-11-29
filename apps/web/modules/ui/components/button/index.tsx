@@ -35,6 +35,8 @@ const buttonVariants = cva(
         sm: "h-8 rounded-md px-3 text-xs",
         lg: "h-10 rounded-md px-8",
         icon: "h-9 w-9",
+        // Compact icon-only button for dense rows (panel headers, inline actions); same 16px icon.
+        "icon-sm": "size-7",
         tall: "h-10 rounded-md px-3 text-xs",
       },
       loading: {

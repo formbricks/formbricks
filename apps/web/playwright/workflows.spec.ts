@@ -105,26 +105,30 @@ test.describe("Workflows", () => {
       // The trigger card on the canvas opens the Webhook trigger panel; its expected payload is what a
       // Test run sends (ADR 0052), and enabling needs one.
       await page.getByText("Starts when its Webhook Secret URL is called").click();
-      await page.getByRole("button", { name: "Write or paste the expected payload" }).click();
+      await page.getByRole("button", { name: "Paste example payload" }).click();
       const expectedPayload = page.getByRole("textbox", { name: "Expected payload, JSON editor" });
       await expectedPayload.fill(JSON.stringify({ customer: { plan: "enterprise" } }));
       await expect(page.getByText(/^Saved: .*New calls don’t change these fields\.$/)).toBeVisible({
         timeout: 15_000,
       });
 
-      // Test opens the Runs view's test form, ready to run; "Run test" starts it (review point 1).
+      // Test opens the test form in a popover under it, ready to run; "Run test" starts it and the
+      // result opens in the Runs view (review point 3).
       await page.getByRole("button", { name: "Test", exact: true }).click();
-      await page.waitForURL(`**/workflows/${workflowId}/runs**`);
       const runTest = page.getByRole("button", { name: "Run test" });
       await expect(runTest).toBeFocused();
       await runTest.click();
+      await page.waitForURL(`**/workflows/${workflowId}/runs**`);
 
-      // The result shows in the Runs view, on the step whose panel was open (the trigger); "All steps"
-      // goes back to the run's summary and its steps.
+      // The result shows in the Runs view, on the step whose panel was open (the trigger).
       const runPanel = page.getByTestId("workflow-run-panel");
       await expect(runPanel.getByRole("heading", { name: "Webhook trigger" })).toBeVisible();
-      await runPanel.getByRole("button", { name: "All steps" }).click();
-      await expect(runPanel.getByText("Test run · listed under Runs", { exact: false })).toBeVisible();
+      // A click on the empty canvas goes back to the run's summary and its steps.
+      await page
+        .locator(".react-flow__pane")
+        .first()
+        .click({ position: { x: 8, y: 8 } });
+      await expect(runPanel.getByText("Test runs send no emails", { exact: false })).toBeVisible();
       await expect(runPanel.getByRole("listitem").filter({ hasText: IF_ELSE_LABEL })).toContainText(
         /customer\.plan is .enterprise. \(matched\) → Then/
       );
@@ -163,13 +167,16 @@ test.describe("Workflows", () => {
         .toBe("completed");
     });
 
-    await test.step("Runs lists the real run beside the Test run, and Live filters it", async () => {
+    await test.step("Runs lists the real run, and Test runs the Test run", async () => {
       await page.getByRole("link", { name: "Runs" }).click();
       await page.waitForURL(`**/workflows/${workflowId}/runs`);
 
       const runs = page.getByTestId("workflow-run-list").getByRole("listitem");
-      await expect(runs).toHaveCount(2);
-      await page.getByRole("group", { name: "Show runs" }).getByRole("button", { name: "Live" }).click();
+      const lists = page.getByRole("radiogroup", { name: "Show runs" });
+      // The radios are visually hidden; their labels are what people click.
+      await lists.getByText("Test runs", { exact: true }).click();
+      await expect(runs).toHaveCount(1);
+      await lists.getByText("Runs", { exact: true }).click();
       await expect(runs).toHaveCount(1);
       await expect(runs).toContainText("Completed");
       await expect(runs).not.toContainText("Test");
