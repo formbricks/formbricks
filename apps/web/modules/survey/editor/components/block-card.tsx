@@ -56,7 +56,7 @@ import { getElementCodeIssues } from "@/modules/survey/editor/lib/element-codes"
 import { setOptionHiddenById } from "@/modules/survey/editor/lib/option-hide-toggle";
 import { getElementLock } from "@/modules/survey/editor/lib/published-lock";
 import { formatTextWithSlashes } from "@/modules/survey/editor/lib/utils";
-import { isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
+import { getIssueFieldKey, isInlineIssueField } from "@/modules/survey/editor/lib/validation-issues";
 import { getElementIconMap, getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
 import { FieldError } from "@/modules/ui/components/field-error";
 import { Input } from "@/modules/ui/components/input";
@@ -367,7 +367,9 @@ const BlockCardComponent = ({
                 className="flex h-full items-center justify-between px-4 py-2"
                 data-testid="block-card-header">
                 <div className="flex min-w-0 items-center gap-2">
-                  <div className="group/name relative min-w-0">
+                  <div
+                    className="group/name relative min-w-0"
+                    data-issue-field={getIssueFieldKey(block.id, "name")}>
                     <Input
                       ref={nameInputRef}
                       // Controlled: an auto-generated name is resequenced in place by a reorder,

@@ -1254,9 +1254,33 @@ test.describe("Publishing a survey with errors", () => {
         page.getByTestId("fb__surveys__auto-close-wrapper-test").getByText("What would you like to know?")
       ).toBeHidden();
 
+      // Nothing is flagged before an attempt: errors show only after a refused Activate.
+      await expect(badge).toBeHidden();
+
       await activate.click();
       await expect(badge).toHaveText("1 error found");
       await expect(activate).toHaveAttribute("aria-disabled", "true");
+    });
+
+    await test.step("the disabled Activate says why", async () => {
+      // The click that was refused left the pointer on Activate, which closes its tooltip: leave and come back.
+      await page.mouse.move(0, 0);
+      await activate.hover();
+      await expect(page.getByText("Please resolve all errors to activate the survey").first()).toBeVisible();
+    });
+
+    await test.step("the list can be opened and entered from the keyboard", async () => {
+      await badge.focus();
+      await page.keyboard.press("Enter");
+      const list = page.getByRole("dialog", { name: "1 error found" });
+      const firstError = list.getByRole("button", { name: "Enter a question" });
+      await expect(firstError).toBeFocused();
+
+      // The list is not closed by the first Tab, which stays inside it; Escape closes it.
+      await page.keyboard.press("Tab");
+      await expect(list).toBeVisible();
+      await page.keyboard.press("Escape");
+      await expect(list).toBeHidden();
     });
 
     await test.step("the badge lists it, and the list goes to the field", async () => {

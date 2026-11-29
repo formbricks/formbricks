@@ -242,10 +242,10 @@ export const SurveyEditor = ({
     targetStatus: TSurveyStatus;
   } | null>(null);
   // A failed save or publish that is not about the survey's content: the server refused, or the network failed.
-  const [systemError, setSystemError] = useState<string | null>(null);
-  // Bumped on every refused attempt; the summary moves focus to its heading each time.
+  const [systemError, setSystemError] = useState<{ message: string; isRefusal: boolean } | null>(null);
+  // Bumped on every failed save or publish that is not about the content; the bar moves focus to its heading.
   const [summaryFocusRequest, setSummaryFocusRequest] = useState(0);
-  // The attempt whose bar already took focus: leaving the review tab and coming back must not take it again.
+  // The failure whose bar already took focus: switching tabs must not take it again.
   const [focusedSummaryRequest, setFocusedSummaryRequest] = useState(0);
   // The list the menu bar's red badge opens.
   const [isErrorPanelOpen, setIsErrorPanelOpen] = useState(false);
@@ -253,10 +253,13 @@ export const SurveyEditor = ({
   const [revealRequest, setRevealRequest] = useState<TRevealRequest | null>(null);
   // The Flow tab's open blocks, kept here because the tab unmounts on every switch: coming back keeps
   // what was opened and closed. It opens with every block collapsed.
-  // The rule a Review entry points at: the Flow tab opens it, so its fields exist when focus goes there.
+  // The rule an error in the list points at: the Flow tab opens it, so its fields exist when focus goes there.
   const [flowRuleToOpen, setFlowRuleToOpen] = useState<{ id: string; request: number } | null>(null);
   const [flowExpandedBlockIds, setFlowExpandedBlockIds] = useState<Set<string>>(() => new Set());
-  const flowHandledInvalidRef = useRef<string[] | null>(null);
+  // Bumped for every refused attempt (and every blocked-button click that lists errors): the Flow tab opens the
+  // first flagged rule once per value, and the editor keeps the last one it handled across tab switches.
+  const [validationPass, setValidationPass] = useState(0);
+  const flowHandledPassRef = useRef(0);
   const [hasIncompleteTranslations, setHasIncompleteTranslations] = useState(false);
   // Held here rather than in the targeting card, which unmounts with the Settings tab (ENG-6957).
   const [sharedSegmentEdit, setSharedSegmentEdit] = useState<TSharedSegmentEdit | null>(null);
@@ -428,17 +431,33 @@ export const SurveyEditor = ({
   // The Survey Trigger card says so while a save is refused for a missing trigger (ENG-2581).
   const hasTriggerError = issues.some((issue) => issue.field === "trigger");
 
+  const issueReportRef = useRef(issueReport);
+  useEffect(() => {
+    issueReportRef.current = issueReport;
+  }, [issueReport]);
+
   const reportIssues = useCallback((found: TEditorIssue[], targetStatus: TSurveyStatus) => {
     setSystemError(null);
-    setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
+    const current = issueReportRef.current;
+    // A draft save is refused only for Custom CSS. When a publish was refused before, that error joins its list
+    // instead of replacing it, so the other markers stay until they are fixed.
+    if (targetStatus === "draft" && current && current.targetStatus !== "draft") {
+      const known = new Set(current.issues.map((issue) => issue.key));
+      const issues = [...current.issues, ...found.filter((issue) => !known.has(issue.key))];
+      const flaggedPlaces = new Set([...current.flaggedPlaces, ...getFlaggedPlaces(found)]);
+      setIssueReport({ ...current, issues, flaggedPlaces });
+    } else {
+      setIssueReport({ issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus });
+      setValidationPass((count) => count + 1);
+    }
     setSummaryFocusRequest((count) => count + 1);
   }, []);
   const clearIssues = useCallback(() => {
     setIssueReport(null);
     setSystemError(null);
   }, []);
-  const reportSystemError = useCallback((message: string | null) => {
-    setSystemError(message);
+  const reportSystemError = useCallback((message: string | null, isRefusal = false) => {
+    setSystemError(message ? { message, isRefusal } : null);
     if (message) setSummaryFocusRequest((count) => count + 1);
   }, []);
 
@@ -461,10 +480,6 @@ export const SurveyEditor = ({
   // The check runs when the survey settles, not when the report changes, because a fresh report was built from
   // the current survey already.
   const debouncedSurveyForIssues = useDebouncedValue(localSurvey, ISSUE_RECHECK_DEBOUNCE_MS);
-  const issueReportRef = useRef(issueReport);
-  useEffect(() => {
-    issueReportRef.current = issueReport;
-  }, [issueReport]);
   useEffect(() => {
     const report = issueReportRef.current;
     if (!report || !debouncedSurveyForIssues) return;
@@ -486,7 +501,7 @@ export const SurveyEditor = ({
     return <LoadingSkeleton />;
   }
 
-  // Clicking a disabled Activate is asking for the list: the check runs again against the survey as it is now,
+  // Clicking a disabled Activate, Save or Save & Close is asking for the list: the check runs again against the survey as it is now,
   // so the list has everything in the way, and the cards carry the same errors when the author goes to fix them.
   const openErrorPanel = () => {
     // A draft-save report (CSS only) must not narrow the list to draft rules: Activate needs more.
@@ -497,6 +512,7 @@ export const SurveyEditor = ({
       found.length > 0 ? { issues: found, flaggedPlaces: getFlaggedPlaces(found), targetStatus } : null
     );
     setIsErrorPanelOpen(found.length > 0);
+    if (found.length > 0) setValidationPass((count) => count + 1);
   };
 
   const goToIssue = (issue: TEditorIssue) => {
@@ -558,7 +574,7 @@ export const SurveyEditor = ({
         onIssuesCleared={clearIssues}
         onSystemError={reportSystemError}
         errorCount={issues.length}
-        onBlockedActivateClick={openErrorPanel}
+        onBlockedClick={openErrorPanel}
         errorBadge={
           issues.length > 0 ? (
             <EditorErrorBadge
@@ -643,7 +659,8 @@ export const SurveyEditor = ({
               invalidElements={invalidFlowIds}
               expandedBlockIds={flowExpandedBlockIds}
               ruleToOpen={flowRuleToOpen}
-              handledInvalidRef={flowHandledInvalidRef}
+              validationPass={validationPass}
+              handledPassRef={flowHandledPassRef}
               onAddCalculatedField={openEmbeddedDataCard}
               setExpandedBlockIds={setFlowExpandedBlockIds}
             />

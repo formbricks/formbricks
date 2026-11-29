@@ -37,9 +37,8 @@ interface ErrorListProps {
 }
 
 /**
- * Every problem as a link to its place: one card per tab, then one block per question inside it, each problem
- * on its own line with an icon so it never relies on colour alone. The same list the bar's first entry comes
- * from; it has room here to say where each one is.
+ * Every error as a link to its place: one card per tab, then one block per question inside it, each error
+ * on its own line with an icon so it never relies on colour alone. It is the list the menu bar's badge opens.
  */
 export const ErrorList = ({ items, className }: ErrorListProps) => (
   <div className={cn("flex flex-col gap-3", className)}>

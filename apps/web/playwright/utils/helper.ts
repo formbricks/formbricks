@@ -728,6 +728,19 @@ const editorProblemsOf = (page: Page): Locator =>
     .getByRole("button", { name: EDITOR_ERRORS_BADGE_NAME })
     .or(page.getByRole("region", { name: /^Something went wrong/ }));
 
+// What the editor says is wrong. The badge's own text is only the count; the messages are in the list it opens on
+// hover, so open that and read it, falling back to the bar's text for a failure outside the survey.
+const describeEditorProblems = async (page: Page): Promise<string> => {
+  const badge = page.getByRole("button", { name: EDITOR_ERRORS_BADGE_NAME });
+  if (await badge.isVisible()) {
+    await badge.hover();
+    const list = page.getByRole("dialog", { name: EDITOR_ERRORS_BADGE_NAME });
+    await list.waitFor({ state: "visible", timeout: 2000 }).catch(() => undefined);
+    if (await list.isVisible()) return (await list.innerText()).trim().replaceAll(/\n+/g, " | ");
+  }
+  return (await editorProblemsOf(page).first().innerText()).trim();
+};
+
 // The editor button that activates a survey: "Activate", "Schedule survey" once a publish date is set,
 // or the CX editor's "Save & Close".
 const ACTIVATION_TRIGGERS = {
@@ -765,7 +778,7 @@ export const activateSurvey = async (
   const problems = editorProblemsOf(page);
   await expect(dialog.or(errorToast).or(problems).first()).toBeVisible();
   if (await problems.isVisible()) {
-    throw new Error(`${actionName} was rejected by the editor: ${(await problems.innerText()).trim()}`);
+    throw new Error(`${actionName} was rejected by the editor: ${await describeEditorProblems(page)}`);
   }
   if (await errorToast.isVisible()) {
     throw new Error(`${actionName} was rejected by the editor: ${(await errorToast.innerText()).trim()}`);
@@ -815,7 +828,12 @@ export const publishSurvey = async (page: Page): Promise<void> => {
     // The publish may still navigate between the race above and this read.
     const reportedTexts = [
       ...(await errorToasts.allInnerTexts().catch(() => [])),
-      ...(await problems.allInnerTexts().catch(() => [])),
+      ...(await problems
+        .first()
+        .isVisible()
+        .then((visible) => (visible ? [describeEditorProblems(page)] : []))
+        .then((texts) => Promise.all(texts))
+        .catch(() => [])),
     ];
     for (const text of reportedTexts) {
       const message = text.trim();

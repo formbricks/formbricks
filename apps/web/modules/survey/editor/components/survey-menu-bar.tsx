@@ -83,13 +83,14 @@ interface SurveyMenuBarProps {
   /** A save or publish went ahead, so nothing is in the way any more. */
   onIssuesCleared: () => void;
   /** A save or publish that failed for a reason outside the survey's content; `null` clears it. */
-  onSystemError: (message: string | null) => void;
+  /** `isRefusal`: the server answered with its own reason, which then reads as the whole message. */
+  onSystemError: (message: string | null, isRefusal?: boolean) => void;
   /** How many errors the survey has after a refused save or publish; Activate is disabled while there are any. */
   errorCount: number;
   /** The red badge listing them, shown between the auto-save badge and the Save button. */
   errorBadge: ReactNode;
-  /** Activate was clicked while disabled: the editor opens the list of errors. */
-  onBlockedActivateClick: () => void;
+  /** Activate, Save or Save & Close was clicked while disabled by errors: the editor opens the list. */
+  onBlockedClick: () => void;
   workspace: TWorkspaceWithoutCustomCss;
   responseCount: number;
   finishedResponseCount: number;
@@ -176,7 +177,7 @@ export const SurveyMenuBar = ({
   onSystemError,
   errorCount,
   errorBadge,
-  onBlockedActivateClick,
+  onBlockedClick,
   workspace,
   responseCount,
   finishedResponseCount,
@@ -356,7 +357,7 @@ export const SurveyMenuBar = ({
   const getSystemErrorMessage = (): string =>
     typeof navigator !== "undefined" && !navigator.onLine
       ? t("workspace.surveys.edit.issue_offline")
-      : t("workspace.surveys.edit.issue_something_went_wrong");
+      : t("workspace.surveys.edit.issue_try_again");
 
   // ENG-6957: the survey save leaves a shared segment as stored, so a save now would drop the targeting
   // card's unsaved filters while reporting success. They are saved with the card's "Save changes".
@@ -619,7 +620,7 @@ export const SurveyMenuBar = ({
       setIsSurveySaving(false);
       // Recorded so an older tick that lands afterwards cannot report this draft as saved.
       saveAttemptOrder.settle(attempt);
-      onSystemError(describeSaveFailure(e, getSystemErrorMessage()));
+      onSystemError(describeSaveFailure(e, getSystemErrorMessage()), isAnsweredRefusal(e));
       return false;
     } finally {
       isSurveySavingRef.current = false;
@@ -664,7 +665,10 @@ export const SurveyMenuBar = ({
     } catch (e) {
       setIsSurveySaving(false);
       if (attempt !== undefined) saveAttemptOrder.settle(attempt);
-      onSystemError(describeSaveRefusal(describeSaveFailure(e, getSystemErrorMessage())));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(e, getSystemErrorMessage())),
+        isAnsweredRefusal(e)
+      );
       return false;
     } finally {
       isSurveySavingRef.current = false;
@@ -730,7 +734,10 @@ export const SurveyMenuBar = ({
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);
-      onSystemError(describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())),
+        isAnsweredRefusal(error)
+      );
     }
   };
 
@@ -756,7 +763,10 @@ export const SurveyMenuBar = ({
     } catch (error) {
       isSurveyPublishingRef.current = false;
       setIsSurveyPublishing(false);
-      onSystemError(describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())));
+      onSystemError(
+        describeSaveRefusal(describeSaveFailure(error, getSystemErrorMessage())),
+        isAnsweredRefusal(error)
+      );
     }
   };
 
@@ -780,7 +790,7 @@ export const SurveyMenuBar = ({
 
   const handleActivateClick = () => {
     if (isActivateBlocked) {
-      onBlockedActivateClick();
+      onBlockedClick();
       return;
     }
     if (
@@ -916,7 +926,7 @@ export const SurveyMenuBar = ({
               loading={isSurveySaving}
               {...blockedButtonProps(isSaveBlocked)}
               onClick={() => {
-                if (isSaveBlocked) return onBlockedActivateClick();
+                if (isSaveBlocked) return onBlockedClick();
                 return localSurvey.status === "draft" ? handleSurveySaveDraft() : handleSurveySave();
               }}
               type="submit">
@@ -934,7 +944,7 @@ export const SurveyMenuBar = ({
               loading={isSurveySaving}
               {...blockedButtonProps(isSaveBlocked)}
               className={cn("mr-3", blockedButtonProps(isSaveBlocked).className)}
-              onClick={() => (isSaveBlocked ? onBlockedActivateClick() : handleSaveAndGoBack())}>
+              onClick={() => (isSaveBlocked ? onBlockedClick() : handleSaveAndGoBack())}>
               {t("workspace.surveys.edit.save_and_close")}
             </Button>
           </ErrorBlockedTooltip>

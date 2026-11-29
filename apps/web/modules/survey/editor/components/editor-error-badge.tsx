@@ -1,7 +1,7 @@
 "use client";
 
 import { AlertCircleIcon } from "lucide-react";
-import { useEffect, useRef } from "react";
+import { useEffect, useId, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { ErrorList, type TErrorSummaryItem } from "@/modules/ui/components/error-summary/error-list";
@@ -21,13 +21,17 @@ interface EditorErrorBadgeProps {
 
 /**
  * The red "14 errors found" badge in the menu bar and the list it opens: on hover, on click, and when a
- * disabled Activate is clicked. The list is the same cards the inline errors come from, grouped by tab.
+ * button disabled by errors (Activate, Save, Save & Close) is clicked. The list is the same cards the inline errors come from, grouped by tab.
  */
 export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: EditorErrorBadgeProps) => {
   const { t } = useTranslation();
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set when the list closes because an error was picked: focus then belongs to that error's field.
   const pickedError = useRef(false);
+  // Set while the list was opened by the pointer hovering: focus then stays where it is, so a keystroke is not
+  // taken from the page. Any other open (keyboard, or a blocked button clicked) moves focus into the list.
+  const openedByHover = useRef(false);
+  const headingId = useId();
 
   const cancelClose = () => {
     if (closeTimer.current) clearTimeout(closeTimer.current);
@@ -39,6 +43,7 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
   };
   const openNow = () => {
     cancelClose();
+    if (!open) openedByHover.current = true;
     onOpenChange(true);
   };
   useEffect(() => cancelClose, []);
@@ -58,6 +63,7 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
           // it from the keyboard (detail 0); preventDefault stops Radix's own toggle from closing it.
           onClick={(event) => {
             event.preventDefault();
+            if (event.detail === 0) openedByHover.current = false;
             onOpenChange(event.detail === 0 ? !open : true);
           }}
           onPointerEnter={(event) => event.pointerType === "mouse" && openNow()}
@@ -73,10 +79,16 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
       <PopoverContent
         align="end"
         sideOffset={8}
-        // The list opens on hover, so it must not take focus from the page and close on the first keystroke.
-        onOpenAutoFocus={(event) => event.preventDefault()}
+        aria-labelledby={headingId}
+        // Opened by hover, the list must not take focus from the page. Opened any other way, Radix moves focus to
+        // the first error, so a keyboard or screen reader author can reach the list: it is portaled to the end of
+        // the page, so without that the first Tab would leave it and close it.
+        onOpenAutoFocus={(event) => {
+          if (openedByHover.current) event.preventDefault();
+        }}
         // Radix hands focus back to the badge on close; after picking an error it would take it from the field.
         onCloseAutoFocus={(event) => {
+          openedByHover.current = false;
           if (!pickedError.current) return;
           pickedError.current = false;
           event.preventDefault();
@@ -84,7 +96,9 @@ export const EditorErrorBadge = ({ items, errorCount, open, onOpenChange }: Edit
         onPointerEnter={cancelClose}
         onPointerLeave={scheduleClose}
         className="max-h-[70vh] w-[min(28rem,calc(100vw-2rem))] overflow-y-auto bg-slate-50 p-3">
-        <h2 className="mb-2 px-1 text-sm font-semibold text-slate-900">{label}</h2>
+        <h2 id={headingId} className="mb-2 px-1 text-sm font-semibold text-slate-900">
+          {label}
+        </h2>
         <ErrorList
           className="gap-2"
           items={items.map((item) => ({

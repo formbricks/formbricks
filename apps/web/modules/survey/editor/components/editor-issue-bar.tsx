@@ -6,7 +6,7 @@ import { ErrorSummary } from "@/modules/ui/components/error-summary";
 
 interface EditorIssueBarProps {
   /** A failed save or publish that is not about the survey's content; the bar shows only while there is one. */
-  readonly systemError: string | null;
+  readonly systemError: { message: string; isRefusal: boolean } | null;
   readonly shouldFocus: boolean;
   readonly onFocused: () => void;
 }
@@ -20,10 +20,14 @@ export const EditorIssueBar = ({ systemError, shouldFocus, onFocused }: EditorIs
 
   if (!systemError) return null;
 
+  // A refusal carries the server's own reason, a sentence that stands alone: "Something went wrong" in front of
+  // it would say it twice. A failure that never got an answer (offline, a timeout) has only the generic heading.
   return (
     <ErrorSummary
-      heading={t("workspace.surveys.edit.issue_system_error_heading")}
-      description={systemError}
+      heading={
+        systemError.isRefusal ? systemError.message : t("workspace.surveys.edit.issue_system_error_heading")
+      }
+      description={systemError.isRefusal ? undefined : systemError.message}
       shouldFocus={shouldFocus}
       // The preview can take focus when the editor scrolls to the first error: hand it back to the heading.
       onFocused={(heading) => {

@@ -238,9 +238,6 @@ export const getElementsWithEmptyFallbackValue = (survey: TSurvey, language: str
   );
 };
 
-export const checkForEmptyFallBackValue = (survey: TSurvey, language: string): TSurveyElement | null =>
-  getElementsWithEmptyFallbackValue(survey, language)[0] ?? null;
-
 // Processes each question in a survey to ensure headlines are formatted correctly for recall and return the modified survey.
 export const replaceHeadlineRecall = <T extends TSurvey>(survey: T, language: string): T => {
   const modifiedSurvey = structuredClone(survey);

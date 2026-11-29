@@ -125,8 +125,10 @@ interface FlowViewProps {
    */
   readonly expandedBlockIds: Set<string>;
   readonly setExpandedBlockIds: Dispatch<SetStateAction<Set<string>>>;
+  /** Bumped by the editor for every refused attempt: a new value opens the first flagged rule again. */
+  readonly validationPass: number;
   /** The validation pass whose flagged rule was last opened; kept by the editor for the same reason. */
-  readonly handledInvalidRef: RefObject<string[] | null>;
+  readonly handledPassRef: RefObject<number>;
   /** Switches to the Questions tab with the Embedded Data card open, to add a Calculated field. */
   readonly onAddCalculatedField?: () => void;
 }
@@ -163,7 +165,8 @@ export const FlowView = ({
   expandedBlockIds,
   ruleToOpen,
   setExpandedBlockIds,
-  handledInvalidRef,
+  validationPass,
+  handledPassRef,
   onAddCalculatedField,
 }: FlowViewProps) => {
   const { t, i18n } = useTranslation();
@@ -218,15 +221,15 @@ export const FlowView = ({
     return () => globalThis.clearTimeout(timer);
   }, [pendingAddLogicBlockId, expandedBlockIds]);
 
-  // A save or publish that flags a rule opens the rule its toast names, and its block, and scrolls
-  // there. The pass handled last is kept by the editor, so coming back to the tab doesn't reopen it.
+  // A refused save or publish opens the first rule it flagged, and its block, and scrolls there. The pass
+  // handled last is kept by the editor, so coming back to the tab doesn't reopen it, and fixing flagged
+  // rules one by one (which rewrites `invalidElements`, not the pass) doesn't move the row being edited.
   useEffect(() => {
-    const previous = handledInvalidRef.current;
-    handledInvalidRef.current = invalidElements;
+    if (validationPass === handledPassRef.current) return;
+    handledPassRef.current = validationPass;
     const ruleRows = [...outline.start.rules, ...outline.blocks.flatMap((block) => block.rules)];
     const ruleId = getRuleToReveal(
       invalidElements,
-      previous,
       ruleRows.map((row) => row.id)
     );
     const invalidRow = ruleRows.find((row) => row.id === ruleId);
@@ -240,7 +243,7 @@ export const FlowView = ({
     scrollElementCardIntoView(invalidRow.id, "start");
     // Re-run only for a new validation pass, not on every edit of the outline.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [invalidElements]);
+  }, [validationPass]);
 
   const updateBlockRules = (blockIdx: number, rules: TSurveyBlockLogic[]) =>
     setLocalSurvey((survey) => setBlockRules(survey, blockIdx, rules));

@@ -6,7 +6,6 @@ import {
   TEditorIssue,
   areIssueListsEqual,
   collectEditorIssues,
-  countIssuesByTab,
   getFieldIssue,
   getFlaggedPlaces,
   getIssueTargetIds,
@@ -584,6 +583,123 @@ describe("getSchemaIssues", () => {
     expect(issue.message).toBe('workspace.surveys.edit.issue_duplicate_choices_in:{"languages":"German"}');
   });
 
+  describe("duplicate labels", () => {
+    const matrix = (rows: [string, string][], columns: [string, string][]) => ({
+      id: "q1",
+      type: "matrix",
+      headline: { default: "Rate", de: "Bewerte" },
+      required: true,
+      shuffleOption: "none",
+      rows: rows.map(([en, de], i) => ({ id: `r${i}`, label: { default: en, de } })),
+      columns: columns.map(([en, de], i) => ({ id: `c${i}`, label: { default: en, de } })),
+    });
+    const choice = (labels: [string, string][]) => ({
+      id: "q1",
+      type: "multipleChoiceSingle",
+      headline: { default: "Pick", de: "Wähle" },
+      required: true,
+      shuffleOption: "none",
+      choices: labels.map(([en, de], i) => ({ id: `c${i}`, label: { default: en, de } })),
+    });
+    const messagesOf = (element: Record<string, unknown>) =>
+      getSchemaIssues(buildSurvey([block([element])]), t, "en-US").map((found) => found.message);
+
+    test("rows and columns name the language they repeat in", () => {
+      expect(
+        messagesOf(
+          matrix(
+            [
+              ["A", "Gleich"],
+              ["B", "Gleich"],
+            ],
+            [
+              ["X", "X1"],
+              ["Y", "Y1"],
+            ]
+          )
+        )
+      ).toEqual(['workspace.surveys.edit.issue_duplicate_rows_in:{"languages":"German"}']);
+      expect(
+        messagesOf(
+          matrix(
+            [
+              ["A", "A1"],
+              ["B", "B1"],
+            ],
+            [
+              ["X", "Gleich"],
+              ["Y", "Gleich"],
+            ]
+          )
+        )
+      ).toEqual(['workspace.surveys.edit.issue_duplicate_columns_in:{"languages":"German"}']);
+    });
+
+    test("a repeat in the default text names the default language", () => {
+      const english = (kind: string) =>
+        `workspace.surveys.edit.issue_duplicate_${kind}_in:{"languages":"English"}`;
+      const same: [string, string][] = [
+        ["Same", "A1"],
+        ["Same", "B1"],
+      ];
+      const apart: [string, string][] = [
+        ["X", "X1"],
+        ["Y", "Y1"],
+      ];
+
+      expect(messagesOf(matrix(same, apart))).toEqual([english("rows")]);
+      expect(messagesOf(matrix(apart, same))).toEqual([english("columns")]);
+      expect(messagesOf(choice(same))).toEqual([english("choices")]);
+    });
+
+    test("a survey in one language says no language at all", () => {
+      const same: [string, string][] = [
+        ["Same", "A1"],
+        ["Same", "B1"],
+      ];
+      const apart: [string, string][] = [
+        ["X", "X1"],
+        ["Y", "Y1"],
+      ];
+      const messages = (element: Record<string, unknown>) =>
+        getSchemaIssues(buildSurvey([block([element])], { languages: [] }), t, "en-US").map(
+          (found) => found.message
+        );
+
+      expect(messages(matrix(same, apart))).toEqual(["workspace.surveys.edit.issue_duplicate_rows"]);
+      expect(messages(matrix(apart, same))).toEqual(["workspace.surveys.edit.issue_duplicate_columns"]);
+      expect(messages(choice(same))).toEqual(["workspace.surveys.edit.issue_duplicate_choices"]);
+    });
+  });
+
+  test("lists a block fallback that points at a deleted block as a rule problem, translated, on the block", () => {
+    const rule = {
+      id: "rule1",
+      conditions: {
+        id: "group1",
+        connector: "and",
+        conditions: [{ id: "cond1", leftOperand: { type: "element", value: "q1" }, operator: "isSubmitted" }],
+      },
+      actions: [{ id: "action1", objective: "jumpToBlock", target: "block2" }],
+    };
+    const survey = buildSurvey([
+      { ...block([openText({ default: "Name?", de: "Name?" })]), logic: [rule], logicFallback: "gone" },
+      {
+        id: "block2",
+        name: "Block 2",
+        elements: [{ ...openText({ default: "Age?", de: "Alter?" }), id: "q2" }],
+      },
+    ]);
+
+    expect(getSchemaIssues(survey, t, "en-US")).toEqual([
+      expect.objectContaining({
+        tab: "flow",
+        targetId: "block1",
+        message: expect.stringContaining("logic_fallback_destination_missing"),
+      }),
+    ]);
+  });
+
   test("sends the schema's response limit error to Settings, on the response limit, in the editor's words", () => {
     const survey = buildSurvey([block([openText({ default: "Name?", de: "Name?" })])], {
       autoComplete: 0,
@@ -959,22 +1075,6 @@ describe("keeping issues in step with edits", () => {
       trigger,
       language,
     ]);
-  });
-
-  test("counts the issues of each tab, in the order the summary lists the tabs", () => {
-    const language = issue({ tab: "language", languageCode: "de" });
-    const flow = issue({ tab: "flow", targetId: "rule1" });
-
-    expect(countIssuesByTab([language, headline, flow, secondHeadline, trigger, headline])).toEqual([
-      { tab: "elements", count: 3 },
-      { tab: "flow", count: 1 },
-      { tab: "settings", count: 1 },
-      { tab: "language", count: 1 },
-    ]);
-  });
-
-  test("counts nothing when there is nothing wrong", () => {
-    expect(countIssuesByTab([])).toEqual([]);
   });
 
   test("finds the issue of one field of one card", () => {
