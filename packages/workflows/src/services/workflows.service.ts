@@ -54,6 +54,12 @@ export interface WorkflowUpdateInput {
   definition?: TWorkflowDefinition;
   /** Issue a Webhook Secret URL token with this write: the first save of a Webhook trigger. */
   issueWebhookToken?: boolean;
+  /**
+   * Optimistic-concurrency precondition (ENG-3080): the `updatedAt` the caller last read. Enforced as a
+   * compare-and-set in the UPDATE's own `where`, so there is no read-then-write window; a row that has
+   * moved on fails the write with a 409 instead of overwriting what the builder saved.
+   */
+  expectedUpdatedAt?: Date;
 }
 
 /**
@@ -79,13 +85,23 @@ type WorkflowUpdateData = Parameters<WorkflowDelegate["update"]>[0]["data"];
 const updateWorkflowRow = (
   workflow: WorkflowDelegate,
   { workflowId, workspaceId }: WorkflowScopedParams,
-  data: WorkflowUpdateData
+  data: WorkflowUpdateData,
+  expectedUpdatedAt?: Date
 ): Promise<WorkflowRowWithLastRun> =>
   workflow.update({
-    where: { id_workspaceId: { id: workflowId, workspaceId } },
+    // `updatedAt` is legal next to the unique key (extendedWhereUnique), and `@updatedAt` bumps on
+    // every writer, so the row matches only if nobody wrote since the caller's read.
+    where: {
+      id_workspaceId: { id: workflowId, workspaceId },
+      ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
+    },
     data,
     include: LAST_RUN_INCLUDE,
   });
+
+// Prisma's "record to update not found", duck-typed like P2002 in `../errors`.
+const isRecordNotFound = (error: unknown): boolean =>
+  typeof error === "object" && error !== null && (error as { code?: unknown }).code === "P2025";
 
 // Bound on copy-name retries in `duplicateWorkflow`; high enough to never hit in practice, low
 // enough to fail fast instead of looping forever against a pathological set of taken names.
@@ -312,16 +328,28 @@ export const createWorkflowsService = ({
   },
 
   async updateWorkflow({ workflowId, workspaceId }, data) {
-    return updateWorkflowRow(
-      prisma.workflow,
-      { workflowId, workspaceId },
-      {
-        ...(data.name !== undefined ? { name: data.name } : {}),
-        ...(data.description !== undefined ? { description: data.description } : {}),
-        ...(data.definition !== undefined ? { definition: data.definition } : {}),
-        ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
+    try {
+      return await updateWorkflowRow(
+        prisma.workflow,
+        { workflowId, workspaceId },
+        {
+          ...(data.name !== undefined ? { name: data.name } : {}),
+          ...(data.description !== undefined ? { description: data.description } : {}),
+          ...(data.definition !== undefined ? { definition: data.definition } : {}),
+          ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
+        },
+        data.expectedUpdatedAt
+      );
+    } catch (error) {
+      // Under a precondition the handler has already seen the row, so a miss means it moved on (or was
+      // deleted) between that read and this write: either way the caller has to re-read.
+      if (data.expectedUpdatedAt && isRecordNotFound(error)) {
+        throw new WorkflowConflictError(
+          "The workflow was modified since it was last read. Re-read the workflow and retry."
+        );
       }
-    );
+      throw error;
+    }
   },
 
   async duplicateWorkflow(source, { name, createdBy }) {

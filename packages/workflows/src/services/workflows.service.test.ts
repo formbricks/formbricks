@@ -340,6 +340,41 @@ describe("updateWorkflow", () => {
     );
     expect(update.mock.calls[0][0].data).toEqual({ description: null });
   });
+
+  describe("with an expectedUpdatedAt precondition (ENG-3080)", () => {
+    const scope = { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId };
+    const expectedUpdatedAt = new Date("2026-06-12T09:30:00.000Z");
+    const recordNotFound = (): Error & { code: string } =>
+      Object.assign(new Error("Record to update not found"), { code: "P2025" });
+
+    test("writes only if the row still carries that updatedAt", async () => {
+      update.mockResolvedValue(makeRow({ name: "Renamed" }));
+
+      await service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt });
+
+      const args = update.mock.calls[0][0];
+      expect(args.where).toEqual({
+        id_workspaceId: { id: scope.workflowId, workspaceId },
+        updatedAt: expectedUpdatedAt,
+      });
+      expect(args.data).toEqual({ name: "Renamed" });
+    });
+
+    test("a row that moved on since the read is a 409 conflict, not an overwrite", async () => {
+      update.mockRejectedValue(recordNotFound());
+
+      await expect(
+        service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt })
+      ).rejects.toBeInstanceOf(WorkflowConflictError);
+    });
+
+    test("without a precondition a missing row fails as before", async () => {
+      const error = recordNotFound();
+      update.mockRejectedValue(error);
+
+      await expect(service.updateWorkflow(scope, { name: "Renamed" })).rejects.toBe(error);
+    });
+  });
 });
 
 describe("duplicateWorkflow", () => {

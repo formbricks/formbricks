@@ -23,6 +23,7 @@ import {
   type WorkflowInvalidParam,
   WorkflowInvalidStateError,
   WorkflowNotExecutableError,
+  WorkflowReadOnlyFieldError,
   toProblemResponse,
   validateOutput,
 } from "../errors";
@@ -54,6 +55,7 @@ import type {
   WorkflowApiContext,
 } from "./context";
 import { parseListWorkflowRunsQuery, parseListWorkflowsQuery } from "./parse-list-query";
+import { splitWorkflowPatchEchoes, staleWorkflowError, verifyWorkflowPatchEchoes } from "./patch-echo";
 import {
   toWorkflowListItem,
   toWorkflowResource,
@@ -496,7 +498,18 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         throw new WorkflowInvalidStateError("Archived workflows are read-only; unarchive before editing.");
       }
 
-      const input = ZPatchWorkflowInput.parse(await readJsonBody(req));
+      // ENG-3080: the resource GET returns is a valid body. Its server-owned fields are split off and
+      // checked against the stored row; only the writable ones go through the patch schema.
+      const { echoes, rest } = splitWorkflowPatchEchoes(await readJsonBody(req));
+      const input = ZPatchWorkflowInput.parse(rest);
+      const echoed = verifyWorkflowPatchEchoes(loaded, echoes, input.definition);
+      if (echoed.issues.length > 0) throw new WorkflowReadOnlyFieldError(echoed.issues);
+      // Checked against the row read above before anything is written, secret values included; the
+      // compare-and-set in the UPDATE then closes the window between that read and the write.
+      const { precondition } = echoed;
+      if (precondition && precondition.expectedUpdatedAt.getTime() !== loaded.updatedAt.getTime()) {
+        throw staleWorkflowError(loaded.updatedAt);
+      }
       if (input.definition !== undefined && loaded.status === "enabled") {
         throw new WorkflowInvalidStateError(
           "A workflow's definition can only be updated while it is draft or disabled."
@@ -524,6 +537,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       const updated = await service.updateWorkflow(scope, {
         ...input,
         ...(secrets ? { definition: secrets.definition } : {}),
+        ...(precondition ? { expectedUpdatedAt: precondition.expectedUpdatedAt } : {}),
         issueWebhookToken,
       });
       if (secrets) await recordSecretHeaderChangesSafely(ctx, scope, secrets.changes);

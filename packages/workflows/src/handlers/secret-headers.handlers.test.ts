@@ -368,6 +368,27 @@ describe("secret headers on patch", () => {
     ]);
   });
 
+  test("the whole GET resource sent back keeps the stored secret untouched (ENG-3080)", async () => {
+    const row = makeRow({ secrets: [{ id: storedSecretId, boundOrigin: API_ORIGIN }] });
+    service.getWorkflowById.mockResolvedValue(row);
+    const read = await handlers.get({ ctx: makeCtx(), params: { workflowId } });
+    const resource = ((await read.json()) as { data: Record<string, unknown> }).data;
+
+    const res = await handlers.patch({
+      req: jsonRequest("PATCH", { ...resource, name: "Renamed" }),
+      ctx: makeCtx(),
+      params: { workflowId },
+    });
+
+    expect(res.status).toBe(200);
+    expect(store.replace).not.toHaveBeenCalled();
+    expect(store.create).not.toHaveBeenCalled();
+    expect(recordSecretHeaderChanges).not.toHaveBeenCalled();
+    expect(headersOf(persistedDefinition(service.updateWorkflow.mock.calls[0][1]))).toEqual([
+      { name: "Authorization", secret: true, secretId: storedSecretId },
+    ]);
+  });
+
   test("a secret id sent by the client is ignored, so no workflow can borrow another's secret", async () => {
     await handlers.patch({
       req: jsonRequest("PATCH", {

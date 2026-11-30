@@ -3686,6 +3686,8 @@ paths:
         `enabled` workflow is an immutable snapshot, so definition changes require disabling (or
         moving to draft) first and re-enabling afterwards. Violations return **422** with code
         `invalid_workflow_state`. A structurally invalid definition returns **400** with structured `invalid_params`, and so does a secret header value for an HTTP request step without a valid URL (a stored value is bound to its step's URL); the referenced survey and ending cards are not verified here — that existence check runs when the workflow is enabled.
+
+        The workflow `GET` returns is a valid body: its server-owned fields are verified, not written, and a changed one returns **422** with `read_only_field` in `invalid_params`. A round-tripped `updatedAt` is an optimistic-concurrency precondition: if the workflow changed since that read, nothing is written and the response is **409**.
       tags:
         - V3 Workflows
       parameters:
@@ -3723,6 +3725,27 @@ paths:
           $ref: '#/components/responses/V3Unauthorized'
         '403':
           $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. Nothing was written. Re-read the workflow and retry.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The workflow was modified since it was last read; updatedAt is now 2026-04-21T11:30:00.000Z. Re-read the workflow and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
         '422':
           $ref: '#/components/responses/V3UnprocessableContent'
         '429':
@@ -16266,9 +16289,10 @@ components:
     PatchWorkflowRequest:
       type: object
       description: |
-        Partial workflow update. `name` and `description` are accepted in any state except
-        `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`.
-        `status` is intentionally not patchable — use the lifecycle endpoints.
+        Partial workflow update. `name` and `description` are accepted in any state except `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the three must be sent.
+
+        The workflow `GET` returns can be sent straight back with only the fields to change edited. Its server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`, `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId` (derived from `definition.trigger`) must match the stored value or the one the submitted `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and `runCount` change on their own, so whatever is sent is ignored. A round-tripped `updatedAt` also acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+        `status` is never changed here — use the lifecycle endpoints.
       minProperties: 1
       properties:
         name:
@@ -16282,6 +16306,53 @@ components:
           maxLength: 500
         definition:
           $ref: '#/components/schemas/WorkflowDefinition'
+        id:
+          type: string
+          format: cuid2
+          description: Read-only echo. Must match the workflow being patched.
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Read-only echo. A workflow cannot be moved between workspaces.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/WorkflowStatus'
+          description: Read-only echo. Change it with `enable`, `disable`, `archive` and `unarchive`.
+        triggerType:
+          type:
+            - string
+            - 'null'
+          enum:
+            - response.completed
+            - webhook
+            - null
+          description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
+        surveyId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
+        createdBy:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: Read-only echo of the creating user's id.
+        createdAt:
+          type: string
+          format: date-time
+          description: Read-only echo of the creation timestamp.
+        updatedAt:
+          type: string
+          format: date-time
+          description: 'Read-only echo, and an optimistic-concurrency precondition: the write is applied only if the workflow has not changed since the read this value came from, and is otherwise a **409**. Omit it to write unconditionally.'
+        creator:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        lastRun:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        runCount:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
       additionalProperties: false
     DuplicateWorkflowRequest:
       type: object

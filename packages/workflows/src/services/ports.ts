@@ -150,7 +150,7 @@ export interface WorkflowDelegate {
     include: LastRunInclude;
   }) => Promise<WorkflowRowWithLastRun>;
   update: (args: {
-    where: { id_workspaceId: { id: string; workspaceId: string } };
+    where: { id_workspaceId: { id: string; workspaceId: string }; updatedAt?: Date };
     data: {
       name?: string;
       description?: string | null;
