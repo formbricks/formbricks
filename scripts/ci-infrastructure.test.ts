@@ -1,5 +1,5 @@
 import yaml from "js-yaml";
-import { execFile, execFileSync, spawnSync } from "node:child_process";
+import { type ChildProcess, execFile, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
@@ -10,6 +10,7 @@ import { afterEach, expect, test } from "vitest";
 
 const repository = fileURLToPath(new URL("../", import.meta.url));
 const directories: string[] = [];
+const holders: ChildProcess[] = [];
 
 function fixture() {
   const directory = mkdtempSync(join(tmpdir(), "formbricks-ci-network-"));
@@ -50,6 +51,7 @@ function fixture() {
 }
 
 afterEach(() => {
+  for (const holder of holders.splice(0)) holder.kill();
   for (const directory of directories.splice(0)) rmSync(directory, { recursive: true, force: true });
 });
 
@@ -142,61 +144,149 @@ test("a persistent apt failure stops setup before any browser install", () => {
   ]);
 });
 
-// A timed-out install-deps leaves the apt-get that sudo started running, holding apt's lock; the
-// fallback retry then failed at once with "Could not get lock" (exit 100) until it was stopped first.
-test("apt left running by a timed-out attempt is stopped before the fallback retry", () => {
+test("the apt fallback stops a stray apt-get and waits for the dpkg locks before touching dpkg", () => {
+  // Playwright's apt-get runs under sudo, outside the process group `timeout` stops (ENG-7557).
   const { directory, env, command } = fixture();
-  command("pnpm", 'echo "pnpm $*" >> "$FIXTURE/commands"; exit 124');
-  command("sudo", 'echo "sudo $*" >> "$FIXTURE/commands"; [[ "$1" != pgrep ]]');
+  // Record what each sudo call does; the dpkg lock wait is recorded by its target, not its source.
+  command(
+    "sudo",
+    `if [[ "$1 \${2-}" == "python3 -c" ]]; then echo "wait for the dpkg locks in \${!#}"; else echo "sudo $*"; fi >> "$FIXTURE/commands"`
+  );
+  command(
+    "pnpm",
+    `
+echo "$*" >> "$FIXTURE/commands"
+if [[ "$*" == *install-deps* && ! -e "$FIXTURE/apt-failed" ]]; then touch "$FIXTURE/apt-failed"; exit 124; fi`
+  );
   const result = spawnSync("bash", ["scripts/install-playwright-ci.sh", "chromium"], {
     cwd: repository,
     env,
     encoding: "utf8",
   });
-  expect(result.status).toBe(124);
-  const commands = readFileSync(join(directory, "commands"), "utf8").trim().split("\n");
-  const attempts = commands.flatMap((line, index) => (line.includes("install-deps") ? [index] : []));
-  expect(attempts).toHaveLength(2);
-  const stop = commands.indexOf("sudo pkill -TERM -x apt-get|apt|dpkg");
-  const repair = commands.indexOf("sudo dpkg --configure -a");
-  expect(attempts[0]).toBeLessThan(stop);
-  expect(stop).toBeLessThan(repair);
-  expect(repair).toBeLessThan(attempts[1]);
-  // Nothing was left running, so no KILL.
-  expect(commands).not.toContain("sudo pkill -KILL -x apt-get|apt|dpkg");
+  expect(result.status, result.stdout + result.stderr).toBe(0);
+  const commands = readFileSync(join(directory, "commands"), "utf8")
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith("sudo tee") && !line.startsWith("sudo python3 - "));
+  expect(commands).toEqual([
+    "exec playwright install-deps chromium",
+    "sudo pkill -TERM -f -- (^|[ /])apt-get( |$)",
+    "wait for the dpkg locks in /var/lib/dpkg",
+    "sudo dpkg --configure -a",
+    "exec playwright install-deps chromium",
+    "exec playwright install chromium",
+  ]);
 });
 
-test("apt that ignores TERM is killed after a bounded wait, and the retry still runs", () => {
-  const { directory, env, command } = fixture();
-  command("pnpm", 'echo "pnpm $*" >> "$FIXTURE/commands"; exit 124');
-  // pgrep always finds apt running: the wait must end on its own instead of spinning.
-  command("sudo", 'echo "sudo $*" >> "$FIXTURE/commands"');
-  const result = spawnSync("bash", ["scripts/install-playwright-ci.sh", "chromium"], {
-    cwd: repository,
-    env,
-    encoding: "utf8",
-  });
-  expect(result.status).toBe(124);
-  const commands = readFileSync(join(directory, "commands"), "utf8").trim().split("\n");
-  expect(commands.filter((line) => line.startsWith("sudo pgrep"))).toHaveLength(25);
-  expect(commands.filter((line) => line === "sudo pkill -KILL -x apt-get|apt|dpkg")).toHaveLength(1);
-  expect(commands.filter((line) => line.includes("install-deps"))).toHaveLength(2);
-  expect(result.stdout).toContain("::warning::apt or dpkg is still running after KILL");
+test.each([
+  ["apt-get update", true],
+  ["/usr/bin/apt-get install -y --no-install-recommends libnss3", true],
+  ["sh -c apt-get update&& apt-get install -y --no-install-recommends libnss3", true],
+  ["sudo -- sh -c apt-get update&& apt-get install -y libnss3", true],
+  ["/usr/bin/dpkg --status-fd 35 --configure --pending", false],
+  ["sudo pkill -TERM -f -- (^|[ /])apt-get( |$)", false],
+  ["node playwright install-deps chromium", false],
+])("the stray-apt pattern matches %j: %s", (commandLine, matches) => {
+  // pkill -f matches the joined command line with POSIX extended regular expressions, as [[ =~ ]] does.
+  const result = spawnSync(
+    "bash",
+    ["-c", 'source scripts/ci-network.sh; [[ "$1" =~ $CI_APT_PROCESS_PATTERN ]]', "bash", commandLine],
+    { cwd: repository }
+  );
+  expect(result.status).toBe(matches ? 0 : 1);
 });
 
-test("a pgrep failure is reported once and treated as still running, so apt is still killed", () => {
+// A fixture for ci_wait_for_dpkg_lock: sudo runs the command as the test user, against lock files in a
+// temporary dpkg directory.
+const lockWaitFixture = () => {
   const { directory, env, command } = fixture();
-  command("sudo", 'echo "sudo $*" >> "$FIXTURE/commands"; [[ "$1" != pgrep ]] || exit 3');
-  const result = spawnSync("bash", ["-c", "source scripts/ci-network.sh; ci_stop_apt"], {
-    cwd: repository,
-    env,
-    encoding: "utf8",
-  });
-  expect(result.status, result.stderr).toBe(0);
-  expect(result.stdout.match(/::warning::pgrep failed \(exit 3\)/g)).toHaveLength(1);
-  const commands = readFileSync(join(directory, "commands"), "utf8").trim().split("\n");
-  expect(commands).toContain("sudo pkill -KILL -x apt-get|apt|dpkg");
-});
+  command("sudo", 'exec "$@"');
+  // A bounded run like GNU timeout's, for runners (and macOS) without one. The watchdog takes its
+  // sleep down with it, so nothing outlives the test.
+  command(
+    "timeout",
+    `while [[ "$1" == --* ]]; do shift; done; limit="\${1%s}"; shift
+"$@" & pid=$!
+( trap 'kill "$nap" 2>/dev/null; exit 0' TERM; /bin/sleep "$limit" & nap=$!; wait "$nap"; kill "$pid" 2>/dev/null ) &
+watchdog=$!
+status=0; wait "$pid" || status=$?
+kill "$watchdog" 2>/dev/null || true
+exit "$status"`
+  );
+  const dpkg = join(directory, "dpkg");
+  mkdirSync(dpkg);
+  for (const name of ["lock-frontend", "lock"]) writeFileSync(join(dpkg, name), "");
+  return { env, dpkg };
+};
+
+// Hold one lock as apt or dpkg does (fcntl) for the given seconds, or until release() when none are
+// given, and resolve once it is held.
+const holdLock = async (path: string, seconds?: number) => {
+  const holder = spawn(
+    "python3",
+    [
+      "-c",
+      "import fcntl, sys, time; f = open(sys.argv[1], 'a'); fcntl.lockf(f, fcntl.LOCK_EX); print('held', flush=True); time.sleep(float(sys.argv[2])) if sys.argv[2] else sys.stdin.read()",
+      path,
+      seconds === undefined ? "" : String(seconds),
+    ],
+    { stdio: ["pipe", "pipe", "inherit"] }
+  );
+  holders.push(holder);
+  await new Promise<void>((resolve) => holder.stdout.once("data", () => resolve()));
+  return { release: () => holder.stdin.end() };
+};
+
+// Whether another process could take this lock now, as a new apt-get would try first.
+const lockIsFree = (path: string) =>
+  spawnSync("python3", [
+    "-c",
+    "import fcntl, sys; fcntl.lockf(open(sys.argv[1], 'a'), fcntl.LOCK_EX | fcntl.LOCK_NB)",
+    path,
+  ]).status === 0;
+
+const waitForLocks = (dpkg: string, seconds = 3) => [
+  "-c",
+  'source scripts/ci-network.sh; ci_wait_for_dpkg_lock "$1" "$2"',
+  "test",
+  String(seconds),
+  dpkg,
+];
+
+test.each([
+  ["waits for apt's lock-frontend to be released", "lock-frontend", 1, 0],
+  ["waits for the lock a dpkg left running by a stopped apt-get still holds", "lock", 1, 0],
+  ["fails when a dpkg lock is still held at the deadline", "lock", 30, 1],
+])(
+  "ci_wait_for_dpkg_lock %s",
+  async (_name, lockName, holdSeconds, expectedStatus) => {
+    const { env, dpkg } = lockWaitFixture();
+    await holdLock(join(dpkg, lockName), holdSeconds);
+    const started = Date.now();
+    const result = spawnSync("bash", waitForLocks(dpkg), { cwd: repository, env, encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(expectedStatus);
+    if (expectedStatus === 0) expect(Date.now() - started).toBeGreaterThanOrEqual(500);
+    else expect(result.stderr).toContain("were still held after 3s");
+  },
+  15_000
+);
+
+test("ci_wait_for_dpkg_lock keeps lock-frontend while it waits for lock, so no apt-get slips in between", async () => {
+  const { env, dpkg } = lockWaitFixture();
+  const lock = await holdLock(join(dpkg, "lock"));
+  // The deadline is not under test here; leave room for a loaded runner to start the helper.
+  const waiting = spawn("bash", waitForLocks(dpkg, 20), { cwd: repository, env, stdio: "ignore" });
+  holders.push(waiting);
+  const exited = new Promise<number | null>((resolve) => waiting.once("exit", resolve));
+  // lock stays held until released below, so the wait is still running whenever lock-frontend is taken.
+  const deadline = Date.now() + 15_000;
+  while (lockIsFree(join(dpkg, "lock-frontend")) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  expect(lockIsFree(join(dpkg, "lock-frontend"))).toBe(false);
+  lock.release();
+  expect(await exited).toBe(0);
+}, 30_000);
 
 test.each(["pull", "validation"])("a permanent %s failure remains red", (failure) => {
   const { directory, env, command } = fixture();
@@ -267,6 +357,9 @@ test.each(["direct", "mirror-file", "blacksmith-mirror-file"])(
       'APT::Update::Error-Mode "any";'
     );
     expect(result.stdout).not.toContain("::warning::No Ubuntu apt source matched");
+    expect(readFileSync(join(apt, "apt.conf.d/99formbricks-ci"), "utf8")).toContain(
+      'DPkg::Lock::Timeout "30";'
+    );
   }
 );
 

@@ -42,6 +42,9 @@ export const WEBHOOK_DELIVERY_TIMEOUT_MS = env.WEBHOOK_DELIVERY_TIMEOUT_MS ?? 5_
 export const DEBUG_SHOW_RESET_LINK = !IS_PRODUCTION && env.DEBUG_SHOW_RESET_LINK === "1";
 export const PASSWORD_RESET_DISABLED = env.PASSWORD_RESET_DISABLED === "1";
 export const PASSWORD_RESET_TOKEN_LIFETIME_MINUTES = env.PASSWORD_RESET_TOKEN_LIFETIME_MINUTES;
+
+// Optional secret the first administrator must present on a fresh instance (ENG-7313). Unset by default.
+export const SETUP_TOKEN = env.SETUP_TOKEN;
 export const EMAIL_VERIFICATION_DISABLED = env.EMAIL_VERIFICATION_DISABLED === "1";
 
 export const GOOGLE_OAUTH_ENABLED = !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET);
@@ -206,9 +209,11 @@ export const MAX_OTHER_OPTION_LENGTH = 250;
 export const COMMUNITY_WORKSPACE_LIMIT = 1;
 
 /**
- * Workspaces a cloud organization falls back to when the license server cannot confirm the instance
- * license (expired, invalid_license, instance_mismatch, unreachable). Deliberately the Hobby (free
- * tier) allowance: an entitlement we cannot verify is treated as no entitlement. The create gate is
+ * Workspaces a cloud organization falls back to when the instance license is not usable: the license
+ * server answered expired, invalid_license or instance_mismatch, or it has been unreachable with no
+ * license verified within the grace period (`isCloudLicenseUsable`). Deliberately the Hobby (free
+ * tier) allowance: a license the server refused, or one not verified within the grace period, is
+ * treated as no entitlement. The create gate is
  * `count >= limit`, so an org already above it keeps every workspace it has and only pauses creating
  * new ones until the license resolves.
  */

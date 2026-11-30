@@ -31,41 +31,40 @@ Acquire::http::Timeout "10";
 Acquire::https::Timeout "10";
 Acquire::Languages "none";
 APT::Update::Error-Mode "any";
+DPkg::Lock::Timeout "30";
 APT
 }
 
-ci_apt_running() {
-  # Zombies hold no locks and only wait to be reaped, so count running, sleeping and blocked processes.
-  # pgrep exits 1 for "none". Any other failure means we cannot tell, so answer "running": the caller
-  # then still waits and KILLs, rather than retrying into a lock it never checked.
-  # Call it only as a condition (`if`, `||`): its "not running" status is non-zero and would trip `set -e`.
-  local status=0
-  sudo pgrep -x --runstates DRS 'apt-get|apt|dpkg' >/dev/null || status=$?
-  if (( status > 1 )) && [[ -z "${CI_APT_PGREP_WARNED:-}" ]]; then
-    CI_APT_PGREP_WARNED=1
-    echo "::warning::pgrep failed (exit ${status}); treating apt as still running."
-  fi
-  (( status != 1 ))
+# Matches apt-get itself and any command line that runs it, such as Playwright's
+# `sudo -- sh -c "apt-get update&& apt-get install …"`, but not dpkg.
+CI_APT_PROCESS_PATTERN='(^|[ /])apt-get( |$)'
+
+ci_stop_stray_apt() {
+  # sudo runs Playwright's apt chain in a session of its own and passes the caller's `timeout` signal on
+  # only to the shell, so apt-get outlives Playwright and keeps the dpkg lock (ENG-7557). Stop the shell
+  # too: if `timeout --kill-after` kills sudo before it relays, the shell lives on and would start
+  # `apt-get install` once `apt-get update` ends. On these disposable runners nothing else runs apt-get
+  # beside this setup. A dpkg that apt-get had started may still be running; ci_wait_for_dpkg_lock
+  # waits for it.
+  sudo pkill -TERM -f -- "$CI_APT_PROCESS_PATTERN" || true
 }
 
-ci_stop_apt() {
-  # `timeout` signals its own process group, but `sudo` runs apt-get in a new session, so a timed-out
-  # `playwright install-deps` can leave apt-get running and holding /var/lib/apt/lists/lock; the
-  # retry then fails at once with "Could not get lock" (exit 100). Stop any apt/dpkg still running,
-  # bounded so the caller's budget holds: TERM, up to 20s to exit, then KILL and up to 5s more. The
-  # kernel releases their locks when they exit. Only for disposable runners, like everything else here.
-  local second
-  sudo pkill -TERM -x 'apt-get|apt|dpkg' || true
-  for ((second = 0; second < 20; second++)); do
-    ci_apt_running || return 0
-    sleep 1
-  done
-  sudo pkill -KILL -x 'apt-get|apt|dpkg' || true
-  for ((second = 0; second < 5; second++)); do
-    ci_apt_running || return 0
-    sleep 1
-  done
-  echo '::warning::apt or dpkg is still running after KILL; the retry may hit its lock.'
+ci_wait_for_dpkg_lock() {
+  local seconds="$1" dpkg_dir="${2:-/var/lib/dpkg}"
+  # apt holds lock-frontend and hands dpkg the run, and dpkg then takes lock itself, which outlives an
+  # apt-get stopped mid-install. Take both with the same fcntl locks, in apt's order and holding
+  # lock-frontend while waiting for lock so no apt-get can slip in between, then exit to release them:
+  # that proves neither apt nor dpkg still runs. `timeout` bounds the whole wait.
+  if ! timeout --kill-after=5s "${seconds}s" sudo python3 -c '
+import fcntl, os, sys
+held = []
+for name in ("lock-frontend", "lock"):
+    held.append(open(os.path.join(sys.argv[1], name), "a"))
+    fcntl.lockf(held[-1], fcntl.LOCK_EX)
+' "$dpkg_dir"; then
+    echo "::error::The dpkg locks in ${dpkg_dir} were still held after ${seconds}s." >&2
+    return 1
+  fi
 }
 
 ci_use_fallback_apt_mirror() {
