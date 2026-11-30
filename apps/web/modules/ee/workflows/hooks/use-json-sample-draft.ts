@@ -21,12 +21,12 @@ export type TSaveJsonSample = (
  * call, a Test request's response) replaces the text, through `save`.
  */
 export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
-  const [draft, setDraftState] = useState<string | null>(null);
+  const [draft, setDraft] = useState<string | null>(null);
   // The latest text, for resuming its save from a callback that outlived the render it was made in.
   const latestDraft = useRef<string | null>(null);
-  const setDraft = (next: string | null) => {
+  const updateDraft = (next: string | null) => {
     latestDraft.current = next;
-    setDraftState(next);
+    setDraft(next);
   };
   // The typed text the last save stored, so the card can tell an edit still waiting to save.
   const [savedText, setSavedText] = useState<string | null>(null);
@@ -44,7 +44,7 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
     cancelPendingSave();
     saveSample(payload, {
       onSuccess: () => {
-        setDraft(null);
+        updateDraft(null);
         setSavedText(null);
         onSaved?.();
       },
@@ -52,7 +52,7 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
   };
 
   const edit = (next: string) => {
-    setDraft(next);
+    updateDraft(next);
     cancelPendingSave();
     const check = next.trim() === "" ? null : parsePastedSample(next);
     if (!check?.ok) return;
@@ -70,7 +70,7 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
   const parsed = draft === null || draft.trim() === "" ? null : parsePastedSample(draft);
   return {
     draft,
-    setDraft,
+    setDraft: updateDraft,
     parsed,
     edit,
     save,
