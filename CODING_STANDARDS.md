@@ -21,9 +21,10 @@ still judge whether requested token permissions are minimal and whether runner c
 check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
-except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST` and a test in `packages/surveys` that renders
-through `__fixtures__/rendered-survey`; other `.tsx` and `.jsx` files are not its concern.
-`formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
+except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST` and a test in `packages/surveys` that imports
+`__fixtures__/rendered-survey`; other `.tsx` and `.jsx` files are not its concern. The rule sees that
+import only: rendering the whole survey, never one component with its children mocked, stays a review
+check. `formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
 `.passthrough()`, `z.looseObject()`, and `.catchall()` on a zod chain (one starting from a zod import, a
 `ZName` schema or a local bound to either, or taking a zod schema) unless its argument is zod's `never()`.
 `z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged, and a

@@ -1337,8 +1337,11 @@ const noTsxUnitTest = {
     const inSurveyPackage = Boolean(exception) && filename.includes(`/${exception.directory}`);
     let rendersSurvey = false;
     return {
+      // A value import of the fixture module itself: not `import type`, not a look-alike path.
       ImportDeclaration(node) {
-        if (inSurveyPackage && String(node.source.value).endsWith(exception.fixture)) rendersSurvey = true;
+        if (!inSurveyPackage || node.importKind === "type" || node.specifiers.length === 0) return;
+        const source = String(node.source.value).replace(/\.tsx?$/, "");
+        if (source === exception.fixture || source.endsWith(`/${exception.fixture}`)) rendersSurvey = true;
       },
       "Program:exit"(node) {
         if (rendersSurvey) return;

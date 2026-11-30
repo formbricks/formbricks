@@ -61,7 +61,13 @@ describe(RULE, () => {
     const fixtureImport = 'import { renderSurvey } from "./__fixtures__/rendered-survey";\n';
     const surveys = lintFixtures(`${root}packages/surveys`, {
       "src/components/general/survey-contract.test.tsx": fixtureImport + testSource,
+      "src/components/general/survey-alias.test.tsx":
+        'import { renderSurvey } from "@/components/general/__fixtures__/rendered-survey";\n' + testSource,
       "src/components/general/survey-other.test.tsx": testSource,
+      "src/components/general/survey-type-only.test.tsx":
+        'import type { RenderResult } from "./__fixtures__/rendered-survey";\n' + testSource,
+      "src/components/general/survey-lookalike.test.tsx":
+        'import { renderSurvey } from "./x__fixtures__/rendered-survey";\n' + testSource,
     });
     const web = lintFixtures(`${root}apps/web`, {
       "modules/widget/widget.test.tsx": fixtureImport + testSource,
@@ -69,7 +75,10 @@ describe(RULE, () => {
     const ruleHits = (diagnostics: FixtureDiagnostic[]) =>
       diagnostics.filter((diagnostic) => diagnostic.ruleId === RULE);
     expect(ruleHits(surveys["src/components/general/survey-contract.test.tsx"])).toEqual([]);
+    expect(ruleHits(surveys["src/components/general/survey-alias.test.tsx"])).toEqual([]);
     expect(ruleHits(surveys["src/components/general/survey-other.test.tsx"])).toHaveLength(1);
+    expect(ruleHits(surveys["src/components/general/survey-type-only.test.tsx"])).toHaveLength(1);
+    expect(ruleHits(surveys["src/components/general/survey-lookalike.test.tsx"])).toHaveLength(1);
     expect(ruleHits(web["modules/widget/widget.test.tsx"])).toHaveLength(1);
   }, 120_000);
 
