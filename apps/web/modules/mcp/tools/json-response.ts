@@ -1,4 +1,5 @@
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * Rewrite a successful v3 JSON response's body for an MCP projection (concise payloads, field
@@ -26,7 +27,11 @@ export async function mapJsonResponseBody<TBody>(
   } catch (error) {
     // The caller still gets its authorized answer, unprojected; the log is how a projection bug shows.
     logger.warn(
-      { err: error, status: response.status, requestId: response.headers.get("X-Request-Id") ?? undefined },
+      {
+        err: loggableError(error),
+        status: response.status,
+        requestId: response.headers.get("X-Request-Id") ?? undefined,
+      },
       "MCP response projection failed; returning the unprojected response"
     );
     return response;

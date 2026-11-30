@@ -1,6 +1,11 @@
 import { CLIENT_CAPABILITIES_META_KEY, type ClientCapabilities } from "@modelcontextprotocol/server";
 import { type TMcpToolContext, getMcpToolAuthInfo } from "../auth";
 
+/** Whether this call is an API-key connection: a headless integration, with no person to ask. */
+export function isApiKeyCaller(ctx: TMcpToolContext): boolean {
+  return getMcpToolAuthInfo(ctx)?.extra?.authMethod === "apiKey";
+}
+
 /**
  * Whether a `confirm: true` argument may stand in for the user's agreement on this call.
  *
@@ -17,11 +22,6 @@ import { type TMcpToolContext, getMcpToolAuthInfo } from "../auth";
  * elicitation, so they fall on the "cannot ask" side. See "Confirmation and untrusted text" in the
  * MCP server handbook.
  */
-/** Whether this call is an API-key connection: a headless integration, with no person to ask. */
-export function isApiKeyCaller(ctx: TMcpToolContext): boolean {
-  return getMcpToolAuthInfo(ctx)?.extra?.authMethod === "apiKey";
-}
-
 export function mayAssertConfirm(ctx: TMcpToolContext): boolean {
   if (isApiKeyCaller(ctx)) {
     return true;

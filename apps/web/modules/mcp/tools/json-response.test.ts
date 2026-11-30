@@ -44,13 +44,15 @@ describe("mapJsonResponseBody", () => {
 
     const original = jsonResponse({ data: {} });
     const response = await mapJsonResponseBody(original, () => {
-      throw new Error("boom");
+      // A parse error's message can quote the body, which here is a survey or respondents' records.
+      throw new Error("Unexpected token in respondent@example.com");
     });
     expect(response).toBe(original);
     expect(await response.json()).toEqual({ data: {} });
     expect(logger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 200 }),
+      expect.objectContaining({ status: 200, err: expect.objectContaining({ errName: "Error" }) }),
       "MCP response projection failed; returning the unprojected response"
     );
+    expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("respondent@example.com");
   });
 });

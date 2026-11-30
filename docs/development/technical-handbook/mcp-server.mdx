@@ -739,7 +739,8 @@ Errors are returned as MCP error tool results with a structured v3 problem paylo
 ### Declared result shapes
 
 Most tools advertise an `outputSchema` — responses, creatives, dashboards, tags, workspace custom CSS,
-the workflow test tools, and on the survey side `generate_survey`, `archive_survey` and `restore_survey`.
+the workflow test tools, and on the survey side `generate_survey`, `archive_survey`, `restore_survey`,
+`get_survey_visibility` and `set_survey_visibility`.
 A client can read the result shape off `tools/list` rather than inferring it from an example, and the SDK
 checks the structured result against the same schema it advertised. The remaining survey tools, the
 workflow tools other than `send_test_request`, `set_expected_response` and `run_test`, feedback records,
@@ -2081,13 +2082,14 @@ writes the chart query itself.
   `dateRange` as a preset, `'all-time'`, `{ from, to }`, or `{ last, unit }` with `unit` one of `day`, `week`
   or `month`. The tools resolve the relative form to an inclusive `{ from, to }` of `YYYY-MM-DD` before the v3
   call (`modules/mcp/tools/chart-date-range.ts`), so neither the API contract nor Cube changes. It is a
-  trailing window ending today: `{ last: 8, unit: "week" }` is today plus the preceding 7 weeks (56 days), and
+  trailing window ending today: `{ last: 8, unit: "week" }` is 8 weeks ending today (56 days), and
   `{ last: 3, unit: "month" }` subtracts three calendar months with the day-of-month clamped. The window
   covers at most 365 days: `last` is 1–365, and a week or month count that resolves past the cap is refused.
   A 12-month window is 366 inclusive days (e.g. 2025-11-24 through 2026-11-24) and 367 when it spans a leap
   day, so it is always refused: a full year needs `{ from, to }` or 11 months.
-  "Today" is the current UTC date — the MCP layer does not read the organization's time zone for the anchor —
-  while the resolved days are still read in the organization's time zone like every other chart range.
+  "Today" is the date in the organization's reporting time zone, as the app's presets anchor it; the tool
+  reads that zone only for a relative window (`chart-time-zone.ts`), and the resolved days are read in the
+  same zone like every other chart range.
 - **A chart definition needs Charts: Read alone.** `list_charts` and `get_chart` return chart definitions,
   Charts data, so they declare Charts at `read` and nothing else; the chart write tools return the chart they
   wrote under Charts: Write, which includes Read.
@@ -2766,7 +2768,8 @@ query, like `create_feedback_record`.
   which have no single schema to build from. The survey exceptions are `generate_survey`, and
   `archive_survey` / `restore_survey`, whose lifecycle acknowledgement is typed by hand from the v3
   archive/restore response, because the contract declares that response inline and generates no schema
-  for it.
+  for it; and `get_survey_visibility` / `set_survey_visibility`, also typed by hand, with a type test
+  (`survey-visibility-schemas.test.ts`) holding them to the v3 visibility operations' results.
 - The response tools cover the v3 operations and nothing more: there is no tool that adds or removes a
   single tag, because `PATCH` replaces the tag set wholesale and such a tool would be a read-modify-write
   wrapper with its own race rather than an operation.
