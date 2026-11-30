@@ -36,6 +36,14 @@ describe("getMaxRankedIssues (ENG-7428)", () => {
     }
   });
 
+  test("checks Maximum ranked against the largest of several Minimum ranked rules", () => {
+    const secondMin: TValidationRule = { id: "min2", type: "minRanked", params: { min: 4 } };
+    expect(getMaxRankedIssues([min(1), secondMin, max(3)], 8)).toEqual([
+      { ruleIndex: 2, issue: "belowMinRanked", min: 4 },
+    ]);
+    expect(getMaxRankedCap([min(1), secondMin, max(3)], 8)).toBeUndefined();
+  });
+
   test("refuses a second Maximum ranked rule on one question", () => {
     expect(getMaxRankedIssues([max(3), max(1, "max2")], 8)).toEqual([{ ruleIndex: 1, issue: "duplicate" }]);
   });

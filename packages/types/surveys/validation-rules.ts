@@ -470,8 +470,11 @@ interface TMaxRankedRuleIssue {
  */
 export const getMaxRankedIssues = (rules: TValidationRule[], optionCount: number): TMaxRankedRuleIssue[] => {
   const ruleTypes = new Set(rules.map((rule) => rule.type));
-  const minRule = rules.find((rule) => rule.type === "minRanked");
-  const min = minRule && "min" in minRule.params ? minRule.params.min : undefined;
+  // The largest minimum: a question saved through the API may carry more than one Minimum ranked rule.
+  const mins = rules.flatMap((rule) =>
+    rule.type === "minRanked" && "min" in rule.params ? [rule.params.min] : []
+  );
+  const min = mins.length ? Math.max(...mins) : undefined;
   // One cap per question: the respondent view reads the first, so a second would be enforced only on submit.
   const firstMaxIndex = rules.findIndex((rule) => rule.type === "maxRanked");
 
