@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
+  SURVEY_IMPORT_MAX_NOTE_CHARS,
   SURVEY_IMPORT_REMEMBERED_SKIPPED_QUESTIONS,
   SURVEY_IMPORT_REMEMBERED_SURVEYS,
+  SURVEY_IMPORT_REMEMBERED_TEXT_CHARS,
 } from "@/modules/survey/import/limits";
 import type { TSurveyImportIssue, TSurveyImportReport } from "@/modules/survey/import/types";
 
@@ -31,16 +33,25 @@ const ZPlace = z.discriminatedUnion("kind", [
   }),
 ]);
 
+const ZText = z.string().max(SURVEY_IMPORT_REMEMBERED_TEXT_CHARS);
+
+/** The params the reason is read from (`getSkippedQuestionReason`); a skipped line carries no other. */
+const ZStoredParams = z.object({
+  cause: ZText.optional(),
+  qualtricsType: ZText.optional(),
+  description: z.string().max(SURVEY_IMPORT_MAX_NOTE_CHARS).optional(),
+});
+
 const ZStoredQuestion = z.object({
-  questionTag: z.string().max(200).optional(),
+  questionTag: ZText.optional(),
   place: ZPlace.optional(),
-  questionText: z.string().max(200).optional(),
-  params: z.record(z.string().max(50), z.union([z.string().max(1000), z.number()])).optional(),
+  questionText: ZText.optional(),
+  params: ZStoredParams.optional(),
 });
 
 const ZStoredSurvey = z.object({
-  surveyId: z.string().max(100),
-  fileName: z.string().max(500),
+  surveyId: ZText,
+  fileName: ZText,
   savedAt: z.number(),
   /** Every question the import skipped; `questions` holds the first of them. */
   count: z.number().int().nonnegative(),
@@ -91,17 +102,29 @@ const writeStore = (update: (surveys: TStoredSkippedQuestions[]) => TStoredSkipp
   }
 };
 
+/** A text cut to what the list keeps, so a long one is shortened rather than the whole list refused. */
+const cut = (text: string, max = SURVEY_IMPORT_REMEMBERED_TEXT_CHARS): string => text.slice(0, max);
+
 const toStoredQuestion = ({
   questionTag,
   place,
   questionText,
   params,
-}: TSurveyImportIssue): z.infer<typeof ZStoredQuestion> => ({
-  ...(questionTag === undefined ? {} : { questionTag }),
-  ...(place === undefined ? {} : { place }),
-  ...(questionText === undefined ? {} : { questionText }),
-  ...(params === undefined ? {} : { params }),
-});
+}: TSurveyImportIssue): z.infer<typeof ZStoredQuestion> => {
+  const stored: z.infer<typeof ZStoredQuestion> = {};
+  if (questionTag !== undefined) stored.questionTag = cut(questionTag);
+  // A kind of place this client does not know (a newer server's) is left out, not the question.
+  if (ZPlace.safeParse(place).success) stored.place = place;
+  if (questionText !== undefined) stored.questionText = cut(questionText);
+  const kept: z.infer<typeof ZStoredParams> = {};
+  if (typeof params?.cause === "string") kept.cause = cut(params.cause);
+  if (typeof params?.qualtricsType === "string") kept.qualtricsType = cut(params.qualtricsType);
+  if (typeof params?.description === "string") {
+    kept.description = cut(params.description, SURVEY_IMPORT_MAX_NOTE_CHARS);
+  }
+  if (Object.keys(kept).length > 0) stored.params = kept;
+  return stored;
+};
 
 /**
  * Keep the questions an import skipped for the survey it created or updated. An import that skipped
@@ -113,15 +136,14 @@ export const rememberSkippedQuestions = (surveyId: string, report: TSurveyImport
     const others = surveys.filter((survey) => survey.surveyId !== surveyId);
     if (skipped.length === 0) return others;
     const entry: TStoredSkippedQuestions = {
-      surveyId,
-      fileName: report.source.fileName,
+      surveyId: cut(surveyId),
+      fileName: cut(report.source.fileName),
       savedAt: Date.now(),
       count: skipped.length,
       questions: skipped.slice(0, SURVEY_IMPORT_REMEMBERED_SKIPPED_QUESTIONS).map(toStoredQuestion),
     };
-    // The newest first; past the cap, the oldest go. A list that does not fit the schema is not kept.
-    const next = [entry, ...others].slice(0, SURVEY_IMPORT_REMEMBERED_SURVEYS);
-    return ZStore.safeParse({ surveys: next }).success ? next : others;
+    // The newest first; past the cap, the oldest go. Every value is cut or checked to fit the schema.
+    return [entry, ...others].slice(0, SURVEY_IMPORT_REMEMBERED_SURVEYS);
   });
 };
 

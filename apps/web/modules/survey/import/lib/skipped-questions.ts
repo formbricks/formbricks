@@ -1,14 +1,11 @@
-import type { TSurveyImportIssue, TSurveyImportIssuePlace } from "@/modules/survey/import/types";
+import { type TTranslate, getPlaceText, param } from "@/modules/survey/import/lib/report-text";
+import type { TSurveyImportIssue } from "@/modules/survey/import/types";
 
 /**
  * How the import names and explains a skipped question (ENG-7429): the reason the report's line gives and
- * the editor's list shows, and the parts that list names the question by. Apart from `import-report.ts`,
- * which builds the report's lines from these.
+ * the editor's list shows, and the parts that list names the question by. `import-report.ts` builds the
+ * report's lines from these.
  */
-
-export type TTranslate = (key: string, options?: Record<string, unknown>) => string;
-
-export const param = (issue: TSurveyImportIssue, name: string): string => String(issue.params?.[name] ?? "");
 
 /** Qualtrics' own name for a question type the import cannot bring over; an unknown code as sent. */
 const getQualtricsTypeName = (type: string, t: TTranslate): string => {
@@ -74,21 +71,6 @@ export const getSkippedQuestionReason = (issue: TSurveyImportIssue, t: TTranslat
       return t("workspace.surveys.import.skipped_reasons.cells_taken");
     default:
       return t("workspace.surveys.import.skipped_reasons.unknown");
-  }
-};
-
-/** Where a document's question starts: "Row 5", "Paragraph 12", "Table 1, row 2". */
-export const getPlaceText = (place: TSurveyImportIssuePlace, t: TTranslate): string => {
-  switch (place.kind) {
-    case "row":
-      return t("workspace.surveys.import.report.place_row", { row: place.row });
-    case "paragraph":
-      return t("workspace.surveys.import.report.place_paragraph", { paragraph: place.paragraph });
-    case "table_row":
-      return t("workspace.surveys.import.report.place_table_row", { table: place.table, row: place.row });
-    default:
-      // A server newer than this client can send a kind it does not know.
-      return "";
   }
 };
 

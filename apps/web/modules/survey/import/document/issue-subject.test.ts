@@ -1,10 +1,6 @@
 import { describe, expect, test } from "vitest";
-import {
-  REPORTED_QUESTION_TEXT_CHARS,
-  describeDocumentQuestion,
-  readDocumentPlace,
-  readLineNumber,
-} from "./issue-subject";
+import { SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS } from "../limits";
+import { describeDocumentQuestion, readDocumentPlace, readLineNumber } from "./issue-subject";
 import type { TDocumentPlannedEntry } from "./plan-checks";
 
 type TEntry = Pick<TDocumentPlannedEntry, "ref" | "label" | "headline">;
@@ -90,9 +86,9 @@ describe("describeDocumentQuestion", () => {
   });
 
   test("cuts a long text, and never splits an emoji", () => {
-    const long = `${"a".repeat(REPORTED_QUESTION_TEXT_CHARS - 2)}😀 and more`;
+    const long = `${"a".repeat(SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS - 2)}😀 and more`;
     const { questionText } = describeDocumentQuestion("R5", from([entry("R5", long)]));
-    expect(questionText).toBe(`${"a".repeat(REPORTED_QUESTION_TEXT_CHARS - 2)}…`);
+    expect(questionText).toBe(`${"a".repeat(SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS - 2)}…`);
   });
 
   test("gives nothing for a line it cannot place and has no text for", () => {
@@ -114,17 +110,25 @@ describe("readLineNumber", () => {
     expect(readLineNumber(cells(text))).toEqual({ label, text: rest });
   });
 
-  test.each(["How often?", "12 months ago, did you visit?", "2.5 hours a week is enough", "Q12", "Q12."])(
-    "reads no number off %j, which keeps its text whole",
-    (text) => {
-      expect(readLineNumber(cells(text))).toEqual({ text });
-    }
-  );
+  test.each([
+    "How often?",
+    "12 months ago, did you visit?",
+    "2.5 hours a week is enough",
+    "COVID19 vaccines: have you had one?",
+    "Q12",
+    "Q12.",
+  ])("reads no number off %j, which keeps its text whole", (text) => {
+    expect(readLineNumber(cells(text))).toEqual({ text });
+  });
 
   test("reads a first cell that is a number alone, the rest of the line its text", () => {
     expect(readLineNumber(cells("A1.", "Your  name", "Text"))).toEqual({
       label: "A1",
       text: "Your name Text",
+    });
+    expect(readLineNumber(cells("12", "How old are you?"))).toEqual({
+      label: "12",
+      text: "How old are you?",
     });
     expect(readLineNumber(cells("Name", "Your name"))).toEqual({ text: "Name Your name" });
   });

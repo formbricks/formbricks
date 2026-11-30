@@ -3,8 +3,10 @@
  */
 import { afterEach, describe, expect, test, vi } from "vitest";
 import {
+  SURVEY_IMPORT_MAX_NOTE_CHARS,
   SURVEY_IMPORT_REMEMBERED_SKIPPED_QUESTIONS,
   SURVEY_IMPORT_REMEMBERED_SURVEYS,
+  SURVEY_IMPORT_REMEMBERED_TEXT_CHARS,
 } from "@/modules/survey/import/limits";
 import type { TSurveyImportIssue, TSurveyImportReport } from "@/modules/survey/import/types";
 import {
@@ -99,6 +101,41 @@ describe("the skipped questions kept for the editor (ENG-7429)", () => {
     expect(stored("long")?.questions).toHaveLength(SURVEY_IMPORT_REMEMBERED_SKIPPED_QUESTIONS);
   });
 
+  test("cuts a long text to what the list keeps rather than dropping the list, and keeps only the reason's params", () => {
+    const long = "x".repeat(SURVEY_IMPORT_REMEMBERED_TEXT_CHARS + 10);
+    rememberSkippedQuestions(
+      "survey_1",
+      report(
+        [
+          {
+            code: "question_skipped",
+            severity: "warning",
+            questionTag: long,
+            questionText: long,
+            // A kind of place a newer server may send: left out, the question kept.
+            place: { kind: "slide", slide: 3 } as unknown as TSurveyImportIssue["place"],
+            params: {
+              cause: "ai_skipped",
+              description: "d".repeat(SURVEY_IMPORT_MAX_NOTE_CHARS + 10),
+              internal: "dropped",
+            },
+          },
+        ],
+        long
+      )
+    );
+
+    const list = stored("survey_1");
+    expect(list?.fileName).toHaveLength(SURVEY_IMPORT_REMEMBERED_TEXT_CHARS);
+    expect(list?.questions).toEqual([
+      {
+        questionTag: "x".repeat(SURVEY_IMPORT_REMEMBERED_TEXT_CHARS),
+        questionText: "x".repeat(SURVEY_IMPORT_REMEMBERED_TEXT_CHARS),
+        params: { cause: "ai_skipped", description: "d".repeat(SURVEY_IMPORT_MAX_NOTE_CHARS) },
+      },
+    ]);
+  });
+
   test.each([
     ["text that is no JSON", "{not json"],
     ["a shape it does not know", JSON.stringify({ surveys: [{ surveyId: "survey_1" }] })],
@@ -126,10 +163,12 @@ describe("the skipped questions kept for the editor (ENG-7429)", () => {
 
     rememberSkippedQuestions("survey_1", report([skipped("Q4", "Draw")]));
     window.dispatchEvent(new StorageEvent("storage", { key: SKIPPED_QUESTIONS_STORAGE_KEY }));
+    // Another tab cleared all of storage.
+    window.dispatchEvent(new StorageEvent("storage", { key: null }));
     window.dispatchEvent(new StorageEvent("storage", { key: "another-key" }));
     unsubscribe();
     forgetSkippedQuestions("survey_1");
 
-    expect(onChange).toHaveBeenCalledTimes(2);
+    expect(onChange).toHaveBeenCalledTimes(3);
   });
 });

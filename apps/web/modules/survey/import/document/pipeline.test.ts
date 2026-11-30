@@ -292,25 +292,29 @@ describe("runDocumentImport: the AI's plan", () => {
     for (const element of elementsOf(payload)) expect(sent).not.toContain(element.id);
   });
 
-  test("a file with nothing skipped reports no skipped question", async () => {
+  test("the same file with every question mapped reports no skipped question", async () => {
+    const mapped = (ref: string, headline: string) => ({
+      ...SKIPPED_QUESTIONS_PLAN.questions[0],
+      ref,
+      headline: [{ language: "en-US", cell: ref, text: headline }],
+    });
     const plan = {
       ...SKIPPED_QUESTIONS_PLAN,
-      questions: SKIPPED_QUESTIONS_PLAN.questions.filter((entry) => entry.kind === "openText"),
+      questions: [
+        ...SKIPPED_QUESTIONS_PLAN.questions.filter((entry) => entry.ref !== "P8"),
+        mapped("P5", "Please draw the route you took through the store on the floor plan below."),
+        mapped("P7", "Click on the shelf where you first looked for your product."),
+        mapped("P8", "Pick the picture that best matches your mood today."),
+      ],
       skipped: [],
     };
-    const prepared = prepareFixture("store-visit.docx", skippedQuestionsDocx());
-    // Only the lines the plan places are in the file the model is asked about.
-    const { report } = await run(
-      {
-        ...prepared,
-        model: {
-          ...prepared.model,
-          lines: prepared.model.lines.filter((line) => !["P5", "P7", "P8"].includes(line.key)),
-        },
-      },
+
+    const { payload, report } = await run(
+      prepareFixture("store-visit.docx", skippedQuestionsDocx()),
       recordedDocumentGenerate(plan)
     );
 
+    expect(elementsOf(payload)).toHaveLength(8);
     expect(report.issues.map((issue) => issue.code)).not.toContain("question_skipped");
   });
 

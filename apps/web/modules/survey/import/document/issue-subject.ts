@@ -1,10 +1,8 @@
 import { cutText } from "@/lib/utils/cut-text";
+import { SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS } from "../limits";
 import type { TSurveyImportIssuePlace } from "../types";
 import type { TDocumentModel } from "./model";
 import { type TDocumentPlannedEntry, collapseWhitespace } from "./plan-checks";
-
-/** The most characters of a question's text a report line quotes. */
-export const REPORTED_QUESTION_TEXT_CHARS = 60;
 
 /**
  * Where a line of the file is, from its key: `R5` is row 5 of a sheet, `P12` paragraph 12 of a text,
@@ -21,18 +19,18 @@ export const readDocumentPlace = (lineKey: string): TSurveyImportIssuePlace | un
 
 const quoted = (text: string | undefined): string | undefined => {
   const collapsed = collapseWhitespace(text ?? "");
-  return collapsed === "" ? undefined : cutText(collapsed, REPORTED_QUESTION_TEXT_CHARS, "…");
+  return collapsed === "" ? undefined : cutText(collapsed, SURVEY_IMPORT_REPORTED_QUESTION_TEXT_CHARS, "…");
 };
 
 /**
  * A question number as questionnaires write one (ENG-7429): a few letters and a number, with sub-numbers
  * and a trailing letter (`Q12`, `B4`, `12`, `3.1`, `S2a`), and the punctuation that may follow it (`Q12.`,
  * `B4)`, `5:`). Bounded, so a long cell costs nothing to test. At the start of a text a space follows it:
- * after its punctuation (`1. How…`), or straight after a number with letters (`Q12 How…`), so neither
- * "12 months ago, …" nor "2.5 hours…" starts with a number.
+ * after its punctuation (`1. How…`), or straight after a number with up to three capitals (`Q12 How…`),
+ * so none of "12 months ago, …", "2.5 hours…" and "COVID19 vaccines…" starts with a number.
  */
 const NUMBER = String.raw`[A-Za-z]{0,4}\d{1,4}(?:[._-]\d{1,4}){0,3}[a-z]?`;
-const NAMED_NUMBER = String.raw`[A-Za-z]{1,4}\d{1,4}(?:[._-]\d{1,4}){0,3}[a-z]?`;
+const NAMED_NUMBER = String.raw`[A-Z]{1,3}\d{1,4}(?:[._-]\d{1,4}){0,3}[a-z]?`;
 const WHOLE_NUMBER = new RegExp(String.raw`^(${NUMBER})[.):]?$`, "u");
 const LEADING_NUMBER = new RegExp(String.raw`^(?:(${NUMBER})[.):]\s+|(${NAMED_NUMBER})\s+)(\S.*)$`, "su");
 
