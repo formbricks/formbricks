@@ -26,7 +26,6 @@ import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
 import { getWorkspaces } from "@/lib/workspace/service";
-import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
 import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
@@ -418,8 +417,9 @@ export const deleteOrganization = async (organizationId: string) => {
       await cleanupStripeCustomer(stripeCustomerId);
     }
 
-    // Never thrown: the delete happened, and what isn't done now stays queued for the drain job.
+    // Never thrown: what isn't done stays queued. Lazy: the drain imports this module via the response service.
     try {
+      const { drainDeletionCleanups } = await import("@/modules/deletion-cleanup/lib/drain");
       await drainDeletionCleanups({ ids: drainNowIds });
     } catch (error) {
       logger.error({ err: error, organizationId }, "Deferred a deleted organization's Hub purge");
