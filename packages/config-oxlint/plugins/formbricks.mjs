@@ -357,17 +357,20 @@ const preferReadOnlyProps = {
 };
 
 /*
- * Taint tracking for `no-request-regexp` (ENG-7450). A JS plugin sees one file at a time, so a value
- * is followed only inside the file: through variables, destructuring, object spreads, closures declared
+ * Taint tracking for `no-request-regexp` (ENG-7450). A JS plugin sees one file at a time, so a value is
+ * followed only inside the file: through variables, destructuring, object spreads, closures declared
  * after the value, and the parameters of a function the file declares and calls with it
  * (`helper(tainted)`, `.action(fn)`, `rows.map(check)`). Not followed: a source in another file, the
  * return value of the file's own functions, `this.method(x)`, an unknown call (`decodeURIComponent(x)`
- * clears the taint), and a same-file call chain longer than the pass cap. A write clears a label only in
- * straight-line code of the scope (function or block) that declares the name; in a branch that scope does
- * not own, a loop or a closure it may not run, so it only adds to the label. A loop body is walked once,
- * so taint a later iteration carries back to an earlier line is missed; a labeled block's early `break`
- * and an optional call `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a search client
- * reads as a sink.
+ * clears the taint), a request argument not named `req` or `request`, a route's dynamic `params`, a
+ * closure declared before the value it reads, a write to a property (`o.p = x`, `a.push(x)`), a spread
+ * argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares a `catch` parameter, and a
+ * same-file call chain longer than the pass cap. A write clears a label only in straight-line code of
+ * the scope (function or block) that declares the name; in a branch that scope does not own, a loop or
+ * a closure it may not run, so it only adds to the label. A loop body is walked once, so taint a later
+ * iteration carries back to an earlier line is missed; a labeled block's early `break` and an optional
+ * call `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a search client reads as a
+ * sink.
  *
  * A label says what is tainted: `false` (nothing), `true` (the whole value) or an object whose keys
  * label the value's properties (`{ parsedInput: true }` for a server action's first argument).
@@ -384,6 +387,7 @@ const FUNCTION_TYPES = new Set(["ArrowFunctionExpression", "FunctionDeclaration"
 const BLOCK_SCOPES = new Set(["BlockStatement", "StaticBlock"]);
 // Type positions hold no values; skipping them keeps the walk cheap.
 const TYPE_KEYS = new Set(["parent", "returnType", "typeAnnotation", "typeArguments", "typeParameters"]);
+const KEEPS_LEFT_VALUE = new Set(["+=", "||=", "??=", "&&="]);
 // A same-file call can taint a function visited earlier, so the walk repeats until the labels settle.
 const MAX_TAINT_PASSES = 8;
 
@@ -549,8 +553,11 @@ function walkTaint(program, policy) {
         case "AwaitExpression":
           return labelOf(node.argument);
         case "AssignmentExpression":
-          // `a ||= b`, `a += b`: the result can be, or contain, the left side's old value.
-          return node.operator === "=" ? labelOf(node.right) : union(labelOf(node.left), labelOf(node.right));
+          // `a ||= b`, `a += b`: the result can be, or contain, the left side's old value. `-=` and the
+          // other arithmetic operators produce a number.
+          return KEEPS_LEFT_VALUE.has(node.operator)
+            ? union(labelOf(node.left), labelOf(node.right))
+            : labelOf(node.right);
         case "SequenceExpression":
           return labelOf(node.expressions.at(-1));
         case "ConditionalExpression":
@@ -674,7 +681,7 @@ function walkTaint(program, policy) {
         // Opened inside the branch: each iteration's loop variable belongs to the body.
         scopes.push(blockScope());
         if (node.left.type === "VariableDeclaration") {
-          bind(node.left.declarations[0].id, element, declareIn(node.left.kind));
+          bind(node.left.declarations[0].id, element, declarationSetter(node.left.kind));
         } else if (node.left.type === "Identifier") {
           assign(node.left.name, element);
         }
@@ -683,14 +690,18 @@ function walkTaint(program, policy) {
       });
     };
 
-    const visitDeclaration = (node) => {
-      const declare = declareIn(node.kind);
-      // Redeclaring a `var` the function already has is a write to it: branch-aware like any other.
+    // A declaration's setter. Redeclaring a `var` the function already has is a write to it, so it is
+    // branch-aware like any other write.
+    const declarationSetter = (kind) => {
+      const declare = declareIn(kind);
+      if (kind !== "var") return declare;
       const functionScope = currentFunction();
-      const set =
-        node.kind === "var"
-          ? (name, label) => (functionScope.vars.has(name) ? assign(name, label) : declare(name, label))
-          : declare;
+      return (name, label) => (functionScope.vars.has(name) ? assign(name, label) : declare(name, label));
+    };
+
+    const visitDeclaration = (node) => {
+      const set = declarationSetter(node.kind);
+      const functionScope = currentFunction();
       for (const declarator of node.declarations) {
         // `var x;` again leaves `x` as it was.
         if (!declarator.init && node.kind === "var" && functionScope.vars.has(declarator.id.name)) continue;
@@ -873,13 +884,14 @@ const chainRoot = (expression) => {
   return node?.type === "Identifier" ? node.name : undefined;
 };
 
-// `catchall` is a common method name, so it counts only on a zod chain: one that starts from a zod
-// import or a `ZName` schema, or that takes a zod schema as its argument.
+// A zod chain starts from a zod import, a `ZName` schema, or a local bound to either (see the rule's
+// `VariableDeclarator` visitor).
 const isZodChain = (expression, zodNames) => {
   const root = chainRoot(expression);
   return root !== undefined && (zodNames.has(root) || /^Z[A-Z]/.test(root));
 };
 
+// `catchall` is a common method name, so it counts only when its receiver or its argument is a zod chain.
 const isOpenSchemaCall = (node, zodNames) => {
   const name = calleeName(node);
   if (name === "looseObject") return true;

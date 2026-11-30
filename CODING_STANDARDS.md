@@ -22,16 +22,18 @@ check need hardening.
 
 `formbricks/no-tsx-unit-test` fails a `*.test.tsx` / `*.spec.tsx` (or `.jsx`) file.
 `formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
-`.passthrough()`, `z.looseObject()`, and `.catchall()` without `z.never()` on a zod chain (one starting
-from a zod import or a `ZName` schema, or taking a zod schema). `z.record()`, `z.any()`, `z.unknown()` and
-`z.json()` also accept any key and are not flagged: one that reaches a write's `data` is a review check.
-Each allowlist in `packages/config-oxlint/base.mjs` only shrinks. An entry in `LOOSE_SCHEMA_ALLOWLIST`
-carries the reason its schemas never reach a write's `data` as columns or relations; in a shared types
-file, the one open schema carries a disable comment with that reason instead.
-`formbricks/no-request-regexp` reports request input compiled into a regex only inside one file, and not
-through a function's return value, `this.method(x)`, a call it does not know (`decodeURIComponent(x)`), a
-request argument not named `req` or `request`, or a route's `params`. Those, a pattern loaded from a
-stored survey or filter, and a flow across files are review checks under "Security".
+`.passthrough()`, `z.looseObject()`, and `.catchall()` on a zod chain (one starting from a zod import, a
+`ZName` schema or a local bound to either, or taking a zod schema) unless its argument is zod's `never()`.
+`z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged: one that
+reaches a write's `data` is a review check. Each allowlist in `packages/config-oxlint/base.mjs` only
+shrinks. An entry in `LOOSE_SCHEMA_ALLOWLIST` carries the reason its schemas never reach a write's `data`
+as columns or relations; in a shared types file, the one open schema carries a disable comment with that
+reason instead. `formbricks/no-request-regexp` reports request input compiled into a regex only inside one
+file, and not through a function's return value, `this.method(x)`, a call it does not know
+(`decodeURIComponent(x)`), a request argument not named `req` or `request`, a route's `params`, a closure
+declared before the value, or a same-file call chain longer than the walker's pass cap. Those, a pattern
+loaded from a stored survey or filter, and a flow across files are review checks under "Security". The
+rule's header comment in `packages/config-oxlint/plugins/formbricks.mjs` lists its other edges.
 
 ## The Review Gate
 

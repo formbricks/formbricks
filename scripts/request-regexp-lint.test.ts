@@ -243,6 +243,15 @@ export async function POST(req: Request) {
 }
 const use = (input: any) => new RegExp(input["__proto__"]).test("x");
 `,
+  // A for-of var that may never bind keeps the earlier request value.
+  "for-of-var-redeclaration.ts": `export const run = ({ parsedInput }: any, xs: string[]) => {
+  var p = parsedInput.pattern;
+  for (var p of xs) {
+    void p;
+  }
+  return new RegExp(p).test("x");
+};
+`,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
   "reduce-callback.ts": `export const run = ({ parsedInput }: any) =>
@@ -367,6 +376,28 @@ export const run = ({ parsedInput }: any) => {
     if (new RegExp(term).test("x")) return true;
   }
   return false;
+};
+`,
+  // Compound assignments on clean values stay clean.
+  "clean-compound-assignment.ts": `export const run = ({ parsedInput }: any) => {
+  let n = 0;
+  let s = "^";
+  n += 1;
+  s += "[a-z]+";
+  return new RegExp((s += "$")).test(parsedInput.text) && n > 0;
+};
+`,
+  // A straight-line var redeclaration replaces the request value.
+  "var-straight-line-redeclaration.ts": `export const run = ({ parsedInput }: any) => {
+  var pattern = parsedInput.pattern;
+  var pattern = "^[a-z]+$";
+  return new RegExp(pattern).test("x");
+};
+`,
+  // -= yields a number, not the request string it started from.
+  "numeric-compound-assignment.ts": `export const run = ({ parsedInput }: any) => {
+  let n = parsedInput.count;
+  return new RegExp(String((n -= 1))).test("x");
 };
 `,
   "disable-comment.ts": `export const run = ({ parsedInput }: any) =>
