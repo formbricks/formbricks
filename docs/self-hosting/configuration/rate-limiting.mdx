@@ -9,8 +9,8 @@ Formbricks applies request rate limits to protect against abuse and keep API usa
 Starting with Formbricks v5, rate limiting is split across two layers:
 
 - Envoy Gateway for public and API-key routes that can be enforced at ingress
-- The application server for remaining session-authenticated routes, server actions, and other flows Envoy does
-  not currently cover
+- The application server for remaining session-authenticated routes and other flows Envoy does not currently
+  cover
 
 <Warning>
   Formbricks v5 moves rate limiting for several routes to Envoy Gateway. The application skips its own limiter
@@ -28,7 +28,7 @@ Rate limits are scoped by identifier, depending on the endpoint and enforcement 
 
 - IP hash (for unauthenticated/client-side routes and public actions)
 - API key ID (for Envoy-managed and app-managed authenticated API calls)
-- User ID (for authenticated session-based calls and server actions)
+- User ID (for authenticated session-based calls)
 - Organization ID (for follow-up email dispatch and invitation budgets)
 - Email type, organization, sender and recipient address (for every outgoing email; see [Email Limits](#email-limits))
 

@@ -21,11 +21,12 @@ Modules are organized by feature and can be found in the `modules` directory. Ea
 modules/
 └── feature-name/
    ├── components/ # Feature-specific components
-   ├── lib/ # Business logic and utilities
-   ├── types/ # TypeScript types
-   ├── actions.ts # Server actions
-   └── route.ts # API routes (if needed)
+   ├── hooks/ # TanStack Query hooks (use-*.ts)
+   ├── lib/ # Business logic, utilities and the API client (api-client.ts)
+   └── types/ # TypeScript types
 ```
+
+A module reads and writes data through HTTP routes, called from `lib/api-client.ts` with TanStack Query. The routes live under `app/api/internal/<resource>` (dashboard only) or `app/api/v3` (external callers), not in the module. Modules don't define server actions.
 
 ### Enterprise Edition (EE) Modules
 
