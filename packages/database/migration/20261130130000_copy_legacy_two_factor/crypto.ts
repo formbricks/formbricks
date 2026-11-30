@@ -19,10 +19,12 @@ import { createDecipheriv } from "node:crypto";
  * output and that this decrypts what `apps/web/lib/crypto.ts` writes.
  */
 
-const LEGACY_IV_HEX = "hex";
-
 const getLegacyKey = (encryptionKey: string): Buffer =>
   Buffer.from(encryptionKey, encryptionKey.length === 32 ? "latin1" : "hex");
+
+/** True when `ENCRYPTION_KEY` reads as the 32-byte AES-256 key `apps/web/lib/crypto.ts` expects. */
+export const isUsableLegacyKey = (encryptionKey: string): boolean =>
+  getLegacyKey(encryptionKey).length === 32;
 
 /** `symmetricDecrypt` from `apps/web/lib/crypto.ts`. Throws on a wrong key or a tampered value. */
 export const decryptLegacyValue = (payload: string, encryptionKey: string): string => {
@@ -31,13 +33,13 @@ export const decryptLegacyValue = (payload: string, encryptionKey: string): stri
 
   // Exactly one ":" is the legacy AES-256-CBC format.
   if (parts.length === 2) {
-    const decipher = createDecipheriv("aes-256-cbc", key, Buffer.from(parts[0], LEGACY_IV_HEX));
+    const decipher = createDecipheriv("aes-256-cbc", key, Buffer.from(parts[0], "hex"));
     return decipher.update(parts[1], "hex", "utf8") + decipher.final("utf8");
   }
 
   const [ivHex, encryptedHex, tagHex] = parts;
   // `symmetricEncrypt` always wrote a 16-byte tag; pinning it refuses a truncated one.
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, LEGACY_IV_HEX), {
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, "hex"), {
     authTagLength: 16,
   });
   decipher.setAuthTag(Buffer.from(tagHex, "hex"));

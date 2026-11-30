@@ -4,7 +4,13 @@ import type {
   AutocommitDataMigrationContext,
   AutocommitDataMigrationScript,
 } from "../../src/scripts/migration-runner";
-import { decodeBase32, decryptLegacyValue, encryptForBetterAuth, resolveBetterAuthSecret } from "./crypto";
+import {
+  decodeBase32,
+  decryptLegacyValue,
+  encryptForBetterAuth,
+  isUsableLegacyKey,
+  resolveBetterAuthSecret,
+} from "./crypto";
 
 /**
  * ENG-1825 (ADR 0063): carries legacy 2FA setups into Better Auth's `TwoFactor` table, so a user who set
@@ -30,8 +36,8 @@ import { decodeBase32, decryptLegacyValue, encryptForBetterAuth, resolveBetterAu
  * The run ends with one summary line; when every candidate was unreadable it is logged at `error`, because
  * that almost always means `ENCRYPTION_KEY` isn't the key the setups were written with. Once the right key is
  * back, a skipped row is healed when its user next signs in (the sign-in heal, and from ENG-1825's verify
- * hooks the insert-only fallback), or by the 6.4 copy. A missing key is a configuration error, not an
- * unreadable row: the run refuses to start without it, before anything is written, and retries next boot.
+ * hooks the insert-only fallback), or by the 6.4 copy. A missing or malformed key is a configuration error,
+ * not an unreadable row: the run refuses to start with it, before anything is written, and retries next boot.
  *
  * **Autocommit.** Rows commit one by one under the runner's advisory lock, and a re-run starts from the
  * top and finds only the rows still missing, so an interrupted run is safe to resume.
@@ -56,6 +62,10 @@ export interface TLegacyTwoFactorKeys {
   encryptionKey: string | undefined;
   betterAuthSecret: string | undefined;
 }
+
+type TReadableKeys = { encryptionKey: string; betterAuthSecret: string };
+/** A `TwoFactor` row's encrypted columns, as Better Auth stores them. */
+type TTwoFactorValues = { secret: string; backupCodes: string };
 
 export interface TLegacyTwoFactorCopyStats {
   candidates: number;
@@ -126,8 +136,8 @@ const readLegacyBackupCodes = (encryptedCodes: string | null, encryptionKey: str
  */
 export const buildTwoFactorValues = (
   row: Pick<TCandidateRow, "twoFactorSecret" | "backupCodes">,
-  keys: { encryptionKey: string; betterAuthSecret: string }
-): { secret: string; backupCodes: string } => {
+  keys: TReadableKeys
+): TTwoFactorValues => {
   const secret = readLegacySecret(row.twoFactorSecret, keys.encryptionKey);
   const backupCodes = readLegacyBackupCodes(row.backupCodes, keys.encryptionKey);
   return {
@@ -163,7 +173,7 @@ const fetchCandidates = (prisma: TPrismaHandle, cursor: string): Promise<TCandid
 const insertTwoFactor = async (
   prisma: TPrismaHandle,
   row: TCandidateRow,
-  values: { secret: string; backupCodes: string }
+  values: TTwoFactorValues
 ): Promise<boolean> => {
   const written = await prisma.$executeRawUnsafe(
     `INSERT INTO "TwoFactor" ("id", "secret", "backupCodes", "userId", "verified")
@@ -184,18 +194,30 @@ const insertTwoFactor = async (
   return Number(written) === 1;
 };
 
-type TReadableKeys = { encryptionKey: string; betterAuthSecret: string };
 type TRowOutcome = "copied" | "skipped" | "unreadable";
 
-/** Both keys, or an error naming the missing one. Thrown only once there are setups to copy. */
-const requireKeys = (keys: TLegacyTwoFactorKeys): TReadableKeys => {
-  if (!keys.encryptionKey) {
-    throw new Error("ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read");
+const keyProblem = (keys: TLegacyTwoFactorKeys): string | null => {
+  if (!keys.encryptionKey) return "ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read";
+  if (!isUsableLegacyKey(keys.encryptionKey)) {
+    return "ENCRYPTION_KEY must be 32 characters or 64 hex characters to read the legacy two-factor setups";
   }
   if (!keys.betterAuthSecret) {
-    throw new Error(
-      "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set, so the legacy two-factor setups cannot be copied"
-    );
+    return "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set, so the legacy two-factor setups cannot be copied";
+  }
+  return null;
+};
+
+/**
+ * Both keys, or an error naming the problem. Thrown only once there are setups to copy. Logged first,
+ * because the runner logs a failed migration's stack without its message; the line names the variable,
+ * never its value.
+ */
+const requireKeys = (keys: TLegacyTwoFactorKeys): TReadableKeys => {
+  const problem = keyProblem(keys);
+  if (problem || !keys.encryptionKey || !keys.betterAuthSecret) {
+    const message = problem ?? "The legacy two-factor keys are not set";
+    logger.error(message);
+    throw new Error(message);
   }
   return { encryptionKey: keys.encryptionKey, betterAuthSecret: keys.betterAuthSecret };
 };
@@ -204,27 +226,30 @@ const copyRow = async (
   prisma: TPrismaHandle,
   row: TCandidateRow,
   keys: TReadableKeys
-): Promise<TRowOutcome> => {
-  let values: { secret: string; backupCodes: string };
+): Promise<{ outcome: TRowOutcome; reason?: TUnreadableReason }> => {
+  let values: TTwoFactorValues;
   try {
     values = buildTwoFactorValues(row, keys);
   } catch (error) {
     const reason = getUnreadableReason(error);
     if (!reason) throw error;
     logger.warn({ userId: row.id, reason }, "Skipped an unreadable legacy two-factor setup");
-    return "unreadable";
+    return { outcome: "unreadable", reason };
   }
-  return (await insertTwoFactor(prisma, row, values)) ? "copied" : "skipped";
+  return { outcome: (await insertTwoFactor(prisma, row, values)) ? "copied" : "skipped" };
 };
 
-const logSummary = (stats: TLegacyTwoFactorCopyStats): void => {
+/** `decryptFailures` counts the unreadable rows whose reason was `decrypt`, the wrong-key signature. */
+const logSummary = (stats: TLegacyTwoFactorCopyStats, decryptFailures: number): void => {
   const summary = `Legacy two-factor copy complete: ${stats.copied.toString()} copied, ${stats.skipped.toString()} skipped, ${stats.unreadable.toString()} unreadable`;
 
   if (stats.unreadable === 0) {
     logger.info(summary);
   } else if (stats.unreadable === stats.candidates) {
     logger.error(
-      `${summary}. No legacy two-factor setup could be read: ENCRYPTION_KEY is probably not the key they were written with.`
+      decryptFailures === stats.unreadable
+        ? `${summary}. No legacy two-factor setup could be read: ENCRYPTION_KEY is probably not the key they were written with.`
+        : `${summary}. No legacy two-factor setup could be read.`
     );
   } else {
     logger.warn(summary);
@@ -242,6 +267,7 @@ export const copyLegacyTwoFactor = async (
 ): Promise<TLegacyTwoFactorCopyStats> => {
   const stats: TLegacyTwoFactorCopyStats = { candidates: 0, copied: 0, skipped: 0, unreadable: 0 };
   let readableKeys: TReadableKeys | null = null;
+  let decryptFailures = 0;
   let cursor = "";
 
   for (;;) {
@@ -254,18 +280,20 @@ export const copyLegacyTwoFactor = async (
     stats.candidates += rows.length;
 
     for (const row of rows) {
-      stats[await copyRow(prisma, row, readableKeys)] += 1;
+      const { outcome, reason } = await copyRow(prisma, row, readableKeys);
+      stats[outcome] += 1;
+      if (reason === "decrypt") decryptFailures += 1;
     }
   }
 
-  logSummary(stats);
+  logSummary(stats, decryptFailures);
   return stats;
 };
 
 export const copyLegacyTwoFactorMigration: AutocommitDataMigrationScript = {
   type: "data",
   id: "t89xktxeyh1ox7dhp2yekjdi",
-  name: "20261130120000_copy_legacy_two_factor",
+  name: "20261130130000_copy_legacy_two_factor",
   transactional: false,
   // The migration runs in the app image, whose environment carries the same keys as the pods.
   run: async ({ prisma, signal }) => {

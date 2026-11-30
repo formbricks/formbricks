@@ -49,41 +49,47 @@ authentication up again, and a backup code that was already used stays used.
 
 - **Keep `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` as they are.** The migration reads the old
   setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
-  `BETTER_AUTH_SECRET` isn't set). With a different key, it can't read them.
+  `BETTER_AUTH_SECRET` isn't set). With a different `ENCRYPTION_KEY` it can't read the old setups, and a different
+  `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable. The migration stops before
+  writing anything if `ENCRYPTION_KEY` is missing or malformed, or both auth secrets are missing.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
 ### Check that it worked
 
-The migration prints one summary line:
-
-```text
-Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
-```
-
-- **Docker Compose and one-click:** `./formbricks.sh update` and `docker compose run … formbricks-migrate` print it
-  to your terminal. `docker compose logs formbricks-migrate` has it only when the migration ran under
-  `docker compose up`.
-- **Kubernetes:** `kubectl logs -n formbricks job/formbricks-migration`. By default the chart deletes the Job 300
-  seconds after it finishes, so read your log aggregation after that.
-
-What the counts mean:
-
-- **`0 unreadable`:** nothing to do. `skipped` counts setups that changed while the migration ran. They are fine.
-- **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
-  `userId` and a `reason`. Those users can't sign in until it's fixed: their password works, but the two-factor step
-  fails.
-- **All unreadable:** the summary is logged as an error. `ENCRYPTION_KEY` is almost certainly not the key these
-  setups were written with.
-
-No log? In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account whose
-setup still waits to be carried over. No rows means they all were:
+In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account whose setup still
+waits to be carried over. No rows means they all were:
 
 ```sql
 SELECT u."id", u."email" FROM "User" u
 WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM "TwoFactor" t WHERE t."userId" = u."id");
 ```
+
+The migration's log says the same. Problems are always logged:
+
+- **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
+  `userId` and a `reason`, followed by a warning summary. Those users can't sign in until it's fixed: their password
+  works, but the two-factor step fails.
+- **All unreadable:** the summary is logged as an error. When every one failed with `reason` `decrypt`, the summary
+  says so: `ENCRYPTION_KEY` is almost certainly not the key these setups were written with.
+
+When every setup was copied, the summary is an info line, which shows only with `LOG_LEVEL=info` (the default in
+production is `warn`):
+
+```text
+Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
+```
+
+`skipped` counts setups that changed while the migration ran. They are fine.
+
+Where to find the log:
+
+- **Docker Compose and one-click:** `./formbricks.sh update` and `docker compose run … formbricks-migrate` print it
+  to your terminal. `docker compose logs formbricks-migrate` has it only when the migration ran under
+  `docker compose up`.
+- **Kubernetes:** `kubectl logs -n formbricks job/formbricks-migration`. By default the chart deletes the Job 300
+  seconds after it finishes, so read your log aggregation after that.
 
 ### If accounts are unreadable
 
@@ -104,8 +110,10 @@ WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
    COMMIT;
    ```
 
-   To find a user's id from their email, run `SELECT "id" FROM "User" WHERE "email" = 'person@example.com';`. The
-   user then signs in with their password and turns two-factor authentication on again.
+   To find a user's id from their email, run
+   `SELECT "id" FROM "User" WHERE lower("email") = lower('person@example.com');`. The user then signs in with their
+   password and turns two-factor authentication on again. Formbricks doesn't audit or announce this reset, so record
+   who did it, when and why, and tell the user.
 3. **Or restore the backup** you took before the upgrade. Rolling back to 6.2 always means restoring that backup.
 
 ## Rate limits return without Envoy

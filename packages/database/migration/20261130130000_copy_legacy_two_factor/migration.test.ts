@@ -103,14 +103,15 @@ describe("buildTwoFactorValues", () => {
   });
 });
 
-describe("copyLegacyTwoFactor", () => {
-  type TRow = { id: string; twoFactorSecret: string; backupCodes: string | null };
-  const row = (id: string, secret = encryptGcm(SECRET)): TRow => ({
-    id,
-    twoFactorSecret: secret,
-    backupCodes: null,
-  });
+type TRow = { id: string; twoFactorSecret: string; backupCodes: string | null };
+/** A candidate row as the migration's page query returns it. */
+const row = (id: string, secret = encryptGcm(SECRET)): TRow => ({
+  id,
+  twoFactorSecret: secret,
+  backupCodes: null,
+});
 
+describe("copyLegacyTwoFactor", () => {
   const prismaWith = (pages: TRow[][], written: number[] = []) => {
     const queue = [...pages];
     return {
@@ -184,6 +185,18 @@ describe("copyLegacyTwoFactor", () => {
     );
   });
 
+  test("does not blame the key when every candidate fails the shape check", async () => {
+    const stats = await copyLegacyTwoFactor(
+      prismaWith([[row("a", encryptGcm("not base32")), row("b", encryptGcm("also not"))]]) as never,
+      KEYS
+    );
+
+    expect(stats).toMatchObject({ candidates: 2, unreadable: 2 });
+    expect(logger.error).toHaveBeenCalledWith(
+      "Legacy two-factor copy complete: 0 copied, 0 skipped, 2 unreadable. No legacy two-factor setup could be read."
+    );
+  });
+
   test.each([
     [{ encryptionKey: undefined, betterAuthSecret: AUTH_SECRET }, "ENCRYPTION_KEY is not set"],
     [
@@ -195,7 +208,21 @@ describe("copyLegacyTwoFactor", () => {
 
     await expect(copyLegacyTwoFactor(prisma as never, keys)).rejects.toThrow(message);
     expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    // The runner logs a failed migration without its message, so the reason is logged here.
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining(message));
   });
+
+  test.each(["short", "z".repeat(64), "0123456789abcdef".repeat(3)])(
+    "refuses a malformed ENCRYPTION_KEY (%s) before writing anything",
+    async (encryptionKey) => {
+      const prisma = prismaWith([[row("a")]]);
+
+      await expect(copyLegacyTwoFactor(prisma as never, { ...KEYS, encryptionKey })).rejects.toThrow(
+        "ENCRYPTION_KEY must be 32 characters or 64 hex characters"
+      );
+      expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+    }
+  );
 
   test("does nothing on a database with no candidates, even without keys", async () => {
     const prisma = prismaWith([]);
@@ -252,8 +279,4 @@ describe("copyLegacyTwoFactorMigration", () => {
     const secret = (prisma.$executeRawUnsafe.mock.calls[0] as unknown[])[2] as string;
     expect(decryptBetterAuth(secret)).toBe("12345678901234567890");
   });
-
-  function row(id: string) {
-    return { id, twoFactorSecret: encryptGcm(SECRET), backupCodes: null };
-  }
 });
