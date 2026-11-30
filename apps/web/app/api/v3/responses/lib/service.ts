@@ -8,7 +8,8 @@ import { type TKeysetCursor, keysetOrderBy, keysetPagePredicate } from "@/app/ap
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { deleteDisplay } from "@/lib/display/service";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
-import { RESPONSE_COUNT_CAP, type TResponseCount, responseCountRelation } from "@/lib/response/count-cap";
+import { type TResponseCountPrecision, countResponsesMatching } from "@/lib/response/capped-count";
+import { RESPONSE_COUNT_CAP, type TResponseCount } from "@/lib/response/count-cap";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
@@ -604,7 +605,7 @@ export async function countV3Responses({
 }: {
   access: TSurveyActorContext;
   filter: TV3ResponsesFilter;
-  precision: "capped" | "exact";
+  precision: TResponseCountPrecision;
   /**
    * The cap the capped path stops at. Defaults to {@link RESPONSE_COUNT_CAP} and no caller passes
    * anything else — it exists so the `gte` branch is reachable in a test. Pinning it otherwise needs a
@@ -617,27 +618,7 @@ export async function countV3Responses({
    */
   cap?: number;
 }): Promise<TResponseCount> {
-  const where = Prisma.join(scopeAndFilters(filter, access), " AND ");
-  const effectiveCap = Math.min(cap, RESPONSE_COUNT_CAP);
-
-  if (precision === "exact") {
-    const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
-      SELECT count(*)::bigint AS count FROM "Response" r WHERE ${where}
-    `;
-
-    return { count: Number(row?.count ?? 0), relation: "eq" };
-  }
-
-  // Counted over a bounded subquery rather than with a plain `count(*)`: the LIMIT lets PostgreSQL
-  // stop walking the index once the cap is reached, which is the entire point of capping.
-  const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
-    SELECT count(*)::bigint AS count
-    FROM (SELECT 1 FROM "Response" r WHERE ${where} LIMIT ${effectiveCap}) AS capped
-  `;
-
-  const count = Number(row?.count ?? 0);
-
-  return { count, relation: responseCountRelation(count, effectiveCap) };
+  return countResponsesMatching(Prisma.join(scopeAndFilters(filter, access), " AND "), precision, cap);
 }
 
 /** One response, scoped. Returns `null` for both "does not exist" and "not in this workspace". */

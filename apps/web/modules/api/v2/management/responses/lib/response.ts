@@ -4,14 +4,19 @@ import { Prisma, Response } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { isDisplayOfSurvey } from "@/lib/display/service";
-import { RESPONSE_COUNT_CAP, type TResponseCount, responseCountRelation } from "@/lib/response/count-cap";
+import { countResponsesMatching } from "@/lib/response/capped-count";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
   getOrganizationIdFromWorkspaceId,
 } from "@/modules/api/v2/management/responses/lib/organization";
-import { getResponsesQuery } from "@/modules/api/v2/management/responses/lib/utils";
+import {
+  getResponsesCountWhereSql,
+  getResponsesQuery,
+} from "@/modules/api/v2/management/responses/lib/utils";
 import { TGetResponsesFilter, TResponseInput } from "@/modules/api/v2/management/responses/types/responses";
 import { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import { ApiResponseWithMeta } from "@/modules/api/v2/types/api-success";
@@ -20,36 +25,22 @@ import {
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 
-/**
- * How many responses match the list's filter. Counted on every page, so the default walks at most
- * {@link RESPONSE_COUNT_CAP} rows: `take` makes Prisma count over a `LIMIT`ed subquery, and PostgreSQL
- * stops there instead of visiting every match. Never pass the page's `skip` here: the total is for the
- * whole filter, not what is left after the offset.
- */
-const countResponses = async (
-  where: Prisma.ResponseWhereInput | undefined,
-  precision: TGetResponsesFilter["precision"]
-): Promise<TResponseCount> => {
-  if (precision === "exact") {
-    return { count: await prisma.response.count({ where }), relation: "eq" };
-  }
-
-  const count = await prisma.response.count({ where, take: RESPONSE_COUNT_CAP });
-  return { count, relation: responseCountRelation(count, RESPONSE_COUNT_CAP) };
-};
-
 export const getResponses = async (
   workspaceIds: string[],
   params: TGetResponsesFilter,
-  /** ENG-3282: the API key's visibility clause on the response's survey. */
-  visibleSurveyWhere: Prisma.SurveyWhereInput = {}
+  /** ENG-3282: who is reading, for the visibility rule on the response's survey. */
+  access: TSurveyActorContext
 ): Promise<Result<ApiResponseWithMeta<Response[]>, ApiErrorResponseV2>> => {
   try {
-    const query = getResponsesQuery(workspaceIds, params, visibleSurveyWhere);
-
+    // The page and the count read the same filter: one as a Prisma `where`, the other as SQL, because a
+    // capped count must not be ordered (see `countResponsesMatching`). Never pass the page's `skip` to
+    // the count: the total is for the whole filter.
     const [responses, total] = await Promise.all([
-      prisma.response.findMany(query),
-      countResponses(query.where, params.precision),
+      prisma.response.findMany(getResponsesQuery(workspaceIds, params, buildVisibleSurveyWhere(access))),
+      countResponsesMatching(
+        getResponsesCountWhereSql(workspaceIds, params, access),
+        params.precision ?? "capped"
+      ),
     ]);
 
     return ok({

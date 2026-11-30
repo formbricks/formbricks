@@ -13,12 +13,17 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
-import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
+import { countResponsesMatching } from "@/lib/response/capped-count";
+import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
   getOrganizationIdFromWorkspaceId,
 } from "@/modules/api/v2/management/responses/lib/organization";
+import {
+  getResponsesCountWhereSql,
+  getResponsesQuery,
+} from "@/modules/api/v2/management/responses/lib/utils";
 import type { ApiErrorResponseV2 } from "@/modules/api/v2/types/api-error";
 import {
   evaluateResponseQuotas,
@@ -45,6 +50,8 @@ vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   evaluateResponseQuotas: vi.fn(),
   loadQuotaEvaluationContext: vi.fn(),
 }));
+
+vi.mock("@/lib/response/capped-count", () => ({ countResponsesMatching: vi.fn() }));
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -343,18 +350,22 @@ describe("Response Lib", () => {
   });
 
   describe("getResponses", () => {
-    test("returns the page with a capped total that is exact below the cap", async () => {
+    const API_KEY = { enforced: true, kind: "apiKey" } as const;
+
+    test("pages with the Prisma filter and counts the same filter as SQL, without the offset", async () => {
       vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockResolvedValue(1);
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 1, relation: "eq" });
+      const params = { ...responseFilter, skip: 20 };
 
-      const result = await getResponses([workspaceId], { ...responseFilter, skip: 20 });
+      const result = await getResponses([workspaceId], params, API_KEY);
 
-      // The count takes the filter and the cap, never the page's offset.
-      const [findManyArgs] = vi.mocked(prisma.response.findMany).mock.calls[0];
-      expect(prisma.response.count).toHaveBeenCalledWith({
-        where: findManyArgs?.where,
-        take: RESPONSE_COUNT_CAP,
-      });
+      expect(prisma.response.findMany).toHaveBeenCalledWith(
+        getResponsesQuery([workspaceId], params, buildVisibleSurveyWhere(API_KEY))
+      );
+      expect(countResponsesMatching).toHaveBeenCalledWith(
+        getResponsesCountWhereSql([workspaceId], params, API_KEY),
+        "capped"
+      );
       expect(result).toEqual({
         ok: true,
         data: {
@@ -364,62 +375,43 @@ describe("Response Lib", () => {
       });
     });
 
-    test("reports the total as a lower bound once the count reaches the cap", async () => {
+    test("passes the precision through and reports the count's relation", async () => {
       vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockResolvedValue(RESPONSE_COUNT_CAP);
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 10_000, relation: "gte" });
 
-      const result = await getResponses([workspaceId], responseFilter);
+      const result = await getResponses(
+        [workspaceId],
+        { ...responseFilter, surveyId: response.surveyId, precision: "exact" },
+        API_KEY
+      );
 
-      expect(result.ok && result.data.meta).toMatchObject({
-        total: RESPONSE_COUNT_CAP,
-        totalRelation: "gte",
-      });
+      expect(vi.mocked(countResponsesMatching).mock.calls[0][1]).toBe("exact");
+      expect(result.ok && result.data.meta).toMatchObject({ total: 10_000, totalRelation: "gte" });
     });
 
-    test("counts every match without a cap when precision is exact", async () => {
+    test.each([
+      [
+        "findMany",
+        () => vi.mocked(prisma.response.findMany).mockRejectedValue(new Error("Internal server error")),
+      ],
+      [
+        "the count",
+        () => vi.mocked(countResponsesMatching).mockRejectedValue(new Error("Internal server error")),
+      ],
+    ])("returns an internal_server_error when %s fails", async (_label, fail) => {
       vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockResolvedValue(RESPONSE_COUNT_CAP + 5);
+      vi.mocked(countResponsesMatching).mockResolvedValue({ count: 0, relation: "eq" });
+      fail();
 
-      const result = await getResponses([workspaceId], {
-        ...responseFilter,
-        surveyId: response.surveyId,
-        precision: "exact",
-      });
+      const result = await getResponses([workspaceId], responseFilter, API_KEY);
 
-      const [countArgs] = vi.mocked(prisma.response.count).mock.calls[0];
-      expect(countArgs).not.toHaveProperty("take");
-      expect(result.ok && result.data.meta).toMatchObject({
-        total: RESPONSE_COUNT_CAP + 5,
-        totalRelation: "eq",
-      });
-    });
-
-    test("return an internal_server_error error if prisma findMany fails", async () => {
-      vi.mocked(prisma.response.findMany).mockRejectedValue(new Error("Internal server error"));
-      vi.mocked(prisma.response.count).mockResolvedValue(0);
-
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
+      expect(result).toEqual({
+        ok: false,
+        error: {
           type: "internal_server_error",
           details: [{ field: "responses", issue: "Internal server error" }],
-        });
-      }
-    });
-
-    test("return an internal_server_error error if prisma count fails", async () => {
-      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
-      vi.mocked(prisma.response.count).mockRejectedValue(new Error("Internal server error"));
-
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(result.ok).toBe(false);
-      if (!result.ok) {
-        expect(result.error).toEqual({
-          type: "internal_server_error",
-          details: [{ field: "responses", issue: "Internal server error" }],
-        });
-      }
+        },
+      });
     });
   });
 });

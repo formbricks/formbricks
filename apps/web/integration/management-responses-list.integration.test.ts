@@ -3,14 +3,17 @@ import { prisma } from "@formbricks/database";
 import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
 import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
+import { API_KEY_SURVEY_ACTOR } from "@/lib/survey/visibility/api-key";
+import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getResponses } from "@/modules/api/v2/management/responses/lib/response";
+import { getResponsesQuery } from "@/modules/api/v2/management/responses/lib/utils";
 import { GET as listResponses } from "@/modules/api/v2/management/responses/route";
 import { ZGetResponsesFilter } from "@/modules/api/v2/management/responses/types/responses";
 
 /**
  * `GET /api/v2/management/responses` against real Postgres (ENG-3799). The unit tests pin the arguments
- * handed to Prisma; only a real database shows that `count({ take })` stops at the cap and stays inside the
- * key's workspaces.
+ * handed to Prisma; only a real database shows that the capped count stops at the cap, stays inside the key's
+ * workspaces, and agrees with the page query on every filter.
  */
 
 let owner: TApiOwner;
@@ -29,7 +32,7 @@ const seedResponses = (count: number) =>
   prisma.response.createMany({ data: Array.from({ length: count }, () => ({ surveyId, finished: true })) });
 
 const list = (query: Record<string, unknown>) =>
-  getResponses([owner.workspaceId], ZGetResponsesFilter.parse(query));
+  getResponses([owner.workspaceId], ZGetResponsesFilter.parse(query), API_KEY_SURVEY_ACTOR);
 
 describe("meta.total", () => {
   test("is exact below the cap and counts only the key's workspaces", async () => {
@@ -58,6 +61,89 @@ describe("meta.total", () => {
 
     const exact = await list({ limit: 1, surveyId, precision: "exact" });
     expect(exact.ok && exact.data.meta).toMatchObject({ total: RESPONSE_COUNT_CAP + 1, totalRelation: "eq" });
+  });
+});
+
+// The page filters with a Prisma `where`, the count with hand-written SQL (Prisma cannot cap a count
+// without sorting every match). This pins the two together on every filter the list takes, including
+// the visibility rule and the tenant scope, so a new filter added to one and not the other fails here.
+describe("the count's SQL filter matches the page's Prisma filter", () => {
+  const JAN = new Date("2026-01-10T00:00:00.000Z");
+  const FEB = new Date("2026-02-10T00:00:00.000Z");
+  let contactId: string;
+
+  beforeEach(async () => {
+    ({ id: contactId } = await prisma.contact.create({
+      data: { workspaceId: owner.workspaceId },
+      select: { id: true },
+    }));
+    const { id: secondSurveyId } = await prisma.survey.create({
+      data: { name: "Second", type: "link", status: "inProgress", workspaceId: owner.workspaceId },
+      select: { id: true },
+    });
+    // An API key never sees a restricted survey, so its responses count nowhere.
+    const { id: restrictedSurveyId } = await prisma.survey.create({
+      data: {
+        name: "Restricted",
+        type: "link",
+        status: "inProgress",
+        workspaceId: owner.workspaceId,
+        visibility: "restricted",
+      },
+      select: { id: true },
+    });
+    const other = await seedOwner("other");
+    const { id: otherSurveyId } = await prisma.survey.create({
+      data: { name: "Other", type: "link", status: "inProgress", workspaceId: other.workspaceId },
+      select: { id: true },
+    });
+
+    await prisma.response.createMany({
+      data: [
+        { surveyId, createdAt: JAN, updatedAt: FEB },
+        { surveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId, createdAt: FEB, updatedAt: FEB, contactId },
+        { surveyId: secondSurveyId, createdAt: JAN, updatedAt: JAN },
+        { surveyId: secondSurveyId, createdAt: FEB, updatedAt: FEB },
+        { surveyId: restrictedSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId: otherSurveyId, createdAt: JAN, updatedAt: JAN },
+      ],
+    });
+  });
+
+  test.each([
+    ["no filter", {}],
+    ["surveyId", () => ({ surveyId })],
+    ["contactId", () => ({ contactId })],
+    ["createdAt range", { startDate: "2026-01-01T00:00:00Z", endDate: "2026-01-31T00:00:00Z" }],
+    [
+      "updatedAt range",
+      { filterDateField: "updatedAt", startDate: "2026-02-01T00:00:00Z", endDate: "2026-02-28T00:00:00Z" },
+    ],
+    ["everything at once", () => ({ surveyId, contactId, startDate: "2026-02-01T00:00:00Z" })],
+  ] as const)("%s", async (_label, filter) => {
+    const query = ZGetResponsesFilter.parse({
+      limit: 250,
+      ...(typeof filter === "function" ? filter() : filter),
+    });
+    const prismaWhere = getResponsesQuery(
+      [owner.workspaceId],
+      query,
+      buildVisibleSurveyWhere(API_KEY_SURVEY_ACTOR)
+    ).where;
+    const expected = await prisma.response.count({ where: prismaWhere });
+
+    const capped = await getResponses([owner.workspaceId], query, API_KEY_SURVEY_ACTOR);
+    const exact = await getResponses(
+      [owner.workspaceId],
+      { ...query, precision: "exact" },
+      API_KEY_SURVEY_ACTOR
+    );
+
+    expect(expected).toBeGreaterThan(0);
+    expect(capped.ok && capped.data.meta?.total).toBe(expected);
+    expect(exact.ok && exact.data.meta?.total).toBe(expected);
+    expect(capped.ok && capped.data.data).toHaveLength(expected);
   });
 });
 
