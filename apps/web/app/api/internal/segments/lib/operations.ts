@@ -1,6 +1,6 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
-import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
+import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TSegment, type TSegmentUpdateInput, ZSegmentFilters } from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
@@ -37,6 +37,7 @@ import {
   assertSegmentSurveyFiltersVisible,
   assertSurveyInteractionSurveyIds,
   checkForRecursiveSegmentFilter,
+  isPrivateSegmentOfHiddenSurvey,
   restoreHiddenSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import {
@@ -293,11 +294,17 @@ export async function updateSegmentOperation({
   let oldObject: TSegment;
   let updated: TSegment;
   try {
-    const [visibleSurveyWhere, storedSegment] = await Promise.all([
+    const [visibleSurveyWhere, storedSegment, actor] = await Promise.all([
       getUserVisibleSurveyWhere(userId, organizationId),
       getSegment(segmentId),
+      resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
     ]);
     oldObject = storedSegment;
+    // ENG-7556: a private segment is its survey's targeting, and the answer carries its filters. Checked
+    // before the write check below, so a hidden survey's segment answers 404, not a 403 naming it.
+    if (await isPrivateSegmentOfHiddenSurvey(oldObject, actor)) {
+      throw new ResourceNotFoundError("segment", segmentId);
+    }
     // Only a filter change reaches the surveys on segments nesting this one; the editor sends the filters
     // with every save, so compare. The sent tree lacks the ids the caller can't see, so a viewer missing
     // some always looks up the nesting surveys (fails closed).
@@ -318,7 +325,6 @@ export async function updateSegmentOperation({
     );
     if (refused) return refused;
 
-    const actor = await resolveSurveyActorContext({ type: "user", id: userId }, organizationId);
     // Filters sent back unchanged are not written: a rename must not put back filters someone else changed
     // since this request read them, without the nesting check a filter change gets.
     const { filters: sentFilters, ...rest } = body;
