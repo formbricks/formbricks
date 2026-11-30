@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { getSsoProviderDisplayNames } from "@/modules/ee/sso/lib/provider-display-name";
 import type { TSsoIdentityProvider } from "@/modules/ee/sso/lib/provider-normalization";
 import { sendSsoSignInHintEmail } from "@/modules/email";
@@ -39,8 +40,8 @@ export const sendSsoSignInHint = async (
       logger.error({ userId: user.id }, "SSO sign-in hint email was not sent (mailer reported no delivery)");
     }
   } catch (error) {
-    // `err`, not `error`: pino serializes an Error's message and stack only under `err`, and after the
-    // response this line is the only trace a failure leaves.
-    logger.error({ err: error, userId: user.id }, "Failed to send SSO sign-in hint email");
+    // Name and frames only, since a mailer error can quote the address. After the response this line is
+    // the only trace a failure leaves.
+    logger.error({ ...loggableError(error), userId: user.id }, "Failed to send SSO sign-in hint email");
   }
 };

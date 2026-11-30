@@ -202,7 +202,7 @@ describe("processPasswordResetRequest", () => {
       expect(auth.api.requestPasswordReset).not.toHaveBeenCalled();
       expect(logger.warn).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith(
-        { err: error },
+        expect.objectContaining({ errName: error.name }),
         "Forgot-password request failed after the response"
       );
     });
@@ -254,9 +254,11 @@ describe("processPasswordResetRequest", () => {
 
       await expect(process()).resolves.toBeUndefined();
       expect(logger.error).toHaveBeenCalledWith(
-        { err: error },
+        expect.objectContaining({ errName: error.name }),
         "Forgot-password request failed after the response"
       );
+      // A database error can quote the address it looked up, so the message never reaches the log.
+      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("db down");
     });
 
     test("swallows and logs a failed reset request", async () => {

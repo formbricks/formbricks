@@ -140,7 +140,7 @@ export const processPasswordResetRequest = async ({
       requestMetadata,
     });
   } catch (error) {
-    // `err`, not `error`: pino serializes an Error's message and stack only under `err`.
-    logger.error({ err: error }, "Forgot-password request failed after the response");
+    // Name and frames only: a mailer or database error can quote the address.
+    logger.error(loggableError(error), "Forgot-password request failed after the response");
   }
 };

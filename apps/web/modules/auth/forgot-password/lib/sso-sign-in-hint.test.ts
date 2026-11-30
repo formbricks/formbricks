@@ -90,8 +90,10 @@ describe("sendSsoSignInHint", () => {
 
     await expect(sendSsoSignInHint(user, ["azuread"])).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith(
-      { err: error, userId: user.id },
+      expect.objectContaining({ errName: "Error", userId: user.id }),
       "Failed to send SSO sign-in hint email"
     );
+    // A mailer error can quote the address, so the message never reaches the log.
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("smtp down");
   });
 });
