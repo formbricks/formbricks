@@ -44,6 +44,31 @@ describe("ZSignupBody — Turnstile requirement (ENG-3988)", () => {
   });
 });
 
+describe("ZSignupBody — the fields a person types", () => {
+  beforeEach(() => {
+    constants.IS_TURNSTILE_CONFIGURED = false;
+  });
+
+  const issuePaths = (value: unknown) => {
+    const result = ZSignupBody.safeParse(value);
+    return result.success ? [] : [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
+  };
+
+  test("accepts a name, an email and a password that meet the rules", () => {
+    expect(issuePaths(input)).toEqual([]);
+  });
+
+  test.each([
+    ["no name", { name: "" }, "name"],
+    ["a name of only spaces", { name: "   " }, "name"],
+    ["an email without an address", { email: "invalid" }, "email"],
+    ["a password too short, without a capital or a digit", { password: "invalid" }, "password"],
+    ["a long password without a capital or a digit", { password: "invalid-password" }, "password"],
+  ])("refuses %s, on that field only", (_label, overrides, field) => {
+    expect(issuePaths({ ...input, ...overrides })).toEqual([field]);
+  });
+});
+
 describe("ZSignupBody — input limits", () => {
   beforeEach(() => {
     constants.IS_TURNSTILE_CONFIGURED = false;

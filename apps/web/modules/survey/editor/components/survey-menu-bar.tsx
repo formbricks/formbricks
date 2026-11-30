@@ -38,7 +38,10 @@ import { getInvalidSurveyTargets, isFlowTabIssue } from "@/modules/survey/editor
 import { getLogicDestinationErrorMessage } from "@/modules/survey/editor/lib/logic-destination-error";
 import { describeMissingLabelIssue } from "@/modules/survey/editor/lib/missing-label-message";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
-import { buildSurveySavePayload } from "@/modules/survey/editor/lib/survey-save-payload";
+import {
+  buildDraftSurveyToPersist,
+  buildSurveySavePayload,
+} from "@/modules/survey/editor/lib/survey-save-payload";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { scrollElementCardIntoView } from "@/modules/survey/editor/lib/utils";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
@@ -350,13 +353,6 @@ export const SurveyMenuBar = ({
    * normalizes all three away before comparing (`editor/lib/unsaved-changes.ts`). Without that
    * normalization a `isDeepEqual` fails on the key count alone and the auto-save never stops.
    */
-  const getDraftSurveyToPersist = (draftSurvey: TSurvey, segment: TSegment | null): TSurveyDraft => ({
-    ...draftSurvey,
-    closeOn: draftSurvey.publishOn ? null : draftSurvey.closeOn,
-    publishOn: null,
-    segment,
-    status: "draft",
-  });
 
   const handleBack = () => {
     if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
@@ -677,7 +673,7 @@ export const SurveyMenuBar = ({
     try {
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
-      const savedSurvey = await saveSurveyDraft(getDraftSurveyToPersist(localSurvey, segment));
+      const savedSurvey = await saveSurveyDraft(buildDraftSurveyToPersist(localSurvey, segment));
 
       setIsSurveySaving(false);
       setLocalSurvey(savedSurvey);

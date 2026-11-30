@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getNormalizedVisibility, normalizeSurveyFilters } from "./utils";
+import { getNormalizedVisibility, normalizeSurveyFilters, shouldWarnBeforeEditing } from "./utils";
 
 describe("normalizeSurveyFilters", () => {
   test("returns the normalized default filters when input is empty", () => {
@@ -70,5 +70,20 @@ describe("getNormalizedVisibility", () => {
     expect(getNormalizedVisibility(["private", 1, null])).toEqual([]);
     expect(getNormalizedVisibility("restricted")).toEqual([]);
     expect(getNormalizedVisibility(undefined)).toEqual([]);
+  });
+});
+
+describe("shouldWarnBeforeEditing", () => {
+  // The list shows the completed count, so this survey reads 0 there, yet it has responses to protect.
+  test("warns for a survey whose only responses are partial", () => {
+    expect(shouldWarnBeforeEditing({ responseCount: 2, completedResponseCount: 0 })).toBe(true);
+  });
+
+  test("warns for a survey with completed responses", () => {
+    expect(shouldWarnBeforeEditing({ responseCount: 11, completedResponseCount: 5 })).toBe(true);
+  });
+
+  test("lets a survey without responses be edited straight away", () => {
+    expect(shouldWarnBeforeEditing({ responseCount: 0, completedResponseCount: 0 })).toBe(false);
   });
 });
