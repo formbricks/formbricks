@@ -75,16 +75,21 @@ const isLocked = (lockedUntil: Date | null): boolean =>
   lockedUntil !== null && lockedUntil.getTime() > Date.now();
 
 /**
- * At sign-in Better Auth refuses a pending setup and a locked challenge before it reads the code, so the
- * hook mustn't evaluate or claim a code there either: a locked challenge would otherwise still answer
- * whether a guess was right (a correct one claims its step) and spend the real user's current code. A
- * locked attempt is still recorded, so the after hook audits it as `locked`.
+ * Whether a code must be refused without evaluating or claiming it.
+ *
+ * - At sign-in Better Auth refuses a pending setup and a locked challenge before it reads the code, so the
+ *   hook mustn't check one there either: a locked challenge would otherwise still answer whether a guess
+ *   was right (a correct one claims its step) and spend the real user's current code. A locked attempt is
+ *   still recorded, so the after hook audits it as `locked`.
+ * - With a session, a verified row while 2FA is off is a 5.2 leftover that sign-in ignores. Nothing
+ *   legitimate checks a code against it, and a claimed step would stop enrollment from clearing it.
  */
-const isUncheckedAtSignIn = (
+const refusesWithoutChecking = (
   ctx: AuthHookContext,
-  user: VerifyingUser["user"],
+  { user, isSignIn }: Pick<VerifyingUser, "user" | "isSignIn">,
   twoFactor: NonNullable<VerifyingUser["user"]["twoFactor"]>
 ): boolean => {
+  if (!isSignIn) return twoFactor.verified && !user.twoFactorEnabled;
   if (!twoFactor.verified) return true;
   if (!isLocked(twoFactor.lockedUntil)) return false;
   signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "authenticatorCode" });
@@ -226,7 +231,7 @@ const verifyTotpBeforeHandler = async (
   const twoFactor = user.twoFactor;
   if (!twoFactor) return refused;
 
-  if (isSignIn && isUncheckedAtSignIn(ctx, user, twoFactor)) return refused;
+  if (refusesWithoutChecking(ctx, { user, isSignIn }, twoFactor)) return refused;
 
   let key: string | Uint8Array;
   try {

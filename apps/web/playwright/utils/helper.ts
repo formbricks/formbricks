@@ -337,11 +337,11 @@ export const signUpAndLogin = async (
 export const login = async (page: Page, email: string, password: string): Promise<void> => {
   await page.goto("/auth/login");
 
-  await expect(page.getByRole("button", { name: "Log in with Email" })).toBeVisible();
-
-  await page.getByRole("button", { name: "Log in with Email" }).click();
-
-  await expect(page.getByPlaceholder("work@email.com")).toBeVisible();
+  // Retried: a click that lands before the page hydrates is dropped and the form stays closed.
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Log in with Email" }),
+    page.getByPlaceholder("work@email.com")
+  );
 
   await page.getByPlaceholder("work@email.com").fill(email);
 

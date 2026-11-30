@@ -139,6 +139,15 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(claimTotpStep).not.toHaveBeenCalled();
     });
 
+    test("in settings (a session), refuses a code against a verified row left over while 2FA is off", async () => {
+      withSession();
+      prisma.user.findUnique.mockResolvedValueOnce(userRow({ twoFactorEnabled: false }) as never);
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
     test("in settings (a session), still claims against a pending setup: that is how it is confirmed", async () => {
       withSession();
       prisma.user.findUnique.mockResolvedValueOnce(
