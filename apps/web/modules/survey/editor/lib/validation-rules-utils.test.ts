@@ -781,6 +781,13 @@ describe("getMaxRankedRuleMessage", () => {
     );
   });
 
+  test("refuses a second Maximum ranked rule", () => {
+    const second: TValidationRule = { id: "max2", type: "maxRanked", params: { max: 1 } };
+    expect(getMaxRankedRuleMessage(second, [max(3), second], 8, t)).toBe(
+      "workspace.surveys.edit.validation.max_ranked_duplicate"
+    );
+  });
+
   test("says nothing about other rules", () => {
     expect(getMaxRankedRuleMessage(min(3), [min(3), max(2)], 8, t)).toBeNull();
   });

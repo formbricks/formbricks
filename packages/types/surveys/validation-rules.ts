@@ -448,7 +448,12 @@ export const MUTUALLY_EXCLUSIVE_RULE_TYPES: Partial<Record<TValidationRuleType, 
 };
 
 /** Why a ranking question's Maximum ranked rule cannot be saved. */
-export type TMaxRankedIssue = "notWholeNumber" | "withRankAll" | "belowMinRanked" | "aboveOptionCount";
+export type TMaxRankedIssue =
+  | "duplicate"
+  | "notWholeNumber"
+  | "withRankAll"
+  | "belowMinRanked"
+  | "aboveOptionCount";
 
 /** One refused Maximum ranked rule: its index in the rules, why, and the minimum it fell below. */
 interface TMaxRankedRuleIssue {
@@ -467,9 +472,12 @@ export const getMaxRankedIssues = (rules: TValidationRule[], optionCount: number
   const ruleTypes = new Set(rules.map((rule) => rule.type));
   const minRule = rules.find((rule) => rule.type === "minRanked");
   const min = minRule && "min" in minRule.params ? minRule.params.min : undefined;
+  // One cap per question: the respondent view reads the first, so a second would be enforced only on submit.
+  const firstMaxIndex = rules.findIndex((rule) => rule.type === "maxRanked");
 
   return rules.flatMap((rule, ruleIndex): TMaxRankedRuleIssue[] => {
     if (rule.type !== "maxRanked") return [];
+    if (ruleIndex !== firstMaxIndex) return [{ ruleIndex, issue: "duplicate" }];
     const max = "max" in rule.params ? rule.params.max : undefined;
     const excluded = MUTUALLY_EXCLUSIVE_RULE_TYPES.maxRanked;
 
@@ -496,6 +504,7 @@ export const getMaxRankedCap = (rules: TValidationRule[], optionCount: number): 
 
 // Worded with the editor's labels, so API and MCP callers read the same rule names authors see.
 export const MAX_RANKED_ISSUE_MESSAGES: Record<TMaxRankedIssue, string> = {
+  duplicate: "A question can have only one Maximum options ranked rule",
   notWholeNumber: "Maximum options ranked must be a whole number of at least 1",
   withRankAll: "Maximum options ranked cannot be combined with Rank all options",
   belowMinRanked: "Maximum options ranked must be at least Minimum options ranked",

@@ -450,6 +450,8 @@ export const getMaxRankedRuleMessage = (
   if (!found) return null;
 
   switch (found.issue) {
+    case "duplicate":
+      return t("workspace.surveys.edit.validation.max_ranked_duplicate");
     case "notWholeNumber":
       return t("workspace.surveys.edit.validation.max_ranked_not_whole_number");
     case "withRankAll":

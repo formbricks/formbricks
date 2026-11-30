@@ -5178,6 +5178,7 @@
           "max_length": "At most",
           "max_ranked_above_option_count": "Can't be more than the number of options ({count})",
           "max_ranked_below_min_ranked": "Must be at least the minimum options ranked ({min})",
+          "max_ranked_duplicate": "Only one Maximum options ranked rule is allowed",
           "max_ranked_not_whole_number": "Enter a whole number of at least 1",
           "max_ranked_with_rank_all": "Can't be combined with Rank all options",
           "max_selections": "At most",

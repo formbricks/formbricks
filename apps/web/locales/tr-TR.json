@@ -5178,6 +5178,7 @@
           "max_length": "En fazla",
           "max_ranked_above_option_count": "Seçenek sayısından ({count}) fazla olamaz",
           "max_ranked_below_min_ranked": "Sıralanacak minimum seçenek sayısından ({min}) az olamaz",
+          "max_ranked_duplicate": "Yalnızca bir adet \"Sıralanabilecek maksimum seçenek sayısı\" kuralına izin verilir",
           "max_ranked_not_whole_number": "En az 1 olan bir tam sayı gir",
           "max_ranked_with_rank_all": "\"Tüm seçenekleri sırala\" ile birlikte kullanılamaz",
           "max_selections": "En fazla",

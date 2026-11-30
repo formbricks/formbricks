@@ -5178,6 +5178,7 @@
           "max_length": "Legfeljebb",
           "max_ranked_above_option_count": "Az érték nem lehet nagyobb a lehetőségek számánál ({count})",
           "max_ranked_below_min_ranked": "Az értéknek legalább akkorának kell lennie, mint a rangsorolandó lehetőségek minimális száma ({min})",
+          "max_ranked_duplicate": "Kizárólag egy, a rangsorolható lehetőségek maximális számára vonatkozó szabály engedélyezett.",
           "max_ranked_not_whole_number": "Kérjük, legalább 1 értékű egész számot adjon meg",
           "max_ranked_with_rank_all": "Nem kombinálható a „Minden lehetőség rangsorolása” beállítással",
           "max_selections": "Legfeljebb",

@@ -125,28 +125,29 @@ describe("survey refinement (blocks model)", () => {
           rules: rules.map((rule, index) => ({ id: `rule_${String(index)}`, ...rule })),
         };
       };
-    const rankingIssues = (rules: { type: string; params: Record<string, unknown> }[]) => {
+    const withRankingRules = (rules: { type: string; params: Record<string, unknown> }[]) => {
       const survey = structuredClone(surveyFlowFixture);
       withRules(rules)(locate(survey, "brand_rank").element);
-      return issuesOf(survey).filter((issue) => issue.message.includes("Maximum options ranked"));
+      return survey;
     };
+    const rankingIssues = (rules: { type: string; params: Record<string, unknown> }[]) =>
+      issuesOf(withRankingRules(rules)).filter((issue) => issue.message.includes("Maximum options ranked"));
 
+    // The whole survey must parse, so an unrelated refusal (say, an unknown rule type) cannot pass as "no issue".
     test("accepts Minimum ranked 1 with Maximum ranked 3 of three options", () => {
-      expect(
-        rankingIssues([
-          { type: "minRanked", params: { min: 1 } },
-          { type: "maxRanked", params: { max: 3 } },
-        ])
-      ).toEqual([]);
+      const survey = withRankingRules([
+        { type: "minRanked", params: { min: 1 } },
+        { type: "maxRanked", params: { max: 3 } },
+      ]);
+      expect(ZSurvey.safeParse(survey).success).toBe(true);
     });
 
     test("accepts Maximum ranked equal to Minimum ranked", () => {
-      expect(
-        rankingIssues([
-          { type: "minRanked", params: { min: 2 } },
-          { type: "maxRanked", params: { max: 2 } },
-        ])
-      ).toEqual([]);
+      const survey = withRankingRules([
+        { type: "minRanked", params: { min: 2 } },
+        { type: "maxRanked", params: { max: 2 } },
+      ]);
+      expect(ZSurvey.safeParse(survey).success).toBe(true);
     });
 
     test("refuses Maximum ranked below Minimum ranked", () => {

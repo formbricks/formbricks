@@ -5178,6 +5178,7 @@
           "max_length": "Maximaal",
           "max_ranked_above_option_count": "Mag niet hoger zijn dan het aantal opties ({count})",
           "max_ranked_below_min_ranked": "Moet minimaal gelijk zijn aan het minimum aantal gerangschikte opties ({min})",
+          "max_ranked_duplicate": "Er is slechts één regel voor het maximale aantal gerangschikte opties toegestaan",
           "max_ranked_not_whole_number": "Voer een geheel getal in van minimaal 1",
           "max_ranked_with_rank_all": "Kan niet worden gecombineerd met Alle opties rangschikken",
           "max_selections": "Maximaal",

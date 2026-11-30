@@ -5178,6 +5178,7 @@
           "max_length": "Cel mult",
           "max_ranked_above_option_count": "Nu poate depăși numărul de opțiuni ({count})",
           "max_ranked_below_min_ranked": "Trebuie să fie cel puțin egal cu numărul minim de opțiuni clasificate ({min})",
+          "max_ranked_duplicate": "Este permisă o singură regulă pentru numărul maxim de opțiuni clasificate",
           "max_ranked_not_whole_number": "Introdu un număr întreg de cel puțin 1",
           "max_ranked_with_rank_all": "Nu poate fi combinat cu „Clasifică toate opțiunile”",
           "max_selections": "Cel mult",

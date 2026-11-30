@@ -5178,6 +5178,7 @@
           "max_length": "Como máximo",
           "max_ranked_above_option_count": "No puede ser mayor que el número de opciones ({count})",
           "max_ranked_below_min_ranked": "Debe ser como mínimo el número mínimo de opciones ordenadas ({min})",
+          "max_ranked_duplicate": "Solo se permite una regla de número máximo de opciones clasificadas",
           "max_ranked_not_whole_number": "Introduce un número entero igual o superior a 1",
           "max_ranked_with_rank_all": "No se puede combinar con Ordenar todas las opciones",
           "max_selections": "Como máximo",
