@@ -82,7 +82,8 @@ patch:
 
     The workflow `GET` returns is a valid body: its server-owned fields are
     verified, not written, and a changed one returns **422** with
-    `read_only_field` in `invalid_params`. A round-tripped `updatedAt` is an
+    `read_only_field` in `invalid_params`. Its `definition` sent back unchanged
+    is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` is an
     optimistic-concurrency precondition: if the workflow changed since that read,
     nothing is written and the response is **409**.
   tags:

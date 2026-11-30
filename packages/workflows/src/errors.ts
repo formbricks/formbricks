@@ -127,6 +127,12 @@ export class WorkflowInvalidStateError extends WorkflowApiError {
   readonly code = "invalid_workflow_state" as const;
 }
 
+/** 409 for an `updatedAt` precondition the stored workflow no longer meets (ENG-3080). */
+export const staleWorkflowError = (currentUpdatedAt: Date): WorkflowConflictError =>
+  new WorkflowConflictError(
+    `The workflow was modified since it was last read; updatedAt is now ${currentUpdatedAt.toISOString()}. Re-read the workflow and retry.`
+  );
+
 /**
  * 422 when a patch changes a server-owned field the resource returns (ENG-3080). Echoing the value GET
  * returned is accepted, so a fetched workflow can be sent straight back; a different value is refused

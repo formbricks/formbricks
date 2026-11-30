@@ -1669,6 +1669,15 @@ idempotent. Takes the full v3 create payload:
 Updates a workflow (v3 PATCH contract: top-level partial merge, no deep merge). Destructive; not
 idempotent. `definition` edits are only accepted while the workflow is draft or disabled.
 
+The workflow `get_workflow` returns can be sent back as `data` with only the fields to change edited
+(ENG-3080). Its server-owned fields are verified, never written: `id`, `workspaceId`, `status`,
+`createdBy` and `createdAt` must keep the returned value, and `triggerType` and `surveyId` must match
+the stored value or the one the submitted `definition` derives; anything else is a `422`
+`read_only_field`. `creator`, `lastRun` and `runCount` are ignored. The returned `definition` sent back
+unchanged is not an edit, so an enabled workflow accepts it. A round-tripped `updatedAt` is an
+optimistic-concurrency precondition: if the workflow changed since that read, nothing is written and
+the tool answers `409`.
+
 ```json
 {
   "data": { "name": "Renamed workflow" },

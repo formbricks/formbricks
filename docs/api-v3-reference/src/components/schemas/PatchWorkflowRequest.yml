@@ -10,7 +10,8 @@ description: >
   `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId`
   (derived from `definition.trigger`) must match the stored value or the one the submitted
   `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and
-  `runCount` change on their own, so whatever is sent is ignored. A round-tripped `updatedAt` also
+  `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back
+  unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also
   acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
 
   `status` is never changed here — use the lifecycle endpoints.

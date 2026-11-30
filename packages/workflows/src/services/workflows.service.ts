@@ -4,7 +4,12 @@ import type {
   TListWorkflowsInput,
   TWorkflowSortBy,
 } from "../contracts";
-import { WorkflowConflictError, isUniqueConstraintViolation } from "../errors";
+import {
+  WorkflowConflictError,
+  WorkflowForbiddenError,
+  isUniqueConstraintViolation,
+  staleWorkflowError,
+} from "../errors";
 import {
   type TWorkflowListCursor,
   buildNextWorkflowListCursor,
@@ -342,11 +347,14 @@ export const createWorkflowsService = ({
       );
     } catch (error) {
       // Under a precondition the handler has already seen the row, so a miss means it moved on (or was
-      // deleted) between that read and this write: either way the caller has to re-read.
+      // deleted) between that read and this write. One re-read tells the caller what it is now.
       if (data.expectedUpdatedAt && isRecordNotFound(error)) {
-        throw new WorkflowConflictError(
-          "The workflow was modified since it was last read. Re-read the workflow and retry."
-        );
+        const current = await prisma.workflow.findUnique({
+          where: { id: workflowId },
+          include: LAST_RUN_INCLUDE,
+        });
+        if (current?.workspaceId !== workspaceId) throw new WorkflowForbiddenError();
+        throw staleWorkflowError(current.updatedAt);
       }
       throw error;
     }

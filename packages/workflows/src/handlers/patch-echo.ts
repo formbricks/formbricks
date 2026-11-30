@@ -1,9 +1,15 @@
+import { isDeepStrictEqual } from "node:util";
 import { z } from "zod";
-import { type TWorkflowPatchEchoKey, WORKFLOW_PATCH_ECHO_KEYS } from "../contracts/inputs";
-import { WorkflowConflictError, type WorkflowInvalidParam } from "../errors";
+import {
+  type TPatchWorkflowInput,
+  type TWorkflowPatchEchoKey,
+  WORKFLOW_PATCH_ECHO_KEYS,
+  ZPatchWorkflowInput,
+} from "../contracts/inputs";
+import { type WorkflowInvalidParam, WorkflowReadOnlyFieldError, staleWorkflowError } from "../errors";
 import type { WorkflowRowWithLastRun } from "../services/ports";
-import type { TWorkflowDefinition } from "../types/document";
-import { deriveWorkflowTrigger } from "./serializers";
+import { type TWorkflowDefinition, ZWorkflowDefinitionInput } from "../types/document";
+import { deriveWorkflowTrigger, toWorkflowResource } from "./serializers";
 
 /**
  * Server-owned fields of the workflow resource that a PATCH body may echo (ENG-3080), so a client can
@@ -25,7 +31,7 @@ export interface TWorkflowPatchPrecondition {
   expectedUpdatedAt: Date;
 }
 
-export const splitWorkflowPatchEchoes = (body: unknown): { echoes: TEchoes; rest: unknown } => {
+const splitWorkflowPatchEchoes = (body: unknown): { echoes: TEchoes; rest: unknown } => {
   if (typeof body !== "object" || body === null || Array.isArray(body)) {
     return { echoes: {}, rest: body };
   }
@@ -33,7 +39,7 @@ export const splitWorkflowPatchEchoes = (body: unknown): { echoes: TEchoes; rest
   const rest = { ...(body as Record<string, unknown>) };
   const echoes: TEchoes = {};
   for (const key of WORKFLOW_PATCH_ECHO_KEYS) {
-    if (!(key in rest)) continue;
+    if (!Object.hasOwn(rest, key)) continue;
     echoes[key] = rest[key];
     delete rest[key];
   }
@@ -48,11 +54,15 @@ const readOnlyIssue = (name: string, reason: string, submitted: unknown): Workfl
   ...(typeof submitted === "string" ? { identifier: submitted } : {}),
 });
 
-const sameInstant = (submitted: unknown, stored: Date): boolean =>
-  typeof submitted === "string" && new Date(submitted).getTime() === stored.getTime();
-
 /** The ISO 8601 date-time GET returns. `new Date()` alone would read `"1"` as the year 2001. */
-const ZExpectedUpdatedAt = z.iso.datetime({ offset: true });
+const ZIsoDateTime = z.iso.datetime({ offset: true });
+
+const sameInstant = (submitted: unknown, stored: Date): boolean => {
+  const parsed = ZIsoDateTime.safeParse(submitted);
+  return parsed.success && new Date(parsed.data).getTime() === stored.getTime();
+};
+
+const ECHO_GET = "omit it or echo the value returned by GET";
 
 type TVerifiedKey = "id" | "workspaceId" | "status" | "createdBy" | "createdAt";
 
@@ -62,8 +72,7 @@ const VERIFIED_FIELDS: Record<
 > = {
   id: {
     matches: (submitted, stored) => submitted === stored.id,
-    reason:
-      "Field 'id' is read-only and must match the workflow being patched; omit it or echo the value returned by GET",
+    reason: `Field 'id' is read-only and must match the workflow being patched; ${ECHO_GET}`,
   },
   workspaceId: {
     matches: (submitted, stored) => submitted === stored.workspaceId,
@@ -76,13 +85,11 @@ const VERIFIED_FIELDS: Record<
   },
   createdBy: {
     matches: (submitted, stored) => submitted === stored.createdBy,
-    reason:
-      "Field 'createdBy' is server-owned and cannot be changed; omit it or echo the value returned by GET",
+    reason: `Field 'createdBy' is server-owned and cannot be changed; ${ECHO_GET}`,
   },
   createdAt: {
     matches: (submitted, stored) => sameInstant(submitted, stored.createdAt),
-    reason:
-      "Field 'createdAt' is server-owned and cannot be changed; omit it or echo the value returned by GET",
+    reason: `Field 'createdAt' is server-owned and cannot be changed; ${ECHO_GET}`,
   },
 };
 
@@ -98,7 +105,7 @@ const DERIVED_REASON = {
  * either the stored value (what GET returned) or the one the submitted definition derives, so a client
  * that moves the trigger in the definition is not made to also rewrite the copies.
  */
-export const verifyWorkflowPatchEchoes = (
+const verifyWorkflowPatchEchoes = (
   stored: WorkflowRowWithLastRun,
   echoes: TEchoes,
   submittedDefinition: TWorkflowDefinition | undefined
@@ -106,7 +113,7 @@ export const verifyWorkflowPatchEchoes = (
   const issues: WorkflowInvalidParam[] = [];
 
   for (const key of Object.keys(VERIFIED_FIELDS) as TVerifiedKey[]) {
-    if (!(key in echoes)) continue;
+    if (!Object.hasOwn(echoes, key)) continue;
     const { matches, reason } = VERIFIED_FIELDS[key];
     if (!matches(echoes[key], stored)) issues.push(readOnlyIssue(key, reason, echoes[key]));
   }
@@ -114,16 +121,16 @@ export const verifyWorkflowPatchEchoes = (
   const storedTrigger = deriveWorkflowTrigger(stored.definition);
   const submittedTrigger = submittedDefinition ? deriveWorkflowTrigger(submittedDefinition) : storedTrigger;
   for (const key of ["triggerType", "surveyId"] as const) {
-    if (!(key in echoes)) continue;
+    if (!Object.hasOwn(echoes, key)) continue;
     const submitted = echoes[key];
     if (submitted !== storedTrigger[key] && submitted !== submittedTrigger[key]) {
       issues.push(readOnlyIssue(key, DERIVED_REASON[key], submitted));
     }
   }
 
-  if (!("updatedAt" in echoes)) return { issues };
+  if (!Object.hasOwn(echoes, "updatedAt")) return { issues };
 
-  const parsed = ZExpectedUpdatedAt.safeParse(echoes.updatedAt);
+  const parsed = ZIsoDateTime.safeParse(echoes.updatedAt);
   if (!parsed.success) {
     issues.push(
       readOnlyIssue(
@@ -137,8 +144,43 @@ export const verifyWorkflowPatchEchoes = (
   return { issues, precondition: { expectedUpdatedAt: new Date(parsed.data) } };
 };
 
-/** 409 for a precondition the stored workflow no longer meets; the detail says what to re-read. */
-export const staleWorkflowError = (currentUpdatedAt: Date): WorkflowConflictError =>
-  new WorkflowConflictError(
-    `The workflow was modified since it was last read; updatedAt is now ${currentUpdatedAt.toISOString()}. Re-read the workflow and retry.`
-  );
+/**
+ * Whether a submitted definition is the one GET returns for the stored workflow (secret headers masked),
+ * so sending it back is not an edit. Both sides go through the same JSON round trip and input parse, so
+ * defaults and key order cannot make an unchanged definition look changed. A stored definition that no
+ * longer passes the input schema counts as changed.
+ */
+const isUnchangedDefinition = (stored: WorkflowRowWithLastRun, submitted: TWorkflowDefinition): boolean => {
+  const { definition: returned } = toWorkflowResource(stored);
+  const readBack = ZWorkflowDefinitionInput.safeParse(JSON.parse(JSON.stringify(returned)));
+  return readBack.success && isDeepStrictEqual(readBack.data, submitted);
+};
+
+/**
+ * Parse a PATCH body against the stored workflow: split off and verify the echoed server-owned fields
+ * (422 `read_only_field`), parse the writable ones (400), and check the `updatedAt` precondition against
+ * the row just read (409) — before anything, secret values included, is written. The compare-and-set in
+ * the UPDATE then closes the window between that read and the write.
+ *
+ * An enabled workflow's live version is immutable, so a `definition` there is refused by the caller —
+ * unless it is the one GET returned, which is not an edit and is dropped here. On a draft or disabled
+ * workflow it is written as before.
+ */
+export const parseWorkflowPatchBody = (
+  stored: WorkflowRowWithLastRun,
+  body: unknown
+): { input: TPatchWorkflowInput; precondition?: TWorkflowPatchPrecondition } => {
+  const { echoes, rest } = splitWorkflowPatchEchoes(body);
+  const input = ZPatchWorkflowInput.parse(rest);
+  const { issues, precondition } = verifyWorkflowPatchEchoes(stored, echoes, input.definition);
+  if (issues.length > 0) throw new WorkflowReadOnlyFieldError(issues);
+  if (precondition && precondition.expectedUpdatedAt.getTime() !== stored.updatedAt.getTime()) {
+    throw staleWorkflowError(stored.updatedAt);
+  }
+
+  if (stored.status === "enabled" && input.definition && isUnchangedDefinition(stored, input.definition)) {
+    const { definition: _unchanged, ...withoutDefinition } = input;
+    return { input: withoutDefinition, precondition };
+  }
+  return { input, precondition };
+};

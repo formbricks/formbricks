@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { WorkflowConflictError } from "../errors";
+import { WorkflowConflictError, WorkflowForbiddenError } from "../errors";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
 import type {
   WorkflowDelegate,
@@ -360,12 +360,23 @@ describe("updateWorkflow", () => {
       expect(args.data).toEqual({ name: "Renamed" });
     });
 
-    test("a row that moved on since the read is a 409 conflict, not an overwrite", async () => {
+    test("a row that moved on since the read is a 409 naming its updatedAt now, not an overwrite", async () => {
       update.mockRejectedValue(recordNotFound());
+      findUnique.mockResolvedValue(makeRow({ updatedAt: new Date("2026-06-13T08:00:00.000Z") }));
+
+      const failure = service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt });
+
+      await expect(failure).rejects.toBeInstanceOf(WorkflowConflictError);
+      await expect(failure).rejects.toThrow("updatedAt is now 2026-06-13T08:00:00.000Z");
+    });
+
+    test("a row deleted since the read is the 403 an unknown workflow gets", async () => {
+      update.mockRejectedValue(recordNotFound());
+      findUnique.mockResolvedValue(null);
 
       await expect(
         service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt })
-      ).rejects.toBeInstanceOf(WorkflowConflictError);
+      ).rejects.toBeInstanceOf(WorkflowForbiddenError);
     });
 
     test("without a precondition a missing row fails as before", async () => {

@@ -33,7 +33,7 @@ const buildPatchWorkflowFields = (definition: typeof ZWorkflowDefinitionInput) =
   definition: definition
     .optional()
     .describe(
-      "Only accepted while the workflow is draft or disabled; the live version of an enabled workflow is immutable."
+      "Only accepted while the workflow is draft or disabled; the live version of an enabled workflow is immutable. The definition GET returned, sent back unchanged, is not an edit and is accepted in any state."
     ),
 });
 

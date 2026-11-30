@@ -408,9 +408,13 @@ describe("patch", () => {
 
   test("rejects a definition edit on an enabled workflow with 422", async () => {
     service.getWorkflowById.mockResolvedValue(makeRow({ status: "enabled" }));
+    // A changed step: sending back the stored definition unchanged is not an edit (ENG-3080).
+    const edited = { ...definition, nodes: [{ ...definition.nodes[0], id: "renamed-step" }] };
 
     const res = await handlers.patch({
-      req: patchRequest({ definition }),
+      req: patchRequest({
+        definition: { ...edited, edges: [{ ...edited.edges[0], target: "renamed-step" }] },
+      }),
       ctx: makeCtx(),
       params: { workflowId },
     });
@@ -558,6 +562,67 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
       expectedUpdatedAt: row.updatedAt,
       issueWebhookToken: false,
     });
+  });
+
+  test("an enabled workflow's whole GET resource can be renamed: its unchanged definition is not an edit", async () => {
+    const row = storedWithRun({ status: "enabled" });
+    const resource = await getResource(row);
+    service.updateWorkflow.mockResolvedValue(makeRow({ status: "enabled", name: "Renamed" }));
+
+    const res = await patch({ ...resource, name: "Renamed" });
+
+    expect(res.status).toBe(200);
+    expect(service.updateWorkflow.mock.calls[0][1]).toEqual({
+      name: "Renamed",
+      description: null,
+      expectedUpdatedAt: row.updatedAt,
+      issueWebhookToken: false,
+    });
+  });
+
+  test("an enabled workflow's GET resource sent back with its definition only makes no write", async () => {
+    const row = storedWithRun({ status: "enabled" });
+    const resource = await getResource(row);
+
+    const res = await patch({ definition: resource.definition, updatedAt: resource.updatedAt });
+
+    expect(res.status).toBe(200);
+    expect((await readJson<{ data: TResource }>(res)).data).toEqual(resource);
+    expect(service.updateWorkflow).not.toHaveBeenCalled();
+  });
+
+  test("an enabled workflow still refuses a changed definition sent with its GET resource", async () => {
+    const resource = await getResource(storedWithRun({ status: "enabled" }));
+
+    const res = await patch({
+      ...resource,
+      definition: {
+        ...resource.definition,
+        nodes: [{ ...definition.nodes[0], id: "renamed-step" }],
+        edges: [{ ...definition.edges[0], target: "renamed-step" }],
+      },
+    });
+
+    expect(res.status).toBe(422);
+    expect((await readJson<TProblem>(res)).code).toBe("invalid_workflow_state");
+    expect(service.updateWorkflow).not.toHaveBeenCalled();
+  });
+
+  test("a stale updatedAt fails even when the rest of the body would change nothing", async () => {
+    const resource = await getResource(storedWithRun({ status: "enabled" }));
+
+    const res = await patch({ definition: resource.definition, updatedAt: "2026-06-01T00:00:00.000Z" });
+
+    expect(res.status).toBe(409);
+    expect((await readJson<TProblem>(res)).detail).toContain("2026-06-12T09:30:00.000Z");
+  });
+
+  test("a createdAt that only parses to the same instant is not the value GET returned", async () => {
+    const resource = await getResource(storedWithRun());
+
+    const res = await patch({ ...resource, createdAt: "June 11, 2026 09:30:00 UTC" });
+
+    expect(res.status).toBe(422);
   });
 
   test.each([
