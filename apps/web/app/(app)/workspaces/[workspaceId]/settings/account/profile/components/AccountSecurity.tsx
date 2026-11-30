@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { DisableTwoFactorModal } from "@/modules/ee/two-factor-auth/components/disable-two-factor-modal";
@@ -27,12 +27,19 @@ export const AccountSecurity = ({
   const [enabled, setEnabled] = useState(initialEnabled);
   const [hasPendingSetup, setHasPendingSetup] = useState(hasPendingTwoFactorSetup);
   const [openDialog, setOpenDialog] = useState<"enable" | "disable" | null>(null);
-  const closeDialog = () => setOpenDialog(null);
+  const switchRef = useRef<HTMLButtonElement>(null);
+  // Radix returns focus to a Dialog.Trigger on close, and the switch isn't one: without this, focus would
+  // drop to the page once the dialog unmounts.
+  const closeDialog = () => {
+    setOpenDialog(null);
+    requestAnimationFrame(() => switchRef.current?.focus());
+  };
 
   return (
     <ApiQueryClientProvider>
       <div className="flex items-center gap-x-4">
         <Switch
+          ref={switchRef}
           id="two-factor-switch"
           checked={enabled}
           onCheckedChange={(checked) => setOpenDialog(checked ? "enable" : "disable")}

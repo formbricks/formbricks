@@ -127,6 +127,8 @@ test.describe("Two-factor authentication", () => {
         await dialog.getByLabel("I saved my backup codes").click();
         await done.click();
         await expect(dialog).toBeHidden();
+        // The switch opened the dialog without being its Radix trigger; focus still comes back to it.
+        await expect(twoFactorSwitch).toBeFocused();
         await expect(twoFactorSwitch).toBeChecked();
 
         const stored = await prisma.user.findUniqueOrThrow({
@@ -206,7 +208,12 @@ test.describe("Two-factor authentication", () => {
         const dialog = page.getByRole("dialog", { name: "Turn off two-factor authentication" });
         await openDialogFromSwitch(twoFactorSwitch, dialog);
         await dialog.getByLabel("Password", { exact: true }).fill(name);
-        await dialog.getByRole("button", { name: "Use a backup code instead" }).click();
+        // Tab leaves the empty code boxes for the next control instead of cycling inside them.
+        await dialog.getByRole("textbox", { name: "Digit 1 of 6" }).focus();
+        await page.keyboard.press("Tab");
+        const useBackupCode = dialog.getByRole("button", { name: "Use a backup code instead" });
+        await expect(useBackupCode).toBeFocused();
+        await page.keyboard.press("Enter");
 
         const field = dialog.getByLabel("Backup code");
         await field.fill(signInBackupCode);

@@ -116,6 +116,13 @@ export const OTPInput = ({
 
     focusToPrevInput(target);
   };
+  // Roving tabindex (WAI-ARIA APG, composite widgets): only the box being filled is in the tab order, so
+  // Tab enters the group there and the next Tab leaves it; the arrow keys move inside. With every box
+  // tabbable, Tab from an empty first box landed on the second, which `inputOnFocus` sends straight back:
+  // a keyboard trap (WCAG 2.1.2) that kept keyboard users from the controls after the code.
+  const firstEmptyIndex = valueItems.indexOf("");
+  const tabbableIndex = firstEmptyIndex === -1 ? valueLength - 1 : firstEmptyIndex;
+
   const inputOnFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     const { target } = e;
 
@@ -150,6 +157,7 @@ export const OTPInput = ({
             inputBoxClassName
           )}
           value={digit}
+          tabIndex={idx === tabbableIndex ? 0 : -1}
           onChange={(e) => inputOnChange(e, idx)}
           onKeyDown={inputOnKeyDown}
           onFocus={inputOnFocus}
