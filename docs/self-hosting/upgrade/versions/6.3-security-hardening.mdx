@@ -50,8 +50,10 @@ authentication up again, and a backup code that was already used stays used.
 - **Keep `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` as they are.** The migration reads the old
   setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
   `BETTER_AUTH_SECRET` isn't set). With a different `ENCRYPTION_KEY` it can't read the old setups, and a different
-  `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable. The migration stops before
-  writing anything if `ENCRYPTION_KEY` is missing or malformed, or both auth secrets are missing.
+  `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable.
+- **If there are setups to copy and a key is missing or malformed, the upgrade stops.** The migration writes nothing,
+  its log names the variable (for example `ENCRYPTION_KEY must be 32 characters or 64 hex characters…`), and
+  Formbricks doesn't start. Fix the variable and run the update again.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
@@ -66,16 +68,16 @@ WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
   AND NOT EXISTS (SELECT 1 FROM "TwoFactor" t WHERE t."userId" = u."id");
 ```
 
-The migration's log says the same. Problems are always logged:
+The migration's log says the same. Problems show at the default log level:
 
 - **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
-  `userId` and a `reason`, followed by a warning summary. Those users can't sign in until it's fixed: their password
+  `userId` and a `reason`, followed by a warning summary that counts each reason. Those users can't sign in until it's fixed: their password
   works, but the two-factor step fails.
-- **All unreadable:** the summary is logged as an error. When every one failed with `reason` `decrypt`, the summary
-  says so: `ENCRYPTION_KEY` is almost certainly not the key these setups were written with.
+- **All unreadable:** the summary is logged as an error. When any of them failed with `reason` `decrypt`, it says
+  `ENCRYPTION_KEY` is almost certainly not the key these setups were written with.
 
-When every setup was copied, the summary is an info line, which shows only with `LOG_LEVEL=info` (the default in
-production is `warn`):
+When none was unreadable, the summary is an info line, which shows only with `LOG_LEVEL` set to `info` or lower (the
+default in production is `warn`):
 
 ```text
 Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
@@ -96,8 +98,9 @@ Where to find the log:
 1. **`reason` is `decrypt`: put the right key back.** Set the `ENCRYPTION_KEY` the instance used before and
    restart. Formbricks copies a skipped setup the next time that user signs in, so nobody has to set two-factor
    authentication up again.
-2. **`reason` is `secret_shape` or `backup_codes_shape`, or the key is lost: reset two-factor authentication for
-   each affected user.** The stored setup can't be used, so this turns two-factor authentication off for that one
+2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, or the key is lost: reset two-factor
+   authentication for each affected user.** A few `secret_shape` rows among many `decrypt` rows still point to the
+   key: fix the key first. The stored setup can't be used, so this turns two-factor authentication off for that one
    account. Check first that the request really comes from the account's owner. In a SQL session, with the `userId`
    from the log or the query above:
 
