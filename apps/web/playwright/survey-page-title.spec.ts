@@ -18,7 +18,8 @@ import { test } from "./lib/fixtures";
  * (`getSurveyPagePosition`, `buildSurveyDocumentTitle`) are unit-tested, but the wiring between them
  * runs across the Preact bundle → `onPageChange` → the React host's `document.title`, and axe cannot
  * judge title descriptiveness at all. `cross-tenant-survey-access.spec.ts` is the existing
- * `toHaveTitle` precedent.
+ * `toHaveTitle` precedent. The named form landmark and its persistent instructions are an attribute
+ * contract, covered by packages/surveys/src/components/general/survey-form-landmark.test.tsx.
  *
  * Seeds straight through Prisma — the same boundary the `users` fixture writes through — so no login
  * is needed, and with the welcome card DISABLED so the base title falls through to the survey name
@@ -118,69 +119,5 @@ test.describe("Public survey page titles", () => {
     await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
     await expect(page.getByText("Thanks!")).toBeVisible({ timeout: CARD_TIMEOUT });
     await expect(page).toHaveTitle(new RegExp(`Page ${TOTAL_PAGES.toString()} of ${TOTAL_PAGES.toString()}`));
-  });
-
-  test("the survey exposes a named form landmark with its instructions", async ({ page, users }) => {
-    // The other half of the VPAT finding: "forms themselves have no titles", and the instructions
-    // were shown once on the welcome card and never again. Seeded WITH a welcome card here, since
-    // its subheader is the only instructions text a survey has.
-    const user = await users.create({ skipSurveySeed: true });
-    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const endings = [
-      { id: createId(), type: "endScreen" as const, headline: i18nValue("Thanks!") },
-    ] as unknown as TSurveyEnding[];
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId: user.workspaceId,
-        createdBy: user.id,
-        name: "Instructions survey",
-        type: "link",
-        status: "inProgress",
-        welcomeCard: {
-          enabled: true,
-          headline: i18nValue("Welcome"),
-          subheader: i18nValue("Answer honestly, there are no wrong answers."),
-          timeToFinish: false,
-          showResponseCount: false,
-        } as unknown as Prisma.InputJsonValue,
-        blocks: transformQuestionsToBlocks(
-          [
-            {
-              id: createId(),
-              type: "openText",
-              headline: i18nValue(HEADLINES[0]),
-              required: false,
-              inputType: "text",
-              charLimit: { enabled: false },
-            },
-          ] as unknown as TLegacyQuestions,
-          endings
-        ) as unknown as Prisma.InputJsonValue[],
-        endings: endings as unknown as Prisma.InputJsonValue[],
-      },
-      select: { id: true },
-    });
-
-    await page.goto(`/s/${survey.id}`, { waitUntil: "domcontentloaded" });
-
-    const form = page.locator("#fbjs");
-    await expect(form).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(form).toHaveAttribute("role", "form");
-    await expect(form).toHaveAttribute("aria-label", "Instructions survey");
-    await expect(form).toHaveAttribute("aria-describedby", "fb__survey-instructions");
-
-    const instructions = page.locator("#fb__survey-instructions");
-    await expect(instructions).toHaveCount(1);
-    await expect(instructions).toContainText("Answer honestly, there are no wrong answers.");
-
-    // Persistence is the requirement: advance past the welcome card and the region must still be
-    // there, still singular. The stacked layout keeps several cards mounted, so a duplicated id
-    // would break the aria-describedby reference — hence the count assertion after navigating too.
-    await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
-    await expect(page.getByText(HEADLINES[0])).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(page.locator("#fb__survey-instructions")).toHaveCount(1);
-    await expect(page.locator("#fb__survey-instructions")).toContainText(
-      "Answer honestly, there are no wrong answers."
-    );
   });
 });
