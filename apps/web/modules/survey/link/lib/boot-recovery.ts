@@ -67,8 +67,15 @@ export const BOOT_WATCHDOG_SOURCE = `function (w) {
   }
 
   function showMessage() {
+    if (booted()) return;
     var message = w.document.getElementById(MESSAGE_ID);
-    if (!message) return;
+    if (!message) {
+      // The /s/ layout's markup can still be streaming: once the document has parsed it is there.
+      if (w.document.readyState === "loading") {
+        w.document.addEventListener("DOMContentLoaded", showMessage);
+      }
+      return;
+    }
     message.hidden = false;
     var button = message.querySelector("button");
     if (button) {
@@ -91,7 +98,8 @@ export const BOOT_WATCHDOG_SOURCE = `function (w) {
       w.setTimeout(resolve, ${REFETCH_TIMEOUT_MS});
     });
     Promise.race([Promise.all(refetches), timeout]).then(function () {
-      w.location.reload();
+      // The page can still boot while its scripts re-fetch; a working survey is never reloaded.
+      if (!booted()) w.location.reload();
     });
   }
 

@@ -204,6 +204,40 @@ describe("link survey boot watchdog", () => {
     expect(message.hidden).toBe(false);
   });
 
+  test("does not reload a page that boots while its scripts re-fetch", async () => {
+    document.body.innerHTML = `<script src="/_next/static/chunks/app.js"></script>`;
+    const fakeWindow = createFakeWindow();
+    let finishRefetch: (response: Response) => void = () => {};
+    fakeWindow.fetch.mockReturnValue(new Promise<Response>((resolve) => (finishRefetch = resolve)));
+    startWatchdog(fakeWindow);
+
+    crashBeforeBoot(fakeWindow);
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS);
+    fakeWindow[LINK_SURVEY_BOOTED_FLAG] = true;
+    finishRefetch(new Response(""));
+    await vi.advanceTimersByTimeAsync(5000);
+
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled();
+  });
+
+  test("shows the message once the document has parsed, when it was not there yet after the grace period", async () => {
+    window.sessionStorage.setItem(bootReloadStorageKey(PATHNAME), "1");
+    const readyState = vi.spyOn(document, "readyState", "get").mockReturnValue("loading");
+    const fakeWindow = createFakeWindow();
+    startWatchdog(fakeWindow);
+
+    crashBeforeBoot(fakeWindow);
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS);
+    const message = renderMessage();
+    expect(message.hidden).toBe(true);
+
+    readyState.mockRestore();
+    document.dispatchEvent(new Event("DOMContentLoaded"));
+
+    expect(message.hidden).toBe(false);
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled();
+  });
+
   test("still reloads when refetching a script hangs", async () => {
     document.body.innerHTML = `<script src="/_next/static/chunks/app.js"></script>`;
     const fakeWindow = createFakeWindow();
