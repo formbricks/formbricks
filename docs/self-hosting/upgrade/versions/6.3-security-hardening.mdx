@@ -53,9 +53,10 @@ authentication up again, and a backup code that was already used stays used.
   `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable.
 - **If there are setups to copy and a key is missing or malformed, the migration fails.** It writes nothing, and its
   log names the variable (for example `ENCRYPTION_KEY must be 32 characters or 64 hex characters…`). On Docker Compose
-  and one-click, Formbricks doesn't start. On Kubernetes the migration Job fails while the new pods may still roll
-  out. Fix the variable, then run the upgrade again (`./formbricks.sh update`, `docker compose up -d` or
-  `helm upgrade`).
+  and one-click, Formbricks doesn't start. On Kubernetes the migration Job fails, and with a plain `helm upgrade` the
+  new pods may still roll out. Fix the variable, then run the upgrade again: `./formbricks.sh update` or
+  `docker compose up -d`, or on Kubernetes delete the failed Job first
+  (`kubectl delete job -n formbricks formbricks-migration --ignore-not-found`) and run `helm upgrade`.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
