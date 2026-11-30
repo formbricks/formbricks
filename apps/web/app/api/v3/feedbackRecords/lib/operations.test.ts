@@ -1070,14 +1070,34 @@ describe("countV3FeedbackRecords", () => {
     vi.mocked(countFeedbackRecords).mockResolvedValue({ data: { count: 42 }, error: null });
   });
 
-  test("returns the count and names the dataset it came from", async () => {
+  test("returns the count and names the dataset it came from, under both key pairs", async () => {
     const response = await countV3FeedbackRecords(base);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
-      data: { count: 42, dataset_id: directoryId, dataset_name: "Support" },
+      data: {
+        count: 42,
+        datasetId: directoryId,
+        datasetName: "Support",
+        dataset_id: directoryId,
+        dataset_name: "Support",
+      },
     });
     expect(countFeedbackRecords).toHaveBeenCalledWith({ tenant_id: directoryId });
+  });
+
+  // ENG-2122: list, search and findSimilar echo the dataset as `datasetId` / `datasetName`. A caller that
+  // learnt that accessor there must read the same value from count, not `undefined`.
+  test("echoes the dataset under the same camelCase keys list uses", async () => {
+    vi.mocked(listFeedbackRecords).mockResolvedValue({
+      data: { data: [], limit: 50, next_cursor: undefined },
+      error: null,
+    });
+    const countBody = await (await countV3FeedbackRecords(base)).json();
+    const listBody = await (await listV3FeedbackRecords(base)).json();
+
+    expect(countBody.data.datasetId).toBe(listBody.meta.datasetId);
+    expect(countBody.data.datasetName).toBe(listBody.meta.datasetName);
   });
 
   // A count answers "how many" without any record content crossing the boundary — that is the whole point
