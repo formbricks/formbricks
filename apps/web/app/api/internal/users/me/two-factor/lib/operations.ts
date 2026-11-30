@@ -17,7 +17,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { verifyUserPassword } from "@/lib/user/password";
+import { credentialPasswordAccountWhere, verifyUserPassword } from "@/lib/user/password";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
 import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
@@ -66,7 +66,7 @@ const requireTwoFactorUser = async ({
       twoFactorEnabled: true,
       twoFactor: { select: { verified: true } },
       // The credential account, which holds the password (`verifyUserPassword` reads the same row).
-      accounts: { where: { provider: "credential", password: { not: null } }, select: { id: true }, take: 1 },
+      accounts: { where: credentialPasswordAccountWhere(actor.id), select: { id: true }, take: 1 },
     },
   });
   if (!user) return problemUnauthorized(requestId, "Session required", instance);

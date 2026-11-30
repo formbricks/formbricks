@@ -56,7 +56,8 @@ export const ConfirmPasswordForm = ({
           }
           form.setValue("password", "");
           form.setError("password", { message: getTwoFactorFieldErrorMessage(dialogError.field, t) });
-          form.setFocus("password");
+          // The field is still disabled until the settled mutation re-renders; focus it after that.
+          requestAnimationFrame(() => form.setFocus("password"));
         },
       }
     );

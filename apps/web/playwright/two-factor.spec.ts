@@ -63,7 +63,7 @@ test.describe("Two-factor authentication", () => {
     browser,
     users,
   }) => {
-    // Two waits for a fresh code at most, plus five sign-ins.
+    // Five sign-ins through the login form and two 2FA dialogs; no step waits for the next code.
     test.setTimeout(4 * 60 * 1000);
 
     const run = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
@@ -129,6 +129,9 @@ test.describe("Two-factor authentication", () => {
     // The confirmation used the current step. The next step's code is already accepted (the window is one
     // step either way), so sign-in needn't wait for the phone to move on.
     const signInCode = codeAt(secret, 1);
+    // The code stays inside the window until about a minute from now. The reuse check must run before
+    // then, or a refusal could be the window running out rather than the reuse check.
+    const signInCodeValidUntil = Date.now() + 55_000;
 
     await test.step("signs in with an authenticator code", async () => {
       const context = await browser.newContext();
@@ -150,6 +153,9 @@ test.describe("Two-factor authentication", () => {
         const signInPage = await context.newPage();
         await startSignIn(signInPage, email, name);
         await typeAuthenticatorCode(signInPage, signInCode);
+        expect(Date.now(), "the code left its window before the reuse check ran").toBeLessThan(
+          signInCodeValidUntil
+        );
         const verify = signInPage.waitForResponse((response) =>
           response.url().endsWith("/api/auth/two-factor/verify-totp")
         );
@@ -193,6 +199,7 @@ test.describe("Two-factor authentication", () => {
           dialog.getByText("That backup code didn't work. Each backup code works only once.")
         ).toBeVisible();
         await expect(field).toHaveValue("");
+        await expect(field).toBeFocused();
 
         await field.fill(removalBackupCode);
         await dialog.getByRole("button", { name: "Turn off" }).click();

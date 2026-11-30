@@ -79,7 +79,8 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
         const { field } = dialogError;
         form.setValue(field, "");
         form.setError(field, { message: getTwoFactorFieldErrorMessage(field, t) });
-        form.setFocus(field);
+        // The field is still disabled until the settled mutation re-renders; focus it after that.
+        requestAnimationFrame(() => form.setFocus(field));
       },
     });
   };

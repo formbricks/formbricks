@@ -32,7 +32,10 @@ vi.mock("@formbricks/database", () => ({
     user: { findUnique: mocks.findUnique, update: mocks.updateUser, updateMany: mocks.updateManyUsers },
   },
 }));
-vi.mock("@/lib/user/password", () => ({ verifyUserPassword: mocks.verifyUserPassword }));
+vi.mock("@/lib/user/password", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/user/password")>()),
+  verifyUserPassword: mocks.verifyUserPassword,
+}));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsTwoFactorAuthEnabled: mocks.getIsTwoFactorAuthEnabled,
 }));

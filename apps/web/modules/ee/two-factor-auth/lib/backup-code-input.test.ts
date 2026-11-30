@@ -25,6 +25,19 @@ describe("formatBackupCodeInput", () => {
     expect(formatBackupCodeInput(raw)).toBe(formatted);
   });
 
+  /** What the field shows after typing `keys` one at a time, each keystroke appended to what it shows. */
+  const typeInto = (keys: string) => [...keys].reduce((shown, key) => formatBackupCodeInput(shown + key), "");
+
+  test("typing an old code keeps its hyphen, though the field had grouped the first four", () => {
+    expect(typeInto("a1b2c")).toBe("a1b2-c");
+    expect(typeInto("a1b2c-3d4e5")).toBe("a1b2c-3d4e5");
+  });
+
+  test("typing a new code groups it in fours", () => {
+    expect(typeInto("a1b2c3d4e5f60718")).toBe("a1b2-c3d4-e5f6-0718");
+    expect(typeInto("a1b2-c3d4-e5f6-0718")).toBe("a1b2-c3d4-e5f6-0718");
+  });
+
   test("a hyphen anywhere but after five characters is regrouped as a new code", () => {
     expect(formatBackupCodeInput("a1b2-c3d4e")).toBe("a1b2-c3d4-e");
   });

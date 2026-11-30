@@ -63,7 +63,8 @@ export const ConfirmAuthenticatorCodeForm = ({
           }
           form.setValue("code", "");
           form.setError("code", { message: getTwoFactorFieldErrorMessage(dialogError.field, t) });
-          form.setFocus("code");
+          // The field is still disabled until the settled mutation re-renders; focus it after that.
+          requestAnimationFrame(() => form.setFocus("code"));
         },
       }
     );

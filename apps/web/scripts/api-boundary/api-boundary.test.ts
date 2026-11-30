@@ -124,6 +124,14 @@ export { listed, original as renamed };`;
     ]);
   });
 
+  test("counts anonymous default exports, and sees the directive under a header comment", () => {
+    expect(readServerActions(`"use server";\nexport default async () => {};`)).toEqual(["default"]);
+    expect(readServerActions(`"use server";\nexport default async function () {}`)).toEqual(["default"]);
+    expect(
+      readServerActions(`/**\n * Header.\n */\n"use server";\nexport const save = async () => {};`)
+    ).toEqual(["save"]);
+  });
+
   test("counts inline actions in other modules, and nothing else", () => {
     const source = `export const helper = () => 1;
 export async function Page() {

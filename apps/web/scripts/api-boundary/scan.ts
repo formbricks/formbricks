@@ -220,6 +220,7 @@ export const normalizePathParams = (path: string) =>
 
 /** Every export of a `"use server"` module is a server action, whatever builds it. */
 const ACTION_EXPORT = /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
+const ANONYMOUS_DEFAULT_EXPORT = /^export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)/gm;
 const USE_SERVER = /^\s*["']use server["'];?/;
 /** A `"use server"` directive opening a function body rather than a module: an inline server action. */
 const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
@@ -231,30 +232,37 @@ export type TServerActionCensus = {
   total: number;
 };
 
+const EXPORT_LIST = /^export\s*\{([^}]*)\}/gm;
+
+/** The names `export { a, b as c }` lists, by the name they are exported under. */
+const listedExportNames = (code: string): string[] =>
+  [...code.matchAll(EXPORT_LIST)].flatMap((match) =>
+    match[1]
+      .split(",")
+      .map(
+        (entry) =>
+          entry
+            .trim()
+            .split(/\s+as\s+/)
+            .pop() ?? ""
+      )
+      .filter(Boolean)
+  );
+
 const lineOf = (source: string, index: number) => source.slice(0, index).split("\n").length;
 
 /** The server actions a module defines: exported ones in a `"use server"` module, inline ones anywhere. */
 export const readServerActions = (source: string): string[] => {
-  if (USE_SERVER.test(source)) {
-    const code = stripComments(source);
+  const code = stripComments(source);
+  // Tested on the stripped source, so a header comment above the directive doesn't hide the module.
+  if (USE_SERVER.test(code)) {
     return [
       ...[...code.matchAll(ACTION_EXPORT)].map((match) => match[1]),
-      // `export { a, b as c }`: each listed name is an action too.
-      ...[...code.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap((match) =>
-        match[1]
-          .split(",")
-          .map(
-            (name) =>
-              name
-                .trim()
-                .split(/\s+as\s+/)
-                .pop() ?? ""
-          )
-          .filter(Boolean)
-      ),
+      // An anonymous default export, which has no name to capture.
+      ...[...code.matchAll(ANONYMOUS_DEFAULT_EXPORT)].map(() => "default"),
+      ...listedExportNames(code),
     ];
   }
-  const code = stripComments(source);
   return [...code.matchAll(INLINE_USE_SERVER)].map(
     (match) => `inline action at line ${lineOf(code, match.index)}`
   );
