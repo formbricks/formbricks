@@ -87,14 +87,17 @@ export const WorkflowRunsPage = ({
       if (runId) store.set(testRunToShowAtom, null);
       return runId;
     };
-    const waiting = takeTestRunToShow();
-    if (waiting) showRun(waiting);
-    return store.sub(testRunToShowAtom, () => {
-      const runId = takeTestRunToShow();
-      if (!runId) return;
-      // It's listed under Test runs: switch to that list so it shows selected there.
+    // It's listed under Test runs: switch to that list so it shows selected there. Also on mount, for a
+    // run that came back between the first render's read and this effect.
+    const showTestRun = (runId: string) => {
       setKind("test");
       showRun(runId);
+    };
+    const waiting = takeTestRunToShow();
+    if (waiting) showTestRun(waiting);
+    return store.sub(testRunToShowAtom, () => {
+      const runId = takeTestRunToShow();
+      if (runId) showTestRun(runId);
     });
   }, [store, showRun]);
 
