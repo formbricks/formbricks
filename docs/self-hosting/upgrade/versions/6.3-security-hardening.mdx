@@ -38,6 +38,59 @@ reconnected.
 - **A wrong key by mistake is recoverable.** Editing an affected integration's settings keeps the stored token as it
   is, so putting the previous `ENCRYPTION_KEY` back restores the integration without reconnecting.
 
+## Two-factor authentication carries over
+
+Formbricks checks two-factor codes with Better Auth. Some accounts that turned on two-factor authentication
+before Better Auth still have their setup only in the old columns. The 6.3 data migration copies each of them into
+Better Auth, so those users keep their authenticator app and their unused backup codes. Nobody has to set two-factor
+authentication up again, and a backup code that was already used stays used.
+
+### Before you upgrade
+
+- **Keep `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` as they are.** The migration reads the old
+  setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
+  `BETTER_AUTH_SECRET` isn't set). With a different key, it can't read them.
+- **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
+  and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
+
+### Check that it worked
+
+The migration logs one summary line:
+
+```text
+Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
+```
+
+On Docker Compose, look for it with `docker compose logs formbricks-migrate formbricks | grep "Legacy two-factor"`.
+On Kubernetes, read the migration Job's log (`kubectl logs -n formbricks job/formbricks-migration` by default).
+
+- **`0 unreadable`:** nothing to do. `skipped` counts setups that changed while the migration ran. They are fine.
+- **Some unreadable:** the log has a warning, `Skipped an unreadable legacy two-factor setup`, with the `userId` of
+  each account it couldn't read. Those users can't sign in with two-factor authentication.
+- **All unreadable:** the summary is logged as an error. `ENCRYPTION_KEY` is almost certainly not the key these
+  setups were written with.
+
+### If accounts are unreadable
+
+1. **Put the right key back.** Set the `ENCRYPTION_KEY` the instance used before and restart. Formbricks copies a
+   skipped setup the next time that user signs in, so nobody has to set two-factor authentication up again.
+2. **If the key is lost, reset two-factor authentication for each affected user.** This turns it off for that one
+   account, so check first that the request really comes from the account's owner. In a
+   [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), with the `userId` from the log:
+
+   ```sql
+   BEGIN;
+   DELETE FROM "TwoFactor" WHERE "userId" = '<userId>';
+   UPDATE "User"
+   SET "twoFactorEnabled" = false, "twoFactorSecret" = NULL, "backupCodes" = NULL
+   WHERE "id" = '<userId>';
+   COMMIT;
+   ```
+
+   To find a user's id from their email, run `SELECT "id" FROM "User" WHERE "email" = 'person@example.com';`. The
+   user then signs in with their password and turns two-factor authentication on again.
+3. **Or restore the backup** you took before the upgrade. Rolling back to 6.2 always means restoring that backup.
+
 ## Rate limits return without Envoy
 
 Without `ENVOY_RATE_LIMITING_ENABLED=1`, the app enforces the rate limits itself again:
