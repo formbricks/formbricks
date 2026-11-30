@@ -117,6 +117,81 @@ describe("survey refinement (blocks model)", () => {
     );
   });
 
+  describe("Maximum ranked (ENG-7428)", () => {
+    const withRules =
+      (rules: { type: string; params: Record<string, unknown> }[]) => (element: Record<string, unknown>) => {
+        element.validation = {
+          logic: "and",
+          rules: rules.map((rule, index) => ({ id: `rule_${String(index)}`, ...rule })),
+        };
+      };
+    const rankingIssues = (rules: { type: string; params: Record<string, unknown> }[]) => {
+      const survey = structuredClone(surveyFlowFixture);
+      withRules(rules)(locate(survey, "brand_rank").element);
+      return issuesOf(survey).filter((issue) => issue.message.includes("Maximum ranked"));
+    };
+
+    test("accepts Minimum ranked 1 with Maximum ranked 3 of three options", () => {
+      expect(
+        rankingIssues([
+          { type: "minRanked", params: { min: 1 } },
+          { type: "maxRanked", params: { max: 3 } },
+        ])
+      ).toEqual([]);
+    });
+
+    test("accepts Maximum ranked equal to Minimum ranked", () => {
+      expect(
+        rankingIssues([
+          { type: "minRanked", params: { min: 2 } },
+          { type: "maxRanked", params: { max: 2 } },
+        ])
+      ).toEqual([]);
+    });
+
+    test("refuses Maximum ranked below Minimum ranked", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([
+          { type: "minRanked", params: { min: 3 } },
+          { type: "maxRanked", params: { max: 2 } },
+        ]),
+        "validation.rules.1.params.max",
+        (where) =>
+          `Maximum ranked must be at least Minimum ranked in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses Maximum ranked above the number of options", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([{ type: "maxRanked", params: { max: 4 } }]),
+        "validation.rules.0.params.max",
+        (where) =>
+          `Maximum ranked cannot be more than the number of options in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses Maximum ranked together with Rank all", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([
+          { type: "rankAll", params: {} },
+          { type: "maxRanked", params: { max: 2 } },
+        ]),
+        "validation.rules.1.params.max",
+        (where) =>
+          `Maximum ranked cannot be combined with Rank all in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses a fractional Maximum ranked", () => {
+      expect(
+        rankingIssues([{ type: "maxRanked", params: { max: 1.5 } }]).map((issue) => issue.message)
+      ).toEqual(["Maximum ranked must be a whole number of at least 1 in question 4 of block 6"]);
+    });
+  });
+
   test("refuses a file upload with no allowed extension", () => {
     expectElementIssue(
       "receipt",

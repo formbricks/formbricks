@@ -37,6 +37,7 @@ export const ZValidationRuleType = z.enum([
 
   // Ranking rules
   "minRanked",
+  "maxRanked",
   "rankAll",
 
   // Matrix rules
@@ -206,6 +207,12 @@ export const ZValidationRuleParamsMinRanked = z.object({
   min: z.number().min(1),
 });
 
+// A cap on how many options a respondent ranks ("rank up to 3"). Whole numbers only: the respondent
+// view blocks ranking once this many are ranked, and a fraction would never be reached exactly.
+export const ZValidationRuleParamsMaxRanked = z.object({
+  max: z.number().int().min(1),
+});
+
 export const ZValidationRuleParamsRankAll = z.strictObject({});
 export const ZValidationRuleParamsAnswerAllRows = z.strictObject({});
 
@@ -249,6 +256,7 @@ export const ZValidationRuleParams = z.union([
   ZValidationRuleParamsIsNotBetweenFixed,
   ZValidationRuleParamsIsNotBetweenRelative,
   ZValidationRuleParamsMinRanked,
+  ZValidationRuleParamsMaxRanked,
   ZValidationRuleParamsRankAll,
   ZValidationRuleParamsMinRowsAnswered,
   ZValidationRuleParamsAnswerAllRows,
@@ -294,6 +302,7 @@ export type TValidationRuleParamsIsNotBetweenRelative = z.infer<
 >;
 export type TValidationRuleParamsIsNotBetween = z.infer<typeof ZValidationRuleParamsIsNotBetween>;
 export type TValidationRuleParamsMinRanked = z.infer<typeof ZValidationRuleParamsMinRanked>;
+export type TValidationRuleParamsMaxRanked = z.infer<typeof ZValidationRuleParamsMaxRanked>;
 export type TValidationRuleParamsRankAll = z.infer<typeof ZValidationRuleParamsRankAll>;
 export type TValidationRuleParamsMinRowsAnswered = z.infer<typeof ZValidationRuleParamsMinRowsAnswered>;
 export type TValidationRuleParamsAnswerAllRows = z.infer<typeof ZValidationRuleParamsAnswerAllRows>;
@@ -337,7 +346,7 @@ const MULTIPLE_CHOICE_MULTI_RULES = ["minSelections", "maxSelections"] as const;
 const PICTURE_SELECTION_RULES = ["minSelections", "maxSelections"] as const;
 const DATE_RULES = ["isLaterThan", "isEarlierThan", "isBetween", "isNotBetween"] as const;
 const MATRIX_RULES = ["minRowsAnswered", "answerAllRows"] as const;
-const RANKING_RULES = ["minRanked", "rankAll"] as const;
+const RANKING_RULES = ["minRanked", "maxRanked", "rankAll"] as const;
 // Note: fileSizeAtLeast and fileSizeAtMost are not included because they cannot be validated
 // from response URLs alone (responses only contain file URLs, not file metadata).
 // File size validation happens client-side during upload via element.maxSizeInMB.
@@ -427,3 +436,75 @@ export type TValidationErrorMap = Record<string, TValidationError[]>;
 export interface TValidatorCheckResult {
   valid: boolean;
 }
+
+/** Why a ranking question's Maximum ranked rule cannot be saved. */
+export type TMaxRankedIssue = "notWholeNumber" | "withRankAll" | "belowMinRanked" | "aboveOptionCount";
+
+/**
+ * The checks a Maximum ranked rule needs against the rest of its question: it caps how many options
+ * are ranked, so it contradicts Rank all, must leave room for Minimum ranked, and must be reachable
+ * with the options offered. Shared by the survey schema (API, MCP, editor save) and the editor's
+ * inline message, so both refuse exactly the same rules.
+ */
+export const getMaxRankedIssues = (
+  rules: TValidationRule[],
+  optionCount: number
+): { ruleIndex: number; issue: TMaxRankedIssue }[] => {
+  const hasRankAll = rules.some((rule) => rule.type === "rankAll");
+  const minRule = rules.find((rule) => rule.type === "minRanked");
+  const min = minRule && "min" in minRule.params ? minRule.params.min : undefined;
+
+  return rules.flatMap((rule, ruleIndex) => {
+    if (rule.type !== "maxRanked" || !("max" in rule.params)) return [];
+    const { max } = rule.params;
+
+    let issue: TMaxRankedIssue | null = null;
+    if (!Number.isInteger(max) || max < 1) issue = "notWholeNumber";
+    else if (hasRankAll) issue = "withRankAll";
+    else if (min !== undefined && max < min) issue = "belowMinRanked";
+    else if (max > optionCount) issue = "aboveOptionCount";
+
+    return issue ? [{ ruleIndex, issue }] : [];
+  });
+};
+
+export const MAX_RANKED_ISSUE_MESSAGES: Record<TMaxRankedIssue, string> = {
+  notWholeNumber: "Maximum ranked must be a whole number of at least 1",
+  withRankAll: "Maximum ranked cannot be combined with Rank all",
+  belowMinRanked: "Maximum ranked must be at least Minimum ranked",
+  aboveOptionCount: "Maximum ranked cannot be more than the number of options",
+};
+
+interface TMaxRankedBlock {
+  elements: { type: string; choices?: unknown[]; validation?: { rules: TValidationRule[] } }[];
+}
+
+/**
+ * getMaxRankedIssues for every ranking question of a survey, at the path of the offending `max`. For the
+ * write paths that skip `surveyRefinement` (v3 PATCH, the block routes, MCP), so they refuse the same
+ * rules the editor and create do.
+ */
+export const getSurveyMaxRankedIssues = (
+  blocks: readonly TMaxRankedBlock[]
+): { path: (string | number)[]; message: string }[] =>
+  blocks.flatMap((block, blockIndex) =>
+    block.elements.flatMap((element, elementIndex) => {
+      if (element.type !== "ranking" || !element.validation) return [];
+      return getMaxRankedIssues(element.validation.rules, element.choices?.length ?? 0).map(
+        ({ ruleIndex, issue }) => ({
+          path: [
+            "blocks",
+            blockIndex,
+            "elements",
+            elementIndex,
+            "validation",
+            "rules",
+            ruleIndex,
+            "params",
+            "max",
+          ],
+          message: MAX_RANKED_ISSUE_MESSAGES[issue],
+        })
+      );
+    })
+  );

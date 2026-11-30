@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { rankingValueToSelection, selectionToRankingValue } from "./ranking";
+import { getMaxRanked, rankingValueToSelection, selectionToRankingValue } from "./ranking";
 
 const options = [
   { id: "a", label: "Price" },
@@ -82,5 +82,30 @@ describe("selectionToRankingValue", () => {
     const value = ["Integrations", "Speed"];
     const { selectedIds, otherValue } = rankingValueToSelection(value, options, "other");
     expect(selectionToRankingValue(selectedIds, options, "other", otherValue)).toEqual(value);
+  });
+});
+
+describe("getMaxRanked", () => {
+  const maxRule = { type: "maxRanked", params: { max: 3 } };
+  const minRule = { type: "minRanked", params: { min: 1 } };
+
+  test("is the rule's max when it must pass", () => {
+    expect(getMaxRanked({ rules: [maxRule] })).toBe(3);
+    expect(getMaxRanked({ rules: [minRule, maxRule], logic: "and" })).toBe(3);
+    expect(getMaxRanked({ rules: [maxRule], logic: "or" })).toBe(3);
+  });
+
+  test("is undefined without a Maximum ranked rule", () => {
+    expect(getMaxRanked(undefined)).toBeUndefined();
+    expect(getMaxRanked({ rules: [minRule] })).toBeUndefined();
+  });
+
+  test("does not cap when another rule can accept the answer instead", () => {
+    expect(getMaxRanked({ rules: [minRule, maxRule], logic: "or" })).toBeUndefined();
+  });
+
+  test("ignores a malformed max", () => {
+    expect(getMaxRanked({ rules: [{ type: "maxRanked", params: {} }] })).toBeUndefined();
+    expect(getMaxRanked({ rules: [{ type: "maxRanked", params: { max: 0 } }] })).toBeUndefined();
   });
 });

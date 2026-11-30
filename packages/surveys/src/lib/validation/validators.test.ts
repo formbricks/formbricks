@@ -678,6 +678,47 @@ describe("validators", () => {
     });
   });
 
+  describe("maxRanked", () => {
+    const rankingElement: TSurveyElement = {
+      id: "rank1",
+      type: TSurveyElementTypeEnum.Ranking,
+      headline: { default: "Rank these" },
+      required: false,
+      choices: [
+        { id: "opt1", label: { default: "Option 1" } },
+        { id: "opt2", label: { default: "Option 2" } },
+        { id: "opt3", label: { default: "Option 3" } },
+        { id: "opt4", label: { default: "Option 4" } },
+      ],
+    };
+
+    test("accepts up to max ranked options", () => {
+      expect(validators.maxRanked.check(["opt1"], { max: 3 }, rankingElement).valid).toBe(true);
+      expect(validators.maxRanked.check(["opt1", "opt2", "opt3"], { max: 3 }, rankingElement).valid).toBe(
+        true
+      );
+    });
+
+    test("rejects more than max ranked options", () => {
+      const result = validators.maxRanked.check(["opt1", "opt2", "opt3", "opt4"], { max: 3 }, rankingElement);
+      expect(result.valid).toBe(false);
+    });
+
+    test("leaves an empty answer to the required check", () => {
+      expect(validators.maxRanked.check([], { max: 3 }, rankingElement).valid).toBe(true);
+    });
+
+    test("ignores elements that are not rankings", () => {
+      expect(validators.maxRanked.check(["a", "b"], { max: 1 }, {} as TSurveyElement).valid).toBe(true);
+    });
+
+    test("returns the maximum ranked message", () => {
+      expect(validators.maxRanked.getDefaultMessage({ max: 3 }, rankingElement, mockT)).toBe(
+        "errors.maximum_options_ranked"
+      );
+    });
+  });
+
   describe("rankAll", () => {
     const rankingElement: TSurveyElement = {
       id: "rank1",

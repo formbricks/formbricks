@@ -67,3 +67,22 @@ export const selectionToRankingValue = (
 
   return labels;
 };
+
+interface TRankingValidation {
+  rules: { type: string; params: unknown }[];
+  logic?: "and" | "or";
+}
+
+/**
+ * The cap a Maximum ranked rule puts on the ranking, or undefined when nothing caps it. The cap only
+ * holds when the rule must pass on its own: with "or" logic another rule can accept the answer
+ * instead, so blocking the respondent there would refuse answers the survey accepts.
+ */
+export const getMaxRanked = (validation: TRankingValidation | undefined): number | undefined => {
+  if (!validation) return undefined;
+  const rule = validation.rules.find((candidate) => candidate.type === "maxRanked");
+  if (!rule) return undefined;
+  if (validation.logic === "or" && validation.rules.length > 1) return undefined;
+  const max = (rule.params as { max?: unknown }).max;
+  return typeof max === "number" && max >= 1 ? max : undefined;
+};

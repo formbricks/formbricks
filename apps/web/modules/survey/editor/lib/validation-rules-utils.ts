@@ -7,6 +7,7 @@ import {
   TRelativeDateBound,
   TValidationRule,
   TValidationRuleType,
+  getMaxRankedIssues,
 } from "@formbricks/types/surveys/validation-rules";
 import { formatLocalDay, parseLocalDay } from "@/lib/utils/datetime";
 
@@ -224,6 +225,12 @@ export const describeRelativeDateRule = (
     : sentence;
 };
 
+/** Rule types that can't sit on one question together: offering one hides the other. */
+const MUTUALLY_EXCLUSIVE_RULES: Partial<Record<TValidationRuleType, TValidationRuleType>> = {
+  maxRanked: "rankAll",
+  rankAll: "maxRanked",
+};
+
 /**
  * Get available rule types for an element type, excluding already added rules
  * For OpenText elements, filters rules based on inputType
@@ -278,7 +285,10 @@ export const getAvailableRuleTypes = (
 
   return applicable.filter((ruleType) => {
     // Allow only one of each rule type
-    return !existingTypes.has(ruleType);
+    if (existingTypes.has(ruleType)) return false;
+    // A cap on how many are ranked contradicts ranking them all
+    const excluded = MUTUALLY_EXCLUSIVE_RULES[ruleType];
+    return !excluded || !existingTypes.has(excluded);
   });
 };
 
@@ -400,9 +410,10 @@ export const createRuleParams = (
     ruleType === "maxLength" ||
     ruleType === "maxValue" ||
     ruleType === "isLessThan" ||
-    ruleType === "maxSelections"
+    ruleType === "maxSelections" ||
+    ruleType === "maxRanked"
   ) {
-    const defaultValue = ruleType === "maxSelections" ? 3 : 100;
+    const defaultValue = ruleType === "maxSelections" || ruleType === "maxRanked" ? 3 : 100;
     return createMaxParams(value, defaultValue);
   }
 
@@ -427,4 +438,33 @@ export const createRuleParams = (
   }
 
   return {};
+};
+
+/**
+ * Why a Maximum ranked rule can't be saved, worded for the editor, or null when it fits. The survey
+ * schema refuses the same rules on save (getMaxRankedIssues); this says so next to the rule instead.
+ */
+export const getMaxRankedRuleMessage = (
+  rule: TValidationRule,
+  rules: TValidationRule[],
+  optionCount: number,
+  t: TTranslate
+): string | null => {
+  const ruleIndex = rules.findIndex((candidate) => candidate.id === rule.id);
+  const found = getMaxRankedIssues(rules, optionCount).find((entry) => entry.ruleIndex === ruleIndex);
+  if (!found) return null;
+
+  switch (found.issue) {
+    case "notWholeNumber":
+      return t("workspace.surveys.edit.validation.max_ranked_not_whole_number");
+    case "withRankAll":
+      return t("workspace.surveys.edit.validation.max_ranked_with_rank_all");
+    case "belowMinRanked": {
+      const minRule = rules.find((candidate) => candidate.type === "minRanked");
+      const min = minRule && "min" in minRule.params ? minRule.params.min : 1;
+      return t("workspace.surveys.edit.validation.max_ranked_below_min_ranked", { min });
+    }
+    case "aboveOptionCount":
+      return t("workspace.surveys.edit.validation.max_ranked_above_option_count", { count: optionCount });
+  }
 };

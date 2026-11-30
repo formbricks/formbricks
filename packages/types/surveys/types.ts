@@ -89,6 +89,7 @@ import {
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
 } from "./validation";
+import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
 const ZSurveyEndingBase = z.object({
   id: z.cuid2(),
@@ -1487,6 +1488,21 @@ const validateCtaElement = (
   );
 };
 
+/** A Maximum ranked rule has to fit the question's other rules and its options (ENG-7428). */
+const validateRankingRules = (
+  element: TElementOfType<TSurveyElementTypeEnum.Ranking>,
+  loc: TElementLocation
+): void => {
+  const rules = element.validation?.rules ?? [];
+  getMaxRankedIssues(rules, element.choices.length).forEach(({ ruleIndex, issue }) => {
+    loc.ctx.addIssue({
+      code: "custom",
+      message: `${MAX_RANKED_ISSUE_MESSAGES[issue]} in question ${String(loc.elementIndex + 1)} of block ${String(loc.blockIndex + 1)}`,
+      path: elementPath(loc, "validation", "rules", ruleIndex, "params", "max"),
+    });
+  });
+};
+
 const validateMatrixElement = (
   element: TElementOfType<TSurveyElementTypeEnum.Matrix>,
   loc: TElementLocation
@@ -1565,8 +1581,11 @@ const validateElementByType = (element: TSurveyElement, loc: TElementLocation): 
       break;
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
+      validateElementChoices(element, loc);
+      break;
     case TSurveyElementTypeEnum.Ranking:
       validateElementChoices(element, loc);
+      validateRankingRules(element, loc);
       break;
     case TSurveyElementTypeEnum.Consent:
       addElementLabelIssueAt(

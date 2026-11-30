@@ -79,6 +79,7 @@
     "max_length": "Inserisci al massimo {max} caratteri",
     "max_selections": "Seleziona al massimo {max} opzioni",
     "max_value": "Inserisci un valore non superiore a {max}",
+    "maximum_options_ranked": "Classifica al massimo {max} opzioni",
     "min_length": "Inserisci almeno {min} caratteri",
     "min_selections": "Seleziona almeno {min} opzioni",
     "min_value": "Inserisci un valore pari ad almeno {min}",

@@ -79,6 +79,7 @@
     "max_length": "Ange högst {max} tecken",
     "max_selections": "Välj högst {max} alternativ",
     "max_value": "Ange ett värde som är högst {max}",
+    "maximum_options_ranked": "Rangordna högst {max} alternativ",
     "min_length": "Ange minst {min} tecken",
     "min_selections": "Välj minst {min} alternativ",
     "min_value": "Ange ett värde som är minst {min}",

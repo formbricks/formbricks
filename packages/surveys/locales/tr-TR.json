@@ -79,6 +79,7 @@
     "max_length": "Lütfen en fazla {max} karakter girin",
     "max_selections": "Lütfen en fazla {max} seçenek seçin",
     "max_value": "Lütfen en fazla {max} değerinde bir değer girin",
+    "maximum_options_ranked": "Lütfen en fazla {max} seçeneği sırala",
     "min_length": "Lütfen en az {min} karakter girin",
     "min_selections": "Lütfen en az {min} seçenek seçin",
     "min_value": "Lütfen en az {min} değerinde bir değer girin",

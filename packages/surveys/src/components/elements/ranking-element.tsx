@@ -4,7 +4,7 @@ import { Ranking, type RankingOption } from "@formbricks/survey-ui";
 import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyRankingElement } from "@formbricks/types/surveys/elements";
 import { getLocalizedValue } from "@/lib/i18n";
-import { rankingValueToSelection, selectionToRankingValue } from "@/lib/ranking";
+import { getMaxRanked, rankingValueToSelection, selectionToRankingValue } from "@/lib/ranking";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
 import { getShuffledChoicesIds } from "@/lib/utils";
 
@@ -131,6 +131,7 @@ export function RankingElement({
         imageUrl={element.imageUrl}
         imageAltText={getLocalizedValue(element.imageAltText, languageCode)}
         videoUrl={element.videoUrl}
+        maxRanked={getMaxRanked(element.validation)}
       />
     </form>
   );
