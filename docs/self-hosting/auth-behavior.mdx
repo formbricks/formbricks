@@ -50,8 +50,8 @@ An account linked to an SSO provider signs in with that provider. If the account
 example because it signed up with email and password before it was linked, the password does not sign it in
 while Formbricks offers one of the account's providers. This keeps everything your identity provider enforces,
 such as multi-factor authentication, conditional access and deprovisioning, from being bypassed. A user who
-tries gets "Your account uses single sign-on. Sign in with {provider}." and a forgot-password request gets an
-email naming the provider instead of a reset link.
+tries gets a message naming the account's providers, such as "Your account uses single sign-on. Sign in with
+Google.", and a forgot-password request gets an email naming them instead of a reset link.
 
 When Formbricks offers none of the account's providers, password sign-in works again. That happens when the
 enterprise license lapses, when SAML is used without a SAML license, or when the provider is no longer configured.
