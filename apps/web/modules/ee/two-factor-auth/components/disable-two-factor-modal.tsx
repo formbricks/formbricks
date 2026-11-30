@@ -11,6 +11,7 @@ import {
   type TTwoFactorBanner,
   TwoFactorBanner,
 } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useFocusWhenSettled } from "@/modules/ee/two-factor-auth/hooks/use-focus-when-settled";
 import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
@@ -56,6 +57,7 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
     resolver: zodResolver(getTwoFactorRemovalFormSchema(t)),
   });
   const removeTwoFactor = useRemoveTwoFactor();
+  const focusWhenSettled = useFocusWhenSettled(removeTwoFactor.isPending, form.setFocus);
   const factor = form.watch("factor");
 
   const onSubmit: SubmitHandler<TTwoFactorRemovalFormData> = (data) => {
@@ -79,8 +81,7 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
         const { field } = dialogError;
         form.setValue(field, "");
         form.setError(field, { message: getTwoFactorFieldErrorMessage(field, t) });
-        // The field is still disabled until the settled mutation re-renders; focus it after that.
-        requestAnimationFrame(() => form.setFocus(field));
+        focusWhenSettled(field);
       },
     });
   };

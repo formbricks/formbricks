@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@/lib/utils/clipboard";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useFocusWhenSettled } from "@/modules/ee/two-factor-auth/hooks/use-focus-when-settled";
 import { useConfirmTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
 import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -48,6 +49,7 @@ export const ConfirmAuthenticatorCodeForm = ({
     resolver: zodResolver(getTwoFactorCodeFormSchema(t)),
   });
   const confirmEnrollment = useConfirmTwoFactorEnrollment();
+  const focusWhenSettled = useFocusWhenSettled(confirmEnrollment.isPending, form.setFocus);
 
   const onSubmit: SubmitHandler<TTwoFactorCodeFormData> = ({ code }) => {
     onBanner(null);
@@ -63,8 +65,7 @@ export const ConfirmAuthenticatorCodeForm = ({
           }
           form.setValue("code", "");
           form.setError("code", { message: getTwoFactorFieldErrorMessage(dialogError.field, t) });
-          // The field is still disabled until the settled mutation re-renders; focus it after that.
-          requestAnimationFrame(() => form.setFocus("code"));
+          focusWhenSettled("code");
         },
       }
     );

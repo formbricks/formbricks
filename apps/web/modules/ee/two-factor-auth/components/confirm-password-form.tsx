@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useFocusWhenSettled } from "@/modules/ee/two-factor-auth/hooks/use-focus-when-settled";
 import { useStartTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
 import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -41,6 +42,7 @@ export const ConfirmPasswordForm = ({
     resolver: zodResolver(getTwoFactorPasswordFormSchema(t)),
   });
   const startEnrollment = useStartTwoFactorEnrollment();
+  const focusWhenSettled = useFocusWhenSettled(startEnrollment.isPending, form.setFocus);
 
   const onSubmit: SubmitHandler<TTwoFactorPasswordFormData> = ({ password }) => {
     onBanner(null);
@@ -56,8 +58,7 @@ export const ConfirmPasswordForm = ({
           }
           form.setValue("password", "");
           form.setError("password", { message: getTwoFactorFieldErrorMessage(dialogError.field, t) });
-          // The field is still disabled until the settled mutation re-renders; focus it after that.
-          requestAnimationFrame(() => form.setFocus("password"));
+          focusWhenSettled("password");
         },
       }
     );
