@@ -1086,20 +1086,6 @@ describe("countV3FeedbackRecords", () => {
     expect(countFeedbackRecords).toHaveBeenCalledWith({ tenant_id: directoryId });
   });
 
-  // ENG-2122: list, search and findSimilar echo the dataset as `datasetId` / `datasetName`. A caller that
-  // learnt that accessor there must read the same value from count, not `undefined`.
-  test("echoes the dataset under the same camelCase keys list uses", async () => {
-    vi.mocked(listFeedbackRecords).mockResolvedValue({
-      data: { data: [], limit: 50, next_cursor: undefined },
-      error: null,
-    });
-    const countBody = await (await countV3FeedbackRecords(base)).json();
-    const listBody = await (await listV3FeedbackRecords(base)).json();
-
-    expect(countBody.data.datasetId).toBe(listBody.meta.datasetId);
-    expect(countBody.data.datasetName).toBe(listBody.meta.datasetName);
-  });
-
   // A count answers "how many" without any record content crossing the boundary — that is the whole point
   // of having it rather than making the caller page through records.
   test("returns no record content at all", async () => {

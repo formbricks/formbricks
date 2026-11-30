@@ -497,7 +497,7 @@ export async function countV3FeedbackRecords({
         datasetId: resolution.tenantId,
         datasetName: resolution.datasetName,
         // @deprecated Shipped on 6.1 and 6.2 before the camelCase pair existed, so scripted MCP clients may
-        // read them. Kept until 7.0 (ENG-7612); read `datasetId` / `datasetName` instead.
+        // read them. Deprecated in 6.3, removed in 7.0 (ENG-7612); read `datasetId` / `datasetName` instead.
         dataset_id: resolution.tenantId,
         dataset_name: resolution.datasetName,
       },

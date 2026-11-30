@@ -149,7 +149,7 @@ export function registerFeedbackRecordTools(server: McpServer): void {
     {
       title: "Count feedback records",
       description:
-        "Count the feedback records matching a set of filters, without fetching them. Use this for 'how many' questions — how many responses to one question, from one person, or in a date range — instead of paging through records to count them. Returns only the total plus the dataset it came from, never record content. Takes exactly the same filters as list_feedback_records, with the same OR-within-a-filter and AND-across-filters rules, so a count always describes the set the equivalent list would return. Ordering and pagination do not apply here and are rejected.",
+        "Count the feedback records matching a set of filters, without fetching them. Use this for 'how many' questions — how many responses to one question, from one person, or in a date range — instead of paging through records to count them. Returns only the total plus the dataset it came from (datasetId, datasetName), never record content. Takes exactly the same filters as list_feedback_records, with the same OR-within-a-filter and AND-across-filters rules, so a count always describes the set the equivalent list would return. Ordering and pagination do not apply here and are rejected.",
       inputSchema: ZMcpCountFeedbackRecordsInput,
       annotations: {
         readOnlyHint: true,
