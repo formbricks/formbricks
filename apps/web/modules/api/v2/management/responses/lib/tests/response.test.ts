@@ -13,6 +13,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
+import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
@@ -342,24 +343,55 @@ describe("Response Lib", () => {
   });
 
   describe("getResponses", () => {
-    test("return responses with meta information", async () => {
+    test("returns the page with a capped total that is exact below the cap", async () => {
       vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
       vi.mocked(prisma.response.count).mockResolvedValue(1);
 
-      const result = await getResponses([workspaceId], responseFilter);
-      expect(prisma.response.findMany).toHaveBeenCalled();
-      expect(prisma.response.count).toHaveBeenCalled();
-      expect(result.ok).toBe(true);
-      if (result.ok) {
-        expect(result.data).toEqual({
+      const result = await getResponses([workspaceId], { ...responseFilter, skip: 20 });
+
+      // The count takes the filter and the cap, never the page's offset.
+      const [findManyArgs] = vi.mocked(prisma.response.findMany).mock.calls[0];
+      expect(prisma.response.count).toHaveBeenCalledWith({
+        where: findManyArgs?.where,
+        take: RESPONSE_COUNT_CAP,
+      });
+      expect(result).toEqual({
+        ok: true,
+        data: {
           data: [response],
-          meta: {
-            total: 1,
-            limit: responseFilter.limit,
-            offset: responseFilter.skip,
-          },
-        });
-      }
+          meta: { total: 1, totalRelation: "eq", limit: responseFilter.limit, offset: 20 },
+        },
+      });
+    });
+
+    test("reports the total as a lower bound once the count reaches the cap", async () => {
+      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
+      vi.mocked(prisma.response.count).mockResolvedValue(RESPONSE_COUNT_CAP);
+
+      const result = await getResponses([workspaceId], responseFilter);
+
+      expect(result.ok && result.data.meta).toMatchObject({
+        total: RESPONSE_COUNT_CAP,
+        totalRelation: "gte",
+      });
+    });
+
+    test("counts every match without a cap when precision is exact", async () => {
+      vi.mocked(prisma.response.findMany).mockResolvedValue([response]);
+      vi.mocked(prisma.response.count).mockResolvedValue(RESPONSE_COUNT_CAP + 5);
+
+      const result = await getResponses([workspaceId], {
+        ...responseFilter,
+        surveyId: response.surveyId,
+        precision: "exact",
+      });
+
+      const [countArgs] = vi.mocked(prisma.response.count).mock.calls[0];
+      expect(countArgs).not.toHaveProperty("take");
+      expect(result.ok && result.data.meta).toMatchObject({
+        total: RESPONSE_COUNT_CAP + 5,
+        totalRelation: "eq",
+      });
     });
 
     test("return an internal_server_error error if prisma findMany fails", async () => {

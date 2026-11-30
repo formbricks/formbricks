@@ -4,6 +4,11 @@ import { Prisma, Response } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { isDisplayOfSurvey } from "@/lib/display/service";
+import {
+  RESPONSE_COUNT_CAP,
+  type TResponseCountRelation,
+  responseCountRelation,
+} from "@/lib/response/count-cap";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
@@ -19,6 +24,24 @@ import {
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 
+/**
+ * How many responses match the list's filter. Counted on every page, so the default walks at most
+ * {@link RESPONSE_COUNT_CAP} rows: `take` makes Prisma count over a `LIMIT`ed subquery, and PostgreSQL
+ * stops there instead of visiting every match. Never pass the page's `skip` here: the total is for the
+ * whole filter, not what is left after the offset.
+ */
+const countResponses = async (
+  where: Prisma.ResponseWhereInput | undefined,
+  precision: TGetResponsesFilter["precision"]
+): Promise<{ count: number; relation: TResponseCountRelation }> => {
+  if (precision === "exact") {
+    return { count: await prisma.response.count({ where }), relation: "eq" };
+  }
+
+  const count = await prisma.response.count({ where, take: RESPONSE_COUNT_CAP });
+  return { count, relation: responseCountRelation(count, RESPONSE_COUNT_CAP) };
+};
+
 export const getResponses = async (
   workspaceIds: string[],
   params: TGetResponsesFilter,
@@ -27,17 +50,17 @@ export const getResponses = async (
 ): Promise<Result<ApiResponseWithMeta<Response[]>, ApiErrorResponseV2>> => {
   try {
     const query = getResponsesQuery(workspaceIds, params, visibleSurveyWhere);
-    const whereClause = query.where;
 
-    const [responses, totalCount] = await Promise.all([
+    const [responses, total] = await Promise.all([
       prisma.response.findMany(query),
-      prisma.response.count({ where: whereClause }),
+      countResponses(query.where, params.precision),
     ]);
 
     return ok({
       data: responses,
       meta: {
-        total: totalCount,
+        total: total.count,
+        totalRelation: total.relation,
         limit: params.limit,
         offset: params.skip,
       },
