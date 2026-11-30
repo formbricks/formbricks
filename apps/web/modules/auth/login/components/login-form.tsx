@@ -14,7 +14,7 @@ import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { authClient } from "@/modules/auth/lib/auth-client";
 import { getOAuthErrorVariant } from "@/modules/auth/lib/oauth-error";
 import { SSOOptions } from "@/modules/ee/sso/components/sso-options";
-import { getSsoSignInRequiredProviderNames } from "@/modules/ee/sso/lib/sso-sign-in-required";
+import { formatSsoSignInRequiredProviders } from "@/modules/ee/sso/lib/sso-sign-in-required";
 import { TwoFactor } from "@/modules/ee/two-factor-auth/components/two-factor";
 import { TwoFactorBackup } from "@/modules/ee/two-factor-auth/components/two-factor-backup";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
@@ -182,15 +182,9 @@ export const LoginForm = ({
       if (error) {
         // An account linked to SSO, with the right password, while its provider is offered (ENG-2590).
         // Only a caller who knew the password gets this answer.
-        const ssoProviderNames = getSsoSignInRequiredProviderNames(error);
-        if (ssoProviderNames) {
-          toast.error(
-            t("auth.login.sso_sign_in_required", {
-              providers: new Intl.ListFormat(i18n.resolvedLanguage ?? "en-US", {
-                type: "disjunction",
-              }).format(ssoProviderNames),
-            })
-          );
+        const ssoProviders = formatSsoSignInRequiredProviders(error, i18n.resolvedLanguage);
+        if (ssoProviders) {
+          toast.error(t("auth.login.sso_sign_in_required", { providers: ssoProviders }));
           return;
         }
         // One message for every credential failure (ENG-670, ENG-2099). An unverified account with the

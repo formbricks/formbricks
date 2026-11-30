@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { SSO_SIGN_IN_REQUIRED_CODE, getSsoSignInRequiredProviderNames } from "./sso-sign-in-required";
+import {
+  SSO_SIGN_IN_REQUIRED_CODE,
+  formatSsoSignInRequiredProviders,
+  getSsoSignInRequiredProviderNames,
+} from "./sso-sign-in-required";
 
 describe("getSsoSignInRequiredProviderNames", () => {
   test("reads the provider names off an SSO-required refusal, as the client receives it", async () => {
@@ -25,5 +29,23 @@ describe("getSsoSignInRequiredProviderNames", () => {
     ["a string", "SSO_SIGN_IN_REQUIRED"],
   ])("is null for %s, so the form falls back to its generic message", (_label, error) => {
     expect(getSsoSignInRequiredProviderNames(error)).toBeNull();
+  });
+});
+
+describe("formatSsoSignInRequiredProviders", () => {
+  const refusal = (...providerNames: string[]) => ({ code: SSO_SIGN_IN_REQUIRED_CODE, providerNames });
+
+  test.each([
+    ["en-US", ["Google"], "Google"],
+    ["en-US", ["Google", "Acme SSO"], "Google or Acme SSO"],
+    ["de-DE", ["Google", "Acme SSO"], "Google oder Acme SSO"],
+    ["fr-FR", ["Google", "Microsoft", "Acme SSO"], "Google, Microsoft ou Acme SSO"],
+    [undefined, ["Google", "Acme SSO"], "Google or Acme SSO"],
+  ])("joins the names as alternatives in %s", (locale, names, expected) => {
+    expect(formatSsoSignInRequiredProviders(refusal(...names), locale)).toBe(expected);
+  });
+
+  test("is null for any other error, so the form shows its generic message", () => {
+    expect(formatSsoSignInRequiredProviders({ code: "INVALID_EMAIL_OR_PASSWORD" }, "en-US")).toBeNull();
   });
 });

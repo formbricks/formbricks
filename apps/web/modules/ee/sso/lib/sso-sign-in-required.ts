@@ -25,3 +25,15 @@ export const getSsoSignInRequiredProviderNames = (error: unknown): string[] | nu
   const names = providerNames.filter((name): name is string => typeof name === "string" && name !== "");
   return names.length > 0 ? names : null;
 };
+
+/**
+ * The providers of an SSO-required refusal as one phrase in the reader's language ("Google or Acme SSO"),
+ * which the login form puts in its translated message; null for any other error.
+ */
+export const formatSsoSignInRequiredProviders = (
+  error: unknown,
+  locale: string | undefined
+): string | null => {
+  const names = getSsoSignInRequiredProviderNames(error);
+  return names && new Intl.ListFormat(locale ?? "en-US", { type: "disjunction" }).format(names);
+};
