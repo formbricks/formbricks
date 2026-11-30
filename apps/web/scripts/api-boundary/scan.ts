@@ -218,7 +218,8 @@ export const normalizePathParams = (path: string) =>
 
 // --- Server actions ------------------------------------------------------------------------------------
 
-const ACTION_EXPORT = /^export const (\w+)\s*=\s*(?:authenticatedActionClient|actionClient)\b/gm;
+/** Every export of a `"use server"` module is a server action, whatever builds it. */
+const ACTION_EXPORT = /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
 const USE_SERVER = /^\s*["']use server["'];?/;
 /** A `"use server"` directive opening a function body rather than a module: an inline server action. */
 const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
@@ -235,10 +236,7 @@ const lineOf = (source: string, index: number) => source.slice(0, index).split("
 /** The server actions a module defines: exported ones in a `"use server"` module, inline ones anywhere. */
 const readServerActions = (source: string): string[] => {
   if (USE_SERVER.test(source)) {
-    return [
-      ...[...source.matchAll(ACTION_EXPORT)].map((match) => match[1]),
-      ...[...source.matchAll(/^export\s+async\s+function\s+(\w+)/gm)].map((match) => match[1]),
-    ];
+    return [...stripComments(source).matchAll(ACTION_EXPORT)].map((match) => match[1]);
   }
   const code = stripComments(source);
   return [...code.matchAll(INLINE_USE_SERVER)].map(
@@ -247,8 +245,8 @@ const readServerActions = (source: string): string[] => {
 };
 
 /**
- * Every server action: `next-safe-action` clients and plain exported functions in `"use server"` modules,
- * and functions marked `"use server"` inline (in a server component, say).
+ * Every server action: the exports of `"use server"` modules, and functions marked `"use server"` inline
+ * (in a server component, say).
  */
 export const countServerActions = (): TServerActionCensus => {
   const actionsByFile = new Map<string, string[]>();

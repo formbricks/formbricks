@@ -14,18 +14,15 @@ import {
 /**
  * The API boundary guard (ENG-1668, ENG-3984). The dashboard talks to the backend over HTTP: public routes
  * under `/api/v3` (documented, API-key capable), internal ones under `/api/internal` (session or pre-login
- * only, never documented). These checks keep new code on that side of the line while the remaining server
- * actions are migrated.
- *
- * The two ratchets only ever fail on an increase, so a PR elsewhere that removes actions or imports passes
- * without touching this file. Lower the baselines when a migration lands, to lock the progress in.
+ * only, never documented). These checks keep new code on that side of the line. The last server actions
+ * moved onto internal routes with the 2FA settings (ENG-1825), so none may come back.
  */
 
-/** Server actions left to migrate, inline ones included. Only ever lower this. */
-const SERVER_ACTION_BASELINE = 4;
+/** Server actions, inline ones included. None are left; keep it at 0. */
+const SERVER_ACTION_BASELINE = 0;
 
-/** Client modules that still call a server action directly. Only ever lower this. */
-const CLIENT_ACTION_IMPORTER_BASELINE = 4;
+/** Client modules that call a server action directly. None are left; keep it at 0. */
+const CLIENT_ACTION_IMPORTER_BASELINE = 0;
 
 const INTERNAL_AUTH_MODES = new Set(["session", "none"]);
 
