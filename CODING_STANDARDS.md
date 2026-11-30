@@ -283,15 +283,28 @@ Principles:
 
 Which level, concretely:
 
-| The change                                                                      | The level                                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------- |
-| A new feature area, or a journey across several surfaces                        | One happy-path E2E + unit tests for its logic |
-| Business logic, invariants, validation, derivation, permissions — anything pure | Unit test on the `.ts`                        |
-| A route's authorization, response shape, or query scoping                       | Unit or integration test on that route        |
-| A UI detail inside a feature that already has a happy-path spec                 | Neither — verify manually, say so in the PR   |
+| The change                                                                      | The level                                                     |
+| ------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| A new feature area, or a journey across several surfaces                        | One happy-path E2E + unit tests for its logic                 |
+| Business logic, invariants, validation, derivation, permissions — anything pure | Unit test on the `.ts`                                        |
+| A route's authorization, response shape, or query scoping                       | Unit or integration test on that route                        |
+| The rows a write leaves, or a decision read from PostgreSQL or SpiceDB          | Integration test (`*.integration.test.ts`) on the service     |
+| An attribute or structure contract of the rendered survey (ARIA, live regions)  | Component test in `packages/surveys`, rendering the real tree |
+| A UI detail inside a feature that already has a happy-path spec                 | Neither — verify manually, say so in the PR                   |
 
 A journey across several surfaces means something like survey list → editor → public survey → response,
-where the behavior only exists once browser, survey bundle, and server are wired together.
+where the behavior only exists once browser, survey bundle, and server are wired together. A spec whose
+browser only clicks Save and then reads rows, or opens a page only to see which server decision it got,
+is an integration test in disguise: call the service the button calls (the editor's draft save is
+`updateSurveyDraft`) against the real database, and defer `after()` work with `integration/after.ts`.
+
+The rendered survey is the one place a component test earns its keep. It ships into customer pages, so
+its DOM is a contract: an error region that exists before the error, a control's `aria-describedby` that
+resolves, a named form landmark. Those are proven in happy-dom by rendering the whole survey through
+`packages/surveys/src/components/general/__fixtures__/rendered-survey.tsx`, never one component with its
+children mocked. happy-dom cannot judge real focus order, layout, painting, or anything a timer decides,
+and dom-accessibility-api names nothing from a placeholder; those checks stay in Playwright, and the test
+says why.
 
 The spec filenames in `apps/web/playwright/` are the inventory of covered areas — check there before
 concluding an area has no spec.
@@ -315,7 +328,9 @@ Do:
 - A test is done when it goes **red**: flip the line it guards (the permission argument, the tenant filter,
   the fix itself) and watch it fail. A test whose fixture already satisfies the assertion cannot go red: a
   synthetic schema in place of the real one, an input already invalid for another reason, a mock of the
-  module under test, or a call-site argument nobody asserts.
+  module under test, or a call-site argument nobody asserts. Two more that cannot fail: a "nothing
+  happened" check made before the timer that would make it happen, and a fixture row a cascade or a
+  filter removes either way.
 - E2E tests (Playwright): one spec per **feature area**, not per ticket and not per component. Default to
   adding assertions or a `test.step` to that area's existing spec in `apps/web/playwright`; a new
   `*.spec.ts` is for a feature area that has none, and it takes the area's name (`billing.spec.ts`).
@@ -344,6 +359,13 @@ Do:
   A test that is the only way another test can go red stays, as a `test.step` in a test that survives: the
   positive control for an assertion helper, or the allowed half of an allowed/denied pair whose denied half
   asserts an absence.
+- Moving a test down a level starts from the old test's assertions, not its title. List every one,
+  including the second half of a title ("counts X, and still warns Y") and what the browser was really
+  observing: a disabled submit button is the form's own schema, not the server's. Each gets a named
+  replacement, or a "none" row with the reason. A replacement that already existed is opened and read
+  before it is named, and the move deletes what only the old test used: its seeds, helpers, exported
+  constants and optional parameters. A spec left holding tests its name no longer describes is renamed
+  after them.
 
 Do not:
 
@@ -352,18 +374,22 @@ Do not:
   logic worth proving, lift that logic into a `.ts` module and unit-test it there; the rendering is
   exercised incidentally by the feature journeys that already cross it. When the lift serves a bug fix, make
   it a commit of its own that keeps the behaviour unchanged, and fix in the next commit: `unit (red on main)`
-  then means red on the lift commit, and the Coverage row names it.
+  then means red on the lift commit, and the Coverage row names it. The one exception is the rendered
+  survey in `packages/surveys`, whose attribute and structure contracts are tested as described above.
 - Do not E2E a component. A language selector, a breadcrumb, a sidebar's link list, an ARIA attribute on
   one widget, a keystroke inside one editor, a field's validation message, a search box filtering a list —
   none of these justify a browser, a login, and a seeded tenant.
 - Do not build a variant matrix. Cover the one case that carries the risk; a second viewport, theme,
   locale, role, or layout needs its own stated reason, and "the adjacent spec does it" is not one.
   Accessibility work on the rendered survey extends the existing axe gate
-  (`survey-accessibility.spec.ts`); elsewhere it becomes an assertion in that feature area's own spec.
-  Either way, not a per-ticket a11y spec.
+  (`survey-accessibility.spec.ts`), or the `packages/surveys` component tests when it is an attribute
+  contract; elsewhere it becomes an assertion in that feature area's own spec. Either way, not a
+  per-ticket a11y spec.
 - Do not add coverage-driven or low-signal tests.
 - Do not write tests that lock implementation details, markup, snapshots, or create churn — an assertion on
-  an exact list of nav labels is churn, not coverage.
+  an exact list of nav labels is churn, not coverage. An email is the exception: no stylesheet reaches a
+  mail client, so its inline styles are what the recipient sees, and a test of rendered email HTML may
+  assert them.
 - Do not create mega or flaky E2E tests; avoid timing hacks (`waitForTimeout`, `slowMo`) and unstable
   dependencies. `@slow` is triage metadata only: nothing in `playwright.config.ts` or CI reads it, so
   tagging a spec does not make its cost go away.

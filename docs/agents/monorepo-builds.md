@@ -180,6 +180,17 @@ packages built (`pnpm build --filter=@formbricks/web^...`, since this command by
 `formbricks_ba_test` and flushes Valkey database 15, so the dev Postgres and Valkey data are safe; it
 copies whatever schema the dev database has.
 
+In a fresh container three more steps fail in ways that do not name their cause:
+
+- `pnpm db:migrate:dev` builds `@formbricks/database` before it generates the Prisma client, so with no
+  client yet the build fails on implicit-`any` errors in `migration/**/migration.ts`. Run
+  `pnpm --filter @formbricks/database exec dotenv -e ../../.env -- pnpm generate` once, then migrate.
+- A new SpiceDB has no schema. Every suite that calls `synchronizeAuthzedIntegrationFixture` then fails
+  with "AuthZed integration fixture reconciliation failed" and `authzed_failed_precondition` warnings.
+  `pnpm authzed:upgrade prepare` writes the schema.
+- The `<path>` argument is a Vitest filter, not a path, and Next's `[segment]` folders read as a pattern
+  that matches nothing. Pass a substring instead: `content/lib/operations.integration`.
+
 SpiceDB is not redirected. The suites that call `synchronizeAuthzedIntegrationFixture`
 (`apps/web/integration/authzed.ts`) converge the SpiceDB in `.env` with the test database, pruning the
 relationships of your dev data: organizations and surveys then vanish from the dev app's lists. Rebuild
