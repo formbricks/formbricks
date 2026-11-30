@@ -94,8 +94,26 @@ describe("DELETE /api/internal/workflows/{workflowId}/webhook-sample", () => {
         workflowId: WORKFLOW_ID,
         workspaceId: WORKSPACE_ID,
         source: { in: ["trigger", "trigger_last_call"] },
+        workflow: { status: { not: "archived" } },
       },
     });
+  });
+
+  test("refuses a workflow archived after it was loaded, without deleting its samples", async () => {
+    mocks.workflowFindUnique
+      .mockResolvedValueOnce(workflowRow())
+      .mockResolvedValueOnce(workflowRow({ status: "archived" }));
+    // The delete's own status filter matched nothing: the archive landed first.
+    mocks.sampleDeleteMany.mockResolvedValue({ count: 0 });
+
+    expect((await del()).status).toBe(422);
+    expect(mocks.queueAuditEvent).not.toHaveBeenCalledWith(expect.objectContaining({ status: "success" }));
+  });
+
+  test("a draft with no samples left still answers 204", async () => {
+    mocks.sampleDeleteMany.mockResolvedValue({ count: 0 });
+
+    expect((await del()).status).toBe(204);
   });
 
   test("audits which sample was reset, never its content", async () => {
@@ -126,7 +144,10 @@ describe("DELETE /api/internal/workflows/{workflowId}/webhook-sample", () => {
     expect(mocks.sampleDeleteMany).not.toHaveBeenCalled();
   });
 
-  test("needs write access", async () => {
+  test("needs write access to the workflow's own workspace", async () => {
+    // A workflow in another workspace than the caller's: authorization is asked about that row's workspace.
+    const otherWorkspaceId = "cm9zr4mps000008l8btfy1vzz";
+    mocks.workflowFindUnique.mockResolvedValue(workflowRow({ workspaceId: otherWorkspaceId }));
     mocks.requireV3WorkspaceAccess.mockResolvedValue(
       Response.json(
         { code: "forbidden" },
@@ -135,6 +156,7 @@ describe("DELETE /api/internal/workflows/{workflowId}/webhook-sample", () => {
     );
 
     expect((await del()).status).toBe(403);
+    expect(mocks.requireV3WorkspaceAccess.mock.calls[0][1]).toBe(otherWorkspaceId);
     expect(mocks.requireV3WorkspaceAccess.mock.calls[0][2]).toBe("readWrite");
     expect(mocks.sampleDeleteMany).not.toHaveBeenCalled();
   });

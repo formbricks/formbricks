@@ -31,6 +31,13 @@ export const EMPTY_TEST_RUN_STATE: TEditorTestRunState = {
 export const editorTestRunAtom = atom<TEditorTestRunState>(EMPTY_TEST_RUN_STATE);
 
 /**
+ * A Test run that came back and the Runs view has not shown yet. The Runs view selects it under Test
+ * runs and clears it, so a run that finished before the page mounted still shows, and one already
+ * shown is not selected again on a later visit.
+ */
+export const testRunToShowAtom = atom<string | null>(null);
+
+/**
  * The run a canvas marks. The editor's canvas never shows one (runs are read in the Runs view); the
  * Runs view's read-only canvas sets it in its own store.
  */

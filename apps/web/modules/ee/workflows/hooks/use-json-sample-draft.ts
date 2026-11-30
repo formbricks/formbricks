@@ -63,6 +63,8 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
     parsed,
     edit,
     save,
+    /** Drops a save scheduled after typing, e.g. before the sample is reset. */
+    cancelPendingSave,
     /** Valid typed text that isn't stored yet: the card says "Saving…". */
     hasUnsavedEdit: draft !== null && parsed?.ok === true && draft !== savedText,
   };

@@ -319,7 +319,10 @@ const usePayloadEditor = (workflowId: string) => {
         toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_save_failed"))),
     })
   );
-  const reset = (onSuccess: () => void) =>
+  // A save scheduled after typing must not store the payload again once it is reset; Reset also waits
+  // for a save already on its way (its button is disabled while one is).
+  const reset = (onSuccess: () => void) => {
+    editor.cancelPendingSave();
     resetSample.mutate(undefined, {
       onSuccess: () => {
         setStoredTestPayload(null);
@@ -329,6 +332,7 @@ const usePayloadEditor = (workflowId: string) => {
       onError: (error) =>
         toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_reset_failed"))),
     });
+  };
   return { ...editor, isPending: setSample.isPending, reset, isResetting: resetSample.isPending };
 };
 
@@ -401,7 +405,9 @@ const ReceivedCallCard = ({
   // The JSON tab edits a local copy of the call: kept across tab switches, shown as Variables when it
   // parses, and stored only by Confirm payload.
   const [text, setText] = useState(() => formatPayload(lastCall.payload));
-  const check = text.trim() === "" ? null : parsePastedSample(text);
+  // Cleared text is no payload to confirm: Confirm would otherwise store the call it no longer shows.
+  const isEmpty = text.trim() === "";
+  const check = isEmpty ? null : parsePastedSample(text);
   const payload = check?.ok ? check.payload : lastCall.payload;
   const variables = check?.ok ? detectWebhookVariables(check.payload) : lastCall.variables;
   const reason = check && !check.ok ? check.reason : null;
@@ -428,7 +434,7 @@ const ReceivedCallCard = ({
           <Button
             type="button"
             size="sm"
-            disabled={!canSetSample || editor.isPending || reason !== null}
+            disabled={!canSetSample || editor.isPending || reason !== null || isEmpty}
             loading={editor.isPending}
             onClick={() => editor.save(payload)}>
             {t("workspace.workflows.webhook_call_use")}
@@ -611,7 +617,7 @@ const PayloadActions = ({
           variant="ghost"
           size="icon-sm"
           className="text-slate-500"
-          disabled={!canSetSample || editor.isResetting}
+          disabled={!canSetSample || editor.isResetting || editor.isPending}
           aria-label={t("workspace.workflows.webhook_payload_reset")}
           onClick={() => setIsResetConfirmOpen(true)}>
           <RotateCcwIcon />
@@ -681,16 +687,16 @@ const ExpectedPayloadCard = ({
   const [dismissedCallAt, setDismissedCallAt] = useState<string | null>(null);
   const newerCall = sample && isNewerDifferentCall(lastCall, sample, dismissedCallAt) ? lastCall : null;
 
-  // A newer call shows its field diff; with no payload yet, or in Edit, the JSON editor; else the Variables.
+  // With no payload yet, or in Edit, the JSON editor; else a newer call's field diff; else the Variables.
   let body: ReactNode;
-  if (sample && newerCall) {
-    body = <VariableDiffRows current={sample.variables} next={newerCall.variables} />;
-  } else if (!sample || view === "json") {
+  if (!sample || view === "json") {
     body = (
       <div className="p-3">
         <PayloadJsonEditor editor={editor} sample={sample} canSetSample={canSetSample} />
       </div>
     );
+  } else if (newerCall) {
+    body = <VariableDiffRows current={sample.variables} next={newerCall.variables} />;
   } else {
     body = (
       <ExpectedPayloadBody

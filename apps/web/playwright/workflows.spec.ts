@@ -108,9 +108,8 @@ test.describe("Workflows", () => {
       await page.getByRole("button", { name: "Paste example payload" }).click();
       const expectedPayload = page.getByRole("textbox", { name: "Expected payload, JSON editor" });
       await expectedPayload.fill(JSON.stringify({ customer: { plan: "enterprise" } }));
-      await expect(page.getByText(/^Saved: .*New calls don’t change these fields\.$/)).toBeVisible({
-        timeout: 15_000,
-      });
+      // Saved: the icon row's save icon says when, for screen readers as text (the tooltip is hover-only).
+      await expect(page.getByText(/^Last saved /)).toBeAttached({ timeout: 15_000 });
 
       // Test opens the test form in a popover under it, ready to run; "Run test" starts it and the
       // result opens in the Runs view (review point 3).
@@ -176,6 +175,8 @@ test.describe("Workflows", () => {
       // The radios are visually hidden; their labels are what people click.
       await lists.getByText("Test runs", { exact: true }).click();
       await expect(runs).toHaveCount(1);
+      // The flask's screen-reader text: the row is the Test run, not the real run left in view.
+      await expect(runs).toContainText("Test");
       await lists.getByText("Runs", { exact: true }).click();
       await expect(runs).toHaveCount(1);
       await expect(runs).toContainText("Completed");

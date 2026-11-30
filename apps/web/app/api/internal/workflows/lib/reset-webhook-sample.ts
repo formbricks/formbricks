@@ -46,13 +46,23 @@ export const resetWebhookSample = async ({
       throw new WorkflowInvalidStateError("This workflow has no Webhook trigger.");
     }
 
-    await prisma.workflowSample.deleteMany({
+    // The status check rides in the delete itself, so an archive that lands after the load above still
+    // keeps its samples: one statement, no separate read to go stale.
+    const { count } = await prisma.workflowSample.deleteMany({
       where: {
         workflowId: workflow.id,
         workspaceId: workflow.workspaceId,
         source: { in: [WORKFLOW_SAMPLE_TRIGGER_SOURCE, WORKFLOW_SAMPLE_LAST_CALL_SOURCE] },
+        workflow: { status: { not: "archived" } },
       },
     });
+    if (count === 0) {
+      const current = await prisma.workflow.findUnique({
+        where: { id: workflow.id },
+        select: { status: true },
+      });
+      if (current) assertNotArchived(current);
+    }
 
     await ctx.recordAudit?.({
       targetId: workflow.id,

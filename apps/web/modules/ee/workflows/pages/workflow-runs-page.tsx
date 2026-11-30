@@ -1,7 +1,7 @@
 "use client";
 
 import { useAtom, useSetAtom, useStore } from "jotai";
-import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { type ReactNode, useEffect, useMemo, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -14,7 +14,6 @@ import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-bu
 import { useWorkflowRun } from "@/modules/ee/workflows/hooks/use-workflow-run";
 import { useWorkflowRunDefinition } from "@/modules/ee/workflows/hooks/use-workflow-run-definition";
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
-import { useWorkflowTestRun } from "@/modules/ee/workflows/hooks/use-workflow-test-run";
 import { type TRunDetailRow, toRunDetailRows } from "@/modules/ee/workflows/lib/run-detail-rows";
 import {
   type TRunsViewKind,
@@ -24,7 +23,11 @@ import {
   toRunsViewListFilters,
 } from "@/modules/ee/workflows/lib/runs-view";
 import { workflowAtom } from "@/modules/ee/workflows/state/editor";
-import { isRunsListCollapsedAtom, openTestFormAtom } from "@/modules/ee/workflows/state/test-run";
+import {
+  isRunsListCollapsedAtom,
+  openTestFormAtom,
+  testRunToShowAtom,
+} from "@/modules/ee/workflows/state/test-run";
 import type { TWorkflowRunDetail } from "@/modules/ee/workflows/types";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { useTrackWorkflowSurface } from "../hooks/use-track-workflow-surface";
@@ -59,10 +62,10 @@ export const WorkflowRunsPage = ({
   const store = useStore();
   const [needsDraft] = useState(() => store.get(workflowAtom)?.id !== workflowId);
   const builder = useWorkflowBuilder({ workspaceId, workflowId, isReadOnly, loadOnMount: needsDraft });
-  const testRun = useWorkflowTestRun({ workspaceId, workflowId, isReadOnly });
   const [, setStoredPayload] = useStoredTestPayload(workflowId);
 
-  const [kind, setKind] = useState<TRunsViewKind>("runs");
+  // A Test run waiting to be shown opens on Test runs, the list it's in.
+  const [kind, setKind] = useState<TRunsViewKind>(() => (store.get(testRunToShowAtom) ? "test" : "runs"));
   const [isLeftCollapsed, setLeftCollapsed] = useAtom(isRunsListCollapsedAtom);
   const openTestForm = useSetAtom(openTestFormAtom);
   const [isRightCollapsed, setRightCollapsed] = useState(false);
@@ -76,15 +79,24 @@ export const WorkflowRunsPage = ({
   const runQuery = useWorkflowRun({ runId: shownRunId });
   const runGraphQuery = useWorkflowRunDefinition({ workflowId, runId: shownRunId });
 
-  // A Test run that just came back from "Run test" is the one to look at.
-  const lastTestRunIdRef = useRef(testRun.runId);
+  // A Test run that came back from "Run test" and was not shown yet is the one to look at: one that
+  // finished before this page mounted, or one that finishes while it is open.
   useEffect(() => {
-    if (!testRun.runId || testRun.runId === lastTestRunIdRef.current) return;
-    lastTestRunIdRef.current = testRun.runId;
-    // It's listed under Test runs: switch to that list so it shows selected there.
-    setKind("test");
-    showRun(testRun.runId);
-  }, [testRun.runId, showRun]);
+    const takeTestRunToShow = () => {
+      const runId = store.get(testRunToShowAtom);
+      if (runId) store.set(testRunToShowAtom, null);
+      return runId;
+    };
+    const waiting = takeTestRunToShow();
+    if (waiting) showRun(waiting);
+    return store.sub(testRunToShowAtom, () => {
+      const runId = takeTestRunToShow();
+      if (!runId) return;
+      // It's listed under Test runs: switch to that list so it shows selected there.
+      setKind("test");
+      showRun(runId);
+    });
+  }, [store, showRun]);
 
   const graph = pickRunGraph({
     runDefinition: runGraphQuery.data?.definition ?? null,

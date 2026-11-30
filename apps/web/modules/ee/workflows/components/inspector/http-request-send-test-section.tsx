@@ -2,9 +2,10 @@
 
 import type { TFunction } from "i18next";
 import { SendIcon } from "lucide-react";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowHttpRequestActionNode, type TWorkflowTestRequestResult } from "@formbricks/workflows";
+import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useSendTestRequest } from "@/modules/ee/workflows/hooks/use-send-test-request";
 import {
@@ -61,6 +62,7 @@ export const SendTestRequestSection = ({
 
   // Disabled until the request could run, with what's missing in the Flow editor's dark tooltip.
   const blocker = getTestRequestBlocker(node.config);
+  const blockerId = useId();
   const response = result?.response ?? null;
   const responseText = response === null ? null : formatResponseBody(response.body);
 
@@ -69,28 +71,31 @@ export const SendTestRequestSection = ({
       <TooltipProvider delayDuration={80}>
         <Tooltip open={blocker ? undefined : false}>
           <TooltipTrigger asChild>
-            {/* A disabled button gets no hover, so the wrapper carries the tooltip. */}
-            <span className="w-fit">
-              <Button
-                type="button"
-                variant="secondary"
-                loading={sendTestRequest.isPending}
-                disabled={sendTestRequest.isPending || blocker !== null}
-                aria-describedby={blocker ? "workflow-send-test-blocker" : undefined}
-                onClick={send}>
-                <SendIcon />
-                {t("workspace.workflows.http_request_send_test")}
-              </Button>
-              {blocker ? (
-                <span id="workflow-send-test-blocker" className="sr-only">
-                  {describeBlocker(blocker, t)}
-                </span>
-              ) : null}
-            </span>
+            {/* aria-disabled, not disabled, while something is missing: the button stays focusable, so
+                keyboard focus opens the tooltip that says what is missing. */}
+            <Button
+              type="button"
+              variant="secondary"
+              className={cn("w-fit", blocker && "cursor-not-allowed opacity-50")}
+              loading={sendTestRequest.isPending}
+              disabled={sendTestRequest.isPending}
+              aria-disabled={blocker !== null}
+              aria-describedby={blocker ? blockerId : undefined}
+              onClick={() => {
+                if (!blocker) send();
+              }}>
+              <SendIcon />
+              {t("workspace.workflows.http_request_send_test")}
+            </Button>
           </TooltipTrigger>
           {blocker ? <InfoTooltipContent>{describeBlocker(blocker, t)}</InfoTooltipContent> : null}
         </Tooltip>
       </TooltipProvider>
+      {blocker ? (
+        <span id={blockerId} className="sr-only">
+          {describeBlocker(blocker, t)}
+        </span>
+      ) : null}
       <p className="text-xs text-slate-500">{t("workspace.workflows.http_request_send_test_help")}</p>
       {error ? (
         <Alert variant="error">

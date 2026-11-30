@@ -24,7 +24,11 @@ import {
   workflowAtom,
   workflowDefinitionAtom,
 } from "@/modules/ee/workflows/state/editor";
-import { EMPTY_TEST_RUN_STATE, editorTestRunAtom } from "@/modules/ee/workflows/state/test-run";
+import {
+  EMPTY_TEST_RUN_STATE,
+  editorTestRunAtom,
+  testRunToShowAtom,
+} from "@/modules/ee/workflows/state/test-run";
 
 export type { TWorkflowTestRunFailure } from "@/modules/ee/workflows/state/test-run";
 
@@ -51,6 +55,7 @@ export const useWorkflowTestRun = ({
   const pathname = usePathname();
   const state = useAtomValue(editorTestRunAtom);
   const setState = useSetAtom(editorTestRunAtom);
+  const setTestRunToShow = useSetAtom(testRunToShowAtom);
   const { save } = useWorkflowBuilder({ workflowId, isReadOnly, loadOnMount: false });
   const runsPath = getWorkflowRunsPath(workspaceId, workflowId);
 
@@ -62,6 +67,7 @@ export const useWorkflowTestRun = ({
       queryClient.setQueryData(workflowRunKeys.detail(run.id), run);
       void queryClient.invalidateQueries({ queryKey: workflowRunKeys.lists() });
       setState({ ...EMPTY_TEST_RUN_STATE, runId: run.id });
+      setTestRunToShow(run.id);
     },
     onError: (error, input) => {
       setState({
