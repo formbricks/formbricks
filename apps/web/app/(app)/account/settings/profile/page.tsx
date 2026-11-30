@@ -17,6 +17,7 @@ import { getSession } from "@/modules/auth/lib/session";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getIsMultiOrgEnabled, getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
+import { getTwoFactorSettingsState } from "@/modules/ee/two-factor-auth/lib/settings-state";
 import { getSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { IdBadge } from "@/modules/ui/components/id-badge";
@@ -34,7 +35,10 @@ const Page = async () => {
   }
 
   const organizationsWithSingleOwner = await getOrganizationsWhereUserIsSingleOwner(session.user.id);
-  const user = await getUser(session.user.id);
+  const [user, twoFactorSettings] = await Promise.all([
+    getUser(session.user.id),
+    getTwoFactorSettingsState(session.user.id),
+  ]);
   if (!user) {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
@@ -53,7 +57,13 @@ const Page = async () => {
 
   let securityContent: React.ReactNode;
   if (canUseTwoFactorAuth) {
-    securityContent = <AccountSecurity user={user} />;
+    securityContent = (
+      <AccountSecurity
+        email={user.email}
+        twoFactorEnabled={user.twoFactorEnabled}
+        hasPendingTwoFactorSetup={twoFactorSettings.hasPendingSetup}
+      />
+    );
   } else if (showTwoFactorLiteLicenseTip) {
     securityContent = (
       <LiteLicenseTip
@@ -99,7 +109,8 @@ const Page = async () => {
             isPasswordResetEnabled={isPasswordResetEnabled}
           />
         </SettingsCard>
-        {user.identityProvider === "email" && (
+        {/* 2FA protects password sign-in, so an account without a password has nothing to set here. */}
+        {twoFactorSettings.hasPassword && (
           <SettingsCard
             title={t("common.security")}
             description={t("workspace.settings.profile.security_description")}

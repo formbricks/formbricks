@@ -2,45 +2,63 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { TUser } from "@formbricks/types/user";
+import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { DisableTwoFactorModal } from "@/modules/ee/two-factor-auth/components/disable-two-factor-modal";
 import { EnableTwoFactorModal } from "@/modules/ee/two-factor-auth/components/enable-two-factor-modal";
 import { Switch } from "@/modules/ui/components/switch";
 
 interface AccountSecurityProps {
-  readonly user: TUser;
+  readonly email: string;
+  readonly twoFactorEnabled: boolean;
+  /** A setup was started and never confirmed. */
+  readonly hasPendingTwoFactorSetup: boolean;
 }
 
-export const AccountSecurity = ({ user }: AccountSecurityProps) => {
+/**
+ * The 2FA switch. Its state starts from the page and then follows each answer from the 2FA routes, so a
+ * change shows without reloading the page.
+ */
+export const AccountSecurity = ({
+  email,
+  twoFactorEnabled: initialEnabled,
+  hasPendingTwoFactorSetup,
+}: AccountSecurityProps) => {
   const { t } = useTranslation();
-  const [twoFactorModalOpen, setTwoFactorModalOpen] = useState(false);
-  const [disableTwoFactorModalOpen, setDisableTwoFactorModalOpen] = useState(false);
+  const [enabled, setEnabled] = useState(initialEnabled);
+  const [hasPendingSetup, setHasPendingSetup] = useState(hasPendingTwoFactorSetup);
+  const [openDialog, setOpenDialog] = useState<"enable" | "disable" | null>(null);
+  const closeDialog = () => setOpenDialog(null);
 
   return (
-    <div>
+    <ApiQueryClientProvider>
       <div className="flex items-center gap-x-4">
         <Switch
-          checked={user.twoFactorEnabled}
-          onCheckedChange={(checked) => {
-            if (checked) {
-              setTwoFactorModalOpen(true);
-            } else {
-              setDisableTwoFactorModalOpen(true);
-            }
-          }}
+          id="two-factor-switch"
+          checked={enabled}
+          onCheckedChange={(checked) => setOpenDialog(checked ? "enable" : "disable")}
+          aria-describedby="two-factor-switch-description"
         />
         <div className="flex flex-col">
-          <h1 className="text-sm font-semibold text-slate-800">
-            {t("workspace.settings.profile.two_factor_authentication")}
-          </h1>
-
-          <p className="text-xs text-slate-600">
-            {t("workspace.settings.profile.two_factor_authentication_description")}
+          <label htmlFor="two-factor-switch" className="text-sm font-semibold text-slate-800">
+            {t("workspace.settings.profile.two_factor.title")}
+          </label>
+          <p id="two-factor-switch-description" className="text-xs text-slate-600">
+            {t("workspace.settings.profile.two_factor.switch_description")}
           </p>
         </div>
       </div>
-      <EnableTwoFactorModal open={twoFactorModalOpen} setOpen={setTwoFactorModalOpen} />
-      <DisableTwoFactorModal open={disableTwoFactorModalOpen} setOpen={setDisableTwoFactorModalOpen} />
-    </div>
+      {openDialog === "enable" && (
+        <EnableTwoFactorModal
+          email={email}
+          hasPendingSetup={hasPendingSetup}
+          onClose={closeDialog}
+          onEnabledChange={setEnabled}
+          onPendingSetupChange={setHasPendingSetup}
+        />
+      )}
+      {openDialog === "disable" && (
+        <DisableTwoFactorModal onClose={closeDialog} onEnabledChange={setEnabled} />
+      )}
+    </ApiQueryClientProvider>
   );
 };

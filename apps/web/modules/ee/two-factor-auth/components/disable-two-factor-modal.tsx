@@ -1,15 +1,23 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { FormProvider, SubmitHandler, useForm } from "react-hook-form";
+import { Controller, FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
-import { ZUserCurrentPassword } from "@formbricks/types/user";
-import { getFormattedErrorMessage } from "@/lib/utils/error-message";
-import { disableTwoFactorAuthAction } from "@/modules/ee/two-factor-auth/actions";
+import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
+import { BackupCodeInput } from "@/modules/ee/two-factor-auth/components/backup-code-input";
+import {
+  type TTwoFactorBanner,
+  TwoFactorBanner,
+} from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
+import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
+import {
+  type TTwoFactorRemovalFormData,
+  getTwoFactorFieldErrorMessage,
+  getTwoFactorRemovalFormSchema,
+} from "@/modules/ee/two-factor-auth/lib/validate-two-factor-forms";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -20,184 +28,151 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/modules/ui/components/dialog";
-import { FormControl, FormError, FormField, FormItem } from "@/modules/ui/components/form";
-import { Input } from "@/modules/ui/components/input";
-import { OTPInput } from "@/modules/ui/components/otp-input";
+import {
+  FormControl,
+  FormDescription,
+  FormError,
+  FormField,
+  FormItem,
+  FormLabel,
+} from "@/modules/ui/components/form";
 import { PasswordInput } from "@/modules/ui/components/password-input";
 
-const ZDisableTwoFactorFormState = z
-  .object({
-    password: ZUserCurrentPassword,
-    code: z.string().optional(),
-    backupCode: z.string().optional(),
-  })
-  .refine((data) => (!!data.code && !data.backupCode) || (!data.code && !!data.backupCode), {
-    path: ["code"],
-    error: "Please provide either the code OR the backup code",
-  });
-
-type TDisableTwoFactorFormState = z.infer<typeof ZDisableTwoFactorFormState>;
-
 interface DisableTwoFactorModalProps {
-  readonly open: boolean;
-  readonly setOpen: (open: boolean) => void;
+  readonly onClose: () => void;
+  /** What the server now says: off after a removal, or the state a 409 revealed. */
+  readonly onEnabledChange: (enabled: boolean) => void;
 }
 
-export const DisableTwoFactorModal = ({ open, setOpen }: DisableTwoFactorModalProps) => {
-  const router = useRouter();
-  const form = useForm<TDisableTwoFactorFormState>({
-    defaultValues: {
-      password: "",
-      code: "",
-      backupCode: "",
-    },
-    resolver: zodResolver(ZDisableTwoFactorFormState),
-  });
+/**
+ * Turning 2FA off: the password plus an authenticator code, or an unused backup code instead. Mounted only
+ * while open, so every attempt starts from empty fields.
+ */
+export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFactorModalProps) => {
   const { t } = useTranslation();
-  const [backupCodeInputVisible, setBackupCodeInputVisible] = useState(false);
+  const [banner, setBanner] = useState<TTwoFactorBanner | null>(null);
+  const form = useForm<TTwoFactorRemovalFormData>({
+    defaultValues: { factor: "code", password: "", code: "", backupCode: "" },
+    resolver: zodResolver(getTwoFactorRemovalFormSchema(t)),
+  });
+  const removeTwoFactor = useRemoveTwoFactor();
+  const factor = form.watch("factor");
 
-  const onSubmit: SubmitHandler<TDisableTwoFactorFormState> = async (data) => {
-    const { code, password, backupCode } = data;
-    const disableTwoFactorAuthResponse = await disableTwoFactorAuthAction({ code, password, backupCode });
-    if (disableTwoFactorAuthResponse?.data) {
-      toast.success(disableTwoFactorAuthResponse.data.message);
-      router.refresh();
-      form.reset();
-      setOpen(false);
-    } else {
-      const errorMessage = getFormattedErrorMessage(disableTwoFactorAuthResponse);
-      toast.error(errorMessage);
-    }
+  const onSubmit: SubmitHandler<TTwoFactorRemovalFormData> = (data) => {
+    setBanner(null);
+    const body =
+      data.factor === "code"
+        ? { password: data.password, code: data.code }
+        : { password: data.password, backupCode: data.backupCode };
+    removeTwoFactor.mutate(body, {
+      onSuccess: () => {
+        onEnabledChange(false);
+        toast.success(t("workspace.settings.profile.two_factor.disabled_toast"));
+        onClose();
+      },
+      onError: (error) => {
+        const dialogError = toTwoFactorDialogError(error);
+        if (dialogError.kind === "banner") {
+          setBanner(dialogError);
+          return;
+        }
+        const { field } = dialogError;
+        form.setValue(field, "");
+        form.setError(field, { message: getTwoFactorFieldErrorMessage(field, t) });
+        form.setFocus(field);
+      },
+    });
   };
 
+  const onBannerAction = () => {
+    if (banner?.reason === "already_disabled") onEnabledChange(false);
+    onClose();
+  };
+
+  const switchFactor = () => {
+    const next = factor === "code" ? "backupCode" : "code";
+    form.clearErrors(["code", "backupCode"]);
+    form.setValue("factor", next);
+    // The swapped-in field mounts on the next render; move the cursor there once it has.
+    requestAnimationFrame(() => form.setFocus(next));
+  };
+
+  const isPending = removeTwoFactor.isPending;
+
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(open) => {
-        if (!open) {
-          form.reset();
-        }
-        setOpen(open);
-      }}>
-      <DialogContent>
+    <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
+      <DialogContent hideCloseButton={isPending} disableCloseOnOutsideClick={isPending}>
         <DialogHeader>
-          <DialogTitle>{t("workspace.settings.profile.disable_two_factor_authentication")}</DialogTitle>
+          <DialogTitle>{t("workspace.settings.profile.two_factor.turn_off_title")}</DialogTitle>
           <DialogDescription>
-            {t("workspace.settings.profile.disable_two_factor_authentication_description")}
+            {t("workspace.settings.profile.two_factor.turn_off_description")}
           </DialogDescription>
         </DialogHeader>
-
         <FormProvider {...form}>
-          <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)}>
-            <DialogBody className="space-y-6">
-              <div className="flex flex-col gap-2">
-                <label htmlFor="password" className="text-sm font-medium text-slate-700">
-                  {t("common.password")}
-                </label>
+          <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+            <DialogBody className="flex flex-col gap-y-4">
+              {banner && <TwoFactorBanner banner={banner} onAction={onBannerAction} />}
+              <FormField
+                control={form.control}
+                name="password"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>{t("common.password")}</FormLabel>
+                    <FormControl>
+                      <PasswordInput {...field} autoComplete="current-password" disabled={isPending} />
+                    </FormControl>
+                    <FormError />
+                  </FormItem>
+                )}
+              />
+              {factor === "code" ? (
+                <Controller
+                  control={form.control}
+                  name="code"
+                  render={({ field, fieldState }) => (
+                    <AuthenticatorCodeField
+                      ref={field.ref}
+                      label={t("workspace.settings.profile.two_factor.authenticator_code")}
+                      hint={t("workspace.settings.profile.two_factor.authenticator_code_hint")}
+                      value={field.value}
+                      onChange={field.onChange}
+                      error={fieldState.error?.message}
+                      disabled={isPending}
+                    />
+                  )}
+                />
+              ) : (
                 <FormField
                   control={form.control}
-                  name="password"
-                  render={({ field, fieldState: { error } }) => (
-                    <FormItem className="w-full">
+                  name="backupCode"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>{t("workspace.settings.profile.two_factor.backup_code")}</FormLabel>
+                      <FormDescription>
+                        {t("workspace.settings.profile.two_factor.backup_code_hint")}
+                      </FormDescription>
                       <FormControl>
-                        <FormItem>
-                          <PasswordInput
-                            id="password"
-                            autoComplete="current-password"
-                            placeholder="*******"
-                            aria-placeholder="password"
-                            required
-                            onChange={(password) => field.onChange(password)}
-                            value={field.value}
-                            className="block w-full rounded-md border-slate-300 shadow-xs focus:border-brand-dark focus:ring-brand-dark sm:text-sm"
-                          />
-                          {error?.message && <FormError className="text-left">{error.message}</FormError>}
-                        </FormItem>
+                        <BackupCodeInput {...field} disabled={isPending} />
                       </FormControl>
+                      <FormError />
                     </FormItem>
                   )}
                 />
-              </div>
-
-              <div>
-                <div className="flex flex-col gap-2">
-                  <label htmlFor="code" className="text-sm font-medium text-slate-700">
-                    {backupCodeInputVisible
-                      ? t("workspace.settings.profile.backup_code")
-                      : t("workspace.settings.profile.two_factor_code")}
-                  </label>
-
-                  <p className="text-sm text-slate-700">
-                    {backupCodeInputVisible
-                      ? t(
-                          "workspace.settings.profile.each_backup_code_can_be_used_exactly_once_to_grant_access_without_your_authenticator"
-                        )
-                      : t(
-                          "workspace.settings.profile.two_factor_authentication_enabled_please_enter_the_six_digit_code_from_your_authenticator_app"
-                        )}
-                  </p>
-                </div>
-
-                {backupCodeInputVisible ? (
-                  <FormField
-                    control={form.control}
-                    name="backupCode"
-                    render={({ field, fieldState: { error } }) => (
-                      <FormItem className="w-full">
-                        <FormControl>
-                          <FormItem>
-                            <Input {...field} placeholder="XXXXX-XXXXX" className="mt-2" />
-                            {error?.message && <FormError className="text-left">{error.message}</FormError>}
-                          </FormItem>
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                ) : (
-                  <FormField
-                    control={form.control}
-                    name="code"
-                    render={({ field, fieldState: { error } }) => (
-                      <FormItem className="w-full">
-                        <FormControl>
-                          <FormItem>
-                            <OTPInput
-                              value={field.value || ""}
-                              valueLength={6}
-                              onChange={field.onChange}
-                              containerClassName="justify-start mt-4"
-                            />
-                            {error?.message && <FormError className="text-left">{error.message}</FormError>}
-                          </FormItem>
-                        </FormControl>
-                      </FormItem>
-                    )}
-                  />
-                )}
-              </div>
+              )}
             </DialogBody>
-
-            <DialogFooter className="flex w-full items-center justify-between">
-              <div>
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={() => setBackupCodeInputVisible((prev) => !prev)}>
-                  {backupCodeInputVisible ? t("common.go_back") : t("workspace.settings.profile.lost_access")}
-                </Button>
-              </div>
-              <div className="flex items-center gap-x-4">
-                <Button
-                  variant="secondary"
-                  type="button"
-                  onClick={() => {
-                    form.reset();
-                    setOpen(false);
-                  }}>
+            <DialogFooter className="sm:justify-between">
+              <Button variant="ghost" type="button" onClick={switchFactor} disabled={isPending}>
+                {factor === "code"
+                  ? t("workspace.settings.profile.two_factor.use_backup_code_instead")
+                  : t("workspace.settings.profile.two_factor.use_authenticator_code_instead")}
+              </Button>
+              <div className="flex flex-col-reverse gap-2 sm:flex-row">
+                <Button variant="secondary" type="button" onClick={onClose} disabled={isPending}>
                   {t("common.cancel")}
                 </Button>
-
-                <Button loading={form.formState.isSubmitting}>{t("common.disable")}</Button>
+                <Button variant="destructive" type="submit" loading={isPending}>
+                  {t("workspace.settings.profile.two_factor.turn_off")}
+                </Button>
               </div>
             </DialogFooter>
           </form>

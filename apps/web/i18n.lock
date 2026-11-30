@@ -3980,32 +3980,60 @@ checksums:
     workspace/settings/notifications/you_will_not_receive_any_more_emails_for_responses_on_this_survey: 7e2a88fe0d0489ebdc8f2621584b1c29
     workspace/settings/profile/account_deletion_consequences_warning: b87b9eebe0a373eb6debe52db73e5aba
     workspace/settings/profile/account_deletion_email_sent: cc52d5d4f64cc0bfe6a00a679769027d
-    workspace/settings/profile/backup_code: 41b15061acd32f7f3512d5a27dcc34b9
     workspace/settings/profile/confirm_delete_account: 9dfb6b4c94c3f4d91c965435c95be340
     workspace/settings/profile/confirm_delete_my_account: b8715ff52c7109ed6b6c31a00e44013d
-    workspace/settings/profile/confirm_your_current_password_to_get_started: 7815146bd37e6648a6a6637bf9e0095f
     workspace/settings/profile/delete_account: f5f7b88ff3122fb0d3a330e2b99d7e3d
-    workspace/settings/profile/disable_two_factor_authentication: 2f5396bad4f84ad7160421021042ee12
-    workspace/settings/profile/disable_two_factor_authentication_description: f81ac20c3864f1a252a4813b5f9b719a
-    workspace/settings/profile/each_backup_code_can_be_used_exactly_once_to_grant_access_without_your_authenticator: ecf77d8d17ccf64e1effc6ab131fea56
     workspace/settings/profile/email_change_initiated: b9a69748076f2860d9124f745b75d392
-    workspace/settings/profile/enable_two_factor_authentication: 476d45754f584b25cc66ab00eccbefaa
-    workspace/settings/profile/enter_the_code_from_your_authenticator_app_below: 9bae7024a84c2be6e2725b187e2244f9
-    workspace/settings/profile/lost_access: 70292321ff8232218d2261b11c40bc0a
-    workspace/settings/profile/or_enter_the_following_code_manually: c209f319f38984d8718cd272a2a60b97
     workspace/settings/profile/organizations_delete_message: 9ca1794c9a63c8d82462abcf7109d31f
     workspace/settings/profile/permanent_removal_of_all_of_your_personal_information_and_data: bb9350769bbf3a843714fe34ad270b8d
     workspace/settings/profile/personal_information: 2eecd6c04e15f12e228464f63cfed90a
     workspace/settings/profile/please_enter_email_to_confirm_account_deletion: 5153847dd52ef5cb5adc5db733ed79a8
     workspace/settings/profile/profile_updated_successfully: bced509bf7f376df469e42acb71f9b90
-    workspace/settings/profile/save_the_following_backup_codes_in_a_safe_place: a5b9d38083770375f2372f93ac9a7b2b
-    workspace/settings/profile/scan_the_qr_code_below_with_your_authenticator_app: 5a6b60928590ce3b6be1bdf1d34cd45e
     workspace/settings/profile/security_description: e833adde4e3e26795e61a93619c6caec
-    workspace/settings/profile/two_factor_authentication: 97a428a54e41d68810a12dbae075f371
+    workspace/settings/profile/two_factor/already_disabled: 1f994d60e08e105143b7d911023d14fe
+    workspace/settings/profile/two_factor/already_enabled: 4307a41481b880709146315a7adfe73a
+    workspace/settings/profile/two_factor/authenticator_code: caee0f4fdb6f34ce6c890de16b29df57
+    workspace/settings/profile/two_factor/authenticator_code_hint: 16be571b86fd447f7605a6bab04dcff3
+    workspace/settings/profile/two_factor/authenticator_code_required: 16be571b86fd447f7605a6bab04dcff3
+    workspace/settings/profile/two_factor/backup_code: 870711a6df11ae55366d018255b466cf
+    workspace/settings/profile/two_factor/backup_code_hint: f764f6cf7fef87851faf5fa355de9f04
+    workspace/settings/profile/two_factor/backup_code_required: da8430c1d2f234a42b69de11bbfb90ab
+    workspace/settings/profile/two_factor/backup_codes: 91bc298b2a370ad975677a160abb65fd
+    workspace/settings/profile/two_factor/backup_codes_saved: db4343c3502950a438252b31090b2850
+    workspace/settings/profile/two_factor/backup_codes_shown_once: 02b26f0d8040dcb1a212647eabcc55bd
+    workspace/settings/profile/two_factor/backup_codes_unavailable: 2582c17bd759620697917ae9082d0f71
+    workspace/settings/profile/two_factor/copy_key: 4930a9f1b473f7b072f0c84c63ece133
+    workspace/settings/profile/two_factor/disabled_toast: a6309ca28ed652fb32b82a7d264cd90a
+    workspace/settings/profile/two_factor/enabled_notice: 45bc883b4e635ac611a3258ba0304d14
+    workspace/settings/profile/two_factor/manual_key_hint: 30a66d713cb581e0ca73449dfd6b2bff
+    workspace/settings/profile/two_factor/not_available: 56566202180bcf5e0cd7fb52135c542e
+    workspace/settings/profile/two_factor/password_required: 6b04185cb4b878be1bb7fb9cea8363dd
+    workspace/settings/profile/two_factor/qr_code_alt: 022d879a46ab6d6a1b72e6de97a032c9
+    workspace/settings/profile/two_factor/rate_limited: b956205c41a113efc0ebf7c9eaedf947
+    workspace/settings/profile/two_factor/rate_limited_later: 718805438a02c3d30da005c0a56fe38c
+    workspace/settings/profile/two_factor/restart_hint: 73724236d176ac597156b5a64310a62c
+    workspace/settings/profile/two_factor/session_ended: 4ddd9ffc467401da08e5b2765b6ed6cd
+    workspace/settings/profile/two_factor/setup_not_started: fbdf7a9edd138f20190bb53303145565
+    workspace/settings/profile/two_factor/something_went_wrong: fa7a1548bfcb8bca09dc4bb664de0145
+    workspace/settings/profile/two_factor/start_over: d701faa77dda62d88ad6ce5159ffbb29
+    workspace/settings/profile/two_factor/step_of: a29577ace1cd4814be10d8dbb1c776d6
+    workspace/settings/profile/two_factor/switch_description: 0f125d0bf137badb92357190e675fedc
+    workspace/settings/profile/two_factor/title: bc68ddd9c3c82225ef641f097e0940db
+    workspace/settings/profile/two_factor/turn_off: ca045d2b1a8be7cf0ec7eeac120e03ac
+    workspace/settings/profile/two_factor/turn_off_description: 3d6a85f5d13b6edf88a77c71077d3bb8
+    workspace/settings/profile/two_factor/turn_off_title: 894f2ec00e957d0f92116498fff8881a
+    workspace/settings/profile/two_factor/turn_on: 687a922aeaea51a93b281c06c859720c
+    workspace/settings/profile/two_factor/turn_on_backup_codes_description: 04bf988bb75af895473babf2208b05f3
+    workspace/settings/profile/two_factor/turn_on_code_description: 0ebe623d16030633f192ba793292bbec
+    workspace/settings/profile/two_factor/turn_on_password_description: e62a2fb20ccfff0e8238bb362d960683
+    workspace/settings/profile/two_factor/turn_on_title: 2ec822b982e1fd76500f2d70239495be
+    workspace/settings/profile/two_factor/use_authenticator_code_instead: 0612362e9d90e7ec29394f88f720f638
+    workspace/settings/profile/two_factor/use_backup_code_instead: ee4cc8721786c73b146148f5c2877017
+    workspace/settings/profile/two_factor/wrong_backup_code: 7ce8f7332ae1815318dc8bb71227e2c2
+    workspace/settings/profile/two_factor/wrong_code: 7f6471b2f27153b6f3c2655b8f58d699
+    workspace/settings/profile/two_factor/wrong_password: 69eefb2af76c2c9eb485783b85cbfca7
     workspace/settings/profile/two_factor_authentication_description: 1429e4eeaea193f15fb508875d4fb601
-    workspace/settings/profile/two_factor_authentication_enabled_please_enter_the_six_digit_code_from_your_authenticator_app: 308ba145b3dc485ff4f17387e977b1f9
     workspace/settings/profile/two_factor_authentication_lite_license_title: 94bb00111796adc70ffc06dc4aca360f
-    workspace/settings/profile/two_factor_code: c8597a6518a04027bad18c0f232f3fc4
     workspace/settings/profile/unlock_two_factor_authentication: 4c4beb47bb61faf30e1934e17a395fe4
     workspace/settings/profile/update_personal_info: 5806f9bae0248a604cf85a2d8790a606
     workspace/settings/profile/warning_cannot_delete_account: 07c25c3829149cd7171e7ad88229deac
