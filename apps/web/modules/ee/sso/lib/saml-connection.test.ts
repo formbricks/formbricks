@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getSamlConnectionExists, isSamlSignInUsable } from "./saml-connection";
 import type { TSsoAvailability } from "./sso-availability";
@@ -82,6 +83,6 @@ describe("isSamlSignInUsable", () => {
       expect.objectContaining({ errName: "Error" }),
       "SAML connection lookup failed during the SSO sign-in check"
     );
-    expect(JSON.stringify(mocks.loggerError.mock.calls)).not.toContain("secret-host");
+    expect(inspect(mocks.loggerError.mock.calls, { depth: null })).not.toContain("secret-host");
   });
 });

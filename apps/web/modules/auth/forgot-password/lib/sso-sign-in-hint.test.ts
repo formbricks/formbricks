@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { sendSsoSignInHintEmail } from "@/modules/email";
@@ -94,6 +95,6 @@ describe("sendSsoSignInHint", () => {
       "Failed to send SSO sign-in hint email"
     );
     // A mailer error can quote the address, so the message never reaches the log.
-    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("smtp down");
+    expect(inspect(vi.mocked(logger.error).mock.calls, { depth: null })).not.toContain("smtp down");
   });
 });

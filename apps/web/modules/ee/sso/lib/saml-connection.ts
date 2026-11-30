@@ -31,7 +31,7 @@ export const getSamlConnectionExists = async ({ providers }: TSsoAvailability): 
   try {
     return await hasSingleSamlConnection();
   } catch (error) {
-    logger.error({ err: error }, "SAML connection lookup failed");
+    logger.error(loggableError(error), "SAML connection lookup failed");
     return false;
   }
 };

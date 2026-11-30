@@ -1,3 +1,4 @@
+import { inspect } from "node:util";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { TooManyRequestsError } from "@formbricks/types/errors";
@@ -258,7 +259,7 @@ describe("processPasswordResetRequest", () => {
         "Forgot-password request failed after the response"
       );
       // A database error can quote the address it looked up, so the message never reaches the log.
-      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("db down");
+      expect(inspect(vi.mocked(logger.error).mock.calls, { depth: null })).not.toContain("db down");
     });
 
     test("swallows and logs a failed reset request", async () => {
