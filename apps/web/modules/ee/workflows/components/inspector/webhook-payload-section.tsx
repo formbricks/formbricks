@@ -11,7 +11,7 @@ import {
   SaveIcon,
   TriangleAlertIcon,
 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { type TWorkflowWebhookResource, detectWebhookVariables } from "@formbricks/workflows";
@@ -309,7 +309,10 @@ const usePayloadEditor = (workflowId: string) => {
   const { t } = useTranslation();
   const { setSample, resetSample } = useWorkflowWebhookMutations(workflowId);
   const [, setStoredTestPayload] = useStoredTestPayload(workflowId);
-  const editor = useJsonSampleDraft((payload, { onSuccess }) =>
+  // While Reset's DELETE runs, no save starts: it could land after the reset and bring the payload back.
+  const isResettingRef = useRef(false);
+  const editor = useJsonSampleDraft((payload, { onSuccess }) => {
+    if (isResettingRef.current) return;
     setSample.mutate(payload, {
       onSuccess: () => {
         setStoredTestPayload(null);
@@ -317,20 +320,26 @@ const usePayloadEditor = (workflowId: string) => {
       },
       onError: (error) =>
         toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_save_failed"))),
-    })
-  );
+    });
+  });
   // A save scheduled after typing must not store the payload again once it is reset; Reset also waits
-  // for a save already on its way (its button is disabled while one is).
+  // for a save already on its way (its buttons are disabled while one is). A failed reset keeps what was
+  // typed and saves it after all.
   const reset = (onSuccess: () => void) => {
+    isResettingRef.current = true;
     editor.cancelPendingSave();
     resetSample.mutate(undefined, {
       onSuccess: () => {
+        isResettingRef.current = false;
         setStoredTestPayload(null);
         editor.setDraft("");
         onSuccess();
       },
-      onError: (error) =>
-        toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_reset_failed"))),
+      onError: (error) => {
+        isResettingRef.current = false;
+        toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_reset_failed")));
+        editor.resumePendingSave();
+      },
     });
   };
   return { ...editor, isPending: setSample.isPending, reset, isResetting: resetSample.isPending };
@@ -651,6 +660,7 @@ const PayloadActions = ({
         buttonText={t("workspace.workflows.webhook_payload_reset")}
         buttonVariant="destructive"
         buttonLoading={editor.isResetting}
+        isButtonDisabled={editor.isPending}
         onConfirm={() => {
           setIsResetConfirmOpen(false);
           onReset();

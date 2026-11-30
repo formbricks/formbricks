@@ -21,7 +21,13 @@ export type TSaveJsonSample = (
  * call, a Test request's response) replaces the text, through `save`.
  */
 export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
-  const [draft, setDraft] = useState<string | null>(null);
+  const [draft, setDraftState] = useState<string | null>(null);
+  // The latest text, for resuming its save from a callback that outlived the render it was made in.
+  const latestDraft = useRef<string | null>(null);
+  const setDraft = (next: string | null) => {
+    latestDraft.current = next;
+    setDraftState(next);
+  };
   // The typed text the last save stored, so the card can tell an edit still waiting to save.
   const [savedText, setSavedText] = useState<string | null>(null);
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -56,6 +62,11 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
     }, SAMPLE_SAVE_DELAY_MS);
   };
 
+  /** Schedules the typed text's save again, e.g. after a reset that dropped it and then failed. */
+  const resumePendingSave = () => {
+    if (latestDraft.current !== null) edit(latestDraft.current);
+  };
+
   const parsed = draft === null || draft.trim() === "" ? null : parsePastedSample(draft);
   return {
     draft,
@@ -65,6 +76,7 @@ export const useJsonSampleDraft = (saveSample: TSaveJsonSample) => {
     save,
     /** Drops a save scheduled after typing, e.g. before the sample is reset. */
     cancelPendingSave,
+    resumePendingSave,
     /** Valid typed text that isn't stored yet: the card says "Saving…". */
     hasUnsavedEdit: draft !== null && parsed?.ok === true && draft !== savedText,
   };
