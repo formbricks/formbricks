@@ -1,11 +1,10 @@
 import { z } from "zod";
-import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
-import { ZUserEmail, ZUserLocale, ZUserName, ZUserPassword } from "@formbricks/types/user";
+import { ZUserLocale } from "@formbricks/types/user";
 import { EMAILED_TOKEN_MAX } from "@/app/api/internal/lib/limits";
 import { IS_TURNSTILE_CONFIGURED } from "@/lib/constants";
+import { SIGNUP_NAME_MAX, ZSignupInput } from "@/modules/auth/signup/lib/signup-input";
 
-/** A user's display name at sign-up. `ZUserName` has no upper bound of its own. */
-export const SIGNUP_NAME_MAX = 255;
+export { SIGNUP_NAME_MAX };
 
 /** A Turnstile response token. Cloudflare's are at most 2048 characters; this leaves room. */
 export const TURNSTILE_TOKEN_MAX = 4096;
@@ -17,20 +16,17 @@ export const TURNSTILE_TOKEN_MAX = 4096;
  * when an optional value is absent, so a field-level `.refine` let a request with no `turnstileToken` at
  * all through validation. It was still stopped by the operation's own guard, but as an error-level
  * "Server configuration error" instead of a validation error.
+ *
+ * Extends the form's own fields (name, email, password and the optional `SETUP_TOKEN` of ENG-7313, only
+ * read when the sign-up is the fresh-instance exception), so the form and the endpoint cannot disagree.
  */
-export const ZSignupBody = z
-  .object({
-    name: ZUserName.max(SIGNUP_NAME_MAX),
-    email: ZUserEmail,
-    password: ZUserPassword,
-    inviteToken: z.string().max(EMAILED_TOKEN_MAX).optional(),
-    // The optional `SETUP_TOKEN` (ENG-7313); only read when the sign-up is the fresh-instance exception.
-    setupToken: z.string().max(SETUP_TOKEN_MAX_LENGTH).optional(),
-    userLocale: ZUserLocale.optional(),
-    turnstileToken: z.string().max(TURNSTILE_TOKEN_MAX).optional(),
-    subscribeToSecurityUpdates: z.boolean().optional(),
-    subscribeToProductUpdates: z.boolean().optional(),
-  })
+export const ZSignupBody = ZSignupInput.extend({
+  inviteToken: z.string().max(EMAILED_TOKEN_MAX).optional(),
+  userLocale: ZUserLocale.optional(),
+  turnstileToken: z.string().max(TURNSTILE_TOKEN_MAX).optional(),
+  subscribeToSecurityUpdates: z.boolean().optional(),
+  subscribeToProductUpdates: z.boolean().optional(),
+})
   .strict()
   .refine((input) => !IS_TURNSTILE_CONFIGURED || Boolean(input.turnstileToken), {
     message: "CAPTCHA verification required",

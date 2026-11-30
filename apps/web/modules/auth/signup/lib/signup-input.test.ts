@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { ZSignupInput } from "./signup-input";
+import { SIGNUP_NAME_MAX, ZSignupInput } from "./signup-input";
 
 /**
  * The signup form keeps "Continue with Email" disabled until this schema accepts the fields, so each
@@ -19,7 +19,9 @@ describe("ZSignupInput", () => {
 
   test.each([
     ["no name", { name: "" }, "name"],
+    ["a name the signup would refuse as too long", { name: "a".repeat(SIGNUP_NAME_MAX + 1) }, "name"],
     ["an invalid email", { email: "invalid" }, "email"],
+    ["an email the signup would refuse as too long", { email: `${"a".repeat(250)}@x.com` }, "email"],
     ["a weak password", { password: "invalid" }, "password"],
   ])("refuses %s, on that field only", (_label, override, field) => {
     expect(new Set(failingFields({ ...valid, ...override }))).toEqual(new Set([field]));
