@@ -4,7 +4,7 @@ import path from "node:path";
 import { Client } from "pg";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { createContactDirectories } from "../20261123120001_create_contact_directories/migration";
+import { createContactDirectories } from "../20261130120001_create_contact_directories/migration";
 import { getPgConnectionConfig } from "../../src/pg-connection-config";
 import type { PrismaClient } from "../../src/prisma";
 import { ensureOnlineIndexes } from "../../src/scripts/online-indexes";
@@ -177,7 +177,7 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
   });
 
   test("the schema step applies twice, changes no row, and leaves 6.2 writes working", async () => {
-    const sql = await readSql("20261123120000_add_contact_directories");
+    const sql = await readSql("20261130120000_add_contact_directories");
     await client.query(sql);
     await client.query(sql);
 
@@ -327,7 +327,7 @@ describe.runIf(databaseUrl)("contact directory migration against PostgreSQL", ()
 
   test("the indexes and foreign keys complete, and the old per-workspace rules still hold", async () => {
     await ensureOnlineIndexes(scopedUrl);
-    const validate = await readSql("20261123120003_validate_contact_directory_foreign_keys");
+    const validate = await readSql("20261130120003_validate_contact_directory_foreign_keys");
     await client.query(validate);
     await client.query(validate);
 

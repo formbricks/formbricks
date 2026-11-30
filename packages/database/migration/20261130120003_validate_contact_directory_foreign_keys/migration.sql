@@ -1,4 +1,4 @@
--- ENG-7491: validate the foreign keys `20261123120000_add_contact_directories` added NOT VALID, now that the
+-- ENG-7491: validate the foreign keys `20261130120000_add_contact_directories` added NOT VALID, now that the
 -- backfill has filled `directoryId`. Every value was written from an existing workspace or directory, and
 -- every `workspaceId` was already checked by the constraint each one replaces, so this finds nothing to
 -- reject.

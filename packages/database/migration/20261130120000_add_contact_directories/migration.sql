@@ -7,7 +7,7 @@
 -- nullable, and each `workspaceId` foreign key re-added as SET NULL (it means "the workspace the row was
 -- created from" from now on). Dropping NOT NULL breaks no client: the previous release always writes
 -- `workspaceId`, and this release reads the NULL only for rows of a deleted workspace in a shared directory. Foreign keys are added NOT VALID, so nothing scans a table while this file
--- holds its locks; `20261123120003_validate_contact_directory_foreign_keys` validates them later under a
+-- holds its locks; `20261130120003_validate_contact_directory_foreign_keys` validates them later under a
 -- lock that lets reads and writes through.
 --
 -- The previous release keeps writing during a rolling deploy and knows nothing of directories:
