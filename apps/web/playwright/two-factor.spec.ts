@@ -1,4 +1,4 @@
-import { type Browser, type BrowserContext, type Page, expect } from "@playwright/test";
+import { type Browser, type BrowserContext, type Locator, type Page, expect } from "@playwright/test";
 import { generateSync } from "otplib";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
@@ -39,11 +39,27 @@ const signedInContext = async (
   return context;
 };
 
-/** Whether the context's session still counts: the session endpoint answers `null` once it is revoked. */
+/**
+ * Whether the context's session still counts, by what its user sees: the profile page, or the login page.
+ * Better Auth's own `get-session` can answer from its cookie cache for a few minutes after a revocation;
+ * the app checks the session in the database on every request (ENG-1825 spec, "Other sessions").
+ */
 const hasSession = async (context: BrowserContext) => {
-  const response = await context.request.get("/api/auth/get-session");
-  expect(response.ok()).toBe(true);
-  return (await response.json()) !== null;
+  const probe = await context.newPage();
+  try {
+    await probe.goto("/account/settings/profile", { waitUntil: "domcontentloaded" });
+    return !new URL(probe.url()).pathname.startsWith("/auth/login");
+  } finally {
+    await probe.close();
+  }
+};
+
+/** Clicks the 2FA switch until its dialog opens: a click before the page hydrates is dropped. */
+const openDialogFromSwitch = async (twoFactorSwitch: Locator, dialog: Locator) => {
+  await expect(async () => {
+    if (!(await dialog.isVisible())) await twoFactorSwitch.click();
+    await expect(dialog).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
 };
 
 const openProfile = async (page: Page) => {
@@ -85,8 +101,8 @@ test.describe("Two-factor authentication", () => {
     await test.step("turning 2FA on signs out the other session and shows the backup codes once", async () => {
       const otherSession = await signedInContext(browser, email, name);
       try {
-        await twoFactorSwitch.click();
         const dialog = page.getByRole("dialog", { name: "Turn on two-factor authentication" });
+        await openDialogFromSwitch(twoFactorSwitch, dialog);
         await dialog.getByLabel("Password", { exact: true }).fill(name);
         await dialog.getByRole("button", { name: "Continue" }).click();
 
@@ -187,8 +203,8 @@ test.describe("Two-factor authentication", () => {
 
       await test.step("a backup code used to sign in can't turn 2FA off; an unused one can", async () => {
         await openProfile(page);
-        await twoFactorSwitch.click();
         const dialog = page.getByRole("dialog", { name: "Turn off two-factor authentication" });
+        await openDialogFromSwitch(twoFactorSwitch, dialog);
         await dialog.getByLabel("Password", { exact: true }).fill(name);
         await dialog.getByRole("button", { name: "Use a backup code instead" }).click();
 
