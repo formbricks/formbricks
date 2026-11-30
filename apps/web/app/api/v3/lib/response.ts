@@ -129,6 +129,11 @@ export const INTERNAL_PROBLEM_CODES = [
   "retention_exemption_not_active",
   "retention_export_too_large",
   "survey_active",
+  "two_factor_already_enabled",
+  "two_factor_backup_codes_unavailable",
+  "two_factor_not_enabled",
+  "two_factor_setup_not_started",
+  "two_factor_unreadable",
 ] as const;
 
 export type InternalProblemCode = (typeof INTERNAL_PROBLEM_CODES)[number];
