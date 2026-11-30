@@ -1,6 +1,5 @@
-import { inspect } from "node:util";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getSamlConnectionExists, isSamlSignInUsable } from "./saml-connection";
+import { getSamlConnectionExists } from "./saml-connection";
 import type { TSsoAvailability } from "./sso-availability";
 
 const mocks = vi.hoisted(() => ({ jackson: vi.fn(), getConnections: vi.fn(), loggerError: vi.fn() }));
@@ -52,37 +51,5 @@ describe("getSamlConnectionExists", () => {
 
     expect(await getSamlConnectionExists(availability(true))).toBe(false);
     expect(mocks.loggerError).toHaveBeenCalled();
-  });
-});
-
-describe("isSamlSignInUsable", () => {
-  test("answers true with the one connection the SAML button signs in with", async () => {
-    expect(await isSamlSignInUsable()).toBe(true);
-  });
-
-  test.each([[[]], [[{ clientID: "one" }, { clientID: "two" }]]])(
-    "answers false for anything but exactly one connection (%j), so the password comes back",
-    async (connections) => {
-      mocks.getConnections.mockResolvedValue(connections);
-
-      expect(await isSamlSignInUsable()).toBe(false);
-    }
-  );
-
-  test("answers false when Jackson does not start", async () => {
-    mocks.jackson.mockResolvedValue(undefined);
-
-    expect(await isSamlSignInUsable()).toBe(false);
-  });
-
-  test("answers true when the lookup fails, so an outage never lets a password past the IdP", async () => {
-    mocks.getConnections.mockRejectedValue(new Error("db down at saml://secret-host"));
-
-    expect(await isSamlSignInUsable()).toBe(true);
-    expect(mocks.loggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ errName: "Error" }),
-      "SAML connection lookup failed during the SSO sign-in check"
-    );
-    expect(inspect(mocks.loggerError.mock.calls, { depth: null })).not.toContain("secret-host");
   });
 });

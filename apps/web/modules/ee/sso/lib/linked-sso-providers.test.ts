@@ -2,17 +2,12 @@ import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getLinkedSsoProviders, getOfferedSsoProviders } from "./linked-sso-providers";
 import type { TSsoIdentityProvider } from "./provider-normalization";
-import { isSamlSignInUsable } from "./saml-connection";
 import { getSsoAvailability } from "./sso-availability";
 
 vi.mock("server-only", () => ({}));
 
 vi.mock("./sso-availability", () => ({
   getSsoAvailability: vi.fn(),
-}));
-
-vi.mock("./saml-connection", () => ({
-  isSamlSignInUsable: vi.fn(),
 }));
 
 const ALL_PROVIDERS: TSsoIdentityProvider[] = ["google", "github", "azuread", "openid", "saml"];
@@ -34,7 +29,6 @@ const offerOnLoginPage = (...offered: TSsoIdentityProvider[]) =>
 
 beforeEach(() => {
   vi.mocked(getSsoAvailability).mockReset();
-  vi.mocked(isSamlSignInUsable).mockReset().mockResolvedValue(true);
   linkAccounts();
   offerOnLoginPage(...ALL_PROVIDERS);
 });
@@ -106,28 +100,5 @@ describe("getOfferedSsoProviders", () => {
     fail();
 
     await expect(getOfferedSsoProviders(user)).rejects.toThrow();
-  });
-
-  describe("a SAML-linked user", () => {
-    const samlUser = { ...user, identityProvider: "saml" as const };
-
-    test("keeps SAML while the instance has the one connection the SAML button needs", async () => {
-      expect(await getOfferedSsoProviders(samlUser)).toEqual(["saml"]);
-    });
-
-    test("drops SAML without that connection, since the button cannot sign in", async () => {
-      linkAccounts("google");
-      vi.mocked(isSamlSignInUsable).mockResolvedValue(false);
-
-      expect(await getOfferedSsoProviders(samlUser)).toEqual(["google"]);
-    });
-
-    test("never asks Jackson for a user without SAML, or while SAML is not offered", async () => {
-      await getOfferedSsoProviders(user);
-      offerOnLoginPage("google");
-      await getOfferedSsoProviders(samlUser);
-
-      expect(isSamlSignInUsable).not.toHaveBeenCalled();
-    });
   });
 });

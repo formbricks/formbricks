@@ -9,7 +9,6 @@ import { hashSecret } from "@/lib/crypto";
 import { auth } from "@/modules/auth/lib/auth";
 import { logAuthAttempt } from "@/modules/auth/lib/utils";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
-import { isSamlSignInUsable } from "@/modules/ee/sso/lib/saml-connection";
 
 /**
  * ENG-2590 through the real `POST /api/auth/sign-in/email`: Better Auth, Postgres, the session database
@@ -39,9 +38,6 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   getIsSsoEnabled: vi.fn(async () => true),
   getIsSamlSsoEnabled: vi.fn(async () => true),
 }));
-
-// This environment runs no Jackson, so SAML's one connection is stubbed: present unless a test says not.
-vi.mock("@/modules/ee/sso/lib/saml-connection", () => ({ isSamlSignInUsable: vi.fn(async () => true) }));
 
 // Spied so a test can read the reason the failed-sign-in audit records.
 vi.mock("@/modules/auth/lib/utils", async (importOriginal) => {
@@ -112,7 +108,6 @@ beforeEach(async () => {
   await flushAfter();
   vi.mocked(getIsSsoEnabled).mockResolvedValue(true);
   vi.mocked(getIsSamlSsoEnabled).mockResolvedValue(true);
-  vi.mocked(isSamlSignInUsable).mockResolvedValue(true);
   vi.mocked(logAuthAttempt).mockClear();
 });
 
@@ -200,13 +195,6 @@ describe("password sign-in for an account linked to SSO", () => {
     expect(refused.body).toMatchObject({ providerNames: ["SAML SSO"] });
 
     vi.mocked(getIsSamlSsoEnabled).mockResolvedValue(false);
-
-    expect((await postSignIn("linked@example.com")).status).toBe(200);
-  });
-
-  test("a SAML account is allowed while SAML is licensed but has no connection to sign in with", async () => {
-    await seedUser({ email: "linked@example.com", identityProvider: "saml", ssoProviders: ["saml"] });
-    vi.mocked(isSamlSignInUsable).mockResolvedValue(false);
 
     expect((await postSignIn("linked@example.com")).status).toBe(200);
   });
