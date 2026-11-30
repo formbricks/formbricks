@@ -247,6 +247,8 @@ export const MAX_FILE_UPLOAD_SIZES = {
   standard: 1024 * 1024 * 10, // 10MB
   big: 1024 * 1024 * 1024, // 1GB
 } as const;
+/** Bound the decoded bitmap before HEIC conversion allocates four bytes per pixel (ENG-7352). */
+export const HEIC_CONVERSION_MAX_PIXELS = 100_000_000;
 export const IS_STORAGE_CONFIGURED = Boolean(S3_BUCKET_NAME);
 
 // Colors for Survey Bg
