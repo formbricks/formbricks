@@ -698,7 +698,18 @@ describe("processWorkflowRunJob", () => {
 
     await processWorkflowRunJob(data, baseContext);
 
-    expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: "" }));
+    expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ logoUrl: "", hideLogo: false }));
+  });
+
+  test("renders no logo when the organization removed it (ENG-545)", async () => {
+    mockGetOrganizationByWorkspaceId.mockResolvedValue({
+      id: "org1",
+      whitelabel: { logoUrl: null, hideLogo: true },
+    });
+
+    await processWorkflowRunJob(data, baseContext);
+
+    expect(mockBuildHtml).toHaveBeenCalledWith(expect.objectContaining({ hideLogo: true }));
   });
 
   test("returns without double-processing when the queued -> running claim loses the race", async () => {
@@ -1086,6 +1097,19 @@ describe("processWorkflowRunJob", () => {
       await processWorkflowRunJob(data, baseContext);
 
       expect(mockSendEmail.mock.calls[0][0].subject).toBe("Else");
+    });
+
+    test.each([
+      ["contains", "Else"],
+      ["doesNotContain", "Then"],
+      ["notContains", "Then"],
+    ])("routes a missing Variable with %s to %s", async (operator, subject) => {
+      runWith(branchingDefinition({ id: "c1", left: { path: "response.nope" }, operator, right: "def" }));
+
+      await processWorkflowRunJob(data, baseContext);
+
+      expect(mockSendEmail).toHaveBeenCalledTimes(1);
+      expect(mockSendEmail.mock.calls[0][0].subject).toBe(subject);
     });
 
     test("resumes an If/else from its log instead of deciding again", async () => {

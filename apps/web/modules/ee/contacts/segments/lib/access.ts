@@ -1,9 +1,12 @@
 import "server-only";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TSegment } from "@formbricks/types/segment";
 import { getOrganization } from "@/lib/organization/service";
 import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { assertSegmentSurveyFiltersVisible } from "@/modules/ee/contacts/segments/lib/helper";
+import {
+  assertSegmentSurveyFiltersVisible,
+  isPrivateSegmentOfHiddenSurvey,
+} from "@/modules/ee/contacts/segments/lib/helper";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 
 export const ADVANCED_TARGETING_NOT_ALLOWED_MESSAGE =
@@ -29,18 +32,19 @@ export const checkAdvancedTargetingPermission = async (organizationId: string): 
  * survey-interaction filters match, and the survey's responses then show who they are. So the caller must
  * see every survey those filters read, as if they had written them. `workspaceId` is the survey's: a shared
  * segment may have been made in another workspace of the directory (decision 24), so its own `workspaceId`
- * is not the one to check against. Throws `InvalidInputError` when a filter reads one they can't see.
+ * is not the one to check against. ENG-7556: a private segment is its survey's targeting, so it is not found
+ * for a caller who can't see that survey. Throws `InvalidInputError` when a filter reads a survey they can't
+ * see, and `ResourceNotFoundError` for a segment private to a hidden survey.
  */
 export const assertCanTargetWithSegment = async (
   userId: string,
   organizationId: string,
-  segment: { id: string; filters: TBaseFilters },
+  segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
   workspaceId: string
 ): Promise<void> => {
-  await assertSegmentSurveyFiltersVisible(
-    segment.filters,
-    workspaceId,
-    await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
-    segment.id
-  );
+  const actor = await resolveSurveyActorContext({ type: "user", id: userId }, organizationId);
+  if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
+    throw new ResourceNotFoundError("segment", segment.id);
+  }
+  await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id);
 };

@@ -67,11 +67,10 @@ const MCP_MAX_LANGUAGE_CODES = 20;
  * `metadata`, `welcomeCard`, and the `data` payloads), which the v3 survey document contract validates
  * once the call reaches the operation.
  *
- * What still accepts one *undeliberately*: everything below `definition` on the two workflow tools. That
- * subtree is `ZWorkflowDefinition` from `packages/workflows`, shared with the v3 Workflows REST route and
- * the builder, so it is not this layer's to tighten — see the note in `./workflow-schemas.ts` (ENG-2437).
- * It is the one remaining hole, and `./schemas.test.ts` holds it there: every other structured object in
- * every MCP tool schema, at any depth, must be strict or the suite fails.
+ * The workflow `definition` on the two workflow tools is strict too, through an MCP-only strict variant
+ * of the shared `packages/workflows` contract (ENG-2437); only its builder `ui` metadata stays open.
+ * `./schemas.test.ts` holds the line: every structured object in every MCP tool schema, at any depth,
+ * must be strict or the suite fails.
  *
  * Adding a schema? Add `.strict()` with it — and to every structured object nested inside it. Prefer
  * `z.strictObject({...})` for the nested ones: `.strict()` returns a clone that drops `.describe()`, so
@@ -117,9 +116,10 @@ export const ZMcpListSurveysInput = z
           .optional(),
         status: z
           .strictObject({
-            in: lengthBoundedArray(ZSurveyStatus, {
+            in: lengthBoundedArray(z.union([ZSurveyStatus, z.literal("archived")]), {
               max: MCP_MAX_FILTER_VALUES,
-              description: "Survey statuses to include, for example draft or inProgress.",
+              description:
+                "Survey statuses to include, for example draft or inProgress. Add `archived` to include archived surveys, which are otherwise left out.",
             }).optional(),
           })
           .describe("Filter by survey status.")
@@ -363,9 +363,9 @@ export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
 ].join(" ");
 
 /**
- * `confirm` on every tool that changes or deletes an existing survey (ENG-6930). A survey that is not a
- * draft and has responses is left untouched without it, and the call answers 428 with the editor's
- * caution text — so the agent asks the user, then retries.
+ * `confirm` on every tool that changes survey content (ENG-6930). A survey that is not a draft and has
+ * responses is left untouched without it, and the call answers 428 with the editor's caution text — so
+ * the agent asks the user, then retries.
  */
 const ZMcpSurveyWriteConfirm = z
   .boolean()
@@ -524,6 +524,17 @@ export const ZMcpPatchWorkspaceCustomCssInput = ZV3WorkspaceCustomCssPatchBody.e
   workspaceId: ZId.describe("Workspace ID whose shared survey CSS should be saved or cleared."),
 }).strict();
 
+/**
+ * Archive and restore take only the id. Neither needs `confirm`: archive is reversible for the archive
+ * retention window (longer while a data-retention exemption holds it), and both are idempotent.
+ */
+export const ZMcpSurveyIdInput = z
+  .object({
+    surveyId: z.cuid2().describe("Survey ID."),
+  })
+  .strict();
+
+/** Deprecated with `delete_survey` (ENG-6575): removed in 7.0, prefer `archive_survey`. */
 export const ZMcpDeleteSurveyInput = z
   .object({
     surveyId: z.cuid2().describe("Survey ID to delete."),
@@ -653,6 +664,7 @@ export type TMcpEditSurveyBlocksInput = z.infer<typeof ZMcpEditSurveyBlocksInput
 export type TMcpSetSurveyBlockOrderInput = z.infer<typeof ZMcpSetSurveyBlockOrderInput>;
 export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;
 export type TMcpGenerateSurveyInput = z.infer<typeof ZMcpGenerateSurveyInput>;
+export type TMcpSurveyIdInput = z.infer<typeof ZMcpSurveyIdInput>;
 export type TMcpDeleteSurveyInput = z.infer<typeof ZMcpDeleteSurveyInput>;
 export type TMcpGetWorkspaceCustomCssInput = z.infer<typeof ZMcpGetWorkspaceCustomCssInput>;
 export type TMcpPatchWorkspaceCustomCssInput = z.infer<typeof ZMcpPatchWorkspaceCustomCssInput>;
