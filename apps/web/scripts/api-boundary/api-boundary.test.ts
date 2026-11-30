@@ -8,6 +8,7 @@ import {
   normalizePathParams,
   readHandlers,
   readPublicBundlePaths,
+  readServerActions,
   stripComments,
 } from "./scan";
 
@@ -101,6 +102,36 @@ export const GET = withV3ApiWrapper({ handler });`)
     expect(stripped).toContain(`'/*'`);
     expect(stripped).not.toContain("trailing");
     expect(stripped.split("\n")).toHaveLength(source.split("\n").length);
+  });
+});
+
+describe("the server action scan", () => {
+  test('counts every export of a "use server" module, whatever builds it', () => {
+    const source = `"use server";
+// export const commented = async () => {};
+export const viaClient = authenticatedActionClient.action(async () => {});
+export const arrow = async () => {};
+export async function declared() {}
+export default async function fallback() {}
+export { listed, original as renamed };`;
+    expect(readServerActions(source)).toEqual([
+      "viaClient",
+      "arrow",
+      "declared",
+      "fallback",
+      "listed",
+      "renamed",
+    ]);
+  });
+
+  test("counts inline actions in other modules, and nothing else", () => {
+    const source = `export const helper = () => 1;
+export async function Page() {
+  async function save() {
+    "use server";
+  }
+}`;
+    expect(readServerActions(source)).toEqual(["inline action at line 4"]);
   });
 });
 

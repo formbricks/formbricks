@@ -234,9 +234,25 @@ export type TServerActionCensus = {
 const lineOf = (source: string, index: number) => source.slice(0, index).split("\n").length;
 
 /** The server actions a module defines: exported ones in a `"use server"` module, inline ones anywhere. */
-const readServerActions = (source: string): string[] => {
+export const readServerActions = (source: string): string[] => {
   if (USE_SERVER.test(source)) {
-    return [...stripComments(source).matchAll(ACTION_EXPORT)].map((match) => match[1]);
+    const code = stripComments(source);
+    return [
+      ...[...code.matchAll(ACTION_EXPORT)].map((match) => match[1]),
+      // `export { a, b as c }`: each listed name is an action too.
+      ...[...code.matchAll(/^export\s*\{([^}]*)\}/gm)].flatMap((match) =>
+        match[1]
+          .split(",")
+          .map(
+            (name) =>
+              name
+                .trim()
+                .split(/\s+as\s+/)
+                .pop() ?? ""
+          )
+          .filter(Boolean)
+      ),
+    ];
   }
   const code = stripComments(source);
   return [...code.matchAll(INLINE_USE_SERVER)].map(

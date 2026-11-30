@@ -15,17 +15,26 @@ export const twoFactorMutationKeys = {
 };
 
 /**
- * One mutation per 2FA route. Nothing is cached: the setting's on/off state comes from the page and is
- * updated from each response, and the setup secret and backup codes must never sit in a query cache.
+ * One mutation per 2FA route. The setting's on/off state comes from the page and follows each response.
+ * `gcTime: 0` drops a finished mutation from the cache as soon as its dialog unmounts, so the setup secret
+ * and the backup codes don't stay in memory after the dialog that showed them.
  */
 export const useStartTwoFactorEnrollment = () =>
-  useMutation({ mutationKey: twoFactorMutationKeys.enrollment(), mutationFn: startTwoFactorEnrollment });
+  useMutation({
+    mutationKey: twoFactorMutationKeys.enrollment(),
+    mutationFn: startTwoFactorEnrollment,
+    gcTime: 0,
+  });
 
 export const useConfirmTwoFactorEnrollment = () =>
-  useMutation({ mutationKey: twoFactorMutationKeys.confirmation(), mutationFn: confirmTwoFactorEnrollment });
+  useMutation({
+    mutationKey: twoFactorMutationKeys.confirmation(),
+    mutationFn: confirmTwoFactorEnrollment,
+    gcTime: 0,
+  });
 
 export const useRemoveTwoFactor = () =>
-  useMutation({ mutationKey: twoFactorMutationKeys.removal(), mutationFn: removeTwoFactor });
+  useMutation({ mutationKey: twoFactorMutationKeys.removal(), mutationFn: removeTwoFactor, gcTime: 0 });
 
 /**
  * Whether a 2FA change is on its way. A dialog stays open until it answers: closing it while a
