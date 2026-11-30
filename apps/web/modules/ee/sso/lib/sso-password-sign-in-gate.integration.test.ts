@@ -6,6 +6,7 @@ import { flushAfter } from "@/integration/after";
 import { callRoute } from "@/integration/api-routes";
 import { resetDb } from "@/integration/reset-db";
 import { hashSecret } from "@/lib/crypto";
+import { auth } from "@/modules/auth/lib/auth";
 import { logAuthAttempt } from "@/modules/auth/lib/utils";
 import { getIsSamlSsoEnabled, getIsSsoEnabled } from "@/modules/ee/license-check/lib/utils";
 
@@ -123,7 +124,7 @@ describe("password sign-in for an account linked to SSO", () => {
     expect(response.status).toBe(403);
     expect(response.body).toEqual({
       code: "SSO_SIGN_IN_REQUIRED",
-      message: "Your account uses single sign-on. Sign in with Google.",
+      message: "Password sign-in is off for accounts that use single sign-on.",
       providerNames: ["Google"],
     });
     expect(response.headers.getSetCookie()).toEqual([]);
@@ -136,6 +137,25 @@ describe("password sign-in for an account linked to SSO", () => {
       expect.anything(),
       "linked@example.com"
     );
+  });
+
+  // The gate runs only where Better Auth reports the password endpoint's path. If an upgrade stopped setting
+  // it for in-process calls, a server-side `auth.api.signInEmail` would mint a session for this account.
+  test("an in-process auth.api.signInEmail is refused too", async () => {
+    const user = await seedUser({
+      email: "linked@example.com",
+      identityProvider: "google",
+      ssoProviders: ["google"],
+    });
+
+    const response = await auth.api.signInEmail({
+      body: { email: "linked@example.com", password: PASSWORD },
+      asResponse: true,
+    });
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toMatchObject({ code: "SSO_SIGN_IN_REQUIRED", providerNames: ["Google"] });
+    expect(await sessionCount(user.id)).toBe(0);
   });
 
   test("case 2: allowed while the licence is lapsed, and refused again once it is back (case 3)", async () => {

@@ -6,7 +6,7 @@ describe("getSsoSignInRequiredProviderNames", () => {
     // The auth client spreads the response body into its error and adds the status.
     const error = {
       code: SSO_SIGN_IN_REQUIRED_CODE,
-      message: "Your account uses single sign-on. Sign in with Google or Microsoft.",
+      message: "Password sign-in is off for accounts that use single sign-on.",
       providerNames: ["Google", "Microsoft"],
       status: 403,
       statusText: "Forbidden",

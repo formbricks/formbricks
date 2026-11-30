@@ -37,23 +37,39 @@ describe("gateSessionCreate", () => {
     });
   });
 
-  test("hands the user and the request path to the SSO check", async () => {
+  test("tells the SSO check a password sign-in is one", async () => {
     storedUser();
 
     await gateSessionCreate(session, signInContext);
 
     expect(requireSsoSignInForSsoLinkedUser).toHaveBeenCalledExactlyOnceWith(
       { id: "user-1", isActive: true, identityProvider: "google" },
-      "/sign-in/email"
+      true
     );
   });
 
-  test("passes no path for a session created outside any endpoint", async () => {
+  // Every other way a session is created belongs to an SSO user signing in with SSO, or follows a password
+  // step the check already passed. Flagging them would lock every licensed SSO user out of SSO itself.
+  test.each([
+    ["the SSO callback", "/callback/google"],
+    ["the generic OAuth callback", "/oauth2/callback/openid"],
+    ["the SSO recovery sign-in", "/sso-recovery/sign-in"],
+    ["the two-factor verify after a password step", "/two-factor/verify-totp"],
+    ["the email-verification auto sign-in", "/verify-email"],
+  ])("does not flag %s as a password sign-in", async (_label, path) => {
+    storedUser();
+
+    await gateSessionCreate(session, { path } as TGateArgs[1]);
+
+    expect(vi.mocked(requireSsoSignInForSsoLinkedUser).mock.calls[0]?.[1]).toBe(false);
+  });
+
+  test("does not flag a session created outside any endpoint", async () => {
     storedUser();
 
     await gateSessionCreate(session, null);
 
-    expect(vi.mocked(requireSsoSignInForSsoLinkedUser).mock.calls[0]?.[1]).toBeUndefined();
+    expect(vi.mocked(requireSsoSignInForSsoLinkedUser).mock.calls[0]?.[1]).toBe(false);
   });
 
   test("refuses a deactivated user before the SSO check, so they are told they are inactive", async () => {

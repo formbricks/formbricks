@@ -4,7 +4,8 @@ import { type TSsoLinkedUser, getOfferedSsoProviders } from "./linked-sso-provid
 import { getSsoProviderDisplayNames } from "./provider-display-name";
 import { SSO_SIGN_IN_REQUIRED_CODE, type TSsoSignInRequiredBody } from "./sso-sign-in-required";
 
-const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
+/** Fixed English for API clients; the login form builds its translated message from `providerNames`. */
+const SSO_SIGN_IN_REQUIRED_MESSAGE = "Password sign-in is off for accounts that use single sign-on.";
 
 /**
  * Session-creation check (ENG-2590), run by `gateSessionCreate`: an account linked to SSO signs in with
@@ -20,10 +21,9 @@ const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
  * Why session creation and not a `hooks.before` on the endpoint: Better Auth creates the session only
  * after the password verified and the email-verification check passed. Only a caller who already knows
  * the password learns the account uses SSO; an unknown address, a wrong password, and an unverified
- * account all keep answering exactly as before. The path check keeps the gate off every other way a
- * session is minted: the SSO callbacks, the recovery sign-in, and the two-factor verify that follows a
- * password step this check has already passed. Better Auth sets the path for in-process
- * `auth.api.signInEmail` calls too.
+ * account all keep answering exactly as before. The caller passes `isPasswordSignIn` only for the
+ * password endpoint, which keeps the gate off every other way a session is minted: the SSO callbacks, the
+ * recovery sign-in, and the two-factor verify that follows a password step this check has already passed.
  *
  * A failed account lookup throws, so the sign-in fails rather than slipping through. The licence check
  * does not throw: an unreachable licence server past its grace period reads as unlicensed, which hides the
@@ -31,20 +31,18 @@ const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
  */
 export const requireSsoSignInForSsoLinkedUser = async (
   user: TSsoLinkedUser,
-  path: string | undefined
+  isPasswordSignIn: boolean
 ): Promise<void> => {
-  if (path !== PASSWORD_SIGN_IN_PATH) return;
+  if (!isPasswordSignIn) return;
 
   // Empty for a password user without a query, so `email` accounts are never touched here.
   const offered = await getOfferedSsoProviders(user);
   if (offered.length === 0) return;
 
-  const providerNames = getSsoProviderDisplayNames(offered);
   const body: TSsoSignInRequiredBody = {
     code: SSO_SIGN_IN_REQUIRED_CODE,
-    // English fallback for clients that do not translate the code; the login form does.
-    message: `Your account uses single sign-on. Sign in with ${providerNames.join(" or ")}.`,
-    providerNames,
+    message: SSO_SIGN_IN_REQUIRED_MESSAGE,
+    providerNames: getSsoProviderDisplayNames(offered),
   };
   throw new APIError("FORBIDDEN", body);
 };

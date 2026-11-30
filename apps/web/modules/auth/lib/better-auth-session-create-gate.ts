@@ -3,10 +3,11 @@ import type { BetterAuthOptions } from "better-auth";
 import { prisma } from "@formbricks/database";
 import { requireSsoSignInForSsoLinkedUser } from "@/modules/ee/sso/lib/sso-password-sign-in-gate";
 import { rejectInactiveUser } from "./better-auth-active-user-gate";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
-type TSessionCreateBefore = NonNullable<
-  NonNullable<NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["session"]>["create"]>["before"]
->;
+// Better Auth declares the hook option inline and exports no type for it.
+type TSessionHooks = NonNullable<NonNullable<BetterAuthOptions["databaseHooks"]>["session"]>;
+type TSessionCreateBefore = NonNullable<NonNullable<TSessionHooks["create"]>["before"]>;
 
 /**
  * `databaseHooks.session.create.before`: the checks every new session passes, on one read of the user.
@@ -18,7 +19,8 @@ type TSessionCreateBefore = NonNullable<
  * 1. A deactivated user gets no session ({@link rejectInactiveUser}). First, so they are told that rather
  *    than pointed at SSO.
  * 2. An account linked to SSO signs in with SSO while one of its providers is offered
- *    ({@link requireSsoSignInForSsoLinkedUser}, ENG-2590); it only looks at password sign-ins.
+ *    ({@link requireSsoSignInForSsoLinkedUser}, ENG-2590), only on the password endpoint. Better Auth sets
+ *    `context.path` for in-process `auth.api.signInEmail` calls too; an integration test pins that.
  *
  * A session for a user row that is gone is left to fail on the foreign key, as before.
  */
@@ -30,5 +32,5 @@ export const gateSessionCreate: TSessionCreateBefore = async (session, context) 
   if (!user) return;
 
   rejectInactiveUser(user);
-  await requireSsoSignInForSsoLinkedUser(user, context?.path);
+  await requireSsoSignInForSsoLinkedUser(user, context?.path === PASSWORD_SIGN_IN_PATH);
 };
