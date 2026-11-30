@@ -24,13 +24,14 @@ check need hardening.
 `formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
 `.passthrough()`, `z.looseObject()`, and `.catchall()` on a zod chain (one starting from a zod import, a
 `ZName` schema or a local bound to either, or taking a zod schema) unless its argument is zod's `never()`.
-`z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged: one that
-reaches a write's `data` is a review check. Each allowlist in `packages/config-oxlint/base.mjs` only
-shrinks. An entry in `LOOSE_SCHEMA_ALLOWLIST` carries the reason its schemas never reach a write's `data`
-as columns or relations; in a shared types file, the one open schema carries a disable comment with that
-reason instead. `formbricks/no-request-regexp` reports request input compiled into a regex only inside one
-file, and not through a function's return value, `this.method(x)`, a call it does not know
-(`decodeURIComponent(x)`), a request argument not named `req` or `request`, a route's `params`, a closure
+`z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged, and a
+schema extended from an open one (`.extend()`, `.merge()`) is open too: one that reaches a write's `data`
+is a review check. Each allowlist in `packages/config-oxlint/base.mjs` only shrinks. An entry in
+`LOOSE_SCHEMA_ALLOWLIST` carries the reason its schemas never reach a write's `data` as columns or
+relations; in a shared types file, the one open schema carries a disable comment with that reason instead.
+`formbricks/no-request-regexp` reports request input compiled into a regex only inside one file, and not
+through a function's return value, `this.method(x)`, a call it does not know (`decodeURIComponent(x)`), a
+request argument not named `req` or `request`, request headers or cookies, a route's `params`, a closure
 declared before the value, or a same-file call chain longer than the walker's pass cap. Those, a pattern
 loaded from a stored survey or filter, and a flow across files are review checks under "Security". The
 rule's header comment in `packages/config-oxlint/plugins/formbricks.mjs` lists its other edges.
@@ -187,23 +188,24 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   - An OAuth, OIDC or SSO callback, and any flow that links an identity or creates a session in the browser
     that started it, binds its completion to that browser (`state`, PKCE, a cookie set at the start). Bound
     that way, a callback may complete on the `GET` that returns from the IdP.
-  - An emailed link (verification, recovery, invite) is short-lived and may be opened on another device than
-    the one that asked for it. Opening it may prove the mailbox or set a proof cookie. The step that changes
-    the account (link an identity, reset a password, accept an invite, change an email) is single-use and
-    runs only through a `POST` from a confirmation page, so a scanner's `GET` changes nothing. A new emailed
-    link creates no session on `GET`. The one that does, the SSO-recovery sign-in link
-    (`apps/web/modules/ee/sso/lib/better-auth-recovery-signin.ts`), is the accepted exception: it stays
-    usable until the recovery completes, is cancelled or expires, so a scanner cannot spend it; it signs in an
-    account unless the account has both a verified email and 2FA (completing recovery strips an
-    unverified account's local factors, ENG-2557); and the identity link it leads to still needs the `POST`
-    and the proof cookie.
-- **No path creates a session weaker than the account requires.** Local paths (password, magic link, account
-  recovery) go through the app's 2FA check. SSO relies on the IdP's MFA; a new SSO sign-in path verifies it
-  from what the IdP asserts, where it sends it (`acr` / `amr` for OIDC, `AuthnContextClassRef` for SAML);
-  the existing providers do not check them yet. An emailed link counts as one factor at most, so recovery
-  sends an account that keeps its 2FA through the 2FA check; the one exception is an unverified account:
-  completing recovery removes its local factors (ENG-2557). Class: 2FA bypass through an alternate sign-in
-  path (ENG-7266).
+  - An emailed link (verification, recovery, invite) is short-lived and may be opened on another device
+    than the one that asked for it. Opening it may prove the mailbox or set a proof cookie. The step that
+    changes the account (link an identity, reset a password, accept an invite, change an email) is
+    single-use and runs only through a `POST` from a confirmation page, so a scanner's `GET` changes
+    nothing. A new emailed link creates no session on `GET`. The one that does, the SSO-recovery sign-in
+    link (`apps/web/modules/ee/sso/lib/better-auth-recovery-signin.ts`), is the accepted exception: it
+    stays usable until the recovery completes, is cancelled or expires, so a scanner cannot spend it; it
+    signs an account in when the link is opened, unless the account has both a verified email and 2FA. For
+    an unverified account the session comes before completion, which strips its local factors (ENG-2557),
+    so a recovery abandoned after the link is opened leaves the session and the factors in place: the
+    accepted residual risk. The identity link it leads to still needs the `POST` and the proof cookie.
+- **No path creates a session weaker than the account requires.** Local paths (password, magic link,
+  account recovery) go through the app's 2FA check. SSO relies on the IdP's MFA; a new SSO sign-in path
+  verifies it from what the IdP asserts, where it sends it (`acr` / `amr` for OIDC, `AuthnContextClassRef`
+  for SAML); the existing providers do not check them yet. An emailed link counts as one factor at most,
+  so recovery sends an account that keeps its 2FA through the 2FA check; the one exception is an
+  unverified account, which the recovery link signs in on open; completing recovery removes its local
+  factors (ENG-2557). Class: 2FA bypass through an alternate sign-in path (ENG-7266).
 - **A user-supplied regex on a shared process runs in a linear-time engine or not at all.** On the server,
   in workers and in jobs, a pattern from a survey, a filter or any request runs in RE2 with a program-size
   cap and a per-run work budget (`apps/web/modules/api/lib/linear-pattern-matcher.ts`), or is not

@@ -124,11 +124,7 @@ const categoryRulesOff = {
  */
 export const LOOSE_SCHEMA_ALLOWLIST = {
   "apps/web/app/api/v3/lib/bounded-parse.test.ts": "Test fixtures for the bounded parser; no write.",
-  "apps/web/modules/custom-css/lib/service.ts":
-    "Reads only each entry's `source` from a survey payload; the other keys are dropped.",
   "apps/web/modules/mcp/tools/output-schemas.ts":
-    "MCP tool output schemas: describe what a tool returns, never parse input.",
-  "apps/web/modules/mcp/tools/response-schemas.ts":
     "MCP tool output schemas: describe what a tool returns, never parse input.",
   "apps/web/modules/mcp/tools/survey-output-schemas.ts":
     "MCP tool output schemas: describe what a tool returns, never parse input.",

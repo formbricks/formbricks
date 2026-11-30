@@ -83,9 +83,7 @@ describe(RULE, () => {
   test("the allowlist is frozen", () => {
     expect(Object.keys(LOOSE_SCHEMA_ALLOWLIST).toSorted()).toEqual([
       "apps/web/app/api/v3/lib/bounded-parse.test.ts",
-      "apps/web/modules/custom-css/lib/service.ts",
       "apps/web/modules/mcp/tools/output-schemas.ts",
-      "apps/web/modules/mcp/tools/response-schemas.ts",
       "apps/web/modules/mcp/tools/survey-output-schemas.ts",
       "apps/web/modules/mcp/tools/tag-output-schemas.ts",
       "packages/workflows/src/handlers/run-detail.ts",

@@ -362,15 +362,17 @@ const preferReadOnlyProps = {
  * after the value, and the parameters of a function the file declares and calls with it
  * (`helper(tainted)`, `.action(fn)`, `rows.map(check)`). Not followed: a source in another file, the
  * return value of the file's own functions, `this.method(x)`, an unknown call (`decodeURIComponent(x)`
- * clears the taint), a request argument not named `req` or `request`, a route's dynamic `params`, a
- * closure declared before the value it reads, a write to a property (`o.p = x`, `a.push(x)`), a spread
- * argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares a `catch` parameter, an
- * assignment inside an expression that reads the same name earlier (`p + (p = x)`), and a same-file
- * call chain longer than the pass cap. A write clears a label only in straight-line code of the scope
- * (function or block) that declares the name; in a branch that scope does not own, a loop or a closure
- * it may not run, so it only adds to the label. A loop body is walked once, so taint a later iteration
- * carries back to an earlier line is missed; a labeled block's early `break` and an optional call
- * `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a search client reads as a sink.
+ * clears the taint), a request argument not named `req` or `request`, request headers or cookies, a
+ * route's dynamic `params`, a closure declared before the value it reads, a write to a property (`o.p =
+ * x`, `a.push(x)`), a spread argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares
+ * a `catch` parameter, an assignment inside an expression that reads the same name earlier (`p + (p =
+ * x)`), and a same-file call chain longer than the pass cap. A write clears a label only in
+ * straight-line code of the scope (function or block) that declares the name; in a branch that scope
+ * does not own, a loop or a closure it may not run, so it only adds to the label. Each arm of an `if`
+ * or `?:` starts from the labels before it; after it, a name carries either arm's label. A loop body is
+ * walked once, so taint a later iteration carries back to an earlier line is missed; a labeled block's
+ * early `break` and an optional call `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a
+ * search client reads as a sink.
  *
  * A label says what is tainted: `false` (nothing), `true` (the whole value) or an object whose keys
  * label the value's properties (`{ parsedInput: true }` for a server action's first argument).
@@ -479,6 +481,13 @@ function walkTaint(program, policy) {
       return undefined;
     };
     const lookup = (name) => scopeOf(name)?.vars.get(name) ?? false;
+    // Every label write goes through here, so an open `if` arm can undo it (see `visitArms`).
+    const writeLogs = [];
+    const setLabel = (scope, name, label) => {
+      const entry = { scope, name, had: scope.vars.has(name), previous: scope.vars.get(name) };
+      for (const log of writeLogs) log.push(entry);
+      scope.vars.set(name, label);
+    };
     const currentFunction = () => scopes.findLast((scope) => scope.isFunction);
     const blockScope = () => newScope(false, currentFunction().branchDepth);
     // A write replaces the label only in straight-line code of the scope that declares the name. In a
@@ -491,7 +500,7 @@ function walkTaint(program, policy) {
       const owner = scopes.slice(0, index + 1).findLast((scope) => scope.isFunction);
       const current = currentFunction();
       const replaces = owner === current && current.branchDepth === target.depth;
-      target.vars.set(name, replaces ? label : union(target.vars.get(name), label) || false);
+      setLabel(target, name, replaces ? label : union(target.vars.get(name), label) || false);
     };
     const inBranch = (walk) => {
       const fn = currentFunction();
@@ -589,7 +598,7 @@ function walkTaint(program, policy) {
     // `var` belongs to the enclosing function, `let` and `const` to the block.
     const declareIn = (kind) => {
       const scope = kind === "var" ? scopes.findLast((candidate) => candidate.isFunction) : scopes.at(-1);
-      return (name, label) => scope.vars.set(name, label);
+      return (name, label) => setLabel(scope, name, label);
     };
     // `{ searchParams: sp } = url` binds a source key like `url.searchParams` reads it.
     const propertyLabel = (label, key) =>
@@ -745,20 +754,23 @@ function walkTaint(program, policy) {
     };
 
     // Only one arm of an `if` or `? :` runs: each starts from the labels before it, and the labels after
-    // it are the join of both arms.
-    const snapshot = () => scopes.map((scope) => new Map(scope.vars));
+    // it are the join of both arms. The consequent's writes are logged, undone before the alternate and
+    // joined back after it, so the cost follows the writes, not the variables in scope.
     const visitArms = (consequent, alternate) => {
-      const before = snapshot();
+      const log = [];
+      writeLogs.push(log);
       visit(consequent);
-      const afterConsequent = snapshot();
-      before.forEach((vars, index) => {
-        scopes[index].vars = vars;
-      });
+      writeLogs.pop();
+      const consequentLabels = log.map(({ scope, name }) => [scope, name, scope.vars.get(name)]);
+      for (let index = log.length - 1; index >= 0; index -= 1) {
+        const { scope, name, had, previous } = log[index];
+        if (had) scope.vars.set(name, previous);
+        else scope.vars.delete(name);
+      }
       visit(alternate);
-      afterConsequent.forEach((vars, index) => {
-        const current = scopes[index].vars;
-        for (const [name, label] of vars) current.set(name, union(current.get(name), label) || false);
-      });
+      for (const [scope, name, label] of consequentLabels) {
+        setLabel(scope, name, union(scope.vars.get(name), label) || false);
+      }
     };
 
     // The parts of a conditional construct that may not run, walked as a branch.

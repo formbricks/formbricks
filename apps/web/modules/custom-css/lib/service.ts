@@ -274,6 +274,7 @@ export const resolveCustomCssWriteOrThrow = async (
 };
 
 const ZPayloadSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace);
+// oxlint-disable-next-line formbricks/no-loose-schema -- only `source` is read; other keys are dropped.
 const ZPayloadEntry = z.object({ source: ZPayloadSource }).loose().nullable();
 
 /**
@@ -288,6 +289,7 @@ export const readCustomCssPayloadSource = (payload: unknown): TCustomCssInput | 
   if (payload === undefined) {
     return undefined;
   }
+  // oxlint-disable-next-line formbricks/no-loose-schema -- only `source` is read; other keys are dropped.
   const parsed = z
     .object({ light: ZPayloadEntry, dark: ZPayloadEntry })
     .loose()
