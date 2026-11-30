@@ -43,6 +43,7 @@ import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/int
 import { can } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
 import { getWorkspaceMembers } from "@/lib/workspace/service";
+import { getDashboardsUnavailable } from "@/modules/ee/analysis/dashboards/lib/dashboards-unavailable";
 import { updateMembership } from "@/modules/ee/role-management/lib/membership";
 import { feedbackRecordsGatewayAuthorizer } from "@/modules/hub/feedback-records-gateway";
 import {
@@ -722,6 +723,25 @@ describe("what the pages decide for a viewer (ENG-6902)", () => {
     await expect(getDashboardViewerHomePath(ids.viewer, fixture.organizationId)).resolves.toBe(
       `/organizations/${fixture.organizationId}/dashboards-unavailable`
     );
+  });
+
+  test("a viewer with no team grant is shown the no-dashboards page, and kept off a dashboard", async () => {
+    // The role is enabled, so the page explains the missing grant ("No dashboards shared with you yet")
+    // rather than a lapsed plan, and does not send the viewer on to a workspace it cannot read.
+    await expect(
+      getDashboardsUnavailable(ids.ungrantedViewer, fixture.organizationId)
+    ).resolves.toMatchObject({
+      kind: "show",
+      isRoleEnabled: true,
+    });
+    // A direct link to a dashboard decides the same way as the list: no grant, no dashboard.
+    await expect(getDashboardViewerWorkspaceState(ids.ungrantedViewer, fixture.workspaceId)).resolves.toBe(
+      "none"
+    );
+    // The positive control: a granted viewer reaching the same page is sent on to its dashboards.
+    await expect(getDashboardsUnavailable(ids.viewer, fixture.organizationId)).resolves.toMatchObject({
+      kind: "redirect",
+    });
   });
 
   test("lists the organizations a user is a viewer of, entitled or not", async () => {

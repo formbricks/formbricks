@@ -117,8 +117,7 @@ export const setupDashboard = async (
  */
 export const addDashboardViewer = async (
   users: UsersFixture,
-  setup: Pick<DashboardSetup, "organizationId" | "teamId">,
-  { inTeam = true }: { inTeam?: boolean } = {}
+  setup: Pick<DashboardSetup, "organizationId" | "teamId">
 ): Promise<UserFixture> => {
   const viewer = await users.create({ withoutWorkspace: true });
   if (viewer.organizationId) {
@@ -136,9 +135,7 @@ export const addDashboardViewer = async (
       accepted: true,
     },
   });
-  if (inTeam) {
-    await prisma.teamUser.create({ data: { teamId: setup.teamId, userId: viewer.id, role: "contributor" } });
-  }
+  await prisma.teamUser.create({ data: { teamId: setup.teamId, userId: viewer.id, role: "contributor" } });
   return viewer;
 };
 
