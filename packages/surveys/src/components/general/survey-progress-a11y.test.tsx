@@ -54,7 +54,10 @@ const reportedProgress = (): number => {
   const values = bars.map((bar) => {
     expect(bar.getAttribute("aria-valuemin")).toBe("0");
     expect(bar.getAttribute("aria-valuemax")).toBe("100");
-    const value = Number(bar.getAttribute("aria-valuenow"));
+    // Present, not just numeric: Number(null) is 0, so a bar with no value would pass on the welcome card.
+    const valueNow = bar.getAttribute("aria-valuenow");
+    expect(valueNow, "a determinate bar must declare aria-valuenow").not.toBeNull();
+    const value = Number(valueNow);
     expect((bar.firstElementChild as HTMLElement).style.width, "painted width must equal aria-valuenow").toBe(
       `${value.toString()}%`
     );
