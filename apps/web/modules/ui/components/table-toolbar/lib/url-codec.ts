@@ -158,7 +158,9 @@ export const parseTableFilters = (
   return filters.slice(0, MAX_FILTERS);
 };
 
-/** The `[key, value]` pairs a list of filters writes to a URL, in a stable order. */
+/** The read side of a URL's query, as `URLSearchParams` and Next's `ReadonlyURLSearchParams` both offer it. */
+export type TTableUrlSearchParams = Pick<URLSearchParams, "get" | "getAll" | "keys">;
+
 export type TTableUrlState = {
   filters: TTableFilter[];
   search: string;
@@ -171,7 +173,7 @@ export type TTableUrlState = {
  * does not offer falls back to the default.
  */
 export const parseTableUrlState = (
-  searchParams: Pick<URLSearchParams, "get" | "getAll" | "keys">,
+  searchParams: TTableUrlSearchParams,
   {
     properties,
     sortOptions,
@@ -186,6 +188,7 @@ export const parseTableUrlState = (
   };
 };
 
+/** The `[key, value]` pairs a list of filters writes to a URL, in a stable order. */
 export const serializeTableFilters = (filters: readonly TTableFilter[]): [string, string][] => {
   const entries: [string, string][] = [];
   for (const filter of filters) {

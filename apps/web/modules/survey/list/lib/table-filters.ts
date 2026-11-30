@@ -17,7 +17,11 @@ import type {
   TSortOption,
   TTableFilter,
 } from "@/modules/ui/components/table-toolbar/lib/types";
-import { type TTableUrlState, parseTableUrlState } from "@/modules/ui/components/table-toolbar/lib/url-codec";
+import {
+  type TTableUrlSearchParams,
+  type TTableUrlState,
+  parseTableUrlState,
+} from "@/modules/ui/components/table-toolbar/lib/url-codec";
 
 const SURVEY_STATUSES = ["draft", "inProgress", "paused", "completed"] as const;
 const SURVEY_TYPES: TSurveyOverviewType[] = ["link", "app"];
@@ -177,8 +181,14 @@ export const toSurveyListQuery = (
   return { listFilters, queryFilters: normalizeSurveyFilters(listFilters ?? initialFilters, channel) };
 };
 
+/** What the Survey list needs besides the URL to read it: the filters it offers and the workspace channel. */
+export type TSurveyListUrlContext = {
+  properties: readonly TFilterProperty[];
+  channel: TWorkspaceConfigChannel;
+};
+
 /** The Survey list's query as a URL describes it, for a server component that has no hooks. */
 export const getSurveyListQueryFromUrl = (
-  searchParams: Pick<URLSearchParams, "get" | "getAll" | "keys">,
-  { properties, channel }: { properties: readonly TFilterProperty[]; channel: TWorkspaceConfigChannel }
+  searchParams: TTableUrlSearchParams,
+  { properties, channel }: TSurveyListUrlContext
 ) => toSurveyListQuery(parseTableUrlState(searchParams, getSurveyTableUrlOptions(properties)), channel);

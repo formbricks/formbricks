@@ -10,6 +10,4 @@ export const useSurveyVisibility = ({ surveyId, enabled = true }: { surveyId: st
     queryKey: surveyKeys.visibility(surveyId),
     queryFn: () => getSurveyVisibility(surveyId),
     enabled,
-    // Who can see a survey is refetched each time the dialog opens, as the list's old client did.
-    staleTime: 0,
   });

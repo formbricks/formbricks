@@ -78,14 +78,17 @@ export const SurveysPage = async ({
   await prefetchSurveyList({
     queryClient,
     workspaceId: workspace.id,
+    organizationId: workspace.organizationId,
     limit: SURVEYS_PER_PAGE,
     searchParams: toUrlSearchParams((await searchParamsProps) ?? {}),
-    properties: getSurveyFilterProperties(await getTranslate(locale), {
+    urlContext: {
+      properties: getSurveyFilterProperties(await getTranslate(locale), {
+        channel: currentWorkspaceChannel,
+        isVisibilityEnabled: surveyVisibilityGate.enforced,
+      }),
       channel: currentWorkspaceChannel,
-      isVisibilityEnabled: surveyVisibilityGate.enforced,
-    }),
-    channel: currentWorkspaceChannel,
-    authentication: session,
+    },
+    session,
   });
 
   const workspaceWithRequiredProps = {
