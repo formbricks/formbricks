@@ -3,11 +3,14 @@
  *
  * A Next.js chunk that arrives as HTML or cut off (ENG-6628), or a throw from Next's own bootstrap,
  * leaves `/s/` dead: the route's error boundaries are client components, so they need the React that
- * never started. The watchdog below is inlined by the link-survey layout ahead of the page's own
- * scripts and works without React:
+ * never started. The watchdog below works without React. The root layout inlines it first in `<body>`
+ * (like the Sentry config script), so it is listening before any of Next's async chunks can run; a script
+ * in the `/s/` layout would stream too late to hear a chunk that runs from the cache. On any other path it
+ * returns at once.
  *
- * - It acts only on an `error` or `unhandledrejection` that arrives before the page has booted, never on
- *   a timer of its own, so a slow page with no error is left alone.
+ * - It acts on an `error` (heard in the capture phase, so a `<script>` that fails to load counts as well as
+ *   one that fails to parse) or an `unhandledrejection`, and only before the page has booted.
+ *   It never runs a timer of its own, so a slow page with no error is left alone.
  * - It waits `BOOT_GRACE_MS` first, so an error the survey survives (a browser extension's, say) changes
  *   nothing.
  * - The first time it re-fetches the page's Next.js scripts past the HTTP cache and reloads. A
@@ -15,8 +18,9 @@
  *   server-rendered "couldn't load" message instead. Without `sessionStorage` a reload could not be
  *   bounded, so it goes straight to the message.
  *
- * `markLinkSurveyBooted` is the other half: it runs once React has mounted the layout, and clears the
- * flag so a later failure gets its one reload again.
+ * The `/s/` layout renders the other half: the hidden message, and the marker that calls
+ * `markLinkSurveyBooted` once React has mounted the layout. Marking from the layout rather than the
+ * survey wrapper covers every `/s/` page (PIN, email verification, closed survey), not only the survey.
  */
 
 /** The `window` property that says the page has booted. */
@@ -31,6 +35,9 @@ export const BOOT_GRACE_MS = 3000;
 /** The longest the watchdog waits for the scripts to re-fetch before it reloads anyway. */
 const REFETCH_TIMEOUT_MS = 5000;
 
+/** The pages the watchdog guards: link surveys. */
+const LINK_SURVEY_PATH_PREFIX = "/s/";
+
 const BOOT_RELOAD_STORAGE_PREFIX = "formbricks:link-survey-boot-reload:";
 
 export const bootReloadStorageKey = (pathname: string): string => `${BOOT_RELOAD_STORAGE_PREFIX}${pathname}`;
@@ -41,6 +48,7 @@ export const bootReloadStorageKey = (pathname: string): string => `${BOOT_RELOAD
  * the inline script does not have. Plain ES2017, no imports.
  */
 export const BOOT_WATCHDOG_SOURCE = `function (w) {
+  if (w.location.pathname.indexOf(${JSON.stringify(LINK_SURVEY_PATH_PREFIX)}) !== 0) return;
   var BOOTED = ${JSON.stringify(LINK_SURVEY_BOOTED_FLAG)};
   var MESSAGE_ID = ${JSON.stringify(BOOT_FAILED_MESSAGE_ID)};
   var KEY = ${JSON.stringify(BOOT_RELOAD_STORAGE_PREFIX)} + w.location.pathname;
@@ -67,6 +75,7 @@ export const BOOT_WATCHDOG_SOURCE = `function (w) {
       button.addEventListener("click", function () {
         w.location.reload();
       });
+      button.focus();
     }
   }
 
@@ -106,13 +115,17 @@ export const BOOT_WATCHDOG_SOURCE = `function (w) {
     }
   }
 
-  function onError() {
+  function onError(event) {
+    // In the capture phase \`error\` also reports images and stylesheets that failed to load: only a
+    // script's failure, or a runtime error on the window itself, can keep the page from booting.
+    var target = event && event.target;
+    if (target && target !== w && target.tagName && target.tagName !== "SCRIPT") return;
     if (triggered || booted()) return;
     triggered = true;
     w.setTimeout(recover, ${BOOT_GRACE_MS});
   }
 
-  w.addEventListener("error", onError);
+  w.addEventListener("error", onError, true);
   w.addEventListener("unhandledrejection", onError);
 }`;
 

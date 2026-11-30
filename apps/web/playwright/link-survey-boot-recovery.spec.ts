@@ -9,16 +9,16 @@ import { test } from "./lib/fixtures";
 /**
  * **A link survey that crashes before React runs recovers (ENG-7616).**
  *
- * The watchdog's decisions are unit tested in `modules/survey/link/lib/boot-recovery.test.tsx`. Only a
- * real browser shows that the inline script actually runs under the page's CSP, hears a chunk that
- * fails to parse, and that the layout's marker tells it the page booted. The broken chunk is the shape
+ * The watchdog's decisions (grace period, no loop, errors the survey survives) are unit tested in
+ * `modules/survey/link/lib/boot-recovery.test.ts`. Only a real browser shows that the inline script
+ * runs under the page's CSP ahead of Next's chunks, hears a chunk that fails to parse, and that the
+ * layout's marker tells it the page booted. The broken chunk is the shape
  * production saw (ENG-6628): HTTP 200, a JavaScript content type, an HTML body.
  */
 type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 const QUESTION = "How was your day?";
 const MESSAGE = "This survey couldn't load.";
-const BOOTED_FLAG = "__formbricksLinkSurveyBooted";
 const BROKEN_CHUNK = "<!DOCTYPE html><html><body>Not found</body></html>";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
@@ -89,20 +89,21 @@ test.describe("Link survey boot recovery", () => {
   }) => {
     const cspViolations = collectCspViolations(page);
     const documentLoads = countDocumentLoads(page);
+    // Only the first chunk the page asks for, every time it asks: one early chunk failing is enough to
+    // kill the page, and it is the case a watchdog that starts listening too late would miss.
     let chunksBroken = true;
+    let brokenChunkUrl: string | undefined;
     await page.route("**/_next/static/chunks/**/*.js", async (route) => {
-      if (!chunksBroken) return route.continue();
+      brokenChunkUrl ??= route.request().url();
+      if (!chunksBroken || route.request().url() !== brokenChunkUrl) return route.continue();
       await route.fulfill({ status: 200, contentType: "application/javascript", body: BROKEN_CHUNK });
     });
 
     await page.goto(surveyUrl);
 
+    // One reload, then the message: the second failure ends there (the unit tests prove it stays there).
     const message = page.getByRole("alert").filter({ hasText: MESSAGE });
     await expect(message).toBeVisible({ timeout: 30_000 });
-    expect(documentLoads()).toBe(2);
-
-    // No loop: the second failure ends on the message, with no further reload.
-    await page.waitForTimeout(5000);
     expect(documentLoads()).toBe(2);
 
     chunksBroken = false;
@@ -111,29 +112,5 @@ test.describe("Link survey boot recovery", () => {
     await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
     await expect(message).toBeHidden();
     expect(cspViolations).toEqual([]);
-  });
-
-  test("an error before boot that the survey survives changes nothing", async ({ page }) => {
-    const documentLoads = countDocumentLoads(page);
-    // A browser extension's error, raised before the survey has booted.
-    await page.addInitScript((flag) => {
-      document.addEventListener("DOMContentLoaded", () => {
-        (window as unknown as Record<string, unknown>).__bootedAtNoise = (
-          window as unknown as Record<string, unknown>
-        )[flag];
-        window.dispatchEvent(new ErrorEvent("error", { message: "extension noise" }));
-      });
-    }, BOOTED_FLAG);
-
-    await page.goto(surveyUrl);
-    await expect(page.getByText(QUESTION)).toBeVisible({ timeout: 30_000 });
-    expect(
-      await page.evaluate(() => (window as unknown as Record<string, unknown>).__bootedAtNoise)
-    ).not.toBe(true);
-
-    // Past the grace period: no reload and no message.
-    await page.waitForTimeout(5000);
-    expect(documentLoads()).toBe(1);
-    await expect(page.getByText(MESSAGE)).toBeHidden();
   });
 });

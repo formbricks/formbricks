@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import {
   BOOT_FAILED_MESSAGE_ID,
@@ -9,15 +12,16 @@ import {
 } from "./boot-recovery";
 
 const PATHNAME = "/s/clsurvey000000000000000";
+const WATCHDOG_WINDOW = "__bootWatchdogWindow";
 
 /** A stand-in for `window`: the watchdog only touches what it is handed, so jsdom's locked `location` stays out of the way. */
-const createFakeWindow = (storage: Storage | "throws" = window.sessionStorage) => {
+const createFakeWindow = (storage: Storage | "throws" = window.sessionStorage, pathname = PATHNAME) => {
   const target = new EventTarget();
   const fakeWindow = {
     addEventListener: target.addEventListener.bind(target),
     dispatchEvent: target.dispatchEvent.bind(target),
     document,
-    location: { pathname: PATHNAME, reload: vi.fn() },
+    location: { pathname, reload: vi.fn() },
     fetch: vi.fn(() => Promise.resolve(new Response(""))),
     setTimeout: (handler: () => void, ms: number) => setTimeout(handler, ms),
     [LINK_SURVEY_BOOTED_FLAG]: undefined as boolean | undefined,
@@ -38,11 +42,14 @@ const createFakeWindow = (storage: Storage | "throws" = window.sessionStorage) =
 type TFakeWindow = ReturnType<typeof createFakeWindow>;
 
 const startWatchdog = (fakeWindow: TFakeWindow) => {
-  // Evaluated from the same source string the layout inlines, so the test runs what the browser runs,
-  // only handed the fake window instead of the real one. (jsdom here does not execute inline scripts.)
-  // oxlint-disable-next-line typescript/no-implied-eval -- evaluating the shipped inline-script source is the point of the test
-  const watchdog = new Function(`return (${BOOT_WATCHDOG_SOURCE});`)() as (w: unknown) => void;
-  watchdog(fakeWindow);
+  // Run the source the layout inlines, as an injected script like the browser runs it. Vitest's jsdom runs
+  // it on jsdom's own window, so the fake window travels on `document`, the one object both share
+  // (see load-surveys-script.test.ts).
+  (document as unknown as Record<string, unknown>)[WATCHDOG_WINDOW] = fakeWindow;
+  const script = document.createElement("script");
+  script.textContent = `(${BOOT_WATCHDOG_SOURCE})(document.${WATCHDOG_WINDOW});`;
+  document.head.appendChild(script);
+  script.remove();
 };
 
 const renderMessage = () => {
@@ -61,6 +68,35 @@ describe("link survey boot watchdog", () => {
   afterEach(() => {
     vi.useRealTimers();
     document.body.innerHTML = "";
+    delete (document as unknown as Record<string, unknown>)[WATCHDOG_WINDOW];
+  });
+
+  test("does nothing outside link surveys", async () => {
+    const fakeWindow = createFakeWindow(window.sessionStorage, "/workspaces/abc/surveys");
+    startWatchdog(fakeWindow);
+
+    crashBeforeBoot(fakeWindow);
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS * 2);
+
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled();
+  });
+
+  test("a script that fails to load counts as a crash; an image that fails to load does not", async () => {
+    const failedLoad = (tagName: string) => {
+      const event = new Event("error");
+      Object.defineProperty(event, "target", { value: document.createElement(tagName) });
+      return event;
+    };
+    const fakeWindow = createFakeWindow();
+    startWatchdog(fakeWindow);
+
+    fakeWindow.dispatchEvent(failedLoad("img"));
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS);
+    expect(fakeWindow.location.reload).not.toHaveBeenCalled();
+
+    fakeWindow.dispatchEvent(failedLoad("script"));
+    await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS);
+    expect(fakeWindow.location.reload).toHaveBeenCalledTimes(1);
   });
 
   test("reloads once, bypassing the cache for the page's Next.js scripts, when the page has not booted after the grace period", async () => {
@@ -102,6 +138,7 @@ describe("link survey boot watchdog", () => {
 
     expect(fakeWindow.location.reload).not.toHaveBeenCalled();
     expect(message.hidden).toBe(false);
+    expect(document.activeElement).toBe(message.querySelector("button"));
 
     crashBeforeBoot(fakeWindow);
     await vi.advanceTimersByTimeAsync(BOOT_GRACE_MS * 2);
