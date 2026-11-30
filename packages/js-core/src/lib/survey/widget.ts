@@ -533,7 +533,10 @@ let retryQuery = "";
  */
 declare const __FB_SURVEY_RENDERER_HASH__: string;
 
-/** The renderer URL, the same for the load and the prefetch so the load reuses the prefetched file. */
+/**
+ * The renderer URL, the same for the first load and the prefetch so the load reuses the prefetched file.
+ * A load after a failed one appends `retryQuery`.
+ */
 const getSurveysScriptUrl = (appUrl: string): string => {
   const version = typeof __FB_SURVEY_RENDERER_HASH__ === "string" ? __FB_SURVEY_RENDERER_HASH__ : "dev";
   return `${appUrl}/js/surveys.umd.cjs?v=${version}`;
@@ -585,7 +588,7 @@ export const loadFormbricksSurveysExternally = (): Promise<TFormbricksSurveys> =
   surveysLoadPromise = new Promise<TFormbricksSurveys>((resolve, reject: (error: unknown) => void) => {
     const config = Config.getInstance();
     const script = document.createElement("script");
-    const fail = (error: unknown): void => {
+    const failLoad = (error: unknown): void => {
       surveysLoadPromise = null;
       retryQuery = `&retry=${Date.now()}`;
       console.error("Failed to load Formbricks Surveys library:", error);
@@ -594,9 +597,9 @@ export const loadFormbricksSurveysExternally = (): Promise<TFormbricksSurveys> =
     script.src = getSurveysScriptUrl(config.get().appUrl) + retryQuery;
     script.async = true;
     script.onload = () => {
-      waitForSurveysGlobal().then(resolve).catch(fail);
+      waitForSurveysGlobal().then(resolve).catch(failLoad);
     };
-    script.onerror = fail;
+    script.onerror = failLoad;
     document.head.appendChild(script);
   });
 
