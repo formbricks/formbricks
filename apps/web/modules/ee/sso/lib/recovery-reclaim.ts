@@ -235,10 +235,14 @@ export const settleReclaimedCredentials = async (
   return sessionsRevoked;
 };
 
+/**
+ * Mail the account holder what the recovery removed, if it removed anything. Returns whether that mail
+ * was due, sent or not, so the caller sends the plain "sign-in added" notice only when it wasn't (ENG-7420).
+ */
 export const notifyRemovedFactors = async (
   user: Pick<TSsoLookupUser, "id" | "email" | "locale">,
   reclaimed: TReclaimOutcome
-): Promise<void> => {
+): Promise<boolean> => {
   // The strip is correct for a squatter and a silent security downgrade for the owner — and on a
   // default self-hosted install, where verification blocks nothing, the owner is the likelier of the
   // two. Nothing here can distinguish them, so the answer is to say what happened rather than to
@@ -256,7 +260,8 @@ export const notifyRemovedFactors = async (
   // For a legitimate owner this is the line with a blast radius: integrations they built stop working,
   // so the mail has to say so even when neither sign-in factor was set (ENG-2634).
   const apiKeysRemoved = Boolean(reclaimed && reclaimed.apiKeysRevoked > 0);
-  if (passwordRemoved || twoFactorRemoved || apiKeysRemoved) {
+  const due = passwordRemoved || twoFactorRemoved || apiKeysRemoved;
+  if (due) {
     try {
       const sent = await sendSsoRecoveryFactorsRemovedEmail({
         email: user.email,
@@ -281,6 +286,7 @@ export const notifyRemovedFactors = async (
       );
     }
   }
+  return due;
 };
 
 /**

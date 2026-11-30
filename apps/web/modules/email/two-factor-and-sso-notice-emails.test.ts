@@ -1,0 +1,95 @@
+import { describe, expect, test } from "vitest";
+import {
+  renderSsoIdentityLinkedEmail,
+  renderSsoRecoveryEmail,
+  renderTwoFactorChangedEmail,
+} from "@formbricks/email";
+import enUS from "@/locales/en-US.json";
+
+/** The real en-US copy, so a key the template asks for and the locale lacks shows up as the raw key. */
+const t = (key: string, replacements?: Record<string, string>): string => {
+  const [namespace, name] = key.split(".") as [keyof typeof enUS, string];
+  const template = (enUS[namespace] as Record<string, unknown> | undefined)?.[name];
+  if (typeof template !== "string") return key;
+  return template.replaceAll(/\{(\w+)\}/g, (match, variable: string) => replacements?.[variable] ?? match);
+};
+
+const PROFILE = "https://app.formbricks.com/account/settings/profile";
+const RESET = "https://app.formbricks.com/auth/forgot-password";
+
+/** Every `emails.*` key a rendered mail failed to resolve, i.e. printed raw. */
+const unresolvedKeys = (html: string): string[] => html.match(/emails\.[a-z0-9_]+/g) ?? [];
+
+describe("renderTwoFactorChangedEmail (ENG-1825)", () => {
+  const render = (change: "enabled" | "disabled") =>
+    renderTwoFactorChangedEmail({ change, securitySettingsLink: PROFILE, passwordResetLink: RESET, t });
+
+  test("says 2FA is on, that other devices were signed out, and links settings and a password reset", async () => {
+    const html = await render("enabled");
+
+    expect(html).toContain("Two-factor authentication is on");
+    expect(html).toContain("We signed you out on all other devices.");
+    expect(html).toContain(PROFILE);
+    expect(html).toContain(RESET);
+    expect(html).not.toContain("Two-factor authentication is off");
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
+
+  test("says 2FA is off, and tells someone who didn't do it to turn it back on", async () => {
+    const html = await render("disabled");
+
+    expect(html).toContain("Two-factor authentication is off");
+    expect(html).toContain("turn two-factor authentication back on");
+    expect(html).not.toContain("Two-factor authentication is on");
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
+});
+
+describe("renderSsoRecoveryEmail (ENG-7420)", () => {
+  const link = "https://app.formbricks.com/api/auth/sso-recovery/sign-in?token=abc";
+
+  test("names the provider, says what the link does, and states its real lifetime", async () => {
+    const html = await renderSsoRecoveryEmail({
+      recoveryLink: link,
+      providerName: "Microsoft",
+      linkValidityInMinutes: 15,
+      t,
+    });
+
+    expect(html).toContain("Someone tried to sign in to Formbricks with Microsoft");
+    expect(html).toContain("The link works for 15 minutes.");
+    expect(html).toContain("ignore this email");
+    expect(html).toContain(link);
+    expect(html).not.toContain("24 hours");
+    expect(html).not.toContain("verify your email");
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
+
+  test("says one minute, not one minutes", async () => {
+    const html = await renderSsoRecoveryEmail({
+      recoveryLink: link,
+      providerName: "Google",
+      linkValidityInMinutes: 1,
+      t,
+    });
+
+    expect(html).toContain("The link works for 1 minute.");
+  });
+});
+
+describe("renderSsoIdentityLinkedEmail (ENG-7420)", () => {
+  test("names the provider that was added and what to do if it wasn't the reader", async () => {
+    const html = await renderSsoIdentityLinkedEmail({
+      providerName: "GitHub",
+      securitySettingsLink: PROFILE,
+      t,
+    });
+
+    expect(html).toContain("GitHub sign-in added");
+    expect(html).toContain("You can now sign in to Formbricks with GitHub.");
+    // React escapes the apostrophe.
+    expect(html).toContain("If this wasn&#x27;t you");
+    expect(html).toContain(PROFILE);
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
+});

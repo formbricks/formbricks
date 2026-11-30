@@ -16,9 +16,12 @@ import {
   renderNewEmailVerification,
   renderPasswordResetNotifyEmail,
   renderResponseFinishedEmail,
+  renderSsoIdentityLinkedEmail,
+  renderSsoRecoveryEmail,
   renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
   renderSurveyRetentionNoticeEmail,
+  renderTwoFactorChangedEmail,
   renderVerificationEmail,
 } from "@formbricks/email";
 import { TEmailTemplateLegalProps } from "@formbricks/email/src/types/email";
@@ -102,6 +105,7 @@ export const sendVerificationEmail = async ({
   purpose = "email_verification",
   linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
   ssoRecoveryStateId,
+  ssoRecoveryProviderName,
 }: {
   id: string;
   email: TUserEmail;
@@ -115,6 +119,11 @@ export const sendVerificationEmail = async ({
   linkTtlSeconds?: number;
   /** The SSO recovery the link is for, signed into its token so it cannot be pointed at another (ENG-7310). */
   ssoRecoveryStateId?: string;
+  /**
+   * The provider an SSO recovery would link, as the login page names it. Required for `sso_recovery`: the
+   * recovery mail names it, so someone who didn't start a sign-in knows what the link would do (ENG-7420).
+   */
+  ssoRecoveryProviderName?: string;
 }): Promise<boolean> => {
   try {
     const t = await getTranslate(locale);
@@ -131,6 +140,27 @@ export const sendVerificationEmail = async ({
       verificationRequestToken: createEmailToken(email),
     });
 
+    if (purpose === "sso_recovery") {
+      if (!ssoRecoveryProviderName) {
+        throw new Error("An SSO recovery email needs the provider's name");
+      }
+      const html = await renderSsoRecoveryEmail({
+        recoveryLink: verifyLink,
+        providerName: ssoRecoveryProviderName,
+        // Rounded up: a resend's link can have less than a minute left, and "0 minutes" would be false.
+        linkValidityInMinutes: Math.max(1, Math.ceil(linkTtlSeconds / 60)),
+        t,
+        ...legalProps,
+      });
+      return await sendEmail({
+        emailType: "sso_recovery_verification",
+        auditContext: { trigger: "system" },
+        to: email,
+        subject: t("emails.sso_recovery_email_subject", { provider: ssoRecoveryProviderName }),
+        html,
+      });
+    }
+
     const html = await renderVerificationEmail({
       verificationRequestLink,
       verifyLink,
@@ -139,7 +169,7 @@ export const sendVerificationEmail = async ({
     });
 
     return await sendEmail({
-      emailType: purpose === "sso_recovery" ? "sso_recovery_verification" : "email_verification",
+      emailType: "email_verification",
       auditContext: { trigger: "system" },
       to: email,
       subject: t("emails.verification_email_subject"),
@@ -297,6 +327,73 @@ export const sendSsoRecoveryFactorsRemovedEmail = async ({
     auditContext: { trigger: "system" },
     to: email,
     subject: t("emails.sso_recovery_factors_removed_email_subject"),
+    html,
+  });
+};
+
+/**
+ * Tell a user that an SSO recovery linked a provider to their account (ENG-7420). Sent after the link has
+ * committed, only when the recovery removed none of the account's own credentials: that case sends
+ * `sendSsoRecoveryFactorsRemovedEmail`, which already says a single sign-on sign-in happened.
+ */
+export const sendSsoIdentityLinkedEmail = async ({
+  email,
+  locale,
+  providerName,
+}: {
+  email: string;
+  locale: TUserLocale;
+  providerName: string;
+}): Promise<boolean> => {
+  const t = await getTranslate(locale);
+  const html = await renderSsoIdentityLinkedEmail({
+    providerName,
+    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
+    t,
+    ...legalProps,
+  });
+  return await sendEmail({
+    emailType: "sso_identity_linked",
+    auditContext: { trigger: "system" },
+    to: email,
+    subject: t("emails.sso_identity_linked_email_subject", { provider: providerName }),
+    html,
+  });
+};
+
+/**
+ * Tell a user that two-factor authentication was turned on or off for their account (ENG-1825). Sent to the
+ * account's own address after the change has committed; the caller logs a failure and never fails the
+ * change because of it.
+ */
+export const sendTwoFactorChangedEmail = async ({
+  userId,
+  email,
+  locale,
+  change,
+}: {
+  userId: string;
+  email: string;
+  locale: TUserLocale;
+  change: "enabled" | "disabled";
+}): Promise<boolean> => {
+  const t = await getTranslate(locale);
+  const html = await renderTwoFactorChangedEmail({
+    change,
+    // The profile page hosts the 2FA card; there is no separate security settings route.
+    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
+    passwordResetLink: `${WEBAPP_URL}/auth/forgot-password`,
+    t,
+    ...legalProps,
+  });
+  return await sendEmail({
+    emailType: change === "enabled" ? "two_factor_enabled" : "two_factor_disabled",
+    auditContext: { trigger: "user", actorUserId: userId },
+    to: email,
+    subject:
+      change === "enabled"
+        ? t("emails.two_factor_enabled_email_subject")
+        : t("emails.two_factor_disabled_email_subject"),
     html,
   });
 };

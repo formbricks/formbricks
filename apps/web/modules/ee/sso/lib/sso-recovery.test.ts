@@ -6,7 +6,11 @@ import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
 import { buildVerificationRequestedPath } from "@/modules/auth/lib/verification-links";
-import { sendSsoRecoveryFactorsRemovedEmail, sendVerificationEmail } from "@/modules/email";
+import {
+  sendSsoIdentityLinkedEmail,
+  sendSsoRecoveryFactorsRemovedEmail,
+  sendVerificationEmail,
+} from "@/modules/email";
 import { syncSsoIdentityForUser } from "./account-linking";
 import { cancelSsoRecovery, getSsoRecoveryConfirmation } from "./recovery-authorize";
 import {
@@ -86,6 +90,7 @@ vi.mock("@/modules/auth/lib/verification-links", async (importOriginal) => {
 vi.mock("@/modules/email", () => ({
   sendVerificationEmail: vi.fn(),
   sendSsoRecoveryFactorsRemovedEmail: vi.fn(),
+  sendSsoIdentityLinkedEmail: vi.fn(),
 }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
@@ -279,6 +284,7 @@ describe("sso-recovery", () => {
       callbackUrl: "http://localhost:3000/api/auth/sso/recovery/complete?state=state-id",
       purpose: "sso_recovery",
       ssoRecoveryStateId: "state-id",
+      ssoRecoveryProviderName: "Google",
     });
     expect(buildVerificationRequestedPath).toHaveBeenCalledWith({
       token: "email-token",
@@ -682,6 +688,83 @@ describe("sso-recovery", () => {
 
       await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
       expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+    });
+  });
+
+  // ENG-7420: adding a sign-in method is an account change, announced like a password or 2FA change.
+  describe("telling the user a sign-in was added", () => {
+    const asVerifiedUser = () =>
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "fr-FR",
+        emailVerified: true,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+    const completeRecovery = () =>
+      completeWithValidProof({
+        stateId: "test-state",
+        sessionUserId: "user_1",
+        sessionToken: "current-session-token",
+      });
+
+    test("names the linked provider, in the user's own locale, when nothing was removed", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(true);
+
+      await completeRecovery();
+
+      expect(sendSsoIdentityLinkedEmail).toHaveBeenCalledWith({
+        email: "john.doe@example.com",
+        locale: "fr-FR",
+        providerName: "Google",
+      });
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    // The factors-removed mail already says a single sign-on sign-in happened; two mails would be noise.
+    test("sends only the factors-removed mail when the recovery stripped credentials", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "en-US",
+        emailVerified: false,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalled();
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
+    });
+
+    test("completes the recovery when the notice fails, and logs it", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockRejectedValue(new Error("smtp down"));
+
+      await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
+      expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "user_1", provider: "google" }),
+        expect.stringContaining("linked a sign-in")
+      );
+    });
+
+    test("logs a notice the mailer did not deliver", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(false);
+
+      await completeRecovery();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        { userId: "user_1", provider: "google" },
+        expect.stringContaining("notice was not sent")
+      );
     });
   });
 

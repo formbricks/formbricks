@@ -9,8 +9,10 @@ import { loggableError } from "@/lib/utils/loggable-error";
 import { getValidatedCallbackUrl } from "@/lib/utils/url";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
 import { buildVerificationRequestedPath } from "@/modules/auth/lib/verification-links";
-import { sendVerificationEmail } from "@/modules/email";
+import { sendSsoIdentityLinkedEmail, sendVerificationEmail } from "@/modules/email";
 import { TSsoAccountLinkInput, TSsoLookupUser, syncSsoIdentityForUser } from "./account-linking";
+import { getSsoProviderDisplayName, getSsoProviderDisplayNameFromId } from "./provider-display-name";
+import type { TSsoIdentityProvider } from "./provider-normalization";
 import { getSsoRecoveryLogger, queueSsoRecoveryAuditEvent } from "./recovery-audit";
 import {
   type TSsoRecoveryAccess,
@@ -29,6 +31,36 @@ import {
   reclaimUnverifiedLocalAuthIfNeeded,
   settleReclaimedCredentials,
 } from "./recovery-reclaim";
+
+/**
+ * Tell the account holder that a recovery linked a provider to their account (ENG-7420). After commit and
+ * best-effort, like `notifyRemovedFactors`: the link has landed, and a mailer failure must not turn a
+ * completed recovery into a failed sign-in. Logged by user id only.
+ */
+const notifyIdentityLinked = async (
+  user: Pick<TSsoLookupUser, "id" | "email" | "locale">,
+  provider: TSsoIdentityProvider
+): Promise<void> => {
+  try {
+    const sent = await sendSsoIdentityLinkedEmail({
+      email: user.email,
+      locale: user.locale,
+      providerName: getSsoProviderDisplayName(provider),
+    });
+    // `sendEmail` reports an unconfigured mailer by returning false, not by throwing.
+    if (!sent) {
+      logger.error(
+        { userId: user.id, provider },
+        "SSO recovery linked a sign-in but the notice was not sent"
+      );
+    }
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId: user.id, provider },
+      "Failed to notify the user that SSO recovery linked a sign-in"
+    );
+  }
+};
 
 export const startSsoRecovery = async ({
   existingUser,
@@ -60,6 +92,7 @@ export const startSsoRecovery = async ({
       callbackUrl: completionUrl,
       purpose: "sso_recovery",
       ssoRecoveryStateId: stateId,
+      ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(provider),
     });
 
     getSsoRecoveryLogger("sso_recovery_started").info(
@@ -201,7 +234,10 @@ export const completeSsoRecovery = async ({
   // reason the strip must not be undone by a revocation failure — it has already committed.
   const sessionsRevoked = reclaimed ? await settleReclaimedCredentials(reclaimed, user.id, sessionToken) : 0;
 
-  await notifyRemovedFactors(user, reclaimed);
+  // One mail per recovery: the factors-removed mail when the recovery stripped credentials (it already
+  // says a single sign-on sign-in happened), otherwise a notice that a sign-in method was added (ENG-7420).
+  const factorsRemovedMailDue = await notifyRemovedFactors(user, reclaimed);
+  if (!factorsRemovedMailDue) await notifyIdentityLinked(user, provider);
 
   try {
     await finalizeSuccessfulSignIn({

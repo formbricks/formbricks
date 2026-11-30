@@ -1,6 +1,6 @@
 import "server-only";
 import { OIDC_DISPLAY_NAME } from "@/lib/constants";
-import type { TSsoIdentityProvider } from "./provider-normalization";
+import { type TSsoIdentityProvider, normalizeSsoProvider } from "./provider-normalization";
 
 /**
  * What the login page calls each provider ("Continue with Microsoft"), for copy that tells a user which
@@ -18,3 +18,13 @@ const SSO_PROVIDER_DISPLAY_NAMES = {
 export const getSsoProviderDisplayName = (provider: TSsoIdentityProvider): string =>
   // An operator-named OIDC provider is shown under that name on the login button, so it must be here too.
   provider === "openid" && OIDC_DISPLAY_NAME ? OIDC_DISPLAY_NAME : SSO_PROVIDER_DISPLAY_NAMES[provider];
+
+/**
+ * The display name of a provider read back as a plain string, as a stored SSO recovery intent holds it
+ * (ENG-7420). An id that names no SSO provider can't come out of a recovery; it gets a generic name rather
+ * than reaching a user as a raw id.
+ */
+export const getSsoProviderDisplayNameFromId = (provider: string): string => {
+  const normalized = normalizeSsoProvider(provider);
+  return normalized ? getSsoProviderDisplayName(normalized) : "SSO";
+};

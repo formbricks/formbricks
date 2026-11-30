@@ -1,0 +1,73 @@
+import { Container, Heading, Link, Text } from "react-email";
+import { EmailButton } from "../../src/components/email-button";
+import { EmailFooter } from "../../src/components/email-footer";
+import { EmailTemplate } from "../../src/components/email-template";
+import { exampleData } from "../../src/lib/example-data";
+import { t as mockT } from "../../src/lib/mock-translate";
+import { TEmailTemplateLegalProps } from "../../src/types/email";
+import { TFunction } from "../../src/types/translations";
+
+export type TTwoFactorChange = "enabled" | "disabled";
+
+/**
+ * The copy that differs per change. Each key is a literal `t("…")` call because the translation scanner
+ * only counts those: a key built from `change`, or read from a table, would be reported as unused.
+ */
+const copyFor = (change: TTwoFactorChange, t: TFunction) =>
+  change === "enabled"
+    ? {
+        heading: t("emails.two_factor_enabled_email_heading"),
+        text: t("emails.two_factor_enabled_email_text"),
+        notYou: t("emails.two_factor_enabled_email_not_you"),
+      }
+    : {
+        heading: t("emails.two_factor_disabled_email_heading"),
+        text: t("emails.two_factor_disabled_email_text"),
+        notYou: t("emails.two_factor_disabled_email_not_you"),
+      };
+
+interface TwoFactorChangedEmailProps extends TEmailTemplateLegalProps {
+  /** Whether two-factor authentication was turned on or off. */
+  readonly change: TTwoFactorChange;
+  /** The account profile page, which hosts the 2FA card. */
+  readonly securitySettingsLink: string;
+  /** Where to reset the password from, for a change the reader didn't make. */
+  readonly passwordResetLink: string;
+  readonly t?: TFunction;
+}
+
+/**
+ * Sent to the account's own address when two-factor authentication is turned on or off (ENG-1825). It says
+ * what changed and that every other session was signed out, and nothing about when, where or from which
+ * device: the mail goes to whoever reads the inbox, and the account's security settings show the rest.
+ */
+export function TwoFactorChangedEmail({
+  change,
+  securitySettingsLink,
+  passwordResetLink,
+  t = mockT,
+  ...legalProps
+}: Readonly<TwoFactorChangedEmailProps>): React.JSX.Element {
+  const copy = copyFor(change, t);
+  return (
+    <EmailTemplate t={t} {...legalProps}>
+      <Container>
+        <Heading>{copy.heading}</Heading>
+        <Text className="text-sm">{copy.text}</Text>
+        <Text className="text-sm">{t("emails.two_factor_changed_email_signed_out")}</Text>
+        <EmailButton href={securitySettingsLink} label={t("emails.review_security_settings")} />
+        <Text className="mb-0 text-sm">
+          {copy.notYou}{" "}
+          <Link className="text-sm text-black underline" href={passwordResetLink}>
+            {t("emails.two_factor_changed_email_reset_password")}
+          </Link>
+        </Text>
+        <EmailFooter t={t} />
+      </Container>
+    </EmailTemplate>
+  );
+}
+
+export default function TwoFactorChangedEmailPreview(): React.JSX.Element {
+  return <TwoFactorChangedEmail {...exampleData.twoFactorChangedEmail} />;
+}

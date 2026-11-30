@@ -6,6 +6,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import type { TVerificationRequestPurpose } from "@/modules/auth/lib/verification-links";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { getSsoProviderDisplayNameFromId } from "@/modules/ee/sso/lib/provider-display-name";
 import {
   type TSsoRecoveryIntent,
   getSsoRecoveryPairedTtlSeconds,
@@ -75,6 +76,7 @@ const sendSsoRecoveryEmail = async ({
     linkTtlSeconds: pairedTtlSeconds,
     // The same recovery the first link was bound to (ENG-7310).
     ssoRecoveryStateId: ssoRecoveryResend.stateId,
+    ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(ssoRecoveryResend.intent.provider),
   });
 
   // Best-effort: the mail has gone out, so a failure here costs the pairing, not the resend.

@@ -45,7 +45,7 @@ describe("deliverVerificationEmail", () => {
   });
 
   test("sends the SSO-recovery mail with the paired lifetime and refreshes the intent with it", async () => {
-    const intent = { email: user.email } as never;
+    const intent = { email: user.email, provider: "azuread" } as never;
 
     await deliverVerificationEmail({
       user,
@@ -62,6 +62,8 @@ describe("deliverVerificationEmail", () => {
       purpose: "sso_recovery",
       linkTtlSeconds: 777,
       ssoRecoveryStateId: "state-1",
+      // Named the way the login page names it, from the provider stored on the intent (ENG-7420).
+      ssoRecoveryProviderName: "Microsoft",
     });
     expect(recovery.refreshSsoRecoveryIntent).toHaveBeenCalledWith("state-1", 777);
     expect(auth.api.sendVerificationEmail).not.toHaveBeenCalled();

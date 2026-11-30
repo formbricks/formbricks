@@ -32,9 +32,11 @@ vi.mock("@/modules/email/lib/email-rate-limits", () => ({ applyEmailRateLimits: 
 vi.mock("@/lib/organization/service", () => ({ getOrganizationByWorkspaceId: vi.fn() }));
 vi.mock("@formbricks/email", () => ({
   renderVerificationEmail: vi.fn(async () => "<html>verify</html>"),
+  renderSsoRecoveryEmail: vi.fn(async () => "<html>recover</html>"),
 }));
 
 const { sendVerificationEmail } = await import("./index");
+const { renderSsoRecoveryEmail } = await import("@formbricks/email");
 
 describe("the emailed verification link's lifetime", () => {
   beforeEach(() => {
@@ -52,6 +54,7 @@ describe("the emailed verification link's lifetime", () => {
         locale: "en-US",
         callbackUrl: "http://localhost:3000/x",
         purpose,
+        ssoRecoveryProviderName: "Google",
       });
 
       expect(createToken).toHaveBeenCalledWith("user_1", {
@@ -69,6 +72,7 @@ describe("the emailed verification link's lifetime", () => {
       callbackUrl: "http://localhost:3000/x",
       purpose: "sso_recovery",
       linkTtlSeconds: 90,
+      ssoRecoveryProviderName: "Google",
     });
 
     expect(createToken).toHaveBeenCalledWith("user_1", { expiresIn: 90, purpose: "sso_recovery" });
@@ -82,6 +86,7 @@ describe("the emailed verification link's lifetime", () => {
       callbackUrl: "http://localhost:3000/api/auth/sso/recovery/complete?state=state-abc",
       purpose: "sso_recovery",
       ssoRecoveryStateId: "state-abc",
+      ssoRecoveryProviderName: "Google",
     });
 
     expect(createToken).toHaveBeenCalledWith("user_1", {
@@ -89,6 +94,41 @@ describe("the emailed verification link's lifetime", () => {
       purpose: "sso_recovery",
       ssoRecoveryStateId: "state-abc",
     });
+  });
+
+  // ENG-7420: the recovery mail states the link's real lifetime, which a resend shortens.
+  test.each([
+    [undefined, 15],
+    [90, 2],
+    [30, 1],
+  ])(
+    "tells the reader a %s-second recovery link works for %s minute(s), rounded up",
+    async (ttl, minutes) => {
+      await sendVerificationEmail({
+        id: "user_1",
+        email: "someone@example.com",
+        locale: "en-US",
+        purpose: "sso_recovery",
+        ...(ttl === undefined ? {} : { linkTtlSeconds: ttl }),
+        ssoRecoveryProviderName: "Microsoft",
+      });
+
+      expect(renderSsoRecoveryEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ linkValidityInMinutes: minutes, providerName: "Microsoft" })
+      );
+    }
+  );
+
+  test("refuses to send a recovery mail that can't name the provider", async () => {
+    await expect(
+      sendVerificationEmail({
+        id: "user_1",
+        email: "someone@example.com",
+        locale: "en-US",
+        purpose: "sso_recovery",
+      })
+    ).rejects.toThrow("provider");
+    expect(mocks.sendMail).not.toHaveBeenCalled();
   });
 
   /**

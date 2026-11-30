@@ -17,9 +17,11 @@ import {
   sendPasswordResetLinkEmail,
   sendPasswordResetNotifyEmail,
   sendResponseFinishedEmail,
+  sendSsoIdentityLinkedEmail,
   sendSsoRecoveryFactorsRemovedEmail,
   sendSsoSignInHintEmail,
   sendSurveyRetentionNoticeEmail,
+  sendTwoFactorChangedEmail,
   sendVerificationEmail,
   sendVerificationLinkEmail,
   sendVerificationNewEmail,
@@ -62,6 +64,9 @@ vi.mock("@formbricks/email", () => ({
   renderResponseFinishedEmail: async () => "html",
   renderSsoRecoveryFactorsRemovedEmail: async () => "html",
   renderSsoSignInHintEmail: async () => "html",
+  renderSsoIdentityLinkedEmail: async () => "html",
+  renderSsoRecoveryEmail: async () => "html",
+  renderTwoFactorChangedEmail: async () => "html",
   renderSurveyRetentionNoticeEmail: async () => "html",
   renderMemberRetentionNoticeEmail: async () => "html",
   renderVerificationEmail: async () => "html",
@@ -106,6 +111,15 @@ const senders: [string, () => Promise<unknown>][] = [
       }),
   ],
   ["sso_sign_in_hint", () => sendSsoSignInHintEmail({ email, locale, providerNames: ["Microsoft"] })],
+  ["sso_identity_linked", () => sendSsoIdentityLinkedEmail({ email, locale, providerName: "Microsoft" })],
+  [
+    "two_factor_enabled",
+    () => sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "enabled" }),
+  ],
+  [
+    "two_factor_disabled",
+    () => sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "disabled" }),
+  ],
   [
     "data_retention_notice",
     () =>
@@ -200,6 +214,8 @@ describe("email source attribution", () => {
       "survey_preview",
       "customization_preview",
       "attachment_export",
+      "two_factor_enabled",
+      "two_factor_disabled",
     ].includes(emailType)
       ? "user"
       : emailType === "response_notification"
@@ -284,7 +300,7 @@ describe("email source attribution", () => {
     ["email_verification", "email_verification"],
     ["sso_recovery", "sso_recovery_verification"],
   ] as const)("distinguishes the %s verification purpose", async (purpose, emailType) => {
-    await sendVerificationEmail({ id: "user", email, locale, purpose });
+    await sendVerificationEmail({ id: "user", email, locale, purpose, ssoRecoveryProviderName: "Google" });
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ emailType }));
   });
 
