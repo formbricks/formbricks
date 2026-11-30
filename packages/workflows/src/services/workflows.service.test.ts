@@ -362,6 +362,17 @@ describe("updateWorkflow", () => {
       expect(args.data.updatedAt).toBeInstanceOf(Date);
     });
 
+    test("a guarded write moves updatedAt past the precondition even within the same millisecond", async () => {
+      update.mockResolvedValue(makeRow());
+      // A clock that has not moved past the read: the stored value must still change.
+      const sameInstant = new Date(Date.now() + 60_000);
+
+      await service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt: sameInstant });
+
+      const { data } = update.mock.calls[0][0];
+      expect(data.updatedAt?.getTime()).toBe(sameInstant.getTime() + 1);
+    });
+
     test("a guarded write with no fields still moves updatedAt on, so it can claim the row", async () => {
       update.mockResolvedValue(makeRow());
 

@@ -428,6 +428,18 @@ describe("secret headers on patch", () => {
         { name: "Authorization", secret: true, secretId: storedSecretId },
       ]);
     });
+
+    test("the content write is guarded by the claim's updatedAt, so a writer that got in since wins", async () => {
+      const claimedAt = new Date("2026-06-12T09:31:00.000Z");
+      service.updateWorkflow
+        .mockResolvedValueOnce(makeRow({ updatedAt: claimedAt }))
+        .mockRejectedValueOnce(new WorkflowConflictError("moved on"));
+
+      const res = await rotate("2026-06-12T09:30:00.000Z");
+
+      expect(res.status).toBe(409);
+      expect(service.updateWorkflow.mock.calls[1][1]).toMatchObject({ expectedUpdatedAt: claimedAt });
+    });
   });
 
   test("a stale updatedAt fails before a Replace touches the stored secret (ENG-3080)", async () => {

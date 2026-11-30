@@ -342,8 +342,11 @@ export const createWorkflowsService = ({
           ...(data.description !== undefined ? { description: data.description } : {}),
           ...(data.definition !== undefined ? { definition: data.definition } : {}),
           ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
-          // Set explicitly so a guarded write with no fields still moves updatedAt on.
-          ...(data.expectedUpdatedAt ? { updatedAt: new Date() } : {}),
+          // Set explicitly so a guarded write with no fields still moves updatedAt on, and past the
+          // precondition even within the same millisecond, so the same read cannot win twice.
+          ...(data.expectedUpdatedAt
+            ? { updatedAt: new Date(Math.max(Date.now(), data.expectedUpdatedAt.getTime() + 1)) }
+            : {}),
         },
         data.expectedUpdatedAt
       );

@@ -515,10 +515,14 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       // ENG-3080: secret values are stored outside the workflow row, so under a precondition the
       // guarded write comes first. A stale read then fails before any secret is touched, and the
       // write bumps updatedAt, so another writer holding the same read fails too.
-      const claimFirst = precondition !== undefined && input.definition !== undefined;
-      if (claimFirst) {
-        await service.updateWorkflow(scope, { expectedUpdatedAt: precondition.expectedUpdatedAt });
-      }
+      // The content write is then guarded by the claim's own updatedAt, so a writer that got in
+      // during the secret writes is not overwritten. A Replace already written stays in that case:
+      // secret values are write-only, so there is no earlier value to put back.
+      const guard =
+        precondition !== undefined && input.definition !== undefined
+          ? (await service.updateWorkflow(scope, { expectedUpdatedAt: precondition.expectedUpdatedAt }))
+              .updatedAt
+          : precondition?.expectedUpdatedAt;
       const secrets =
         input.definition === undefined
           ? null
@@ -535,7 +539,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       const updated = await service.updateWorkflow(scope, {
         ...input,
         ...(secrets ? { definition: secrets.definition } : {}),
-        ...(precondition && !claimFirst ? { expectedUpdatedAt: precondition.expectedUpdatedAt } : {}),
+        ...(guard ? { expectedUpdatedAt: guard } : {}),
         issueWebhookToken,
       });
       if (secrets) await recordSecretHeaderChangesSafely(ctx, scope, secrets.changes);

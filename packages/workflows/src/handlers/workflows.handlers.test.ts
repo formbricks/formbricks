@@ -524,7 +524,13 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
     // With a definition, the guarded write comes first, then the content (see the race tests below).
     expect(service.updateWorkflow.mock.calls.map((call) => call[1])).toEqual([
       { expectedUpdatedAt: row.updatedAt },
-      { name: row.name, description: row.description, definition: row.definition, issueWebhookToken: false },
+      {
+        name: row.name,
+        description: row.description,
+        definition: row.definition,
+        expectedUpdatedAt: row.updatedAt,
+        issueWebhookToken: false,
+      },
     ]);
   });
 
@@ -539,7 +545,7 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
     const written = service.updateWorkflow.mock.calls[1][1];
     expect(written.name).toBe("Renamed");
     expect(Object.keys(written).sort()).toEqual(
-      ["definition", "description", "issueWebhookToken", "name"].sort()
+      ["definition", "description", "expectedUpdatedAt", "issueWebhookToken", "name"].sort()
     );
   });
 
