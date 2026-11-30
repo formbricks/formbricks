@@ -9,6 +9,7 @@ import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
 import { auth } from "@/modules/auth/lib/auth";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
+import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
 import { TOTP_OPTIONS, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 
@@ -27,6 +28,8 @@ vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
  * step and nothing crosses a boundary mid-test.
  */
 const PASSWORD = "Verify-Hooks-Passw0rd!";
+/** The integration harness's app origin, as in native-endpoints.integration.test.ts. */
+const ORIGIN = "http://localhost:3000";
 const PERIOD_MS = 30_000;
 const T0 = Math.ceil(Date.parse("2026-12-01T00:00:00Z") / PERIOD_MS) * PERIOD_MS + 5_000;
 
@@ -69,6 +72,21 @@ const challenge = async (email: string): Promise<string> => {
 
 const verifyTotp = (cookie: string, code: string) =>
   auth.api.verifyTOTP({ body: { code }, headers: { cookie }, asResponse: true });
+
+/**
+ * The same verify over HTTP, the way the login form sends it. A before hook that throws escapes
+ * `auth.api.*` as an `APIError`; only the router turns it into the response the browser reads.
+ */
+const verifyTotpOverHttp = (cookie: string, code: string): Promise<Response> =>
+  runWithSsoRequestContext(() =>
+    auth.handler(
+      new Request(`${ORIGIN}/api/auth/two-factor/verify-totp`, {
+        method: "POST",
+        headers: { "content-type": "application/json", origin: ORIGIN, cookie },
+        body: JSON.stringify({ code }),
+      })
+    )
+  );
 
 const verifyBackupCode = (cookie: string, code: string) =>
   auth.api.verifyBackupCode({ body: { code }, headers: { cookie }, asResponse: true });
@@ -226,7 +244,7 @@ describe("unreadable setups", () => {
     });
     advanceSteps(1);
 
-    const res = await verifyTotp(await challenge("unreadable@example.com"), codeAt(secret));
+    const res = await verifyTotpOverHttp(await challenge("unreadable@example.com"), codeAt(secret));
 
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
@@ -239,7 +257,7 @@ describe("unreadable setups", () => {
   test("old columns that don't decrypt with ENCRYPTION_KEY get the coded error, and no row is written", async () => {
     const { userId, secret } = await createLegacyUser("wrong-key@example.com", "f".repeat(64));
 
-    const res = await verifyTotp(await challenge("wrong-key@example.com"), codeAt(secret));
+    const res = await verifyTotpOverHttp(await challenge("wrong-key@example.com"), codeAt(secret));
 
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });

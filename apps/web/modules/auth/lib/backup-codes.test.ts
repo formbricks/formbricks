@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { normalizeBackupCodeInput } from "./backup-code-input";
+import { generateBackupCodes, normalizeBackupCodeInput } from "./backup-codes";
 
 describe("normalizeBackupCodeInput", () => {
   test.each([
@@ -22,4 +22,17 @@ describe("normalizeBackupCodeInput", () => {
       expect(normalizeBackupCodeInput(input)).toBe(input);
     }
   );
+});
+
+describe("generateBackupCodes", () => {
+  test("makes 10 distinct codes of 16 lowercase hex characters, in the form they are stored and typed", () => {
+    const codes = generateBackupCodes();
+
+    expect(codes).toHaveLength(10);
+    expect(new Set(codes).size).toBe(10);
+    for (const code of codes) {
+      expect(code).toMatch(/^[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}$/);
+      expect(normalizeBackupCodeInput(code.toUpperCase().replaceAll("-", ""))).toBe(code);
+    }
+  });
 });

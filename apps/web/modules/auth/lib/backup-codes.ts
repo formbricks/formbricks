@@ -1,3 +1,8 @@
+import { randomBytes } from "node:crypto";
+
+const BACKUP_CODE_COUNT = 10;
+const BACKUP_CODE_BYTES = 8;
+
 /** Lengths of a backup code without its hyphens, and where the hyphens go back in. */
 const GROUPS_BY_LENGTH: ReadonlyMap<number, readonly number[]> = new Map([
   // Codes from before 6.3: `xxxxx-xxxxx`, 40 bits.
@@ -11,8 +16,10 @@ const GROUPS_BY_LENGTH: ReadonlyMap<number, readonly number[]> = new Map([
  * lowercased, then hyphenated again for its length. Better Auth compares backup codes exactly, so without
  * this `ABCDE-12345`, `abcde12345` and ` abcde-12345 ` fail although they are the same code.
  *
- * Every stored code is lowercase hex (`two-factor-auth.ts` generates them with `randomBytes().toString("hex")`
- * and `reencode-two-factor.ts` hyphenates them), so lowercasing never breaks a valid code.
+ * Every stored code is lowercase hex: codes from before 6.3 come from `two-factor-auth.ts`
+ * (`randomBytes().toString("hex")`, hyphenated by `reencode-two-factor.ts`), and Better Auth generates new
+ * ones with `generateBackupCodes` below, never its own mixed-case default. So lowercasing never breaks a
+ * valid code.
  *
  * Any other length comes back as typed: it can't be a code, so Better Auth fails it and counts it toward
  * the attempt budget and the lockout like any other wrong code.
@@ -30,3 +37,13 @@ export const normalizeBackupCodeInput = (input: string): string => {
   }
   return parts.join("-");
 };
+
+const hyphenate = (hex: string): string => hex.match(/.{4}/g)?.join("-") ?? hex;
+
+/**
+ * Better Auth's `backupCodeOptions.customBackupCodesGenerate`: 10 codes of 16 lowercase hex characters
+ * (64 bits, as NIST SP 800-63B-4 §4.2.1.1 asks), stored and shown as `xxxx-xxxx-xxxx-xxxx`. Lowercase hex
+ * keeps `normalizeBackupCodeInput` exact for every stored code.
+ */
+export const generateBackupCodes = (): string[] =>
+  Array.from({ length: BACKUP_CODE_COUNT }, () => hyphenate(randomBytes(BACKUP_CODE_BYTES).toString("hex")));

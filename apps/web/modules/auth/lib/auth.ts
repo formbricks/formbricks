@@ -32,6 +32,7 @@ import { ssoGenericOAuthConfig, ssoSocialProviders } from "@/modules/ee/sso/lib/
 import { ssoRecoverySignInPlugin } from "@/modules/ee/sso/lib/better-auth-recovery-signin";
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { EMAIL_VERIFICATION_TTL_SECONDS, USE_SECURE_COOKIES } from "./auth-cookies";
+import { generateBackupCodes } from "./backup-codes";
 import { rejectInactiveUserOnSessionCreate } from "./better-auth-active-user-gate";
 import { runAfterEmailVerificationHooks } from "./better-auth-email-verification";
 import { hibpBreachCheckBeforeHandler } from "./better-auth-hibp";
@@ -642,7 +643,8 @@ export const auth = betterAuth({
       skipVerificationOnEnable: false, // require a valid TOTP before 2FA is enabled
       // Shared with the reuse check's step finder (totp-step.ts), which must match Better Auth's verify.
       totpOptions: { ...TOTP_OPTIONS },
-      backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
+      // New codes are 16 lowercase hex characters (`backup-codes.ts`); old 10-character ones keep working.
+      backupCodeOptions: { customBackupCodesGenerate: generateBackupCodes, storeBackupCodes: "encrypted" },
     }),
     // Options extracted to mcp-oauth-provider-options.ts so the DCR/authorize scope semantics are
     // integration-testable against a throwaway Better Auth instance.

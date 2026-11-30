@@ -9,7 +9,7 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { normalizeBackupCodeInput } from "./backup-code-input";
+import { normalizeBackupCodeInput } from "./backup-codes";
 import { LegacyTwoFactorUnreadableError, copyLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
