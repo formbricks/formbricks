@@ -196,30 +196,37 @@ const insertTwoFactor = async (
 
 type TRowOutcome = "copied" | "skipped" | "unreadable";
 
-const keyProblem = (keys: TLegacyTwoFactorKeys): string | null => {
-  if (!keys.encryptionKey) return "ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read";
-  if (!isUsableLegacyKey(keys.encryptionKey)) {
-    return "ENCRYPTION_KEY must be 32 characters or 64 hex characters to read the legacy two-factor setups";
+/** Both keys, or the problem that stops the run. The message names the variable, never its value. */
+const checkKeys = (keys: TLegacyTwoFactorKeys): { keys: TReadableKeys } | { problem: string } => {
+  const { encryptionKey, betterAuthSecret } = keys;
+  if (!encryptionKey)
+    return { problem: "ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read" };
+  if (!isUsableLegacyKey(encryptionKey)) {
+    return {
+      problem:
+        "ENCRYPTION_KEY must be 32 characters or 64 hex characters to read the legacy two-factor setups",
+    };
   }
-  if (!keys.betterAuthSecret) {
-    return "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set, so the legacy two-factor setups cannot be copied";
+  if (!betterAuthSecret) {
+    return {
+      problem:
+        "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set, so the legacy two-factor setups cannot be copied",
+    };
   }
-  return null;
+  return { keys: { encryptionKey, betterAuthSecret } };
 };
 
 /**
- * Both keys, or an error naming the problem. Thrown only once there are setups to copy. Logged first,
- * because the runner logs a failed migration's stack without its message; the line names the variable,
- * never its value.
+ * Both keys, or a thrown error naming the problem. Called only once there are setups to copy. The problem is
+ * logged first, because the runner logs a failed migration's stack without its message.
  */
 const requireKeys = (keys: TLegacyTwoFactorKeys): TReadableKeys => {
-  const problem = keyProblem(keys);
-  if (problem || !keys.encryptionKey || !keys.betterAuthSecret) {
-    const message = problem ?? "The legacy two-factor keys are not set";
-    logger.error(message);
-    throw new Error(message);
+  const checked = checkKeys(keys);
+  if ("problem" in checked) {
+    logger.error(checked.problem);
+    throw new Error(checked.problem);
   }
-  return { encryptionKey: keys.encryptionKey, betterAuthSecret: keys.betterAuthSecret };
+  return checked.keys;
 };
 
 const copyRow = async (
@@ -239,15 +246,21 @@ const copyRow = async (
   return { outcome: (await insertTwoFactor(prisma, row, values)) ? "copied" : "skipped" };
 };
 
-/** `decryptFailures` counts the unreadable rows whose reason was `decrypt`, the wrong-key signature. */
-const logSummary = (stats: TLegacyTwoFactorCopyStats, decryptFailures: number): void => {
-  const summary = `Legacy two-factor copy complete: ${stats.copied.toString()} copied, ${stats.skipped.toString()} skipped, ${stats.unreadable.toString()} unreadable`;
+/**
+ * One summary line. Unreadable rows are counted per reason. Any `decrypt` failure in a run where nothing
+ * could be read points at the key: a wrong key usually fails to decrypt, and on a legacy CBC value (no
+ * integrity check) it can instead yield garbage that fails the shape check.
+ */
+const logSummary = (stats: TLegacyTwoFactorCopyStats, reasons: Map<TUnreadableReason, number>): void => {
+  const byReason = [...reasons].map(([reason, count]) => `${reason}: ${count.toString()}`).join(", ");
+  const reasonSuffix = byReason ? ` (${byReason})` : "";
+  const summary = `Legacy two-factor copy complete: ${stats.copied.toString()} copied, ${stats.skipped.toString()} skipped, ${stats.unreadable.toString()} unreadable${reasonSuffix}`;
 
   if (stats.unreadable === 0) {
     logger.info(summary);
   } else if (stats.unreadable === stats.candidates) {
     logger.error(
-      decryptFailures === stats.unreadable
+      reasons.has("decrypt")
         ? `${summary}. No legacy two-factor setup could be read: ENCRYPTION_KEY is probably not the key they were written with.`
         : `${summary}. No legacy two-factor setup could be read.`
     );
@@ -267,7 +280,7 @@ export const copyLegacyTwoFactor = async (
 ): Promise<TLegacyTwoFactorCopyStats> => {
   const stats: TLegacyTwoFactorCopyStats = { candidates: 0, copied: 0, skipped: 0, unreadable: 0 };
   let readableKeys: TReadableKeys | null = null;
-  let decryptFailures = 0;
+  const reasons = new Map<TUnreadableReason, number>();
   let cursor = "";
 
   for (;;) {
@@ -282,11 +295,11 @@ export const copyLegacyTwoFactor = async (
     for (const row of rows) {
       const { outcome, reason } = await copyRow(prisma, row, readableKeys);
       stats[outcome] += 1;
-      if (reason === "decrypt") decryptFailures += 1;
+      if (reason) reasons.set(reason, (reasons.get(reason) ?? 0) + 1);
     }
   }
 
-  logSummary(stats, decryptFailures);
+  logSummary(stats, reasons);
   return stats;
 };
 

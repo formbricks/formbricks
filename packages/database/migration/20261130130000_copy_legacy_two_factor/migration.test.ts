@@ -19,9 +19,9 @@ const KEYS = { encryptionKey: ENCRYPTION_KEY, betterAuthSecret: AUTH_SECRET };
 // The RFC 6238 test secret, "12345678901234567890": 20 bytes, all <= 0x7F, as otplib produced them.
 const SECRET = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
 
-const encryptGcm = (text: string): string => {
+const encryptGcm = (text: string, key = ENCRYPTION_KEY): string => {
   const iv = randomBytes(16);
-  const cipher = createCipheriv("aes-256-gcm", Buffer.from(ENCRYPTION_KEY, "hex"), iv);
+  const cipher = createCipheriv("aes-256-gcm", Buffer.from(key, "hex"), iv);
   const data = cipher.update(text, "utf8", "hex") + cipher.final("hex");
   return `${iv.toString("hex")}:${data}:${cipher.getAuthTag().toString("hex")}`;
 };
@@ -168,7 +168,7 @@ describe("copyLegacyTwoFactor", () => {
       "Skipped an unreadable legacy two-factor setup"
     );
     expect(logger.warn).toHaveBeenCalledWith(
-      "Legacy two-factor copy complete: 1 copied, 0 skipped, 1 unreadable"
+      "Legacy two-factor copy complete: 1 copied, 0 skipped, 1 unreadable (secret_shape: 1)"
     );
     expect(logger.error).not.toHaveBeenCalled();
   });
@@ -193,7 +193,19 @@ describe("copyLegacyTwoFactor", () => {
 
     expect(stats).toMatchObject({ candidates: 2, unreadable: 2 });
     expect(logger.error).toHaveBeenCalledWith(
-      "Legacy two-factor copy complete: 0 copied, 0 skipped, 2 unreadable. No legacy two-factor setup could be read."
+      "Legacy two-factor copy complete: 0 copied, 0 skipped, 2 unreadable (secret_shape: 2). No legacy two-factor setup could be read."
+    );
+  });
+
+  test("still names the key when a wrong key turns one CBC value into garbage instead of failing", async () => {
+    const wrongKey = { ...KEYS, encryptionKey: "f".repeat(64) };
+    // Row b decrypts (under the wrong key, as legacy CBC sometimes does) to text that fails the shape check.
+    const garbled = encryptGcm("not base32", "f".repeat(64));
+    const stats = await copyLegacyTwoFactor(prismaWith([[row("a"), row("b", garbled)]]) as never, wrongKey);
+
+    expect(stats).toMatchObject({ candidates: 2, unreadable: 2 });
+    expect(logger.error).toHaveBeenCalledWith(
+      "Legacy two-factor copy complete: 0 copied, 0 skipped, 2 unreadable (decrypt: 1, secret_shape: 1). No legacy two-factor setup could be read: ENCRYPTION_KEY is probably not the key they were written with."
     );
   });
 
@@ -221,6 +233,9 @@ describe("copyLegacyTwoFactor", () => {
         "ENCRYPTION_KEY must be 32 characters or 64 hex characters"
       );
       expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.stringContaining("ENCRYPTION_KEY must be 32 characters or 64 hex characters")
+      );
     }
   );
 
