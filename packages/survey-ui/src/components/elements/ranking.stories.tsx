@@ -42,7 +42,7 @@ const meta: Meta<StoryProps> = {
     maxRanked: {
       control: "number",
       description: "The most options that can be ranked; the rest can't be picked once it is reached",
-      table: { category: "Validation" },
+      table: { category: "Behavior" },
     },
   },
   render: createStatefulRender(Ranking),

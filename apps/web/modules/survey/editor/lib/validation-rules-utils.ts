@@ -2,6 +2,7 @@ import { TSurveyElementTypeEnum, TSurveyOpenTextElementInputType } from "@formbr
 import {
   APPLICABLE_RULES,
   MAX_RELATIVE_DATE_AMOUNT,
+  MUTUALLY_EXCLUSIVE_RULE_TYPES,
   TAddressField,
   TContactInfoField,
   TRelativeDateBound,
@@ -225,12 +226,6 @@ export const describeRelativeDateRule = (
     : sentence;
 };
 
-/** Rule types that can't sit on one question together: offering one hides the other. */
-const MUTUALLY_EXCLUSIVE_RULES: Partial<Record<TValidationRuleType, TValidationRuleType>> = {
-  maxRanked: "rankAll",
-  rankAll: "maxRanked",
-};
-
 /**
  * Get available rule types for an element type, excluding already added rules
  * For OpenText elements, filters rules based on inputType
@@ -287,7 +282,7 @@ export const getAvailableRuleTypes = (
     // Allow only one of each rule type
     if (existingTypes.has(ruleType)) return false;
     // A cap on how many are ranked contradicts ranking them all
-    const excluded = MUTUALLY_EXCLUSIVE_RULES[ruleType];
+    const excluded = MUTUALLY_EXCLUSIVE_RULE_TYPES[ruleType];
     return !excluded || !existingTypes.has(excluded);
   });
 };
@@ -459,11 +454,8 @@ export const getMaxRankedRuleMessage = (
       return t("workspace.surveys.edit.validation.max_ranked_not_whole_number");
     case "withRankAll":
       return t("workspace.surveys.edit.validation.max_ranked_with_rank_all");
-    case "belowMinRanked": {
-      const minRule = rules.find((candidate) => candidate.type === "minRanked");
-      const min = minRule && "min" in minRule.params ? minRule.params.min : 1;
-      return t("workspace.surveys.edit.validation.max_ranked_below_min_ranked", { min });
-    }
+    case "belowMinRanked":
+      return t("workspace.surveys.edit.validation.max_ranked_below_min_ranked", { min: found.min ?? 1 });
     case "aboveOptionCount":
       return t("workspace.surveys.edit.validation.max_ranked_above_option_count", { count: optionCount });
   }

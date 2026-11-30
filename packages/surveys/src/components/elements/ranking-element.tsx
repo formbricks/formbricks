@@ -131,7 +131,7 @@ export function RankingElement({
         imageUrl={element.imageUrl}
         imageAltText={getLocalizedValue(element.imageAltText, languageCode)}
         videoUrl={element.videoUrl}
-        maxRanked={getMaxRanked(element.validation)}
+        maxRanked={getMaxRanked(element)}
       />
     </form>
   );

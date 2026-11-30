@@ -107,8 +107,13 @@ Each date rule has a **Date mode** that decides how its bounds are set:
 
 | Rule | Description | Example |
 |------|-------------|---------|
-| Minimum options ranked | Require at least N items to be ranked | Rank your top 3 |
+| Minimum options ranked | Require at least N items to be ranked | Rank at least 2 |
+| Maximum options ranked | Allow at most N items to be ranked. Once N are ranked, the other options can't be picked until one is un-ranked | Rank up to 3 |
 | Rank all options | All options must be ranked | Rank all 5 items |
+
+<Note>
+  **Maximum options ranked** can be combined with **Minimum options ranked**, as long as the maximum is at least the minimum and no more than the number of options. It can't be combined with **Rank all options**.
+</Note>
 
 ### File Upload Questions
 

@@ -437,42 +437,69 @@ export interface TValidatorCheckResult {
   valid: boolean;
 }
 
+/**
+ * Rule types that can't sit on one question together. Maximum ranked caps how many options are
+ * ranked, which contradicts ranking them all. The editor stops offering one once the other is there,
+ * and getMaxRankedIssues refuses the pair from any other source.
+ */
+export const MUTUALLY_EXCLUSIVE_RULE_TYPES: Partial<Record<TValidationRuleType, TValidationRuleType>> = {
+  maxRanked: "rankAll",
+  rankAll: "maxRanked",
+};
+
 /** Why a ranking question's Maximum ranked rule cannot be saved. */
 export type TMaxRankedIssue = "notWholeNumber" | "withRankAll" | "belowMinRanked" | "aboveOptionCount";
+
+/** One refused Maximum ranked rule: its index in the rules, why, and the minimum it fell below. */
+interface TMaxRankedRuleIssue {
+  ruleIndex: number;
+  issue: TMaxRankedIssue;
+  min?: number;
+}
 
 /**
  * The checks a Maximum ranked rule needs against the rest of its question: it caps how many options
  * are ranked, so it contradicts Rank all, must leave room for Minimum ranked, and must be reachable
- * with the options offered. Shared by the survey schema (API, MCP, editor save) and the editor's
- * inline message, so both refuse exactly the same rules.
+ * with the options offered. Shared by the survey schema (create, PATCH, block routes, MCP), the
+ * editor's inline message and the respondent view's cap, so all of them agree on a valid rule.
  */
-export const getMaxRankedIssues = (
-  rules: TValidationRule[],
-  optionCount: number
-): { ruleIndex: number; issue: TMaxRankedIssue }[] => {
-  const hasRankAll = rules.some((rule) => rule.type === "rankAll");
+export const getMaxRankedIssues = (rules: TValidationRule[], optionCount: number): TMaxRankedRuleIssue[] => {
+  const ruleTypes = new Set(rules.map((rule) => rule.type));
   const minRule = rules.find((rule) => rule.type === "minRanked");
   const min = minRule && "min" in minRule.params ? minRule.params.min : undefined;
 
-  return rules.flatMap((rule, ruleIndex) => {
-    if (rule.type !== "maxRanked" || !("max" in rule.params)) return [];
-    const { max } = rule.params;
+  return rules.flatMap((rule, ruleIndex): TMaxRankedRuleIssue[] => {
+    if (rule.type !== "maxRanked") return [];
+    const max = "max" in rule.params ? rule.params.max : undefined;
+    const excluded = MUTUALLY_EXCLUSIVE_RULE_TYPES.maxRanked;
 
-    let issue: TMaxRankedIssue | null = null;
-    if (!Number.isInteger(max) || max < 1) issue = "notWholeNumber";
-    else if (hasRankAll) issue = "withRankAll";
-    else if (min !== undefined && max < min) issue = "belowMinRanked";
-    else if (max > optionCount) issue = "aboveOptionCount";
-
-    return issue ? [{ ruleIndex, issue }] : [];
+    if (max === undefined || !Number.isInteger(max) || max < 1)
+      return [{ ruleIndex, issue: "notWholeNumber" }];
+    if (excluded && ruleTypes.has(excluded)) return [{ ruleIndex, issue: "withRankAll" }];
+    if (min !== undefined && max < min) return [{ ruleIndex, issue: "belowMinRanked", min }];
+    if (max > optionCount) return [{ ruleIndex, issue: "aboveOptionCount" }];
+    return [];
   });
 };
 
+/**
+ * How many options a respondent may rank, or undefined when nothing caps it. A rule the survey schema
+ * would refuse (see getMaxRankedIssues) caps nothing, so a malformed rule can't lock the question.
+ */
+export const getMaxRankedCap = (rules: TValidationRule[], optionCount: number): number | undefined => {
+  const ruleIndex = rules.findIndex((rule) => rule.type === "maxRanked");
+  if (ruleIndex === -1) return undefined;
+  if (getMaxRankedIssues(rules, optionCount).some((entry) => entry.ruleIndex === ruleIndex)) return undefined;
+  const { params } = rules[ruleIndex];
+  return "max" in params ? params.max : undefined;
+};
+
+// Worded with the editor's labels, so API and MCP callers read the same rule names authors see.
 export const MAX_RANKED_ISSUE_MESSAGES: Record<TMaxRankedIssue, string> = {
-  notWholeNumber: "Maximum ranked must be a whole number of at least 1",
-  withRankAll: "Maximum ranked cannot be combined with Rank all",
-  belowMinRanked: "Maximum ranked must be at least Minimum ranked",
-  aboveOptionCount: "Maximum ranked cannot be more than the number of options",
+  notWholeNumber: "Maximum options ranked must be a whole number of at least 1",
+  withRankAll: "Maximum options ranked cannot be combined with Rank all options",
+  belowMinRanked: "Maximum options ranked must be at least Minimum options ranked",
+  aboveOptionCount: "Maximum options ranked cannot be more than the number of options",
 };
 
 interface TMaxRankedBlock {

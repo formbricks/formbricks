@@ -128,7 +128,7 @@ describe("survey refinement (blocks model)", () => {
     const rankingIssues = (rules: { type: string; params: Record<string, unknown> }[]) => {
       const survey = structuredClone(surveyFlowFixture);
       withRules(rules)(locate(survey, "brand_rank").element);
-      return issuesOf(survey).filter((issue) => issue.message.includes("Maximum ranked"));
+      return issuesOf(survey).filter((issue) => issue.message.includes("Maximum options ranked"));
     };
 
     test("accepts Minimum ranked 1 with Maximum ranked 3 of three options", () => {
@@ -158,7 +158,7 @@ describe("survey refinement (blocks model)", () => {
         ]),
         "validation.rules.1.params.max",
         (where) =>
-          `Maximum ranked must be at least Minimum ranked in question ${where.replace(" in block ", " of block ")}`
+          `Maximum options ranked must be at least Minimum options ranked in question ${where.replace(" in block ", " of block ")}`
       );
     });
 
@@ -168,7 +168,7 @@ describe("survey refinement (blocks model)", () => {
         withRules([{ type: "maxRanked", params: { max: 4 } }]),
         "validation.rules.0.params.max",
         (where) =>
-          `Maximum ranked cannot be more than the number of options in question ${where.replace(" in block ", " of block ")}`
+          `Maximum options ranked cannot be more than the number of options in question ${where.replace(" in block ", " of block ")}`
       );
     });
 
@@ -181,14 +181,14 @@ describe("survey refinement (blocks model)", () => {
         ]),
         "validation.rules.1.params.max",
         (where) =>
-          `Maximum ranked cannot be combined with Rank all in question ${where.replace(" in block ", " of block ")}`
+          `Maximum options ranked cannot be combined with Rank all options in question ${where.replace(" in block ", " of block ")}`
       );
     });
 
     test("refuses a fractional Maximum ranked", () => {
       expect(
         rankingIssues([{ type: "maxRanked", params: { max: 1.5 } }]).map((issue) => issue.message)
-      ).toEqual(["Maximum ranked must be a whole number of at least 1 in question 4 of block 6"]);
+      ).toEqual(["Maximum options ranked must be a whole number of at least 1 in question 4 of block 6"]);
     });
   });
 

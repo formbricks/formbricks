@@ -2449,6 +2449,34 @@ describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
     });
   });
 
+  test("a PATCH, the path the block routes and MCP share, refuses Maximum ranked with Rank all", () => {
+    const {
+      visibility: _visibility,
+      owner: _owner,
+      access: _access,
+      ...resource
+    } = serializeV3SurveyResource(surveyFlowFixture, TEST_VISIBILITY);
+    const blocks = structuredClone(resource.blocks) as unknown as TSurvey["blocks"];
+    const blockIndex = blocks.findIndex((block) => block.elements.some((el) => el.id === "brand_rank"));
+    const elementIndex = blocks[blockIndex].elements.findIndex((el) => el.id === "brand_rank");
+    (blocks[blockIndex].elements[elementIndex] as { validation?: unknown }).validation = {
+      logic: "and",
+      rules: [
+        { id: "all", type: "rankAll", params: {} },
+        { id: "max", type: "maxRanked", params: { max: 2 } },
+      ],
+    };
+
+    const preparation = prepareV3SurveyPatchInput(surveyFlowFixture, { ...resource, blocks });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams).toContainEqual({
+      name: `blocks.${String(blockIndex)}.elements.${String(elementIndex)}.validation.rules.1.params.max`,
+      reason: "Maximum options ranked cannot be combined with Rank all options",
+    });
+  });
+
   test.each([
     [
       "with Rank all",
