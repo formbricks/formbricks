@@ -111,7 +111,7 @@ These are the limits that still run inside the Formbricks application server:
 | `actions.licenseRecheck`      | 5 requests   | 1 minute   | User ID                       | `POST /api/internal/license-checks`                                                                                                                         |
 | `auth.loginFailuresPerAccount` | 10 failures | 15 minutes | Hash of the email address | Wrong passwords at password sign-in, however many IPs they come from. A correct password never spends it; once spent, password sign-in for that address is refused until the window passes (SSO and password reset are unaffected) |
 | `actions.validateSurveyPinFailuresPerSurvey` | 20 failures | 15 minutes | Survey ID | Wrong PINs on a PIN-protected link survey, on top of the per-IP limit. A right PIN never spends it; once spent, every PIN attempt on that survey is refused until the window passes |
-| `actions.twoFactorManage`     | 10 requests  | 60 minutes | User ID                       | Setting up, enabling and disabling two-factor authentication (each checks a password or a code) |
+| `actions.twoFactorManage`     | 10 requests  | 60 minutes | User ID                       | Starting, confirming and turning off two-factor authentication in the profile settings (each checks a password or a code). The only limit on codes checked there: Better Auth's lockout counts sign-in attempts only |
 
 Invite limits count successfully created or refreshed invites. A bulk request for 25 people consumes 25 units
 only when all 25 invites are created; recipients who are already members, already invited, or otherwise fail do

@@ -52,7 +52,11 @@ export const AuthenticatorCodeField = ({
         containerClassName="justify-start"
       />
       {error && (
-        <p id={`${id}-error`} className="text-sm text-error" data-testid="authenticator-code-error">
+        <p
+          id={`${id}-error`}
+          role="alert"
+          className="text-sm text-error"
+          data-testid="authenticator-code-error">
           {error}
         </p>
       )}

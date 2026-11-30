@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { copyToClipboard } from "@/lib/utils/clipboard";
@@ -32,6 +32,12 @@ const downloadBackupCodes = (backupCodes: string[]) =>
 export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackupCodesProps) => {
   const { t } = useTranslation();
   const [saved, setSaved] = useState(false);
+  const noticeRef = useRef<HTMLDivElement>(null);
+
+  // The code step is gone, and focus with it: start this one on the notice, so it is read out first.
+  useEffect(() => {
+    noticeRef.current?.focus();
+  }, []);
 
   const copyCodes = async () => {
     if (await copyToClipboard(backupCodesText(backupCodes))) {
@@ -45,7 +51,13 @@ export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackup
   return (
     <div className="flex flex-col gap-y-6">
       <DialogBody className="flex flex-col gap-y-4">
-        <Alert variant="success" alertRole="status" data-testid="two-factor-enabled-notice">
+        <Alert
+          ref={noticeRef}
+          tabIndex={-1}
+          variant="success"
+          alertRole="status"
+          className="focus:outline-hidden"
+          data-testid="two-factor-enabled-notice">
           <AlertDescription>
             {t("workspace.settings.profile.two_factor.enabled_notice", { email })}
           </AlertDescription>

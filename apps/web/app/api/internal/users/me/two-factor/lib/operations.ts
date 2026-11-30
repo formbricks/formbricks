@@ -167,6 +167,19 @@ const unreadable = ({ requestId, instance }: TRequestContext): Response =>
     "two_factor_unreadable"
   );
 
+/**
+ * A verified row while 2FA is off: left by a turn-off that cleared only the `User` columns (5.2 kept the
+ * row). Sign-in ignores it, since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to
+ * replace a verified row, so the user could never set 2FA up again and would be told it is already on.
+ * Deleted in one statement, and only while 2FA is still off.
+ */
+const clearInertTwoFactorRow = async (user: TTwoFactorUser): Promise<void> => {
+  if (!user.twoFactor?.verified) return;
+  await prisma.twoFactor.deleteMany({
+    where: { userId: user.id, verified: true, user: { twoFactorEnabled: false } },
+  });
+};
+
 /** The base32 key an authenticator app shows for typing in by hand, read from the URI Better Auth built. */
 const manualEntryKeyOf = (totpUri: string): string => {
   const secret = new URL(totpUri).searchParams.get("secret");
@@ -193,6 +206,7 @@ export async function startTwoFactorEnrollmentOperation({
   // Checked on the `User` flag, not only on Better Auth's row, so an account with only old data can't be
   // set up again over its active factor.
   if (user.twoFactorEnabled) return alreadyEnabled(context);
+  await clearInertTwoFactorRow(user);
 
   let totpUri: string;
   try {
@@ -210,6 +224,13 @@ export async function startTwoFactorEnrollmentOperation({
     if (code === "TOTP_ALREADY_ENABLED") return alreadyEnabled(context);
     throw error;
   }
+
+  // Better Auth replaces a pending row in place with the new secret, keeping our column: a step claimed on
+  // the old secret would refuse a valid code on the new one for up to a minute.
+  await prisma.twoFactor.updateMany({
+    where: { userId: user.id, verified: false },
+    data: { lastAcceptedStep: null },
+  });
 
   if (context.auditLog) context.auditLog.newObject = { twoFactorAuth: "setup" };
   return successResponse(
@@ -388,6 +409,8 @@ export async function removeTwoFactorOperation({
   } catch (error) {
     // The password changed between the two checks.
     if (betterAuthErrorCode(error) === "INVALID_PASSWORD") return wrongField(context, "password");
+    // The session ended after the factor was checked (a concurrent removal replaced it).
+    if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
     throw error;
   }
 

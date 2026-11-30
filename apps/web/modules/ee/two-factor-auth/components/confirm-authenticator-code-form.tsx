@@ -3,6 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CopyIcon } from "lucide-react";
 import Image from "next/image";
+import { useEffect } from "react";
 import { Controller, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -49,6 +50,11 @@ export const ConfirmAuthenticatorCodeForm = ({
     resolver: zodResolver(getTwoFactorCodeFormSchema(t)),
   });
   const confirmEnrollment = useConfirmTwoFactorEnrollment();
+
+  // The step before is gone, and focus with it: start this one at the code field.
+  useEffect(() => {
+    form.setFocus("code");
+  }, [form]);
   const focusWhenSettled = useFocusWhenSettled(confirmEnrollment.isPending, form.setFocus);
 
   const onSubmit: SubmitHandler<TTwoFactorCodeFormData> = ({ code }) => {

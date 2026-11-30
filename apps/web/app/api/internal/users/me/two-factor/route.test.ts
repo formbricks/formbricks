@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   findUnique: vi.fn(),
   updateUser: vi.fn(),
   updateManyUsers: vi.fn(),
+  deleteManyTwoFactor: vi.fn(),
+  updateManyTwoFactor: vi.fn(),
   verifyUserPassword: vi.fn(),
   getIsTwoFactorAuthEnabled: vi.fn(),
   applyRateLimit: vi.fn(),
@@ -30,6 +32,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@formbricks/database", () => ({
   prisma: {
     user: { findUnique: mocks.findUnique, update: mocks.updateUser, updateMany: mocks.updateManyUsers },
+    twoFactor: { deleteMany: mocks.deleteManyTwoFactor, updateMany: mocks.updateManyTwoFactor },
   },
 }));
 vi.mock("@/lib/user/password", async (importOriginal) => ({
@@ -226,13 +229,32 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     });
   });
 
-  test("replaces a pending setup with the password", async () => {
+  test("replaces a pending setup with the password, forgetting the step claimed on the old secret", async () => {
     mocks.findUnique.mockResolvedValue(pendingUser());
 
     const response = await enroll({ password: "Correct-horse-1" });
 
     expect(response.status).toBe(201);
     expect(lastAudit()).toMatchObject({ oldObject: { twoFactorAuth: "setup" } });
+    expect(mocks.updateManyTwoFactor).toHaveBeenCalledWith({
+      where: { userId: USER_ID, verified: false },
+      data: { lastAcceptedStep: null },
+    });
+    expect(mocks.deleteManyTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test("clears a verified row left over while 2FA is off, so Better Auth can start a setup", async () => {
+    mocks.findUnique.mockResolvedValue(user({ twoFactor: { verified: true } }));
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(201);
+    expect(mocks.deleteManyTwoFactor).toHaveBeenCalledWith({
+      where: { userId: USER_ID, verified: true, user: { twoFactorEnabled: false } },
+    });
+    expect(mocks.deleteManyTwoFactor.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.enableTwoFactor.mock.invocationCallOrder[0]
+    );
   });
 
   // An account with only old data has no verified row but its factor is active.
@@ -613,6 +635,16 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
 });
 
 describe("a session that ends while the request runs", () => {
+  test("answers 401 when the session is gone by the time 2FA is turned off", async () => {
+    mocks.findUnique.mockResolvedValue(enabledUser());
+    mocks.disableTwoFactor.mockRejectedValue(betterAuthError("UNAUTHORIZED", "UNAUTHORIZED"));
+
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(401);
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+  });
+
   test("answers 401 when Better Auth finds neither the session nor a challenge", async () => {
     mocks.findUnique.mockResolvedValue(enabledUser());
     mocks.verifyBackupCode.mockRejectedValue(betterAuthError("UNAUTHORIZED", "INVALID_TWO_FACTOR_COOKIE"));
