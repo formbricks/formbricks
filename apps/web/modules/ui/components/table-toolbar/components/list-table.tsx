@@ -82,6 +82,8 @@ export const ListTable = <TData,>({
   // sideways because the visible columns happen to add up to more than the screen is wide.
   const totalSize = visibleColumns.reduce((sum, column) => sum + column.getSize(), 0) || 1;
   const isPinned = pinnedColumnIds.length > 0;
+  // A table wider than its card (pinned columns, or a minimum width) can scroll sideways.
+  const canScrollSideways = isPinned || Boolean(minWidth);
   const canResize = Boolean(table.options.enableColumnResizing);
   // Once a column has been dragged to a width, every width is that many pixels: proportions would
   // hand the change to every other column instead. The table may then scroll sideways.
@@ -144,8 +146,9 @@ export const ListTable = <TData,>({
       ));
     }
     if (rows.length === 0) {
-      // A wide, scrolling table shows its empty state under the table, where it is in view.
-      if (isPinned) return null;
+      // A wide, scrolling table shows its empty state under the table, where it is in view: in a cell
+      // spanning every column it would center across the whole table, off the edge of a narrow card.
+      if (canScrollSideways) return null;
       if (!hasFilters && emptyContent) {
         return (
           <tr>
@@ -265,7 +268,7 @@ export const ListTable = <TData,>({
           </TableHeader>
           <TableBody className="[&_tr:last-child]:border-0">{renderBody()}</TableBody>
         </Table>
-        {isPinned && !isLoading && rows.length === 0 && (
+        {canScrollSideways && !isLoading && rows.length === 0 && (
           <div className="sticky left-0 border-t border-slate-200">{emptyState()}</div>
         )}
       </div>
