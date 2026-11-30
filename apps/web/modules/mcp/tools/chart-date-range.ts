@@ -10,14 +10,14 @@ import { formatLocalDay } from "@/lib/utils/datetime";
  *
  * The window ends today and counts backwards, both ends included, as the app's date presets do:
  * `{ last: 7, unit: "day" }` is today plus the six days before it, and `{ last: 8, unit: "week" }` is
- * today plus the preceding 7 weeks (56 days). A month window subtracts `last` calendar months from
+ * 8 weeks ending today (56 days). A month window subtracts `last` calendar months from
  * today — clamped to the shorter month's last day — and includes both ends, so `{ last: 3, unit: "month" }`
  * reaches three calendar months back through today.
  *
- * "Today" is the current UTC date: the organization's reporting time zone is read from the database after
- * the v3 call starts, and a second read per tool call only to move this anchor is not worth it. The
- * resolved days are still read in the organization's time zone by the v3 operation, so the only difference
- * from a caller's own `{ from, to }` is which day is "today" around midnight.
+ * "Today" is the date in the organization's reporting time zone, as the presets anchor it, so a Tokyo
+ * organization asking at 08:30 for `{ last: 1, unit: "day" }` gets its own today. The zone is read only
+ * for a relative window (`getMcpChartReportingTimeZone`); the 365-day cap is counted from the UTC date,
+ * which can differ by one day and never moves a window across the cap.
  */
 export const MAX_RELATIVE_CHART_RANGE_DAYS = 365;
 
@@ -38,7 +38,7 @@ export const ZMcpRelativeChartDateRange = z
   })
   .strict()
   .describe(
-    `A trailing window ending today, both ends included: { last: 8, unit: "week" } is today plus the preceding 7 weeks (56 days), and { last: 3, unit: "month" } is three calendar months back through today, the day clamped in shorter months. Covers at most ${MAX_RELATIVE_CHART_RANGE_DAYS} days. Anchored to the current UTC date, then read as calendar days in the organization's time zone; use { from, to } for a longer or exact window. A { last: 12, unit: "month" } window is 366 inclusive days (e.g. 2025-11-24 through 2026-11-24) and 367 when it spans a leap day, so it is always refused: a full year needs { from, to } or 11 months.`
+    `A trailing window ending today, both ends included: { last: 8, unit: "week" } is 8 weeks ending today (56 days), and { last: 3, unit: "month" } is three calendar months back through today, the day clamped in shorter months. Covers at most ${MAX_RELATIVE_CHART_RANGE_DAYS} days. "Today" is the date in the organization's reporting time zone; use { from, to } for a longer or exact window. A { last: 12, unit: "month" } window is 366 inclusive days (e.g. 2025-11-24 through 2026-11-24) and 367 when it spans a leap day, so it is always refused: a full year needs { from, to } or 11 months.`
   )
   .superRefine((range, ctx) => {
     const days = relativeChartRangeDays(range);
@@ -52,8 +52,8 @@ export const ZMcpRelativeChartDateRange = z
   });
 export type TMcpRelativeChartDateRange = z.infer<typeof ZMcpRelativeChartDateRange>;
 
-/** Today's calendar day as a date-only value, read in UTC so the anchor does not depend on the server's zone. */
-const todayInUtc = (now: Date): Date => getCalendarDayInTimeZone(now, "UTC");
+/** Today's calendar day in `timeZone` as a date-only value, so the anchor never depends on the server's zone. */
+const todayIn = (now: Date, timeZone: string): Date => getCalendarDayInTimeZone(now, timeZone);
 
 /** The first day a relative window covers, as a date-only value. */
 const startOfRelativeRange = (range: TMcpRelativeChartDateRange, today: Date): Date =>
@@ -63,16 +63,17 @@ const startOfRelativeRange = (range: TMcpRelativeChartDateRange, today: Date): D
 
 /** The number of calendar days a relative window covers, both ends included. */
 export const relativeChartRangeDays = (range: TMcpRelativeChartDateRange, now: Date = new Date()): number => {
-  const today = todayInUtc(now);
+  const today = todayIn(now, "UTC");
   return differenceInCalendarDays(today, startOfRelativeRange(range, today)) + 1;
 };
 
-/** The inclusive `YYYY-MM-DD` days a relative window covers, anchored to the current UTC date. */
+/** The inclusive `YYYY-MM-DD` days a relative window covers, ending on today's date in `timeZone`. */
 export const resolveRelativeChartDateRange = (
   range: TMcpRelativeChartDateRange,
+  timeZone: string,
   now: Date = new Date()
 ): { from: string; to: string } => {
-  const today = todayInUtc(now);
+  const today = todayIn(now, timeZone);
   return { from: formatLocalDay(startOfRelativeRange(range, today)), to: formatLocalDay(today) };
 };
 
@@ -92,15 +93,18 @@ export type TResolvedMcpChartDateRange = {
 /**
  * What the v3 operations take for a chart tool's `dateRange`: a preset stays the string the caller sent,
  * an explicit `{ from, to }` stays that pair, and `{ last, unit }` becomes the inclusive `{ from, to }` of
- * resolved days. Every call site uses this, so no tool can send the relative object past the MCP layer.
+ * resolved days in the organization's zone. Every call site uses this, so no tool can send the relative
+ * object past the MCP layer. `readTimeZone` runs only for a relative window, so the other shapes cost no read.
  */
-export const resolveMcpChartDateRange = (
+export const resolveMcpChartDateRange = async (
   dateRange: TMcpChartDateRangeInput,
+  readTimeZone: () => Promise<string>,
   now: Date = new Date()
-): TResolvedMcpChartDateRange => {
+): Promise<TResolvedMcpChartDateRange> => {
   if (dateRange === undefined) return { bodyDateRange: undefined, query: {} };
   if (typeof dateRange === "string") return { bodyDateRange: dateRange, query: { dateRange } };
-  const days = "last" in dateRange ? resolveRelativeChartDateRange(dateRange, now) : dateRange;
+  const days =
+    "last" in dateRange ? resolveRelativeChartDateRange(dateRange, await readTimeZone(), now) : dateRange;
   return {
     bodyDateRange: { from: days.from, to: days.to },
     query: { from: days.from, to: days.to },

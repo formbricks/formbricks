@@ -24,6 +24,7 @@ import {
 } from "@/app/api/v3/dashboards/lib/widget-operations";
 import { successListResponse, successResponse } from "@/app/api/v3/lib/response";
 import { MAX_DASHBOARD_FILTERS } from "@/modules/ee/analysis/dashboards/lib/dashboard-filters";
+import { getMcpChartReportingTimeZone } from "./chart-time-zone";
 import {
   ZMcpGetChartDataInput,
   ZMcpGetChartDataOutput,
@@ -69,6 +70,7 @@ vi.mock("@/app/api/v3/dashboards/lib/widget-operations", () => ({
   removeV3DashboardWidget: vi.fn(),
   updateV3DashboardWidget: vi.fn(),
 }));
+vi.mock("./chart-time-zone", () => ({ getMcpChartReportingTimeZone: vi.fn() }));
 vi.mock("@/app/api/v3/lib/audit", () => ({
   buildV3AuditLog: vi.fn(),
   queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
@@ -701,6 +703,7 @@ describe("relative chart date ranges", () => {
 
   beforeEach(() => {
     vi.useFakeTimers({ now: NOW });
+    vi.mocked(getMcpChartReportingTimeZone).mockResolvedValue("UTC");
     vi.mocked(getV3ChartData).mockResolvedValue(successResponse({}, { requestId: "req" }));
     vi.mocked(getV3DashboardChartData).mockResolvedValue(successResponse({}, { requestId: "req" }));
     vi.mocked(listV3DashboardFilterValues).mockResolvedValue(
@@ -725,6 +728,22 @@ describe("relative chart date ranges", () => {
     expect(vi.mocked(getV3ChartData).mock.calls[0][0].query).not.toHaveProperty("last");
   });
 
+  test("ends the window on the organization's today, read for the chart it names", async () => {
+    // 20:00 UTC on the 24th is already the 25th in Tokyo.
+    vi.setSystemTime(new Date("2026-11-24T20:00:00.000Z"));
+    vi.mocked(getMcpChartReportingTimeZone).mockResolvedValue("Asia/Tokyo");
+
+    await call("get_chart_data", { chartId: CHART_ID, dateRange: { last: 1, unit: "day" } }, [
+      "dashboards:read",
+      "feedbackRecords:read",
+    ]);
+
+    expect(getMcpChartReportingTimeZone).toHaveBeenCalledExactlyOnceWith({ chartId: CHART_ID });
+    expect(getV3ChartData).toHaveBeenCalledWith(
+      expect.objectContaining({ query: { from: "2026-11-25", to: "2026-11-25" } })
+    );
+  });
+
   test("a preset still reaches the v3 query as { dateRange }, unchanged", async () => {
     await call("get_chart_data", { chartId: CHART_ID, dateRange: "last 7 days" }, [
       "dashboards:read",
@@ -734,6 +753,8 @@ describe("relative chart date ranges", () => {
     expect(getV3ChartData).toHaveBeenCalledWith(
       expect.objectContaining({ chartId: CHART_ID, query: { dateRange: "last 7 days" } })
     );
+    // A preset is resolved by the v3 operation in the organization's zone; the tool reads nothing.
+    expect(getMcpChartReportingTimeZone).not.toHaveBeenCalled();
   });
 
   test("preview_chart sends the resolved days as its body's dateRange", async () => {
@@ -755,6 +776,7 @@ describe("relative chart date ranges", () => {
       })
     );
     expect(vi.mocked(previewV3Chart).mock.calls[0][0].body.dateRange).not.toHaveProperty("last");
+    expect(getMcpChartReportingTimeZone).toHaveBeenCalledWith({ workspaceId: WORKSPACE_ID });
   });
 
   test("list_dashboard_filter_values sends the resolved days to its v3 query", async () => {
@@ -773,6 +795,7 @@ describe("relative chart date ranges", () => {
         query: expect.objectContaining({ from: "2026-09-26", to: "2026-11-24" }),
       })
     );
+    expect(getMcpChartReportingTimeZone).toHaveBeenCalledWith({ dashboardId: DASHBOARD_ID });
   });
 });
 

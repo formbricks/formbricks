@@ -27,6 +27,7 @@ import { type TMcpToolContext, isMcpDashboardViewerOnly } from "../auth";
 import { responseToMcpToolResult } from "../errors";
 import type { TMcpPermissionRequirement } from "../permissions";
 import { resolveMcpChartDateRange } from "./chart-date-range";
+import { getMcpChartReportingTimeZone } from "./chart-time-zone";
 import {
   type TMcpAddChartToDashboardInput,
   type TMcpChartIdInput,
@@ -241,7 +242,9 @@ export function registerDashboardTools(server: McpServer): void {
     ],
     async (input: TMcpPreviewChartInput, ctx) => {
       const context = toolContext(ctx);
-      const { bodyDateRange } = resolveMcpChartDateRange(input.dateRange);
+      const { bodyDateRange } = await resolveMcpChartDateRange(input.dateRange, () =>
+        getMcpChartReportingTimeZone({ workspaceId: input.workspaceId })
+      );
       return await responseToMcpToolResult(
         await previewV3Chart({ body: { ...input, dateRange: bodyDateRange }, ...context }),
         context.requestId
@@ -308,7 +311,9 @@ export function registerDashboardTools(server: McpServer): void {
     },
     async ({ dashboardId, chartId, dateRange, filters }: TMcpGetChartDataInput, ctx) => {
       const context = toolContext(ctx);
-      const { query: range } = resolveMcpChartDateRange(dateRange);
+      const { query: range } = await resolveMcpChartDateRange(dateRange, () =>
+        getMcpChartReportingTimeZone({ chartId })
+      );
       const response = dashboardId
         ? await getV3DashboardChartData({
             dashboardId,
@@ -379,7 +384,9 @@ export function registerDashboardTools(server: McpServer): void {
       ctx
     ) => {
       const context = toolContext(ctx);
-      const { query: range } = resolveMcpChartDateRange(dateRange);
+      const { query: range } = await resolveMcpChartDateRange(dateRange, () =>
+        getMcpChartReportingTimeZone({ dashboardId })
+      );
       // The filter listed is `f1`; the ones already applied follow it.
       return await responseToMcpToolResult(
         await listV3DashboardFilterValues({

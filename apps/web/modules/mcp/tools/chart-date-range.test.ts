@@ -29,30 +29,37 @@ const NOW = new Date("2026-11-24T12:00:00.000Z");
 
 describe("relative chart date ranges", () => {
   test("a day window is today plus the days before it, both ends included", () => {
-    expect(resolveRelativeChartDateRange({ last: 7, unit: "day" }, NOW)).toEqual({
+    expect(resolveRelativeChartDateRange({ last: 7, unit: "day" }, "UTC", NOW)).toEqual({
       from: "2026-11-18",
       to: "2026-11-24",
     });
-    expect(resolveRelativeChartDateRange({ last: 1, unit: "day" }, NOW)).toEqual({
+    expect(resolveRelativeChartDateRange({ last: 1, unit: "day" }, "UTC", NOW)).toEqual({
       from: "2026-11-24",
       to: "2026-11-24",
     });
   });
 
-  test("anchors today to the UTC date, not the runner's local day", () => {
-    // 02:00 UTC is still 24 November in Los Angeles, so a local-day anchor would resolve the 24th.
-    const instant = new Date("2026-11-25T02:00:00.000Z");
+  test("ends on today's date in the organization's zone, not UTC's or the runner's", () => {
+    // 23:30 UTC on the 24th is already the 25th in Tokyo and still the 24th in Los Angeles.
+    const instant = new Date("2026-11-24T23:30:00.000Z");
     calendarDayReads.length = 0;
 
-    expect(resolveRelativeChartDateRange({ last: 1, unit: "day" }, instant)).toEqual({
+    expect(resolveRelativeChartDateRange({ last: 1, unit: "day" }, "Asia/Tokyo", instant)).toEqual({
       from: "2026-11-25",
       to: "2026-11-25",
     });
-    expect(calendarDayReads).toEqual([{ instant, timeZone: "UTC" }]);
+    expect(resolveRelativeChartDateRange({ last: 1, unit: "day" }, "America/Los_Angeles", instant)).toEqual({
+      from: "2026-11-24",
+      to: "2026-11-24",
+    });
+    expect(calendarDayReads).toEqual([
+      { instant, timeZone: "Asia/Tokyo" },
+      { instant, timeZone: "America/Los_Angeles" },
+    ]);
   });
 
   test("a week window is last * 7 days ending today", () => {
-    expect(resolveRelativeChartDateRange({ last: 8, unit: "week" }, NOW)).toEqual({
+    expect(resolveRelativeChartDateRange({ last: 8, unit: "week" }, "UTC", NOW)).toEqual({
       from: "2026-09-30",
       to: "2026-11-24",
     });
@@ -60,35 +67,53 @@ describe("relative chart date ranges", () => {
   });
 
   test("a month window subtracts calendar months and clamps the day-of-month", () => {
-    expect(resolveRelativeChartDateRange({ last: 3, unit: "month" }, NOW)).toEqual({
+    expect(resolveRelativeChartDateRange({ last: 3, unit: "month" }, "UTC", NOW)).toEqual({
       from: "2026-08-24",
       to: "2026-11-24",
     });
     expect(
-      resolveRelativeChartDateRange({ last: 3, unit: "month" }, new Date("2026-05-31T12:00:00.000Z"))
+      resolveRelativeChartDateRange({ last: 3, unit: "month" }, "UTC", new Date("2026-05-31T12:00:00.000Z"))
     ).toEqual({ from: "2026-02-28", to: "2026-05-31" });
     expect(
-      resolveRelativeChartDateRange({ last: 1, unit: "month" }, new Date("2028-03-31T12:00:00.000Z"))
+      resolveRelativeChartDateRange({ last: 1, unit: "month" }, "UTC", new Date("2028-03-31T12:00:00.000Z"))
     ).toEqual({ from: "2028-02-29", to: "2028-03-31" });
   });
 
-  test("presets and explicit ranges pass through as the tools already sent them", () => {
-    expect(resolveMcpChartDateRange("last 7 days", NOW)).toEqual({
+  test("presets and explicit ranges pass through as the tools already sent them, with no zone read", async () => {
+    const readTimeZone = vi.fn(async () => "UTC");
+
+    expect(await resolveMcpChartDateRange("last 7 days", readTimeZone, NOW)).toEqual({
       bodyDateRange: "last 7 days",
       query: { dateRange: "last 7 days" },
     });
-    expect(resolveMcpChartDateRange({ from: "2026-01-01", to: "2026-01-31" }, NOW)).toEqual({
+    expect(
+      await resolveMcpChartDateRange({ from: "2026-01-01", to: "2026-01-31" }, readTimeZone, NOW)
+    ).toEqual({
       bodyDateRange: { from: "2026-01-01", to: "2026-01-31" },
       query: { from: "2026-01-01", to: "2026-01-31" },
     });
-    expect(resolveMcpChartDateRange(undefined, NOW)).toEqual({ bodyDateRange: undefined, query: {} });
+    expect(await resolveMcpChartDateRange(undefined, readTimeZone, NOW)).toEqual({
+      bodyDateRange: undefined,
+      query: {},
+    });
+    expect(readTimeZone).not.toHaveBeenCalled();
   });
 
-  test("a relative range resolves to the same inclusive days in the preview body and the query", () => {
-    expect(resolveMcpChartDateRange({ last: 8, unit: "week" }, NOW)).toEqual({
-      bodyDateRange: { from: "2026-09-30", to: "2026-11-24" },
-      query: { from: "2026-09-30", to: "2026-11-24" },
+  test("a relative range reads the zone once and resolves to the same days in the body and the query", async () => {
+    const readTimeZone = vi.fn(async () => "Asia/Tokyo");
+
+    // 20:00 UTC on the 24th is the 25th in Tokyo.
+    expect(
+      await resolveMcpChartDateRange(
+        { last: 8, unit: "week" },
+        readTimeZone,
+        new Date("2026-11-24T20:00:00.000Z")
+      )
+    ).toEqual({
+      bodyDateRange: { from: "2026-10-01", to: "2026-11-25" },
+      query: { from: "2026-10-01", to: "2026-11-25" },
     });
+    expect(readTimeZone).toHaveBeenCalledTimes(1);
   });
 });
 
