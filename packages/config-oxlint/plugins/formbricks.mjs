@@ -364,13 +364,13 @@ const preferReadOnlyProps = {
  * return value of the file's own functions, `this.method(x)`, an unknown call (`decodeURIComponent(x)`
  * clears the taint), a request argument not named `req` or `request`, a route's dynamic `params`, a
  * closure declared before the value it reads, a write to a property (`o.p = x`, `a.push(x)`), a spread
- * argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares a `catch` parameter, and a
- * same-file call chain longer than the pass cap. A write clears a label only in straight-line code of
- * the scope (function or block) that declares the name; in a branch that scope does not own, a loop or
- * a closure it may not run, so it only adds to the label. A loop body is walked once, so taint a later
- * iteration carries back to an earlier line is missed; a labeled block's early `break` and an optional
- * call `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a search client reads as a
- * sink.
+ * argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares a `catch` parameter, an
+ * assignment inside an expression that reads the same name earlier (`p + (p = x)`), and a same-file
+ * call chain longer than the pass cap. A write clears a label only in straight-line code of the scope
+ * (function or block) that declares the name; in a branch that scope does not own, a loop or a closure
+ * it may not run, so it only adds to the label. A loop body is walked once, so taint a later iteration
+ * carries back to an earlier line is missed; a labeled block's early `break` and an optional call
+ * `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a search client reads as a sink.
  *
  * A label says what is tainted: `false` (nothing), `true` (the whole value) or an object whose keys
  * label the value's properties (`{ parsedInput: true }` for a server action's first argument).
@@ -684,6 +684,9 @@ function walkTaint(program, policy) {
           bind(node.left.declarations[0].id, element, declarationSetter(node.left.kind));
         } else if (node.left.type === "Identifier") {
           assign(node.left.name, element);
+        } else if (node.left.type === "ObjectPattern" || node.left.type === "ArrayPattern") {
+          // `for ({ pattern: p } of rules)` assigns to existing names.
+          bind(node.left, element, assign);
         }
         visit(node.body);
         scopes.pop();
@@ -741,16 +744,30 @@ function walkTaint(program, policy) {
       });
     };
 
+    // Only one arm of an `if` or `? :` runs: each starts from the labels before it, and the labels after
+    // it are the join of both arms.
+    const snapshot = () => scopes.map((scope) => new Map(scope.vars));
+    const visitArms = (consequent, alternate) => {
+      const before = snapshot();
+      visit(consequent);
+      const afterConsequent = snapshot();
+      before.forEach((vars, index) => {
+        scopes[index].vars = vars;
+      });
+      visit(alternate);
+      afterConsequent.forEach((vars, index) => {
+        const current = scopes[index].vars;
+        for (const [name, label] of vars) current.set(name, union(current.get(name), label) || false);
+      });
+    };
+
     // The parts of a conditional construct that may not run, walked as a branch.
     const visitConditional = (node) => {
       switch (node.type) {
         case "IfStatement":
         case "ConditionalExpression":
           visit(node.test);
-          inBranch(() => {
-            visit(node.consequent);
-            visit(node.alternate);
-          });
+          inBranch(() => visitArms(node.consequent, node.alternate));
           return;
         case "LogicalExpression":
           visit(node.left);
@@ -875,24 +892,45 @@ const ALLOW_OPTION_SCHEMA = [
  */
 const LOOSE_SCHEMA_METHODS = new Set(["loose", "passthrough"]);
 
+const ZOD_MODULE = /^zod(?:\/|$)/;
+
 // The identifier a call or member chain starts from: `z` in `z.object({}).catchall(…)`.
 const chainRoot = (expression) => {
   let node = unwrapExpression(expression);
   while (node?.type === "CallExpression" || node?.type === "MemberExpression") {
     node = unwrapExpression(node.type === "CallExpression" ? node.callee : node.object);
   }
-  return node?.type === "Identifier" ? node.name : undefined;
+  return node?.type === "Identifier" ? node : undefined;
 };
 
-// A zod chain starts from a zod import, a `ZName` schema, or a local bound to either (see the rule's
-// `VariableDeclarator` visitor).
-const isZodChain = (expression, zodNames) => {
+// The variable an identifier refers to, through the scope it is written in.
+const resolveVariable = (sourceCode, identifier) => {
+  for (let scope = sourceCode.getScope(identifier); scope; scope = scope.upper) {
+    const variable = scope.set.get(identifier.name);
+    if (variable) return variable;
+  }
+  return undefined;
+};
+
+// A zod chain starts from a `ZName` schema, or from a binding that is imported from zod or initialised
+// from a zod chain. Bindings resolve through their own scope, so a same-named parameter elsewhere in the
+// file is not a zod schema.
+const isZodChain = (expression, sourceCode, seen = new Set()) => {
   const root = chainRoot(expression);
-  return root !== undefined && (zodNames.has(root) || /^Z[A-Z]/.test(root));
+  if (!root) return false;
+  if (/^Z[A-Z]/.test(root.name)) return true;
+  const variable = resolveVariable(sourceCode, root);
+  if (!variable || seen.has(variable)) return false;
+  seen.add(variable);
+  return variable.defs.some((definition) => {
+    if (definition.type === "ImportBinding") return ZOD_MODULE.test(String(definition.parent?.source?.value));
+    const init = definition.type === "Variable" ? definition.node.init : null;
+    return Boolean(init) && isZodChain(init, sourceCode, seen);
+  });
 };
 
 // `catchall` is a common method name, so it counts only when its receiver or its argument is a zod chain.
-const isOpenSchemaCall = (node, zodNames) => {
+const isOpenSchemaCall = (node, sourceCode) => {
   const name = calleeName(node);
   if (name === "looseObject") return true;
   const receiver = calleeObject(node);
@@ -902,9 +940,9 @@ const isOpenSchemaCall = (node, zodNames) => {
   const rest = unwrapExpression(node.arguments[0]);
   // Only zod's `never` (`z.never()`, an imported `never`) closes the object.
   const closes =
-    rest?.type === "CallExpression" && calleeName(rest) === "never" && isZodChain(rest, zodNames);
+    rest?.type === "CallExpression" && calleeName(rest) === "never" && isZodChain(rest, sourceCode);
   if (closes) return false;
-  return isZodChain(receiver, zodNames) || isZodChain(rest, zodNames);
+  return isZodChain(receiver, sourceCode) || isZodChain(rest, sourceCode);
 };
 
 const noLooseSchema = {
@@ -915,23 +953,13 @@ const noLooseSchema = {
   },
   create(context) {
     if (isAllowlisted(context)) return {};
-    // Local names bound by `import … from "zod"` (and its subpaths); imports come first in the walk.
-    const zodNames = new Set();
     return {
-      ImportDeclaration(node) {
-        if (!/^zod(?:\/|$)/.test(String(node.source.value))) return;
-        for (const specifier of node.specifiers) zodNames.add(specifier.local.name);
-      },
-      // A name bound to a zod chain (`const base = z.object({})`, `ZBase.extend({})`) starts one too.
-      VariableDeclarator(node) {
-        if (node.id.type === "Identifier" && isZodChain(node.init, zodNames)) zodNames.add(node.id.name);
-      },
       CallExpression(node) {
-        if (!isOpenSchemaCall(node, zodNames)) return;
+        if (!isOpenSchemaCall(node, context.sourceCode)) return;
         context.report({
           node,
           message:
-            "This zod schema keeps every key the caller sends; in a Prisma write they become relation writes and foreign keys (ENG-7127). Use a strict schema, or add the file to LOOSE_SCHEMA_ALLOWLIST (packages/config-oxlint/base.mjs) with the reason its output never reaches a write.",
+            "This zod schema keeps every key the caller sends; in a Prisma write they become relation writes and foreign keys (ENG-7127). Use a strict schema. If its output never reaches a write's data as columns or relations, disable this line with that reason: // oxlint-disable-next-line formbricks/no-loose-schema -- <reason>",
         });
       },
     };
@@ -1120,7 +1148,7 @@ const noRequestRegexp = {
             context.report({
               node,
               message:
-                "This regular expression is compiled from request input, which can block the event loop (ReDoS); a length cap does not prevent it (ENG-7109). Match it in a linear-time engine (modules/api/lib/linear-pattern-matcher.ts), escape it, or don't run it.",
+                "This regular expression is compiled from request input, which can block the event loop (ReDoS); a length cap does not prevent it (ENG-7109). Match it in a linear-time engine (modules/api/lib/linear-pattern-matcher.ts), escape it, or don't run it. Code that runs only in the end user's own tab may use native RegExp: disable this line with that reason.",
             });
           },
         });

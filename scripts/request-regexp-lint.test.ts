@@ -252,6 +252,15 @@ const use = (input: any) => new RegExp(input["__proto__"]).test("x");
   return new RegExp(p).test("x");
 };
 `,
+  // A destructuring for-of target assigns each element to an existing name before the body runs.
+  "for-of-destructuring-target.ts": `export const run = ({ parsedInput }: any) => {
+  let p = "";
+  for ({ pattern: p } of parsedInput.rules) {
+    if (new RegExp(p).test("x")) return true;
+  }
+  return false;
+};
+`,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
   "reduce-callback.ts": `export const run = ({ parsedInput }: any) =>
@@ -398,6 +407,17 @@ export const run = ({ parsedInput }: any) => {
   "numeric-compound-assignment.ts": `export const run = ({ parsedInput }: any) => {
   let n = parsedInput.count;
   return new RegExp(String((n -= 1))).test("x");
+};
+`,
+  // Only one arm runs: the else arm sees the value from before the if.
+  "else-arm-before-state.ts": `export const run = ({ parsedInput }: any, cond: boolean) => {
+  let p = "^[a-z]+$";
+  if (cond) {
+    p = parsedInput.pattern;
+  } else {
+    return new RegExp(p).test("x");
+  }
+  return p.length > 0;
 };
 `,
   "disable-comment.ts": `export const run = ({ parsedInput }: any) =>

@@ -50,6 +50,14 @@ export const routes = handlers.catchall(fallback);
   "catchall-imported-never.ts": `import { z, never } from "zod";
 export const S = z.object({ a: z.string() }).catchall(never());
 `,
+  // A same-named parameter in another function is not the zod binding.
+  "catchall-shadowed-name.ts": `${header}export const schema = () => {
+  const base = z.object({ a: z.string() });
+  return base;
+};
+export const route = (base: { catchall: (fallback: unknown) => unknown }, fallback: unknown) =>
+  base.catchall(fallback);
+`,
   "catchall-never.ts": `${header}export const S = z.object({ name: z.string() }).catchall(z.never());\n`,
   // A path in the allowlist, as the fixture helper nests it under the workspace.
   "apps/web/modules/mcp/tools/output-schemas.ts": `${header}export const S = z.looseObject({});\n`,
