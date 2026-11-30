@@ -85,9 +85,10 @@ patch:
     `read_only_field` in `invalid_params`. Its `definition` sent back unchanged
     is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` is an
     optimistic-concurrency precondition: if the workflow changed since that read,
-    none of the request's fields are written and the response is **409**. Only
-    when another write lands while this request is storing a new secret header
-    value can that value already be stored.
+    none of the request's fields are written and the response is **409**. A new
+    secret header value it sent can already be stored only when another write
+    lands after this request has begun writing (between its guarded claim of the
+    workflow and its content write).
   tags:
     - V3 Workflows
   parameters:
@@ -128,9 +129,10 @@ patch:
     "409":
       description: >-
         Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since
-        your read. None of the request's fields were written. Only when another write lands while
-        this request is storing a new secret header value can that value already be stored. Re-read
-        the workflow and retry.
+        your read. None of the request's fields were written. A new secret header value it sent can
+        already be stored only when another write landed after this request had begun writing
+        (between its guarded claim of the workflow and its content write). Re-read the workflow and
+        retry.
       headers:
         X-Request-Id:
           schema:
