@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
-import { SIGNUP_NAME_MAX, TURNSTILE_TOKEN_MAX, ZSignupBody } from "./schemas";
+import { SIGNUP_NAME_MAX } from "@/modules/auth/signup/lib/signup-input";
+import { TURNSTILE_TOKEN_MAX, ZSignupBody } from "./schemas";
 
 const constants = vi.hoisted(() => ({ IS_TURNSTILE_CONFIGURED: true }));
 
@@ -41,31 +42,6 @@ describe("ZSignupBody — Turnstile requirement (ENG-3988)", () => {
     constants.IS_TURNSTILE_CONFIGURED = false;
 
     expect(ZSignupBody.safeParse(input).success).toBe(true);
-  });
-});
-
-describe("ZSignupBody — the fields a person types", () => {
-  beforeEach(() => {
-    constants.IS_TURNSTILE_CONFIGURED = false;
-  });
-
-  const issuePaths = (value: unknown) => {
-    const result = ZSignupBody.safeParse(value);
-    return result.success ? [] : [...new Set(result.error.issues.map((issue) => issue.path.join(".")))];
-  };
-
-  test("accepts a name, an email and a password that meet the rules", () => {
-    expect(issuePaths(input)).toEqual([]);
-  });
-
-  test.each([
-    ["no name", { name: "" }, "name"],
-    ["a name of only spaces", { name: "   " }, "name"],
-    ["an email without an address", { email: "invalid" }, "email"],
-    ["a password too short, without a capital or a digit", { password: "invalid" }, "password"],
-    ["a long password without a capital or a digit", { password: "invalid-password" }, "password"],
-  ])("refuses %s, on that field only", (_label, overrides, field) => {
-    expect(issuePaths({ ...input, ...overrides })).toEqual([field]);
   });
 });
 

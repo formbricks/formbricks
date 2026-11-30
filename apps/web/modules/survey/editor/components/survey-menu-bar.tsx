@@ -331,7 +331,7 @@ export const SurveyMenuBar = ({
     draftPrimaryLabel = t("workspace.surveys.edit.save_and_close");
   }
 
-  /**
+  /*
    * **What every payload below sends for Embedded Data (ENG-2628).**
    *
    * `localSurvey.embeddedFields` is the editor's Embedded Data state — the Variables and Hidden

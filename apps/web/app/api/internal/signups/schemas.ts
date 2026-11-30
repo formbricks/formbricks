@@ -2,9 +2,7 @@ import { z } from "zod";
 import { ZUserLocale } from "@formbricks/types/user";
 import { EMAILED_TOKEN_MAX } from "@/app/api/internal/lib/limits";
 import { IS_TURNSTILE_CONFIGURED } from "@/lib/constants";
-import { SIGNUP_NAME_MAX, ZSignupInput } from "@/modules/auth/signup/lib/signup-input";
-
-export { SIGNUP_NAME_MAX };
+import { ZSignupInput } from "@/modules/auth/signup/lib/signup-input";
 
 /** A Turnstile response token. Cloudflare's are at most 2048 characters; this leaves room. */
 export const TURNSTILE_TOKEN_MAX = 4096;

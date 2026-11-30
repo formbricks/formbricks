@@ -19,10 +19,12 @@ describe("ZSignupInput", () => {
 
   test.each([
     ["no name", { name: "" }, "name"],
+    ["a name of only spaces", { name: "   " }, "name"],
     ["a name the signup would refuse as too long", { name: "a".repeat(SIGNUP_NAME_MAX + 1) }, "name"],
     ["an invalid email", { email: "invalid" }, "email"],
     ["an email the signup would refuse as too long", { email: `${"a".repeat(250)}@x.com` }, "email"],
-    ["a weak password", { password: "invalid" }, "password"],
+    ["a short password without a capital or a digit", { password: "invalid" }, "password"],
+    ["a long password without a capital or a digit", { password: "invalid-password" }, "password"],
   ])("refuses %s, on that field only", (_label, override, field) => {
     expect(new Set(failingFields({ ...valid, ...override }))).toEqual(new Set([field]));
   });

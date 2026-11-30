@@ -307,9 +307,9 @@ describe('the "Other" free-text box', () => {
       expect(resolved.find((target) => target.id === errorId(variant))?.ariaLive).toBe("polite");
     }
 
-    // Where focus lands after the failed submit is a real-focus question happy-dom cannot answer
-    // (its selector engine disagrees with browsers on focusFirstControl's query); it stays in
-    // apps/web/playwright/survey-keyboard.spec.ts ("failed submit focuses the first invalid control").
+    // Not asserted: that the failed submit focuses the first variant's "Other" box. happy-dom's selector
+    // engine disagrees with browsers on focusFirstControl's query, and the Playwright failed-submit test
+    // only covers an open-text card. The PR lists this under Open gaps.
 
     // Typing clears the announcement and the association on the SAME node, leaving the region mounted.
     for (const variant of VARIANTS) {

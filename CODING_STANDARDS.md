@@ -289,7 +289,7 @@ Which level, concretely:
 | Business logic, invariants, validation, derivation, permissions — anything pure | Unit test on the `.ts`                                        |
 | A route's authorization, response shape, or query scoping                       | Unit or integration test on that route                        |
 | The rows a write leaves, or a decision read from PostgreSQL or SpiceDB          | Integration test (`*.integration.test.ts`) on the service     |
-| An attribute or structure contract of the rendered survey (ARIA, live regions)  | Component test in `packages/surveys`, rendering the real tree |
+| A DOM contract of the rendered survey: ARIA, live regions, keyboard handlers    | Component test in `packages/surveys`, rendering the real tree |
 | A UI detail inside a feature that already has a happy-path spec                 | Neither — verify manually, say so in the PR                   |
 
 A journey across several surfaces means something like survey list → editor → public survey → response,
@@ -302,9 +302,10 @@ The rendered survey is the one place a component test earns its keep. It ships i
 its DOM is a contract: an error region that exists before the error, a control's `aria-describedby` that
 resolves, a named form landmark. Those are proven in happy-dom by rendering the whole survey through
 `packages/surveys/src/components/general/__fixtures__/rendered-survey.tsx`, never one component with its
-children mocked. happy-dom cannot judge real focus order, layout, painting, or anything a timer decides,
-and dom-accessibility-api names nothing from a placeholder; those checks stay in Playwright, and the test
-says why.
+children mocked. happy-dom follows a component's own `.focus()` call and runs its timers, but it cannot
+judge tab order, layout or painting, it can disagree with a browser on which element a selector query
+returns, and it cannot prove that something stays quiet for a delay. dom-accessibility-api also names
+nothing from a placeholder. Those checks stay in Playwright, and the test says why.
 
 The spec filenames in `apps/web/playwright/` are the inventory of covered areas — check there before
 concluding an area has no spec.
@@ -387,9 +388,9 @@ Do not:
   per-ticket a11y spec.
 - Do not add coverage-driven or low-signal tests.
 - Do not write tests that lock implementation details, markup, snapshots, or create churn — an assertion on
-  an exact list of nav labels is churn, not coverage. An email is the exception: no stylesheet reaches a
-  mail client, so its inline styles are what the recipient sees, and a test of rendered email HTML may
-  assert them.
+  an exact list of nav labels is churn, not coverage. Two outputs are their markup and may be asserted:
+  the rendered survey's DOM contract (above), and an email's inline styles, since no stylesheet reaches a
+  mail client.
 - Do not create mega or flaky E2E tests; avoid timing hacks (`waitForTimeout`, `slowMo`) and unstable
   dependencies. `@slow` is triage metadata only: nothing in `playwright.config.ts` or CI reads it, so
   tagging a spec does not make its cost go away.

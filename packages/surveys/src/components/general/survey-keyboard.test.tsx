@@ -48,6 +48,8 @@ describe("language switcher", () => {
     renderSurvey(survey);
     await screen.findAllByText(ENGLISH_HEADLINE);
 
+    // Named for what it does, with the active language in it (the key, as react-i18next is mocked).
+    expect(trigger().getAttribute("aria-label")).toBe("common.language_switch_current");
     trigger().focus();
     fireEvent.click(trigger());
     expect(trigger().getAttribute("aria-expanded")).toBe("true");
@@ -111,7 +113,8 @@ describe("picture selection", () => {
 
     // Browsing moves focus and the Tab stop, but selects nothing — so auto-progress, which only fires
     // on a selection, has nothing to fire on while a keyboard user is still looking at the options.
-    // That it does not fire within its delay is a timing property left to the Playwright roving test.
+    // That it stays quiet through its delay is a timing property happy-dom cannot prove. The Playwright
+    // roving test proves it for single-select and NPS, which share this group's useRovingRadioGroup.
     expect(document.activeElement).toBe(second);
     expect(second.getAttribute("tabindex")).toBe("0");
     expect((first as HTMLInputElement).checked).toBe(false);
