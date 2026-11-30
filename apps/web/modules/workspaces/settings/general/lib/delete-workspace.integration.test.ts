@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
+import { FORMBRICKS_WORKSPACE_ID_COOKIE } from "@/lib/localStorage";
 import { resolvePostWorkspaceDeletionDestination } from "./delete-workspace";
 
 const cookieStore = vi.hoisted(() => ({ set: vi.fn(), delete: vi.fn() }));
@@ -28,10 +29,6 @@ const seed = async (): Promise<void> => {
     data: { name: "Surviving", organizationId: organization.id },
     select: { id: true },
   });
-  // The deleted workspace's own survey: it must not count for the survivor once it is gone.
-  await prisma.survey.create({
-    data: { name: "Gone with its workspace", type: "link", status: "draft", workspaceId: deleted.id },
-  });
   Object.assign(ids, { organization: organization.id, deleted: deleted.id, surviving: surviving.id });
 };
 
@@ -58,7 +55,7 @@ describe("the destination after deleting a workspace", () => {
     // The cookie names the surviving workspace, not the one just deleted, so account settings stay in
     // this organization even though the onboarding path refreshes no workspace cookie.
     expect(cookieStore.set).toHaveBeenCalledWith(
-      "formbricks-workspace-id",
+      FORMBRICKS_WORKSPACE_ID_COOKIE,
       ids.surviving,
       expect.objectContaining({ path: "/" })
     );

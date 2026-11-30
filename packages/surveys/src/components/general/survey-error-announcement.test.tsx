@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, waitFor } from "@testing-library/preact";
+import { cleanup, fireEvent, waitFor } from "@testing-library/preact";
 import { afterEach, describe, expect, test } from "vitest";
 import {
   buildSurvey,
@@ -336,12 +336,12 @@ describe("the modal survey", () => {
 
     await screen.findByRole("dialog");
     const root = container.querySelector("#fbjs");
+    if (!root) throw new Error("the modal survey did not render its #fbjs root");
     // A polite region exists inside the modal, so the zero-count assertion below cannot pass on an
     // empty or wrongly rendered tree.
-    expect(root?.querySelector('[aria-live="polite"]')).not.toBeNull();
-    expect(root?.querySelectorAll('[aria-live="assertive"]')).toHaveLength(0);
+    expect(root.querySelector('[aria-live="polite"]')).not.toBeNull();
+    expect(root.querySelectorAll('[aria-live="assertive"]')).toHaveLength(0);
     // The wrapper around the dialog is the one that used to be assertive.
-    expect(root?.querySelector(":scope > div")?.getAttribute("aria-live")).toBe("polite");
-    await act(async () => {});
+    expect(root.querySelector(":scope > div")?.getAttribute("aria-live")).toBe("polite");
   });
 });

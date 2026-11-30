@@ -1,0 +1,27 @@
+import { describe, expect, test } from "vitest";
+import { ZSignupInput } from "./signup-input";
+
+/**
+ * The signup form keeps "Continue with Email" disabled until this schema accepts the fields, so each
+ * refusal here is a form a person cannot submit.
+ */
+const valid = { name: "SignUp Flow User 1", email: "signup1@formbricks.com", password: "Str0ngPassword!" };
+
+const failingFields = (input: Record<string, unknown>): string[] => {
+  const result = ZSignupInput.safeParse(input);
+  return result.success ? [] : result.error.issues.map((issue) => String(issue.path[0]));
+};
+
+describe("ZSignupInput", () => {
+  test("accepts a name, an email and a strong password", () => {
+    expect(failingFields(valid)).toEqual([]);
+  });
+
+  test.each([
+    ["no name", { name: "" }, "name"],
+    ["an invalid email", { email: "invalid" }, "email"],
+    ["a weak password", { password: "invalid" }, "password"],
+  ])("refuses %s, on that field only", (_label, override, field) => {
+    expect(new Set(failingFields({ ...valid, ...override }))).toEqual(new Set([field]));
+  });
+});

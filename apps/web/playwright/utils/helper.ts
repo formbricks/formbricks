@@ -1052,7 +1052,7 @@ const embeddedFieldDialog = (page: Page): Locator => page.getByRole("dialog");
  * Two steps because the card follows the Actions flow: one control opens a dialog whose first tab is
  * the workspace library, and declaring a field the survey owns is the second tab.
  */
-export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
+const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
   await openEmbeddedDataCard(page);
   await editorPanel(page).getByRole("button", { name: "Add field", exact: true }).click();
 
@@ -1064,7 +1064,7 @@ export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> =
 };
 
 /** Fills the dialog that is already open, without submitting it. */
-export const fillEmbeddedFieldDialog = async (
+const fillEmbeddedFieldDialog = async (
   page: Page,
   field: { name?: string; source?: EmbeddedFieldSource; type?: EmbeddedFieldType; defaultValue?: string }
 ): Promise<void> => {

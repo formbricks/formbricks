@@ -109,13 +109,13 @@ describe("picture selection", () => {
     first.focus();
     fireEvent.keyDown(first, { key: "ArrowRight" });
 
-    // Browsing moves focus and the Tab stop, but selects nothing — so auto-progress has nothing to
-    // fire on while a keyboard user is still looking at the options.
+    // Browsing moves focus and the Tab stop, but selects nothing — so auto-progress, which only fires
+    // on a selection, has nothing to fire on while a keyboard user is still looking at the options.
+    // That it does not fire within its delay is a timing property left to the Playwright roving test.
     expect(document.activeElement).toBe(second);
     expect(second.getAttribute("tabindex")).toBe("0");
     expect((first as HTMLInputElement).checked).toBe(false);
     expect((second as HTMLInputElement).checked).toBe(false);
-    expect(screen.queryAllByText(ENDING_HEADLINE)).toHaveLength(0);
 
     // Space on a native radio is a click: the explicit selection, which auto-progresses to the ending.
     fireEvent.click(second);

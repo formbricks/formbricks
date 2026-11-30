@@ -17,13 +17,8 @@ import { test } from "./lib/fixtures";
  * 3. Send one preview email and compare it in new Outlook against the in-app preview.
  */
 
-const createSurveySeed = async (
-  workspaceId: string,
-  userId: string,
-  name: string,
-  type: TSurveyElementTypeEnum = TSurveyElementTypeEnum.MultipleChoiceMulti
-) => {
-  const surveyFixture = createEmbedSurveyPreviewEmailSurvey(type);
+const createSurveySeed = async (workspaceId: string, userId: string, name: string) => {
+  const surveyFixture = createEmbedSurveyPreviewEmailSurvey(TSurveyElementTypeEnum.MultipleChoiceMulti);
   const blocks = surveyFixture.blocks as unknown as Prisma.InputJsonValue[];
   const endings = surveyFixture.endings as unknown as Prisma.InputJsonValue[];
 
