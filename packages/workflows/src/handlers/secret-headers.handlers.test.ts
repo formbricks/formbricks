@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { WorkflowConflictError } from "../errors";
 import type { WorkflowRowWithLastRun, WorkflowsLogger } from "../services/ports";
 import type { WorkflowsService } from "../services/workflows.service";
 import type { TWorkflowDefinition } from "../types/document";
@@ -131,7 +132,8 @@ const headersOf = (definition: TWorkflowDefinition): THeaderInput[] => {
 /** Echo the definition the service was asked to save back as the stored row. */
 const echoUpdate = () =>
   service.updateWorkflow.mockImplementation((_scope, data) =>
-    Promise.resolve(makeRow({ definition: persistedDefinition(data) }))
+    // A write without a definition (the guarded write under a precondition) leaves it as stored.
+    Promise.resolve(data.definition ? makeRow({ definition: persistedDefinition(data) }) : makeRow())
   );
 
 beforeEach(() => {
@@ -384,9 +386,48 @@ describe("secret headers on patch", () => {
     expect(store.replace).not.toHaveBeenCalled();
     expect(store.create).not.toHaveBeenCalled();
     expect(recordSecretHeaderChanges).not.toHaveBeenCalled();
-    expect(headersOf(persistedDefinition(service.updateWorkflow.mock.calls[0][1]))).toEqual([
+    expect(headersOf(persistedDefinition(service.updateWorkflow.mock.calls[1][1]))).toEqual([
       { name: "Authorization", secret: true, secretId: storedSecretId },
     ]);
+  });
+
+  describe("a Replace under an updatedAt precondition (ENG-3080)", () => {
+    const rotate = (updatedAt: string) =>
+      handlers.patch({
+        req: jsonRequest("PATCH", {
+          definition: definitionWith([{ name: "Authorization", secret: true, value: "rotated" }]),
+          updatedAt,
+        }),
+        ctx: makeCtx(),
+        params: { workflowId },
+      });
+
+    test("a write that lands after the read fails the guarded write before the secret is touched", async () => {
+      // The read still matched, but another writer got in before the guarded write.
+      service.updateWorkflow.mockRejectedValueOnce(new WorkflowConflictError("moved on"));
+
+      const res = await rotate("2026-06-12T09:30:00.000Z");
+
+      expect(res.status).toBe(409);
+      expect(store.replace).not.toHaveBeenCalled();
+      expect(store.create).not.toHaveBeenCalled();
+      expect(service.updateWorkflow).toHaveBeenCalledTimes(1);
+    });
+
+    test("a current read claims the write, then stores the secret and the definition", async () => {
+      const res = await rotate("2026-06-12T09:30:00.000Z");
+
+      expect(res.status).toBe(200);
+      const writes = service.updateWorkflow.mock.calls.map((call) => call[1]);
+      expect(writes[0]).toEqual({ expectedUpdatedAt: new Date("2026-06-12T09:30:00.000Z") });
+      expect(store.replace).toHaveBeenCalledTimes(1);
+      expect(store.replace.mock.invocationCallOrder[0]).toBeGreaterThan(
+        service.updateWorkflow.mock.invocationCallOrder[0]
+      );
+      expect(headersOf(persistedDefinition(writes[1]))).toEqual([
+        { name: "Authorization", secret: true, secretId: storedSecretId },
+      ]);
+    });
   });
 
   test("a stale updatedAt fails before a Replace touches the stored secret (ENG-3080)", async () => {

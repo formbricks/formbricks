@@ -53,7 +53,7 @@ import type {
   WorkflowApiContext,
 } from "./context";
 import { parseListWorkflowRunsQuery, parseListWorkflowsQuery } from "./parse-list-query";
-import { parseWorkflowPatchBody } from "./patch-echo";
+import { isEmptyWorkflowPatch, parseWorkflowPatchBody } from "./patch-echo";
 import {
   toWorkflowListItem,
   toWorkflowResource,
@@ -498,7 +498,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
 
       // ENG-3080: the resource GET returns is a valid body; its server-owned fields are verified.
       const { input, precondition } = parseWorkflowPatchBody(loaded, await readJsonBody(req));
-      if (input.name === undefined && input.description === undefined && input.definition === undefined) {
+      if (isEmptyWorkflowPatch(input)) {
         return dataResponse(validateOutput(ZWorkflowResource, toWorkflowResource(loaded)), ctx.requestId);
       }
       if (input.definition !== undefined && loaded.status === "enabled") {
@@ -512,6 +512,13 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       }
 
       const scope = { workflowId: params.workflowId, workspaceId: loaded.workspaceId };
+      // ENG-3080: secret values are stored outside the workflow row, so under a precondition the
+      // guarded write comes first. A stale read then fails before any secret is touched, and the
+      // write bumps updatedAt, so another writer holding the same read fails too.
+      const claimFirst = precondition !== undefined && input.definition !== undefined;
+      if (claimFirst) {
+        await service.updateWorkflow(scope, { expectedUpdatedAt: precondition.expectedUpdatedAt });
+      }
       const secrets =
         input.definition === undefined
           ? null
@@ -528,7 +535,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       const updated = await service.updateWorkflow(scope, {
         ...input,
         ...(secrets ? { definition: secrets.definition } : {}),
-        ...(precondition ? { expectedUpdatedAt: precondition.expectedUpdatedAt } : {}),
+        ...(precondition && !claimFirst ? { expectedUpdatedAt: precondition.expectedUpdatedAt } : {}),
         issueWebhookToken,
       });
       if (secrets) await recordSecretHeaderChangesSafely(ctx, scope, secrets.changes);

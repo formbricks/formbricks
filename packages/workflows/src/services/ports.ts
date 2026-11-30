@@ -152,6 +152,7 @@ export interface WorkflowDelegate {
   update: (args: {
     where: { id_workspaceId: { id: string; workspaceId: string }; updatedAt?: Date };
     data: {
+      updatedAt?: Date;
       name?: string;
       description?: string | null;
       status?: TWorkflowStatus;

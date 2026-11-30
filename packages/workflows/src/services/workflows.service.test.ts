@@ -357,7 +357,19 @@ describe("updateWorkflow", () => {
         id_workspaceId: { id: scope.workflowId, workspaceId },
         updatedAt: expectedUpdatedAt,
       });
-      expect(args.data).toEqual({ name: "Renamed" });
+      expect(Object.keys(args.data).sort()).toEqual(["name", "updatedAt"]);
+      expect(args.data.name).toBe("Renamed");
+      expect(args.data.updatedAt).toBeInstanceOf(Date);
+    });
+
+    test("a guarded write with no fields still moves updatedAt on, so it can claim the row", async () => {
+      update.mockResolvedValue(makeRow());
+
+      await service.updateWorkflow(scope, { expectedUpdatedAt });
+
+      const { data } = update.mock.calls[0][0];
+      expect(Object.keys(data)).toEqual(["updatedAt"]);
+      expect(data.updatedAt).toBeInstanceOf(Date);
     });
 
     test("a row that moved on since the read is a 409 naming its updatedAt now, not an overwrite", async () => {

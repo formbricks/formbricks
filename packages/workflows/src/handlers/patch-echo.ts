@@ -156,6 +156,10 @@ const isUnchangedDefinition = (stored: WorkflowRowWithLastRun, submitted: TWorkf
   return readBack.success && isDeepStrictEqual(readBack.data, submitted);
 };
 
+/** Nothing left to write: every field sent was a verified echo or an unchanged enabled definition. */
+export const isEmptyWorkflowPatch = (input: TPatchWorkflowInput): boolean =>
+  input.name === undefined && input.description === undefined && input.definition === undefined;
+
 /**
  * Parse a PATCH body against the stored workflow: split off and verify the echoed server-owned fields
  * (422 `read_only_field`), parse the writable ones (400), and check the `updatedAt` precondition against

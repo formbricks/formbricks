@@ -521,16 +521,11 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
 
     expect(res.status).toBe(200);
     expect((await readJson<{ data: TResource }>(res)).data).toEqual(resource);
-    expect(service.updateWorkflow).toHaveBeenCalledWith(
-      { workflowId, workspaceId },
-      {
-        name: row.name,
-        description: row.description,
-        definition: row.definition,
-        expectedUpdatedAt: row.updatedAt,
-        issueWebhookToken: false,
-      }
-    );
+    // With a definition, the guarded write comes first, then the content (see the race tests below).
+    expect(service.updateWorkflow.mock.calls.map((call) => call[1])).toEqual([
+      { expectedUpdatedAt: row.updatedAt },
+      { name: row.name, description: row.description, definition: row.definition, issueWebhookToken: false },
+    ]);
   });
 
   test("accepts a GET resource with one field changed, and writes only what the body may write", async () => {
@@ -541,10 +536,10 @@ describe("patch with a body round-tripped from GET (ENG-3080)", () => {
     const res = await patch({ ...resource, name: "Renamed" });
 
     expect(res.status).toBe(200);
-    const written = service.updateWorkflow.mock.calls[0][1];
+    const written = service.updateWorkflow.mock.calls[1][1];
     expect(written.name).toBe("Renamed");
     expect(Object.keys(written).sort()).toEqual(
-      ["definition", "description", "expectedUpdatedAt", "issueWebhookToken", "name"].sort()
+      ["definition", "description", "issueWebhookToken", "name"].sort()
     );
   });
 

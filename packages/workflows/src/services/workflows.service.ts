@@ -342,6 +342,8 @@ export const createWorkflowsService = ({
           ...(data.description !== undefined ? { description: data.description } : {}),
           ...(data.definition !== undefined ? { definition: data.definition } : {}),
           ...(data.issueWebhookToken ? issueWebhookTokenColumns(webhookTokens) : {}),
+          // Set explicitly so a guarded write with no fields still moves updatedAt on.
+          ...(data.expectedUpdatedAt ? { updatedAt: new Date() } : {}),
         },
         data.expectedUpdatedAt
       );
