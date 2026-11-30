@@ -3,7 +3,13 @@ import { hexToBytes } from "@noble/ciphers/utils.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { createCipheriv, randomBytes } from "node:crypto";
 import { describe, expect, test } from "vitest";
-import { decodeBase32, decryptLegacyValue, encryptForBetterAuth, resolveBetterAuthSecret } from "./crypto";
+import {
+  decodeBase32,
+  decryptLegacyValue,
+  encryptForBetterAuth,
+  isUsableLegacyKey,
+  resolveBetterAuthSecret,
+} from "./crypto";
 
 const KEY_HEX = "0123456789abcdef".repeat(4);
 const KEY_LATIN1 = "abcdefghijklmnopqrstuvwxyz012345";
@@ -50,6 +56,16 @@ describe("decryptLegacyValue", () => {
     const [iv, data, tag] = encryptGcm("secret", KEY_HEX).split(":");
     const flipped = (Number.parseInt(data.slice(0, 2), 16) ^ 1).toString(16).padStart(2, "0");
     expect(() => decryptLegacyValue(`${iv}:${flipped}${data.slice(2)}:${tag}`, KEY_HEX)).toThrow();
+  });
+});
+
+describe("isUsableLegacyKey", () => {
+  test("accepts a 32-character key and a 64-hex key, nothing else", () => {
+    expect(isUsableLegacyKey(KEY_LATIN1)).toBe(true);
+    expect(isUsableLegacyKey(KEY_HEX)).toBe(true);
+    expect(isUsableLegacyKey("short")).toBe(false);
+    expect(isUsableLegacyKey("z".repeat(64))).toBe(false);
+    expect(isUsableLegacyKey(KEY_HEX.slice(0, 62))).toBe(false);
   });
 });
 

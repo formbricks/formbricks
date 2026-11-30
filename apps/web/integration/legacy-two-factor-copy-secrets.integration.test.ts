@@ -6,7 +6,7 @@ import { resetDb } from "@/integration/reset-db";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
 import { auth } from "@/modules/auth/lib/auth";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
-import { copyLegacyTwoFactor } from "../../../packages/database/migration/20261130120000_copy_legacy_two_factor/migration";
+import { copyLegacyTwoFactor } from "../../../packages/database/migration/20261130130000_copy_legacy_two_factor/migration";
 import { PASSWORD, allCookies, createLegacyUser } from "./legacy-two-factor-copy";
 
 // Set before `auth` is imported: Better Auth reads `BETTER_AUTH_SECRETS` when it builds its context, and

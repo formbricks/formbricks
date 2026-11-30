@@ -10,7 +10,11 @@ import { auth } from "@/modules/auth/lib/auth";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 // The data migration under test (auto-discovered by the migration runner).
-import { copyLegacyTwoFactor } from "../../../packages/database/migration/20261130120000_copy_legacy_two_factor/migration";
+import { resolveBetterAuthSecret } from "../../../packages/database/migration/20261130130000_copy_legacy_two_factor/crypto";
+import {
+  copyLegacyTwoFactor,
+  copyLegacyTwoFactorMigration,
+} from "../../../packages/database/migration/20261130130000_copy_legacy_two_factor/migration";
 import { PASSWORD, allCookies, createLegacyUser } from "./legacy-two-factor-copy";
 import { waitForBlockOn } from "./postgres-locks";
 
@@ -151,6 +155,24 @@ describe("legacy 2FA copy (real Postgres)", () => {
     expect(await sessionsOf(b.id)).toBe(2);
     await signInWithBackupCode("state-f@example.com", "99999-88888");
     expect(await sessionsOf(f.id)).toBe(2);
+  });
+
+  test("the migration's own run reads the keys the app uses, and the app signs the user in", async () => {
+    // The secret rule is copied from apps/web/lib/constants.ts (AUTH_SECRET); this keeps the copies equal.
+    expect(resolveBetterAuthSecret(process.env)).toBe(AUTH_SECRET);
+    const secret = generateTotpSecret();
+    const user = await createLegacyUser({
+      email: "env-keys@example.com",
+      twoFactorEnabled: true,
+      secret,
+      backupCodes: ["0a0a0b0b0c"],
+    });
+
+    await copyLegacyTwoFactorMigration.run({ prisma: prisma as never, signal: new AbortController().signal });
+
+    expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(1);
+    await signInWithCode("env-keys@example.com", secret);
+    expect(await sessionsOf(user.id)).toBe(1);
   });
 
   test("a second run changes nothing", async () => {
