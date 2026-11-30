@@ -311,6 +311,25 @@ ${Array.from({ length: 26 }, (_, i) => `  const p${i + 1} = { l: p${i}, r: p${i}
 };
 const use = (label: any) => new RegExp(label${".l".repeat(26)}).test("x");
 `,
+  // Iterating an array literal reads its elements' per-index labels.
+  "array-literal-for-of.ts": `export const run = ({ parsedInput }: any) => {
+  for (const rule of [{ pattern: parsedInput.pattern }]) {
+    if (new RegExp(rule.pattern).test("x")) return true;
+  }
+  return false;
+};
+`,
+  "array-literal-map.ts": `export const run = ({ parsedInput }: any) =>
+  [{ pattern: parsedInput.pattern }].map((rule) => new RegExp(rule.pattern));
+`,
+  "array-computed-index.ts": `export const run = ({ parsedInput }: any, i: number) => {
+  const rules = [{ pattern: parsedInput.pattern }];
+  return new RegExp(rules[i].pattern).test("x");
+};
+`,
+  "concat-spread.ts": `export const run = ({ parsedInput }: any) =>
+  new RegExp("^".concat(...[parsedInput.pattern])).test("x");
+`,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
   "reduce-callback.ts": `export const run = ({ parsedInput }: any) =>

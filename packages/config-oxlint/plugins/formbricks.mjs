@@ -361,18 +361,18 @@ const preferReadOnlyProps = {
  * followed only inside the file: through variables, destructuring, object spreads, closures declared
  * after the value, and the parameters of a function the file declares and calls with it
  * (`helper(tainted)`, `.action(fn)`, `rows.map(check)`). Not followed: a source in another file, the
- * return value of the file's own functions, `this.method(x)`, an unknown call (`decodeURIComponent(x)`
- * clears the taint), a request argument not named `req` or `request`, request headers or cookies, a
- * route's dynamic `params`, a closure declared before the value it reads, a write to a property (`o.p =
- * x`, `a.push(x)`), a spread argument, a method call (`this.m(x)`, `obj.m(x)`), a `var` that redeclares
- * a `catch` parameter, an assignment inside an expression that reads the same name earlier (`p + (p =
- * x)`), and a same-file call chain longer than the pass cap. A write clears a label only in
- * straight-line code of the scope (function or block) that declares the name; in a branch that scope
- * does not own, a loop or a closure it may not run, so it only adds to the label. Each arm of an `if`
- * or `?:` starts from the labels before it; after it, a name carries either arm's label. A loop body is
- * walked once, so taint a later iteration carries back to an earlier line is missed; a labeled block's
- * early `break` and an optional call `o?.f(…)` count as straight-line. A one-argument `.search(q)` on a
- * search client reads as a sink.
+ * return value of the file's own functions (a `replace` callback's return included), `this.method(x)`,
+ * an unknown call (`decodeURIComponent(x)` clears the taint), a request argument not named `req` or
+ * `request`, request headers or cookies, a route's dynamic `params`, a closure declared before the
+ * value it reads, a write to a property (`o.p = x`, `a.push(x)`), a spread argument, a method call
+ * (`this.m(x)`, `obj.m(x)`), a `var` that redeclares a `catch` parameter, an assignment inside an
+ * expression that reads the same name earlier (`p + (p = x)`), and a same-file call chain longer than
+ * the pass cap. A write clears a label only in straight-line code of the scope (function or block) that
+ * declares the name; in a branch that scope does not own, a loop or a closure it may not run, so it
+ * only adds to the label. Each arm of an `if` or `?:` starts from the labels before it; after it, a
+ * name carries either arm's label. A loop body is walked once, so taint a later iteration carries back
+ * to an earlier line is missed; a labeled block's early `break` and an optional call `o?.f(…)` count as
+ * straight-line. A one-argument `.search(q)` on a search client reads as a sink.
  *
  * A label says what is tainted: `false` (nothing), `true` (the whole value) or an object whose keys
  * label the value's properties (`{ parsedInput: true }` for a server action's first argument).
@@ -437,9 +437,22 @@ const mergeLabels = (a, b) => {
   return merged;
 };
 
+// What reading one element of a value gives: the whole label for a tainted value, otherwise the join of
+// its per-index labels (an element of `[{ pattern: tainted }]`, or `a[i]` with an index lint can't read).
+// Named keys (a handler's `{ parsedInput }`) are fields, not elements.
+const ARRAY_INDEX = /^(?:0|[1-9]\d*)$/;
+const elementLabel = (label, deep) => {
+  if (label === true) return deep;
+  if (!label) return false;
+  let joined = false;
+  for (const [key, value] of Object.entries(label)) if (ARRAY_INDEX.test(key)) joined = union(joined, value);
+  return joined || false;
+};
+
 const memberLabel = (label, key, deep) => {
   if (label === true) return deep;
-  if (label && key !== undefined && Object.hasOwn(label, key)) return label[key];
+  if (label && key === undefined) return elementLabel(label, deep);
+  if (label && Object.hasOwn(label, key)) return label[key];
   return false;
 };
 
@@ -480,7 +493,6 @@ const newScope = (isFunction, depth = 0) => ({
   branchDepth: 0,
 });
 
-// `export function f` / `export const f = …` declare `f` like the unwrapped statement.
 // The names a binding pattern declares: `p`, `{ a, b: [c] }`, `...rest`.
 const patternNames = (pattern, names = []) => {
   switch (pattern?.type) {
@@ -504,6 +516,7 @@ const patternNames = (pattern, names = []) => {
   return names;
 };
 
+// `export function f` / `export const f = …` declare `f` like the unwrapped statement.
 const declarationOf = (statement) =>
   statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
     ? statement.declaration
@@ -785,7 +798,7 @@ function walkTaint(program, policy) {
       visit(node.right);
       const label = labelOf(node.right);
       // `for (const x of tainted)` yields its elements; `for (const k in tainted)` its keys.
-      const element = label === true ? policy.deep : false;
+      const element = elementLabel(label, policy.deep);
       inBranch(() => {
         // Opened inside the branch: each iteration's loop variable belongs to the body.
         scopes.push(blockScope());
@@ -1245,18 +1258,21 @@ const noRequestRegexp = {
             if (!STRING_METHODS.has(name)) return false;
             return (
               labelOf(object) === true ||
-              insertedArguments(node).some((argument) => labelOf(argument) === true)
+              insertedArguments(node).some((argument) => labelOf(argument.argument ?? argument) === true)
             );
           },
           callbackLabels(node, labelOf, setParams) {
             const name = calleeName(node);
             if (node.type !== "CallExpression" || !ELEMENT_CALLBACKS.has(name)) return;
             const object = calleeObject(node);
-            if (!object || labelOf(object) !== true) return;
+            // This policy is deep: an element of a tainted value is tainted.
+            const element = object ? elementLabel(labelOf(object), true) : false;
+            if (!element) return;
             // `reduce((accumulator, element) => …)` gets the element second, and with no initial value
             // the first element as the accumulator too.
             const reduces = name === "reduce" || name === "reduceRight";
-            setParams(node.arguments[0], reduces ? [node.arguments.length < 2, true] : [true]);
+            const accumulator = node.arguments.length < 2 ? element : false;
+            setParams(node.arguments[0], reduces ? [accumulator, element] : [element]);
           },
           sink(node, labelOf) {
             const name = calleeName(node);
