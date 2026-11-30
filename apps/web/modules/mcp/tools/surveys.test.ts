@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { z } from "zod";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
-import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
+import { buildV3AuditLog, queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
+import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   createdResponse,
   noContentResponse,
@@ -11,6 +12,7 @@ import {
   problemForbidden,
   problemProjectionPending,
   problemSurveyHasLinkedCreatives,
+  problemTooManyRequests,
   problemVisibilityBlocked,
   successListResponse,
   successResponse,
@@ -86,6 +88,11 @@ vi.mock("@/app/api/v3/surveys/visibility/operations", () => ({
 vi.mock("@/app/api/v3/lib/audit", () => ({
   buildV3AuditLog: vi.fn(),
   queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
+  skipV3AuditLog: vi.fn(),
+}));
+
+vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({
+  applyV3OperationRateLimit: vi.fn().mockResolvedValue(null),
 }));
 
 vi.mock("@formbricks/logger", () => ({
@@ -1072,6 +1079,97 @@ describe("registerSurveyTools", () => {
     expect(JSON.stringify(result.structuredContent)).toContain(
       "Archiving was not confirmed, so nothing was archived."
     );
+  });
+
+  // The sealed state names the tool and the survey, so an agreement given for one cannot archive another,
+  // and an accepted delete_survey prompt cannot archive the same survey.
+  describe("archive_survey sealed confirmation", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const answered = (state: { tool: string; resourceId: string }) => {
+      const context = elicitingOAuthContext(authInfo);
+      return {
+        ...context,
+        mcpReq: {
+          ...context.mcpReq,
+          inputResponses: { confirm: { action: "accept", content: { confirm: true } } },
+          requestState: () => state,
+        },
+      };
+    };
+
+    test("archives once the user accepts the prompt for this survey", async () => {
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(archiveV3Survey).mockResolvedValue(
+        successResponse(
+          { id: surveyId, status: "paused", archivedAt: "2026-11-23T10:00:00.000Z" },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await createToolServer()
+        .tools.get("archive_survey")!
+        .handler({ surveyId }, answered({ tool: "archive_survey", resourceId: surveyId }));
+
+      expect(result.isError).toBeFalsy();
+      expect(archiveV3Survey).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ surveyId }));
+    });
+
+    test.each([
+      ["another tool", { tool: "delete_survey", resourceId: surveyId }],
+      ["another survey", { tool: "archive_survey", resourceId: "clyy1234567890123456789012" }],
+    ])("refuses an agreement sealed for %s", async (_label, state) => {
+      const result = await createToolServer()
+        .tools.get("archive_survey")!
+        .handler({ surveyId }, answered(state));
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain(
+        "The confirmation did not match this request, so nothing was archived."
+      );
+      expect(archiveV3Survey).not.toHaveBeenCalled();
+    });
+  });
+
+  // The REST route charges the visibility budget in its wrapper, which an MCP call never passes.
+  describe("set_survey_visibility rate limit", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const userAuthInfo = { ...readOnlyOAuthAuthInfo, scopes: ["surveys:read", "surveys:write"] };
+
+    test("charges the visibility budget to the user once, then changes it", async () => {
+      vi.mocked(changeV3SurveyVisibility).mockResolvedValue(
+        successResponse({ id: surveyId, visibility: "restricted" }, { requestId: "req_tool" })
+      );
+
+      await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "restricted" }, { http: { authInfo: userAuthInfo } });
+
+      expect(applyV3OperationRateLimit).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          config: expect.objectContaining({ namespace: "api:v3:surveys:visibility", allowedPerInterval: 10 }),
+          authentication: expect.objectContaining({ user: expect.objectContaining({ id: "user_1" }) }),
+          instance: "/api/mcp",
+        })
+      );
+      expect(changeV3SurveyVisibility).toHaveBeenCalledTimes(1);
+    });
+
+    test("answers the 429 without changing anything, and does not audit it", async () => {
+      const auditLog = { status: "failure" as const };
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+      vi.mocked(applyV3OperationRateLimit).mockResolvedValueOnce(
+        problemTooManyRequests("req_tool", "Too many visibility changes", 30, "/api/mcp")
+      );
+
+      const result = await createToolServer()
+        .tools.get("set_survey_visibility")!
+        .handler({ surveyId, visibility: "restricted" }, { http: { authInfo: userAuthInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.structuredContent)).toContain("429");
+      expect(changeV3SurveyVisibility).not.toHaveBeenCalled();
+      expect(skipV3AuditLog).toHaveBeenCalledWith(auditLog);
+    });
   });
 
   describe("set_survey_visibility sharing confirmation", () => {

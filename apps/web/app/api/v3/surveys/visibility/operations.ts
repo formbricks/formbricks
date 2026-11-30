@@ -5,7 +5,6 @@ import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   problemBadRequest,
   problemForbidden,
@@ -19,7 +18,6 @@ import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { can } from "@/lib/authorization";
 import { lockSurveyVisibility, reconcileSurveyRelationships } from "@/lib/authzed/survey";
 import { getPendingVisibility } from "@/lib/survey/visibility/policy";
-import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   type TLinkedCreative,
   toUnlinkedCreativeAuditEvents,
@@ -293,22 +291,6 @@ export async function changeV3SurveyVisibility(
   const log = logger.withContext({ requestId, surveyId });
 
   try {
-    // The route wrapper's custom limit never sees an MCP call, so the mutation charges its own budget
-    // here, once, for both surfaces: a loop of workspace → restricted is capped at 10/min per actor,
-    // which is what keeps the deployment-wide freshness guard (ENG-3282) out of reach.
-    const limited = await applyV3OperationRateLimit({
-      config: rateLimitConfigs.api.v3SurveyVisibility,
-      authentication: params.authentication,
-      requestId,
-      instance,
-    });
-    if (limited) {
-      // The wrapper's own 429s are not audited (it builds the entry after limiting); match that, and
-      // keep an over-limit row from carrying an unknown organization and target.
-      skipV3AuditLog(auditLog);
-      return limited;
-    }
-
     const parsed = ZV3SurveyVisibilityBody.safeParse(body);
     if (!parsed.success) {
       return problemBadRequest(requestId, "Invalid request body", {
@@ -325,6 +307,12 @@ export async function changeV3SurveyVisibility(
     if (caller.response) return caller.response;
     const { organizationId, userId, visibility } = caller;
     const requested = parsed.data.visibility;
+    // Named as soon as the caller may act on the survey, so a refused change (409, 422) is audited
+    // against it rather than an unknown organization and target.
+    if (auditLog) {
+      auditLog.organizationId = organizationId;
+      auditLog.targetId = surveyId;
+    }
 
     // Read outside the lock: attaching a connection does not take it. A race between a flip and an
     // attach is closed at dispatch instead, which skips a restricted survey whatever references it.
@@ -346,8 +334,6 @@ export async function changeV3SurveyVisibility(
     }
 
     if (auditLog) {
-      auditLog.organizationId = organizationId;
-      auditLog.targetId = surveyId;
       // Committed with the restriction: one event per unlinked creative, by the same caller.
       const events = toUnlinkedCreativeAuditEvents(auditLog, surveyId, unlinkedCreatives);
       await Promise.all(events.map((event) => queueV3AuditLog(event, requestId, log)));

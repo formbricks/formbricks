@@ -1,4 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
+import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
+import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
 import {
   archiveV3Survey,
@@ -14,6 +16,7 @@ import {
   withGeneratedInsertIds,
 } from "@/app/api/v3/surveys/lib/operations";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { getMcpAuthentication, getMcpRequestId, getMcpToolAuthInfo } from "../auth";
 import { responseToMcpToolResult } from "../errors";
@@ -520,15 +523,30 @@ export function registerSurveyTools(server: McpServer): void {
         runMcpMutation(
           ctx,
           { action: "visibilityChanged", resource: "survey", logContext: { surveyId: input.surveyId } },
-          ({ authentication, requestId, auditLog }) =>
-            changeV3SurveyVisibility({
+          async ({ authentication, requestId, auditLog }) => {
+            // The REST route charges this budget in its wrapper, which an MCP call never passes, so the
+            // tool charges the same one to the same principal: a workspace → restricted loop is capped at
+            // 10/min per actor on both surfaces together (ENG-3282's freshness guard stays out of reach).
+            const limited = await applyV3OperationRateLimit({
+              config: rateLimitConfigs.api.v3SurveyVisibility,
+              authentication,
+              requestId,
+              instance: MCP_API_ROUTE,
+            });
+            if (limited) {
+              // The wrapper does not audit its own 429s; neither does the tool.
+              skipV3AuditLog(auditLog);
+              return limited;
+            }
+            return changeV3SurveyVisibility({
               surveyId: input.surveyId,
               body: { visibility: input.visibility },
               authentication,
               requestId,
               instance: MCP_API_ROUTE,
               auditLog,
-            })
+            });
+          }
         );
 
       // Restricting narrows who can read; an API key is refused by the operation either way, so it gets

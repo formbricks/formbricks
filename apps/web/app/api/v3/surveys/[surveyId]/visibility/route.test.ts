@@ -1,4 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import "./route";
 
 const captured = vi.hoisted(() => ({ configs: [] as Record<string, unknown>[] }));
@@ -16,22 +17,20 @@ vi.mock("../../visibility/operations", () => ({
 }));
 
 describe("visibility route rate limiting", () => {
-  test("leaves the visibility budget to the operation, so REST and MCP charge it once", () => {
-    // Re-adding `customRateLimitConfig` here would charge REST twice (wrapper + operation) and halve the
-    // effective budget; the operation owns it because an MCP call never passes this wrapper.
-    expect(captured.configs.length).toBeGreaterThan(0);
-    for (const config of captured.configs) {
-      expect(config).not.toHaveProperty("customRateLimitConfig");
-    }
-    expect(captured.configs.some((config) => config.action === "visibilityChanged")).toBe(true);
+  // Charged by the wrapper, before parsing, so a malformed request spends it too; it replaces the general v3
+  // budget. `set_survey_visibility` charges the same budget itself, since an MCP call never passes here.
+  test("a change spends the visibility budget, in place of the general v3 one", () => {
+    const post = captured.configs.find((config) => config.action === "visibilityChanged");
+
+    expect(post).toMatchObject({ customRateLimitConfig: rateLimitConfigs.api.v3SurveyVisibility });
+    expect(post).not.toHaveProperty("rateLimit");
   });
 
-  test("spends only the operation's visibility budget on a change, not the general v3 budget too", () => {
-    const post = captured.configs.find((config) => config.action === "visibilityChanged");
+  test("a read keeps the wrapper's default budget", () => {
     const get = captured.configs.find((config) => config.action !== "visibilityChanged");
 
-    expect(post).toMatchObject({ rateLimit: false });
-    // The read has no budget of its own, so it keeps the wrapper's default.
+    expect(get).toBeDefined();
+    expect(get).not.toHaveProperty("customRateLimitConfig");
     expect(get).not.toHaveProperty("rateLimit");
   });
 });

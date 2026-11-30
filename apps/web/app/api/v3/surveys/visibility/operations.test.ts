@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
-import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { can } from "@/lib/authorization";
 import { lockSurveyVisibility, reconcileSurveyRelationships } from "@/lib/authzed/survey";
 import { unlinkSurveyCreatives } from "@/modules/ee/creatives/lib/linked-creatives";
@@ -21,7 +20,6 @@ vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), info: vi.fn(), warn: vi.fn() })) },
 }));
 vi.mock("@/app/api/v3/lib/audit", () => ({ queueV3AuditLog: vi.fn(), skipV3AuditLog: vi.fn() }));
-vi.mock("@/app/api/v3/lib/operation-rate-limit", () => ({ applyV3OperationRateLimit: vi.fn() }));
 vi.mock("@/modules/ee/creatives/lib/linked-creatives", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/creatives/lib/linked-creatives")>()),
   unlinkSurveyCreatives: vi.fn(),
@@ -104,31 +102,9 @@ beforeEach(() => {
   vi.mocked(getSurveyVisibilityImpact).mockResolvedValue({ memberCount: 3, responseCount: 7 });
   vi.mocked(reconcileSurveyRelationships).mockResolvedValue({ passes: 1, status: "projected" });
   vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "user_1", name: "Ada" } as never);
-  vi.mocked(applyV3OperationRateLimit).mockResolvedValue(null);
 });
 
 describe("POST …/visibility", () => {
-  test("charges the mutation's own budget once, on both surfaces", async () => {
-    await post({ visibility: "restricted" });
-
-    expect(vi.mocked(applyV3OperationRateLimit)).toHaveBeenCalledExactlyOnceWith({
-      config: expect.objectContaining({ namespace: "api:v3:surveys:visibility", allowedPerInterval: 10 }),
-      authentication: session,
-      requestId,
-      instance,
-    });
-  });
-
-  test("answers its own 429 without reading the survey, and does not audit it", async () => {
-    const refused = new Response(null, { status: 429 });
-    const auditLog = {};
-    vi.mocked(applyV3OperationRateLimit).mockResolvedValueOnce(refused);
-
-    expect(await post({ visibility: "restricted" }, session, auditLog)).toBe(refused);
-    expect(vi.mocked(getAuthorizedV3Survey)).not.toHaveBeenCalled();
-    expect(skipV3AuditLog).toHaveBeenCalledWith(auditLog);
-  });
-
   test("400 for a body with an unknown key, marked unsupported_field", async () => {
     const response = await post({ visibility: "restricted", owner: "someone" });
 
@@ -188,7 +164,9 @@ describe("POST …/visibility", () => {
     vi.mocked(findSurveyOutboundBlockers).mockResolvedValue(blockers as never);
     const tx = store(row());
 
-    const response = await post({ visibility: "restricted" });
+    const auditLog: Record<string, unknown> = {};
+
+    const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(409);
     expect(await json(response)).toMatchObject({
@@ -196,6 +174,8 @@ describe("POST …/visibility", () => {
       details: { blockers },
     });
     expect(tx.$executeRaw).not.toHaveBeenCalled();
+    // The refusal is audited against this survey, not an unknown target.
+    expect(auditLog).toMatchObject({ organizationId: "org_1", targetId: SURVEY_ID });
   });
 
   test("409 names the creatives read under the lock a creative link takes, not those read before it", async () => {
@@ -269,10 +249,13 @@ describe("POST …/visibility", () => {
     vi.mocked(findSurveyOutboundBlockers).mockResolvedValue([{ id: "wh_1", name: "x", type: "webhook" }]);
     store(row({ ownerId: null }));
 
-    const response = await post({ visibility: "restricted" });
+    const auditLog: Record<string, unknown> = {};
+
+    const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(422);
     expect((await json(response)).code).toBe("visibility_change_not_allowed");
+    expect(auditLog).toMatchObject({ organizationId: "org_1", targetId: SURVEY_ID });
   });
 
   test("200 no-op writes nothing, projects nothing, and is not audited", async () => {
@@ -425,8 +408,6 @@ describe("GET …/visibility", () => {
       version: 2,
       visibility: "workspace",
     });
-    // Reads spend nothing: the budget is for mutations, which are what can arm the freshness guard.
-    expect(vi.mocked(applyV3OperationRateLimit)).not.toHaveBeenCalled();
   });
 
   test.each([
