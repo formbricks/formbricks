@@ -541,12 +541,15 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     const privateSegment = storedSegment({ title: SURVEY_2_ID, isPrivate: true });
     mocks.getSegment.mockResolvedValue(privateSegment);
     mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(true);
+    // The hidden survey is not writable either: the hidden check must answer before the write check names it.
+    mocks.getExistingWorkspaceSurveyIds.mockResolvedValue(new Set());
 
     const response = await update({ filters: FILTERS });
 
     expect(response.status).toBe(403);
     expect((await response.json()).detail).toBe("You are not authorized to access this resource");
     expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(privateSegment, memberActor);
+    expect(mocks.getExistingWorkspaceSurveyIds).not.toHaveBeenCalled();
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
 

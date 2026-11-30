@@ -301,7 +301,8 @@ export async function updateSegmentOperation({
     ]);
     oldObject = storedSegment;
     // ENG-7556: a private segment is its survey's targeting, and the answer carries its filters. Checked
-    // before the write check below, so a hidden survey's segment answers 404, not a 403 naming it.
+    // before the write check below, so a hidden survey's segment gets the uniform 403, not the 403 naming
+    // the surveys it targets.
     if (await isPrivateSegmentOfHiddenSurvey(oldObject, actor)) {
       throw new ResourceNotFoundError("segment", segmentId);
     }
