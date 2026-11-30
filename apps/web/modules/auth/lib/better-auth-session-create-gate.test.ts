@@ -51,8 +51,8 @@ describe("gateSessionCreate", () => {
   // Every other way a session is created belongs to an SSO user signing in with SSO, or follows a password
   // step the check already passed. Flagging them would lock every licensed SSO user out of SSO itself.
   test.each([
-    ["the SSO callback", "/callback/google"],
-    ["the generic OAuth callback", "/oauth2/callback/openid"],
+    ["the SSO callback", "/callback/:id"],
+    ["the generic OAuth callback", "/oauth2/callback/:providerId"],
     ["the SSO recovery sign-in", "/sso-recovery/sign-in"],
     ["the two-factor verify after a password step", "/two-factor/verify-totp"],
     ["the email-verification auto sign-in", "/verify-email"],

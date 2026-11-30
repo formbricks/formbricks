@@ -24,6 +24,7 @@ const SSO_SIGN_IN_REQUIRED_MESSAGE = "Password sign-in is off for accounts that 
  * account all keep answering exactly as before. The caller passes `isPasswordSignIn` only for the
  * password endpoint, which keeps the gate off every other way a session is minted: the SSO callbacks, the
  * recovery sign-in, and the two-factor verify that follows a password step this check has already passed.
+ * A provider switched on during the few minutes the two-factor cookie lives does not stop that verify.
  *
  * A failed account lookup throws, so the sign-in fails rather than slipping through. The licence check
  * does not throw: an unreachable licence server past its grace period reads as unlicensed, which hides the
