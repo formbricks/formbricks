@@ -75,7 +75,8 @@ export interface TLegacyTwoFactorCopyStats {
   unreadable: number;
 }
 
-export type TUnreadableReason = "decrypt" | "secret_shape" | "backup_codes_shape";
+const UNREADABLE_REASONS = ["decrypt", "secret_shape", "backup_codes_shape"] as const;
+export type TUnreadableReason = (typeof UNREADABLE_REASONS)[number];
 
 class UnreadableSetupError extends Error {
   constructor(readonly reason: TUnreadableReason) {
@@ -199,8 +200,9 @@ type TRowOutcome = "copied" | "skipped" | "unreadable";
 /** Both keys, or the problem that stops the run. The message names the variable, never its value. */
 const checkKeys = (keys: TLegacyTwoFactorKeys): { keys: TReadableKeys } | { problem: string } => {
   const { encryptionKey, betterAuthSecret } = keys;
-  if (!encryptionKey)
+  if (!encryptionKey) {
     return { problem: "ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read" };
+  }
   if (!isUsableLegacyKey(encryptionKey)) {
     return {
       problem:
@@ -252,7 +254,10 @@ const copyRow = async (
  * integrity check) it can instead yield garbage that fails the shape check.
  */
 const logSummary = (stats: TLegacyTwoFactorCopyStats, reasons: Map<TUnreadableReason, number>): void => {
-  const byReason = [...reasons].map(([reason, count]) => `${reason}: ${count.toString()}`).join(", ");
+  // A fixed order, so the line reads the same on every run and can be grepped or alerted on.
+  const byReason = UNREADABLE_REASONS.filter((reason) => reasons.has(reason))
+    .map((reason) => `${reason}: ${(reasons.get(reason) ?? 0).toString()}`)
+    .join(", ");
   const reasonSuffix = byReason ? ` (${byReason})` : "";
   const summary = `Legacy two-factor copy complete: ${stats.copied.toString()} copied, ${stats.skipped.toString()} skipped, ${stats.unreadable.toString()} unreadable${reasonSuffix}`;
 
