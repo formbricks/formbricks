@@ -5,12 +5,14 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { resetDb } from "@/integration/reset-db";
 import { AUTH_SECRET, ENCRYPTION_KEY } from "@/lib/constants";
+import { symmetricEncrypt } from "@/lib/crypto";
 import { auth } from "@/modules/auth/lib/auth";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 // The data migration under test (auto-discovered by the migration runner).
 import { copyLegacyTwoFactor } from "../../../packages/database/migration/20261130120000_copy_legacy_two_factor/migration";
 import { PASSWORD, allCookies, createLegacyUser } from "./legacy-two-factor-copy";
+import { waitForBlockOn } from "./postgres-locks";
 
 /**
  * ENG-1825 against real Postgres: the 6.3 data migration carries legacy 2FA setups into Better Auth's
@@ -169,74 +171,83 @@ describe("legacy 2FA copy (real Postgres)", () => {
     expect(await storedBackupCodes(user.id)).toEqual(["67890-67890"]);
   });
 
-  test("racing 6.2's sign-in upsert leaves exactly one readable row per user", async () => {
-    const secrets = Array.from({ length: 12 }, () => generateTotpSecret());
-    const users = await Promise.all(
-      secrets.map((secret, index) =>
-        createLegacyUser({
-          email: `race-${index.toString()}@example.com`,
-          twoFactorEnabled: true,
-          secret,
-          backupCodes: ["aaaaabbbbb"],
-        })
-      )
-    );
-    const secretConfig = (await auth.$context).secretConfig;
-    // The upsert the 6.2 sign-in heal and settings flow run (`better-auth-two-factor-backfill.ts`).
-    const legacyUpsert = async (userId: string) => {
-      const user = await prisma.user.findUniqueOrThrow({ where: { id: userId } });
-      const data = await buildReencodedTwoFactorData(user.twoFactorSecret!, user.backupCodes, secretConfig);
-      await prisma.twoFactor.upsert({
-        where: { userId },
-        update: { ...data, verified: true },
-        create: { userId, ...data, verified: true },
-      });
-    };
-
-    const [stats] = await Promise.all([
-      runCopy(),
-      ...users.map((user) =>
-        // The upsert can lose its own create race to the migration; 6.2 swallows that, and so do we.
-        legacyUpsert(user.id).catch((error: unknown) => {
-          expect((error as { code?: string }).code).toBe("P2002");
-        })
-      ),
-    ]);
-
-    expect(stats.copied + stats.skipped).toBe(stats.candidates);
-    expect(stats.unreadable).toBe(0);
-    expect(await prisma.twoFactor.count()).toBe(users.length);
-    await signInWithCode("race-0@example.com", secrets[0]);
-    await signInWithCode("race-11@example.com", secrets[11]);
-    expect(await sessionsOf(users[0].id)).toBe(1);
-    expect(await sessionsOf(users[11].id)).toBe(1);
+  /** The migration's handle, with `beforeInsert` run between its read of a page and each insert. */
+  const interleave = (beforeInsert: () => Promise<unknown>) => ({
+    $queryRawUnsafe: prisma.$queryRawUnsafe.bind(prisma),
+    $executeRawUnsafe: async (...args: Parameters<typeof prisma.$executeRawUnsafe>) => {
+      await beforeInsert();
+      return prisma.$executeRawUnsafe(...args);
+    },
   });
+  const SKIPPED_ONE = { candidates: 1, copied: 0, skipped: 1, unreadable: 0 };
 
-  test("skips a setup that changes between the read and the insert", async () => {
+  test.each([
+    ["turned off", { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null }],
+    // Still on, but with a new secret: only the secret comparison catches it.
+    ["set up again", { twoFactorSecret: symmetricEncrypt(generateTotpSecret(), ENCRYPTION_KEY) }],
+  ])("skips a setup a 6.2 pod %s between the read and the insert", async (_label, change) => {
     const user = await createLegacyUser({
-      email: "re-enrolled@example.com",
+      email: "changed@example.com",
       twoFactorEnabled: true,
       secret: generateTotpSecret(),
       backupCodes: ["aaaaabbbbb"],
     });
-    // A 6.2 pod turns 2FA off for this user right after the migration read the row.
-    const interleaved = {
-      $queryRawUnsafe: prisma.$queryRawUnsafe.bind(prisma),
-      $executeRawUnsafe: async (...args: Parameters<typeof prisma.$executeRawUnsafe>) => {
-        await prisma.user.update({
+    const handle = interleave(() => prisma.user.update({ where: { id: user.id }, data: change }));
+
+    expect(await copyLegacyTwoFactor(handle as never, KEYS)).toEqual(SKIPPED_ONE);
+    expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  test("keeps a row that appears between the read and the insert, used codes included", async () => {
+    const user = await createLegacyUser({
+      email: "healed-meanwhile@example.com",
+      twoFactorEnabled: true,
+      secret: generateTotpSecret(),
+      backupCodes: ["aaaaabbbbb", "cccccddddd"],
+    });
+    // The 6.2 sign-in heal writes the row, and the user spends a code, after the migration read the page.
+    const handle = interleave(async () => {
+      if (await prisma.twoFactor.count({ where: { userId: user.id } })) return;
+      const secretConfig = (await auth.$context).secretConfig;
+      const fresh = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
+      await prisma.twoFactor.create({
+        data: {
+          userId: user.id,
+          verified: true,
+          ...(await buildReencodedTwoFactorData(fresh.twoFactorSecret!, fresh.backupCodes, secretConfig)),
+        },
+      });
+      await signInWithBackupCode("healed-meanwhile@example.com", "aaaaa-bbbbb");
+    });
+
+    expect(await copyLegacyTwoFactor(handle as never, KEYS)).toEqual(SKIPPED_ONE);
+    expect(await storedBackupCodes(user.id)).toEqual(["ccccc-ddddd"]);
+  });
+
+  test("waits for an open transaction that turns 2FA off, then leaves the user alone", async () => {
+    const user = await createLegacyUser({
+      email: "sso-recovered@example.com",
+      twoFactorEnabled: true,
+      secret: generateTotpSecret(),
+      backupCodes: ["aaaaabbbbb"],
+    });
+    let copy: ReturnType<typeof runCopy> | undefined;
+
+    // The SSO recovery strip turns 2FA off in an interactive transaction and commits only later.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.user.update({
           where: { id: user.id },
           data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
         });
-        return prisma.$executeRawUnsafe(...args);
+        copy = runCopy();
+        // The copy still reads the committed row as a candidate, then has to wait on the user row's lock.
+        await waitForBlockOn(tx);
       },
-    };
+      { timeout: 15_000 }
+    );
 
-    expect(await copyLegacyTwoFactor(interleaved as never, KEYS)).toEqual({
-      candidates: 1,
-      copied: 0,
-      skipped: 1,
-      unreadable: 0,
-    });
+    expect(await copy).toEqual(SKIPPED_ONE);
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 

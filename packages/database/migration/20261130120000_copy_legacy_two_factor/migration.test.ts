@@ -2,7 +2,7 @@ import { xchacha20poly1305 } from "@noble/ciphers/chacha.js";
 import { hexToBytes } from "@noble/ciphers/utils.js";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { createCipheriv, randomBytes } from "node:crypto";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import {
   buildTwoFactorValues,
@@ -145,6 +145,7 @@ describe("copyLegacyTwoFactor", () => {
     expect(sql).not.toMatch(/DO UPDATE|UPDATE "TwoFactor"/);
     expect(sql).toContain(`u."twoFactorSecret" = $5`);
     expect(sql).toContain(`u."backupCodes" IS NOT DISTINCT FROM $6`);
+    expect(sql).toContain("FOR SHARE");
     expect(id).toMatch(/^[a-z0-9]{24}$/);
     expect(decryptBetterAuth(secret as string)).toBe("12345678901234567890");
     expect(JSON.parse(decryptBetterAuth(backupCodes as string))).toEqual([]);
@@ -189,13 +190,11 @@ describe("copyLegacyTwoFactor", () => {
       { encryptionKey: ENCRYPTION_KEY, betterAuthSecret: undefined },
       "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set",
     ],
-  ])("without a key every candidate is unreadable and nothing is written", async (keys, message) => {
+  ])("refuses to run without a key once there is a setup to copy, writing nothing", async (keys, message) => {
     const prisma = prismaWith([[row("a")]]);
-    const stats = await copyLegacyTwoFactor(prisma as never, keys);
 
-    expect(stats).toEqual({ candidates: 1, copied: 0, skipped: 0, unreadable: 1 });
+    await expect(copyLegacyTwoFactor(prisma as never, keys)).rejects.toThrow(message);
     expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining(message));
   });
 
   test("does nothing on a database with no candidates, even without keys", async () => {
@@ -231,6 +230,10 @@ describe("copyLegacyTwoFactor", () => {
 });
 
 describe("copyLegacyTwoFactorMigration", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   test("is an autocommit data migration that reads the keys from the environment", async () => {
     expect(copyLegacyTwoFactorMigration).toMatchObject({ type: "data", transactional: false });
     vi.stubEnv("ENCRYPTION_KEY", ENCRYPTION_KEY);
@@ -248,7 +251,6 @@ describe("copyLegacyTwoFactorMigration", () => {
 
     const secret = (prisma.$executeRawUnsafe.mock.calls[0] as unknown[])[2] as string;
     expect(decryptBetterAuth(secret)).toBe("12345678901234567890");
-    vi.unstubAllEnvs();
   });
 
   function row(id: string) {

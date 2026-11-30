@@ -36,7 +36,10 @@ export const decryptLegacyValue = (payload: string, encryptionKey: string): stri
   }
 
   const [ivHex, encryptedHex, tagHex] = parts;
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, LEGACY_IV_HEX));
+  // `symmetricEncrypt` always wrote a 16-byte tag; pinning it refuses a truncated one.
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(ivHex, LEGACY_IV_HEX), {
+    authTagLength: 16,
+  });
   decipher.setAuthTag(Buffer.from(tagHex, "hex"));
   return decipher.update(encryptedHex, "hex", "utf8") + decipher.final("utf8");
 };
