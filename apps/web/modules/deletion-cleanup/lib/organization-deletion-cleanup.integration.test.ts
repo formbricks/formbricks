@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { deleteOrganization } from "@/lib/organization/service";
 import { deleteHubTenantData } from "@/modules/hub/service";
+import { CLEANUP_SETTLE_MS } from "./constants";
 import { drainDeletionCleanups } from "./drain";
 import { enqueueOrganizationDeletionCleanups } from "./enqueue";
 
@@ -46,18 +47,32 @@ describe("deleting an organisation (real Postgres)", () => {
     await prisma.feedbackDirectory.create({ data: { name: "Theirs", organizationId: otherOrganizationId } });
   });
 
-  test("purges every feedback directory's tenant straight after commit, and leaves nothing queued", async () => {
+  const purgedTenants = () =>
+    vi
+      .mocked(deleteHubTenantData)
+      .mock.calls.map(([id]) => id)
+      .sort();
+
+  test("purges every feedback directory's tenant straight after commit, then once more after the settle time", async () => {
     vi.mocked(deleteHubTenantData).mockResolvedValue({ data: purged, error: null });
 
     await deleteOrganization(organizationId);
 
     expect(await prisma.organization.findUnique({ where: { id: organizationId } })).toBeNull();
-    expect(
-      vi
-        .mocked(deleteHubTenantData)
-        .mock.calls.map(([id]) => id)
-        .sort()
-    ).toEqual([...directoryIds].sort());
+    expect(purgedTenants()).toEqual([...directoryIds].sort());
+    // Only the second sweep is left, for a record that was still on its way to the Hub.
+    const later = await queueRows();
+    expect(later.map((row) => row.tenantIds[0]).sort()).toEqual([...directoryIds].sort());
+    for (const row of later) {
+      expect(row).toMatchObject({ kind: "hubTenant", attempts: 0, lastError: null });
+      expect(row.nextAttemptAt.getTime()).toBeGreaterThan(Date.now() + CLEANUP_SETTLE_MS - 60_000);
+    }
+
+    // Once due, the drain job sweeps each tenant again and the queue empties.
+    await prisma.deletionCleanup.updateMany({ data: { nextAttemptAt: new Date() } });
+    vi.mocked(deleteHubTenantData).mockClear();
+    await expect(drainDeletionCleanups()).resolves.toEqual({ done: 2, again: 0, failed: 0 });
+    expect(purgedTenants()).toEqual([...directoryIds].sort());
     expect(await queueRows()).toEqual([]);
   });
 
@@ -66,11 +81,11 @@ describe("deleting an organisation (real Postgres)", () => {
 
     await deleteOrganization(organizationId);
 
-    // The organisation is gone either way; its tenants wait in the queue, one row each.
+    // The organisation is gone either way; the failed purges wait in the queue, one row per tenant.
     expect(await prisma.organization.findUnique({ where: { id: organizationId } })).toBeNull();
-    const rows = await queueRows();
-    expect(rows.map((row) => row.tenantIds[0]).sort()).toEqual([...directoryIds].sort());
-    for (const row of rows) {
+    const failed = (await queueRows()).filter((row) => row.attempts > 0);
+    expect(failed.map((row) => row.tenantIds[0]).sort()).toEqual([...directoryIds].sort());
+    for (const row of failed) {
       expect(row).toMatchObject({
         kind: "hubTenant",
         organizationId,
@@ -82,18 +97,13 @@ describe("deleting an organisation (real Postgres)", () => {
       expect(row.nextAttemptAt.getTime()).toBeGreaterThan(Date.now());
     }
 
-    // The backoff passes and the Hub answers again: the drain job finishes the purge.
+    // The backoff passes and the Hub answers again: the drain job finishes the purges and the later sweeps.
     await prisma.deletionCleanup.updateMany({ data: { nextAttemptAt: new Date() } });
     vi.mocked(deleteHubTenantData).mockClear().mockResolvedValue({ data: purged, error: null });
 
-    await expect(drainDeletionCleanups()).resolves.toEqual({ done: 2, again: 0, failed: 0 });
+    await expect(drainDeletionCleanups()).resolves.toEqual({ done: 4, again: 0, failed: 0 });
 
-    expect(
-      vi
-        .mocked(deleteHubTenantData)
-        .mock.calls.map(([id]) => id)
-        .sort()
-    ).toEqual([...directoryIds].sort());
+    expect(purgedTenants()).toEqual([...directoryIds, ...directoryIds].sort());
     expect(await queueRows()).toEqual([]);
   });
 

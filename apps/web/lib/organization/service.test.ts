@@ -625,7 +625,7 @@ describe("Organization Service", () => {
 
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ organizationId: "org1" }),
-        "Deferred a deleted organization's Hub purge to the drain job"
+        "Deferred a deleted organization's Hub purge"
       );
       // The storage cleanup after it still runs.
       expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledTimes(1);

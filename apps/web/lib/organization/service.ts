@@ -328,12 +328,7 @@ export const updateOrganization = async (
   }
 };
 
-/**
- * Delete an organisation and everything it owns. Its Hub tenants (one per feedback directory) are purged
- * through the deletion cleanup queue (ENG-7614): the purge is queued in the delete's transaction, so a delete
- * that commits always gets it and one that rolls back queues nothing, and it is drained straight after commit
- * and retried with backoff until the Hub has done it.
- */
+/** Its Hub tenants are purged through the deletion cleanup queue, queued in the transaction (ENG-7614). */
 export const deleteOrganization = async (organizationId: string) => {
   validateInputs([organizationId, ZId]);
   try {
@@ -385,25 +380,12 @@ export const deleteOrganization = async (organizationId: string) => {
             },
           },
         });
-        const queued = await enqueueOrganizationDeletionCleanups(tx, {
-          organizationId,
-          tenantIds: deleted.feedbackDirectories.map(({ id }) => id),
-        });
-        return { deletedOrganization: deleted, drainNowIds: queued.drainNowIds };
+        const tenantIds = deleted.feedbackDirectories.map(({ id }) => id);
+        const { drainNowIds } = await enqueueOrganizationDeletionCleanups(tx, { organizationId, tenantIds });
+        return { deletedOrganization: deleted, drainNowIds };
       },
       { timeout: 60_000 }
     );
-
-    // The organisation is already gone, so a failure here must not reach the caller, who would retry a delete
-    // that happened: what isn't done now stays queued for the drain job.
-    try {
-      await drainDeletionCleanups({ ids: drainNowIds });
-    } catch (error) {
-      logger.error(
-        { err: error, organizationId },
-        "Deferred a deleted organization's Hub purge to the drain job"
-      );
-    }
 
     await runPostCommitProjection("organization_delete_relationship_cleanup", () =>
       deleteOrganizationRelationships(organizationId)
@@ -434,6 +416,13 @@ export const deleteOrganization = async (organizationId: string) => {
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;
     if (IS_FORMBRICKS_CLOUD && stripeCustomerId) {
       await cleanupStripeCustomer(stripeCustomerId);
+    }
+
+    // Never thrown: the delete happened, and what isn't done now stays queued for the drain job.
+    try {
+      await drainDeletionCleanups({ ids: drainNowIds });
+    } catch (error) {
+      logger.error({ err: error, organizationId }, "Deferred a deleted organization's Hub purge");
     }
 
     // Best-effort: remove each workspace's uploaded files (survey media, logos, response

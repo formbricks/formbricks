@@ -194,23 +194,31 @@ export type TOrganizationDeletionCleanupInput = {
 };
 
 /**
- * Queue the Hub purge of a deleted organisation (ENG-7614): one `hubTenant` row per feedback directory, due at
- * once. Call it inside the delete's transaction, with the directories the delete returned: a delete that
- * commits always gets its purge, retried with the drain's backoff until the Hub has done it, and one that
- * rolls back queues nothing. The purge is idempotent on the Hub, so a retry after a timeout is safe.
+ * Queue the Hub purge of a deleted organisation (ENG-7614): two `hubTenant` rows per feedback directory. Call
+ * it inside the delete's transaction, with the directories the delete returned: a delete that commits always
+ * gets its purge, retried with the drain's backoff until the Hub has done it, and one that rolls back queues
+ * nothing. The purge is idempotent on the Hub, so a retry after a timeout is safe.
  *
- * Returns the ids to drain straight after commit. The organisation's storage is not queued here: it is still
- * removed best-effort by the caller.
+ * The first row is drained straight after commit (its id is returned). The second sweeps the tenant once
+ * more after `CLEANUP_SETTLE_MS`, for a record that was on its way to the Hub when the organisation went, as
+ * a deleted survey's Hub cleanup waits for one.
  */
 export const enqueueOrganizationDeletionCleanups = async (
   tx: Prisma.TransactionClient,
   { organizationId, tenantIds }: TOrganizationDeletionCleanupInput
-): Promise<{ drainNowIds: string[] }> =>
-  insertCleanups(
+): Promise<{ drainNowIds: string[] }> => {
+  const rows = tenantIds.map((tenantId) => ({
+    organizationId,
+    kind: "hubTenant" as const,
+    tenantIds: [tenantId],
+  }));
+  const settledAt = new Date(Date.now() + CLEANUP_SETTLE_MS);
+  return insertCleanups(
     tx,
-    tenantIds.map((tenantId) => ({ organizationId, kind: "hubTenant" as const, tenantIds: [tenantId] })),
-    []
+    rows,
+    rows.map((row) => ({ ...row, nextAttemptAt: settledAt }))
   );
+};
 
 /** Every feedback directory of the organisation: a Hub tenant that may hold the deleted data's records. */
 const readTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
