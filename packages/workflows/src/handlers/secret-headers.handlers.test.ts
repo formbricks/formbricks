@@ -389,6 +389,22 @@ describe("secret headers on patch", () => {
     ]);
   });
 
+  test("a stale updatedAt fails before a Replace touches the stored secret (ENG-3080)", async () => {
+    const res = await handlers.patch({
+      req: jsonRequest("PATCH", {
+        definition: definitionWith([{ name: "Authorization", secret: true, value: "rotated" }]),
+        updatedAt: "2026-06-01T00:00:00.000Z",
+      }),
+      ctx: makeCtx(),
+      params: { workflowId },
+    });
+
+    expect(res.status).toBe(409);
+    expect(store.replace).not.toHaveBeenCalled();
+    expect(store.create).not.toHaveBeenCalled();
+    expect(service.updateWorkflow).not.toHaveBeenCalled();
+  });
+
   test("a secret id sent by the client is ignored, so no workflow can borrow another's secret", async () => {
     await handlers.patch({
       req: jsonRequest("PATCH", {

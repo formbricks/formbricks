@@ -16,6 +16,11 @@ description: >
 
   `status` is never changed here — use the lifecycle endpoints.
 minProperties: 1
+# The echoed fields alone are not a patch: at least one writable field must be present.
+anyOf:
+  - required: [name]
+  - required: [description]
+  - required: [definition]
 properties:
   name:
     type: string
