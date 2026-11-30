@@ -4,7 +4,6 @@ import { TResponseData, TResponseVariables } from "@formbricks/types/responses";
 import { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { structuredClone } from "@/lib/pollyfills/structuredClone";
 import {
-  checkForEmptyFallBackValue,
   createRecallTokenPattern,
   extractCompleteRecallIds,
   extractFallbackValue,
@@ -13,6 +12,7 @@ import {
   extractRecallInfo,
   fallbacks,
   findRecallInfoById,
+  getElementsWithEmptyFallbackValue,
   getFallbackValues,
   getRecallItems,
   headlineToRecall,
@@ -315,66 +315,43 @@ describe("recall utility functions", () => {
     });
   });
 
-  describe("checkForEmptyFallBackValue", () => {
-    test("identifies question with empty fallback value", () => {
-      const questionHeadline = { en: "Question with #recall:id1/fallback:# empty fallback" };
-      const survey = {
-        blocks: [
-          {
-            id: "b1",
-            elements: [
-              {
-                id: "q1",
-                headline: questionHeadline,
-              },
-            ],
-          },
-        ],
-      } as unknown as Parameters<typeof checkForEmptyFallBackValue>[0];
+  describe("getElementsWithEmptyFallbackValue", () => {
+    const buildSurvey = (
+      elements: { id: string; headline: Record<string, string>; subheader?: Record<string, string> }[]
+    ) =>
+      ({ blocks: [{ id: "b1", elements }] }) as unknown as Parameters<
+        typeof getElementsWithEmptyFallbackValue
+      >[0];
 
-      const result = checkForEmptyFallBackValue(survey, "en");
-      expect(result).toBe(survey.blocks[0].elements[0]);
+    test("lists every question with an empty fallback, not just the first", () => {
+      const survey = buildSurvey([
+        { id: "q1", headline: { en: "One #recall:id1/fallback:# empty" } },
+        { id: "q2", headline: { en: "Fine #recall:id1/fallback:default# here" } },
+        { id: "q3", headline: { en: "Three #recall:id2/fallback:# empty" } },
+      ]);
+
+      expect(getElementsWithEmptyFallbackValue(survey, "en").map((element) => element.id)).toEqual([
+        "q1",
+        "q3",
+      ]);
     });
 
-    test("identifies question with empty fallback in subheader", () => {
-      const questionSubheader = { en: "Subheader with #recall:id1/fallback:# empty fallback" };
-      const survey = {
-        blocks: [
-          {
-            id: "b1",
-            elements: [
-              {
-                id: "q1",
-                headline: { en: "Normal question" },
-                subheader: questionSubheader,
-              },
-            ],
-          },
-        ],
-      } as unknown as Parameters<typeof checkForEmptyFallBackValue>[0];
+    test("finds an empty fallback in a subheader", () => {
+      const survey = buildSurvey([
+        {
+          id: "q1",
+          headline: { en: "Normal question" },
+          subheader: { en: "Sub #recall:id1/fallback:# empty" },
+        },
+      ]);
 
-      const result = checkForEmptyFallBackValue(survey, "en");
-      expect(result).toBe(survey.blocks[0].elements[0]);
+      expect(getElementsWithEmptyFallbackValue(survey, "en").map((element) => element.id)).toEqual(["q1"]);
     });
 
-    test("returns null when no empty fallback values are found", () => {
-      const questionHeadline = { en: "Question with #recall:id1/fallback:default# valid fallback" };
-      const survey = {
-        blocks: [
-          {
-            id: "b1",
-            elements: [
-              {
-                id: "q1",
-                headline: questionHeadline,
-              },
-            ],
-          },
-        ],
-      } as unknown as Parameters<typeof checkForEmptyFallBackValue>[0];
+    test("returns nothing when every fallback is filled in", () => {
+      const survey = buildSurvey([{ id: "q1", headline: { en: "Q #recall:id1/fallback:default# valid" } }]);
 
-      const result = checkForEmptyFallBackValue(survey, "en");
-      expect(result).toBeNull();
+      expect(getElementsWithEmptyFallbackValue(survey, "en")).toEqual([]);
     });
   });
 
