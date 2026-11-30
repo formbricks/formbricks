@@ -40,7 +40,10 @@ import {
   isCustomCssBlockingManualSave,
 } from "@/modules/survey/editor/lib/custom-css-autosave";
 import { withPageDates } from "@/modules/survey/editor/lib/survey-dates";
-import { buildSurveySavePayload } from "@/modules/survey/editor/lib/survey-save-payload";
+import {
+  buildDraftSurveyToPersist,
+  buildSurveySavePayload,
+} from "@/modules/survey/editor/lib/survey-save-payload";
 import { hasUnsavedSurveyChanges, isJustSavedBypassValid } from "@/modules/survey/editor/lib/unsaved-changes";
 import { TSurveyDraft } from "@/modules/survey/editor/types/survey";
 import { ActivateDialog } from "@/modules/survey/visibility/components/activate-dialog";
@@ -378,7 +381,7 @@ export const SurveyMenuBar = ({
     draftPrimaryLabel = t("workspace.surveys.edit.save_and_close");
   }
 
-  /**
+  /*
    * **What every payload below sends for Embedded Data (ENG-2628).**
    *
    * `localSurvey.embeddedFields` is the editor's Embedded Data state — the Variables and Hidden
@@ -400,13 +403,6 @@ export const SurveyMenuBar = ({
    * normalizes all three away before comparing (`editor/lib/unsaved-changes.ts`). Without that
    * normalization a `isDeepEqual` fails on the key count alone and the auto-save never stops.
    */
-  const getDraftSurveyToPersist = (draftSurvey: TSurvey, segment: TSegment | null): TSurveyDraft => ({
-    ...draftSurvey,
-    closeOn: draftSurvey.publishOn ? null : draftSurvey.closeOn,
-    publishOn: null,
-    segment,
-    status: "draft",
-  });
 
   const handleBack = () => {
     if (hasUnsavedSurveyChanges(localSurvey, [survey, lastSavedSurveyRef.current])) {
@@ -606,7 +602,7 @@ export const SurveyMenuBar = ({
     try {
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
-      const savedSurvey = await saveSurveyDraft(getDraftSurveyToPersist(localSurvey, segment));
+      const savedSurvey = await saveSurveyDraft(buildDraftSurveyToPersist(localSurvey, segment));
 
       setIsSurveySaving(false);
       setLocalSurvey(savedSurvey);
