@@ -125,9 +125,10 @@ describe("ssoDatabaseHooks.user.create.before", () => {
 
   /**
    * ENG-2537. The documented way to reject here is `return false`, and it is what shipped — but Better
-   * Auth then resolves `createUser` to `null` and reads `createdUser.id` off it one line later, which
-   * 500s every rejected SSO sign-up. It must throw an APIError carrying a `code` instead: that is the
-   * shape the OAuth callback catches and converts into a redirect.
+   * Auth then resolves `createUser` to `null` and, before 1.7.22, read `createdUser.id` off it one line
+   * later, which 500d every rejected SSO sign-up (1.7.22+ answers a generic `unable_to_create_user`).
+   * It must throw an APIError carrying a `code` instead: that is the shape the OAuth callback catches
+   * and converts into a redirect naming our reason.
    */
   test("throws an APIError carrying the reason code when the provisioning gate rejects", async () => {
     vi.mocked(gateSsoProvisioning).mockResolvedValue({ action: "reject", reason: "missing_callback_url" });
@@ -1078,10 +1079,11 @@ describe("SSO sign-up persists the IdP's email_verified claim (real Better Auth,
 
   /**
    * ENG-2537, through the real framework rather than against the hook's return value. `return false`
-   * makes Better Auth resolve `createUser` to `null` and dereference it, and the resulting TypeError is
-   * caught and logged — which is what our own logger forwards to Sentry. Only a run against the real
-   * `createWithHooks` and `link-account` can tell that apart from a clean rejection, so this is the case
-   * that actually proves the fix: revert the throw to `return false` and the log assertion goes red.
+   * makes Better Auth resolve `createUser` to `null`; before 1.7.22 it dereferenced that, and the
+   * resulting TypeError was caught and logged — which is what our own logger forwards to Sentry. Only a
+   * run against the real `createWithHooks` and `link-account` can tell that apart from a clean rejection,
+   * so this is the case that actually proves the fix: revert the throw to `return false` and the redirect
+   * assertion goes red.
    */
   test("a gated reject redirects cleanly and reports no internal fault", async () => {
     vi.mocked(gateSsoProvisioning).mockResolvedValue({
@@ -1094,9 +1096,9 @@ describe("SSO sign-up persists the IdP's email_verified claim (real Better Auth,
     // Nothing was created: the throw aborts Better Auth's user+account transaction.
     expect(db.user).toHaveLength(0);
     expect(db.account).toHaveLength(0);
-    // The discriminating assertion. Returning `false` makes Better Auth fail the creation generically —
-    // it dereferences null, catches its own TypeError, and redirects with `error=unable_to_create_user`,
-    // logging the fault our own logger forwards to Sentry. An APIError carrying a `code` is recognised
+    // The discriminating assertion. Returning `false` makes Better Auth fail the creation generically and
+    // redirect with `error=unable_to_create_user` (before 1.7.22 it also dereferenced null and logged the
+    // TypeError, which our own logger forwards to Sentry). An APIError carrying a `code` is recognised
     // instead, so the redirect names OUR reason and nothing is reported as a fault.
     const location = callback.headers.get("location") ?? "";
     expect(location).toContain(`error=${SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE}`);

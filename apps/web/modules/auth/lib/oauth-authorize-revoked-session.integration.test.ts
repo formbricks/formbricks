@@ -18,7 +18,7 @@ import { MCP_OAUTH_SCOPES, getMcpResourceUrl } from "@/modules/auth/lib/oauth-ur
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 
 /**
- * GHSA-fvxx-76fc-893x, the part Better Auth 1.7.16 leaves open: the OAuth provider resolves the browser's
+ * GHSA-fvxx-76fc-893x, the part Better Auth 1.7.29 leaves open: the OAuth provider resolves the browser's
  * session with `getSessionFromCtx`, which trusts a still-valid `session_data` cookie (`cookieCache`, 5 min)
  * without asking Redis or Postgres. A session revoked in both stores could still mint an authorization
  * code, and a grant outlives the session. `oauthGrantReadsSessionStoreBeforeHandler` strips that cookie

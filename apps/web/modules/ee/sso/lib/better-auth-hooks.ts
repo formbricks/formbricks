@@ -177,7 +177,9 @@ export const ssoDatabaseHooks: NonNullable<BetterAuthOptions["databaseHooks"]> =
           // caught there and turned into a generic `unable_to_create_user` redirect — so not a 500 —
           // but the catch logs it, and `betterAuthLogger` forwards a caught non-APIError to Sentry.
           // Every rejected SSO sign-up therefore reported an internal fault for what is an ordinary
-          // policy decision (FORMBRICKS-19M).
+          // policy decision (FORMBRICKS-19M). Since Better Auth 1.7.22 (#12331) a `null` user no longer
+          // throws, but it still ends in that generic redirect, so the throw below is still needed for the
+          // tailored one.
           //
           // An APIError carrying a `code` is the shape the OAuth callback handles deliberately: it
           // catches one and turns it into a redirect naming that code (`api/routes/callback.mjs`),
