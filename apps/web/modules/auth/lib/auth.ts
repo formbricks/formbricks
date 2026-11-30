@@ -65,6 +65,7 @@ import { redisSecondaryStorage } from "./secondary-storage";
 import { signupPolicyBeforeHandler } from "./signup-policy";
 import { isInSignupRequest } from "./signup-request-context";
 import { TOTP_OPTIONS } from "./totp-step";
+import { refuseHttpSetupConfirmationBeforeHandler } from "./two-factor-setup-confirmation-gate";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
@@ -523,6 +524,10 @@ export const auth = betterAuth({
       // typed backup code up, and copy a setup that only lives in the old User columns (insert-only). After
       // the trust-device gate, which refuses `trustDevice` on the same paths. Returns a body patch only on
       // the verify paths, which nothing below matches. See better-auth-two-factor-verify.ts.
+      // ENG-1825: over HTTP, `/two-factor/verify-totp` must not confirm a pending setup; only the in-app
+      // confirmation route may, so the licence check, audit, email and sign-out of other sessions run.
+      // Ahead of the verify hook, so a refused request claims no step. See two-factor-setup-confirmation-gate.ts.
+      await refuseHttpSetupConfirmationBeforeHandler(ctx);
       const verifyPatch = await twoFactorVerifyBeforeHandler(ctx);
       if (verifyPatch) return verifyPatch;
       // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
