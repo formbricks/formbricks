@@ -108,9 +108,10 @@ export const buildReencodedTwoFactorData = async (
   secretConfig: string | SecretConfig
 ): Promise<{ secret: string; backupCodes: string }> => ({
   secret: await reencodeTwoFactorSecret(encryptedFormbricksSecret, secretConfig),
-  backupCodes: encryptedFormbricksBackupCodes
-    ? await reencodeTwoFactorBackupCodes(encryptedFormbricksBackupCodes, secretConfig)
-    : await symmetricEncrypt({ key: secretConfig, data: "[]" }),
+  backupCodes:
+    encryptedFormbricksBackupCodes !== null
+      ? await reencodeTwoFactorBackupCodes(encryptedFormbricksBackupCodes, secretConfig)
+      : await symmetricEncrypt({ key: secretConfig, data: "[]" }),
 });
 
 interface TwoFactorUserRow {

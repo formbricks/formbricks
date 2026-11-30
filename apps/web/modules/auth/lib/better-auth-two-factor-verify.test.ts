@@ -342,6 +342,22 @@ describe("auditTwoFactorFailureAfterHandler", () => {
     });
   });
 
+  test("audits a refused attempt on a locked challenge as locked, though the hook claimed nothing", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce(
+      userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
+    );
+    const ctx = hookContext("/two-factor/verify-totp", { code: "123456" });
+    await twoFactorVerifyBeforeHandler(ctx);
+    failWith(ctx, "ACCOUNT_TEMPORARILY_LOCKED");
+
+    await auditTwoFactorFailureAfterHandler(ctx);
+
+    expect(claimTotpStep).not.toHaveBeenCalled();
+    expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
+      verifiedWith: "authenticatorCode",
+    });
+  });
+
   test("audits a reused code as replayed", async () => {
     vi.mocked(claimTotpStep).mockResolvedValueOnce(false);
     const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });

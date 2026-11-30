@@ -250,7 +250,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
 
     expect(response.status).toBe(201);
     expect(mocks.deleteManyTwoFactor).toHaveBeenCalledWith({
-      where: { userId: USER_ID, verified: true, user: { twoFactorEnabled: false } },
+      where: { userId: USER_ID, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
     });
     expect(mocks.deleteManyTwoFactor.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.enableTwoFactor.mock.invocationCallOrder[0]

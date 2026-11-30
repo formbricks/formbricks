@@ -171,12 +171,14 @@ const unreadable = ({ requestId, instance }: TRequestContext): Response =>
  * A verified row while 2FA is off: left by a turn-off that cleared only the `User` columns (5.2 kept the
  * row). Sign-in ignores it, since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to
  * replace a verified row, so the user could never set 2FA up again and would be told it is already on.
- * Deleted in one statement, and only while 2FA is still off.
+ * Deleted in one statement, and only while 2FA is still off and the row has never accepted a code: every
+ * setup confirmed since 6.3 claims a step, so a row confirmed a moment ago, whose `User` flag a stale
+ * session snapshot left for the route to set, is never taken for a leftover.
  */
 const clearInertTwoFactorRow = async (user: TTwoFactorUser): Promise<void> => {
   if (!user.twoFactor?.verified) return;
   await prisma.twoFactor.deleteMany({
-    where: { userId: user.id, verified: true, user: { twoFactorEnabled: false } },
+    where: { userId: user.id, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
   });
 };
 

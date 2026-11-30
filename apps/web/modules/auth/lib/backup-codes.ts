@@ -20,7 +20,8 @@ const GROUPS_BY_LENGTH: ReadonlyMap<number, readonly number[]> = new Map([
  * (`randomBytes().toString("hex")`, hyphenated by `reencode-two-factor.ts`), and Better Auth generates new
  * ones with `generateBackupCodes` below. A code that isn't hex keeps its case: Better Auth's own mixed-case
  * default could only have been written by its raw `/two-factor/enable` on releases that left it open, and
- * lowercasing it would make it unusable.
+ * lowercasing it would make it unusable. (Such a code that happens to be all hex with an uppercase A–F is
+ * still lowercased; at about (22/62)^10 per code that is accepted.)
  *
  * Any other length comes back as typed: it can't be a code, so Better Auth fails it and counts it toward
  * the attempt budget and the lockout like any other wrong code.
