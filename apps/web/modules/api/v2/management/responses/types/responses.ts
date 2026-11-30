@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { ZResponse } from "@formbricks/database/zod/responses";
-import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
+import { RESPONSE_COUNT_CAP_LABEL } from "@/lib/response/count-cap";
 import { ZGetFilter } from "@/modules/api/v2/types/api-filter";
 
 export const ZGetResponsesFilter = ZGetFilter.extend({
@@ -11,7 +11,7 @@ export const ZGetResponsesFilter = ZGetFilter.extend({
     .optional()
     .prefault("capped")
     .describe(
-      `How \`meta.total\` is counted. \`capped\` stops at ${RESPONSE_COUNT_CAP.toLocaleString("en-US")} and sets \`meta.totalRelation\` to \`gte\` when it gets there. \`exact\` always counts every match and requires \`surveyId\` or \`contactId\`.`
+      `How \`meta.total\` is counted. \`capped\` stops at ${RESPONSE_COUNT_CAP_LABEL} and sets \`meta.totalRelation\` to \`gte\` when it gets there. \`exact\` always counts every match and requires \`surveyId\` or \`contactId\`.`
     ),
 })
   .refine(

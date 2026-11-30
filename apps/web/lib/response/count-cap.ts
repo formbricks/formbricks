@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 /**
  * The most rows a capped response count walks before answering "at least this many".
  *
@@ -9,8 +11,15 @@
  */
 export const RESPONSE_COUNT_CAP = 10_000;
 
+/** {@link RESPONSE_COUNT_CAP} as API documentation spells it ("10,000"). */
+export const RESPONSE_COUNT_CAP_LABEL = RESPONSE_COUNT_CAP.toLocaleString("en-US");
+
 /** Whether a capped count is exact (`eq`) or a lower bound because the cap was reached (`gte`). */
-export type TResponseCountRelation = "eq" | "gte";
+export const ZResponseCountRelation = z.enum(["eq", "gte"]);
+
+export type TResponseCountRelation = z.infer<typeof ZResponseCountRelation>;
+
+export type TResponseCount = { count: number; relation: TResponseCountRelation };
 
 export const responseCountRelation = (count: number, cap: number): TResponseCountRelation =>
   count >= cap ? "gte" : "eq";

@@ -4,11 +4,7 @@ import { Prisma, Response } from "@formbricks/database/prisma";
 import { TContactAttributes } from "@formbricks/types/contact-attribute";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { isDisplayOfSurvey } from "@/lib/display/service";
-import {
-  RESPONSE_COUNT_CAP,
-  type TResponseCountRelation,
-  responseCountRelation,
-} from "@/lib/response/count-cap";
+import { RESPONSE_COUNT_CAP, type TResponseCount, responseCountRelation } from "@/lib/response/count-cap";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
@@ -33,7 +29,7 @@ import {
 const countResponses = async (
   where: Prisma.ResponseWhereInput | undefined,
   precision: TGetResponsesFilter["precision"]
-): Promise<{ count: number; relation: TResponseCountRelation }> => {
+): Promise<TResponseCount> => {
   if (precision === "exact") {
     return { count: await prisma.response.count({ where }), relation: "eq" };
   }

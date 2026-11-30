@@ -8,11 +8,7 @@ import { type TKeysetCursor, keysetOrderBy, keysetPagePredicate } from "@/app/ap
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { deleteDisplay } from "@/lib/display/service";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
-import {
-  RESPONSE_COUNT_CAP,
-  type TResponseCountRelation,
-  responseCountRelation,
-} from "@/lib/response/count-cap";
+import { RESPONSE_COUNT_CAP, type TResponseCount, responseCountRelation } from "@/lib/response/count-cap";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
@@ -620,7 +616,7 @@ export async function countV3Responses({
    * this ever be wired to a request, a hostile value buys nothing.
    */
   cap?: number;
-}): Promise<{ count: number; relation: TResponseCountRelation }> {
+}): Promise<TResponseCount> {
   const where = Prisma.join(scopeAndFilters(filter, access), " AND ");
   const effectiveCap = Math.min(cap, RESPONSE_COUNT_CAP);
 
