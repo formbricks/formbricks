@@ -31,7 +31,7 @@ const quoted = (text: string | undefined): string | undefined => {
  */
 const NUMBER = String.raw`[A-Za-z]{0,4}\d{1,4}(?:[._-]\d{1,4}){0,3}[a-z]?`;
 const NAMED_NUMBER = String.raw`[A-Z]{1,3}\d{1,4}(?:[._-]\d{1,4}){0,3}[a-z]?`;
-const WHOLE_NUMBER = new RegExp(String.raw`^(${NUMBER})[.):]?$`, "u");
+const WHOLE_NUMBER = new RegExp(`^(${NUMBER})[.):]?$`, "u");
 const LEADING_NUMBER = new RegExp(String.raw`^(?:(${NUMBER})[.):]\s+|(${NAMED_NUMBER})\s+)(\S.*)$`, "su");
 
 /**
