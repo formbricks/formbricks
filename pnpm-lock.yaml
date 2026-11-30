@@ -1230,6 +1230,12 @@ importers:
       '@formbricks/workflows':
         specifier: workspace:*
         version: link:../workflows
+      '@noble/ciphers':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@noble/hashes':
+        specifier: 2.3.0
+        version: 2.3.0
       '@paralleldrive/cuid2':
         specifier: 'catalog:'
         version: 2.3.1

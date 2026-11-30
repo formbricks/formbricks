@@ -46,6 +46,12 @@ export default defineConfig(async (): Promise<ViteUserConfig> => {
         "@formbricks/logger": resolve(__dirname, "../logger/src/index.ts"),
       },
     },
+    ssr: {
+      // Bundled rather than imported at runtime: the runtime image copies `node_modules` packages one by one
+      // and doesn't carry `@noble/ciphers`, and the runner imports every data migration on every boot, so an
+      // unresolvable import would stop all migrations (ENG-1825, `20261130120000_copy_legacy_two_factor`).
+      noExternal: ["@noble/ciphers", "@noble/hashes"],
+    },
     build: {
       rollupOptions: {
         input: {
