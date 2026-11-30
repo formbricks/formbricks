@@ -2,7 +2,7 @@ import { type Browser, type BrowserContext, type Locator, type Page, expect } fr
 import { generateSync } from "otplib";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { login } from "./utils/helper";
+import { clickUntilVisible } from "./utils/click-until";
 
 /**
  * Two-factor authentication end to end (ENG-1825): turn it on from the profile with codes from a real TOTP
@@ -69,7 +69,15 @@ const openProfile = async (page: Page) => {
 
 /** Signs in through the login form, up to the 2FA challenge. */
 const startSignIn = async (page: Page, email: string, password: string) => {
-  await login(page, email, password);
+  await page.goto("/auth/login");
+  // Retried: a click that lands before the page hydrates is dropped and the form stays closed.
+  await clickUntilVisible(
+    page.getByRole("button", { name: "Log in with Email" }),
+    page.getByPlaceholder("work@email.com")
+  );
+  await page.getByPlaceholder("work@email.com").fill(email);
+  await page.getByPlaceholder("*******").fill(password);
+  await page.getByRole("button", { name: "Log in with Email" }).click();
   await expect(page.getByRole("textbox", { name: "Digit 1 of 6" })).toBeVisible();
 };
 
