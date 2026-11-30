@@ -32,10 +32,13 @@ export class LegacyTwoFactorUnreadableError extends Error {
  *
  * Acts only on 2FA on with an old secret (2FA off with an old secret is an abandoned setup), and only if
  * the columns still hold what was read when the insert runs: an SSO recovery or a turn-off that commits
- * in between clears them, and must not leave a stale secret behind in a new row.
+ * in between clears them, and must not leave a stale secret behind in a new row. `FOR SHARE` makes the
+ * insert wait for a transaction changing the user row and re-check against the committed version, as the
+ * 6.3 migration does: under READ COMMITTED it would otherwise read the old version.
  *
- * Throws `LegacyTwoFactorUnreadableError` when the old values can't be decrypted or decoded; any other
- * error (the database) propagates as is.
+ * Throws `LegacyTwoFactorUnreadableError` when the old values can't be decrypted, decoded, or don't have
+ * the shape the migration accepts (the same rule, so both copies refuse the same setups); any other error
+ * (the database) propagates as is.
  */
 export const copyLegacyTwoFactor = async (
   user: LegacyTwoFactorUser,
@@ -58,6 +61,8 @@ export const copyLegacyTwoFactor = async (
     WHERE u."id" = ${user.id}
       AND u."twoFactorEnabled"
       AND u."twoFactorSecret" = ${user.twoFactorSecret}
+      AND u."backupCodes" IS NOT DISTINCT FROM ${user.backupCodes}
+    FOR SHARE
     ON CONFLICT ("userId") DO NOTHING
   `;
 };

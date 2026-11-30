@@ -40,8 +40,18 @@ describe("copyLegacyTwoFactor", () => {
     expect(sql).toContain('INSERT INTO "TwoFactor"');
     expect(sql).toContain('ON CONFLICT ("userId") DO NOTHING');
     expect(sql).not.toMatch(/DO UPDATE/i);
-    expect(sql).toContain('u."twoFactorEnabled" AND u."twoFactorSecret" = ?');
-    expect(values).toEqual([expect.any(String), "ba-secret", "ba-codes", "user_1", "enc-secret"]);
+    expect(sql).toContain(
+      'u."twoFactorEnabled" AND u."twoFactorSecret" = ? AND u."backupCodes" IS NOT DISTINCT FROM ?'
+    );
+    expect(sql).toContain("FOR SHARE ON CONFLICT");
+    expect(values).toEqual([
+      expect.any(String),
+      "ba-secret",
+      "ba-codes",
+      "user_1",
+      "enc-secret",
+      "enc-codes",
+    ]);
   });
 
   test.each([
