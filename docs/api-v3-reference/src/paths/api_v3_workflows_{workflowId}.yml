@@ -85,7 +85,9 @@ patch:
     `read_only_field` in `invalid_params`. Its `definition` sent back unchanged
     is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` is an
     optimistic-concurrency precondition: if the workflow changed since that read,
-    nothing is written and the response is **409**.
+    none of the request's fields are written and the response is **409**. Only
+    when another write lands while this request is storing a new secret header
+    value can that value already be stored.
   tags:
     - V3 Workflows
   parameters:

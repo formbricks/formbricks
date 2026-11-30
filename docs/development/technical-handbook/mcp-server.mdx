@@ -1675,8 +1675,10 @@ The workflow `get_workflow` returns can be sent back as `data` with only the fie
 the stored value or the one the submitted `definition` derives; anything else is a `422`
 `read_only_field`. `creator`, `lastRun` and `runCount` are ignored. The returned `definition` sent back
 unchanged is not an edit, so an enabled workflow accepts it. A round-tripped `updatedAt` is an
-optimistic-concurrency precondition: if the workflow changed since that read, nothing is written and
-the tool answers `409`.
+optimistic-concurrency precondition: if the workflow changed since that read, none of the call's fields
+are written and the tool answers `409`. Only when another write lands while the call is storing a new
+secret header value can that value already be stored, since secret values are write-only and cannot be
+restored.
 
 ```json
 {
