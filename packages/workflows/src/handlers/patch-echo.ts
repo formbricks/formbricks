@@ -146,13 +146,13 @@ const verifyWorkflowPatchEchoes = (
 
 /**
  * Whether a submitted definition is the one GET returns for the stored workflow (secret headers masked),
- * so sending it back is not an edit. Both sides go through the same JSON round trip and input parse, so
- * defaults and key order cannot make an unchanged definition look changed. A stored definition that no
- * longer passes the input schema counts as changed.
+ * so sending it back is not an edit. Both sides go through the same input parse, so defaults and key
+ * order cannot make an unchanged definition look changed. A stored definition that no longer passes the
+ * input schema counts as changed.
  */
 const isUnchangedDefinition = (stored: WorkflowRowWithLastRun, submitted: TWorkflowDefinition): boolean => {
   const { definition: returned } = toWorkflowResource(stored);
-  const readBack = ZWorkflowDefinitionInput.safeParse(JSON.parse(JSON.stringify(returned)));
+  const readBack = ZWorkflowDefinitionInput.safeParse(returned);
   return readBack.success && isDeepStrictEqual(readBack.data, submitted);
 };
 
