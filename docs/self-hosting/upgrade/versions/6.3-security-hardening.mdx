@@ -45,13 +45,14 @@ providers. Such an account could hold a password from before it was linked, and 
 identity provider's multi-factor authentication, conditional access and deprovisioning.
 
 - **Users who sign in that way today get "Your account uses single sign-on. Sign in with Google."**, naming their
-  provider. Tell them to use the SSO button. Nothing changes for accounts that signed up with email and password and aren't linked to SSO.
+  provider. Tell them to use the SSO button. Nothing changes for accounts that signed up with email and password
+  and aren't linked to SSO.
 - **Forgot password sends these accounts an email naming their provider** instead of a reset link.
 - **The password comes back when Formbricks stops offering the provider.** While none of an account's providers is
-  offered (license lapsed, SAML without a SAML license, provider no longer configured) its password works again, and
-  forgot password sends a reset link, also to users who never had a password. This needs password sign-in and
-  password reset left on: neither happens with `EMAIL_AUTH_DISABLED=1`, and no reset link goes out with
-  `PASSWORD_RESET_DISABLED=1`.
+  offered (license lapsed, SAML without a SAML license or its connection, provider no longer configured) its
+  password works again, and forgot password sends a reset link, also to users who never had a password. This
+  needs password sign-in and password reset left on: neither happens with `EMAIL_AUTH_DISABLED=1`, and no reset
+  link goes out with `PASSWORD_RESET_DISABLED=1`.
 - **An outage at your identity provider does not turn password sign-in back on.** Formbricks still offers the
   provider, so its users sign in with it once it is back, or with another linked provider that works.
 
