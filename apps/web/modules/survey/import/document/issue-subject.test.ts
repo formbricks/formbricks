@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { REPORTED_QUESTION_TEXT_CHARS, describeDocumentQuestion, readDocumentPlace } from "./issue-subject";
+import {
+  REPORTED_QUESTION_TEXT_CHARS,
+  describeDocumentQuestion,
+  readDocumentPlace,
+  readLineNumber,
+} from "./issue-subject";
 import type { TDocumentPlannedEntry } from "./plan-checks";
 
 type TEntry = Pick<TDocumentPlannedEntry, "ref" | "label" | "headline">;
@@ -39,8 +44,9 @@ describe("readDocumentPlace", () => {
 describe("describeDocumentQuestion", () => {
   const from = (entries: TEntry[]) => ({ entries, model, defaultLanguage: "en-US" });
 
-  test("names a question by its place and its headline in the default language", () => {
+  test("names a question by its place, its line's number and its headline in the default language", () => {
     expect(describeDocumentQuestion("R5", from([entry("R5", "How often do you visit?")]))).toEqual({
+      label: "Q5",
       place: { kind: "row", row: 5 },
       questionText: "How often do you visit?",
     });
@@ -52,11 +58,35 @@ describe("describeDocumentQuestion", () => {
     });
   });
 
-  test("names a question the import could not read by the file's own line", () => {
+  test("names a question the import could not read by the file's own line, its number apart", () => {
     // A skipped question has no entry, or one with no headline: its line is all there is to go by.
-    const expected = { place: { kind: "row", row: 5 }, questionText: "Q5 Draw your favourite shelf" };
+    const expected = {
+      label: "Q5",
+      place: { kind: "row", row: 5 },
+      questionText: "Draw your favourite shelf",
+    };
     expect(describeDocumentQuestion("R5", from([]))).toEqual(expected);
     expect(describeDocumentQuestion("R5", from([entry("R5", null)]))).toEqual(expected);
+  });
+
+  test("the ID the AI read wins over the number the line starts with", () => {
+    expect(describeDocumentQuestion("R5", from([entry("R5", "Shelf?", "VIS05")]))).toMatchObject({
+      label: "VIS05",
+      questionText: "Shelf?",
+    });
+  });
+
+  test("names a skipped Word paragraph by the number its text starts with", () => {
+    const paragraphs = {
+      lines: [{ key: "P7", cells: [{ key: "P7", text: "B4) Click on the shelf you looked at first." }] }],
+    };
+    expect(
+      describeDocumentQuestion("P7", { entries: [], model: paragraphs, defaultLanguage: "en-US" })
+    ).toEqual({
+      label: "B4",
+      place: { kind: "paragraph", paragraph: 7 },
+      questionText: "Click on the shelf you looked at first.",
+    });
   });
 
   test("cuts a long text, and never splits an emoji", () => {
@@ -67,5 +97,39 @@ describe("describeDocumentQuestion", () => {
 
   test("gives nothing for a line it cannot place and has no text for", () => {
     expect(describeDocumentQuestion("X1", from([]))).toEqual({});
+  });
+});
+
+describe("readLineNumber", () => {
+  const cells = (...texts: string[]) => texts.map((text) => ({ text }));
+
+  test.each([
+    ["Q12. How often?", "Q12", "How often?"],
+    ["B4) Click the shelf", "B4", "Click the shelf"],
+    ["5: Your age", "5", "Your age"],
+    ["Q12 How often?", "Q12", "How often?"],
+    ["3.1. Which store?", "3.1", "Which store?"],
+    ["S2a. Which store?", "S2a", "Which store?"],
+  ])("reads the number %j starts with", (text, label, rest) => {
+    expect(readLineNumber(cells(text))).toEqual({ label, text: rest });
+  });
+
+  test.each(["How often?", "12 months ago, did you visit?", "2.5 hours a week is enough", "Q12", "Q12."])(
+    "reads no number off %j, which keeps its text whole",
+    (text) => {
+      expect(readLineNumber(cells(text))).toEqual({ text });
+    }
+  );
+
+  test("reads a first cell that is a number alone, the rest of the line its text", () => {
+    expect(readLineNumber(cells("A1.", "Your  name", "Text"))).toEqual({
+      label: "A1",
+      text: "Your name Text",
+    });
+    expect(readLineNumber(cells("Name", "Your name"))).toEqual({ text: "Name Your name" });
+  });
+
+  test("an empty line has no number and no text", () => {
+    expect(readLineNumber(cells(" ", ""))).toEqual({ text: "" });
   });
 });

@@ -1,14 +1,16 @@
 import { AI_FILE_EXTENSIONS, FORMBRICKS_FILE_INPUT_EXTENSION } from "@/modules/survey/import/lib/import-file";
+import {
+  type TTranslate,
+  getPlaceText,
+  getSkippedQuestionReason,
+  param,
+} from "@/modules/survey/import/lib/skipped-questions";
 import type {
   TSurveyImportIssue,
-  TSurveyImportIssuePlace,
   TSurveyImportReport,
   TSurveyImportSheetRowSkipCause,
 } from "@/modules/survey/import/types";
 
-type TTranslate = (key: string, options?: Record<string, unknown>) => string;
-
-const param = (issue: TSurveyImportIssue, name: string): string => String(issue.params?.[name] ?? "");
 const count = (issue: TSurveyImportIssue): number => Number(issue.params?.count ?? 0);
 
 /** A language left out: the survey's default one (with what stands in), a named one, or one with no usable code. */
@@ -32,38 +34,6 @@ const getSkippedLanguageMessage = (issue: TSurveyImportIssue, t: TTranslate): st
     : t("workspace.surveys.import.issues.language_skipped_unnamed");
 };
 
-/** Qualtrics' own name for a question type the import cannot bring over; an unknown code as sent. */
-const getQualtricsTypeName = (type: string, t: TTranslate): string => {
-  switch (type) {
-    case "CS":
-      return t("workspace.surveys.import.qualtrics_types.constant_sum");
-    case "SBS":
-      return t("workspace.surveys.import.qualtrics_types.side_by_side");
-    case "HeatMap":
-      return t("workspace.surveys.import.qualtrics_types.heat_map");
-    case "HotSpot":
-      return t("workspace.surveys.import.qualtrics_types.hot_spot");
-    case "DD":
-      return t("workspace.surveys.import.qualtrics_types.drill_down");
-    case "PGR":
-      return t("workspace.surveys.import.qualtrics_types.pick_group_rank");
-    case "Highlight":
-      return t("workspace.surveys.import.qualtrics_types.highlight");
-    case "Draw":
-      return t("workspace.surveys.import.qualtrics_types.drawing");
-    case "GAP":
-      return t("workspace.surveys.import.qualtrics_types.gap_analysis");
-    case "Timing":
-      return t("workspace.surveys.import.qualtrics_types.timing");
-    case "Meta":
-      return t("workspace.surveys.import.qualtrics_types.meta_info");
-    case "Captcha":
-      return t("workspace.surveys.import.qualtrics_types.captcha");
-    default:
-      return type;
-  }
-};
-
 /** The name of the encoding a text file was read as; an unknown one as sent. */
 const getEncodingName = (encoding: string, t: TTranslate): string => {
   switch (encoding) {
@@ -76,40 +46,6 @@ const getEncodingName = (encoding: string, t: TTranslate): string => {
       return t("workspace.surveys.import.encodings.windows_1252");
     default:
       return encoding;
-  }
-};
-
-/** Why a question was left out, from the server's `params.cause`. */
-const getSkippedQuestionMessage = (issue: TSurveyImportIssue, t: TTranslate): string => {
-  switch (param(issue, "cause")) {
-    case "unsupported_type":
-      return t("workspace.surveys.import.issues.question_skipped_unsupported_type", {
-        type: getQualtricsTypeName(param(issue, "qualtricsType"), t),
-      });
-    case "ai_skipped": {
-      const description = param(issue, "description");
-      return description
-        ? t("workspace.surveys.import.issues.question_skipped_by_ai", { description })
-        : t("workspace.surveys.import.issues.question_skipped_ai_skipped");
-    }
-    case "plan_invalid":
-      return t("workspace.surveys.import.issues.question_skipped_plan_invalid");
-    case "ai_budget":
-      return t("workspace.surveys.import.issues.question_skipped_ai_budget");
-    case "ai_timeout":
-      return t("workspace.surveys.import.issues.question_skipped_ai_timeout");
-    case "draft_too_large":
-      return t("workspace.surveys.import.issues.question_skipped_draft_too_large");
-    case "not_in_flow":
-      return t("workspace.surveys.import.issues.question_skipped_not_in_flow");
-    case "invalid_id":
-      return t("workspace.surveys.import.issues.question_skipped_invalid_id");
-    case "validation_failed":
-      return t("workspace.surveys.import.issues.question_skipped_validation_failed");
-    case "cells_taken":
-      return t("workspace.surveys.import.issues.question_skipped_cells_taken");
-    default:
-      return t("workspace.surveys.import.issues.question_skipped");
   }
 };
 
@@ -157,7 +93,10 @@ const ISSUE_MESSAGES: Record<
       ? t("workspace.surveys.import.issues.logic_not_imported", { description })
       : t("workspace.surveys.import.issues.logic_not_imported_no_description");
   },
-  question_skipped: (issue, t) => getSkippedQuestionMessage(issue, t),
+  question_skipped: (issue, t) =>
+    t("workspace.surveys.import.issues.question_skipped_reason", {
+      reason: getSkippedQuestionReason(issue, t),
+    }),
   image_dropped: (_issue, t) => t("workspace.surveys.import.issues.image_dropped"),
   script_dropped: (_issue, t) => t("workspace.surveys.import.issues.script_dropped"),
   formatting_dropped: (_issue, t) => t("workspace.surveys.import.issues.formatting_dropped"),
@@ -281,21 +220,6 @@ export const getSurveyImportIssueMessage = (issue: TSurveyImportIssue, t: TTrans
   Object.hasOwn(ISSUE_MESSAGES, issue.code)
     ? ISSUE_MESSAGES[issue.code](issue, t)
     : t("workspace.surveys.import.issues.unknown");
-
-/** Where a document's question starts: "Row 5", "Paragraph 12", "Table 1, row 2". */
-const getPlaceText = (place: TSurveyImportIssuePlace, t: TTranslate): string => {
-  switch (place.kind) {
-    case "row":
-      return t("workspace.surveys.import.report.place_row", { row: place.row });
-    case "paragraph":
-      return t("workspace.surveys.import.report.place_paragraph", { paragraph: place.paragraph });
-    case "table_row":
-      return t("workspace.surveys.import.report.place_table_row", { table: place.table, row: place.row });
-    default:
-      // A server newer than this client can send a kind it does not know.
-      return "";
-  }
-};
 
 /**
  * What a line is about. A document's question (it has a `place`) reads as the ID the file gives it,
