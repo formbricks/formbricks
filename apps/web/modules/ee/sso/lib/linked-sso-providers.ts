@@ -39,7 +39,7 @@ export const getLinkedSsoProviders = async (user: TSsoLinkedUser): Promise<TSsoI
  * test that decides which buttons the login page shows (`getSsoAvailability`).
  *
  * Empty for a password user, and for an SSO user whose every provider is unavailable — a lapsed licence,
- * SAML without its licence, or a provider the operator unconfigured. Callers read empty as "this user can
+ * SAML without its licence or its connection, or a provider the operator unconfigured. Callers read empty as "this user can
  * not sign in with SSO here", which is what lets password sign-in and the reset link come back for them
  * (ENG-2590). Throws when the lookup fails; a caller that gates on it must fail closed.
  */
@@ -50,5 +50,13 @@ export const getOfferedSsoProviders = async (user: TSsoLinkedUser): Promise<TSso
     getLinkedSsoProviders(user),
     getSsoAvailability(),
   ]);
-  return linked.filter((provider) => offered[provider]);
+  const offeredLinked = linked.filter((provider) => offered[provider]);
+  if (!offeredLinked.includes("saml")) return offeredLinked;
+
+  // The SAML button also needs its one Jackson connection; loaded only here, so other sign-ins never
+  // start Jackson.
+  const { isSamlSignInUsable } = await import("./saml-connection");
+  return (await isSamlSignInUsable())
+    ? offeredLinked
+    : offeredLinked.filter((provider) => provider !== "saml");
 };
