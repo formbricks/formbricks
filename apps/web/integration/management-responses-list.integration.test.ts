@@ -4,7 +4,6 @@ import { TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integratio
 import { resetDb } from "@/integration/reset-db";
 import { RESPONSE_COUNT_CAP } from "@/lib/response/count-cap";
 import { API_KEY_SURVEY_ACTOR } from "@/lib/survey/visibility/api-key";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getResponses } from "@/modules/api/v2/management/responses/lib/response";
 import { getResponsesQuery } from "@/modules/api/v2/management/responses/lib/utils";
 import { GET as listResponses } from "@/modules/api/v2/management/responses/route";
@@ -77,9 +76,21 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
       data: { workspaceId: owner.workspaceId },
       select: { id: true },
     }));
+    // New surveys start in the initial-projection state (version 0, projected -1). Settle this one, as
+    // every production survey is, so the predicate's other visible branch is compared too.
     const { id: secondSurveyId } = await prisma.survey.create({
       data: { name: "Second", type: "link", status: "inProgress", workspaceId: owner.workspaceId },
       select: { id: true },
+    });
+    await prisma.$executeRaw`UPDATE "Survey" SET "visibilityProjectedVersion" = "visibilityVersion" WHERE "id" = ${secondSurveyId}`;
+    // A workspace survey with a visibility change the graph has not acknowledged: hidden, fail closed.
+    const { id: pendingSurveyId } = await prisma.survey.create({
+      data: { name: "Pending", type: "link", status: "inProgress", workspaceId: owner.workspaceId },
+      select: { id: true },
+    });
+    await prisma.survey.update({
+      where: { id: pendingSurveyId },
+      data: { visibilityVersion: 2, visibilityProjectedVersion: 1 },
     });
     // An API key never sees a restricted survey, so its responses count nowhere.
     const { id: restrictedSurveyId } = await prisma.survey.create({
@@ -106,6 +117,7 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
         { surveyId: secondSurveyId, createdAt: JAN, updatedAt: JAN },
         { surveyId: secondSurveyId, createdAt: FEB, updatedAt: FEB },
         { surveyId: restrictedSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId: pendingSurveyId, createdAt: JAN, updatedAt: FEB, contactId },
         { surveyId: otherSurveyId, createdAt: JAN, updatedAt: JAN },
       ],
     });
@@ -126,11 +138,7 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
       limit: 250,
       ...(typeof filter === "function" ? filter() : filter),
     });
-    const prismaWhere = getResponsesQuery(
-      [owner.workspaceId],
-      query,
-      buildVisibleSurveyWhere(API_KEY_SURVEY_ACTOR)
-    ).where;
+    const prismaWhere = getResponsesQuery([owner.workspaceId], query, API_KEY_SURVEY_ACTOR).where;
     const expected = await prisma.response.count({ where: prismaWhere });
 
     const capped = await getResponses([owner.workspaceId], query, API_KEY_SURVEY_ACTOR);

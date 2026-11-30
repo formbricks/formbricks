@@ -14,7 +14,6 @@ import { prisma } from "@formbricks/database";
 import { err, ok } from "@formbricks/types/error-handlers";
 import { MAX_RESPONSE_TTC } from "@formbricks/types/responses";
 import { countResponsesMatching } from "@/lib/response/capped-count";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
@@ -360,7 +359,7 @@ describe("Response Lib", () => {
       const result = await getResponses([workspaceId], params, API_KEY);
 
       expect(prisma.response.findMany).toHaveBeenCalledWith(
-        getResponsesQuery([workspaceId], params, buildVisibleSurveyWhere(API_KEY))
+        getResponsesQuery([workspaceId], params, API_KEY)
       );
       expect(countResponsesMatching).toHaveBeenCalledWith(
         getResponsesCountWhereSql([workspaceId], params, API_KEY),

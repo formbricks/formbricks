@@ -1,7 +1,7 @@
 import { responseFilter } from "./__mocks__/response.mock";
 import { describe, expect, test, vi } from "vitest";
 import { Prisma } from "@formbricks/database/prisma";
-import { visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import { buildVisibleSurveyWhere, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import { buildCommonFilterQuery, pickCommonFilter } from "@/modules/api/v2/management/lib/utils";
 import { TGetResponsesFilter } from "@/modules/api/v2/management/responses/types/responses";
 import { getResponsesCountWhereSql, getResponsesQuery } from "../utils";
@@ -11,14 +11,26 @@ vi.mock("@/modules/api/v2/management/lib/utils", () => ({
   buildCommonFilterQuery: vi.fn(),
 }));
 
+// Visibility off, so these cases see only the filters they set; the next describe turns it on.
+const UNENFORCED = { enforced: false, kind: "apiKey" } as const;
+const API_KEY = { enforced: true, kind: "apiKey" } as const;
+
 describe("getResponsesQuery", () => {
   test("adds surveyId to where clause if provided", () => {
-    const result = getResponsesQuery(["env-id"], { surveyId: "survey123" } as TGetResponsesFilter);
+    const result = getResponsesQuery(
+      ["env-id"],
+      { surveyId: "survey123" } as TGetResponsesFilter,
+      UNENFORCED
+    );
     expect(result?.where?.surveyId).toBe("survey123");
   });
 
   test("adds contactId to where clause if provided", () => {
-    const result = getResponsesQuery(["env-id"], { contactId: "contact123" } as TGetResponsesFilter);
+    const result = getResponsesQuery(
+      ["env-id"],
+      { contactId: "contact123" } as TGetResponsesFilter,
+      UNENFORCED
+    );
     expect(result?.where?.contactId).toBe("contact123");
   });
 
@@ -30,7 +42,7 @@ describe("getResponsesQuery", () => {
       where: { combined: true } as Prisma.ResponseWhereInput,
     });
 
-    const result = getResponsesQuery(["env-id"], { surveyId: "test" } as TGetResponsesFilter);
+    const result = getResponsesQuery(["env-id"], { surveyId: "test" } as TGetResponsesFilter, UNENFORCED);
     expect(pickCommonFilter).toHaveBeenCalledWith({ surveyId: "test" });
     expect(buildCommonFilterQuery).toHaveBeenCalledWith(
       expect.objectContaining<Prisma.ResponseFindManyArgs>({
@@ -43,10 +55,18 @@ describe("getResponsesQuery", () => {
     );
     expect(result).toEqual({ where: { combined: true } });
   });
+
+  test("scopes surveys by the reader's visibility rule", () => {
+    const result = getResponsesQuery(["env-id"], undefined, API_KEY);
+
+    expect(result.where?.survey).toEqual({
+      workspaceId: { in: ["env-id"] },
+      AND: [buildVisibleSurveyWhere(API_KEY)],
+    });
+  });
 });
 
 describe("getResponsesCountWhereSql", () => {
-  const API_KEY = { enforced: true, kind: "apiKey" } as const;
   const build = (params: Partial<TGetResponsesFilter>, workspaceIds = ["ws-1", "ws-2"]) => {
     const sql = getResponsesCountWhereSql(workspaceIds, { ...responseFilter, ...params }, API_KEY);
     return { text: sql.sql.replaceAll(/\s+/g, " "), values: sql.values };
@@ -87,6 +107,12 @@ describe("getResponsesCountWhereSql", () => {
     const startDate = new Date("2026-01-01T00:00:00.000Z");
 
     expect(build({ startDate }).text).toContain(` AND r."created_at" >= ?`);
+  });
+
+  test("refuses a date field outside the schema's enum instead of binding it", () => {
+    expect(() => build({ startDate: new Date(), filterDateField: "constructor" as never })).toThrow(
+      "Unknown filterDateField"
+    );
   });
 
   // getResponsesQuery skips an empty id, so the count must too, or the two disagree.

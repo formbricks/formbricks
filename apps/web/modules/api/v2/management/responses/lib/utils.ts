@@ -1,19 +1,24 @@
 import { Prisma } from "@formbricks/database/prisma";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import {
+  andVisibleSurveys,
+  buildVisibleSurveyWhere,
+  visibleSurveySqlPredicate,
+} from "@/lib/survey/visibility/predicate";
 import { buildCommonFilterQuery, pickCommonFilter } from "@/modules/api/v2/management/lib/utils";
 import { TGetResponsesFilter } from "@/modules/api/v2/management/responses/types/responses";
 
 export const getResponsesQuery = (
   workspaceIds: string[],
-  params?: TGetResponsesFilter,
-  visibleSurveyWhere: Prisma.SurveyWhereInput = {}
+  params: TGetResponsesFilter | undefined,
+  /** ENG-3282: who is reading. Required, like the count's, so the page and the count share one rule. */
+  access: TSurveyActorContext
 ) => {
   let query: Prisma.ResponseFindManyArgs = {
     where: {
       survey: {
         workspaceId: { in: workspaceIds },
-        ...andVisibleSurveys(visibleSurveyWhere),
+        ...andVisibleSurveys(buildVisibleSurveyWhere(access)),
       },
     },
   };
@@ -51,10 +56,17 @@ export const getResponsesQuery = (
   return query;
 };
 
-const DATE_COLUMNS = {
-  createdAt: Prisma.raw(`r."created_at"`),
-  updatedAt: Prisma.raw(`r."updated_at"`),
-} as const;
+/** The column a date range filters on. Throws on anything else rather than binding it as a value. */
+const dateColumn = (field: TGetResponsesFilter["filterDateField"]): Prisma.Sql => {
+  switch (field ?? "createdAt") {
+    case "createdAt":
+      return Prisma.raw(`r."created_at"`);
+    case "updatedAt":
+      return Prisma.raw(`r."updated_at"`);
+    default:
+      throw new Error(`Unknown filterDateField: ${String(field)}`);
+  }
+};
 
 /**
  * The same filter as {@link getResponsesQuery}, as a raw SQL predicate over `"Response" r`, for the
@@ -77,9 +89,9 @@ export const getResponsesCountWhereSql = (
   if (params.surveyId) clauses.push(Prisma.sql`r."surveyId" = ${params.surveyId}`);
   if (params.contactId) clauses.push(Prisma.sql`r."contactId" = ${params.contactId}`);
 
-  const dateColumn = DATE_COLUMNS[params.filterDateField ?? "createdAt"];
-  if (params.startDate) clauses.push(Prisma.sql`${dateColumn} >= ${params.startDate}`);
-  if (params.endDate) clauses.push(Prisma.sql`${dateColumn} <= ${params.endDate}`);
+  const column = dateColumn(params.filterDateField);
+  if (params.startDate) clauses.push(Prisma.sql`${column} >= ${params.startDate}`);
+  if (params.endDate) clauses.push(Prisma.sql`${column} <= ${params.endDate}`);
 
   return Prisma.join(clauses, " AND ");
 };

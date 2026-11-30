@@ -7,7 +7,6 @@ import { isDisplayOfSurvey } from "@/lib/display/service";
 import { countResponsesMatching } from "@/lib/response/capped-count";
 import { calculateTtcTotal, clampTtcBuckets, normalizeResponseLanguage } from "@/lib/response/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { getContactByUserId } from "@/modules/api/v2/management/responses/lib/contact";
 import {
   getOrganizationBilling,
@@ -36,7 +35,7 @@ export const getResponses = async (
     // capped count must not be ordered (see `countResponsesMatching`). Never pass the page's `skip` to
     // the count: the total is for the whole filter.
     const [responses, total] = await Promise.all([
-      prisma.response.findMany(getResponsesQuery(workspaceIds, params, buildVisibleSurveyWhere(access))),
+      prisma.response.findMany(getResponsesQuery(workspaceIds, params, access)),
       countResponsesMatching(
         getResponsesCountWhereSql(workspaceIds, params, access),
         params.precision ?? "capped"
