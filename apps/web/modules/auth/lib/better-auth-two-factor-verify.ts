@@ -67,9 +67,29 @@ interface VerifyingUser {
     twoFactorEnabled: boolean;
     twoFactorSecret: string | null;
     backupCodes: string | null;
-    twoFactor: { id: string; secret: string } | null;
+    twoFactor: { id: string; secret: string; verified: boolean; lockedUntil: Date | null } | null;
   };
 }
+
+const isLocked = (lockedUntil: Date | null): boolean =>
+  lockedUntil !== null && lockedUntil.getTime() > Date.now();
+
+/**
+ * At sign-in Better Auth refuses a pending setup and a locked challenge before it reads the code, so the
+ * hook mustn't evaluate or claim a code there either: a locked challenge would otherwise still answer
+ * whether a guess was right (a correct one claims its step) and spend the real user's current code. A
+ * locked attempt is still recorded, so the after hook audits it as `locked`.
+ */
+const isUncheckedAtSignIn = (
+  ctx: AuthHookContext,
+  user: VerifyingUser["user"],
+  twoFactor: NonNullable<VerifyingUser["user"]["twoFactor"]>
+): boolean => {
+  if (!twoFactor.verified) return true;
+  if (!isLocked(twoFactor.lockedUntil)) return false;
+  signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "authenticatorCode" });
+  return true;
+};
 
 const loadUser = (userId: string) =>
   prisma.user.findUnique({
@@ -80,7 +100,7 @@ const loadUser = (userId: string) =>
       twoFactorEnabled: true,
       twoFactorSecret: true,
       backupCodes: true,
-      twoFactor: { select: { id: true, secret: true } },
+      twoFactor: { select: { id: true, secret: true, verified: true, lockedUntil: true } },
     },
   });
 
@@ -205,6 +225,8 @@ const verifyTotpBeforeHandler = async (
   }
   const twoFactor = user.twoFactor;
   if (!twoFactor) return refused;
+
+  if (isSignIn && isUncheckedAtSignIn(ctx, user, twoFactor)) return refused;
 
   let key: string | Uint8Array;
   try {

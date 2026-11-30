@@ -36,7 +36,7 @@ type THookContext = Parameters<typeof twoFactorVerifyBeforeHandler>[0];
 const SECRET = "y".repeat(20);
 const currentCode = () => createOTP(SECRET, TOTP_OPTIONS).totp();
 
-const twoFactorRow = { id: "tf_1", secret: "encrypted" };
+const twoFactorRow = { id: "tf_1", secret: "encrypted", verified: true, lockedUntil: null as Date | null };
 const userRow = (overrides: Record<string, unknown> = {}) => ({
   id: "user_1",
   email: "ada@example.com",
@@ -106,6 +106,48 @@ describe("twoFactorVerifyBeforeHandler", () => {
 
       const patch = await twoFactorVerifyBeforeHandler(ctx);
       expect(patch?.context.body).toEqual({ code: "refused", other: 1 });
+    });
+
+    test("at sign-in, neither evaluates nor claims a code while the challenge is locked", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+      expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
+    test("at sign-in, checks codes again once the lock has passed", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() - 1_000) } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(claimTotpStep).toHaveBeenCalled();
+    });
+
+    test("at sign-in, doesn't claim a code against a pending (unverified) setup", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
+    test("in settings (a session), still claims against a pending setup: that is how it is confirmed", async () => {
+      withSession();
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(claimTotpStep).toHaveBeenCalled();
     });
 
     test("rewrites a code that matches no step, and claims nothing", async () => {

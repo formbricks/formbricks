@@ -1,8 +1,10 @@
+import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { symmetricEncrypt as betterAuthEncrypt } from "better-auth/crypto";
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
@@ -10,6 +12,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
+import { copyLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { TOTP_OPTIONS, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 
@@ -101,8 +104,11 @@ const twoFactorAudits = () =>
     .filter((event) => event.action === "twoFactorAttempted");
 
 /** A 2FA user from before 6.3: the old columns only, no `TwoFactor` row. */
-const createLegacyUser = async (email: string, encryptionKey = ENCRYPTION_KEY) => {
-  const secret = generateTotpSecret();
+const createLegacyUser = async (
+  email: string,
+  encryptionKey = ENCRYPTION_KEY,
+  secret = generateTotpSecret()
+) => {
   const password = await hashSecret(PASSWORD);
   const user = await prisma.user.create({
     data: {
@@ -284,6 +290,50 @@ describe("the fallback copy of an old setup", () => {
 
     const again = await verifyBackupCode(await challenge("legacy-backup@example.com"), "aaaaa-bbbbb");
     expect(again.status).toBe(401);
+  });
+
+  test("refuses a legacy secret the 6.3 migration refuses (a byte above 0x7F): coded error, no row", async () => {
+    // otplib-era secrets are 20 bytes, every byte <= 0x7F; this one sets the high bit of the first byte.
+    const highBit = base32.encode(
+      Uint8Array.from({ length: 20 }, (_, i) => (i === 0 ? 0xc1 : 0x41)),
+      {
+        padding: false,
+      }
+    );
+    const { userId } = await createLegacyUser("high-bit@example.com", ENCRYPTION_KEY, highBit);
+
+    const res = await verifyTotpOverHttp(await challenge("high-bit@example.com"), codeAt(highBit));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
+  });
+
+  test("waits for an open transaction that turns 2FA off, then writes nothing (as the migration does)", async () => {
+    vi.useRealTimers(); // the lock wait polls on the real clock
+    const { userId } = await createLegacyUser("recovering@example.com");
+    const before = await prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, twoFactorEnabled: true, twoFactorSecret: true, backupCodes: true },
+    });
+    const { secretConfig } = await auth.$context;
+    let copy: Promise<void> | undefined;
+
+    // SSO recovery's strip turns 2FA off in an interactive transaction and commits only later.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.user.update({
+          where: { id: userId },
+          data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+        });
+        copy = copyLegacyTwoFactor(before, secretConfig);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 15_000 }
+    );
+
+    await copy;
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
   });
 
   test("never rebuilds an existing row: a backup code spent at sign-in stays spent", async () => {

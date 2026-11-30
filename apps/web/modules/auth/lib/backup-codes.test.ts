@@ -12,6 +12,8 @@ describe("normalizeBackupCodeInput", () => {
     ["0123456789ABCDEF", "0123-4567-89ab-cdef"],
     [" 01234567 89abcdef ", "0123-4567-89ab-cdef"],
     ["01234-56789-abcde-f", "0123-4567-89ab-cdef"],
+    ["AbCdE-xY9z1", "AbCdE-xY9z1"],
+    [" AbCdE xY9z1 ", "AbCdE-xY9z1"],
   ])("cleans %j up to the stored form %j", (input, stored) => {
     expect(normalizeBackupCodeInput(input)).toBe(stored);
   });
