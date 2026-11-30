@@ -168,7 +168,14 @@ export const base = compose(
       //   // oxlint-disable-next-line formbricks/no-request-regexp -- <reason>
       "formbricks/no-request-regexp": "error",
       // CODING_STANDARDS.md, Testing Guidelines: no component or UI unit tests in `.tsx`.
-      "formbricks/no-tsx-unit-test": ["error", { allow: TSX_UNIT_TEST_ALLOWLIST }],
+      "formbricks/no-tsx-unit-test": [
+        "error",
+        {
+          allow: TSX_UNIT_TEST_ALLOWLIST,
+          // The rendered survey's DOM contract (CODING_STANDARDS.md, Testing Guidelines).
+          renderedSurvey: { directory: "packages/surveys/", fixture: "__fixtures__/rendered-survey" },
+        },
+      ],
       "vitest/consistent-test-it": ["error", { fn: "test", withinDescribe: "test" }],
       // The correctness category's no-unused-vars, with the repo's leading-underscore convention.
       "no-unused-vars": ["error", unusedVarsOptions],

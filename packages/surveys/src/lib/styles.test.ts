@@ -598,6 +598,38 @@ describe("addCustomThemeToDom", () => {
     expect(variables["--fb-calendar-tile-color"]).toBeUndefined();
   });
 
+  test("maps the upper label, the input border and the progress track radius from the styling", () => {
+    addCustomThemeToDom({
+      styling: getBaseWorkspaceStyling({
+        roundness: 20,
+        inputBorderColor: { light: "#123456" },
+        elementUpperLabelColor: { light: "#654321" },
+        elementUpperLabelFontSize: 14,
+        elementUpperLabelFontWeight: 600,
+      }),
+    });
+    const variables = getCssVariables(document.getElementById("formbricks__css__custom") as HTMLStyleElement);
+
+    expect(variables["--fb-input-border-color"]).toBe("#123456");
+    expect(variables["--fb-element-upper-label-color"]).toBe("#654321");
+    // A chosen color is shown at full strength rather than the stylesheet's faded default.
+    expect(variables["--fb-element-upper-label-opacity"]).toBe("1");
+    expect(variables["--fb-element-upper-label-font-size"]).toBe("14px");
+    expect(variables["--fb-element-upper-label-font-weight"]).toBe("600");
+    // The progress track follows the card's roundness; it has no setting of its own.
+    expect(variables["--fb-progress-track-border-radius"]).toBe("20px");
+  });
+
+  test("gives upper labels a 12px normal-weight default when the styling sets none", () => {
+    addCustomThemeToDom({ styling: getBaseWorkspaceStyling() });
+    const variables = getCssVariables(document.getElementById("formbricks__css__custom") as HTMLStyleElement);
+
+    expect(variables["--fb-element-upper-label-font-size"]).toBe("12px");
+    expect(variables["--fb-element-upper-label-font-weight"]).toBe("normal");
+    expect(variables["--fb-element-upper-label-color"]).toBeUndefined();
+    expect(variables["--fb-element-upper-label-opacity"]).toBeUndefined();
+  });
+
   test("should not define variables for undefined styling properties", () => {
     const styling = getBaseWorkspaceStyling({ brandColor: { light: "#ABC" } }); // Only brandColor is defined
     addCustomThemeToDom({ styling });

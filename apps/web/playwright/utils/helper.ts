@@ -1048,7 +1048,7 @@ const setConditionDate = async (page: Page, conditionId: string, target: Date): 
  */
 
 /** The source a field's value comes from, as the dialog's radios label it. */
-export type EmbeddedFieldSource = "Passed in" | "Calculated";
+type EmbeddedFieldSource = "Passed in" | "Calculated";
 
 /**
  * The radio behind each source label. Clicked by id rather than by its text: the label and the span
@@ -1060,7 +1060,7 @@ const EMBEDDED_FIELD_SOURCE_IDS: Record<EmbeddedFieldSource, string> = {
 };
 
 /** The kind of value a field holds, as the dialog's Type list labels it. */
-export type EmbeddedFieldType = "Text" | "Number" | "True/false" | "Date";
+type EmbeddedFieldType = "Text" | "Number" | "True/false" | "Date";
 
 /** The editor's left panel. Scoping to it keeps the live preview's copies of the same text out. */
 export const editorPanel = (page: Page): Locator => page.getByRole("main");
@@ -1089,7 +1089,7 @@ const embeddedFieldDialog = (page: Page): Locator => page.getByRole("dialog");
  * Two steps because the card follows the Actions flow: one control opens a dialog whose first tab is
  * the workspace library, and declaring a field the survey owns is the second tab.
  */
-export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
+const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
   await openEmbeddedDataCard(page);
   await editorPanel(page).getByRole("button", { name: "Add field", exact: true }).click();
 
@@ -1101,7 +1101,7 @@ export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> =
 };
 
 /** Fills the dialog that is already open, without submitting it. */
-export const fillEmbeddedFieldDialog = async (
+const fillEmbeddedFieldDialog = async (
   page: Page,
   field: { name?: string; source?: EmbeddedFieldSource; type?: EmbeddedFieldType; defaultValue?: string }
 ): Promise<void> => {

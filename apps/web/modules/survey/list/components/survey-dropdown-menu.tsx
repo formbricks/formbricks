@@ -40,6 +40,7 @@ import { RenameSurveyModal } from "@/modules/survey/list/components/rename-surve
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
+import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
@@ -339,7 +340,7 @@ export const SurveyDropDownMenu = ({
                 <Link
                   className="flex w-full items-center"
                   href={editHref}
-                  onClick={survey.responseCount > 0 ? handleEditforActiveSurvey : undefined}>
+                  onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
                 </Link>
@@ -578,7 +579,7 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
-      {canManageSurvey && survey.responseCount > 0 && (
+      {canManageSurvey && shouldWarnBeforeEditing(survey) && (
         <EditPublicSurveyAlertDialog
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}

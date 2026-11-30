@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
-import { SIGNUP_NAME_MAX, TURNSTILE_TOKEN_MAX, ZSignupBody } from "./schemas";
+import { SIGNUP_NAME_MAX } from "@/modules/auth/signup/lib/signup-input";
+import { TURNSTILE_TOKEN_MAX, ZSignupBody } from "./schemas";
 
 const constants = vi.hoisted(() => ({ IS_TURNSTILE_CONFIGURED: true }));
 

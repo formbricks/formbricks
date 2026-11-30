@@ -1305,6 +1305,8 @@ const noRequestRegexp = {
  * for `.tsx` files." Mechanically, a unit test is a `*.test.ts`: this fails a test file that needs JSX
  * (`*.test.tsx`, `*.spec.tsx`, and their `.jsx` forms). A component test written in `.ts` is still a
  * review finding. The `allow` option lists the repo-relative paths of the tests that predate the check.
+ * The `renderedSurvey` option is the standard's one exception: a test in that package that renders the
+ * whole survey through its fixture module, to prove the rendered survey's DOM contract.
  */
 const TSX_TEST = /\.(?:test|spec)\.[jt]sx$/;
 
@@ -1312,16 +1314,38 @@ const noTsxUnitTest = {
   meta: {
     type: "problem",
     docs: { description: "Disallow component and UI unit tests in .tsx/.jsx test files." },
-    schema: ALLOW_OPTION_SCHEMA,
+    schema: [
+      {
+        type: "object",
+        properties: {
+          ...ALLOW_OPTION_SCHEMA[0].properties,
+          renderedSurvey: {
+            type: "object",
+            properties: { directory: { type: "string" }, fixture: { type: "string" } },
+            required: ["directory", "fixture"],
+            additionalProperties: false,
+          },
+        },
+        additionalProperties: false,
+      },
+    ],
   },
   create(context) {
-    if (!TSX_TEST.test(context.filename.replaceAll("\\", "/")) || isAllowlisted(context)) return {};
+    const filename = context.filename.replaceAll("\\", "/");
+    if (!TSX_TEST.test(filename) || isAllowlisted(context)) return {};
+    const exception = context.options[0]?.renderedSurvey;
+    const inSurveyPackage = Boolean(exception) && filename.includes(`/${exception.directory}`);
+    let rendersSurvey = false;
     return {
-      Program(node) {
+      ImportDeclaration(node) {
+        if (inSurveyPackage && String(node.source.value).endsWith(exception.fixture)) rendersSurvey = true;
+      },
+      "Program:exit"(node) {
+        if (rendersSurvey) return;
         context.report({
           node,
           message:
-            "Component and UI unit tests in `.tsx`/`.jsx` are not written here (CODING_STANDARDS.md, Testing Guidelines). Lift the logic into a `.ts` module and test it there; the feature journeys cover the rendering.",
+            "Component and UI unit tests in `.tsx`/`.jsx` are not written here (CODING_STANDARDS.md, Testing Guidelines). Lift the logic into a `.ts` module and test it there; the feature journeys cover the rendering. The one exception, the rendered survey's DOM contract, is tested in packages/surveys through __fixtures__/rendered-survey.",
         });
       },
     };

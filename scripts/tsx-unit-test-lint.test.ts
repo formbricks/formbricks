@@ -56,6 +56,23 @@ describe(RULE, () => {
     }
   );
 
+  // CODING_STANDARDS.md's one exception: a packages/surveys test that renders through the fixture.
+  test("allows a rendered-survey test in packages/surveys, and nowhere else", () => {
+    const fixtureImport = 'import { renderSurvey } from "./__fixtures__/rendered-survey";\n';
+    const surveys = lintFixtures(`${root}packages/surveys`, {
+      "src/components/general/survey-contract.test.tsx": fixtureImport + testSource,
+      "src/components/general/survey-other.test.tsx": testSource,
+    });
+    const web = lintFixtures(`${root}apps/web`, {
+      "modules/widget/widget.test.tsx": fixtureImport + testSource,
+    });
+    const ruleHits = (diagnostics: FixtureDiagnostic[]) =>
+      diagnostics.filter((diagnostic) => diagnostic.ruleId === RULE);
+    expect(ruleHits(surveys["src/components/general/survey-contract.test.tsx"])).toEqual([]);
+    expect(ruleHits(surveys["src/components/general/survey-other.test.tsx"])).toHaveLength(1);
+    expect(ruleHits(web["modules/widget/widget.test.tsx"])).toHaveLength(1);
+  }, 120_000);
+
   // The allowlist only shrinks: adding a file means changing this snapshot, which a reviewer sees.
   test("the allowlist is frozen", () => {
     expect(TSX_UNIT_TEST_ALLOWLIST.toSorted()).toEqual([
