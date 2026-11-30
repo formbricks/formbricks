@@ -331,6 +331,8 @@ const usePayloadEditor = (workflowId: string) => {
     resetSample.mutate(undefined, {
       onSuccess: () => {
         isResettingRef.current = false;
+        // Text typed while the DELETE ran scheduled a save of its own; the reset wins over it.
+        editor.cancelPendingSave();
         setStoredTestPayload(null);
         editor.setDraft("");
         onSuccess();
