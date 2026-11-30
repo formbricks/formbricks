@@ -55,28 +55,45 @@ authentication up again, and a backup code that was already used stays used.
 
 ### Check that it worked
 
-The migration logs one summary line:
+The migration prints one summary line:
 
 ```text
 Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
 ```
 
-On Docker Compose, look for it with `docker compose logs formbricks-migrate formbricks | grep "Legacy two-factor"`.
-On Kubernetes, read the migration Job's log (`kubectl logs -n formbricks job/formbricks-migration` by default).
+- **Docker Compose and one-click:** `./formbricks.sh update` and `docker compose run … formbricks-migrate` print it
+  to your terminal. `docker compose logs formbricks-migrate` has it only when the migration ran under
+  `docker compose up`.
+- **Kubernetes:** `kubectl logs -n formbricks job/formbricks-migration`. By default the chart deletes the Job 300
+  seconds after it finishes, so read your log aggregation after that.
+
+What the counts mean:
 
 - **`0 unreadable`:** nothing to do. `skipped` counts setups that changed while the migration ran. They are fine.
-- **Some unreadable:** the log has a warning, `Skipped an unreadable legacy two-factor setup`, with the `userId` of
-  each account it couldn't read. Those users can't sign in with two-factor authentication.
+- **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
+  `userId` and a `reason`. Those users can't sign in until it's fixed: their password works, but the two-factor step
+  fails.
 - **All unreadable:** the summary is logged as an error. `ENCRYPTION_KEY` is almost certainly not the key these
   setups were written with.
 
+No log? In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account whose
+setup still waits to be carried over. No rows means they all were:
+
+```sql
+SELECT u."id", u."email" FROM "User" u
+WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
+  AND NOT EXISTS (SELECT 1 FROM "TwoFactor" t WHERE t."userId" = u."id");
+```
+
 ### If accounts are unreadable
 
-1. **Put the right key back.** Set the `ENCRYPTION_KEY` the instance used before and restart. Formbricks copies a
-   skipped setup the next time that user signs in, so nobody has to set two-factor authentication up again.
-2. **If the key is lost, reset two-factor authentication for each affected user.** This turns it off for that one
-   account, so check first that the request really comes from the account's owner. In a
-   [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), with the `userId` from the log:
+1. **`reason` is `decrypt`: put the right key back.** Set the `ENCRYPTION_KEY` the instance used before and
+   restart. Formbricks copies a skipped setup the next time that user signs in, so nobody has to set two-factor
+   authentication up again.
+2. **`reason` is `secret_shape` or `backup_codes_shape`, or the key is lost: reset two-factor authentication for
+   each affected user.** The stored setup can't be used, so this turns two-factor authentication off for that one
+   account. Check first that the request really comes from the account's owner. In a SQL session, with the `userId`
+   from the log or the query above:
 
    ```sql
    BEGIN;

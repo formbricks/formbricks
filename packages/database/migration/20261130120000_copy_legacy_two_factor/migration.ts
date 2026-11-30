@@ -17,7 +17,9 @@ import { decodeBase32, decryptLegacyValue, encryptForBetterAuth, resolveBetterAu
  * **Insert-only.** It never updates a row: an existing row's backup codes may already have been used at
  * sign-in, and the legacy array still lists them, so rebuilding a row from it would bring used codes back.
  * Each insert is also conditional on the user still holding the legacy values it read, so a setup that
- * changes under it (a 6.2 pod during a rolling upgrade) is skipped rather than overwritten.
+ * changes under it (a 6.2 pod during a rolling upgrade, an SSO recovery) is skipped rather than overwritten.
+ * The insert takes a share lock on the user row, so it waits for an uncommitted change to that row and
+ * re-checks it, instead of copying a setup another transaction is turning off.
  *
  * **Format.** The latin1 re-encode of `apps/web/modules/auth/lib/cutover/reencode-two-factor.ts`, which
  * every existing row uses and every Better Auth version on every release line reads. Backup codes drop
@@ -26,8 +28,10 @@ import { decodeBase32, decryptLegacyValue, encryptForBetterAuth, resolveBetterAu
  * **Unreadable rows are skipped and reported, never aborting the run.** A row is unreadable when it won't
  * decrypt or its plaintext isn't the shape the legacy code wrote. It is logged by user id, never by value.
  * The run ends with one summary line; when every candidate was unreadable it is logged at `error`, because
- * that almost always means `ENCRYPTION_KEY` isn't the key the setups were written with. Skipped rows are
- * healed later by the verify-hook fallback, or by the 6.4 copy, once the right key is back.
+ * that almost always means `ENCRYPTION_KEY` isn't the key the setups were written with. Once the right key is
+ * back, a skipped row is healed when its user next signs in (the sign-in heal, and from ENG-1825's verify
+ * hooks the insert-only fallback), or by the 6.4 copy. A missing key is a configuration error, not an
+ * unreadable row: the run refuses to start without it, before anything is written, and retries next boot.
  *
  * **Autocommit.** Rows commit one by one under the runner's advisory lock, and a re-run starts from the
  * top and finds only the rows still missing, so an interrupted run is safe to resume.
@@ -150,6 +154,11 @@ const fetchCandidates = (prisma: TPrismaHandle, cursor: string): Promise<TCandid
 /**
  * Inserts the row only while the user still has 2FA on with the legacy values it was built from, and has
  * no `TwoFactor` row. True when it was written.
+ *
+ * `FOR SHARE` makes the statement wait for a transaction that is changing the user row and re-check the
+ * conditions against the committed version. Without it, READ COMMITTED reads the old version and the
+ * foreign-key check's `FOR KEY SHARE` doesn't conflict with an update to non-key columns, so a row could be
+ * inserted for a user whose 2FA an open transaction is turning off.
  */
 const insertTwoFactor = async (
   prisma: TPrismaHandle,
@@ -163,6 +172,7 @@ const insertTwoFactor = async (
        AND u."twoFactorEnabled" = true
        AND u."twoFactorSecret" = $5
        AND u."backupCodes" IS NOT DISTINCT FROM $6
+     FOR SHARE
      ON CONFLICT ("userId") DO NOTHING`,
     createId(),
     values.secret,
@@ -177,10 +187,17 @@ const insertTwoFactor = async (
 type TReadableKeys = { encryptionKey: string; betterAuthSecret: string };
 type TRowOutcome = "copied" | "skipped" | "unreadable";
 
-const missingKeyName = (keys: TLegacyTwoFactorKeys): string | null => {
-  if (!keys.encryptionKey) return "ENCRYPTION_KEY";
-  if (!keys.betterAuthSecret) return "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET)";
-  return null;
+/** Both keys, or an error naming the missing one. Thrown only once there are setups to copy. */
+const requireKeys = (keys: TLegacyTwoFactorKeys): TReadableKeys => {
+  if (!keys.encryptionKey) {
+    throw new Error("ENCRYPTION_KEY is not set, so the legacy two-factor setups cannot be read");
+  }
+  if (!keys.betterAuthSecret) {
+    throw new Error(
+      "BETTER_AUTH_SECRET (or NEXTAUTH_SECRET) is not set, so the legacy two-factor setups cannot be copied"
+    );
+  }
+  return { encryptionKey: keys.encryptionKey, betterAuthSecret: keys.betterAuthSecret };
 };
 
 const copyRow = async (
@@ -200,13 +217,11 @@ const copyRow = async (
   return (await insertTwoFactor(prisma, row, values)) ? "copied" : "skipped";
 };
 
-const logSummary = (stats: TLegacyTwoFactorCopyStats, missingKey: string | null): void => {
+const logSummary = (stats: TLegacyTwoFactorCopyStats): void => {
   const summary = `Legacy two-factor copy complete: ${stats.copied.toString()} copied, ${stats.skipped.toString()} skipped, ${stats.unreadable.toString()} unreadable`;
 
   if (stats.unreadable === 0) {
     logger.info(summary);
-  } else if (missingKey) {
-    logger.error(`${summary}. ${missingKey} is not set, so no legacy two-factor setup could be read.`);
   } else if (stats.unreadable === stats.candidates) {
     logger.error(
       `${summary}. No legacy two-factor setup could be read: ENCRYPTION_KEY is probably not the key they were written with.`
@@ -226,28 +241,24 @@ export const copyLegacyTwoFactor = async (
   signal?: AbortSignal
 ): Promise<TLegacyTwoFactorCopyStats> => {
   const stats: TLegacyTwoFactorCopyStats = { candidates: 0, copied: 0, skipped: 0, unreadable: 0 };
-  const missingKey = missingKeyName(keys);
-  const readableKeys: TReadableKeys | null =
-    keys.encryptionKey && keys.betterAuthSecret
-      ? { encryptionKey: keys.encryptionKey, betterAuthSecret: keys.betterAuthSecret }
-      : null;
+  let readableKeys: TReadableKeys | null = null;
   let cursor = "";
 
   for (;;) {
     signal?.throwIfAborted();
     const rows = await fetchCandidates(prisma, cursor);
     if (rows.length === 0) break;
+    // There are setups to copy: refuse to go on without the keys, loudly, before anything is written.
+    readableKeys ??= requireKeys(keys);
     cursor = rows[rows.length - 1].id;
     stats.candidates += rows.length;
 
     for (const row of rows) {
-      // Without a key nothing can be read; the summary names the missing variable once.
-      const outcome = readableKeys ? await copyRow(prisma, row, readableKeys) : "unreadable";
-      stats[outcome] += 1;
+      stats[await copyRow(prisma, row, readableKeys)] += 1;
     }
   }
 
-  logSummary(stats, missingKey);
+  logSummary(stats);
   return stats;
 };
 
