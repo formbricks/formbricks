@@ -481,11 +481,19 @@ function walkTaint(program, policy) {
       return undefined;
     };
     const lookup = (name) => scopeOf(name)?.vars.get(name) ?? false;
-    // Every label write goes through here, so an open `if` arm can undo it (see `visitArms`).
+    // Every label write goes through here, so an open `if` arm can undo it (see `visitArms`). Each open
+    // arm's log keeps only the first write to a name, the one its undo needs, so nested arms cost their
+    // writes times their depth.
     const writeLogs = [];
     const setLabel = (scope, name, label) => {
-      const entry = { scope, name, had: scope.vars.has(name), previous: scope.vars.get(name) };
-      for (const log of writeLogs) log.push(entry);
+      for (const log of writeLogs) {
+        let names = log.get(scope);
+        if (!names) {
+          names = new Map();
+          log.set(scope, names);
+        }
+        if (!names.has(name)) names.set(name, { had: scope.vars.has(name), previous: scope.vars.get(name) });
+      }
       scope.vars.set(name, label);
     };
     const currentFunction = () => scopes.findLast((scope) => scope.isFunction);
@@ -757,15 +765,17 @@ function walkTaint(program, policy) {
     // it are the join of both arms. The consequent's writes are logged, undone before the alternate and
     // joined back after it, so the cost follows the writes, not the variables in scope.
     const visitArms = (consequent, alternate) => {
-      const log = [];
+      const log = new Map();
       writeLogs.push(log);
       visit(consequent);
       writeLogs.pop();
-      const consequentLabels = log.map(({ scope, name }) => [scope, name, scope.vars.get(name)]);
-      for (let index = log.length - 1; index >= 0; index -= 1) {
-        const { scope, name, had, previous } = log[index];
-        if (had) scope.vars.set(name, previous);
-        else scope.vars.delete(name);
+      const consequentLabels = [];
+      for (const [scope, names] of log) {
+        for (const [name, { had, previous }] of names) {
+          consequentLabels.push([scope, name, scope.vars.get(name)]);
+          if (had) scope.vars.set(name, previous);
+          else scope.vars.delete(name);
+        }
       }
       visit(alternate);
       for (const [scope, name, label] of consequentLabels) {

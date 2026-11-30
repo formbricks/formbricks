@@ -261,6 +261,25 @@ const use = (input: any) => new RegExp(input["__proto__"]).test("x");
   return false;
 };
 `,
+  // A var first declared in the then-arm still reaches a sink after the if.
+  "var-across-arms-after.ts": `export const run = ({ parsedInput }: any, cond: boolean) => {
+  if (cond) {
+    var p = parsedInput.pattern;
+  } else {
+    p = "^[a-z]+$";
+  }
+  return new RegExp(p).test("x");
+};
+`,
+  // Thirty if statements nested in each other's then-arms: the write log stays linear in the nesting.
+  "deeply-nested-then-arms.ts": `export const run = ({ parsedInput }: any, c: boolean) => {
+  let a = "";
+  let b = "";
+${Array.from({ length: 30 }, () => "  if (c) {\n    a = parsedInput.p;\n    b = a;").join("\n")}
+${Array.from({ length: 30 }, () => "  }").join("\n")}
+  return new RegExp(b).test("x");
+};
+`,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
   "reduce-callback.ts": `export const run = ({ parsedInput }: any) =>
@@ -416,6 +435,31 @@ export const run = ({ parsedInput }: any) => {
     p = parsedInput.pattern;
   } else {
     return new RegExp(p).test("x");
+  }
+  return p.length > 0;
+};
+`,
+  // Nested arms: the inner if's undo still leaves the outer else arm at the state before the outer if.
+  "nested-if-else-arm.ts": `export const run = ({ parsedInput }: any, a: boolean, b: boolean) => {
+  let p = "^[a-z]+$";
+  if (a) {
+    if (b) {
+      p = parsedInput.pattern;
+    } else {
+      p = "^x$";
+    }
+  } else {
+    return new RegExp(p).test("x");
+  }
+  return p.length > 0;
+};
+`,
+  // A var declared in the then-arm is not yet request input in the else arm.
+  "var-across-arms-else.ts": `export const run = ({ parsedInput }: any, cond: boolean) => {
+  if (cond) {
+    var p = parsedInput.pattern;
+  } else {
+    return new RegExp(p ?? "^x$").test("x");
   }
   return p.length > 0;
 };
