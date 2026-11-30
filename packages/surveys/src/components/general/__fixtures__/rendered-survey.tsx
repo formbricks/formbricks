@@ -1,4 +1,4 @@
-import { type RenderResult, render, screen, within } from "@testing-library/preact";
+import { type RenderResult, render, within } from "@testing-library/preact";
 import type { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import type { TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { RenderSurvey } from "@/components/general/render-survey";
@@ -123,4 +123,4 @@ export const resolveDescription = (control: Element) => {
   });
 };
 
-export { screen };
+export { screen } from "@testing-library/preact";
