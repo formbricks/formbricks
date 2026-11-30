@@ -12,7 +12,7 @@ export type TContactDirectory = {
   id: string;
   name: string;
   matchingKey: TContactDirectoryMatchingKey;
-  /** An archived directory has no workspaces (ADR 0062); it is never offered in a workspace picker. */
+  /** An archived directory has no workspaces (ADR 0064); it is never offered in a workspace picker. */
   isArchived: boolean;
   workspaces: TContactDirectoryWorkspaceRef[];
   contactCount: number;

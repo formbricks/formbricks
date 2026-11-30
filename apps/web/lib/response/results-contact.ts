@@ -25,7 +25,7 @@ export const isContactReachable = (
 
 /**
  * A response's contact as the app's results show it. A response keeps its contact after the workspace
- * leaves the contact's directory (ADR 0061). When the workspace no longer reaches the contact (it sits in
+ * leaves the contact's directory (ADR 0063). When the workspace no longer reaches the contact (it sits in
  * another directory, or the workspace has none) only its id is kept, marked unavailable: its current
  * attributes, the userId among them, belong to a directory the workspace has left.
  */

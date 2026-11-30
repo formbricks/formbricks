@@ -7,7 +7,7 @@ import { CONTACT_DIRECTORY_NAME_MAX_LENGTH } from "./constants";
 /**
  * What the dialog is doing: creating a directory, managing an active one, or unarchiving an archived one.
  * Creating needs at least one workspace. Managing may take every workspace off, which leaves the directory
- * active unless the confirm step's archive box is ticked, and unarchiving needs none (ADR 0062).
+ * active unless the confirm step's archive box is ticked, and unarchiving needs none (ADR 0064).
  */
 export type TContactDirectoryDialogMode = "create" | "manage" | "unarchive";
 

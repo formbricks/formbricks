@@ -2,7 +2,7 @@ import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 
-// Organization settings › Directories (ENG-7497, ADR 0061): an owner makes one directory for two workspaces
+// Organization settings › Directories (ENG-7497, ADR 0063): an owner makes one directory for two workspaces
 // that have none, and removes one again through the confirm step. Which workspaces the picker greys out is
 // covered by `display.test.ts`.
 test.describe("Contact directories settings", () => {

@@ -60,7 +60,7 @@ export const getRemovedWorkspaces = (
 
 /**
  * What a save of the Manage dialog does to the directory: it removes workspaces (and asks first, decision
- * 2). Removing the last one leaves the directory active; archiving is a separate action (ADR 0062). An
+ * 2). Removing the last one leaves the directory active; archiving is a separate action (ADR 0064). An
  * archived directory is unarchived by its save.
  */
 export const getDirectorySaveEffect = (

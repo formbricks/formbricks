@@ -628,7 +628,7 @@ describe("joining a directory", () => {
   });
 });
 
-// ADR 0062: archiving is always asked for; an archived directory has no workspaces, an active one may have none.
+// ADR 0064: archiving is always asked for; an archived directory has no workspaces, an active one may have none.
 describe("archiving a directory", () => {
   test("removing its last workspace leaves it active; it can't be archived while it has one", async () => {
     const organizationId = await createOrganization();

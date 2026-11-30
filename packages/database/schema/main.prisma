@@ -2264,7 +2264,7 @@ enum ContactDirectoryMatchingKey {
 ///                  workspace.
 /// @property matchingKey - How a contact is matched: email or userId. Chosen at creation, never changed.
 /// @property isArchived - An archived directory has no workspaces and keeps its contacts out of view. Only
-///                        an explicit archive sets it; an active directory may have no workspaces (ADR 0062).
+///                        an explicit archive sets it; an active directory may have no workspaces (ADR 0064).
 /// @property workspaces - Workspaces that use this directory. Removing or deleting the last one leaves the
 ///                        directory active.
 model ContactDirectory {

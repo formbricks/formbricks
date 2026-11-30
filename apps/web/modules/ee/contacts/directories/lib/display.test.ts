@@ -108,7 +108,7 @@ describe("getDirectorySaveEffect", () => {
     });
   });
 
-  // The save never archives the directory, even with its last workspace gone (ADR 0062).
+  // The save never archives the directory, even with its last workspace gone (ADR 0064).
   test("removing the last workspace leaves the directory active", () => {
     expect(getDirectorySaveEffect(SOLO, [])).toMatchObject({ unarchives: false });
   });

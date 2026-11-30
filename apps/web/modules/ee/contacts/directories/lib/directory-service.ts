@@ -301,7 +301,7 @@ export const createContactDirectory = async ({
 type TDirectorySnapshot = { name: string; workspaceIds: string[]; isArchived: boolean };
 
 /**
- * Whether the directory ends up archived (ADR 0062). Archiving is always asked for, never implied by a
+ * Whether the directory ends up archived (ADR 0064). Archiving is always asked for, never implied by a
  * save that leaves no workspaces, and only a directory with no workspaces can be archived. An archived
  * directory gets workspaces only by being unarchived in the same save; unarchiving needs none.
  */

@@ -56,7 +56,7 @@ export class ContactDirectoryWorkspacesNotMovableError extends ContactDirectoryW
   }
 }
 
-/** An archived directory gets workspaces only by being unarchived in the same save (ADR 0062). */
+/** An archived directory gets workspaces only by being unarchived in the same save (ADR 0064). */
 export class ContactDirectoryArchivedError extends Error {
   constructor() {
     super("The contact directory is archived. Unarchive it to add workspaces");
@@ -64,7 +64,7 @@ export class ContactDirectoryArchivedError extends Error {
   }
 }
 
-/** Only a directory with no workspaces can be archived (ADR 0062). */
+/** Only a directory with no workspaces can be archived (ADR 0064). */
 export class ContactDirectoryArchiveHasWorkspacesError extends Error {
   constructor() {
     super("A contact directory with workspaces can't be archived");

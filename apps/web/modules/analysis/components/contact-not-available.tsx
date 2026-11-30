@@ -5,7 +5,7 @@ import { cn } from "@/lib/cn";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 /**
- * Shown next to a response's saved identifier when the workspace no longer reaches its contact (ADR 0061):
+ * Shown next to a response's saved identifier when the workspace no longer reaches its contact (ADR 0063):
  * the contact sits in another contact directory, or the workspace has none. A button only so the tooltip
  * opens from the keyboard; it stops the click so a clickable row around it does not open.
  */

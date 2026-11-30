@@ -15,7 +15,7 @@
 --    insert into Contact, ContactAttributeKey and Segment. Drop it one release later.
 --  - Deleting a workspace no longer cascades to these tables: a directory belongs to the organization, so
 --    its contacts, keys and segments are kept, and the directory stays active even with no workspaces left
---    (ADR 0062). `contact_directory_delete_workspace_rows` deletes the workspace's rows that have no
+--    (ADR 0064). `contact_directory_delete_workspace_rows` deletes the workspace's rows that have no
 --    directory yet (not backfilled, or a workspace made without one), which would otherwise be left with
 --    neither a workspace nor a directory.
 --

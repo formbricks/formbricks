@@ -6,7 +6,7 @@ import { resetDb } from "@/integration/reset-db";
 import { getResponseWithQuotas, getResponses } from "@/lib/response/service";
 
 /**
- * Old responses of a contact the workspace no longer reaches (decision 8, ADR 0061), against real Postgres:
+ * Old responses of a contact the workspace no longer reaches (decision 8, ADR 0063), against real Postgres:
  * the app's results mark the contact unavailable, without its current userId, when it sits in another
  * contact directory or the workspace has none. The v1 management read (no option) is unchanged.
  */

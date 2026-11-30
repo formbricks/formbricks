@@ -23,7 +23,7 @@ describe("getContactDirectoryFormSchema", () => {
     ]);
   });
 
-  // An active directory may have no workspaces, and unarchiving needs none (ADR 0062).
+  // An active directory may have no workspaces, and unarchiving needs none (ADR 0064).
   test.each(["manage", "unarchive"] as const)("lets %s save with no workspaces", (mode) => {
     const schema = getContactDirectoryFormSchema(t, mode);
 

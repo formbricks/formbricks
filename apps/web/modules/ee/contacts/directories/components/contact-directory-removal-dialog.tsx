@@ -92,7 +92,7 @@ const WorkspaceSurveys = ({
 /**
  * The confirm step of a Manage save that removes workspaces (decision 2): per removed workspace, what
  * changes, the running surveys that stop reaching anyone, and a "Pause these surveys" box ticked by
- * default. The removal never archives the directory; that is the Archive button's own action (ADR 0062).
+ * default. The removal never archives the directory; that is the Archive button's own action (ADR 0064).
  * Opens over the Manage dialog, as Feedback Datasets confirm a workspace change.
  */
 export const ContactDirectoryRemovalDialog = ({

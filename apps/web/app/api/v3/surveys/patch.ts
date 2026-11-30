@@ -237,7 +237,7 @@ async function buildV3AppSurveyPatchWrites(params: {
   }
 
   // A survey whose workspace left the segment's contact directory keeps that segment so it reaches
-  // nobody (ADR 0061). Its filters belong to the other directory and must not be rewritten from here.
+  // nobody (ADR 0063). Its filters belong to the other directory and must not be rewritten from here.
   await assertV3SurveySegmentInWorkspaceDirectory(currentSurvey.workspaceId, segmentId, transaction?.tx);
 
   // Validate attribute-key references on the changed filters before the write (mirrors trigger ids).

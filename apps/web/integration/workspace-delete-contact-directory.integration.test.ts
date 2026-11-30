@@ -17,7 +17,7 @@ vi.mock("@/modules/storage/service", () => ({
 
 /**
  * Deleting a workspace never archives its contact directory, even when it was the directory's last
- * workspace, and keeps the directory's contacts either way (decision 6, ADR 0062). Only real Postgres
+ * workspace, and keeps the directory's contacts either way (decision 6, ADR 0064). Only real Postgres
  * shows that no trigger archives it; the delete dialog's note reads the "last workspace" condition.
  *
  * Layout: workspace A alone on directory D1; workspaces B and C share directory D2.

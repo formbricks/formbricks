@@ -37,7 +37,7 @@ export type TContactDirectoryCreateBody = z.infer<typeof ZContactDirectoryCreate
 /**
  * `matchingKey` is not accepted (strict), because it never changes after creation (spec decision 1). A name
  * left out stays as it is. `workspaceIds` is the directory's full list: leaving a workspace out removes it,
- * and an empty list removes every workspace, which leaves the directory active (ADR 0062). `isArchived: true`
+ * and an empty list removes every workspace, which leaves the directory active (ADR 0064). `isArchived: true`
  * archives a directory left with no workspaces; `false` unarchives one, with or without new workspaces; the
  * service enforces both. `pauseSurveysInWorkspaceIds` names removed workspaces whose targeted surveys get paused.
  */

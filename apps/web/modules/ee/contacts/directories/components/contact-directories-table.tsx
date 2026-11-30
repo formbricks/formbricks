@@ -93,7 +93,7 @@ interface ContactDirectoriesTableProps {
   /** Shown when there are no rows; the view says whether archived directories are hidden. */
   emptyMessage: string;
   onManage: (directory: TContactDirectory) => void;
-  /** Opens Manage on an archived directory, whose Save unarchives it (ADR 0062). */
+  /** Opens Manage on an archived directory, whose Save unarchives it (ADR 0064). */
   onUnarchive: (directory: TContactDirectory) => void;
 }
 

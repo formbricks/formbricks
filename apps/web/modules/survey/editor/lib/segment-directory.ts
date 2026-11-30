@@ -6,7 +6,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 /**
  * The id of the survey's segment when it is not from the workspace's current contact directory, or the
  * workspace has none; null otherwise. A workspace that left a directory keeps its surveys' segment links
- * (ADR 0061), and filters of another directory's segment match nobody the workspace can identify, so the
+ * (ADR 0063), and filters of another directory's segment match nobody the workspace can identify, so the
  * targeting card asks for new targeting.
  */
 export const getOtherDirectorySegmentId = reactCache(async (surveyId: string): Promise<string | null> => {

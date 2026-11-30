@@ -116,7 +116,7 @@ export const ContactDirectoryDialog = ({
     toast.error(message);
   };
 
-  // A save never archives (ADR 0062): archiving is the Archive button's own action.
+  // A save never archives (ADR 0064): archiving is the Archive button's own action.
   const saveChanges = (
     data: TContactDirectoryFormData,
     { pauseSurveysInWorkspaceIds = [] }: { pauseSurveysInWorkspaceIds?: string[] } = {}
@@ -285,7 +285,7 @@ export const ContactDirectoryDialog = ({
             <DialogFooter>
               {mode === "manage" ? (
                 <div className="flex w-full flex-row">
-                  {/* ADR 0062: only a directory with no workspaces can be archived. aria-disabled, not
+                  {/* ADR 0064: only a directory with no workspaces can be archived. aria-disabled, not
                       disabled, so the tooltip still shows on hover and focus. */}
                   <TooltipRenderer
                     shouldRender={!canArchive}
