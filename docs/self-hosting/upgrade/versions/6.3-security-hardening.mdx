@@ -51,9 +51,11 @@ authentication up again, and a backup code that was already used stays used.
   setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
   `BETTER_AUTH_SECRET` isn't set). With a different `ENCRYPTION_KEY` it can't read the old setups, and a different
   `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable.
-- **If there are setups to copy and a key is missing or malformed, the upgrade stops.** The migration writes nothing,
-  its log names the variable (for example `ENCRYPTION_KEY must be 32 characters or 64 hex characters…`), and
-  Formbricks doesn't start. Fix the variable and run the update again.
+- **If there are setups to copy and a key is missing or malformed, the migration fails.** It writes nothing, and its
+  log names the variable (for example `ENCRYPTION_KEY must be 32 characters or 64 hex characters…`). On Docker Compose
+  and one-click, Formbricks doesn't start. On Kubernetes the migration Job fails while the new pods may still roll
+  out. Fix the variable, then run the upgrade again (`./formbricks.sh update`, `docker compose up -d` or
+  `helm upgrade`).
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
@@ -71,10 +73,10 @@ WHERE u."twoFactorEnabled" AND u."twoFactorSecret" IS NOT NULL
 The migration's log says the same. Problems show at the default log level:
 
 - **Some unreadable:** each one is logged as a warning, `Skipped an unreadable legacy two-factor setup`, with its
-  `userId` and a `reason`, followed by a warning summary that counts each reason. Those users can't sign in until it's fixed: their password
-  works, but the two-factor step fails.
+  `userId` and a `reason`, followed by a warning summary that counts each reason. Those users can't sign in until
+  it's fixed: their password works, but the two-factor step fails.
 - **All unreadable:** the summary is logged as an error. When any of them failed with `reason` `decrypt`, it says
-  `ENCRYPTION_KEY` is almost certainly not the key these setups were written with.
+  `ENCRYPTION_KEY is probably not the key they were written with.`
 
 When none was unreadable, the summary is an info line, which shows only with `LOG_LEVEL` set to `info` or lower (the
 default in production is `warn`):
@@ -100,9 +102,10 @@ Where to find the log:
    authentication up again.
 2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, or the key is lost: reset two-factor
    authentication for each affected user.** A few `secret_shape` rows among many `decrypt` rows still point to the
-   key: fix the key first. The stored setup can't be used, so this turns two-factor authentication off for that one
-   account. Check first that the request really comes from the account's owner. In a SQL session, with the `userId`
-   from the log or the query above:
+   key: fix the key first. On an instance with only one or two setups, try the old key first anyway: a wrong key
+   occasionally turns an old value into `secret_shape` instead of `decrypt`. The stored setup can't be used, so
+   this turns two-factor authentication off for that one account. Check first that the request really comes from
+   the account's owner. In a SQL session, with the `userId` from the log or the query above:
 
    ```sql
    BEGIN;

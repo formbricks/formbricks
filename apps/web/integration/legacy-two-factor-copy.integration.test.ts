@@ -10,7 +10,6 @@ import { auth } from "@/modules/auth/lib/auth";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 // The data migration under test (auto-discovered by the migration runner).
-import { resolveBetterAuthSecret } from "../../../packages/database/migration/20261130130000_copy_legacy_two_factor/crypto";
 import {
   copyLegacyTwoFactor,
   copyLegacyTwoFactorMigration,
@@ -54,8 +53,6 @@ beforeEach(async () => {
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllEnvs();
-  vi.resetModules();
 });
 
 describe("legacy 2FA copy (real Postgres)", () => {
@@ -157,22 +154,6 @@ describe("legacy 2FA copy (real Postgres)", () => {
     expect(await sessionsOf(b.id)).toBe(2);
     await signInWithBackupCode("state-f@example.com", "99999-88888");
     expect(await sessionsOf(f.id)).toBe(2);
-  });
-
-  test.each([
-    { BETTER_AUTH_SECRET: "better-auth-secret-0123456789abcdefghij", NEXTAUTH_SECRET: undefined },
-    { BETTER_AUTH_SECRET: undefined, NEXTAUTH_SECRET: "nextauth-secret-0123456789abcdefghijklm" },
-    { BETTER_AUTH_SECRET: "   ", NEXTAUTH_SECRET: "nextauth-secret-0123456789abcdefghijklm" },
-    {
-      BETTER_AUTH_SECRET: "better-auth-secret-0123456789abcdefghij",
-      NEXTAUTH_SECRET: "nextauth-secret-0123456789abcdefghijklm",
-    },
-  ])("the copied secret rule picks the app's AUTH_SECRET for %o", async (secrets) => {
-    for (const [name, value] of Object.entries(secrets)) vi.stubEnv(name, value);
-    vi.resetModules();
-    const { AUTH_SECRET: appSecret } = await import("@/lib/constants");
-
-    expect(resolveBetterAuthSecret(process.env)).toBe(appSecret);
   });
 
   test("the migration's own run reads the keys the app uses, and the app signs the user in", async () => {

@@ -199,9 +199,11 @@ describe("copyLegacyTwoFactor", () => {
 
   test("still names the key when a wrong key turns one CBC value into garbage instead of failing", async () => {
     const wrongKey = { ...KEYS, encryptionKey: "f".repeat(64) };
-    // Row b decrypts (under the wrong key, as legacy CBC sometimes does) to text that fails the shape check.
+    // Simulated with GCM: row b is encrypted under the wrong key itself, so it decrypts to text that fails the
+    // shape check, as a legacy CBC value does about once in 256 wrong-key decrypts. Rows are listed in the
+    // reverse of the summary's fixed reason order to pin that order.
     const garbled = encryptGcm("not base32", "f".repeat(64));
-    const stats = await copyLegacyTwoFactor(prismaWith([[row("a"), row("b", garbled)]]) as never, wrongKey);
+    const stats = await copyLegacyTwoFactor(prismaWith([[row("b", garbled), row("a")]]) as never, wrongKey);
 
     expect(stats).toMatchObject({ candidates: 2, unreadable: 2 });
     expect(logger.error).toHaveBeenCalledWith(
