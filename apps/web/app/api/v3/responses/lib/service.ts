@@ -8,6 +8,11 @@ import { type TKeysetCursor, keysetOrderBy, keysetPagePredicate } from "@/app/ap
 import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { deleteDisplay } from "@/lib/display/service";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
+import {
+  RESPONSE_COUNT_CAP,
+  type TResponseCountRelation,
+  responseCountRelation,
+} from "@/lib/response/count-cap";
 import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
@@ -461,15 +466,6 @@ export async function getV3ResponseSurveys(
 }
 
 /**
- * The most rows a capped count will walk before answering "at least this many".
- *
- * Shared by the list's `meta.totalCount` and by `/count`, so the two can never disagree about where
- * exactness stops. At the cap the value is exactly this number and means "at least" — a scope with
- * precisely this many matches reports `gte`, which is the contract's reading.
- */
-export const V3_RESPONSE_COUNT_CAP = 10_000;
-
-/**
  * Identifiers, built from literals only.
  *
  * `Prisma.raw` interpolates without escaping, so these must never be derived from caller input. Every
@@ -600,7 +596,7 @@ export async function hydrateV3Responses(ids: readonly string[]): Promise<TV3Res
 /**
  * How many responses match, and whether that number is exact.
  *
- * The capped path stops counting at {@link V3_RESPONSE_COUNT_CAP} rows, so an unbounded scope costs a
+ * The capped path stops counting at {@link RESPONSE_COUNT_CAP} rows, so an unbounded scope costs a
  * bounded amount of work. `exact` is the documented slow path a caller opts into, and it always
  * reports `eq`.
  */
@@ -608,13 +604,13 @@ export async function countV3Responses({
   access,
   filter,
   precision,
-  cap = V3_RESPONSE_COUNT_CAP,
+  cap = RESPONSE_COUNT_CAP,
 }: {
   access: TSurveyActorContext;
   filter: TV3ResponsesFilter;
   precision: "capped" | "exact";
   /**
-   * The cap the capped path stops at. Defaults to {@link V3_RESPONSE_COUNT_CAP} and no caller passes
+   * The cap the capped path stops at. Defaults to {@link RESPONSE_COUNT_CAP} and no caller passes
    * anything else — it exists so the `gte` branch is reachable in a test. Pinning it otherwise needs a
    * fixture of 10 000 responses, which is why `relation: "eq"` could be hardcoded here without a
    * single test noticing.
@@ -624,9 +620,9 @@ export async function countV3Responses({
    * this ever be wired to a request, a hostile value buys nothing.
    */
   cap?: number;
-}): Promise<{ count: number; relation: "eq" | "gte" }> {
+}): Promise<{ count: number; relation: TResponseCountRelation }> {
   const where = Prisma.join(scopeAndFilters(filter, access), " AND ");
-  const effectiveCap = Math.min(cap, V3_RESPONSE_COUNT_CAP);
+  const effectiveCap = Math.min(cap, RESPONSE_COUNT_CAP);
 
   if (precision === "exact") {
     const [row] = await prisma.$queryRaw<{ count: bigint }[]>`
@@ -645,7 +641,7 @@ export async function countV3Responses({
 
   const count = Number(row?.count ?? 0);
 
-  return { count, relation: count >= effectiveCap ? "gte" : "eq" };
+  return { count, relation: responseCountRelation(count, effectiveCap) };
 }
 
 /** One response, scoped. Returns `null` for both "does not exist" and "not in this workspace". */
