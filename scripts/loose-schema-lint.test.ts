@@ -32,6 +32,10 @@ declare const rest: unknown;
 const base = ZBase.extend({});
 export const S = base.catchall(rest as z.ZodType);
 `,
+  // A method named never that is not zod's: the object stays open.
+  "catchall-fake-never.ts": `${header}declare const fallback: { never: () => z.ZodString };
+export const S = z.object({ a: z.string() }).catchall(fallback.never());
+`,
   "catchall.ts": `${header}export const S = z.object({ name: z.string() }).catchall(z.unknown());\n`,
 };
 
@@ -42,6 +46,9 @@ const allowed: Record<string, string> = {
   "catchall-other-library.ts": `declare const handlers: { catchall: (fallback: unknown) => unknown };
 declare const fallback: unknown;
 export const routes = handlers.catchall(fallback);
+`,
+  "catchall-imported-never.ts": `import { z, never } from "zod";
+export const S = z.object({ a: z.string() }).catchall(never());
 `,
   "catchall-never.ts": `${header}export const S = z.object({ name: z.string() }).catchall(z.never());\n`,
   // A path in the allowlist, as the fixture helper nests it under the workspace.

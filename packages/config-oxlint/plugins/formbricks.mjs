@@ -406,7 +406,16 @@ const union = (a, b) => {
   if (!a) return b;
   if (!b) return a;
   const merged = { ...a };
-  for (const [key, value] of Object.entries(b)) merged[key] = union(merged[key], value);
+  // A defined own property, so a `__proto__` key stays a key instead of setting the prototype.
+  for (const [key, value] of Object.entries(b)) {
+    const joined = union(Object.hasOwn(merged, key) ? merged[key] : false, value);
+    Object.defineProperty(merged, key, {
+      value: joined,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  }
   return merged;
 };
 
@@ -540,7 +549,8 @@ function walkTaint(program, policy) {
         case "AwaitExpression":
           return labelOf(node.argument);
         case "AssignmentExpression":
-          return labelOf(node.right);
+          // `a ||= b`, `a += b`: the result can be, or contain, the left side's old value.
+          return node.operator === "=" ? labelOf(node.right) : union(labelOf(node.left), labelOf(node.right));
         case "SequenceExpression":
           return labelOf(node.expressions.at(-1));
         case "ConditionalExpression":
@@ -674,8 +684,16 @@ function walkTaint(program, policy) {
     };
 
     const visitDeclaration = (node) => {
-      const set = declareIn(node.kind);
+      const declare = declareIn(node.kind);
+      // Redeclaring a `var` the function already has is a write to it: branch-aware like any other.
+      const functionScope = currentFunction();
+      const set =
+        node.kind === "var"
+          ? (name, label) => (functionScope.vars.has(name) ? assign(name, label) : declare(name, label))
+          : declare;
       for (const declarator of node.declarations) {
+        // `var x;` again leaves `x` as it was.
+        if (!declarator.init && node.kind === "var" && functionScope.vars.has(declarator.id.name)) continue;
         visit(declarator.init);
         bind(declarator.id, labelOf(declarator.init), set);
       }
@@ -870,7 +888,10 @@ const isOpenSchemaCall = (node, zodNames) => {
   if (LOOSE_SCHEMA_METHODS.has(name)) return node.arguments.length === 0;
   if (name !== "catchall") return false;
   const rest = unwrapExpression(node.arguments[0]);
-  if (rest?.type === "CallExpression" && calleeName(rest) === "never") return false;
+  // Only zod's `never` (`z.never()`, an imported `never`) closes the object.
+  const closes =
+    rest?.type === "CallExpression" && calleeName(rest) === "never" && isZodChain(rest, zodNames);
+  if (closes) return false;
   return isZodChain(receiver, zodNames) || isZodChain(rest, zodNames);
 };
 

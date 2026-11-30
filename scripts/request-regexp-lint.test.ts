@@ -199,9 +199,9 @@ export async function POST(req: Request) {
   "template-key-match.ts": `export const run = ({ parsedInput }: any) => "text"[\`match\`](parsedInput.pattern);
 `,
   // The right side of ??= may not run, so it cannot clear the taint.
-  "logical-assignment-reset.ts": `export const run = ({ parsedInput }: any) => {
+  "logical-assignment-reset.ts": `export const run = ({ parsedInput }: any, seen?: string) => {
   let pattern = parsedInput.pattern;
-  let seen: string | undefined;
+  // With \`seen\` passed, the reset is skipped and the request value reaches the sink.
   seen ??= pattern = "^[a-z]+$";
   return new RegExp(pattern).test(seen);
 };
@@ -212,6 +212,36 @@ export async function POST(req: Request) {
     p = parsedInput.pattern;
   }
 };
+`,
+  // The result of \`||=\` can be the request value already in \`pattern\`.
+  "logical-assignment-result.ts": `export const run = ({ parsedInput }: any) => {
+  let pattern = parsedInput.pattern;
+  return new RegExp((pattern ||= "^[a-z]+$")).test("x");
+};
+`,
+  // A \`var\` redeclared in a branch that may not run keeps the request value.
+  "var-redeclared-in-branch.ts": `export const run = ({ parsedInput }: any, reset: boolean) => {
+  var pattern = parsedInput.pattern;
+  if (reset) {
+    var pattern = "^[a-z]+$";
+  }
+  return new RegExp(pattern).test("x");
+};
+`,
+  // A bare \`var\` redeclaration changes nothing.
+  "var-bare-redeclaration.ts": `export const run = ({ parsedInput }: any) => {
+  var pattern = parsedInput.pattern;
+  var pattern;
+  return new RegExp(pattern).test("x");
+};
+`,
+  // A computed __proto__ key is an own key, so a second call site's label on it survives the join.
+  "proto-key-join.ts": `export async function POST(req: Request) {
+  const body = await req.json();
+  use({ other: body.a });
+  use({ ["__proto__"]: body.pattern });
+}
+const use = (input: any) => new RegExp(input["__proto__"]).test("x");
 `,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
