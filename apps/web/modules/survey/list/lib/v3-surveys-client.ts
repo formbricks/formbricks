@@ -171,6 +171,14 @@ export async function listSurveys({
     }
   );
 
+  return await readSurveyListResponse(response);
+}
+
+/**
+ * One list page out of a `GET /api/v3/surveys` answer. Shared with the server prefetch, which calls the
+ * route's operation directly, so a hydrated page has the same shape as a fetched one.
+ */
+export async function readSurveyListResponse(response: Response): Promise<TSurveyListPage> {
   if (!response.ok) {
     throw await parseV3ApiError(response);
   }

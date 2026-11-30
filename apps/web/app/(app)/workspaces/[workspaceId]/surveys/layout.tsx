@@ -1,8 +1,8 @@
 import { type ReactNode } from "react";
-import { SurveysQueryClientProvider } from "./query-client-provider";
+import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 
 const SurveysLayout = ({ children }: { readonly children: ReactNode }) => {
-  return <SurveysQueryClientProvider>{children}</SurveysQueryClientProvider>;
+  return <ApiQueryClientProvider>{children}</ApiQueryClientProvider>;
 };
 
 export default SurveysLayout;

@@ -159,6 +159,33 @@ export const parseTableFilters = (
 };
 
 /** The `[key, value]` pairs a list of filters writes to a URL, in a stable order. */
+export type TTableUrlState = {
+  filters: TTableFilter[];
+  search: string;
+  sortBy: string;
+};
+
+/**
+ * A table's filters, search and sort as a URL holds them. Pure, so a server component prefetching the
+ * table's first page reads the URL exactly as `useTableUrlState` does on the client: a sort the table
+ * does not offer falls back to the default.
+ */
+export const parseTableUrlState = (
+  searchParams: Pick<URLSearchParams, "get" | "getAll" | "keys">,
+  {
+    properties,
+    sortOptions,
+    defaultSortBy,
+  }: { properties: readonly TFilterProperty[]; sortOptions: readonly string[]; defaultSortBy: string }
+): TTableUrlState => {
+  const requestedSort = searchParams.get(SORT_PARAM);
+  return {
+    filters: parseTableFilters(searchParams, properties),
+    search: searchParams.get(SEARCH_PARAM) ?? "",
+    sortBy: requestedSort && sortOptions.includes(requestedSort) ? requestedSort : defaultSortBy,
+  };
+};
+
 export const serializeTableFilters = (filters: readonly TTableFilter[]): [string, string][] => {
   const entries: [string, string][] = [];
   for (const filter of filters) {

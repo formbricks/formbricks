@@ -102,6 +102,8 @@ export const ResponsePage = ({
     queryKey: matchCountKey,
     queryFn: ({ signal }) => countSurveyResponses({ surveyId, filterCriteria: filters, signal }),
     enabled: isReady,
+    // The rows beside it are fetched fresh on every mount, so the count is refetched on mount too.
+    staleTime: 0,
   });
   const { refetch: refetchMatchCount } = matchCountQuery;
 
