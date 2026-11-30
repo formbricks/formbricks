@@ -311,16 +311,27 @@ const usePayloadEditor = (workflowId: string) => {
   const [, setStoredTestPayload] = useStoredTestPayload(workflowId);
   // While Reset's DELETE runs, no save starts: it could land after the reset and bring the payload back.
   const isResettingRef = useRef(false);
+  // Every save in flight, not just the latest: typing can start a second save before the first lands,
+  // and Reset must wait for both (the mutation's own isPending only follows the latest).
+  const [savesInFlight, setSavesInFlight] = useState(0);
+  const latestSaveRef = useRef(0);
   const editor = useJsonSampleDraft((payload, { onSuccess }) => {
     if (isResettingRef.current) return;
-    setSample.mutate(payload, {
-      onSuccess: () => {
-        setStoredTestPayload(null);
-        onSuccess();
-      },
-      onError: (error) =>
-        toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_save_failed"))),
-    });
+    latestSaveRef.current += 1;
+    const save = latestSaveRef.current;
+    setSavesInFlight((count) => count + 1);
+    void setSample
+      .mutateAsync(payload)
+      .then(
+        () => {
+          setStoredTestPayload(null);
+          // Only the latest save says what's stored; an earlier one landing late doesn't.
+          if (save === latestSaveRef.current) onSuccess();
+        },
+        (error: unknown) =>
+          toast.error(getV3ApiErrorMessage(error, t("workspace.workflows.webhook_payload_save_failed")))
+      )
+      .finally(() => setSavesInFlight((count) => count - 1));
   });
   // A save scheduled after typing must not store the payload again once it is reset; Reset also waits
   // for a save already on its way (its buttons are disabled while one is). A failed reset keeps what was
@@ -344,7 +355,7 @@ const usePayloadEditor = (workflowId: string) => {
       },
     });
   };
-  return { ...editor, isPending: setSample.isPending, reset, isResetting: resetSample.isPending };
+  return { ...editor, isPending: savesInFlight > 0, reset, isResetting: resetSample.isPending };
 };
 
 type TEditor = ReturnType<typeof usePayloadEditor>;
