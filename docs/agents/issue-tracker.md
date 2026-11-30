@@ -4,7 +4,10 @@ Work items live as Linear issues in the Engineering team (`ENG`); specs and PRDs
 
 ## Conventions
 
-- **Create**: `save_issue` with team `Engineering`, plus the project and milestone the work belongs to, a priority and labels. File straight into Todo. Triage is only for externally reported items and vulnerabilities, which follow the security process.
+- **Create**: `save_issue` with team `Engineering`, `state: "Todo"`, the project and milestone the work belongs to, and labels, an estimate and a priority chosen as below. Triage is only for externally reported items and vulnerabilities, which follow the security process.
+  - **Labels**: read them from Linear with `list_issue_labels` (team `Engineering`, `includeGroups: true`), skipping retired ones. Take one label from each single-select group that fits (`Type`; `Source`, which is `agent` when you file it), plus any ungrouped label whose name or description fits.
+  - **Estimate**: the team's T-shirt scale, read off recent issues (`list_issues` with `fields: ["estimate"]`).
+  - **Priority**: how soon it is fixed: Urgent stops current work, High is fixed next, Medium joins the queue, Low waits.
 - **Read**: `get_issue` by identifier (`ENG-1234`); `list_comments` for the thread.
 - **List**: `list_issues`, filtered by project, state, label or assignee.
 - **Sub-issue**: `save_issue` with `parentId`.
