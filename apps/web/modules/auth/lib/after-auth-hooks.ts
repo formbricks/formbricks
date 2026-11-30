@@ -6,7 +6,7 @@ import {
 } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { auditFailedAuthAfter } from "./better-auth-observability";
 import { settleSignInBudgetAfterHandler } from "./better-auth-sign-in-budget";
-import { twoFactorBackfillAfterHandler } from "./better-auth-two-factor-backfill";
+import { auditTwoFactorFailureAfterHandler } from "./better-auth-two-factor-verify";
 import { maskUnverifiedSignInAfterHandler } from "./better-auth-unverified-sign-in";
 import { verificationAutoSignInAfterHandler } from "./better-auth-verification-autosignin";
 import { revokeTokensBeyondConsentAfterHandler } from "./oauth-grant-revocation";
@@ -29,9 +29,9 @@ export const runAfterAuthHooks = async (ctx: AuthHookContext): Promise<Response 
   await auditFailedAuthAfter(ctx);
   // SEC-18: give back the sign-in budget unit unless the credentials failed (ENG-2099: unverified counts).
   await settleSignInBudgetAfterHandler(ctx);
-  // ENG-1824: heal legacy 2FA enrollments (no `TwoFactor` row) on successful password sign-in, before
-  // the 2FA challenge. Only touches `/sign-in/email`, so it's unaffected by the SSO-only redirect below.
-  await twoFactorBackfillAfterHandler(ctx);
+  // ENG-7599: audit a failed second factor at sign-in (`twoFactorAttempted` / failure with a reason).
+  // Only touches `/two-factor/verify-*`, so it is path-disjoint from everything else here.
+  await auditTwoFactorFailureAfterHandler(ctx);
   // ENG-2562: mint the post-verification session only for the browser that signed up. Only touches
   // `/verify-email`, so it is order-independent with respect to the SSO redirects above — placed last
   // because it is the only handler here that adds a session rather than inspecting one.

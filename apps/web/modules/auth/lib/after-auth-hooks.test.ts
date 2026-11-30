@@ -6,7 +6,7 @@ import {
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { auditFailedAuthAfter } from "./better-auth-observability";
 import { settleSignInBudgetAfterHandler } from "./better-auth-sign-in-budget";
-import { twoFactorBackfillAfterHandler } from "./better-auth-two-factor-backfill";
+import { auditTwoFactorFailureAfterHandler } from "./better-auth-two-factor-verify";
 import { maskUnverifiedSignInAfterHandler } from "./better-auth-unverified-sign-in";
 import { verificationAutoSignInAfterHandler } from "./better-auth-verification-autosignin";
 import { revokeTokensBeyondConsentAfterHandler } from "./oauth-grant-revocation";
@@ -18,7 +18,7 @@ vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({
 }));
 vi.mock("./better-auth-observability", () => ({ auditFailedAuthAfter: vi.fn() }));
 vi.mock("./better-auth-sign-in-budget", () => ({ settleSignInBudgetAfterHandler: vi.fn() }));
-vi.mock("./better-auth-two-factor-backfill", () => ({ twoFactorBackfillAfterHandler: vi.fn() }));
+vi.mock("./better-auth-two-factor-verify", () => ({ auditTwoFactorFailureAfterHandler: vi.fn() }));
 vi.mock("./better-auth-unverified-sign-in", () => ({ maskUnverifiedSignInAfterHandler: vi.fn() }));
 vi.mock("./better-auth-verification-autosignin", () => ({
   verificationAutoSignInAfterHandler: vi.fn(),
@@ -38,8 +38,8 @@ describe("runAfterAuthHooks", () => {
     vi.mocked(settleSignInBudgetAfterHandler).mockImplementation(async () => {
       calls.push("sign-in-budget");
     });
-    vi.mocked(twoFactorBackfillAfterHandler).mockImplementation(async () => {
-      calls.push("two-factor-backfill");
+    vi.mocked(auditTwoFactorFailureAfterHandler).mockImplementation(async () => {
+      calls.push("two-factor-failure-audit");
     });
     vi.mocked(verificationAutoSignInAfterHandler).mockImplementation(async () => {
       calls.push("verification-auto-sign-in");
@@ -71,7 +71,7 @@ describe("runAfterAuthHooks", () => {
       "recovery",
       "audit",
       "sign-in-budget",
-      "two-factor-backfill",
+      "two-factor-failure-audit",
       "verification-auto-sign-in",
       "oauth-refresh-consent",
       "oauth-consent-narrowed",

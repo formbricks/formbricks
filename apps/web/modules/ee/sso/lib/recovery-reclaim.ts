@@ -17,7 +17,7 @@ export type TReclaimOutcome = {
   twoFactorRowsRemoved: number;
   /**
    * Whether THIS transaction flipped the legacy `User.twoFactorEnabled` latch. 2FA lives in two stores and the
-   * strip clears both, but a user who enrolled before the backfill shim landed has only the legacy
+   * strip clears both, but a user who enrolled before the ENG-1824 bridge landed has only the legacy
    * columns — no `TwoFactor` row for `twoFactorRowsRemoved` to count. Reporting the row count alone
    * would tell that user, and the audit trail, that their second factor was left alone.
    */
@@ -51,9 +51,9 @@ export type TReclaimOutcome = {
  * A mitigation that reads as present and does nothing is worse than none; write BOTH stores.
  *
  * The legacy `User` nulls are therefore kept deliberately, not left as dead code:
- * `better-auth-two-factor-backfill.ts` re-materialises a `TwoFactor` row from
- * `twoFactorEnabled && twoFactorSecret` on every successful credential sign-in, so dropping them would let
- * a later sign-in re-arm the attacker's factor. Both halves together disarm it twice.
+ * the verify hooks' fallback (`legacy-two-factor-copy.ts`, and the 6.3 data migration before it)
+ * inserts a `TwoFactor` row from `twoFactorEnabled && twoFactorSecret` when the row is missing, so dropping
+ * them would let a later sign-in re-arm the attacker's factor. Both halves together disarm it twice.
  *
  * Two deliberate shapes worth not "simplifying":
  *
@@ -117,7 +117,7 @@ export const reclaimUnverifiedLocalAuthIfNeeded = async ({
   //
   // For them a first-time SSO sign-in runs recovery and permanently removes their second factor: the
   // `TwoFactor` row goes, and the legacy `twoFactorEnabled`/`twoFactorSecret` nulls below (kept
-  // deliberately, so the backfill shim cannot re-arm an attacker's factor) are exactly what stop it
+  // deliberately, so the legacy 2FA copy cannot re-arm an attacker's factor) are exactly what stop it
   // being re-armed for a legitimate owner either. They can recover the password via
   // the password-reset request, and then hold a one-factor account where two were enrolled, without being
   // told. Correct for a squatter, a silent downgrade for the owner.
@@ -133,7 +133,7 @@ export const reclaimUnverifiedLocalAuthIfNeeded = async ({
   // Sequential, not `Promise.all`: an interactive transaction is bound to a single connection, so
   // parallel writes on `tx` buy nothing here and only risk interleaving.
   //
-  // The legacy columns: the 2FA pair is load-bearing (see the backfill note above); `password` is a no-op
+  // The legacy columns: the 2FA pair is load-bearing (see the legacy-copy note above); `password` is a no-op
   // for post-cutover users and kept only so a pre-cutover row cannot survive here.
   // The latch is flipped by its own filtered write so the count reflects what THIS transaction
   // changed. `user` was read before the transaction opened, and recoveries are deliberately not

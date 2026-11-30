@@ -100,9 +100,9 @@ const seedSquatterAccount = async () => {
 /**
  * A 2FA enrolment in both stores, the shape `enableTwoFactorAuth` leaves behind. The `TwoFactor` row's
  * contents never need to verify (assertions only count rows), but the LEGACY columns must be genuinely
- * decryptable: the backfill shim re-encodes them on sign-in inside a swallow-all try/catch, so a
- * placeholder there would make the resurrection assertion below pass because the shim crashed, not
- * because recovery disarmed it.
+ * decryptable: the verify hooks' fallback copies them into a missing row, and a placeholder that can't be
+ * decrypted would make the resurrection assertion below pass because the copy failed, not because recovery
+ * disarmed it.
  */
 const enrollTwoFactor = async (userId: string) => {
   await prisma.twoFactor.create({
@@ -180,8 +180,9 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
     // `user.twoFactorEnabled`, which the legacy update already cleared), but a stale TOTP secret and
     // backup codes must not outlive the handover.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
-    // The legacy columns stay null too: `better-auth-two-factor-backfill` rebuilds a `TwoFactor` row from
-    // them on the next credential sign-in, so leaving them set would re-arm the factor.
+    // The legacy columns stay null too: the verify hooks' fallback
+    // (`legacy-two-factor-copy.ts`) inserts a `TwoFactor` row from them, so leaving them set would re-arm the
+    // factor.
     const after = await prisma.user.findUniqueOrThrow({ where: { id: user.id } });
     expect(after.twoFactorEnabled).toBe(false);
     expect(after.twoFactorSecret).toBeNull();
@@ -359,10 +360,11 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
     expect((await signIn(newPassword)).status).toBe(200);
     expect((await signIn(ATTACKER_PASSWORD)).status).toBe(401);
 
-    // The resurrection channel: that successful credential sign-in is exactly when the backfill shim
-    // (`better-auth-two-factor-backfill`) would rebuild a `TwoFactor` row from the legacy `User` columns.
-    // Recovery cleared both halves — the row AND the legacy columns — so nothing may come back. This is
-    // the assertion that goes red if a refactor ever drops the "redundant" legacy nulls from the strip.
+    // The resurrection channel: had recovery left `twoFactorEnabled` and the legacy secret set, that
+    // sign-in would challenge for a second factor and the verify hooks' fallback would insert a
+    // `TwoFactor` row from the legacy `User` columns. Recovery cleared both halves — the row AND the legacy
+    // columns — so nothing may come back. This is the assertion that goes red if a refactor ever drops the
+    // "redundant" legacy nulls from the strip.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 

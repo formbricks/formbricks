@@ -510,8 +510,8 @@ export const betterAuthLogger: NonNullable<BetterAuthOptions["logger"]> = {
  *
  * Scope: the credential password sign-in (`/sign-in/email`). A failed 2FA challenge
  * (`/two-factor/verify-*`) identifies the user via the two-factor cookie rather than the request body,
- * so it is tracked separately; SSO sign-in failures are redirects (not `APIError`s) and never reach
- * this branch. Composed with `ssoRecoveryAfter` at the single `hooks.after` slot in auth.ts.
+ * so it is audited by `auditTwoFactorFailureAfterHandler` (better-auth-two-factor-verify.ts); SSO
+ * sign-in failures are redirects (not `APIError`s) and never reach this branch. Composed with `ssoRecoveryAfter` at the single `hooks.after` slot in auth.ts.
  */
 export const auditFailedAuthAfter = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== "/sign-in/email") return;

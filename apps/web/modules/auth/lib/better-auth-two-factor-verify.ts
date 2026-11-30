@@ -1,0 +1,303 @@
+import "server-only";
+import {
+  APIError,
+  type createAuthMiddleware,
+  getAuthoritativeSessionFromCtx,
+  isAPIError,
+} from "better-auth/api";
+import { symmetricDecrypt } from "better-auth/crypto";
+import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
+import { normalizeBackupCodeInput } from "./backup-code-input";
+import { LegacyTwoFactorUnreadableError, copyLegacyTwoFactor } from "./legacy-two-factor-copy";
+import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
+import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
+import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
+
+/** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
+type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+const VERIFY_TOTP_PATH = "/two-factor/verify-totp";
+const VERIFY_BACKUP_CODE_PATH = "/two-factor/verify-backup-code";
+
+/** Better Auth's two-factor challenge cookie (`two-factor/constant`), before the configured prefix. */
+const TWO_FACTOR_COOKIE = "two_factor";
+
+/**
+ * What `body.code` becomes when the hook refuses an authenticator code: a string no 6-digit code can
+ * equal, so Better Auth's own verify fails it and counts it toward the attempt budget and the lockout.
+ */
+const REFUSED_TOTP_CODE = "refused";
+
+type VerifiedWith = "authenticatorCode" | "backupCode";
+type FailureReason = "invalid" | "replayed" | "locked" | "unreadable";
+
+interface SignInAttempt {
+  userId: string;
+  email: string;
+  verifiedWith: VerifiedWith;
+  /** Set when the hook itself refused the code; otherwise Better Auth's answer decides. */
+  reason?: FailureReason;
+}
+
+/**
+ * Sign-in attempts the before hook saw, read by the after hook to audit a failure. Keyed by the request's
+ * auth context: Better Auth hands the same object to the root before and after hooks of one request
+ * (better-call merges middleware results into it in place), and it is dropped with the request.
+ */
+const signInAttempts = new WeakMap<object, SignInAttempt>();
+
+/** Better Auth's codes for a challenge that is locked or out of attempts. */
+const LOCKED_ERROR_CODES: ReadonlySet<string> = new Set([
+  "ACCOUNT_TEMPORARILY_LOCKED",
+  "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE",
+]);
+
+/** Better Auth's codes for a wrong code. A rewritten (refused) code ends up here too. */
+const WRONG_CODE_ERROR_CODES: ReadonlySet<string> = new Set(["INVALID_CODE", "INVALID_BACKUP_CODE"]);
+
+interface VerifyingUser {
+  isSignIn: boolean;
+  /** Set when the user's setup only lives in the old columns and they don't decrypt (the copy threw). */
+  legacyCopyError?: unknown;
+  user: {
+    id: string;
+    email: string;
+    twoFactorEnabled: boolean;
+    twoFactorSecret: string | null;
+    backupCodes: string | null;
+    twoFactor: { id: string; secret: string } | null;
+  };
+}
+
+const loadUser = (userId: string) =>
+  prisma.user.findUnique({
+    where: { id: userId },
+    select: {
+      id: true,
+      email: true,
+      twoFactorEnabled: true,
+      twoFactorSecret: true,
+      backupCodes: true,
+      twoFactor: { select: { id: true, secret: true } },
+    },
+  });
+
+/**
+ * The user a verify request is for, found the way Better Auth's `verifyTwoFactor` finds it: the
+ * authoritative session first (settings, step-up), otherwise the signed `two_factor` challenge cookie and
+ * its unexpired verification value (sign-in). `null` when neither resolves; Better Auth then refuses the
+ * request itself (`INVALID_TWO_FACTOR_COOKIE`), so there is nothing to check.
+ */
+const resolveVerifyingUserId = async (
+  ctx: AuthHookContext
+): Promise<{ userId: string; isSignIn: boolean } | null> => {
+  const session = await getAuthoritativeSessionFromCtx(ctx);
+  if (session?.user?.id) return { userId: session.user.id, isSignIn: false };
+
+  const cookie = ctx.context.createAuthCookie(TWO_FACTOR_COOKIE);
+  const identifier = await ctx.getSignedCookie(cookie.name, ctx.context.secret);
+  if (!identifier) return null;
+
+  const verification = await ctx.context.internalAdapter.findVerificationValue(identifier);
+  if (!verification || !(new Date(verification.expiresAt).getTime() > Date.now())) return null;
+  return { userId: verification.value, isSignIn: true };
+};
+
+/**
+ * The verifying user with their `TwoFactor` row, healing a setup that only lives in the old `User` columns
+ * first (the insert-only fallback for rows the 6.3 data migration skipped). When the old values don't
+ * decrypt, the user comes back without a row and with `legacyCopyError` set.
+ */
+const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | null> => {
+  const resolved = await resolveVerifyingUserId(ctx);
+  if (!resolved) return null;
+
+  const user = await loadUser(resolved.userId);
+  if (!user) return null;
+  if (user.twoFactor || !user.twoFactorEnabled || !user.twoFactorSecret) {
+    return { isSignIn: resolved.isSignIn, user };
+  }
+
+  try {
+    await copyLegacyTwoFactor(user, ctx.context.secretConfig);
+  } catch (error) {
+    // Only a decrypt or decode failure is "unreadable"; a database error fails the request as one.
+    if (!(error instanceof LegacyTwoFactorUnreadableError)) throw error;
+    return { isSignIn: resolved.isSignIn, user, legacyCopyError: error };
+  }
+  const healed = await loadUser(resolved.userId);
+  return healed ? { isSignIn: resolved.isSignIn, user: healed } : null;
+};
+
+const auditSignInFailure = async (attempt: SignInAttempt, reason: FailureReason): Promise<void> => {
+  // Throttled per account under brute force, and fail-closed on a Redis outage, like the password audit.
+  if (!(await shouldLogAuthFailure(attempt.email))) return;
+  logTwoFactorAttempt(
+    false,
+    attempt.verifiedWith === "authenticatorCode" ? "totp" : "backup_code",
+    attempt.userId,
+    attempt.email,
+    reason,
+    { verifiedWith: attempt.verifiedWith }
+  );
+};
+
+/** The coded error for a setup the configured keys can't read. Logged and audited by the caller. */
+const unreadableError = (): APIError =>
+  new APIError("INTERNAL_SERVER_ERROR", {
+    message: "We can't check your two-factor code. Contact your administrator.",
+    code: TWO_FACTOR_UNREADABLE_CODE,
+  });
+
+/** The user id and the error's name and stack only: never the secret, the code or a decrypted value. */
+const logUnreadable = (ctx: AuthHookContext, userId: string, error: unknown): void => {
+  logger.error(
+    { userId, path: ctx.path, err: loggableError(error) },
+    "Two-factor setup can't be read with the configured keys; check ENCRYPTION_KEY and the auth secret"
+  );
+};
+
+const refuseUnreadable = async (
+  ctx: AuthHookContext,
+  verifying: { userId: string; email: string; isSignIn: boolean },
+  error: unknown
+): Promise<never> => {
+  logUnreadable(ctx, verifying.userId, error);
+  if (verifying.isSignIn) {
+    await auditSignInFailure(
+      { userId: verifying.userId, email: verifying.email, verifiedWith: "authenticatorCode" },
+      "unreadable"
+    );
+  }
+  throw unreadableError();
+};
+
+/**
+ * `/two-factor/verify-totp`: copy an old setup if the row is missing, refuse an unreadable setup with a
+ * coded error, and refuse a code that was already accepted (ENG-7599, ADR 0062).
+ *
+ * The reuse check finds the step the code matches with Better Auth's own OTP primitive and claims it on
+ * `TwoFactor.lastAcceptedStep`. If no step matches, or the step was already claimed, the code is rewritten
+ * to one that can't match. The rewrite is load-bearing: Better Auth reads the clock again when it
+ * verifies, and near a step boundary it could accept a step this hook never claimed. Don't replace it with
+ * an early return. For the same reason every path that claims nothing rewrites the code, including the
+ * ones where Better Auth refuses the request before it reads the code today (no user, no row): if the
+ * two ever resolve the user differently, the code still can't pass unclaimed.
+ */
+const verifyTotpBeforeHandler = async (
+  ctx: AuthHookContext
+): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
+  const body = ctx.body as Record<string, unknown> | undefined;
+  const code = body?.code;
+  if (!body || typeof code !== "string") return undefined;
+
+  const refused = { context: { body: { ...body, code: REFUSED_TOTP_CODE } } };
+
+  const verifying = await loadVerifyingUser(ctx);
+  if (!verifying) return refused;
+
+  const { user, isSignIn } = verifying;
+  if (verifying.legacyCopyError !== undefined) {
+    // The old columns don't decrypt with the configured ENCRYPTION_KEY, so there is nothing to check.
+    return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, verifying.legacyCopyError);
+  }
+  const twoFactor = user.twoFactor;
+  if (!twoFactor) return refused;
+
+  let key: string | Uint8Array;
+  try {
+    key = totpKeyFromDecryptedSecret(
+      await symmetricDecrypt({ key: ctx.context.secretConfig, data: twoFactor.secret })
+    );
+  } catch (error) {
+    // Unreadable with the configured auth secret: answered before Better Auth runs, so it doesn't count
+    // toward the attempt budget or the lockout.
+    return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error);
+  }
+
+  const step = await findTotpStep(key, code);
+  const claimed = step !== null && (await claimTotpStep(twoFactor.id, step));
+
+  if (isSignIn) {
+    signInAttempts.set(ctx.context, {
+      userId: user.id,
+      email: user.email,
+      verifiedWith: "authenticatorCode",
+      ...(claimed ? {} : { reason: step === null ? "invalid" : "replayed" }),
+    });
+  }
+
+  return claimed ? undefined : refused;
+};
+
+/**
+ * `/two-factor/verify-backup-code`: copy an old setup if the row is missing, and clean the typed code up
+ * (`normalizeBackupCodeInput`), so sign-in and turning 2FA off share one rule. Backup codes are already
+ * single-use in Better Auth (a compare-and-swap on the stored list).
+ */
+const verifyBackupCodeBeforeHandler = async (
+  ctx: AuthHookContext
+): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
+  const body = ctx.body as Record<string, unknown> | undefined;
+  const code = body?.code;
+  if (!body || typeof code !== "string") return undefined;
+
+  const verifying = await loadVerifyingUser(ctx);
+  if (verifying?.legacyCopyError !== undefined) {
+    // Better Auth then answers as it would for a user with no setup: a backup code can't be checked
+    // against data we can't read. Logged so the operator sees why.
+    logUnreadable(ctx, verifying.user.id, verifying.legacyCopyError);
+  }
+  if (verifying?.isSignIn) {
+    signInAttempts.set(ctx.context, {
+      userId: verifying.user.id,
+      email: verifying.user.email,
+      verifiedWith: "backupCode",
+    });
+  }
+
+  const normalized = normalizeBackupCodeInput(code);
+  return normalized === code ? undefined : { context: { body: { ...body, code: normalized } } };
+};
+
+/**
+ * Root `hooks.before` for the two second-factor verify routes. Placed after `trustDeviceBeforeHandler`,
+ * which also matches `/two-factor/verify-*` and refuses `trustDevice`. Root hooks run for in-process
+ * `auth.api.*` calls too, so sign-in and the 2FA settings routes share one set of rules.
+ *
+ * Returns the body patch Better Auth merges into the request, or `undefined` when nothing changed.
+ */
+export const twoFactorVerifyBeforeHandler = async (
+  ctx: AuthHookContext
+): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
+  if (ctx.path === VERIFY_TOTP_PATH) return verifyTotpBeforeHandler(ctx);
+  if (ctx.path === VERIFY_BACKUP_CODE_PATH) return verifyBackupCodeBeforeHandler(ctx);
+  return undefined;
+};
+
+/**
+ * Root `hooks.after`: audit a failed second factor at sign-in as `twoFactorAttempted` / `failure`, with
+ * `reason` `invalid`, `replayed` or `locked` (`unreadable` is audited by the before hook, which answers
+ * the request itself). A success is not audited here: `signedIn` already records it. Failures of the
+ * settings routes (a session is present) are audited by those routes.
+ */
+export const auditTwoFactorFailureAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
+  if (ctx.path !== VERIFY_TOTP_PATH && ctx.path !== VERIFY_BACKUP_CODE_PATH) return;
+
+  const attempt = signInAttempts.get(ctx.context);
+  if (!attempt) return;
+  signInAttempts.delete(ctx.context);
+
+  const returned = (ctx.context as { returned?: unknown }).returned;
+  if (!isAPIError(returned)) return;
+
+  const code = (returned.body as { code?: unknown } | undefined)?.code;
+  if (typeof code !== "string") return;
+  if (LOCKED_ERROR_CODES.has(code)) {
+    await auditSignInFailure(attempt, "locked");
+  } else if (WRONG_CODE_ERROR_CODES.has(code)) {
+    await auditSignInFailure(attempt, attempt.reason ?? "invalid");
+  }
+};

@@ -395,9 +395,10 @@ describe("sso-recovery", () => {
 
     // The reclaim may end the user's MCP grants, whose rows a reconciling pass can hold for 30 s.
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), { timeout: 35_000 });
-    // Exact-match on purpose: the legacy nulls are load-bearing, not leftovers. `better-auth-two-factor-backfill`
-    // re-materialises a `TwoFactor` row from `twoFactorEnabled && twoFactorSecret` on the next credential
-    // sign-in, so dropping them from this payload would let the stripped factor come back.
+    // Exact-match on purpose: the legacy nulls are load-bearing, not leftovers. The verify hooks'
+    // fallback (`legacy-two-factor-copy.ts`) inserts a `TwoFactor` row from `twoFactorEnabled &&
+    // twoFactorSecret` when the row is missing, so dropping them from this payload would let the stripped
+    // factor come back.
     expect(txUserUpdate).toHaveBeenCalledWith({
       where: {
         id: "user_1",
@@ -562,7 +563,7 @@ describe("sso-recovery", () => {
 
     /**
      * The under-reporting trap. 2FA lives in two stores and the strip clears both, but a user who
-     * enrolled before the backfill shim landed has only the legacy `User.twoFactorEnabled` latch and no
+     * enrolled before the ENG-1824 bridge landed has only the legacy `User.twoFactorEnabled` latch and no
      * `TwoFactor` row — so counting rows alone would tell exactly that user their second factor was left
      * alone, on the one occasion it was taken away.
      */

@@ -13,6 +13,7 @@ import { FORMBRICKS_LOGGED_IN_WITH_LS, readLocalStorage, writeLocalStorage } fro
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { authClient } from "@/modules/auth/lib/auth-client";
 import { getOAuthErrorVariant } from "@/modules/auth/lib/oauth-error";
+import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import { SSOOptions } from "@/modules/ee/sso/components/sso-options";
 import { TwoFactor } from "@/modules/ee/two-factor-auth/components/two-factor";
 import { TwoFactorBackup } from "@/modules/ee/two-factor-auth/components/two-factor-backup";
@@ -160,7 +161,12 @@ export const LoginForm = ({
           : await authClient.twoFactor.verifyTotp({ code: data.totpCode ?? "" });
 
         if (error) {
-          toast.error(error.message ?? t("common.something_went_wrong"));
+          // A setup the server can't read (a changed key) is the administrator's to fix, not the user's.
+          toast.error(
+            error.code === TWO_FACTOR_UNREADABLE_CODE
+              ? t("auth.login.two_factor_unreadable")
+              : (error.message ?? t("common.something_went_wrong"))
+          );
           return;
         }
 

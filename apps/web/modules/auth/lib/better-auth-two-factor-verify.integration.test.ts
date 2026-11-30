@@ -1,0 +1,282 @@
+import { createOTP } from "@better-auth/utils/otp";
+import { symmetricEncrypt as betterAuthEncrypt } from "better-auth/crypto";
+import { generateSync } from "otplib";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { resetDb } from "@/integration/reset-db";
+import { ENCRYPTION_KEY } from "@/lib/constants";
+import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
+import { auth } from "@/modules/auth/lib/auth";
+import { generateTotpSecret } from "@/modules/auth/lib/totp";
+import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
+import { TOTP_OPTIONS, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
+import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
+
+vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>();
+  return { ...actual, queueAuditEventBackground: vi.fn() };
+});
+
+/**
+ * The verify hooks against real Postgres and Valkey, through the real `auth` instance (ENG-7599, ADR 0062):
+ * a reused authenticator code is refused across challenges, concurrently and at step-up; the step finder
+ * agrees with Better Auth's verify; an unreadable setup gets the coded error without touching the lockout;
+ * and a setup that only lives in the old `User` columns is copied on first use, insert-only.
+ *
+ * The clock is pinned (`Date` only) a few seconds into a TOTP step, so every code below belongs to a known
+ * step and nothing crosses a boundary mid-test.
+ */
+const PASSWORD = "Verify-Hooks-Passw0rd!";
+const PERIOD_MS = 30_000;
+const T0 = Math.ceil(Date.parse("2026-12-01T00:00:00Z") / PERIOD_MS) * PERIOD_MS + 5_000;
+
+const cookiesOf = (res: Response): string =>
+  res.headers
+    .getSetCookie()
+    .map((c) => c.split(";")[0])
+    .join("; ");
+
+/** The code for `stepsFromNow` steps away from the pinned clock. */
+const codeAt = (secret: string, stepsFromNow = 0): string =>
+  generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsFromNow });
+
+const advanceSteps = (steps: number) => vi.setSystemTime(Date.now() + steps * PERIOD_MS);
+
+const createUser = async (email: string): Promise<string> => {
+  await auth.api.signUpEmail({ body: { email, password: PASSWORD, name: "Verify" }, asResponse: true });
+  return (await prisma.user.update({ where: { email }, data: { emailVerified: true } })).id;
+};
+
+/** Enrols TOTP through Better Auth (claiming the current step) and returns the base32 secret. */
+const enrol = async (email: string): Promise<string> => {
+  const cookie = cookiesOf(
+    await auth.api.signInEmail({ body: { email, password: PASSWORD }, asResponse: true })
+  );
+  const enrolled = await auth.api.enableTwoFactor({ body: { password: PASSWORD }, headers: { cookie } });
+  if (enrolled.method !== "totp") throw new Error(`expected a TOTP enrolment, got "${enrolled.method}"`);
+  const secret = /[?&]secret=([^&]+)/.exec(enrolled.totpURI)?.[1] as string;
+  await auth.api.verifyTOTP({ body: { code: codeAt(secret) }, headers: { cookie } });
+  await prisma.session.deleteMany();
+  return secret;
+};
+
+/** A fresh sign-in challenge: the password step's cookies. */
+const challenge = async (email: string): Promise<string> => {
+  const res = await auth.api.signInEmail({ body: { email, password: PASSWORD }, asResponse: true });
+  expect(await res.clone().json()).toMatchObject({ twoFactorRedirect: true });
+  return cookiesOf(res);
+};
+
+const verifyTotp = (cookie: string, code: string) =>
+  auth.api.verifyTOTP({ body: { code }, headers: { cookie }, asResponse: true });
+
+const verifyBackupCode = (cookie: string, code: string) =>
+  auth.api.verifyBackupCode({ body: { code }, headers: { cookie }, asResponse: true });
+
+const failedCount = async (userId: string) =>
+  (await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).failedVerificationCount;
+
+const twoFactorAudits = () =>
+  vi
+    .mocked(auditHandler.queueAuditEventBackground)
+    .mock.calls.map(([event]) => event)
+    .filter((event) => event.action === "twoFactorAttempted");
+
+/** A 2FA user from before 6.3: the old columns only, no `TwoFactor` row. */
+const createLegacyUser = async (email: string, encryptionKey = ENCRYPTION_KEY) => {
+  const secret = generateTotpSecret();
+  const password = await hashSecret(PASSWORD);
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name: "Legacy",
+      emailVerified: true,
+      password,
+      twoFactorEnabled: true,
+      twoFactorSecret: symmetricEncrypt(secret, encryptionKey),
+      backupCodes: symmetricEncrypt(JSON.stringify(["aaaaabbbbb", null, "cccccddddd"]), encryptionKey),
+    },
+  });
+  await prisma.account.create({
+    data: {
+      userId: user.id,
+      type: "credential",
+      provider: "credential",
+      providerAccountId: user.id,
+      password,
+    },
+  });
+  return { userId: user.id, secret };
+};
+
+beforeEach(async () => {
+  await resetDb();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(T0);
+  vi.clearAllMocks();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("reused authenticator codes (ENG-7599)", () => {
+  test("a code accepted at one sign-in challenge is refused at the next, and counts toward the lockout", async () => {
+    const userId = await createUser("cross@example.com");
+    const secret = await enrol("cross@example.com");
+    advanceSteps(1);
+
+    expect((await verifyTotp(await challenge("cross@example.com"), codeAt(secret))).status).toBe(200);
+
+    const replay = await verifyTotp(await challenge("cross@example.com"), codeAt(secret));
+    expect(replay.status).toBe(401);
+    expect(await replay.json()).toMatchObject({ code: "INVALID_CODE" });
+    expect(await failedCount(userId)).toBe(1);
+    expect(twoFactorAudits()).toEqual([
+      expect.objectContaining({
+        status: "failure",
+        userId,
+        newObject: expect.objectContaining({ failureReason: "replayed", verifiedWith: "authenticatorCode" }),
+      }),
+    ]);
+  });
+
+  test("an earlier step's code, still inside the window, is refused once a later one was accepted", async () => {
+    await createUser("older@example.com");
+    const secret = await enrol("older@example.com");
+    advanceSteps(1);
+    const previous = codeAt(secret, -1);
+
+    expect((await verifyTotp(await challenge("older@example.com"), codeAt(secret))).status).toBe(200);
+    expect((await verifyTotp(await challenge("older@example.com"), previous)).status).toBe(401);
+  });
+
+  test("of two concurrent challenges with the same code, exactly one signs in", async () => {
+    await createUser("race@example.com");
+    const secret = await enrol("race@example.com");
+    advanceSteps(1);
+    const [first, second] = [await challenge("race@example.com"), await challenge("race@example.com")];
+
+    const results = await Promise.all([
+      verifyTotp(first, codeAt(secret)),
+      verifyTotp(second, codeAt(secret)),
+    ]);
+
+    expect(results.map((res) => res.status).sort()).toEqual([200, 401]);
+    expect(await prisma.session.count()).toBe(1);
+  });
+
+  test("a code used to sign in can't be used again at step-up with the session it created", async () => {
+    await createUser("stepup@example.com");
+    const secret = await enrol("stepup@example.com");
+    advanceSteps(1);
+    const code = codeAt(secret);
+
+    const signedIn = await verifyTotp(await challenge("stepup@example.com"), code);
+    expect(signedIn.status).toBe(200);
+    const sessionCookie = cookiesOf(signedIn);
+
+    expect((await verifyTotp(sessionCookie, code)).status).toBe(401);
+    // The next step's code still works there: the window is unchanged, only reuse is refused.
+    expect((await verifyTotp(sessionCookie, codeAt(secret, 1))).status).toBe(200);
+  });
+});
+
+describe("parity with Better Auth's verify (ADR 0062)", () => {
+  test("the step finder matches exactly the codes Better Auth accepts", async () => {
+    await createUser("parity@example.com");
+    const secret = await enrol("parity@example.com");
+    advanceSteps(5);
+    const cookie = cookiesOf(
+      await verifyTotp(await challenge("parity@example.com"), codeAt(secret, -1)).then((res) => {
+        expect(res.status).toBe(200);
+        return res;
+      })
+    );
+    const row = await prisma.twoFactor.findFirstOrThrow();
+    const ctx = await auth.$context;
+    const { symmetricDecrypt } = await import("better-auth/crypto");
+    const key = totpKeyFromDecryptedSecret(
+      await symmetricDecrypt({ key: ctx.secretConfig, data: row.secret })
+    );
+    // Better Auth's own check, called the way its verify-totp calls it. The route alone can't show a
+    // widened window: the hook rewrites an out-of-window code before Better Auth sees it.
+    const betterAuthAccepts = (code: string) => createOTP(key, TOTP_OPTIONS).verify(code);
+
+    // Ascending steps, through the session (no lockout there): each in-window code claims a later step.
+    for (const offset of [-3, -2, 0, 1, 2, 3]) {
+      const code = codeAt(secret, offset);
+      const found = (await findTotpStep(key, code)) !== null;
+      const primitive = await betterAuthAccepts(code);
+      const accepted = (await verifyTotp(cookie, code)).status === 200;
+      expect({ offset, accepted }).toEqual({ offset, accepted: Math.abs(offset) <= 1 });
+      expect({ offset, found }).toEqual({ offset, found: primitive });
+      expect({ offset, primitive }).toEqual({ offset, primitive: accepted });
+    }
+  });
+});
+
+describe("unreadable setups", () => {
+  test("a row the auth secret can't decrypt gets the coded error, audited, without counting an attempt", async () => {
+    const userId = await createUser("unreadable@example.com");
+    const secret = await enrol("unreadable@example.com");
+    await prisma.twoFactor.update({
+      where: { userId },
+      data: { secret: await betterAuthEncrypt({ key: "a-different-auth-secret-".repeat(2), data: "x" }) },
+    });
+    advanceSteps(1);
+
+    const res = await verifyTotp(await challenge("unreadable@example.com"), codeAt(secret));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
+    expect(await failedCount(userId)).toBe(0);
+    expect(twoFactorAudits()).toEqual([
+      expect.objectContaining({ newObject: expect.objectContaining({ failureReason: "unreadable" }) }),
+    ]);
+  });
+
+  test("old columns that don't decrypt with ENCRYPTION_KEY get the coded error, and no row is written", async () => {
+    const { userId, secret } = await createLegacyUser("wrong-key@example.com", "f".repeat(64));
+
+    const res = await verifyTotp(await challenge("wrong-key@example.com"), codeAt(secret));
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
+  });
+});
+
+describe("the fallback copy of an old setup", () => {
+  test("an authenticator code from before 6.3 signs in, and the setup is copied once", async () => {
+    const { userId, secret } = await createLegacyUser("legacy-totp@example.com");
+
+    const res = await verifyTotp(await challenge("legacy-totp@example.com"), codeAt(secret));
+
+    expect(res.status).toBe(200);
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(1);
+  });
+
+  test("an old backup code signs in however it is typed, and works only once", async () => {
+    const { userId } = await createLegacyUser("legacy-backup@example.com");
+
+    const first = await verifyBackupCode(await challenge("legacy-backup@example.com"), " AAAAA bbbbb ");
+    expect(first.status).toBe(200);
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(1);
+
+    const again = await verifyBackupCode(await challenge("legacy-backup@example.com"), "aaaaa-bbbbb");
+    expect(again.status).toBe(401);
+  });
+
+  test("never rebuilds an existing row: a backup code spent at sign-in stays spent", async () => {
+    const { userId } = await createLegacyUser("spent@example.com");
+    expect((await verifyBackupCode(await challenge("spent@example.com"), "aaaaabbbbb")).status).toBe(200);
+    const before = await prisma.twoFactor.findUniqueOrThrow({ where: { userId } });
+
+    // The old column still lists the spent code; the copy must not bring it back.
+    const res = await verifyBackupCode(await challenge("spent@example.com"), "aaaaabbbbb");
+
+    expect(res.status).toBe(401);
+    expect((await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).id).toBe(before.id);
+  });
+});

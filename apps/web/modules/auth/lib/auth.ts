@@ -47,6 +47,7 @@ import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password
 import { isPasswordSignInRequest } from "./better-auth-request-context";
 import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
 import { trustDeviceBeforeHandler } from "./better-auth-trust-device-gate";
+import { twoFactorVerifyBeforeHandler } from "./better-auth-two-factor-verify";
 import { healCredentialAccountIssuerBeforeHandler } from "./credential-issuer-heal";
 import { restrictDashboardViewerConsentBeforeHandler } from "./dashboard-viewer-oauth-consent";
 import { requireValidMcpGrantOnConsentBeforeHandler } from "./mcp-grant-consent";
@@ -62,6 +63,7 @@ import { createTemplateKeyedRateLimitStorage } from "./rate-limit-template-key";
 import { redisSecondaryStorage } from "./secondary-storage";
 import { signupPolicyBeforeHandler } from "./signup-policy";
 import { isInSignupRequest } from "./signup-request-context";
+import { TOTP_OPTIONS } from "./totp-step";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
@@ -151,10 +153,9 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
  * `session.storeSessionInDatabase` is set (the forward-auth proxies need DB sessions); verification
  * stays Redis-only (ephemeral; no Verification Prisma model needed).
  *
- * Known deferral (not blocking): the 2FA-challenge failure audit (`/two-factor/verify-*`) — the user
- * identity lives in the two-factor cookie, not the request body, so it is tracked separately. The
- * credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
- * analytics / Sentry / logger wiring are all live in better-auth-observability.ts.
+ * The credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
+ * analytics / Sentry / logger wiring are live in better-auth-observability.ts; the failed second-factor
+ * audit at sign-in is in better-auth-two-factor-verify.ts.
  */
 export const auth = betterAuth({
   appName: "Formbricks",
@@ -516,6 +517,13 @@ export const auth = betterAuth({
       // below (verify / sign-in vs consent). See better-auth-trust-device-gate.ts.
       const trustDevice = trustDeviceBeforeHandler(ctx);
       if (trustDevice) return trustDevice;
+      // ENG-7599 / ADR 0062: on the two verify paths, refuse an authenticator code that was already
+      // accepted (the code rewrite is load-bearing), refuse an unreadable setup with a coded error, clean a
+      // typed backup code up, and copy a setup that only lives in the old User columns (insert-only). After
+      // the trust-device gate, which refuses `trustDevice` on the same paths. Returns a body patch only on
+      // the verify paths, which nothing below matches. See better-auth-two-factor-verify.ts.
+      const verifyPatch = await twoFactorVerifyBeforeHandler(ctx);
+      if (verifyPatch) return verifyPatch;
       // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
       // cache, so a revoked session mints no authorization code. Ahead of the consent hooks below, which read
       // the session themselves. See oauth-grant-session-store.ts.
@@ -632,7 +640,8 @@ export const auth = betterAuth({
     twoFactor({
       issuer: "Formbricks",
       skipVerificationOnEnable: false, // require a valid TOTP before 2FA is enabled
-      totpOptions: { digits: 6, period: 30 },
+      // Shared with the reuse check's step finder (totp-step.ts), which must match Better Auth's verify.
+      totpOptions: { ...TOTP_OPTIONS },
       backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
     }),
     // Options extracted to mcp-oauth-provider-options.ts so the DCR/authorize scope semantics are
