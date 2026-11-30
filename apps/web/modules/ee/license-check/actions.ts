@@ -14,11 +14,11 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   FAILED_FETCH_TTL_MS,
   FETCH_LICENSE_TTL_MS,
-  LicenseApiError,
   clearLicenseCache,
   computeFreshLicenseState,
   fetchLicenseFresh,
   getCacheKeys,
+  handleLicenseRejection,
 } from "./lib/license";
 import { assertCanRecheckLicense } from "./lib/recheck-authorization";
 
@@ -65,13 +65,11 @@ export const recheckLicenseAction = authenticatedActionClient
       try {
         freshLicense = await fetchLicenseFresh();
       } catch (error) {
-        // 400 = invalid license key, 403 = license bound to another instance.
-        // Return directly so the UI shows the correct message.
-        if (error instanceof LicenseApiError && (error.status === 400 || error.status === 403)) {
-          return {
-            active: false,
-            status: error.status === 400 ? ("invalid_license" as const) : ("instance_mismatch" as const),
-          };
+        // 400 = invalid license key, 403 = license bound to another instance: answers, not failures. Recorded
+        // like the regular check's, so a later unreachable check still reports the refusal.
+        const refusal = await handleLicenseRejection(error);
+        if (refusal) {
+          return { active: false, status: refusal };
         }
         throw error;
       }
