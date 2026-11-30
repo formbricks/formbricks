@@ -122,7 +122,7 @@ export const SurveyClientWrapper = ({
 
     // Clean up invalid startAt from URL to prevent confusion
     if (!isValid && globalThis.window !== undefined) {
-      removeStartAtFromUrl();
+      removeStartAtFromUrl(globalThis.window);
     }
 
     return isValid;
