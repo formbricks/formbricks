@@ -3726,7 +3726,7 @@ paths:
         '403':
           $ref: '#/components/responses/V3Forbidden'
         '409':
-          description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. Nothing was written. Re-read the workflow and retry.
+          description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. None of the request's fields were written. Only when another write lands while this request is storing a new secret header value can that value already be stored. Re-read the workflow and retry.
           headers:
             X-Request-Id:
               schema:
