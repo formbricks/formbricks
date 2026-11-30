@@ -74,16 +74,20 @@ describe("getNormalizedVisibility", () => {
 });
 
 describe("shouldWarnBeforeEditing", () => {
-  // The list shows the completed count, so this survey reads 0 there, yet it has responses to protect.
-  test("warns for a survey whose only responses are partial", () => {
-    expect(shouldWarnBeforeEditing({ responseCount: 2, completedResponseCount: 0 })).toBe(true);
+  // List rows as the overview has them: the list shows the completed count, the warning reads all responses.
+  const partialOnly = { responseCount: 2, completedResponseCount: 0 };
+  const someCompleted = { responseCount: 11, completedResponseCount: 5 };
+  const noResponses = { responseCount: 0, completedResponseCount: 0 };
+
+  test("warns for a survey whose only responses are partial, though the list reads 0", () => {
+    expect(shouldWarnBeforeEditing(partialOnly)).toBe(true);
   });
 
   test("warns for a survey with completed responses", () => {
-    expect(shouldWarnBeforeEditing({ responseCount: 11, completedResponseCount: 5 })).toBe(true);
+    expect(shouldWarnBeforeEditing(someCompleted)).toBe(true);
   });
 
   test("lets a survey without responses be edited straight away", () => {
-    expect(shouldWarnBeforeEditing({ responseCount: 0, completedResponseCount: 0 })).toBe(false);
+    expect(shouldWarnBeforeEditing(noResponses)).toBe(false);
   });
 });

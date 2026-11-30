@@ -14,9 +14,8 @@ import {
  * responses count: the list shows only completed ones, so a survey can read 0 there and still need
  * the warning.
  */
-export const shouldWarnBeforeEditing = (
-  survey: Pick<TSurveyListItem, "responseCount" | "completedResponseCount">
-): boolean => survey.responseCount > 0;
+export const shouldWarnBeforeEditing = (survey: Pick<TSurveyListItem, "responseCount">): boolean =>
+  survey.responseCount > 0;
 
 const allowedStatus = new Set(["draft", "inProgress", "paused", "completed", "archived"] as const);
 const allowedType = new Set(["app", "link"] as const);

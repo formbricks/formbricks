@@ -305,7 +305,9 @@ resolves, a named form landmark. Those are proven in happy-dom by rendering the 
 children mocked. happy-dom follows a component's own `.focus()` call and runs its timers, but it cannot
 judge tab order, layout or painting, it can disagree with a browser on which element a selector query
 returns, and it cannot prove that something stays quiet for a delay. dom-accessibility-api also names
-nothing from a placeholder. Those checks stay in Playwright, and the test says why.
+nothing from a placeholder. Those checks stay in Playwright, and the test says why. These tests render
+survey-ui from its built `dist`: Turbo rebuilds it first in CI, but a local run of a survey-ui change, or
+of a mutation made there to see a test go red, needs `pnpm --filter @formbricks/survey-ui build` first.
 
 The spec filenames in `apps/web/playwright/` are the inventory of covered areas — check there before
 concluding an area has no spec.

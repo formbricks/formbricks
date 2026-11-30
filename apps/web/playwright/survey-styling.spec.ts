@@ -46,9 +46,17 @@ test.describe("Survey Styling", async () => {
     const fieldContainer = (label: string) =>
       page.locator("label").filter({ hasText: label }).locator("visible=true").last().locator("..");
 
+    const openDarkCardStyling = async () => {
+      await page.locator('label[for="styling-appearance-dark"]').click();
+      await expect(page.locator("#fbjs").first()).toHaveAttribute("data-appearance", "dark");
+      await openAccordion(page, "Card styling");
+    };
+
+    // One light field and one Dark-tab override, so both palettes make the save-and-reload round trip.
     await openHeadlineSettings();
     await setColor(page, "Headline Color", "aa0000");
-    await setDimension(page, "Headline Font Size", "24");
+    await openDarkCardStyling();
+    await setColor(page, "Card background color", "1b1530");
 
     await page.getByRole("button", { name: "Save", exact: true }).first().click();
     await expect(page.getByText("Styling updated successfully")).toBeVisible();
@@ -56,9 +64,8 @@ test.describe("Survey Styling", async () => {
     await page.reload();
     await openHeadlineSettings();
     await expect(fieldContainer("Headline Color").getByRole("textbox")).toHaveValue("aa0000");
-    await expect(
-      fieldContainer("Headline Font Size").locator('input[type="number"], input[type="text"]').first()
-    ).toHaveValue("24");
+    await openDarkCardStyling();
+    await expect(fieldContainer("Card background color").getByRole("textbox")).toHaveValue("1b1530");
   });
 
   test("Survey Specific Styling (Survey Editor Override)", async ({ page, users }) => {

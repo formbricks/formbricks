@@ -278,6 +278,9 @@ test.describe("Survey keyboard interaction @slow", () => {
 /** The required-field message every element type renders (surveys locale `errors.please_fill_out_this_field`). */
 const REQUIRED_ERROR = "Please fill out this field";
 const OPEN_TEXT_HEADLINE = "What went wrong?";
+const OTHER_DROPDOWN_HEADLINE = "Which plan are you on";
+const OTHER_LABEL = "Something else";
+const OTHER_PLACEHOLDER = "Tell us which plan";
 
 interface SeededValidationSurvey {
   url: string;
@@ -319,6 +322,21 @@ const seedValidationSurvey = async (
       inputType: "text",
       charLimit: { enabled: false },
     },
+    {
+      // Second card: a required dropdown whose "Other" box is the invalid control to focus.
+      id: createId(),
+      type: "multipleChoiceSingle",
+      displayType: "dropdown",
+      headline: i18nValue(OTHER_DROPDOWN_HEADLINE),
+      required: true,
+      choices: [
+        { id: createId(), label: i18nValue("Free") },
+        { id: createId(), label: i18nValue("Pro") },
+        // The renderer keys the free-text option off the literal choice id "other".
+        { id: "other", label: i18nValue(OTHER_LABEL) },
+      ],
+      otherOptionPlaceholder: i18nValue(OTHER_PLACEHOLDER),
+    },
   ];
 
   const survey = await prisma.survey.create({
@@ -326,6 +344,8 @@ const seedValidationSurvey = async (
       workspaceId,
       createdBy,
       name: "Validation announcement survey",
+      // Off, so picking an option never submits the card before the test can.
+      isAutoProgressingEnabled: false,
       type: "link",
       status: "inProgress",
       welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
@@ -421,7 +441,7 @@ test.describe("Survey validation error announcement @slow", () => {
     await expect(region).toHaveAttribute("aria-atomic", "true");
     await expect(controlDescribedBy(page, errorId), `nothing should point at ${errorId} yet`).toHaveCount(0);
 
-    await navButton(page, "Finish").click();
+    await navButton(page, "Next").click();
 
     // Still on the card, and the SAME node now carries the message: updated, not remounted.
     // Polite on purpose: focus moves to the invalid control at the same instant, and an
@@ -467,5 +487,20 @@ test.describe("Survey validation error announcement @slow", () => {
     await expect(region).toHaveCount(1);
     await expect(input).not.toHaveAttribute("aria-invalid", "true");
     await expect(controlDescribedBy(page, errorId)).toHaveCount(0);
+
+    // focusFirstControl prefers an invalid native control, and the dropdown trigger is a <button>, so a
+    // failed submit lands on the empty "Other" box. On an open-text card the invalid input is also the
+    // first control, so only a card like this one can tell the two apart; happy-dom cannot judge it.
+    await test.step('a failed submit focuses the empty "Other" box, not the dropdown trigger', async () => {
+      await navButton(page, "Next").click();
+      await page.getByRole("button", { name: new RegExp(OTHER_DROPDOWN_HEADLINE) }).click();
+      await page.getByRole("menuitemradio", { name: OTHER_LABEL }).click();
+      const otherBox = page.getByPlaceholder(OTHER_PLACEHOLDER);
+      await expect(otherBox).toBeVisible();
+
+      await navButton(page, "Finish").click();
+      await expect(otherBox).toBeFocused();
+      await expect(otherBox).toHaveAttribute("aria-invalid", "true");
+    });
   });
 });
