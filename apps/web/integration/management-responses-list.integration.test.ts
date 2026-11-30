@@ -9,8 +9,8 @@ import { ZGetResponsesFilter } from "@/modules/api/v2/management/responses/types
 
 /**
  * `GET /api/v2/management/responses` against real Postgres (ENG-3799). The unit tests pin the arguments
- * handed to Prisma; only a real database shows that `count({ take })` stops at the cap, and that offset
- * pages over tied timestamps neither repeat nor drop a response.
+ * handed to Prisma; only a real database shows that `count({ take })` stops at the cap and stays inside the
+ * key's workspaces.
  */
 
 let owner: TApiOwner;
@@ -25,25 +25,29 @@ beforeEach(async () => {
   }));
 });
 
-const seedResponses = (count: number, createdAt?: Date) =>
-  prisma.response.createMany({
-    data: Array.from({ length: count }, () => ({
-      surveyId,
-      finished: true,
-      ...(createdAt && { createdAt }),
-    })),
-  });
+const seedResponses = (count: number) =>
+  prisma.response.createMany({ data: Array.from({ length: count }, () => ({ surveyId, finished: true })) });
 
 const list = (query: Record<string, unknown>) =>
   getResponses([owner.workspaceId], ZGetResponsesFilter.parse(query));
 
 describe("meta.total", () => {
-  test("is exact below the cap", async () => {
+  test("is exact below the cap and counts only the key's workspaces", async () => {
     await seedResponses(3);
+    // Another organization's responses share the table and must stay out of both the page and the count.
+    const other = await seedOwner("other");
+    const { id: otherSurveyId } = await prisma.survey.create({
+      data: { name: "Other Survey", type: "link", status: "inProgress", workspaceId: other.workspaceId },
+      select: { id: true },
+    });
+    await prisma.response.createMany({
+      data: Array.from({ length: 4 }, () => ({ surveyId: otherSurveyId })),
+    });
 
-    const result = await list({ limit: 2 });
+    const result = await list({ limit: 10 });
 
-    expect(result.ok && result.data.meta).toEqual({ total: 3, totalRelation: "eq", limit: 2, offset: 0 });
+    expect(result.ok && result.data.meta).toEqual({ total: 3, totalRelation: "eq", limit: 10, offset: 0 });
+    expect(result.ok && result.data.data.map((r) => r.surveyId)).toEqual([surveyId, surveyId, surveyId]);
   });
 
   test("stops at the cap and says it is a lower bound, unless an exact count is asked for", async () => {
@@ -55,24 +59,6 @@ describe("meta.total", () => {
     const exact = await list({ limit: 1, surveyId, precision: "exact" });
     expect(exact.ok && exact.data.meta).toMatchObject({ total: RESPONSE_COUNT_CAP + 1, totalRelation: "eq" });
   });
-});
-
-// A behaviour check, not the regression guard: the planner may walk the (created_at, id) index, which
-// already breaks ties by id, so this can pass without the explicit tie-break. `getResponsesQuery`'s unit
-// test pins the `orderBy` itself.
-test("offset pages over one shared createdAt return every response exactly once", async () => {
-  await seedResponses(23, new Date("2026-01-01T00:00:00.000Z"));
-  const all = await prisma.response.findMany({ where: { surveyId }, select: { id: true } });
-  const expected = all.map(({ id }) => id).sort((a, b) => b.localeCompare(a));
-
-  const seen: string[] = [];
-  for (let skip = 0; skip < expected.length; skip += 5) {
-    const page = await list({ limit: 5, skip, sortBy: "createdAt", order: "desc" });
-    if (!page.ok) throw new Error(JSON.stringify(page.error));
-    seen.push(...page.data.data.map(({ id }) => id));
-  }
-
-  expect(seen).toEqual(expected);
 });
 
 test("the route refuses an exact count that is not anchored to a survey or a contact", async () => {

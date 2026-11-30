@@ -75,6 +75,10 @@ request:
   instead of `eq`.
 - For an exact figure, add `precision=exact` together with `surveyId` or `contactId`. Without one of them,
   `precision=exact` gets `422 Unprocessable Entity`.
-- Responses with the same `createdAt` (or `updatedAt`) now come back in `id` order, so offset pages no longer
-  repeat or skip them. To read everything, page with `skip` until a page comes back shorter than `limit`; don't
-  stop at `meta.total`.
+- To read everything, page with `skip` until a page comes back shorter than `limit`; don't stop at `meta.total`.
+
+## v2 list order
+
+Every v2 list endpoint now breaks ties in its sort by `id` (by workspace and team on workspace teams), in the same
+direction. Rows that share a `createdAt` or `updatedAt`, such as a CSV import, no longer repeat or go missing across
+offset pages.

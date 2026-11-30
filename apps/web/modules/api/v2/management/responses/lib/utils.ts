@@ -47,12 +47,5 @@ export const getResponsesQuery = (
     query = buildCommonFilterQuery<Prisma.ResponseFindManyArgs>(query, baseFilter);
   }
 
-  // Responses created or updated in one batch (a CSV import, a bulk API create) share timestamps, and
-  // offset pages over ties are unordered: a row can repeat on one page and never appear on another. The
-  // id breaks the tie in the same direction, which is also the order the (created_at, id) index stores.
-  if (baseFilter?.sortBy) {
-    query = { ...query, orderBy: [{ [baseFilter.sortBy]: baseFilter.order }, { id: baseFilter.order }] };
-  }
-
   return query;
 };
