@@ -975,6 +975,7 @@
     "scheduled": "このアンケートはまもなく開始されます。",
     "survey_already_answered_heading": "このアンケートはすでに回答されています。",
     "survey_already_answered_subheading": "このリンクは一度だけしか使用できません。",
+    "survey_could_not_load": "このアンケートを読み込めませんでした。",
     "survey_not_found": "アンケートが見つかりません。",
     "survey_not_found_description": "このIDのアンケートは存在しません。",
     "survey_sent_to": "{email} にアンケートを送信しました",

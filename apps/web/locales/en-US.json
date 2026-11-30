@@ -975,6 +975,7 @@
     "scheduled": "This survey opens soon.",
     "survey_already_answered_heading": "The survey has already been answered.",
     "survey_already_answered_subheading": "You can only use this link once.",
+    "survey_could_not_load": "This survey couldn't load.",
     "survey_not_found": "Survey not found.",
     "survey_not_found_description": "There is no survey with this ID.",
     "survey_sent_to": "Survey sent to {email}",

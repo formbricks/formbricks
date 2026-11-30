@@ -975,6 +975,7 @@
     "scheduled": "Diese Umfrage öffnet bald.",
     "survey_already_answered_heading": "Die Umfrage wurde bereits beantwortet.",
     "survey_already_answered_subheading": "Du kannst diesen Link nur einmal verwenden.",
+    "survey_could_not_load": "Diese Umfrage konnte nicht geladen werden.",
     "survey_not_found": "Umfrage nicht gefunden.",
     "survey_not_found_description": "Es gibt keine Umfrage mit dieser ID.",
     "survey_sent_to": "Umfrage gesendet an {email}",

@@ -975,6 +975,7 @@
     "scheduled": "Bu anket yakında açılacak.",
     "survey_already_answered_heading": "Survey zaten yanıtlandı.",
     "survey_already_answered_subheading": "Bu bağlantıyı yalnızca bir kez kullanabilirsiniz.",
+    "survey_could_not_load": "Bu anket yüklenemedi.",
     "survey_not_found": "Anket bulunamadı.",
     "survey_not_found_description": "Bu kimliğe sahip bir anket yok.",
     "survey_sent_to": "Survey şu adrese gönderildi: {email}",

@@ -975,6 +975,7 @@
     "scheduled": "Этот опрос скоро откроется.",
     "survey_already_answered_heading": "Опрос уже был пройден.",
     "survey_already_answered_subheading": "Вы можете использовать эту ссылку только один раз.",
+    "survey_could_not_load": "Не удалось загрузить этот опрос.",
     "survey_not_found": "Опрос не найден.",
     "survey_not_found_description": "Опроса с таким ID не существует.",
     "survey_sent_to": "Опрос отправлен на {email}",

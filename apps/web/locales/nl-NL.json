@@ -975,6 +975,7 @@
     "scheduled": "Deze enquête gaat binnenkort open.",
     "survey_already_answered_heading": "De enquête is al beantwoord.",
     "survey_already_answered_subheading": "U kunt deze link slechts één keer gebruiken.",
+    "survey_could_not_load": "Deze enquête kon niet worden geladen.",
     "survey_not_found": "Enquête niet gevonden.",
     "survey_not_found_description": "Er bestaat geen enquête met dit ID.",
     "survey_sent_to": "Enquête verzonden naar {email}",

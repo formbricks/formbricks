@@ -975,6 +975,7 @@
     "scheduled": "Den här enkäten öppnar snart.",
     "survey_already_answered_heading": "Enkäten har redan besvarats.",
     "survey_already_answered_subheading": "Du kan endast använda denna länk en gång.",
+    "survey_could_not_load": "Den här enkäten gick inte att läsa in.",
     "survey_not_found": "Enkäten hittades inte.",
     "survey_not_found_description": "Det finns ingen enkät med det här ID:t.",
     "survey_sent_to": "Enkät skickad till {email}",
