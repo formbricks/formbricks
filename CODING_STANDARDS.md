@@ -20,8 +20,9 @@ hardening first for literal `ubuntu-*` runner labels, including version and arch
 still judge whether requested token permissions are minimal and whether runner choices outside this
 check need hardening.
 
-`formbricks/no-tsx-unit-test` fails a `*.test.tsx` / `*.spec.tsx` (or `.jsx`) file.
-`formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
+`formbricks/no-tsx-unit-test` fails a `*.test.tsx`, `*.spec.tsx`, `*.test.jsx` or `*.spec.jsx` file,
+except the grandfathered ones in `TSX_UNIT_TEST_ALLOWLIST`; other `.tsx` and `.jsx` files are not its
+concern. `formbricks/no-loose-schema` fails a zod object schema that keeps unknown keys: `.loose()`,
 `.passthrough()`, `z.looseObject()`, and `.catchall()` on a zod chain (one starting from a zod import, a
 `ZName` schema or a local bound to either, or taking a zod schema) unless its argument is zod's `never()`.
 `z.record()`, `z.any()`, `z.unknown()` and `z.json()` also accept any key and are not flagged, and a

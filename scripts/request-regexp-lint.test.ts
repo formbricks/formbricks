@@ -280,6 +280,37 @@ ${Array.from({ length: 30 }, () => "  }").join("\n")}
   return new RegExp(b).test("x");
 };
 `,
+  // A var first declared in the then-arm is the binding the else arm writes request input to.
+  "var-declared-in-then-written-in-else.ts": `export const run = ({ parsedInput }: any, cond: boolean) => {
+  if (cond) {
+    var p = "^[a-z]+$";
+  } else {
+    p = parsedInput.pattern;
+  }
+  return new RegExp(p).test("x");
+};
+`,
+  // A request field inside an array literal survives destructuring.
+  "array-partial-label.ts": `export const run = ({ parsedInput }: any) => {
+  const [{ pattern }] = [{ pattern: parsedInput.pattern }];
+  return new RegExp(pattern).test("x");
+};
+`,
+  // The replacement string is copied into the result.
+  "replace-replacement.ts": `export const run = ({ parsedInput }: any) =>
+  new RegExp("^TOKEN$".replace("TOKEN", parsedInput.pattern)).test("x");
+`,
+  "concat-argument.ts": `export const run = ({ parsedInput }: any) => new RegExp("^".concat(parsedInput.pattern)).test("x");
+`,
+  // A label wrapped 26 times shares one node per level: comparing and joining it stays linear.
+  "shared-label-graph.ts": `export const run = ({ parsedInput }: any) => {
+  const p0 = parsedInput.pattern;
+${Array.from({ length: 26 }, (_, i) => `  const p${i + 1} = { l: p${i}, r: p${i} };`).join("\n")}
+  use(p26);
+  use(p26);
+};
+const use = (label: any) => new RegExp(label${".l".repeat(26)}).test("x");
+`,
   "global-regexp.ts": `export const run = ({ parsedInput }: any) => new globalThis.RegExp(parsedInput.pattern).test("x");
 `,
   "reduce-callback.ts": `export const run = ({ parsedInput }: any) =>
@@ -462,6 +493,12 @@ export const run = ({ parsedInput }: any) => {
     return new RegExp(p ?? "^x$").test("x");
   }
   return p.length > 0;
+};
+`,
+  // A fixed element next to a request one keeps its own clean label.
+  "array-fixed-element.ts": `export const run = ({ parsedInput }: any) => {
+  const [first] = ["^[a-z]+$", { pattern: parsedInput.pattern }];
+  return new RegExp(first).test("x");
 };
 `,
   "disable-comment.ts": `export const run = ({ parsedInput }: any) =>

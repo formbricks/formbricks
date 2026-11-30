@@ -407,10 +407,22 @@ const keyOf = (node) => {
 };
 
 // Merges per key at every depth, so a wider taint from one call site never hides behind a narrower one.
+// Labels are never mutated once built and are shared between bindings, so a label graph can hold the
+// same object many times. Joins are cached per pair, so a shared node is joined once, not once per path.
+const unionCache = new WeakMap();
 const union = (a, b) => {
   if (a === true || b === true) return true;
   if (!a) return b;
-  if (!b) return a;
+  if (!b || a === b) return a;
+  let cached = unionCache.get(a);
+  if (!cached) {
+    cached = new WeakMap();
+    unionCache.set(a, cached);
+  }
+  if (!cached.has(b)) cached.set(b, mergeLabels(a, b));
+  return cached.get(b);
+};
+const mergeLabels = (a, b) => {
   const merged = { ...a };
   // A defined own property, so a `__proto__` key stays a key instead of setting the prototype.
   for (const [key, value] of Object.entries(b)) {
@@ -434,7 +446,29 @@ const memberLabel = (label, key, deep) => {
 const unionLabels = (a = [], b = []) =>
   Array.from({ length: Math.max(a.length, b.length) }, (_, index) => union(a[index], b[index]) || false);
 
-const sameLabels = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// Structural equality that visits each pair of shared nodes once (JSON would expand the graph).
+const equalLabel = (a, b, seen) => {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || !a || !b) return (a || false) === (b || false);
+  let pairs = seen.get(a);
+  if (pairs?.has(b)) return true;
+  if (!pairs) {
+    pairs = new WeakSet();
+    seen.set(a, pairs);
+  }
+  pairs.add(b);
+  const keys = Object.keys(a);
+  return (
+    keys.length === Object.keys(b).length &&
+    keys.every((key) => Object.hasOwn(b, key) && equalLabel(a[key], b[key], seen))
+  );
+};
+const sameLabels = (a, b) => {
+  const seen = new WeakMap();
+  return Array.from({ length: Math.max(a.length, b.length) }, (_, index) => index).every((index) =>
+    equalLabel(a[index] || false, b[index] || false, seen)
+  );
+};
 
 // A function scope's `branchDepth` counts the conditional constructs (if, loop, switch, try, `? :`, `&&`)
 // the walk is inside; a scope's `depth` is that count where the scope opened.
@@ -447,6 +481,29 @@ const newScope = (isFunction, depth = 0) => ({
 });
 
 // `export function f` / `export const f = …` declare `f` like the unwrapped statement.
+// The names a binding pattern declares: `p`, `{ a, b: [c] }`, `...rest`.
+const patternNames = (pattern, names = []) => {
+  switch (pattern?.type) {
+    case "Identifier":
+      names.push(pattern.name);
+      break;
+    case "ObjectPattern":
+      for (const property of pattern.properties) patternNames(property.argument ?? property.value, names);
+      break;
+    case "ArrayPattern":
+      for (const element of pattern.elements) patternNames(element, names);
+      break;
+    case "AssignmentPattern":
+      patternNames(pattern.left, names);
+      break;
+    case "RestElement":
+      patternNames(pattern.argument, names);
+      break;
+    default:
+  }
+  return names;
+};
+
 const declarationOf = (statement) =>
   statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
     ? statement.declaration
@@ -546,6 +603,22 @@ function walkTaint(program, policy) {
       return memberLabel(labelOf(node.object), key, policy.deep);
     };
 
+    // An array's label is per index, so `[{ pattern: tainted }]` keeps the field's label. After a spread,
+    // indices are unknown, so a partly tainted element taints the whole array.
+    const arrayLabel = (node) => {
+      if (!policy.deep) return false;
+      let label = false;
+      let afterSpread = false;
+      for (const [index, element] of node.elements.entries()) {
+        if (!element) continue;
+        const value = labelOf(element.argument ?? element);
+        if (value === true || (value && (afterSpread || element.type === "SpreadElement"))) return true;
+        afterSpread ||= element.type === "SpreadElement";
+        if (value) label = union(label, { [index]: value });
+      }
+      return label;
+    };
+
     const objectLabel = (node) => {
       let label = false;
       for (const property of node.properties) {
@@ -592,10 +665,7 @@ function walkTaint(program, policy) {
             (labelOf(node.left) === true || labelOf(node.right) === true)
           );
         case "ArrayExpression":
-          return (
-            policy.deep &&
-            node.elements.some((element) => element && labelOf(element.argument ?? element) === true)
-          );
+          return arrayLabel(node);
         case "CallExpression":
           return policy.callLabel(node, labelOf) || false;
         default:
@@ -658,6 +728,27 @@ function walkTaint(program, policy) {
         }
       }
     };
+    // `var` names belong to the whole function from its first line, so an arm that declares one (`if (c)
+    // { var p = … }`) writes to a binding the other arm and the code after it share.
+    const varNames = (node, names = []) => {
+      if (!node || typeof node.type !== "string" || FUNCTION_TYPES.has(node.type)) return names;
+      if (node.type === "VariableDeclaration" && node.kind === "var") {
+        for (const declarator of node.declarations) patternNames(declarator.id, names);
+      }
+      for (const key of Object.keys(node)) {
+        if (TYPE_KEYS.has(key)) continue;
+        const child = node[key];
+        if (Array.isArray(child)) for (const item of child) varNames(item, names);
+        else if (child && typeof child.type === "string") varNames(child, names);
+      }
+      return names;
+    };
+    const hoistVars = (statements) => {
+      const scope = currentFunction();
+      for (const statement of statements ?? []) {
+        for (const name of varNames(statement)) if (!scope.vars.has(name)) scope.vars.set(name, false);
+      }
+    };
     const hoist = (statements) => {
       const scope = scopes.at(-1);
       for (const statement of statements ?? []) hoistDeclaration(declarationOf(statement), scope);
@@ -681,6 +772,7 @@ function walkTaint(program, policy) {
         bind(param, labels[index] ?? false, set);
       });
       if (fn.body?.type === "BlockStatement") {
+        hoistVars(fn.body.body);
         hoist(fn.body.body);
         fn.body.body.forEach(visit);
       } else {
@@ -865,6 +957,7 @@ function walkTaint(program, policy) {
       if (scoped) scopes.pop();
     }
 
+    hoistVars(program.body);
     hoist(program.body);
     program.body.forEach(visit);
   };
@@ -1040,6 +1133,14 @@ const ELEMENT_CALLBACKS = new Set([
   "some",
 ]);
 const IMPLICIT_REGEXP_METHODS = new Set(["match", "matchAll", "search"]);
+const TEXT_INSERTING_METHODS = new Set(["replace", "replaceAll"]);
+
+// The arguments a string method copies into its result: `concat`'s, and `replace`'s replacement.
+const insertedArguments = (node) => {
+  const name = calleeName(node);
+  if (name === "concat") return node.arguments;
+  return TEXT_INSERTING_METHODS.has(name) ? node.arguments.slice(1, 2) : [];
+};
 const REQUEST_BODY_READERS = new Set(["formData", "json", "text"]);
 const REQUEST_NAMES = new Set(["req", "request"]);
 const REGEXP_SINK_TEXT = /RegExp|(?:\.\s*|\[\s*["'`])(?:match|matchAll|search)\b/;
@@ -1141,7 +1242,11 @@ const noRequestRegexp = {
               const parsed = labelOf(firstArgument);
               return parsed && { data: parsed };
             }
-            return STRING_METHODS.has(name) && labelOf(object) === true;
+            if (!STRING_METHODS.has(name)) return false;
+            return (
+              labelOf(object) === true ||
+              insertedArguments(node).some((argument) => labelOf(argument) === true)
+            );
           },
           callbackLabels(node, labelOf, setParams) {
             const name = calleeName(node);
