@@ -98,10 +98,7 @@ export const WorkflowAutoSaveIndicator = () => {
   const hasTooltip = hasFailed || isBlocked;
 
   return (
-    <InfoTooltipRenderer
-      shouldRender={hasTooltip}
-      tooltipContent={tooltipContent}
-      className="max-w-64 text-center">
+    <InfoTooltipRenderer shouldRender={hasTooltip} tooltipContent={tooltipContent}>
       {/* A live region because this pill is the whole report: autosave never toasts, so a failure
           that is only a colour change is a failure nobody is told about. Polite, not assertive —
           it should not interrupt someone mid-edit. The detail rides along as screen-reader-only

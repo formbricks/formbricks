@@ -4,6 +4,7 @@
  * response is one the trigger would skip. Pure, so the internal list route and the Test popover
  * share it and it is unit-tested without either.
  */
+import { getTextContent } from "@formbricks/types/surveys/validation";
 
 /** One row of `GET /api/internal/workflows/{workflowId}/test-responses`. */
 export type TWorkflowTestResponse = {
@@ -37,10 +38,7 @@ const toHeadlineText = (headline: unknown): string | null => {
   if (!isRecord(headline)) return null;
   const raw = headline.default ?? Object.values(headline).find((value) => typeof value === "string");
   if (typeof raw !== "string") return null;
-  const text = raw
-    .replaceAll(/<[^>]*>/g, "")
-    .replaceAll(/\s+/g, " ")
-    .trim();
+  const text = getTextContent(raw).replaceAll(/\s+/g, " ");
   return text === "" ? null : text;
 };
 
