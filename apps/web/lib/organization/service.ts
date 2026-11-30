@@ -26,9 +26,10 @@ import { IS_FORMBRICKS_CLOUD, ITEMS_PER_PAGE } from "@/lib/constants";
 import { updateUser } from "@/lib/user/service";
 import { getBillingUsageCycleWindow } from "@/lib/utils/billing";
 import { getWorkspaces } from "@/lib/workspace/service";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueOrganizationDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import { cleanupStripeCustomer } from "@/modules/ee/billing/lib/organization-billing";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteHubTenantData } from "@/modules/hub/service";
 import { countOrganizationResponses } from "@/modules/organization/usage/lib/response-count";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { validateInputs } from "../utils/validate";
@@ -327,13 +328,19 @@ export const updateOrganization = async (
   }
 };
 
+/**
+ * Delete an organisation and everything it owns. Its Hub tenants (one per feedback directory) are purged
+ * through the deletion cleanup queue (ENG-7614): the purge is queued in the delete's transaction, so a delete
+ * that commits always gets it and one that rolls back queues nothing, and it is drained straight after commit
+ * and retried with backoff until the Hub has done it.
+ */
 export const deleteOrganization = async (organizationId: string) => {
   validateInputs([organizationId, ZId]);
   try {
-    const deletedOrganization = await prisma.$transaction(
+    const { deletedOrganization, drainNowIds } = await prisma.$transaction(
       async (tx) => {
         await requestEmailAuditErasureRequired({ organizationId }, tx);
-        return tx.organization.delete({
+        const deleted = await tx.organization.delete({
           where: {
             id: organizationId,
           },
@@ -378,9 +385,25 @@ export const deleteOrganization = async (organizationId: string) => {
             },
           },
         });
+        const queued = await enqueueOrganizationDeletionCleanups(tx, {
+          organizationId,
+          tenantIds: deleted.feedbackDirectories.map(({ id }) => id),
+        });
+        return { deletedOrganization: deleted, drainNowIds: queued.drainNowIds };
       },
       { timeout: 60_000 }
     );
+
+    // The organisation is already gone, so a failure here must not reach the caller, who would retry a delete
+    // that happened: what isn't done now stays queued for the drain job.
+    try {
+      await drainDeletionCleanups({ ids: drainNowIds });
+    } catch (error) {
+      logger.error(
+        { err: error, organizationId },
+        "Deferred a deleted organization's Hub purge to the drain job"
+      );
+    }
 
     await runPostCommitProjection("organization_delete_relationship_cleanup", () =>
       deleteOrganizationRelationships(organizationId)
@@ -411,13 +434,6 @@ export const deleteOrganization = async (organizationId: string) => {
     const stripeCustomerId = deletedOrganization.billing?.stripeCustomerId;
     if (IS_FORMBRICKS_CLOUD && stripeCustomerId) {
       await cleanupStripeCustomer(stripeCustomerId);
-    }
-
-    // Best-effort: purge Hub-owned data (feedback records, embeddings, webhooks) for each
-    // directory tenant. Failures are logged inside the gateway and do not roll back the
-    // local delete.
-    for (const directory of deletedOrganization.feedbackDirectories) {
-      await deleteHubTenantData(directory.id);
     }
 
     // Best-effort: remove each workspace's uploaded files (survey media, logos, response

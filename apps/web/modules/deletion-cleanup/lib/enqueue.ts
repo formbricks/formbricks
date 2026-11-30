@@ -187,6 +187,31 @@ export const enqueueResponseOutcomeCleanups = async (
   );
 };
 
+export type TOrganizationDeletionCleanupInput = {
+  organizationId: string;
+  /** The deleted organisation's feedback directories, each a Hub tenant, as the delete returned them. */
+  tenantIds: readonly string[];
+};
+
+/**
+ * Queue the Hub purge of a deleted organisation (ENG-7614): one `hubTenant` row per feedback directory, due at
+ * once. Call it inside the delete's transaction, with the directories the delete returned: a delete that
+ * commits always gets its purge, retried with the drain's backoff until the Hub has done it, and one that
+ * rolls back queues nothing. The purge is idempotent on the Hub, so a retry after a timeout is safe.
+ *
+ * Returns the ids to drain straight after commit. The organisation's storage is not queued here: it is still
+ * removed best-effort by the caller.
+ */
+export const enqueueOrganizationDeletionCleanups = async (
+  tx: Prisma.TransactionClient,
+  { organizationId, tenantIds }: TOrganizationDeletionCleanupInput
+): Promise<{ drainNowIds: string[] }> =>
+  insertCleanups(
+    tx,
+    tenantIds.map((tenantId) => ({ organizationId, kind: "hubTenant" as const, tenantIds: [tenantId] })),
+    []
+  );
+
 /** Every feedback directory of the organisation: a Hub tenant that may hold the deleted data's records. */
 const readTenantIds = async (tx: Prisma.TransactionClient, organizationId: string): Promise<string[]> =>
   (await tx.feedbackDirectory.findMany({ where: { organizationId }, select: { id: true } })).map(

@@ -2053,6 +2053,9 @@ enum DeletionCleanupKind {
   /// One live response whose Low quality outcome changed: its Hub records are removed or rebuilt to match
   /// the response's outcome as the drain reads it (ENG-6785). The only kind whose response still exists.
   hubResponseOutcome
+  /// Everything a deleted organisation's feedback directory holds on the Hub: one tenant, purged whole
+  /// (ENG-7614). The only kind with no workspace or survey.
+  hubTenant
 }
 
 /// Work left over after a delete commits (ENG-3612, ENG-3614: deleted means deleted): Hub records and
@@ -2066,9 +2069,12 @@ model DeletionCleanup {
   kind           DeletionCleanupKind
   /// Scoping and logs. Not foreign keys: the rows they name are usually gone already.
   organizationId String
-  workspaceId    String
-  surveyId       String
-  /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction.
+  /// Set for every kind but `hubTenant`, which outlives the organisation's workspaces (the table's CHECK).
+  workspaceId    String?
+  /// Set for every kind but `hubTenant` (the table's CHECK).
+  surveyId       String?
+  /// Hub kinds: the organisation's feedback directories, read inside the delete's transaction. `hubTenant`:
+  /// exactly one.
   tenantIds      String[]            @default([])
   /// `hubResponses`: the deleted responses whose records go. `hubResponseOutcome`: exactly one live response.
   responseIds    String[]            @default([])
