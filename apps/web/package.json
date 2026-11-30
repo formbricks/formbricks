@@ -30,7 +30,7 @@
     "@aws-sdk/client-s3": "catalog:",
     "@better-auth/core": "1.7.29",
     "@better-auth/oauth-provider": "1.7.29",
-    "@better-auth/utils": "0.4.2",
+    "@better-auth/utils": "0.5.1",
     "@boxyhq/saml-jackson": "26.2.0",
     "@boxyhq/saml20": "1.13.2",
     "@codemirror/commands": "6.11.1",
