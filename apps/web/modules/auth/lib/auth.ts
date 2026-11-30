@@ -43,6 +43,7 @@ import {
 } from "./better-auth-observability";
 import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
 import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password-reset-gate";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 import { isPasswordSignInRequest } from "./better-auth-request-context";
 import { gateSessionCreate } from "./better-auth-session-create-gate";
 import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
@@ -552,7 +553,7 @@ export const auth = betterAuth({
       increment: redisSecondaryStorage.increment,
     }),
     customRules: {
-      "/sign-in/email": { window: 60, max: 5 },
+      [PASSWORD_SIGN_IN_PATH]: { window: 60, max: 5 },
       "/reset-password": { window: 60, max: 5 },
       // ENG-2562: verifying must stay generous. (Sending, the amplification vector, is closed over HTTP by
       // `disabledPaths`; its only way in is `POST /api/internal/verification-emails`, limited per IP and account.)
