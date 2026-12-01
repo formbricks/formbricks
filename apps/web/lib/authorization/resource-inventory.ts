@@ -143,6 +143,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
 export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   actionClass: "workspace_inherited_resource",
   apiKey: "relationship_or_grant_source",
+  // Audits writes to a brand kit, projected into SpiceDB like its Prisma model above (ADR-0066).
+  brandKit: "direct_authorization_resource",
   chart: "workspace_inherited_resource",
   contact: "workspace_inherited_resource",
   contactAttributeKey: "workspace_inherited_resource",
