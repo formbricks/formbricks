@@ -341,6 +341,17 @@ Do:
   existence (`playwright/utils/accessibility.ts`), one journey per test with `test.step` phases
   (`settings-tags.spec.ts`), assertions at feature level (`survey-overview.spec.ts`) — and run the suite
   before opening a PR.
+- E2E seeding: a spec that needs a survey and is not about building one gets it from `seedPublishedSurvey`
+  in `apps/web/playwright/utils/seed.ts` (link or app, an element preset — `openText`, `kitchenSink`,
+  `none` — or the spec's own legacy `questions` list), and a stored response from `seedResponse`, complete
+  or partial. The helper writes the ownership and visibility columns the app's own create path writes, so
+  do not hand-roll a `prisma.survey.create`; when ownership would hand the creator rights the test must
+  not have, pass `ownerId: null`. `user.login()` only signs in: it opens no page, so the test goes
+  straight to its own page and reads ids from the fixture (`user.workspaceId`), never from the URL. Pass
+  `{ openApp: true }` only when where the app lands the user is the subject. Host pages and links build
+  on the `baseURL` fixture and listen on port 0, never a fixed port or `localhost:3000`, so the suite runs
+  with `PLAYWRIGHT_BASE_URL` pointed elsewhere. A licence-gated page goes through
+  `requireLicensedFeature`, which fails in CI rather than skipping.
 - Unit tests: cover stable, high-value logic in `.ts` files, such as validators, transformers,
   evaluators, calculations, and edge cases. Keep assertions on inputs and outputs, colocate specs with
   the code they exercise (`utility.test.ts`), and mock at module boundaries with `vi.mock`, reusing a

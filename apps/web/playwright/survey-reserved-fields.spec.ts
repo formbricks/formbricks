@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
 import { activateSurvey, createSurveyFromScratch, fillRichTextEditor } from "./utils/helper";
 
@@ -115,7 +116,7 @@ test.describe("Reserved fields in recall and logic", () => {
   }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     await createSurveyFromScratch(page);
 
@@ -153,7 +154,7 @@ test.describe("Reserved fields in recall and logic", () => {
   }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     await createSurveyFromScratch(page);
 
@@ -203,7 +204,7 @@ test.describe("Reserved fields in recall and logic", () => {
     // misses it — and why this test opens the link BOTH ways.
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     await createSurveyFromScratch(page);
 

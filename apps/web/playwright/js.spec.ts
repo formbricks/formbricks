@@ -4,7 +4,7 @@ import type { AddressInfo } from "net";
 import { prisma } from "@formbricks/database";
 import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constants";
 import { test } from "./lib/fixtures";
-import { gotoSurveyList, gotoSurveyTemplates } from "./lib/utils";
+import { gotoSurveyTemplates } from "./lib/utils";
 import { seedAppSurvey } from "./utils/app-survey";
 import { activateSurvey, useSelectedTemplate } from "./utils/helper";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
@@ -24,7 +24,6 @@ test.describe("JS Package Test", async () => {
     hostPage = await serveSdkHostPage({
       appUrl: test.info().project.use.baseURL ?? "http://localhost:3000",
       getWorkspaceId: () => workspaceId || "",
-      port: 3004,
     });
   });
 
@@ -38,8 +37,6 @@ test.describe("JS Package Test", async () => {
     // Create and login user
     const user = await users.create();
     await user.login();
-
-    await gotoSurveyList(page);
 
     // Get the workspaceId from the fixture (needed for SDK setup)
     workspaceId =
@@ -191,7 +188,6 @@ test.describe("JS Package Test", async () => {
     await page.locator("#questionCard-5").getByRole("button", { name: "Finish" }).click();
 
     await page.getByTestId("loading-spinner").waitFor({ state: "hidden" });
-    await page.waitForLoadState("networkidle");
     // The last lifecycle event fires only once the ending card auto-closes the modal, so wait for it
     // rather than for a fixed time.
     await expect
@@ -261,14 +257,14 @@ test.describe("JS Package Test", async () => {
 
     // Validate displays and response
     cspConsoleMessages.length = 0;
-    await page.goto("/");
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await page.goto(`/workspaces/${workspaceId}/surveys`);
     await page.getByRole("link", { name: "product Market Fit (Superhuman)" }).click();
     await page.waitForSelector("text=Responses");
-    await page.waitForTimeout(5000);
 
-    const impressionsCount = await page.getByRole("button", { name: "Impressions" }).innerText();
-    expect(impressionsCount).toEqual("Impressions\n\n1");
+    // The display is counted asynchronously after the widget showed, so retry until the summary has it.
+    await expect
+      .poll(() => page.getByRole("button", { name: "Impressions" }).innerText())
+      .toEqual("Impressions\n\n1");
 
     await expect(page.getByRole("link", { name: "Responses" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Completed 100%" })).toBeVisible();
@@ -296,15 +292,15 @@ test.describe("JS Package Test", async () => {
 
 // The workspace is injected with `addInitScript`, so the same page can be served at any path and
 // a test can walk through several pages of one visit in one tab.
-const VISIT_HOST_PAGE = `<!doctype html>
+const buildVisitHostPage = (appUrl: string): string => `<!doctype html>
 <html>
   <head>
     <script type="text/javascript">
       !(function () {
         var t = document.createElement("script");
-        (t.type = "text/javascript"), (t.async = !0), (t.src = "http://localhost:3000/js/formbricks.umd.cjs");
+        (t.type = "text/javascript"), (t.async = !0), (t.src = "${appUrl}/js/formbricks.umd.cjs");
         t.onload = function () {
-          window.formbricks.setup({ workspaceId: window.__workspaceId, appUrl: "http://localhost:3000" });
+          window.formbricks.setup({ workspaceId: window.__workspaceId, appUrl: "${appUrl}" });
         };
         var e = document.getElementsByTagName("script")[0];
         e.parentNode.insertBefore(t, e);
@@ -316,11 +312,12 @@ const VISIT_HOST_PAGE = `<!doctype html>
   </body>
 </html>`;
 
-/** Serves {@link VISIT_HOST_PAGE} at every path, on a free port. */
-const serveVisitHostPage = async (): Promise<{ server: http.Server; hostUrl: string }> => {
+/** Serves {@link buildVisitHostPage} at every path, on a free port, loading the SDK from `appUrl`. */
+const serveVisitHostPage = async (appUrl: string): Promise<{ server: http.Server; hostUrl: string }> => {
+  const page = buildVisitHostPage(appUrl);
   const server = http.createServer((_, res) => {
     res.writeHead(200, { "Content-Type": "text/html" });
-    res.end(VISIT_HOST_PAGE);
+    res.end(page);
   });
   await new Promise<void>((resolve) => server.listen(0, resolve));
   return { server, hostUrl: `http://localhost:${(server.address() as AddressInfo).port.toString()}` };
@@ -338,7 +335,8 @@ test.describe("The visit: show conditions and attribution (ENG-3926, ENG-7430)",
   let hostUrl: string;
 
   test.beforeAll(async () => {
-    ({ server, hostUrl } = await serveVisitHostPage());
+    const appUrl = new URL(test.info().project.use.baseURL ?? "http://localhost:3000").origin;
+    ({ server, hostUrl } = await serveVisitHostPage(appUrl));
   });
 
   test.afterAll(async () => {

@@ -5,7 +5,7 @@ import { activateSurvey, createSurveyFromScratch, createXMTemplateSurvey } from 
 test.describe("Onboarding Flow Test", async () => {
   test("start from scratch", async ({ page, users }) => {
     const user = await users.create({ skipSurveySeed: true });
-    await user.login();
+    await user.login({ openApp: true });
 
     await page.waitForURL(/\/organizations\/[^/]+\/workspaces\/new\/survey/);
     await createSurveyFromScratch(page, { mode: "cx" });
@@ -17,7 +17,7 @@ test.describe("Onboarding Flow Test", async () => {
 
   test("use template", async ({ page, users }) => {
     const user = await users.create({ skipSurveySeed: true });
-    await user.login();
+    await user.login({ openApp: true });
 
     await page.waitForURL(/\/organizations\/[^/]+\/workspaces\/new\/survey/);
     await page.getByRole("button", { name: "Use a template" }).click();

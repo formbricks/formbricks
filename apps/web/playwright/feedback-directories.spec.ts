@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { isBehindUpgradePrompt } from "./utils/helper";
+import { requireLicensedFeature } from "./utils/helper";
 
 /**
  * Feedback datasets (feedback directories) on the organization settings page: create one, rename it,
@@ -20,14 +20,13 @@ test.describe("Feedback datasets", () => {
     if (!organizationId) throw new Error("Organization not seeded for the test user");
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/organizations/${organizationId}/settings/feedback-directories`, {
       waitUntil: "domcontentloaded",
     });
-    // Skipped, not failed, where the licence lacks the feature: the page is an upgrade prompt there.
-    test.skip(
-      await isBehindUpgradePrompt(page, page.getByRole("button", { name: "Create dataset" })),
-      "The E2E licence does not include feedback datasets."
+    await requireLicensedFeature(
+      page,
+      page.getByRole("button", { name: "Create dataset" }),
+      "feedback datasets"
     );
 
     const row = (rowName: string) => page.getByRole("row").filter({ hasText: rowName });

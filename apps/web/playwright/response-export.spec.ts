@@ -3,12 +3,10 @@ import { type Page, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import * as xlsx from "xlsx";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
 import { test } from "./lib/fixtures";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
+import { type TLegacyQuestions, seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 /**
  * **Response export, end to end (ENG-1847, ENG-6794).**
@@ -31,8 +29,6 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 type I18n = { default: string };
 const i18nValue = (value: string): I18n => ({ default: value });
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const QUESTION = "How did you hear about us?";
 const COLOUR_QUESTION = "Which colour do you prefer?";
 const ENDING_HEADLINE = "Thanks!";
@@ -45,9 +41,7 @@ const BOM = "﻿";
 type TSeededSurvey = { id: string; openTextId: string; colourId: string };
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<TSeededSurvey> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
+  const endings = [{ id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) }];
 
   const openTextId = createId();
   const colourId = createId();
@@ -77,21 +71,13 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<TSeed
 
   // `transformQuestionsToBlocks` runs the default fill, so the survey is coded exactly as one saved in
   // the editor would be: question codes q1, q2 and answer codes 1, 2, 3.
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Response export survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Response export survey",
+    elements: questions as unknown as TLegacyQuestions,
+    endings,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return { id: survey.id, openTextId, colourId };
@@ -161,22 +147,16 @@ test.describe("Response export @slow", () => {
 
       // Seeded straight into Postgres: an answer that matches no option ("Purple", say, typed into a
       // legacy import) and the response a reviewer will mark Low quality.
-      await prisma.response.createMany({
-        data: [
-          {
-            surveyId,
-            finished: true,
-            language: "default",
-            data: { [survey.openTextId]: "Imported", [survey.colourId]: "Purple" },
-          },
-          {
-            surveyId,
-            finished: true,
-            language: "default",
-            data: { [survey.openTextId]: SPAM_ANSWER, [survey.colourId]: "Green" },
-          },
-        ],
-      });
+      for (const [answer, colour] of [
+        ["Imported", "Purple"],
+        [SPAM_ANSWER, "Green"],
+      ]) {
+        await seedResponse({
+          surveyId,
+          data: { [survey.openTextId]: answer, [survey.colourId]: colour },
+          extra: { language: "default" },
+        });
+      }
     });
 
     await owner.login();

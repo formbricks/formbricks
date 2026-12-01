@@ -127,7 +127,6 @@ test.describe("Survey import and export", () => {
     const sourceHeadlines = headlinesOf(survey.blocks);
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${sourceWorkspaceId}/surveys`);
 
     const exportedFile =

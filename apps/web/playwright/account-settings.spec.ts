@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilURL } from "./utils/click-until";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * The personal account settings end to end: the way back to the workspace, email alerts, the profile, and an
@@ -37,19 +38,9 @@ test.describe("Account settings", () => {
     const { workspaceId, organizationId } = user;
     if (!workspaceId || !organizationId) throw new Error("Workspace not seeded for the test user");
 
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId,
-        createdBy: user.id,
-        name: `Alert survey ${run}`,
-        status: "inProgress",
-        type: "link",
-      },
-      select: { id: true },
-    });
+    const survey = await seedPublishedSurvey({ workspaceId, userId: user.id, name: `Alert survey ${run}` });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
 
     // ENG-1700: the settings sidebar's back arrow router.push-es the workspace the settings shell resolved.
     // Visiting a second workspace first points the proxy's formbricks-workspace-id cookie at it, while the

@@ -20,7 +20,7 @@ test.describe("Dashboard viewer", () => {
     const setup = await setupDashboard(users);
     const viewer = await addDashboardViewer(users, setup);
 
-    await viewer.login();
+    await viewer.login({ openApp: true });
 
     await expect(page).toHaveURL(new RegExp(`/workspaces/${setup.workspaceId}/dashboards/?$`));
     await page.getByRole("link", { name: setup.dashboardName }).click();
@@ -224,7 +224,8 @@ test.describe("Dashboard Viewer access", () => {
       await waitForOutboxDelivered(id);
     }
 
-    await viewer.login();
+    // The viewer lands on the dashboard list, so read it there.
+    await viewer.login({ openApp: true });
     // A row's link also reads out its chart count, creator and dates, so find it by the name's title.
     const dashboardLink = (name: string) =>
       page.getByRole("link").filter({ has: page.getByTitle(name, { exact: true }) });

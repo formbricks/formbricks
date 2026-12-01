@@ -68,7 +68,6 @@ test.describe("Integrations", () => {
       prisma.integration.findUnique({ where: { id: integration.id }, select: { config: true } });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/slack`, {
       waitUntil: "domcontentloaded",
     });
@@ -116,7 +115,6 @@ test.describe("Integrations", () => {
     });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/webhooks`, {
       waitUntil: "domcontentloaded",
     });

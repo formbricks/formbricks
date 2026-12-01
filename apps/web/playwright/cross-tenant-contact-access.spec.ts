@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { getDefaultAttributeKeys } from "@/modules/ee/contacts/directories/lib/constants";
 import type { UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 // ENG-2290 regression: the contact detail page authorized the workspaceId in the URL but loaded the
 // contact by contactId alone, so pairing your own workspace with someone else's contact id read that
@@ -96,22 +97,14 @@ const seedContact = async (workspaceId: string, directoryId: string, label: stri
 /** One display and one finished response by the contact on the survey. */
 const seedActivity = async (surveyId: string, contactId: string, answer: string) => {
   await prisma.display.create({ data: { surveyId, contactId } });
-  await prisma.response.create({
-    data: { surveyId, contactId, finished: true, data: { q1: answer } },
-  });
+  await seedResponse({ surveyId, data: { q1: answer }, extra: { contactId } });
 };
 
-const createSurvey = async (workspaceId: string, createdBy: string, label: string) =>
-  prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: `${label} Survey ${Date.now()}`,
-      status: "inProgress",
-      type: "link",
-    },
-    select: { id: true, name: true },
-  });
+const createSurvey = async (workspaceId: string, createdBy: string, label: string) => {
+  const name = `${label} Survey ${Date.now()}`;
+  const { id } = await seedPublishedSurvey({ workspaceId, userId: createdBy, name, elements: "none" });
+  return { id, name };
+};
 
 const seedTenant = async (users: UsersFixture, label: string) => {
   const user = await users.create({ organizationName: `${label} Org` });

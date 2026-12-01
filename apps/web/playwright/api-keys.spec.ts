@@ -27,7 +27,6 @@ test.describe("Organization API keys settings", () => {
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/organization/api-keys`, {
       waitUntil: "domcontentloaded",
     });

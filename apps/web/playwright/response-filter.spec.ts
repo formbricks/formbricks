@@ -2,10 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 import { addAdvancedRule, clearAllFilters } from "./utils/table-toolbar";
 
 /**
@@ -20,17 +18,13 @@ import { addAdvancedRule, clearAllFilters } from "./utils/table-toolbar";
 type I18n = { default: string };
 const i18nValue = (value: string): I18n => ({ default: value });
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const QUESTION = "How did you hear about us?";
 const ENDING_HEADLINE = "Thanks!";
 const CAMPAIGN_ANSWER = "From the newsletter";
 const BARE_ANSWER = "Found it myself";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
+  const endings = [{ id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) }];
 
   const questions = [
     {
@@ -44,21 +38,13 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     },
   ];
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Response filter survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Response filter survey",
+    elements: questions as unknown as TLegacyQuestions,
+    endings,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return survey.id;

@@ -46,7 +46,6 @@ test.describe("User actions settings", () => {
     const renamedClick = `Clicked upgrade, renamed ${run}`;
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/user-actions`, { waitUntil: "load" });
 
     await test.step("create a click action on a CSS selector", async () => {

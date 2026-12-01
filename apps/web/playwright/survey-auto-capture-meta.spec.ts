@@ -1,10 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * **Auto-captured browser context, end to end (ENG-1841).**
@@ -24,8 +22,6 @@ import { test } from "./lib/fixtures";
 type I18n = { default: string };
 const i18nValue = (value: string): I18n => ({ default: value });
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const QUESTION = "How did you hear about us?";
 const ENDING_HEADLINE = "Thanks!";
 
@@ -34,9 +30,7 @@ const UTM_QUERY =
   "utm_source=newsletter&utm_medium=email&utm_campaign=august-launch&utm_term=pricing&utm_content=hero-cta";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
+  const endings = [{ id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) }];
 
   const questions = [
     {
@@ -50,21 +44,13 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     },
   ];
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Auto-captured metadata survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Auto-captured metadata survey",
+    elements: questions as unknown as TLegacyQuestions,
+    endings,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return survey.id;

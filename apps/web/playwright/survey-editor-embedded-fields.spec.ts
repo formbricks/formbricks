@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
 import {
   addEmbeddedField,
@@ -144,7 +145,7 @@ test.describe("Survey editor Embedded Data definitions @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     const surveyId = await createSurveyFromScratch(page);
 
     await openQuestionCard(page, "What would you like to know?");
@@ -279,7 +280,6 @@ test.describe("Embedded Data library @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     const { workspaceId } = user;
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
     const libraryUrl = `/workspaces/${workspaceId}/settings/workspace/embedded-data`;
