@@ -18,6 +18,7 @@ import {
   StylingSection,
   TextField,
 } from "@/modules/ui/components/styling-fields";
+import { useColorFieldFocusKey } from "@/modules/ui/components/styling-fields/color-field-attention";
 
 type FormStylingSettingsProps = {
   open: boolean;
@@ -36,6 +37,19 @@ type FormStylingSettingsProps = {
   /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
   embedded?: boolean;
 };
+
+// The folding section each color field a contrast warning can name sits in.
+const SECTION_OF: Partial<Record<string, "headlines" | "inputs" | "buttons" | "options">> = {
+  elementHeadlineColor: "headlines",
+  elementDescriptionColor: "headlines",
+  elementUpperLabelColor: "headlines",
+  inputTextColor: "inputs",
+  buttonBgColor: "buttons",
+  buttonTextColor: "buttons",
+  optionLabelColor: "options",
+};
+
+const getSectionOf = (key: string | null) => (key ? SECTION_OF[key] : undefined);
 
 export const FormStylingSettings = ({
   open,
@@ -57,6 +71,24 @@ export const FormStylingSettings = ({
   const [inputsOpen, setInputsOpen] = useState(false);
   const [buttonsOpen, setButtonsOpen] = useState(false);
   const [optionsOpen, setOptionsOpen] = useState(false);
+
+  // A contrast warning entry asking for a field in a folded section opens that section; the field then
+  // takes focus as it renders. Adjusted while rendering when the request changes, not in an effect.
+  const focusKey = useColorFieldFocusKey();
+  const [seenFocusKey, setSeenFocusKey] = useState(focusKey);
+  if (focusKey !== seenFocusKey) {
+    setSeenFocusKey(focusKey);
+    const section = getSectionOf(focusKey);
+    if (section) {
+      const openSection = {
+        headlines: setHeadlinesOpen,
+        inputs: setInputsOpen,
+        buttons: setButtonsOpen,
+        options: setOptionsOpen,
+      };
+      openSection[section](true);
+    }
+  }
 
   return (
     <Collapsible.Root

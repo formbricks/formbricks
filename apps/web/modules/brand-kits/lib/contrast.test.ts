@@ -1,0 +1,104 @@
+import { describe, expect, test } from "vitest";
+import type { TWorkspaceStyling } from "@formbricks/types/workspace";
+import { getKitContrastWarnings } from "./contrast";
+
+// A readable kit: a mid-blue brand (3.7 : 1 on white, 4.4 : 1 on its derived dark card), dark text on
+// a white card, dark button text.
+const readable: TWorkspaceStyling = {
+  allowStyleOverwrite: true,
+  brandColor: { light: "#3b82f6" },
+  cardBackgroundColor: { light: "#ffffff" },
+  elementHeadlineColor: { light: "#0f172a" },
+  elementDescriptionColor: { light: "#0f172a" },
+  buttonBgColor: { light: "#3b82f6" },
+  buttonTextColor: { light: "#0f172a" },
+  inputBgColor: { light: "#ffffff" },
+  inputTextColor: { light: "#0f172a" },
+};
+
+describe("getKitContrastWarnings", () => {
+  test("a readable kit has no warnings in Light or Dark", () => {
+    expect(getKitContrastWarnings(readable)).toEqual([]);
+  });
+
+  test("a light text color below 4.5 : 1 on the card warns in Light, rounded down", () => {
+    // #8c8c8c on white is 3.36 : 1 (the mock's "Description · Light 3.4 : 1" reads 3.3 rounded down).
+    const warnings = getKitContrastWarnings({
+      ...readable,
+      elementDescriptionColor: { light: "#8c8c8c" },
+    });
+    expect(warnings).toEqual([
+      { key: "elementDescriptionColor", appearance: "light", against: "card", ratio: 3.3, minimum: 4.5 },
+    ]);
+  });
+
+  test("a dark override below 4.5 : 1 on the dark card warns in Dark only", () => {
+    // #1f2937 on #111827 is 1.21 : 1; the light headline stays readable.
+    const warnings = getKitContrastWarnings({
+      ...readable,
+      elementHeadlineColor: { light: "#0f172a", dark: "#1f2937" },
+      cardBackgroundColor: { light: "#ffffff", dark: "#111827" },
+    });
+    expect(warnings).toEqual([
+      { key: "elementHeadlineColor", appearance: "dark", against: "card", ratio: 1.2, minimum: 4.5 },
+    ]);
+  });
+
+  test("button, input and option text are measured against their own surface", () => {
+    const warnings = getKitContrastWarnings({
+      ...readable,
+      // #1e3a8a on #1e40af is 1.19 : 1, in both appearances: button colors keep their light value in dark.
+      // (#1e40af on the white card clears 3 : 1; on the dark card it is a fill warning of its own.)
+      buttonBgColor: { light: "#1e40af" },
+      buttonTextColor: { light: "#1e3a8a" },
+      // #94a3b8 on white is 2.56 : 1; in dark both derive and stay readable.
+      inputTextColor: { light: "#94a3b8" },
+      // An unset option background is the renderer's white.
+      optionLabelColor: { light: "#94a3b8" },
+    });
+    expect(warnings).toEqual([
+      { key: "inputTextColor", appearance: "light", against: "input", ratio: 2.5, minimum: 4.5 },
+      { key: "optionLabelColor", appearance: "light", against: "option", ratio: 2.5, minimum: 4.5 },
+      { key: "buttonTextColor", appearance: "light", against: "button", ratio: 1.1, minimum: 4.5 },
+      // About 1.99 : 1 on the card derived from #3b82f6 (≈ #101b2d).
+      { key: "buttonBgColor", appearance: "dark", against: "card", ratio: 1.9, minimum: 3 },
+      { key: "buttonTextColor", appearance: "dark", against: "button", ratio: 1.1, minimum: 4.5 },
+    ]);
+  });
+
+  test("brand, button and progress fills need 3 : 1 on the card, one warning per color typed", () => {
+    // #fde68a on white is 1.24 : 1. The button and indicator in the brand color add no warning of their
+    // own; on the dark card the pale brand is easy to see.
+    const brand = getKitContrastWarnings({
+      ...readable,
+      brandColor: { light: "#fde68a" },
+      buttonBgColor: { light: "#fde68a" },
+      buttonTextColor: { light: "#0f172a" },
+      progressIndicatorBgColor: { light: "#fde68a" },
+    });
+    expect(brand).toEqual([
+      { key: "brandColor", appearance: "light", against: "card", ratio: 1.2, minimum: 3 },
+    ]);
+
+    const indicator = { ...readable, progressIndicatorBgColor: { light: "#fde68a" } };
+    expect(getKitContrastWarnings(indicator)).toEqual([
+      { key: "progressIndicatorBgColor", appearance: "light", against: "card", ratio: 1.2, minimum: 3 },
+    ]);
+    // A hidden progress bar has nothing to see.
+    expect(getKitContrastWarnings({ ...indicator, hideProgressBar: true })).toEqual([]);
+  });
+
+  test("a typed footer link color is checked on the page background, in Light only", () => {
+    // #e2e8f0 on white is 1.23 : 1. The background has no dark version, so there is no Dark entry.
+    const footer = {
+      ...readable,
+      background: { bg: "#ffffff", bgType: "color" as const, brightness: 100 },
+      footerLinkColor: { light: "#e2e8f0" },
+    };
+    expect(getKitContrastWarnings(footer)).toEqual([
+      { key: "footerLinkColor", appearance: "light", against: "background", ratio: 1.2, minimum: 4.5 },
+    ]);
+    // Unset, the footer picks a readable color itself.
+    expect(getKitContrastWarnings({ ...footer, footerLinkColor: undefined })).toEqual([]);
+  });
+});

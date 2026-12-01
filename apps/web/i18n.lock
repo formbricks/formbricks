@@ -3551,6 +3551,15 @@ checksums:
     workspace/settings/brand_kits/editor/background_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/card: bba0beaced7ea954ceb980f2b022ffee
     workspace/settings/brand_kits/editor/colors_and_text: e4ee91cc1e33233d104ae7273c8ac070
+    workspace/settings/brand_kits/editor/contrast_entry: e53abe3144d999aa51c87d0f2a1bc495
+    workspace/settings/brand_kits/editor/contrast_issues: fcd03212eed049206d423046be86116a
+    workspace/settings/brand_kits/editor/contrast_on_background: d28ee243405bbe262fb5db71245e7b2b
+    workspace/settings/brand_kits/editor/contrast_on_button: 15702040a5a0c5ce32ff2d821cf5f17c
+    workspace/settings/brand_kits/editor/contrast_on_card: aee82a6e0134861704138b464cdc7369
+    workspace/settings/brand_kits/editor/contrast_on_input: 68d990243397042c81a9523387bebf4f
+    workspace/settings/brand_kits/editor/contrast_on_option: 3d9900434405ce3c40d942a6535bd58e
+    workspace/settings/brand_kits/editor/contrast_ratio: 8dddf1f246846d9140d2a32204feb727
+    workspace/settings/brand_kits/editor/contrast_warning: aabc3dc919bb05857540d7796756f17c
     workspace/settings/brand_kits/editor/css_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
     workspace/settings/brand_kits/editor/favicon: 5c975be07a2a8e319c2c58c7d8c0c78f
@@ -3564,6 +3573,11 @@ checksums:
     workspace/settings/brand_kits/editor/link_preview_image_hint: 00bd39cf9858a5d6e9d45332bd3e4abc
     workspace/settings/brand_kits/editor/link_preview_sample_description: 67efe1546644cb99ac8494fb7948e5fd
     workspace/settings/brand_kits/editor/logo_and_images: 9f070b02eaf1db363497ba4c4c749a9d
+    workspace/settings/brand_kits/editor/logo_placement: 44d011384add0bdd44370cebd369b6fd
+    workspace/settings/brand_kits/editor/logo_placement_card: 9b2224f51624cd4bd869c10105a34f0c
+    workspace/settings/brand_kits/editor/logo_placement_top_center: d8a6e34769b45fdeca5aac41f7481420
+    workspace/settings/brand_kits/editor/logo_placement_top_left: 8ab3c5330351835a0abfe15887ed6a4a
+    workspace/settings/brand_kits/editor/logo_placement_top_right: df66e938c2e5eb75df3d984aec563ef0
     workspace/settings/brand_kits/editor/name_label: 894c682b4749be2ee173929f193cc103
     workspace/settings/brand_kits/editor/no_favicon: e379beb2ee463d903f41e694f2ad044d
     workspace/settings/brand_kits/editor/no_link_preview_image: 06c905ed49e0b862a8965505db438aa6

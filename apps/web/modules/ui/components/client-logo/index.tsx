@@ -8,6 +8,7 @@ import { TLogo } from "@formbricks/types/styling";
 import { isSafeThemeColor } from "@formbricks/types/styling-values";
 import { cn } from "@/lib/cn";
 import { isExternalImageSrc } from "@/lib/image-hosts";
+import { type TLogoAlign, getLogoOverlayClassName } from "@/modules/brand-kits/lib/logo-placement";
 
 interface ClientLogoProps {
   workspaceLogo: TLogo | null | undefined;
@@ -16,6 +17,8 @@ interface ClientLogoProps {
   previewSurvey?: boolean;
   position?: "overlay" | "inline";
   dir?: "ltr" | "rtl" | "auto";
+  /** Where along the top edge the overlay sits, from the brand kit's logo placement (ENG-7668). */
+  align?: TLogoAlign;
   /**
    * Render the logo without its own interactive links. Use this when the logo is wrapped
    * in a clickable parent (e.g. a button) to avoid nesting interactive elements.
@@ -30,20 +33,14 @@ export const ClientLogo = ({
   previewSurvey = false,
   position = "overlay",
   dir = "auto",
+  align = "start",
   disableLinks = false,
 }: Readonly<ClientLogoProps>) => {
   const { t } = useTranslation();
   const logoToUse = surveyLogo?.url ? surveyLogo : workspaceLogo;
   const lookSettingsHref = `/workspaces/${workspaceId}/settings/workspace/look`;
 
-  let positionClasses = "";
-  if (position === "overlay" && !previewSurvey) {
-    if (dir === "rtl") {
-      positionClasses = "top-3 right-3 md:top-7 md:right-7";
-    } else {
-      positionClasses = "top-3 left-3 md:top-7 md:left-7";
-    }
-  }
+  const positionClasses = position === "overlay" && !previewSurvey ? getLogoOverlayClassName(align, dir) : "";
 
   // Shown when there is no logo to render.
   const addLogoPlaceholder = disableLinks ? (

@@ -9,6 +9,7 @@ import {
   WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH,
   checkStylingValues,
 } from "@/app/api/internal/workspaces/schemas";
+import { BRAND_KIT_LOGO_PLACEMENTS } from "@/modules/brand-kits/lib/logo-placement";
 import { BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
 
 export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
@@ -35,9 +36,9 @@ const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable()
  * The kit editor's Style tab save (and Rename). Each field left out stays as it is. `styling` is the whole
  * theme, the lock (`allowStyleOverwrite`) included, with no unknown key at any depth and the same bounds on
  * every string and number as the Appearance page's save. `logo: null` removes the logo; `customCss` is
- * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl`
- * (ENG-7667): `null` removes one; a new one needs a plan that can remove branding. Logo placement and
- * availability are later tickets (ENG-7666/7668).
+ * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl` (ENG-7667): `null` removes one;
+ * a new one needs a plan that can remove branding. `logoPlacement` is where link surveys show the logo
+ * (ENG-7668). Availability is a later ticket (ENG-7666).
  */
 export const ZBrandKitUpdateBody = strictDeep(
   z.object({
@@ -50,6 +51,7 @@ export const ZBrandKitUpdateBody = strictDeep(
       .nullable()
       .optional(),
     customCss: z.object({ light: ZCssSource, dark: ZCssSource }).nullable().optional(),
+    logoPlacement: z.enum(BRAND_KIT_LOGO_PLACEMENTS).optional(),
     faviconUrl: ZKitImageUrl,
     linkPreviewImageUrl: ZKitImageUrl,
   })
@@ -58,7 +60,8 @@ export const ZBrandKitUpdateBody = strictDeep(
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Send at least one of name, styling, logo, customCss, faviconUrl or linkPreviewImageUrl.",
+    message:
+      "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl or linkPreviewImageUrl.",
   });
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;

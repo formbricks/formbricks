@@ -13,7 +13,12 @@ import {
   resolveCustomCssWriteOrThrow,
 } from "@/modules/custom-css/lib/service";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
-import { BRAND_KIT_IN_USE_SURVEYS_LIMIT, type TBrandKit, type TBrandKitSummary } from "../types";
+import {
+  BRAND_KIT_IN_USE_SURVEYS_LIMIT,
+  type TBrandKit,
+  type TBrandKitLogoPlacement,
+  type TBrandKitSummary,
+} from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
 import {
   BrandKitImagesPlanRequiredError,
@@ -211,6 +216,8 @@ export type TBrandKitUpdate = {
   logo?: TLogo | null;
   /** The kit CSS source; `null` removes it. Processed and plan-checked like workspace CSS (ENG-2949). */
   customCss?: TCustomCssInput | null;
+  /** Where link surveys show the kit's logo (ENG-7668). */
+  logoPlacement?: TBrandKitLogoPlacement;
   /** Who the CSS processing is charged to (the custom CSS budget). */
   principal?: string | null;
   /** The kit's favicon (ENG-7667); `null` removes it. */
@@ -223,7 +230,10 @@ export type TBrandKitUpdate = {
 
 export type TBrandKitUpdateResult = {
   kit: TBrandKit;
-  previous: Pick<TBrandKit, "name" | "styling" | "logo" | "customCss" | "faviconUrl" | "linkPreviewImageUrl">;
+  previous: Pick<
+    TBrandKit,
+    "name" | "styling" | "logo" | "customCss" | "logoPlacement" | "faviconUrl" | "linkPreviewImageUrl"
+  >;
   customCssWarnings: TCustomCssWarning[];
 };
 
@@ -244,6 +254,7 @@ export const updateBrandKit = async ({
   styling,
   logo,
   customCss,
+  logoPlacement,
   principal,
   faviconUrl,
   linkPreviewImageUrl,
@@ -291,6 +302,7 @@ export const updateBrandKit = async ({
           ...(name === undefined ? {} : { name: toName(name) }),
           ...(styling === undefined ? {} : { styling }),
           ...(logo === undefined ? {} : { logo: logo ?? Prisma.DbNull }),
+          ...(logoPlacement === undefined ? {} : { logoPlacement }),
           ...(faviconUrl === undefined ? {} : { faviconUrl }),
           ...(linkPreviewImageUrl === undefined ? {} : { linkPreviewImageUrl }),
           ...(css?.changed
@@ -314,6 +326,7 @@ export const updateBrandKit = async ({
       styling: previous.styling,
       logo: previous.logo,
       customCss: previous.customCss,
+      logoPlacement: previous.logoPlacement,
       faviconUrl: previous.faviconUrl,
       linkPreviewImageUrl: previous.linkPreviewImageUrl,
     },

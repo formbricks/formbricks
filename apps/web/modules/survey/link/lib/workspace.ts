@@ -10,6 +10,7 @@ import { TOrganizationBilling } from "@formbricks/types/organizations";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { validateInputs } from "@/lib/utils/validate";
 import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-kits/lib/kit-look";
+import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /**
  * The workspace as a link survey shows it. `styling` and `logo` are the look of the survey's brand kit
@@ -18,6 +19,7 @@ import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-k
 type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "linkSurveyBranding" | "customHeadScripts"> & {
   styling: TWorkspaceStyling;
   logo: TLogo | null;
+  logoPlacement: TBrandKitLogoPlacement;
 };
 
 export interface TWorkspaceContextForLinkSurvey {
@@ -105,6 +107,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
           name: workspace.name,
           styling: brandKit.styling,
           logo: brandKit.logo,
+          logoPlacement: brandKit.logoPlacement,
           linkSurveyBranding: workspace.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },

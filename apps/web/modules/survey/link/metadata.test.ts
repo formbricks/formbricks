@@ -88,6 +88,7 @@ describe("link-survey metadata", () => {
         name: "Test Workspace",
         styling: { allowStyleOverwrite: true },
         logo: null,
+        logoPlacement: "topLeft",
         linkSurveyBranding: true,
         customHeadScripts: null,
       },

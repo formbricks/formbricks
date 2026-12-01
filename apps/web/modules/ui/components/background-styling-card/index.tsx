@@ -12,6 +12,7 @@ import { Badge } from "@/modules/ui/components/badge";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { Slider } from "@/modules/ui/components/slider";
+import { useColorFieldAttention } from "@/modules/ui/components/styling-fields/color-field-attention";
 
 interface BackgroundStylingCardProps {
   open: boolean;
@@ -43,6 +44,7 @@ export const BackgroundStylingCard = ({
   embedded = false,
 }: Readonly<BackgroundStylingCardProps>) => {
   const { t } = useTranslation();
+  const footerLinkAttention = useColorFieldAttention("footerLinkColor");
 
   return (
     <Collapsible.Root
@@ -167,7 +169,7 @@ export const BackgroundStylingCard = ({
             control={form.control}
             name="footerLinkColor"
             render={({ field }) => (
-              <FormItem className="space-y-1">
+              <FormItem ref={footerLinkAttention.ref} className="space-y-1">
                 <FormLabel>{t("workspace.look.advanced_styling_field_link_color")}</FormLabel>
                 <FormDescription>
                   {t("workspace.look.advanced_styling_field_link_color_description")}
@@ -182,8 +184,12 @@ export const BackgroundStylingCard = ({
                     }}
                     containerClass="w-full"
                     placeholder={t("workspace.look.advanced_styling_field_link_color_placeholder")}
+                    hasWarning={footerLinkAttention.message !== undefined}
                   />
                 </FormControl>
+                {footerLinkAttention.message && (
+                  <p className="text-xs text-amber-700">{footerLinkAttention.message}</p>
+                )}
               </FormItem>
             )}
           />
