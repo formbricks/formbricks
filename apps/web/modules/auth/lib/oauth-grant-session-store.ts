@@ -49,8 +49,8 @@ const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): strin
  * Better Auth `before` hook (GHSA-fvxx-76fc-893x): the OAuth provider resolves the browser's session with
  * `getSessionFromCtx`, which trusts a valid `session_data` cookie (`session.cookieCache`, 5 minutes)
  * without reading Redis or Postgres. A session revoked in both stores could therefore still mint an
- * authorization code. Better Auth 1.7.29 re-reads the store on its own passkey, device-authorization,
- * two-factor, social-link and phone-number routes, but not on these.
+ * authorization code. Better Auth 1.7.29 re-reads the store on its own sensitive routes
+ * (`sensitiveSessionMiddleware`, two-factor, admin, device authorization, phone number), but not on these.
  *
  * Dropping the cache cookie from the request makes every later `getSessionFromCtx` on it, the endpoint's
  * and our own consent hooks', fall through to the session store, which is authoritative: the session token
