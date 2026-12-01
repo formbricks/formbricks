@@ -1,3 +1,5 @@
+import { COLOR_DEFAULTS } from "@/lib/styling/constants";
+
 /**
  * A brand kit's favicon and link preview image (ENG-7667). Both follow remove-branding
  * (`getRemoveBrandingPermission`: `hide-branding` on Cloud, the licence self-hosted): link surveys show
@@ -19,7 +21,23 @@ export type TKitLinkPreview = {
   title: string;
   faviconUrl: string | null;
   imageUrl: string | null;
+  /** What the link card shows: the kit's image, else the generated card a link gets today. */
+  imageSrc: string;
+  /** The host of the instance's survey domain, as a chat app shows it under the image. */
+  domain: string;
   brandColor?: string;
+};
+
+/** The generated card, built like `getSurveyOpenGraphMetadata` builds it for a link without an image. */
+const getGeneratedImageSrc = (title: string, brandColor: string | undefined) =>
+  `/api/v1/client/og?brandColor=${encodeURIComponent(brandColor ?? COLOR_DEFAULTS.brandColor)}&name=${encodeURIComponent(title)}`;
+
+const getDomain = (publicDomain: string) => {
+  try {
+    return new URL(publicDomain).host;
+  } catch {
+    return publicDomain;
+  }
 };
 
 export const getKitLinkPreview = ({
@@ -27,17 +45,24 @@ export const getKitLinkPreview = ({
   surveyTitle,
   brandColor,
   isRemoveBrandingAllowed,
+  publicDomain,
 }: {
   images: TBrandKitImages;
   surveyTitle: string;
   brandColor?: string;
   isRemoveBrandingAllowed: boolean;
-}): TKitLinkPreview => ({
-  title: surveyTitle,
-  faviconUrl: isRemoveBrandingAllowed ? images.faviconUrl : null,
-  imageUrl: isRemoveBrandingAllowed ? images.linkPreviewImageUrl : null,
-  brandColor,
-});
+  publicDomain: string;
+}): TKitLinkPreview => {
+  const imageUrl = isRemoveBrandingAllowed ? images.linkPreviewImageUrl : null;
+  return {
+    title: surveyTitle,
+    faviconUrl: isRemoveBrandingAllowed ? images.faviconUrl : null,
+    imageUrl,
+    imageSrc: imageUrl ?? getGeneratedImageSrc(surveyTitle, brandColor),
+    domain: getDomain(publicDomain),
+    brandColor,
+  };
+};
 
 /** Whether a save sets an image the kit did not have, which needs a plan that can remove branding. */
 export const needsRemoveBrandingForImages = (

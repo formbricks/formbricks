@@ -3211,6 +3211,9 @@ checksums:
     workspace/look/generate_theme_btn: 0345bf322c191e70d01fd6607ec5c2f8
     workspace/look/generate_theme_confirmation: f119dbb85fb2bda1c0bcdc581724ef3b
     workspace/look/generate_theme_header: 4df5f30a20cf78e248465915f222fd1b
+    workspace/look/link_preview: 0b40f9a197ae6b3839e9ae694d80e11b
+    workspace/look/link_preview_image_alt: 7336500acb121dcf7940cf1fac487c59
+    workspace/look/link_preview_shared_link: fa7643d703f96691f2dd858112650f9b
     workspace/look/link_survey_light_only: d5b49bd1a1feb6232f918f8861e07307
     workspace/look/logo_upload_failed: 342624c84a04b891846a5d37e00d2c9f
     workspace/look/placement_updated_successfully: 65bdf0cfbf4f7e2430b4e7f5d4d377b5
@@ -3559,6 +3562,7 @@ checksums:
     workspace/settings/brand_kits/editor/images_upgrade_title: d5c9229a772a4a4adf0e41aec03c8f51
     workspace/settings/brand_kits/editor/link_preview_image: 7336500acb121dcf7940cf1fac487c59
     workspace/settings/brand_kits/editor/link_preview_image_hint: 00bd39cf9858a5d6e9d45332bd3e4abc
+    workspace/settings/brand_kits/editor/link_preview_sample_description: 67efe1546644cb99ac8494fb7948e5fd
     workspace/settings/brand_kits/editor/logo_and_images: 9f070b02eaf1db363497ba4c4c749a9d
     workspace/settings/brand_kits/editor/name_label: 894c682b4749be2ee173929f193cc103
     workspace/settings/brand_kits/editor/no_favicon: e379beb2ee463d903f41e694f2ad044d
