@@ -30,13 +30,16 @@ import {
 import { ResetProgressButton } from "@/modules/ui/components/reset-progress-button";
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
 import { SurveyInline } from "@/modules/ui/components/survey";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { BrowserTabTitle } from "./components/browser-tab-title";
+import { LinkPreview } from "./components/link-preview";
+import { PreviewTypeSwitch } from "./components/preview-type-switch";
+import type { TLinkPreviewCard, TThemePreviewType } from "./types";
 
 interface ThemeStylingPreviewSurveyProps {
   survey: TSurvey;
   workspace: TWorkspace;
-  previewType: TSurveyType;
+  /** `"linkPreview"` only shows something when `linkPreview` is given; otherwise it previews a link survey. */
+  previewType: TThemePreviewType;
   setPreviewType: (type: TSurveyType) => void;
   publicDomain: string;
   /** Only the app survey renders dark; the link survey preview stays light (D4). */
@@ -55,6 +58,11 @@ interface ThemeStylingPreviewSurveyProps {
    * favicon, Formbricks' when `null`. Without it the window bar just says "Preview".
    */
   browserTab?: { title: string; faviconUrl: string | null };
+  /**
+   * Adds a third option, Link preview (the brand kit editor, ENG-7400): the card a chat app shows for a
+   * shared link and the browser tab. `onSelect` switches the caller's `previewType` to `"linkPreview"`.
+   */
+  linkPreview?: { card: TLinkPreviewCard; onSelect: () => void };
 }
 
 const previewParentContainerVariant: Variants = {
@@ -95,14 +103,16 @@ export const ThemeStylingPreviewSurvey = ({
   customCss,
   logoPlacement,
   browserTab,
+  linkPreview,
 }: Readonly<ThemeStylingPreviewSurveyProps>) => {
   const [isFullScreenPreview] = useState(false);
   const [previewPosition] = useState("relative");
   const ContentRef = useRef<HTMLDivElement | null>(null);
   const [shrink] = useState(false);
-  const { t } = useTranslation();
   const { workspaceOverwrites } = survey || {};
+  const { t } = useTranslation();
   const isAppSurvey = previewType === "app"; // Moved up
+  const isLinkPreview = previewType === "linkPreview" && linkPreview !== undefined;
 
   const previewScreenVariants: Variants = {
     expanded: {
@@ -296,37 +306,44 @@ export const ThemeStylingPreviewSurvey = ({
           className="fixed hidden h-[95%] w-5/6"
           animate={isFullScreenPreview ? "expanded" : "shrink"}
         />
-        <motion.div
-          layout
-          variants={previewScreenVariants}
-          animate={previewScreenState}
-          className={cn(
-            "relative z-10 flex w-5/6 flex-col rounded-lg border border-slate-300 shadow-xl",
-            isAppSurvey ? "bg-slate-200" : "overflow-y-auto bg-white"
-          )}>
-          <div className="flex h-auto w-full items-center rounded-t-lg bg-slate-100 py-2">
-            <div className="ml-6 flex gap-x-2">
-              <div className="size-3 rounded-full bg-red-500"></div>
-              <div className="size-3 rounded-full bg-amber-500"></div>
-              <div className="size-3 rounded-full bg-emerald-500"></div>
-            </div>
-            <div className="ml-4 flex w-full justify-between font-mono text-sm text-slate-400">
-              <BrowserTabTitle isAppSurvey={isAppSurvey} browserTab={browserTab} />
+        {isLinkPreview ? (
+          // Same box as the survey preview, so switching options doesn't move the switch below it.
+          <div className="relative z-10 flex h-[700px] w-5/6 rounded-lg border border-slate-300 bg-slate-50 shadow-xl">
+            <LinkPreview card={linkPreview.card} />
+          </div>
+        ) : (
+          <motion.div
+            layout
+            variants={previewScreenVariants}
+            animate={previewScreenState}
+            className={cn(
+              "relative z-10 flex w-5/6 flex-col rounded-lg border border-slate-300 shadow-xl",
+              isAppSurvey ? "bg-slate-200" : "overflow-y-auto bg-white"
+            )}>
+            <div className="flex h-auto w-full items-center rounded-t-lg bg-slate-100 py-2">
+              <div className="ml-6 flex gap-x-2">
+                <div className="size-3 rounded-full bg-red-500"></div>
+                <div className="size-3 rounded-full bg-amber-500"></div>
+                <div className="size-3 rounded-full bg-emerald-500"></div>
+              </div>
+              <div className="ml-4 flex w-full justify-between font-mono text-sm text-slate-400">
+                <BrowserTabTitle isAppSurvey={isAppSurvey} browserTab={browserTab} />
 
-              <div className="flex items-center">
-                <ResetProgressButton onClick={resetQuestionProgress} />
+                <div className="flex items-center">
+                  <ResetProgressButton onClick={resetQuestionProgress} />
+                </div>
               </div>
             </div>
-          </div>
-          {/* The trusted box the survey is contained in, below the chrome and its controls. */}
-          <div
-            {...previewBoundaryProps}
-            className={cn("flex min-h-0 w-full flex-1 flex-col rounded-b-lg", PREVIEW_BOUNDARY_CLASS_NAME)}>
-            {isAppSurvey ? renderAppPreview() : renderLinkPreview()}
-          </div>
-        </motion.div>
+            {/* The trusted box the survey is contained in, below the chrome and its controls. */}
+            <div
+              {...previewBoundaryProps}
+              className={cn("flex min-h-0 w-full flex-1 flex-col rounded-b-lg", PREVIEW_BOUNDARY_CLASS_NAME)}>
+              {isAppSurvey ? renderAppPreview() : renderLinkPreview()}
+            </div>
+          </motion.div>
+        )}
 
-        {isCardless && !workspace.styling?.isLogoHidden && (
+        {isCardless && !isLinkPreview && !workspace.styling?.isLogoHidden && (
           <CardlessPreviewLogo
             workspaceLogo={workspace.logo ?? null}
             workspaceId={workspace.id}
@@ -338,34 +355,12 @@ export const ThemeStylingPreviewSurvey = ({
 
         {/* Survey type on the left, Light / Dark on the right. */}
         <div className="mt-2 flex w-5/6 items-center justify-between gap-2">
-          <div className="flex rounded-full border-2 border-slate-300 p-1">
-            <TooltipRenderer
-              shouldRender={appearance === "dark"}
-              tooltipContent={t("workspace.look.link_survey_light_only")}>
-              <button
-                type="button"
-                // Link surveys always render light (D4), so there is no dark link preview to show.
-                // aria-disabled rather than disabled: the button stays focusable, so keyboard users
-                // reach the tooltip that explains why.
-                aria-disabled={appearance === "dark"}
-                className={cn(
-                  previewType === "link" && "rounded-full bg-slate-200",
-                  "cursor-pointer px-3 py-1 text-sm aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
-                )}
-                onClick={() => {
-                  if (appearance !== "dark") setPreviewType("link");
-                }}>
-                {t("common.link_survey")}
-              </button>
-            </TooltipRenderer>
-
-            <button
-              type="button"
-              className={`${isAppSurvey ? "rounded-full bg-slate-200" : ""} cursor-pointer px-3 py-1 text-sm`}
-              onClick={() => setPreviewType("app")}>
-              {t("common.app_survey")}
-            </button>
-          </div>
+          <PreviewTypeSwitch
+            selected={previewType}
+            appearance={appearance}
+            setPreviewType={setPreviewType}
+            onSelectLinkPreview={linkPreview?.onSelect}
+          />
 
           {onAppearanceChange && (
             <PreviewAppearanceSwitch appearance={appearance} onChange={onAppearanceChange} />

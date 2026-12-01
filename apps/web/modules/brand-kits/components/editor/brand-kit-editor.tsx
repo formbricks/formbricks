@@ -8,7 +8,6 @@ import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { CUSTOM_CSS_NOTE_CODES } from "@formbricks/types/custom-css";
-import type { TSurveyType } from "@formbricks/types/surveys/types";
 import {
   type TLogo,
   type TWorkspace,
@@ -29,9 +28,11 @@ import {
 import { getCustomCssEditMode, getWorkspaceCssSaveStep } from "@/modules/custom-css/components/lib/edit-mode";
 import { Button } from "@/modules/ui/components/button";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
+import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
 import type { TBrandKitUpdateInput } from "../../lib/api-client";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
+import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
 import { type TBrandKitImages, getKitLinkPreview } from "../../lib/kit-images";
 import { brandKitsSettingsPath } from "../../lib/routes";
@@ -123,7 +124,7 @@ export const BrandKitEditor = ({
   const [availabilityInUse, setAvailabilityInUse] = useState<TBrandKitUsage | null>(null);
   const [activeTab, setActiveTab] = useState<TEditorTab>("style");
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
-  const [previewType, setPreviewType] = useState<TSurveyType>("link");
+  const [previewType, setPreviewType] = useState<TThemePreviewType>("link");
   const [openPanels, setOpenPanels] = useState<ReadonlySet<TStylePanelId>>(INITIAL_OPEN_PANELS);
   const setPanelOpen = useCallback(
     (id: TStylePanelId, open: boolean) => setOpenPanels((current) => withPanelsOpen(current, [id], open)),
@@ -143,10 +144,10 @@ export const BrandKitEditor = ({
   );
 
   // One switch: the Light / Dark selector in Colors and text is the preview's sun/moon. Only app surveys
-  // render dark, so Dark previews the app survey.
+  // render dark, so Dark previews the app survey; the link preview has no dark version and stays.
   const handleAppearanceChange = (next: TStylingAppearance) => {
     setAppearance(next);
-    if (next === "dark") setPreviewType("app");
+    setPreviewType((current) => getPreviewTypeAfterAppearanceChange(current, next));
   };
 
   const save = form.handleSubmit(async (styling) => {
@@ -208,12 +209,14 @@ export const BrandKitEditor = ({
   ];
   const styling = form.watch();
   const sampleSurvey = previewSurvey(name || kit.name, t);
-  // What a link survey on this kit shows in the browser tab; ENG-7400's link preview uses it too.
+  // What a link survey on this kit shows in the browser tab and when shared (the Link preview option).
+  // The unsaved images, so a new upload shows at once.
   const linkPreview = getKitLinkPreview({
     images,
     surveyTitle: sampleSurvey.name,
     brandColor: styling.brandColor?.light ?? undefined,
     isRemoveBrandingAllowed,
+    publicDomain,
   });
 
   return (
@@ -290,7 +293,7 @@ export const BrandKitEditor = ({
                   }}
                   appearance={appearance}
                   onAppearanceChange={handleAppearanceChange}
-                  previewType={previewType}
+                  previewType={getStylingSurveyType(previewType)}
                   openPanels={openPanels}
                   setPanelOpen={setPanelOpen}
                   uploadWorkspaceId={uploadWorkspaceId}
@@ -324,6 +327,13 @@ export const BrandKitEditor = ({
             <ThemeStylingPreviewSurvey
               survey={sampleSurvey}
               browserTab={{ title: linkPreview.title, faviconUrl: linkPreview.faviconUrl }}
+              linkPreview={{
+                card: {
+                  ...linkPreview,
+                  description: t("workspace.settings.brand_kits.editor.link_preview_sample_description"),
+                },
+                onSelect: () => setPreviewType("linkPreview"),
+              }}
               workspace={{ ...previewWorkspace, styling, logo }}
               appearance={appearance}
               onAppearanceChange={handleAppearanceChange}
