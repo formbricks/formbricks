@@ -287,10 +287,13 @@ test.describe("Embedded Data library @slow", () => {
     const storedField = (key: string) => prisma.embeddedData.findFirst({ where: { workspaceId, key } });
 
     const createLibraryField = async (name: string) => {
-      await page.getByRole("button", { name: "New field" }).click();
+      // Retried: the first call is the first click on the page, and one that lands before hydration is
+      // dropped.
       const dialog = page.getByRole("dialog");
+      const nameInput = dialog.getByRole("textbox", { name: "Name" });
+      await clickUntilVisible(page.getByRole("button", { name: "New field" }), nameInput);
       // The key writes itself from the name.
-      await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+      await nameInput.fill(name);
       await dialog.getByRole("button", { name: "Create field" }).click();
       await expect(libraryRow(name)).toBeVisible();
     };

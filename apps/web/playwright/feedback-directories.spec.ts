@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { requireLicensedFeature } from "./utils/helper";
 
 /**
@@ -37,8 +38,10 @@ test.describe("Feedback datasets", () => {
       });
 
     await test.step("create a dataset", async () => {
-      await page.getByRole("button", { name: "Create dataset" }).click();
-      await page.getByPlaceholder("Customer feedback, US only").fill(name);
+      // The first click on the page: retried, since one that lands before hydration is dropped.
+      const nameInput = page.getByPlaceholder("Customer feedback, US only");
+      await clickUntilVisible(page.getByRole("button", { name: "Create dataset" }), nameInput);
+      await nameInput.fill(name);
       await page.getByRole("dialog").getByRole("button", { name: "Create", exact: true }).click();
 
       await expect(page.getByText("Dataset created successfully")).toBeVisible();

@@ -1,6 +1,7 @@
 import { expect } from "playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { invites } from "./utils/mock";
 import { seedPublishedSurvey } from "./utils/seed";
 
@@ -23,14 +24,13 @@ test.describe("Invite, accept and remove organization member", async () => {
 
       await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
 
-      // Add member button
-      await expect(page.getByRole("button", { name: "Invite member" })).toBeVisible();
-      await page.getByRole("button", { name: "Invite member" }).click();
-
       // Fill the member name and email form, in the dialog: the page's Member attributes list has a
-      // "Copy email" badge too.
+      // "Copy email" badge too. The click is retried: one that lands before hydration is dropped.
       const inviteDialog = page.getByRole("dialog");
-      await expect(inviteDialog.getByLabel("Email")).toBeVisible();
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Invite member" }),
+        inviteDialog.getByLabel("Email")
+      );
       await inviteDialog.getByLabel("Full Name").fill(invites.addMember.name);
       await inviteDialog.getByLabel("Email").fill(inviteEmail);
 
@@ -75,8 +75,11 @@ test.describe("Create, update and delete team", async () => {
     // Old workspace-scoped org settings URL is redirected to the org-scoped route.
     await page.goto(`/workspaces/${workspaceId}/settings/organization/teams`);
     await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-    await expect(page.getByRole("button", { name: "Create new team" })).toBeVisible();
-    await page.getByRole("button", { name: "Create new team" }).click();
+    // Retried: a click that lands before hydration is dropped.
+    await clickUntilVisible(
+      page.getByRole("button", { name: "Create new team" }),
+      page.locator("#team-name")
+    );
     await page.locator("#team-name").fill("E2E");
     await page.getByRole("button", { name: "Create" }).click();
     await expect(page.getByTestId("teams-table").getByRole("row").filter({ hasText: "E2E" })).toBeVisible();

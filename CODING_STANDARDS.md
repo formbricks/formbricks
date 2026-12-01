@@ -350,7 +350,10 @@ Do:
   test must not have, pass `ownerId: null`. A spec about restricted surveys creates its survey through
   `/api/v3/surveys` with the owner's session, as `survey-visibility.spec.ts` does. `user.login()` only signs in: it opens no page, so the test goes
   straight to its own page and reads ids from the fixture (`user.workspaceId`), never from the URL. Pass
-  `{ openApp: true }` only when where the app lands the user is the subject. Host pages and links build
+  `{ openApp: true }` only when where the app lands the user is the subject. That page is then the first
+  one the browser loads, with a cold bundle cache, so a first click that opens a dialog or menu goes
+  through `clickUntilVisible` (`utils/click-until.ts`): a click that lands before hydration is dropped.
+  Host pages and links build
   on the `baseURL` fixture and listen on port 0, never a fixed port or `localhost:3000`, so the suite runs
   with `PLAYWRIGHT_BASE_URL` pointed elsewhere. A licence-gated page goes through
   `requireLicensedFeature`, which fails in CI rather than skipping.

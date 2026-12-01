@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { ROLES_API_URL } from "./api/constants";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 
 /**
  * The API keys settings page end to end: mint a key, use it, rename it, revoke it. Each phase starts from the
@@ -38,8 +39,10 @@ test.describe("Organization API keys settings", () => {
     let apiKeyId = "";
 
     await test.step("mint a key with read access to the workspace", async () => {
-      await page.getByRole("button", { name: "Add API Key" }).click();
-      await page.getByPlaceholder("e.g. GitHub, PostHog, Slack").fill(label);
+      // The first click on the page: retried, since one that lands before hydration is dropped.
+      const labelInput = page.getByPlaceholder("e.g. GitHub, PostHog, Slack");
+      await clickUntilVisible(page.getByRole("button", { name: "Add API Key" }), labelInput);
+      await labelInput.fill(label);
       await page.getByTestId("add_permission__button__test").click();
       await page.locator("#workspace-permission-select-0").click();
       await page.getByRole("option", { name: "Read", exact: true }).click();

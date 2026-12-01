@@ -6,6 +6,7 @@ import path from "node:path";
 import { type Page } from "playwright";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
 import { tableRow } from "./utils/table-toolbar";
 
@@ -134,7 +135,11 @@ test.describe("Survey import and export", () => {
 
     const exportedFile =
       await test.step("the card menu downloads the survey as a Formbricks file", async () => {
-        await tableRow(page, "survey-list-table", surveyName).getByTestId("survey-dropdown-trigger").click();
+        // Retried: the first click on the page, and one that lands before hydration is dropped.
+        await clickUntilVisible(
+          tableRow(page, "survey-list-table", surveyName).getByTestId("survey-dropdown-trigger"),
+          page.getByTestId("survey-export-submenu")
+        );
         // By keyboard: the submenu opens to the left of the menu, and a pointer jumping straight across to
         // it can leave Radix's hover grace area and close it.
         await page.getByTestId("survey-export-submenu").focus();
