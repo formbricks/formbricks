@@ -24,5 +24,5 @@ export const withBrandKitLook = <
   T extends Pick<TKitLookFields, "styling"> & { logo?: TKitLookFields["logo"] },
 >(
   workspace: T,
-  kit: Pick<TBrandKitLook, "styling" | "logo">
-): T => ({ ...workspace, styling: kit.styling, logo: kit.logo });
+  kit: Pick<TBrandKitLook, "styling" | "logo" | "logoPlacement">
+): T => ({ ...workspace, styling: kit.styling, logo: kit.logo, logoPlacement: kit.logoPlacement });

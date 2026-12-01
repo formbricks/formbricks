@@ -202,6 +202,7 @@ export async function updateBrandKitOperation({
       customCss: result.kit.customCss,
       availability: result.kit.availability,
       availableWorkspaceIds: result.kit.availableWorkspaceIds,
+      logoPlacement: result.kit.logoPlacement,
       faviconUrl: result.kit.faviconUrl,
       linkPreviewImageUrl: result.kit.linkPreviewImageUrl,
     };

@@ -36,7 +36,12 @@ import type { TBrandKitUsage } from "../../lib/kit-errors";
 import { type TBrandKitImages, getKitLinkPreview } from "../../lib/kit-images";
 import { brandKitsSettingsPath } from "../../lib/routes";
 import { getAvailabilityChange } from "../../lib/settings";
-import { BRAND_KIT_NAME_MAX_LENGTH, type TBrandKit, type TBrandKitAvailabilityInput } from "../../types";
+import {
+  BRAND_KIT_NAME_MAX_LENGTH,
+  type TBrandKit,
+  type TBrandKitAvailabilityInput,
+  type TBrandKitLogoPlacement,
+} from "../../types";
 import { SettingsTab } from "./settings-tab";
 import { StyleTab } from "./style-tab";
 
@@ -111,6 +116,7 @@ export const BrandKitEditor = ({
   });
   const [name, setName] = useState(initialKit.name);
   const [logo, setLogo] = useState<TLogo | null>(initialKit.logo);
+  const [logoPlacement, setLogoPlacement] = useState<TBrandKitLogoPlacement>(initialKit.logoPlacement);
   const [images, setImages] = useState<TBrandKitImages>(() => toImages(initialKit));
   const [cssDraft, setCssDraft] = useState(() => toCustomCssDraft(initialKit.customCss));
   const [availability, setAvailability] = useState(() => toAvailabilityDraft(initialKit));
@@ -160,6 +166,7 @@ export const BrandKitEditor = ({
       styling,
       ...(name.trim() === kit.name ? {} : { name }),
       ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
+      ...(logoPlacement === kit.logoPlacement ? {} : { logoPlacement }),
       ...(images.faviconUrl === kit.faviconUrl ? {} : { faviconUrl: images.faviconUrl }),
       ...(images.linkPreviewImageUrl === kit.linkPreviewImageUrl
         ? {}
@@ -172,6 +179,7 @@ export const BrandKitEditor = ({
       form.reset(toFormStyling(saved.styling));
       setName(saved.name);
       setLogo(saved.logo);
+      setLogoPlacement(saved.logoPlacement);
       setImages(toImages(saved));
       setCssDraft(toCustomCssDraft(saved.customCss));
       setAvailability(toAvailabilityDraft(saved));
@@ -270,6 +278,8 @@ export const BrandKitEditor = ({
                   form={form}
                   logo={logo}
                   onLogoChange={setLogo}
+                  logoPlacement={logoPlacement}
+                  onLogoPlacementChange={setLogoPlacement}
                   customCss={{
                     draft: cssDraft,
                     setDraft: setCssDraft,
@@ -318,6 +328,7 @@ export const BrandKitEditor = ({
               appearance={appearance}
               onAppearanceChange={handleAppearanceChange}
               customCss={previewCustomCss}
+              logoPlacement={logoPlacement}
               previewType={previewType}
               setPreviewType={setPreviewType}
               publicDomain={publicDomain}

@@ -4,6 +4,7 @@ import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/inter
 import type {
   TBrandKit,
   TBrandKitAvailabilityInput,
+  TBrandKitLogoPlacement,
   TBrandKitSummary,
   TBrandKitWorkspaceRow,
 } from "../types";
@@ -22,6 +23,7 @@ export type TBrandKitUpdateInput = {
   logo?: TLogo | null;
   customCss?: TCustomCssInput | null;
   availability?: TBrandKitAvailabilityInput;
+  logoPlacement?: TBrandKitLogoPlacement;
   /** ENG-7667: `null` removes it; a new one needs a plan that can remove branding. */
   faviconUrl?: string | null;
   linkPreviewImageUrl?: string | null;

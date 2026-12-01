@@ -17,6 +17,7 @@ import {
   BRAND_KIT_IN_USE_SURVEYS_LIMIT,
   type TBrandKit,
   type TBrandKitAvailabilityInput,
+  type TBrandKitLogoPlacement,
   type TBrandKitSummary,
   type TBrandKitWorkspaceRow,
 } from "../types";
@@ -222,6 +223,8 @@ export type TBrandKitUpdate = {
   logo?: TLogo | null;
   /** The kit CSS source; `null` removes it. Processed and plan-checked like workspace CSS (ENG-2949). */
   customCss?: TCustomCssInput | null;
+  /** Where link surveys show the kit's logo (ENG-7668). */
+  logoPlacement?: TBrandKitLogoPlacement;
   /** Who the CSS processing is charged to (the custom CSS budget). */
   principal?: string | null;
   /**
@@ -245,6 +248,7 @@ export type TBrandKitUpdateResult = {
     | "styling"
     | "logo"
     | "customCss"
+    | "logoPlacement"
     | "faviconUrl"
     | "linkPreviewImageUrl"
     | "availability"
@@ -270,6 +274,7 @@ export const updateBrandKit = async ({
   styling,
   logo,
   customCss,
+  logoPlacement,
   principal,
   availability,
   faviconUrl,
@@ -327,6 +332,7 @@ export const updateBrandKit = async ({
           ...(styling === undefined ? {} : { styling }),
           ...(logo === undefined ? {} : { logo: logo ?? Prisma.DbNull }),
           ...(availability ? { availability: availability.type } : {}),
+          ...(logoPlacement === undefined ? {} : { logoPlacement }),
           ...(faviconUrl === undefined ? {} : { faviconUrl }),
           ...(linkPreviewImageUrl === undefined ? {} : { linkPreviewImageUrl }),
           ...(css?.changed
@@ -355,6 +361,7 @@ export const updateBrandKit = async ({
       customCss: previous.customCss,
       availability: previous.availability,
       availableWorkspaceIds: previous.availableWorkspaceIds,
+      logoPlacement: previous.logoPlacement,
       faviconUrl: previous.faviconUrl,
       linkPreviewImageUrl: previous.linkPreviewImageUrl,
     },

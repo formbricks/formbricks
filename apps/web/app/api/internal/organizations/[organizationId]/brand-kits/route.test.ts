@@ -246,6 +246,39 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
     expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
   });
 
+  test("saves the kit's logo placement and refuses one it does not know (ENG-7668)", async () => {
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, logoPlacement: "card" },
+      previous: {
+        name: KIT.name,
+        styling: KIT.styling,
+        logo: null,
+        customCss: null,
+        logoPlacement: "topLeft",
+      },
+      customCssWarnings: [],
+    });
+
+    const response = await PATCH(write("PATCH", kitUrl, { logoPlacement: "card" }), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.kit.logoPlacement).toBe("card");
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG_ID,
+        brandKitId: KIT_ID,
+        logoPlacement: "card",
+        principal: USER_ID,
+      })
+    );
+    expect(lastAudit()).toMatchObject({ newObject: { logoPlacement: "card" } });
+
+    mocks.update.mockClear();
+    const unknown = await PATCH(write("PATCH", kitUrl, { logoPlacement: "bottomLeft" }), kitContext);
+    expect(unknown.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   test("saves the kit's favicon and link preview image, with whether the plan can remove branding (ENG-7667)", async () => {
     mocks.isRemoveBrandingAllowed.mockResolvedValue(false);
     mocks.update.mockResolvedValue({
@@ -292,7 +325,7 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
 
     mocks.update.mockRejectedValueOnce(
       new CustomCssInvalidError([
-        { code: "parse_error", scope: "workspace", appearance: "light", line: 1, column: 1, reason: "Bad" },
+        { code: "syntax_error", scope: "workspace", appearance: "light", line: 1, column: 1, reason: "Bad" },
       ])
     );
     expect(

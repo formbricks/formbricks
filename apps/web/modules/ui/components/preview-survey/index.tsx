@@ -15,6 +15,12 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import {
+  getLinkSurveyLogoLayout,
+  getPreviewLogoClassName,
+  getSurveyCardLogo,
+} from "@/modules/brand-kits/lib/logo-placement";
+import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { findReservedFieldUse } from "@/modules/survey/editor/lib/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
@@ -63,7 +69,8 @@ interface PreviewSurveyProps {
   survey: TSurvey;
   elementId?: string | null;
   previewType?: TPreviewType;
-  workspace: TWorkspaceWithoutCustomCss;
+  /** The workspace, with the look of the survey's brand kit, logo placement (ENG-7668) included. */
+  workspace: TWorkspaceWithoutCustomCss & { logoPlacement?: TBrandKitLogoPlacement };
   languageCode: string;
   setLanguageCode?: (code: string) => void;
   locale?: TUserLocale;
@@ -290,6 +297,15 @@ export const PreviewSurvey = ({
   // The mock modal paints its own card color around the survey, so it has to follow the dark palette.
   const modalBackground = getModalBackground(appearance, styling);
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
+  // The kit's logo placement (ENG-7668), also for a logo set by the survey's own styling.
+  const logoLayout = getLinkSurveyLogoLayout(workspace.logoPlacement, { isCardless });
+  const cardLogo = getSurveyCardLogo({
+    placement: workspace.logoPlacement,
+    styling,
+    kitLogo: workspace.logo,
+    isCardless,
+    alt: t("workspace.surveys.edit.company_logo"),
+  });
 
   const updateElementId = useCallback(
     (newElementId: string) => {
@@ -463,8 +479,8 @@ export const PreviewSurvey = ({
   /** The link survey's logo and card; `cardClassName` is the card's look when it is not cardless. */
   const renderLinkSurveyCard = (cardClassName: string) => (
     <>
-      {!styling.isLogoHidden && !isCardless && (
-        <div className="absolute top-5 left-5">
+      {!styling.isLogoHidden && !isCardless && !logoLayout.onCard && (
+        <div className={cn("absolute", getPreviewLogoClassName(logoLayout.align))}>
           <ClientLogo
             workspaceLogo={workspace.logo}
             workspaceId={workspace.id}
@@ -495,6 +511,7 @@ export const PreviewSurvey = ({
             responseCount={42}
             styling={styling}
             showCardlessPreviewLogoSlot={!styling.isLogoHidden}
+            cardLogo={cardLogo}
             getSetBlockId={registerSetBlockId}
             isSpamProtectionEnabled={isSpamProtectionEnabled}
           />
@@ -666,6 +683,7 @@ export const PreviewSurvey = ({
             workspaceId={workspace.id}
             surveyLogo={styling.logo}
             mountKey={`${previewMode}-${survey.id}`}
+            align={logoLayout.align}
           />
         )}
 

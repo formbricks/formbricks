@@ -9,6 +9,7 @@ import {
   WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH,
   checkStylingValues,
 } from "@/app/api/internal/workspaces/schemas";
+import { BRAND_KIT_LOGO_PLACEMENTS } from "@/modules/brand-kits/lib/logo-placement";
 import { BRAND_KIT_AVAILABILITY_MAX_WORKSPACES, BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
 
 export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
@@ -54,8 +55,8 @@ const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable()
  * theme, the lock (`allowStyleOverwrite`) included, with no unknown key at any depth and the same bounds on
  * every string and number as the Appearance page's save. `logo: null` removes the logo; `customCss` is
  * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl` (ENG-7667): `null` removes one;
- * a new one needs a plan that can remove branding. `availability` is the Settings tab's (ENG-7666); its
- * lock is `styling.allowStyleOverwrite`. Logo placement is ENG-7668.
+ * a new one needs a plan that can remove branding. `logoPlacement` is where link surveys show the logo
+ * (ENG-7668). `availability` is the Settings tab's (ENG-7666); its lock is `styling.allowStyleOverwrite`.
  */
 export const ZBrandKitUpdateBody = strictDeep(
   z.object({
@@ -69,6 +70,7 @@ export const ZBrandKitUpdateBody = strictDeep(
       .optional(),
     customCss: z.object({ light: ZCssSource, dark: ZCssSource }).nullable().optional(),
     availability: ZBrandKitAvailability.optional(),
+    logoPlacement: z.enum(BRAND_KIT_LOGO_PLACEMENTS).optional(),
     faviconUrl: ZKitImageUrl,
     linkPreviewImageUrl: ZKitImageUrl,
   })
@@ -78,7 +80,7 @@ export const ZBrandKitUpdateBody = strictDeep(
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
     message:
-      "Send at least one of name, styling, logo, customCss, faviconUrl, linkPreviewImageUrl or availability.",
+      "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl or availability.",
   });
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;

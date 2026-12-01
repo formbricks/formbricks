@@ -1,5 +1,6 @@
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TBrandKitLogoPlacement } from "../types";
 
 /**
  * The look a brand kit gives the surveys that use it (ADR-0065): its theme, whose `allowStyleOverwrite`
@@ -10,10 +11,16 @@ export type TBrandKitLook = {
   id: string;
   styling: TWorkspaceStyling;
   logo: TLogo | null;
+  /** Where link surveys show the logo (ENG-7668). Left out: top left. */
+  logoPlacement?: TBrandKitLogoPlacement;
 };
 
 /** A kit's theme and logo where workspace-shaped props carry them (`workspace.styling`, `workspace.logo`). */
-export type TKitLookFields = { styling: TWorkspaceStyling; logo: TLogo | null };
+export type TKitLookFields = {
+  styling: TWorkspaceStyling;
+  logo: TLogo | null;
+  logoPlacement?: TBrandKitLogoPlacement;
+};
 
 export type TBrandKitLookWithCss = TBrandKitLook & { customCss: TCustomCssStored | null };
 
@@ -28,7 +35,7 @@ export const isBrandKitLocked = (styling: Pick<TWorkspaceStyling, "allowStyleOve
   styling.allowStyleOverwrite !== true;
 
 /** Prisma select for a kit's look. */
-export const brandKitLookSelect = { id: true, styling: true, logo: true } as const;
+export const brandKitLookSelect = { id: true, styling: true, logo: true, logoPlacement: true } as const;
 
 /** Prisma select for a kit's look and its stored CSS. Server only: the CSS carries the editable source. */
 export const brandKitLookWithCssSelect = { ...brandKitLookSelect, customCss: true } as const;
