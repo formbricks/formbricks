@@ -20,6 +20,7 @@ import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
+import { deleteBrandKitFilesBestEffort } from "@/modules/brand-kits/lib/kit-storage";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 
@@ -300,6 +301,10 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     select: { feedbackDirectoryId: true, workspaceId: true },
   });
   await requestEmailAuditErasureRequired({ workspaceId }, db);
+  const selectedKits = await db.brandKitWorkspace.findMany({
+    where: { workspaceId },
+    select: { brandKitId: true },
+  });
   const workspace = await db.workspace.delete({
     where: {
       id: workspaceId,
@@ -308,13 +313,49 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     // after the row is gone. It is not part of selectWorkspace because no other caller needs it.
     select: { ...selectWorkspace, legacyEnvironmentId: true },
   });
+  const deletedBrandKitIds = await deleteOrphanedBrandKits(
+    db,
+    selectedKits.map(({ brandKitId }) => brandKitId)
+  );
 
-  return { feedbackDirectoryAssignments, workspace: withDefaultKitLook(workspace) };
+  return { feedbackDirectoryAssignments, workspace: withDefaultKitLook(workspace), deletedBrandKitIds };
+};
+
+/**
+ * Of the kits that were selected for a deleted workspace, delete those it leaves available nowhere and
+ * used by nothing: no selected workspace left, no survey, not a Workspace default kit, not the
+ * Organization default kit. Nobody could pick them again, and they would count toward the plan's kits.
+ * Kits available in all workspaces, and kits something still uses (a copied survey keeps its kit,
+ * ADR-0065), stay. Returns the deleted kits, whose images go after the commit.
+ */
+const deleteOrphanedBrandKits = async (
+  db: TWorkspaceDeletionDbClient,
+  brandKitIds: string[]
+): Promise<string[]> => {
+  if (brandKitIds.length === 0) return [];
+  const orphaned = await db.brandKit.findMany({
+    where: {
+      id: { in: brandKitIds },
+      availability: "workspaces",
+      workspaces: { none: {} },
+      surveys: { none: {} },
+      defaultForWorkspaces: { none: {} },
+      defaultForOrganization: { is: null },
+    },
+    select: { id: true },
+  });
+  const ids = orphaned.map(({ id }) => id);
+  if (ids.length > 0) await db.brandKit.deleteMany({ where: { id: { in: ids } } });
+  return ids;
 };
 
 const completeWorkspaceDeletion = async (
   workspaceId: string,
-  { feedbackDirectoryAssignments, workspace }: Awaited<ReturnType<typeof deleteWorkspaceRecord>>
+  {
+    feedbackDirectoryAssignments,
+    workspace,
+    deletedBrandKitIds,
+  }: Awaited<ReturnType<typeof deleteWorkspaceRecord>>
 ) => {
   await runPostCommitProjection("workspace_delete", () =>
     reconcileTeamWorkspaceRelationships({ workspaceIds: [workspaceId] })
@@ -324,6 +365,8 @@ const completeWorkspaceDeletion = async (
   );
 
   await deleteWorkspaceFilesBestEffort(workspace);
+  // Decision 4: a deleted kit's images go with it.
+  await Promise.all(deletedBrandKitIds.map((brandKitId) => deleteBrandKitFilesBestEffort(brandKitId)));
 
   return workspace;
 };

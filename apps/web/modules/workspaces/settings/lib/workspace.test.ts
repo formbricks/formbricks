@@ -71,6 +71,11 @@ vi.mock("@formbricks/database", () => ({
     },
     brandKit: {
       update: vi.fn(),
+      findMany: vi.fn().mockResolvedValue([]),
+      deleteMany: vi.fn(),
+    },
+    brandKitWorkspace: {
+      findMany: vi.fn().mockResolvedValue([]),
     },
     workspaceTeam: {
       createMany: vi.fn(),
@@ -102,6 +107,9 @@ const mockOrgTeams = (...ids: string[]) =>
 vi.mock("@/lib/authzed/team-workspace", () => ({
   reconcileTeamWorkspaceRelationships: vi.fn(),
 }));
+// The orphaned-kit cleanup of a workspace deletion runs against real PostgreSQL in
+// modules/brand-kits/lib/workspace-deletion.integration.test.ts.
+vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({ deleteBrandKitFilesBestEffort: vi.fn() }));
 vi.mock("@/lib/authzed/brand-kit", () => ({
   reconcileBrandKitRelationships: vi.fn(),
 }));
@@ -145,6 +153,7 @@ describe("workspace lib", () => {
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
+    vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValue([]);
   });
 
   describe("updateWorkspace", () => {
