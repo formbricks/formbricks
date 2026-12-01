@@ -57,6 +57,8 @@ const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable()
  * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl` (ENG-7667): `null` removes one;
  * a new one needs a plan that can remove branding. `logoPlacement` is where link surveys show the logo
  * (ENG-7668). `availability` is the Settings tab's (ENG-7666); its lock is `styling.allowStyleOverwrite`.
+ * `expectedUpdatedAt` is the kit's `updatedAt` from the caller's last read: a kit changed since answers 409
+ * `brand_kit_changed` and nothing is written (CODING_STANDARDS "API Design"). The editor always sends it.
  */
 export const ZBrandKitUpdateBody = strictDeep(
   z.object({
@@ -73,12 +75,13 @@ export const ZBrandKitUpdateBody = strictDeep(
     logoPlacement: z.enum(BRAND_KIT_LOGO_PLACEMENTS).optional(),
     faviconUrl: ZKitImageUrl,
     linkPreviewImageUrl: ZKitImageUrl,
+    expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
   })
 )
   .superRefine((body, ctx) => {
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
   })
-  .refine((body) => Object.values(body).some((value) => value !== undefined), {
+  .refine(({ expectedUpdatedAt: _precondition, ...fields }) => Object.values(fields).some((value) => value !== undefined), {
     message:
       "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl or availability.",
   });

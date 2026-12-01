@@ -72,6 +72,7 @@ vi.mock("server-only", () => ({}));
 
 const {
   BrandKitAvailabilityInUseError,
+  BrandKitChangedError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameTakenError,
@@ -334,9 +335,12 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
   });
 
   test("deletes an unused kit, and answers 409 with what still uses a kit in use", async () => {
-    mocks.remove.mockResolvedValueOnce(undefined);
+    const deleted = { name: "Deleted", styling: { allowStyleOverwrite: true }, logo: null };
+    mocks.remove.mockResolvedValueOnce(deleted);
     expect((await DELETE(write("DELETE", kitUrl), kitContext)).status).toBe(204);
     expect(lastAudit()).toMatchObject({ action: "deleted", targetType: "brandKit", targetId: KIT_ID });
+    // The audit records the kit the delete read under its lock.
+    expect(JSON.stringify(lastAudit())).toContain('"name":"Deleted"');
 
     const usage = {
       surveys: [
@@ -404,6 +408,28 @@ describe("kit settings (ENG-7666)", () => {
       expect((await PATCH(write("PATCH", kitUrl, { availability }), kitContext)).status).toBe(400);
     }
     expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  test("passes the save's precondition as a date, and answers 409 brand_kit_changed when it is stale", async () => {
+    const loaded = "2026-10-01T10:00:00.000Z";
+    const current = new Date("2026-10-01T11:00:00.000Z");
+    mocks.update.mockRejectedValueOnce(new BrandKitChangedError(new Date(loaded), current));
+
+    const response = await PATCH(
+      write("PATCH", kitUrl, { name: "AEG", expectedUpdatedAt: loaded }),
+      kitContext
+    );
+
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ name: "AEG", expectedUpdatedAt: new Date(loaded) })
+    );
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "brand_kit_changed",
+      details: { expectedUpdatedAt: loaded, currentUpdatedAt: current.toISOString() },
+    });
+    // The precondition alone changes nothing.
+    expect((await PATCH(write("PATCH", kitUrl, { expectedUpdatedAt: loaded }), kitContext)).status).toBe(400);
   });
 
   test("answers 409 with what the removed workspaces still use, and 422 for a foreign workspace", async () => {

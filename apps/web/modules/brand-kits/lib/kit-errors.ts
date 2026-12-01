@@ -80,3 +80,14 @@ export class BrandKitWorkspaceNotFoundError extends Error {
     this.name = "BrandKitWorkspaceNotFoundError";
   }
 }
+
+/** The kit changed since the `updatedAt` the caller read (its precondition): nothing was written. */
+export class BrandKitChangedError extends Error {
+  constructor(
+    readonly expectedUpdatedAt: Date,
+    readonly currentUpdatedAt: Date
+  ) {
+    super("The brand kit changed since it was last read");
+    this.name = "BrandKitChangedError";
+  }
+}

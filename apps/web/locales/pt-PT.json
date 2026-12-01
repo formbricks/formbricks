@@ -3693,6 +3693,7 @@
           "background_image": "Imagem",
           "background_none": "Nenhum",
           "card": "Cartão",
+          "changed_elsewhere": "Outra pessoa guardou este kit de marca desde que o abriste. Não foi guardado nada. Recarrega a página para ver a versão mais recente.",
           "colors_and_text": "Cores e texto",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# problema de contraste} other {# problemas de contraste}}",

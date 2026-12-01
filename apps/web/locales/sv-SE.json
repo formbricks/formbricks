@@ -3693,6 +3693,7 @@
           "background_image": "Bild",
           "background_none": "Ingen",
           "card": "Kort",
+          "changed_elsewhere": "Någon annan har sparat det här varumärkespaketet sedan du öppnade det. Ingenting sparades. Ladda om sidan för att se den senaste versionen.",
           "colors_and_text": "Färger och text",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# kontrastproblem} other {# kontrastproblem}}",

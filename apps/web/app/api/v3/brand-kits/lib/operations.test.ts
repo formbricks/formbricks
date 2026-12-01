@@ -320,11 +320,20 @@ describe("patch", () => {
 });
 
 describe("delete", () => {
-  test("deletes a kit nothing uses", async () => {
-    const response = await deleteV3BrandKit({ ...base, authentication: session, brandKitId });
+  test("deletes a kit nothing uses, auditing the kit the delete read under its lock", async () => {
+    const deleted = { name: "Deleted", styling: { allowStyleOverwrite: true }, logo: null };
+    vi.mocked(deleteBrandKit).mockResolvedValue(deleted);
+    const auditLog = {} as Record<string, unknown>;
+    const response = await deleteV3BrandKit({
+      ...base,
+      authentication: session,
+      brandKitId,
+      auditLog: auditLog as never,
+    });
 
     expect(response.status).toBe(204);
     expect(deleteBrandKit).toHaveBeenCalledWith(organizationId, brandKitId);
+    expect(auditLog.oldObject).toEqual(deleted);
   });
 
   test("a kit in use answers 409 with its usage", async () => {

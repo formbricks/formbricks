@@ -3559,6 +3559,7 @@ checksums:
     workspace/settings/brand_kits/editor/background_image: 048ba7a239de0fbd883ade8558415830
     workspace/settings/brand_kits/editor/background_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/card: bba0beaced7ea954ceb980f2b022ffee
+    workspace/settings/brand_kits/editor/changed_elsewhere: e09c5c44dfc7e5c1d845c506d925a370
     workspace/settings/brand_kits/editor/colors_and_text: e4ee91cc1e33233d104ae7273c8ac070
     workspace/settings/brand_kits/editor/contrast_entry: e53abe3144d999aa51c87d0f2a1bc495
     workspace/settings/brand_kits/editor/contrast_issues: fcd03212eed049206d423046be86116a

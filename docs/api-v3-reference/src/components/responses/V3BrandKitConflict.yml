@@ -3,7 +3,9 @@ description: >-
   `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use
   the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it).
   The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and
-  nothing is reassigned: move the surveys and defaults first.
+  nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose
+  `expectedUpdatedAt` is not the kit's `updatedAt`) carries both timestamps in `details`; nothing was
+  written: re-read the kit and retry.
 headers:
   X-Request-Id:
     schema:
@@ -21,7 +23,19 @@ content:
         - type: object
           properties:
             details:
-              $ref: ../schemas/BrandKitUsage.yml
+              anyOf:
+                - $ref: ../schemas/BrandKitUsage.yml
+                - type: object
+                  required:
+                    - expectedUpdatedAt
+                    - currentUpdatedAt
+                  properties:
+                    expectedUpdatedAt:
+                      type: string
+                      format: date-time
+                    currentUpdatedAt:
+                      type: string
+                      format: date-time
     example:
       title: Conflict
       status: 409

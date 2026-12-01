@@ -30,7 +30,7 @@ export type TMcpCreateBrandKitInput = z.infer<typeof ZMcpCreateBrandKitInput>;
 export const ZMcpPatchBrandKitInput = z.strictObject({
   brandKitId: brandKitIdField,
   data: ZV3BrandKitPatchBody.describe(
-    "Fields to change; each one left out stays as it is. `styling` is the whole theme, its lock (`allowStyleOverwrite`) included. `logo`, `customCss` ({ light, dark } source), `faviconUrl` and `linkPreviewImageUrl` take null to remove. `availability` is { type: 'all' } or { type: 'workspaces', workspaceIds }."
+    "Fields to change; each one left out stays as it is. `styling` is the whole theme, its lock (`allowStyleOverwrite`) included. `logo`, `customCss` ({ light, dark } source), `faviconUrl` and `linkPreviewImageUrl` take null to remove. `availability` is { type: 'all' } or { type: 'workspaces', workspaceIds }. Pass the updatedAt from get_brand_kit as `expectedUpdatedAt`: if the kit changed since, nothing is saved (409 brand_kit_changed); read it again and retry."
   ),
 });
 export type TMcpPatchBrandKitInput = z.infer<typeof ZMcpPatchBrandKitInput>;

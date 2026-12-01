@@ -3693,6 +3693,7 @@
           "background_image": "Görsel",
           "background_none": "Yok",
           "card": "Kart",
+          "changed_elsewhere": "Sen bu marka setini açtığından beri başka biri onu kaydetti. Hiçbir şey kaydedilmedi. En son sürümü görmek için sayfayı yeniden yükle.",
           "colors_and_text": "Renkler ve metin",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# kontrast sorunu} other {# kontrast sorunu}}",

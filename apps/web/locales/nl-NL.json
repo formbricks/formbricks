@@ -3693,6 +3693,7 @@
           "background_image": "Afbeelding",
           "background_none": "Geen",
           "card": "Kaart",
+          "changed_elsewhere": "Iemand anders heeft deze brandkit opgeslagen sinds je hem hebt geopend. Er is niets opgeslagen. Laad de pagina opnieuw om de nieuwste versie te zien.",
           "colors_and_text": "Kleuren en tekst",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# contrastprobleem} other {# contrastproblemen}}",

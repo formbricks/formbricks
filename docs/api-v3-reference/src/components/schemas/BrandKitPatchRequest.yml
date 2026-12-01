@@ -1,6 +1,6 @@
 type: object
 description: >-
-  Each field left out stays as it is; send at least one. `styling` replaces the whole theme, its lock
+  Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock
   included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
 additionalProperties: false
 minProperties: 1
@@ -45,6 +45,14 @@ properties:
     description: Same rules as `faviconUrl`.
   availability:
     $ref: ./BrandKitAvailability.yml
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the kit's `updatedAt` from your last read. The change is
+      applied only if the kit hasn't changed since; otherwise nothing is written and the request answers
+      **409** `brand_kit_changed`. Omit it to apply the change to the kit as it is stored when the
+      request runs.
 example:
   styling:
     allowStyleOverwrite: false

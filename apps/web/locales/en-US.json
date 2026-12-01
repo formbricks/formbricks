@@ -3693,6 +3693,7 @@
           "background_image": "Image",
           "background_none": "None",
           "card": "Card",
+          "changed_elsewhere": "Someone else saved this brand kit since you opened it. Nothing was saved. Reload the page to see the latest version.",
           "colors_and_text": "Colors and text",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# contrast issue} other {# contrast issues}}",

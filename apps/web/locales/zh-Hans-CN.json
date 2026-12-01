@@ -3693,6 +3693,7 @@
           "background_image": "图片",
           "background_none": "无",
           "card": "卡片",
+          "changed_elsewhere": "自你打开这个品牌套件后，其他人已保存了新的修改。你的更改尚未保存。请刷新页面查看最新版本。",
           "colors_and_text": "颜色和文字",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, other {# 个对比度问题}}",

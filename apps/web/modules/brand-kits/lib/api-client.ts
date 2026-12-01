@@ -27,6 +27,8 @@ export type TBrandKitUpdateInput = {
   /** ENG-7667: `null` removes it; a new one needs a plan that can remove branding. */
   faviconUrl?: string | null;
   linkPreviewImageUrl?: string | null;
+  /** The kit's `updatedAt` as loaded: a kit changed since answers 409 `brand_kit_changed`. */
+  expectedUpdatedAt?: string;
 };
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };

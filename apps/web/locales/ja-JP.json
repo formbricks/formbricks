@@ -3693,6 +3693,7 @@
           "background_image": "画像",
           "background_none": "なし",
           "card": "カード",
+          "changed_elsewhere": "このブランドキットを開いた後に、他のユーザーが保存しました。変更は保存されていません。ページを再読み込みして、最新バージョンを確認してください。",
           "colors_and_text": "カラーとテキスト",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, other {コントラストの問題が#件}}",

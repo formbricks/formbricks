@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
-import { BrandKitInUseError, BrandKitNameTakenError, BrandKitsPlanRequiredError } from "./kit-errors";
+import {
+  BrandKitChangedError,
+  BrandKitInUseError,
+  BrandKitNameTakenError,
+  BrandKitsPlanRequiredError,
+} from "./kit-errors";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -175,5 +180,47 @@ describe("brand kits CRUD", () => {
     const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
 
     expect(await getBrandKit(organizationId, await kitOf(elsewhere.id))).toBeNull();
+  });
+
+  // CODING_STANDARDS "API Design": a save that can race takes the updatedAt compare-and-set.
+  test("a save from a stale read is refused and writes nothing; a fresh one goes through", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const kitId = await kitOf(germany.id);
+    const loaded = (await getBrandKit(organizationId, kitId))!;
+
+    const first = await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      name: "First",
+      expectedUpdatedAt: new Date(loaded.updatedAt),
+    });
+
+    const stale = await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      name: "Second",
+      expectedUpdatedAt: new Date(loaded.updatedAt),
+    }).catch((error: unknown) => error);
+    expect(stale).toBeInstanceOf(BrandKitChangedError);
+    expect((stale as BrandKitChangedError).currentUpdatedAt.toISOString()).toBe(first.kit.updatedAt);
+    expect((await getBrandKit(organizationId, kitId))?.name).toBe("First");
+
+    await updateBrandKit({
+      organizationId,
+      brandKitId: kitId,
+      name: "Second",
+      expectedUpdatedAt: new Date(first.kit.updatedAt),
+    });
+    expect((await getBrandKit(organizationId, kitId))?.name).toBe("Second");
+  });
+
+  test("the audit's previous kit is the one the save replaced", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const kitId = await kitOf(germany.id);
+    await updateBrandKit({ organizationId, brandKitId: kitId, name: "First" });
+
+    const { previous } = await updateBrandKit({ organizationId, brandKitId: kitId, name: "Second" });
+
+    expect(previous.name).toBe("First");
   });
 });

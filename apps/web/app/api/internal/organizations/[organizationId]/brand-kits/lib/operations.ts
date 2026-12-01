@@ -1,28 +1,14 @@
 import "server-only";
-import { capCustomCssIssues, customCssErrorsToInvalidParams } from "@/app/api/v3/lib/custom-css";
+import { brandKitErrorToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import {
   createdResponse,
   noContentResponse,
-  problemBrandKitImagesPlanRequired,
-  problemBrandKitsPlanRequired,
-  problemConflict,
-  problemCustomCssInvalid,
-  problemCustomCssPlanRequired,
   problemForbidden,
-  problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
-import {
-  BrandKitAvailabilityInUseError,
-  BrandKitImagesPlanRequiredError,
-  BrandKitInUseError,
-  BrandKitNameRequiredError,
-  BrandKitNameTakenError,
-  BrandKitNotFoundError,
-  BrandKitWorkspaceNotFoundError,
-  BrandKitsPlanRequiredError,
-} from "@/modules/brand-kits/lib/kit-errors";
+import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
+import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -32,7 +18,6 @@ import {
   setOrganizationDefaultBrandKit,
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
-import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
 import {
   getMultipleBrandKitsPermission,
   getRemoveBrandingPermission,
@@ -57,55 +42,9 @@ const basePath = (organizationId: string) => `/api/internal/organizations/${orga
 
 /** Maps the kit service's rule errors to problems; anything else propagates as a 500. */
 const toProblem = (error: unknown, requestId: string, instance?: string): Response => {
-  if (error instanceof BrandKitNameRequiredError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      code: "brand_kit_name_required",
-      invalid_params: [{ name: "name", reason: error.message, code: "missing_required_field" }],
-    });
-  }
-  if (error instanceof BrandKitNameTakenError) {
-    return problemConflict(requestId, error.message, instance, { code: "brand_kit_name_taken" });
-  }
-  if (error instanceof BrandKitsPlanRequiredError) {
-    return problemBrandKitsPlanRequired(requestId, instance);
-  }
-  if (error instanceof BrandKitImagesPlanRequiredError) {
-    return problemBrandKitImagesPlanRequired(requestId, error.message, instance);
-  }
-  if (error instanceof BrandKitInUseError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "brand_kit_in_use",
-      details: error.usage,
-    });
-  }
-  if (error instanceof BrandKitAvailabilityInUseError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "brand_kit_availability_in_use",
-      details: error.usage,
-    });
-  }
-  if (error instanceof BrandKitWorkspaceNotFoundError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      invalid_params: [
-        { name: "availability.workspaceIds", reason: error.message, code: "invalid_reference" },
-      ],
-    });
-  }
-  if (error instanceof CustomCssPlanRequiredError) {
-    return problemCustomCssPlanRequired(requestId, error.message, instance);
-  }
-  if (error instanceof CustomCssInvalidError) {
-    return problemCustomCssInvalid(requestId, {
-      invalid_params: customCssErrorsToInvalidParams(error.errors),
-      errors: capCustomCssIssues(error.errors),
-      instance,
-    });
-  }
-  if (error instanceof BrandKitNotFoundError) {
-    return problemForbidden(requestId, undefined, instance);
-  }
+  const problem = brandKitErrorToProblem(error, requestId, instance);
+  if (problem) return problem;
+  if (error instanceof BrandKitNotFoundError) return problemForbidden(requestId, undefined, instance);
   throw error;
 };
 
@@ -185,7 +124,7 @@ export async function updateBrandKitOperation({
     result = await updateBrandKit({
       organizationId: access.organizationId,
       brandKitId,
-      ...body,
+      ...withPrecondition(body),
       principal: access.userId,
       isRemoveBrandingAllowed: await getRemoveBrandingPermission(access.organizationId),
     });
@@ -276,12 +215,12 @@ export async function deleteBrandKitOperation({
   if (access instanceof Response) return access;
   if (auditLog) auditLog.organizationId = access.organizationId;
 
-  const kit = await getBrandKit(access.organizationId, brandKitId);
+  let deleted: Awaited<ReturnType<typeof deleteBrandKit>>;
   try {
-    await deleteBrandKit(access.organizationId, brandKitId);
+    deleted = await deleteBrandKit(access.organizationId, brandKitId);
   } catch (error) {
     return toProblem(error, context.requestId, context.instance);
   }
-  if (auditLog && kit) auditLog.oldObject = { name: kit.name, styling: kit.styling, logo: kit.logo };
+  if (auditLog) auditLog.oldObject = deleted;
   return noContentResponse({ requestId: context.requestId });
 }

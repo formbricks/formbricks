@@ -1,0 +1,90 @@
+import "server-only";
+import { capCustomCssIssues, customCssErrorsToInvalidParams } from "@/app/api/v3/lib/custom-css";
+import {
+  problemBrandKitImagesPlanRequired,
+  problemBrandKitsPlanRequired,
+  problemConflict,
+  problemCustomCssInvalid,
+  problemCustomCssPlanRequired,
+  problemUnprocessableContent,
+} from "@/app/api/v3/lib/response";
+import {
+  BrandKitAvailabilityInUseError,
+  BrandKitChangedError,
+  BrandKitImagesPlanRequiredError,
+  BrandKitInUseError,
+  BrandKitNameRequiredError,
+  BrandKitNameTakenError,
+  BrandKitWorkspaceNotFoundError,
+  BrandKitsPlanRequiredError,
+} from "@/modules/brand-kits/lib/kit-errors";
+import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
+
+/**
+ * The kit service's rule errors as problems, shared by the internal kit routes and v3 (and so MCP).
+ * `null` for anything else, including `BrandKitNotFoundError`: the internal routes answer it 403 (no
+ * existence leak inside a path organization), v3 answers 404.
+ */
+export const brandKitErrorToProblem = (
+  error: unknown,
+  requestId: string,
+  instance?: string
+): Response | null => {
+  if (error instanceof BrandKitNameRequiredError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      code: "brand_kit_name_required",
+      invalid_params: [{ name: "name", reason: error.message, code: "missing_required_field" }],
+    });
+  }
+  if (error instanceof BrandKitNameTakenError) {
+    return problemConflict(requestId, error.message, instance, { code: "brand_kit_name_taken" });
+  }
+  if (error instanceof BrandKitsPlanRequiredError) return problemBrandKitsPlanRequired(requestId, instance);
+  if (error instanceof BrandKitImagesPlanRequiredError) {
+    return problemBrandKitImagesPlanRequired(requestId, error.message, instance);
+  }
+  if (error instanceof BrandKitChangedError) {
+    const currentUpdatedAt = error.currentUpdatedAt.toISOString();
+    return problemConflict(
+      requestId,
+      `The brand kit changed since it was last read; updatedAt is now ${currentUpdatedAt}. Re-read the kit and retry.`,
+      instance,
+      {
+        code: "brand_kit_changed",
+        details: { expectedUpdatedAt: error.expectedUpdatedAt.toISOString(), currentUpdatedAt },
+      }
+    );
+  }
+  if (error instanceof BrandKitInUseError) {
+    return problemConflict(requestId, error.message, instance, {
+      code: "brand_kit_in_use",
+      details: error.usage,
+    });
+  }
+  if (error instanceof BrandKitAvailabilityInUseError) {
+    return problemConflict(requestId, error.message, instance, {
+      code: "brand_kit_availability_in_use",
+      details: error.usage,
+    });
+  }
+  if (error instanceof BrandKitWorkspaceNotFoundError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      invalid_params: [
+        { name: "availability.workspaceIds", reason: error.message, code: "invalid_reference" },
+      ],
+    });
+  }
+  if (error instanceof CustomCssPlanRequiredError) {
+    return problemCustomCssPlanRequired(requestId, error.message, instance);
+  }
+  if (error instanceof CustomCssInvalidError) {
+    return problemCustomCssInvalid(requestId, {
+      invalid_params: customCssErrorsToInvalidParams(error.errors),
+      errors: capCustomCssIssues(error.errors),
+      instance,
+    });
+  }
+  return null;
+};

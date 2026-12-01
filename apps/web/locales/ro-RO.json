@@ -3693,6 +3693,7 @@
           "background_image": "Imagine",
           "background_none": "Fără",
           "card": "Card",
+          "changed_elsewhere": "Altcineva a salvat acest kit de brand de când l-ai deschis. Nu s-a salvat nimic. Reîncarcă pagina pentru a vedea cea mai recentă versiune.",
           "colors_and_text": "Culori și text",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# problemă de contrast} few {# probleme de contrast} other {# de probleme de contrast}}",

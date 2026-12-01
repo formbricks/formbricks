@@ -164,6 +164,7 @@ export const BrandKitEditor = ({
     }
     const availabilityChange = getAvailabilityChange(kit, availability);
     const input: TBrandKitUpdateInput = {
+      expectedUpdatedAt: kit.updatedAt,
       styling,
       ...(name.trim() === kit.name ? {} : { name }),
       ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
@@ -197,6 +198,11 @@ export const BrandKitEditor = ({
         setAvailabilityInUse(error.details as TBrandKitUsage);
         setActiveTab("settings");
         toast.error(t("workspace.settings.brand_kits.editor.availability_in_use_toast"));
+        return;
+      }
+      if (error instanceof V3ApiError && error.code === "brand_kit_changed") {
+        // Nothing was saved: someone else saved the kit since it was loaded.
+        toast.error(t("workspace.settings.brand_kits.editor.changed_elsewhere"));
         return;
       }
       toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.save_failed")));

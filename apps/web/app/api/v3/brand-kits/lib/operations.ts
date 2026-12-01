@@ -1,31 +1,11 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
-import { capCustomCssIssues, customCssErrorsToInvalidParams } from "@/app/api/v3/lib/custom-css";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import {
-  createdResponse,
-  noContentResponse,
-  problemBrandKitImagesPlanRequired,
-  problemBrandKitsPlanRequired,
-  problemConflict,
-  problemCustomCssInvalid,
-  problemCustomCssPlanRequired,
-  problemNotFound,
-  problemUnprocessableContent,
-  successResponse,
-} from "@/app/api/v3/lib/response";
+import { createdResponse, noContentResponse, problemNotFound, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { TBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
-import {
-  BrandKitAvailabilityInUseError,
-  BrandKitImagesPlanRequiredError,
-  BrandKitInUseError,
-  BrandKitNameRequiredError,
-  BrandKitNameTakenError,
-  BrandKitNotFoundError,
-  BrandKitWorkspaceNotFoundError,
-  BrandKitsPlanRequiredError,
-} from "@/modules/brand-kits/lib/kit-errors";
+import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
+import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import {
   countBrandKitSurveysInWorkspaces,
   createBrandKit,
@@ -34,12 +14,12 @@ import {
   listBrandKitDetails,
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
-import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
 import {
   getMultipleBrandKitsPermission,
   getRemoveBrandingPermission,
 } from "@/modules/ee/license-check/lib/utils";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "./access";
+import { brandKitErrorToProblem } from "./problems";
 import type { TV3BrandKitCreateBody, TV3BrandKitPatchBody } from "./schemas";
 import { type TV3BrandKitResource, narrowV3BrandKitToWorkspaces, serializeV3BrandKit } from "./serializers";
 
@@ -62,50 +42,8 @@ const kitPath = (brandKitId: string) => `/api/v3/brand-kits/${brandKitId}`;
 /** Maps the kit service's rule errors to problems; anything else goes to `mapV3ThrownError`. */
 const toProblem = (error: unknown, context: TContext, operation: string, brandKitId?: string): Response => {
   const { requestId, instance } = context;
-  if (error instanceof BrandKitNameRequiredError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      code: "brand_kit_name_required",
-      invalid_params: [{ name: "name", reason: error.message, code: "missing_required_field" }],
-    });
-  }
-  if (error instanceof BrandKitNameTakenError) {
-    return problemConflict(requestId, error.message, instance, { code: "brand_kit_name_taken" });
-  }
-  if (error instanceof BrandKitsPlanRequiredError) return problemBrandKitsPlanRequired(requestId, instance);
-  if (error instanceof BrandKitImagesPlanRequiredError) {
-    return problemBrandKitImagesPlanRequired(requestId, error.message, instance);
-  }
-  if (error instanceof BrandKitInUseError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "brand_kit_in_use",
-      details: error.usage,
-    });
-  }
-  if (error instanceof BrandKitAvailabilityInUseError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "brand_kit_availability_in_use",
-      details: error.usage,
-    });
-  }
-  if (error instanceof BrandKitWorkspaceNotFoundError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      invalid_params: [
-        { name: "availability.workspaceIds", reason: error.message, code: "invalid_reference" },
-      ],
-    });
-  }
-  if (error instanceof CustomCssPlanRequiredError) {
-    return problemCustomCssPlanRequired(requestId, error.message, instance);
-  }
-  if (error instanceof CustomCssInvalidError) {
-    return problemCustomCssInvalid(requestId, {
-      invalid_params: customCssErrorsToInvalidParams(error.errors),
-      errors: capCustomCssIssues(error.errors),
-      instance,
-    });
-  }
+  const problem = brandKitErrorToProblem(error, requestId, instance);
+  if (problem) return problem;
   if (error instanceof BrandKitNotFoundError) {
     return problemNotFound(requestId, "BrandKit", brandKitId ?? null, instance);
   }
@@ -232,7 +170,7 @@ export async function patchV3BrandKit({
     const result = await updateBrandKit({
       organizationId: access.organizationId,
       brandKitId,
-      ...body,
+      ...withPrecondition(body),
       principal: access.principal,
       isRemoveBrandingAllowed: await getRemoveBrandingPermission(access.organizationId),
     });
@@ -267,9 +205,8 @@ export async function deleteV3BrandKit({
     if (access instanceof Response) return access;
     if (auditLog) auditLog.organizationId = access.organizationId;
 
-    const kit = await getBrandKit(access.organizationId, brandKitId);
-    await deleteBrandKit(access.organizationId, brandKitId);
-    if (auditLog && kit) auditLog.oldObject = { name: kit.name, styling: kit.styling, logo: kit.logo };
+    const deleted = await deleteBrandKit(access.organizationId, brandKitId);
+    if (auditLog) auditLog.oldObject = deleted;
     return noContentResponse({ requestId: context.requestId });
   } catch (error) {
     return toProblem(error, context, "brandKits.delete", brandKitId);

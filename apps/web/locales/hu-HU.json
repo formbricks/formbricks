@@ -3693,6 +3693,7 @@
           "background_image": "Kép",
           "background_none": "Nincs",
           "card": "Kártya",
+          "changed_elsewhere": "Az Ön megnyitása óta valaki más elmentette ezt a márkacsomagot. Az Ön módosításai nem kerültek mentésre. Kérjük, töltse be újra az oldalt a legfrissebb verzió megtekintéséhez.",
           "colors_and_text": "Színek és szöveg",
           "contrast_entry": "{field} · {appearance}",
           "contrast_issues": "{count, plural, one {# kontrasztprobléma} other {# kontrasztprobléma}}",

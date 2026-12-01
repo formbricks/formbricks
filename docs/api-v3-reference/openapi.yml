@@ -12516,6 +12516,7 @@ components:
             - bad_gateway
             - bad_request
             - brand_kit_availability_in_use
+            - brand_kit_changed
             - brand_kit_images_plan_required
             - brand_kit_in_use
             - brand_kit_name_required
@@ -20758,7 +20759,7 @@ components:
           type: boolean
     BrandKitPatchRequest:
       type: object
-      description: Each field left out stays as it is; send at least one. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
       additionalProperties: false
       minProperties: 1
       properties:
@@ -20797,6 +20798,10 @@ components:
           description: Same rules as `faviconUrl`.
         availability:
           $ref: '#/components/schemas/BrandKitAvailability'
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the kit''s `updatedAt` from your last read. The change is applied only if the kit hasn''t changed since; otherwise nothing is written and the request answers **409** `brand_kit_changed`. Omit it to apply the change to the kit as it is stored when the request runs.'
       example:
         styling:
           allowStyleOverwrite: false
@@ -22203,7 +22208,7 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     V3BrandKitConflict:
-      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first.'
+      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first. `brand_kit_changed` (a patch whose `expectedUpdatedAt` is not the kit''s `updatedAt`) carries both timestamps in `details`; nothing was written: re-read the kit and retry.'
       headers:
         X-Request-Id:
           schema:
@@ -22221,7 +22226,19 @@ components:
               - type: object
                 properties:
                   details:
-                    $ref: '#/components/schemas/BrandKitUsage'
+                    anyOf:
+                      - $ref: '#/components/schemas/BrandKitUsage'
+                      - type: object
+                        required:
+                          - expectedUpdatedAt
+                          - currentUpdatedAt
+                        properties:
+                          expectedUpdatedAt:
+                            type: string
+                            format: date-time
+                          currentUpdatedAt:
+                            type: string
+                            format: date-time
           example:
             title: Conflict
             status: 409

@@ -13,6 +13,7 @@ import { toCustomCssSource } from "@/modules/custom-css/lib/source";
 import {
   BRAND_KIT_IN_USE_SURVEYS_LIMIT,
   type TBrandKit,
+  type TBrandKitAvailability,
   type TBrandKitAvailabilityInput,
   type TBrandKitLogoPlacement,
   type TBrandKitSummary,
@@ -22,6 +23,7 @@ import { projectBrandKitsAfterCommit } from "./authorization";
 import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitAvailabilityInUseError,
+  BrandKitChangedError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameRequiredError,
@@ -201,6 +203,12 @@ export { getBrandKitWorkspaceIds, invalidateBrandKitCaches } from "./kit-cache";
 export type TBrandKitUpdate = {
   organizationId: string;
   brandKitId: string;
+  /**
+   * The kit's `updatedAt` from the caller's last read: the save applies only if the kit hasn't changed
+   * since, else `BrandKitChangedError` (CODING_STANDARDS "API Design"). Left out, the save applies to the
+   * kit as stored.
+   */
+  expectedUpdatedAt?: Date;
   name?: string;
   styling?: TWorkspaceStyling;
   logo?: TLogo | null;
@@ -223,20 +231,27 @@ export type TBrandKitUpdate = {
   isRemoveBrandingAllowed?: boolean;
 };
 
+/** The fields of a kit a save can change: the audit records them before and after. */
+const UPDATABLE_FIELDS = [
+  "name",
+  "styling",
+  "logo",
+  "customCss",
+  "logoPlacement",
+  "faviconUrl",
+  "linkPreviewImageUrl",
+  "availability",
+  "availableWorkspaceIds",
+] as const satisfies ReadonlyArray<keyof TBrandKit>;
+
+export type TBrandKitUpdatableFields = Pick<TBrandKit, (typeof UPDATABLE_FIELDS)[number]>;
+
+const pickUpdatableFields = (kit: TBrandKit): TBrandKitUpdatableFields =>
+  Object.fromEntries(UPDATABLE_FIELDS.map((field) => [field, kit[field]])) as TBrandKitUpdatableFields;
+
 export type TBrandKitUpdateResult = {
   kit: TBrandKit;
-  previous: Pick<
-    TBrandKit,
-    | "name"
-    | "styling"
-    | "logo"
-    | "customCss"
-    | "logoPlacement"
-    | "faviconUrl"
-    | "linkPreviewImageUrl"
-    | "availability"
-    | "availableWorkspaceIds"
-  >;
+  previous: TBrandKitUpdatableFields;
   customCssWarnings: TCustomCssWarning[];
 };
 
@@ -244,15 +259,19 @@ const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
 
 /**
  * Save a kit from the editor. It applies to every survey using the kit at once; the cached environment
- * state of every workspace the kit reaches is dropped after the commit. CSS is resolved against the stored
- * revision outside the row lock (the processor is CPU-bound) and re-resolved under it only when another
- * save changed it in between; a real change keeps the replaced CSS as `customCssPrevious`. Throws
- * `CustomCssPlanRequiredError` / `CustomCssInvalidError` for CSS it can't store, and
- * `BrandKitImagesPlanRequiredError` for a new favicon or link preview image without remove-branding.
+ * state of every workspace the kit reaches is dropped after the commit. The kit row is locked for the
+ * save, and what the save is checked and audited against (the precondition, the images gate, the previous
+ * kit) is read under that lock. CSS is resolved against the stored revision outside the lock (the
+ * processor is CPU-bound) and re-resolved under it only when another save changed it in between; a real
+ * change keeps the replaced CSS as `customCssPrevious`. Throws `BrandKitChangedError` when the kit changed
+ * since `expectedUpdatedAt`, `CustomCssPlanRequiredError` / `CustomCssInvalidError` for CSS it can't
+ * store, and `BrandKitImagesPlanRequiredError` for a new favicon or link preview image without
+ * remove-branding.
  */
 export const updateBrandKit = async ({
   organizationId,
   brandKitId,
+  expectedUpdatedAt,
   name,
   styling,
   logo,
@@ -264,15 +283,6 @@ export const updateBrandKit = async ({
   linkPreviewImageUrl,
   isRemoveBrandingAllowed = false,
 }: TBrandKitUpdate): Promise<TBrandKitUpdateResult> => {
-  const before = await prisma.brandKit.findFirst({
-    where: { id: brandKitId, organizationId },
-    select: detailSelect,
-  });
-  if (!before) throw new BrandKitNotFoundError();
-  if (!isRemoveBrandingAllowed && needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })) {
-    throw new BrandKitImagesPlanRequiredError();
-  }
-  const storedBefore = parseStoredCustomCss(before.customCss);
   const resolveCss = (existing: TCustomCssStored | null, charged?: string | null) =>
     resolveCustomCssWriteOrThrow({
       scope: "workspace",
@@ -281,34 +291,55 @@ export const updateBrandKit = async ({
       input: customCss ?? null,
       principal: charged,
     });
-  const resolved = customCss === undefined ? null : await resolveCss(storedBefore, principal);
+  // Only the CSS is read ahead of the lock, to process it outside; it is re-checked under the lock.
+  let storedBefore: TCustomCssStored | null = null;
+  let resolved: Awaited<ReturnType<typeof resolveCss>> | null = null;
+  if (customCss !== undefined) {
+    const unlocked = await prisma.brandKit.findFirst({
+      where: { id: brandKitId, organizationId },
+      select: { customCss: true },
+    });
+    if (!unlocked) throw new BrandKitNotFoundError();
+    storedBefore = parseStoredCustomCss(unlocked.customCss);
+    resolved = await resolveCss(storedBefore, principal);
+  }
 
-  let row: TDetailRow;
   let warnings: TCustomCssWarning[] = resolved?.warnings ?? [];
+  let result: { before: TDetailRow; row: TDetailRow };
   try {
-    row = await prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ customCss: unknown; availability: "all" | "workspaces" }[]>`
-        SELECT "customCss", "availability"::text AS "availability" FROM "BrandKit"
+    result = await prisma.$transaction(async (tx) => {
+      const [locked] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "BrandKit"
         WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
         FOR UPDATE
       `;
       if (!locked) throw new BrandKitNotFoundError();
+      const before = await tx.brandKit.findUniqueOrThrow({ where: { id: brandKitId }, select: detailSelect });
+      if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+        throw new BrandKitChangedError(expectedUpdatedAt, before.updatedAt);
+      }
+      if (
+        !isRemoveBrandingAllowed &&
+        needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })
+      ) {
+        throw new BrandKitImagesPlanRequiredError();
+      }
       if (availability) {
         await writeAvailability(tx, {
           organizationId,
           brandKitId,
-          current: locked.availability,
+          current: before.availability,
           next: availability,
         });
       }
 
       let css = resolved;
-      const current = parseStoredCustomCss(locked.customCss);
+      const current = parseStoredCustomCss(before.customCss);
       if (css && !isSameStoredCustomCss(current, storedBefore)) {
         css = await resolveCss(current);
         warnings = css.warnings;
       }
-      return tx.brandKit.update({
+      const row = await tx.brandKit.update({
         where: { id: brandKitId },
         data: {
           ...(name === undefined ? {} : { name: toName(name) }),
@@ -324,6 +355,7 @@ export const updateBrandKit = async ({
         },
         select: detailSelect,
       });
+      return { before, row };
     });
   } catch (error) {
     if (isUniqueConstraintError(error)) throw new BrandKitNameTakenError();
@@ -334,20 +366,9 @@ export const updateBrandKit = async ({
   // usable in the pickers at once.
   if (availability) await projectBrandKitsAfterCommit([brandKitId]);
   await invalidateBrandKitCaches(brandKitId);
-  const previous = toDetail(before);
   return {
-    kit: toDetail(row),
-    previous: {
-      name: previous.name,
-      styling: previous.styling,
-      logo: previous.logo,
-      customCss: previous.customCss,
-      availability: previous.availability,
-      availableWorkspaceIds: previous.availableWorkspaceIds,
-      logoPlacement: previous.logoPlacement,
-      faviconUrl: previous.faviconUrl,
-      linkPreviewImageUrl: previous.linkPreviewImageUrl,
-    },
+    kit: toDetail(result.row),
+    previous: pickUpdatableFields(toDetail(result.before)),
     customCssWarnings: warnings,
   };
 };
@@ -405,7 +426,7 @@ const writeAvailability = async (
   }: {
     organizationId: string;
     brandKitId: string;
-    current: "all" | "workspaces";
+    current: TBrandKitAvailability;
     next: TBrandKitAvailabilityInput;
   }
 ): Promise<void> => {
@@ -525,20 +546,28 @@ export const getFreshBrandKit = async (workspaceId: string): Promise<{ id: strin
   return workspace.defaultBrandKit;
 };
 
+/** What a deleted kit was, for the audit: read under the delete's lock. */
+export type TDeletedBrandKit = Pick<TBrandKit, "name" | "styling" | "logo">;
+
 /**
- * Delete a kit nothing uses. A kit used by a survey or as a Workspace default kit, or the Organization
- * default kit, throws `BrandKitInUseError` with what uses it. The kit row is locked; the NO ACTION foreign
- * keys refuse a use that lands after the check, which answers the same error.
+ * Delete a kit nothing uses, and answer what it was. A kit used by a survey or as a Workspace default
+ * kit, or the Organization default kit, throws `BrandKitInUseError` with what uses it. The kit row is
+ * locked and read under the lock; the NO ACTION foreign keys refuse a use that lands after the check,
+ * which answers the same error.
  */
-export const deleteBrandKit = async (organizationId: string, brandKitId: string): Promise<void> => {
+export const deleteBrandKit = async (organizationId: string, brandKitId: string): Promise<TDeletedBrandKit> => {
   try {
-    await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "BrandKit"
         WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
         FOR UPDATE
       `;
       if (!locked) throw new BrandKitNotFoundError();
+      const deleted = await tx.brandKit.findUniqueOrThrow({
+        where: { id: brandKitId },
+        select: { name: true, styling: true, logo: true },
+      });
       const isOrganizationDefault =
         (await tx.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) > 0;
       const usage = await readUsage(tx, brandKitId, isOrganizationDefault);
@@ -546,6 +575,7 @@ export const deleteBrandKit = async (organizationId: string, brandKitId: string)
         throw new BrandKitInUseError(usage);
       }
       await tx.brandKit.delete({ where: { id: brandKitId } });
+      return { name: deleted.name, styling: deleted.styling, logo: deleted.logo ?? null };
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
