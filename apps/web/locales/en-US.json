@@ -3322,7 +3322,7 @@
       "brand_kit": "Brand kit",
       "brand_kit_settings_description": "Surveys in this workspace start with this kit.",
       "brand_kits_could_not_be_loaded": "Couldn't load the brand kits.",
-      "edit_brand_kit": "Edit {{name}}",
+      "edit_brand_kit": "Edit {name}",
       "email_customization": "Email Customization",
       "email_customization_description": "Change the look and feel of emails Formbricks sends out on your behalf.",
       "font": "Font",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Suggested colors generated successfully. Press “Save” to persist the changes.",
       "survey_overrides": "Survey overrides",
       "workspace_default_kit_update_failed": "Couldn't change the workspace's brand kit. Please try again.",
-      "workspace_default_kit_updated": "New surveys in this workspace now start with {{name}}."
+      "workspace_default_kit_updated": "New surveys in this workspace now start with {name}."
     },
     "segments": {
       "add_filter_below": "Add filter below",
@@ -4555,8 +4555,8 @@
         "brand_color": "Brand color",
         "brand_color_description": "Applied to buttons, links and highlights.",
         "brand_kit": "Brand kit",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} doesn't allow custom styling in surveys.",
-        "brand_kit_picker_description": "{{name}} is this workspace's default. Pick another kit for this survey.",
+        "brand_kit_does_not_allow_custom_styling": "{name} doesn't allow custom styling in surveys.",
+        "brand_kit_picker_description": "{name} is this workspace's default. Pick another kit for this survey.",
         "brand_kit_picker_description_no_default": "Pick the brand kit this survey uses.",
         "brand_kits_could_not_be_loaded": "Couldn't load the other brand kits. Reload the page to try again.",
         "brightness": "Brightness",

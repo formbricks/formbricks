@@ -3322,7 +3322,7 @@
       "brand_kit": "Kit de marca",
       "brand_kit_settings_description": "Os inquéritos neste espaço de trabalho começam com este kit.",
       "brand_kits_could_not_be_loaded": "Não foi possível carregar os kits de marca.",
-      "edit_brand_kit": "Editar {{name}}",
+      "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalização de e-mail",
       "email_customization_description": "Altera a aparência dos e-mails que a Formbricks envia em teu nome.",
       "font": "Tipo de letra",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Cores sugeridas geradas com sucesso. Prime “Guardar” para persistir as alterações.",
       "survey_overrides": "Substituições por inquérito",
       "workspace_default_kit_update_failed": "Não foi possível alterar o kit de marca do espaço de trabalho. Tenta novamente.",
-      "workspace_default_kit_updated": "Os novos inquéritos neste espaço de trabalho passam a começar com {{name}}."
+      "workspace_default_kit_updated": "Os novos inquéritos neste espaço de trabalho passam a começar com {name}."
     },
     "segments": {
       "add_filter_below": "Adicionar filtro abaixo",
@@ -4555,8 +4555,8 @@
         "brand_color": "Cor da marca",
         "brand_color_description": "Aplicado a botões, links e destaques.",
         "brand_kit": "Kit de marca",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} não permite estilos personalizados nos inquéritos.",
-        "brand_kit_picker_description": "{{name}} é o kit predefinido deste espaço de trabalho. Escolhe outro kit para este inquérito.",
+        "brand_kit_does_not_allow_custom_styling": "{name} não permite estilos personalizados nos inquéritos.",
+        "brand_kit_picker_description": "{name} é o predefinido deste espaço de trabalho. Escolhe outro kit para este inquérito.",
         "brand_kit_picker_description_no_default": "Escolhe o kit de marca que este inquérito utiliza.",
         "brand_kits_could_not_be_loaded": "Não foi possível carregar os outros kits de marca. Recarrega a página para tentar novamente.",
         "brightness": "Brilho",

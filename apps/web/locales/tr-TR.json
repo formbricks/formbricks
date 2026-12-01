@@ -3322,7 +3322,7 @@
       "brand_kit": "Marka kiti",
       "brand_kit_settings_description": "Bu çalışma alanındaki anketler bu kitle başlar.",
       "brand_kits_could_not_be_loaded": "Marka kitleri yüklenemedi.",
-      "edit_brand_kit": "{{name}} kitini düzenle",
+      "edit_brand_kit": "{name} kitini düzenle",
       "email_customization": "E-posta Özelleştirme",
       "email_customization_description": "Formbricks'in senin adına gönderdiği e-postaların görünümünü ve hissini değiştir.",
       "font": "Yazı tipi",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Önerilen renkler başarıyla oluşturuldu. Değişiklikleri kaydetmek için \"Kaydet\" butonuna bas.",
       "survey_overrides": "Anket geçersiz kılmaları",
       "workspace_default_kit_update_failed": "Çalışma alanının marka kiti değiştirilemedi. Lütfen tekrar dene.",
-      "workspace_default_kit_updated": "Bu çalışma alanındaki yeni anketler artık {{name}} ile başlıyor."
+      "workspace_default_kit_updated": "Bu çalışma alanındaki yeni anketler artık {name} ile başlıyor."
     },
     "segments": {
       "add_filter_below": "Aşağıya filtre ekle",
@@ -4555,8 +4555,8 @@
         "brand_color": "Marka rengi",
         "brand_color_description": "Düğmelere, bağlantılara ve vurgulara uygulanır.",
         "brand_kit": "Marka kiti",
-        "brand_kit_does_not_allow_custom_styling": "{{name}}, anketlerde özel stillendirmeye izin vermiyor.",
-        "brand_kit_picker_description": "{{name}}, bu çalışma alanının varsayılanı. Bu anket için başka bir kit seç.",
+        "brand_kit_does_not_allow_custom_styling": "{name}, anketlerde özel stillendirmeye izin vermiyor.",
+        "brand_kit_picker_description": "{name}, bu çalışma alanının varsayılanı. Bu anket için başka bir kit seç.",
         "brand_kit_picker_description_no_default": "Bu anketin kullanacağı marka kitini seç.",
         "brand_kits_could_not_be_loaded": "Diğer marka kitleri yüklenemedi. Tekrar denemek için sayfayı yenile.",
         "brightness": "Parlaklık",

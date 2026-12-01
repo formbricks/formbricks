@@ -3322,7 +3322,7 @@
       "brand_kit": "Arculati csomag",
       "brand_kit_settings_description": "Az ezen a munkaterületen létrehozott felmérések ezzel a csomaggal indulnak.",
       "brand_kits_could_not_be_loaded": "Az arculati csomagok betöltése nem sikerült.",
-      "edit_brand_kit": "{{name}} szerkesztése",
+      "edit_brand_kit": "{name} szerkesztése",
       "email_customization": "E-mail személyre szabás",
       "email_customization_description": "Azon e-mailek megjelenésének megváltoztatása, amelyeket a Formbricks az Ön nevében küld ki.",
       "font": "Betűtípus",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Az ajánlott színek sikeresen előállítva. Nyomja meg a „Mentés” gombot a változtatások mentéséhez.",
       "survey_overrides": "Felmérésszintű felülbírálások",
       "workspace_default_kit_update_failed": "A munkaterület arculati csomagjának módosítása nem sikerült. Kérjük, próbálja meg újra.",
-      "workspace_default_kit_updated": "Az ezen a munkaterületen létrehozott új felmérések mostantól a következő arculati csomaggal indulnak: {{name}}."
+      "workspace_default_kit_updated": "A munkaterület új felmérései mostantól a következő márkacsomaggal indulnak: {name}."
     },
     "segments": {
       "add_filter_below": "Szűrő hozzáadása lent",
@@ -4555,8 +4555,8 @@
         "brand_color": "Márkajel színe",
         "brand_color_description": "Gombokra, hivatkozásokra és kiemelésekre alkalmazva.",
         "brand_kit": "Arculati csomag",
-        "brand_kit_does_not_allow_custom_styling": "A következő arculati csomag nem engedélyezi az egyéni stílusok használatát a felmérésekben: {{name}}.",
-        "brand_kit_picker_description": "A munkaterület alapértelmezett csomagja: {{name}}. Ehhez a felméréshez másik csomagot is választhat.",
+        "brand_kit_does_not_allow_custom_styling": "A(z) {name} márkacsomag nem teszi lehetővé az egyéni stílusbeállításokat a felmérésekben.",
+        "brand_kit_picker_description": "A(z) {name} a munkaterület alapértelmezett márkacsomagja. Kérjük, válasszon másik csomagot ehhez a felméréshez.",
         "brand_kit_picker_description_no_default": "Kérjük, válassza ki a felméréshez használni kívánt arculati csomagot.",
         "brand_kits_could_not_be_loaded": "A többi arculati csomag betöltése nem sikerült. Az újrapróbálkozáshoz kérjük, töltse újra az oldalt.",
         "brightness": "Fényerő",

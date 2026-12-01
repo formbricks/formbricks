@@ -3322,7 +3322,7 @@
       "brand_kit": "Varumärkespaket",
       "brand_kit_settings_description": "Enkäter i den här arbetsytan utgår från det här paketet.",
       "brand_kits_could_not_be_loaded": "Det gick inte att läsa in varumärkespaketen.",
-      "edit_brand_kit": "Redigera {{name}}",
+      "edit_brand_kit": "Redigera {name}",
       "email_customization": "E-postanpassning",
       "email_customization_description": "Ändra utseendet på de e-postmeddelanden som Formbricks skickar åt dig.",
       "font": "Typsnitt",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Föreslagna färger har genererats. Tryck på ”Spara” för att spara ändringarna.",
       "survey_overrides": "Enkätspecifika anpassningar",
       "workspace_default_kit_update_failed": "Det gick inte att ändra arbetsytans varumärkespaket. Försök igen.",
-      "workspace_default_kit_updated": "Nya enkäter i den här arbetsytan utgår nu från {{name}}."
+      "workspace_default_kit_updated": "Nya enkäter i den här arbetsytan börjar nu med {name}."
     },
     "segments": {
       "add_filter_below": "Lägg till filter nedan",
@@ -4555,8 +4555,8 @@
         "brand_color": "Varumärkesfärg",
         "brand_color_description": "Används för knappar, länkar och markeringar.",
         "brand_kit": "Varumärkespaket",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} tillåter inte anpassad formgivning i enkäter.",
-        "brand_kit_picker_description": "{{name}} är standard för den här arbetsytan. Välj ett annat paket för den här enkäten.",
+        "brand_kit_does_not_allow_custom_styling": "{name} tillåter inte anpassad formgivning i enkäter.",
+        "brand_kit_picker_description": "{name} är standard för den här arbetsytan. Välj ett annat kit för den här enkäten.",
         "brand_kit_picker_description_no_default": "Välj vilket varumärkespaket den här enkäten ska använda.",
         "brand_kits_could_not_be_loaded": "Det gick inte att läsa in de andra varumärkespaketen. Ladda om sidan och försök igen.",
         "brightness": "Ljusstyrka",

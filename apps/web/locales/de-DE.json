@@ -3322,7 +3322,7 @@
       "brand_kit": "Brand-Kit",
       "brand_kit_settings_description": "Umfragen in diesem Workspace starten mit diesem Kit.",
       "brand_kits_could_not_be_loaded": "Die Brand-Kits konnten nicht geladen werden.",
-      "edit_brand_kit": "{{name}} bearbeiten",
+      "edit_brand_kit": "{name} bearbeiten",
       "email_customization": "E-Mail-Anpassung",
       "email_customization_description": "Ändere das Aussehen und die Gestaltung von E-Mails, die Formbricks in deinem Namen versendet.",
       "font": "Schriftart",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Vorgeschlagene Farben erfolgreich generiert. Drücke „Speichern“, um die Änderungen zu übernehmen.",
       "survey_overrides": "Umfragespezifische Anpassungen",
       "workspace_default_kit_update_failed": "Das Brand-Kit des Workspace konnte nicht geändert werden. Bitte versuch es noch einmal.",
-      "workspace_default_kit_updated": "Neue Umfragen in diesem Workspace starten jetzt mit {{name}}."
+      "workspace_default_kit_updated": "Neue Umfragen in diesem Workspace starten jetzt mit {name}."
     },
     "segments": {
       "add_filter_below": "Filter darunter hinzufügen",
@@ -4555,8 +4555,8 @@
         "brand_color": "Markenfarbe",
         "brand_color_description": "Wird auf Buttons, Links und Hervorhebungen angewendet.",
         "brand_kit": "Brand-Kit",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} erlaubt kein individuelles Styling in Umfragen.",
-        "brand_kit_picker_description": "{{name}} ist der Standard dieses Workspace. Wähle ein anderes Kit für diese Umfrage.",
+        "brand_kit_does_not_allow_custom_styling": "{name} erlaubt keine individuelle Gestaltung in Umfragen.",
+        "brand_kit_picker_description": "{name} ist der Standard für diesen Workspace. Wähle ein anderes Kit für diese Umfrage.",
         "brand_kit_picker_description_no_default": "Wähle das Brand-Kit, das diese Umfrage verwendet.",
         "brand_kits_could_not_be_loaded": "Die anderen Brand-Kits konnten nicht geladen werden. Lade die Seite neu und versuch es noch einmal.",
         "brightness": "Helligkeit",

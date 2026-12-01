@@ -3322,7 +3322,7 @@
       "brand_kit": "Фирменный стиль",
       "brand_kit_settings_description": "Опросы в этом рабочем пространстве создаются с использованием этого набора.",
       "brand_kits_could_not_be_loaded": "Не удалось загрузить наборы фирменного стиля.",
-      "edit_brand_kit": "Редактировать {{name}}",
+      "edit_brand_kit": "Изменить «{name}»",
       "email_customization": "Настройка email",
       "email_customization_description": "Измените внешний вид писем, которые Formbricks отправляет от вашего имени.",
       "font": "Шрифт",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Рекомендованные цвета успешно сгенерированы. Нажмите «Сохранить», чтобы применить изменения.",
       "survey_overrides": "Переопределения для опросов",
       "workspace_default_kit_update_failed": "Не удалось изменить набор фирменного стиля рабочего пространства. Попробуйте ещё раз.",
-      "workspace_default_kit_updated": "Новые опросы в этом рабочем пространстве теперь создаются с набором {{name}}."
+      "workspace_default_kit_updated": "Новые опросы в этом рабочем пространстве теперь создаются с использованием «{name}»."
     },
     "segments": {
       "add_filter_below": "Добавить фильтр ниже",
@@ -4555,8 +4555,8 @@
         "brand_color": "Фирменный цвет",
         "brand_color_description": "Применяется к кнопкам, ссылкам и выделениям.",
         "brand_kit": "Фирменный стиль",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} не разрешает настраивать оформление в опросах.",
-        "brand_kit_picker_description": "{{name}} — набор по умолчанию для этого рабочего пространства. Выберите другой набор для этого опроса.",
+        "brand_kit_does_not_allow_custom_styling": "«{name}» не позволяет настраивать оформление опросов.",
+        "brand_kit_picker_description": "«{name}» — набор по умолчанию в этом рабочем пространстве. Выбери другой набор для этого опроса.",
         "brand_kit_picker_description_no_default": "Выберите набор фирменного стиля для этого опроса.",
         "brand_kits_could_not_be_loaded": "Не удалось загрузить другие наборы фирменного стиля. Перезагрузите страницу и попробуйте снова.",
         "brightness": "Яркость",

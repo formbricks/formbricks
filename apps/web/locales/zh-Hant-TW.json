@@ -3322,7 +3322,7 @@
       "brand_kit": "品牌套件",
       "brand_kit_settings_description": "此工作區中的問卷會預設使用這個套件。",
       "brand_kits_could_not_be_loaded": "無法載入品牌套件。",
-      "edit_brand_kit": "編輯 {{name}}",
+      "edit_brand_kit": "編輯 {name}",
       "email_customization": "電子郵件自訂化",
       "email_customization_description": "變更 Formbricks 代表您發送的電子郵件外觀與風格。",
       "font": "字型",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "已成功產生建議色彩。請按「Save」以儲存變更。",
       "survey_overrides": "問卷覆寫設定",
       "workspace_default_kit_update_failed": "無法變更工作區的品牌套件,請再試一次。",
-      "workspace_default_kit_updated": "此工作區的新問卷現在會預設使用 {{name}}。"
+      "workspace_default_kit_updated": "此工作區中新建立的問卷現在會預設使用 {name}。"
     },
     "segments": {
       "add_filter_below": "在下方新增篩選器",
@@ -4555,8 +4555,8 @@
         "brand_color": "品牌顏色",
         "brand_color_description": "應用於按鈕、連結和重點標示。",
         "brand_kit": "品牌套件",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} 不允許在問卷中自訂樣式。",
-        "brand_kit_picker_description": "{{name}} 是此工作區的預設套件。你可以為這份問卷選擇其他套件。",
+        "brand_kit_does_not_allow_custom_styling": "{name} 不允許在問卷中自訂樣式。",
+        "brand_kit_picker_description": "{name} 是此工作區的預設值。你可以為這份問卷選擇其他品牌套件。",
         "brand_kit_picker_description_no_default": "選擇這份問卷要使用的品牌套件。",
         "brand_kits_could_not_be_loaded": "無法載入其他品牌套件。請重新載入頁面再試一次。",
         "brightness": "亮度",
