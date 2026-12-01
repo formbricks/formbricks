@@ -168,8 +168,14 @@ test.describe("Organization general settings", () => {
       });
 
     await test.step("rename the organization", async () => {
-      await page.getByPlaceholder("e.g. Acme Inc.").fill(`Renamed Org ${run}`);
-      await page.getByRole("button", { name: "Update" }).click();
+      // The first input on a freshly loaded page: a fill that lands before hydration never reaches the
+      // form, which keeps Update disabled, so refill until the form has it.
+      const update = page.getByRole("button", { name: "Update" });
+      await expect(async () => {
+        await page.getByPlaceholder("e.g. Acme Inc.").fill(`Renamed Org ${run}`);
+        await expect(update).toBeEnabled({ timeout: 2_000 });
+      }).toPass({ timeout: 30_000 });
+      await update.click();
 
       await expect(page.getByText("Organization name updated successfully")).toBeVisible();
       await expect.poll(async () => (await storedOrganization())?.name).toBe(`Renamed Org ${run}`);

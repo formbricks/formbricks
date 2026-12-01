@@ -35,6 +35,9 @@ test.describe("Survey Styling", async () => {
     const user = await users.create();
     await user.login();
     await page.goto(`/workspaces/${user.workspaceId}/settings/workspace/look`);
+    // The live preview loads its survey bundle after the page; on the first page of a fresh session that
+    // can take longer than an assertion's default 5s, so wait for it to mount before reading it.
+    await expect(page.locator("#fbjs").first()).toBeAttached({ timeout: 30_000 });
 
     const openHeadlineSettings = async () => {
       await openAccordion(page, "Survey styling");
