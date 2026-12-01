@@ -5,8 +5,8 @@ import { cn } from "@/lib/cn";
  * One group of a step panel: a short title (with an optional one-line purpose and a control on the
  * right), the fields that answer that one question, and an optional footer note. Panels use one card
  * per question the user answers ("which survey", "when does Then run", "who gets it"), so related
- * fields read together and the help text sits next to what it explains. The step name stays above
- * the cards, uncarded, as the step's identity. Don't wrap a single obvious field in a card of its own.
+ * fields read together and the help text sits next to what it explains. The step name is a card
+ * too, so every setting reads the same way.
  */
 export const InspectorCard = ({
   title,
@@ -15,6 +15,7 @@ export const InspectorCard = ({
   footer,
   children,
   bodyClassName,
+  headerDivider = true,
 }: Readonly<{
   title: ReactNode;
   description?: ReactNode;
@@ -25,13 +26,15 @@ export const InspectorCard = ({
   children?: ReactNode;
   /** Override the body's spacing, e.g. for a list that runs edge to edge. */
   bodyClassName?: string;
+  /** Off for a body that continues the header, e.g. a sub-option of the header's switch. */
+  headerDivider?: boolean;
 }>) => (
   <section className="overflow-hidden rounded-lg border border-slate-200 bg-white">
     {/* The divider and semibold title set the card's heading apart from the field labels inside it. */}
     <header
       className={cn(
         "flex items-start justify-between gap-3 px-3 py-2.5",
-        children ? "border-b border-slate-100" : undefined
+        children && headerDivider ? "border-b border-slate-100" : undefined
       )}>
       <div className="flex min-w-0 flex-col gap-0.5">
         <h3 className="text-sm font-semibold text-slate-900">{title}</h3>

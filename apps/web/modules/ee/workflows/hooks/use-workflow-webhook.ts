@@ -6,6 +6,7 @@ import {
   getWorkflowWebhook,
   listWorkflowSamples,
   regenerateWorkflowWebhook,
+  resetWorkflowSample,
   setWorkflowExpectedResponse,
   setWorkflowSample,
 } from "../lib/api-client";
@@ -33,7 +34,7 @@ export const useWorkflowWebhook = ({
     refetchInterval: refetchInterval ? (query) => refetchInterval(query.state.data) : undefined,
   });
 
-/** Regenerate the Secret URL and replace the Sample payload, keeping the cached webhook in step. */
+/** Regenerate the Secret URL and replace or reset the Sample payload, keeping the cached webhook in step. */
 export const useWorkflowWebhookMutations = (workflowId: string) => {
   const queryClient = useQueryClient();
   const queryKey = workflowKeys.webhook(workflowId);
@@ -51,7 +52,20 @@ export const useWorkflowWebhookMutations = (workflowId: string) => {
       ),
   });
 
-  return { regenerate, setSample };
+  // Back to waiting for a first call: no expected payload, no last call.
+  const resetSample = useMutation({
+    mutationFn: () => resetWorkflowSample(workflowId),
+    onSuccess: () => {
+      queryClient.setQueryData<TWorkflowWebhookResource>(queryKey, (current) =>
+        current
+          ? { ...current, sample: null, lastCall: null, lastCalledAt: null, lastCallerIp: null }
+          : current
+      );
+      void queryClient.invalidateQueries({ queryKey: workflowKeys.samples(workflowId) });
+    },
+  });
+
+  return { regenerate, setSample, resetSample };
 };
 
 /**

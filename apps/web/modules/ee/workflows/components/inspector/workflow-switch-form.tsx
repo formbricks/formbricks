@@ -204,6 +204,9 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
                       id={`switch-${node.id}-case-${switchCase.id}-value`}
                       aria-label={valueLabel}
                       withInput={isTypedValue(right)}
+                      // A picked value shows an X instead of the chevron; cleared, the case is back to
+                      // how a new one starts (pick a choice), and text typed before a pick stays typed.
+                      clearable
                       showSearch={false}
                       inputProps={{ placeholder: t("workspace.surveys.edit.select_or_type_value") }}
                       groupedOptions={getChoiceValueOptions(choiceQuestion, switchCase.operator, t)}
@@ -252,6 +255,7 @@ export const WorkflowSwitchForm = ({ node, isEditable, onChange }: Readonly<Work
                       id={`switch-${node.id}-case-${switchCase.id}-value`}
                       aria-label={valueLabel}
                       withInput
+                      clearable
                       showSearch={false}
                       inputProps={{ placeholder: t("workspace.surveys.edit.select_or_type_value") }}
                       groupedOptions={variableOptions}

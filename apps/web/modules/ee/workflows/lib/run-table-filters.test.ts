@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import {
   getRunFilterProperties,
   isShowingTestRuns,
-  setHideTestRuns,
+  setShowTestRuns,
   toRunListFilters,
 } from "./run-table-filters";
 
@@ -22,13 +22,16 @@ describe("runs table filters", () => {
     ]);
   });
 
-  test("hides test runs until the gear switches Hide test runs off", () => {
+  test("lists Runs by default and only Test runs once switched to them", () => {
     expect(toRunListFilters([], { workflowId: "wf_1" })).toEqual({ workflowId: "wf_1", isDryRun: false });
 
-    const shown = setHideTestRuns([], false);
-    expect(isShowingTestRuns(shown)).toBe(true);
-    expect(toRunListFilters(shown, { workflowId: "wf_1" })).toEqual({ workflowId: "wf_1" });
-    expect(setHideTestRuns(shown, true)).toEqual([]);
+    const testRuns = setShowTestRuns([], true);
+    expect(isShowingTestRuns(testRuns)).toBe(true);
+    expect(toRunListFilters(testRuns, { workflowId: "wf_1" })).toEqual({
+      workflowId: "wf_1",
+      isDryRun: true,
+    });
+    expect(setShowTestRuns(testRuns, false)).toEqual([]);
   });
 
   test("Status and Trigger filters become the API's statusIn and triggerTypeIn", () => {

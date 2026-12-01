@@ -15,6 +15,7 @@ import {
 import type { TWorkflowVariableOption } from "@/modules/ee/workflows/lib/variable-picker";
 import { Button } from "@/modules/ui/components/button";
 import type { TEditorRecallSource } from "@/modules/ui/components/editor/components/recall-source";
+import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import {
@@ -24,7 +25,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 export interface TWorkflowLinkSurveyOption {
   id: string;
@@ -77,9 +78,7 @@ export const WorkflowEmailSurveyLinkPopover = ({
               </Button>
             </PopoverTrigger>
           </TooltipTrigger>
-          <TooltipContent>
-            <p>{t("workspace.workflows.email_survey_link_tooltip")}</p>
-          </TooltipContent>
+          <InfoTooltipContent>{t("workspace.workflows.email_survey_link_tooltip")}</InfoTooltipContent>
         </Tooltip>
       </TooltipProvider>
       <PopoverContent align="end" className="w-96">
@@ -130,7 +129,7 @@ const SurveyLinkForm = ({
         <Select
           value={draft.surveyId}
           onValueChange={(surveyId) => setDraft((current) => ({ ...current, surveyId }))}>
-          <SelectTrigger id="workflow-email-survey-link-survey" className="bg-white">
+          <SelectTrigger id="workflow-email-survey-link-survey" className="h-10 bg-white">
             <SelectValue placeholder={t("workspace.workflows.email_survey_link_placeholder")} />
           </SelectTrigger>
           <SelectContent>
@@ -187,7 +186,8 @@ const SurveyLinkForm = ({
                     <Button
                       type="button"
                       variant="ghost"
-                      size="icon"
+                      size="icon-sm"
+                      className="text-slate-500"
                       aria-label={t("common.remove")}
                       onClick={() => setValue(row.key, "")}>
                       <Trash2Icon />

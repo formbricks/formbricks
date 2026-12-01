@@ -32,9 +32,9 @@ helpdesk, an order shipped, a data layer or ETL tool that finds a new customer. 
   </Step>
 
   <Step title="Set the expected payload">
-    The **expected payload** is the JSON your system sends. Write or paste it in the trigger, or send one real call
-    while the workflow is still a draft and select **Use as expected payload**, or **Edit it first** to change it
-    before you save it. Its fields become the Variables the
+    The **expected payload** is the JSON your system sends. Send one example request to the URL while the workflow is
+    still a draft and select **Confirm payload**. If you can't send one, select **Paste example payload** and paste
+    it instead. Its fields become the Variables the
     `@` picker offers, and a [Test run](/workflows/test-runs) sends it. A workflow can't be enabled without one.
   </Step>
 
@@ -91,8 +91,10 @@ What happens next depends on the workflow's status:
 | **Draft** or **Disabled** | Keeps the payload as the last call and starts no run. Answers `202` with `runId: null`. |
 | **Archived**            | Answers `404`.                                                                        |
 
-A call never changes the expected payload. When a call arrives with different fields, the trigger shows it so you can
-**Review** it and **Use it instead**, or keep the current one.
+A call never changes the expected payload. When a call arrives with different fields, the trigger shows which fields
+are new and which are gone; select **Accept changes** to use it instead, or **Reject** to keep the current one. To
+start over, select **Reset payload** (the arrow in the card's header): the trigger then waits for a new example
+request.
 
 A successful answer looks like this:
 

@@ -463,6 +463,18 @@ export async function setWorkflowSample(
   return readDataResponse<TWorkflowSampleResource>(response);
 }
 
+/** Reset payload: removes the Webhook trigger's expected payload and last call, so it waits for a new call. */
+export async function resetWorkflowSample(workflowId: string): Promise<void> {
+  const response = await fetch(`/api/internal/workflows/${workflowId}/webhook-sample`, {
+    method: "DELETE",
+    cache: "no-store",
+    signal: AbortSignal.timeout(MUTATION_TIMEOUT_MS),
+  });
+  if (!response.ok) {
+    throw await parseV3ApiError(response);
+  }
+}
+
 /** Sets an HTTP request step's expected response body (ADR 0054): the body its API answers with. */
 export async function setWorkflowExpectedResponse(
   workflowId: string,

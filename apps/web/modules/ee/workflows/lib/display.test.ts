@@ -32,25 +32,25 @@ describe("getWorkflowStatusBadge", () => {
 
 describe("getWorkflowRunStatusBadge", () => {
   test.each([
-    ["completed", "common.completed", "success"],
-    ["failed", "common.failed", "error"],
-    ["running", "common.running", "warning"],
-    ["canceled", "common.canceled", "gray"],
-    ["queued", "common.queued", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowRunStatusBadge(status, t)).toEqual({ label, type });
+    ["completed", "common.completed", "success", "double"],
+    ["failed", "common.failed", "error", undefined],
+    ["running", "common.running", "warning", undefined],
+    ["canceled", "common.canceled", "gray", undefined],
+    ["queued", "common.queued", "gray", undefined],
+  ] as const)("maps %s to label %s / type %s (tick %s)", (status, label, type, tick) => {
+    expect(getWorkflowRunStatusBadge(status, t)).toEqual(tick ? { label, type, tick } : { label, type });
   });
 });
 
 describe("getWorkflowRunLogStatusBadge", () => {
   test.each([
-    ["succeeded", "common.succeeded", "success"],
-    ["failed", "common.failed", "error"],
-    ["running", "common.running", "warning"],
-    ["skipped", "common.skipped", "gray"],
-    ["pending", "common.pending", "gray"],
-  ] as const)("maps %s to label %s / type %s", (status, label, type) => {
-    expect(getWorkflowRunLogStatusBadge(status, t)).toEqual({ label, type });
+    ["succeeded", "common.succeeded", "success", "single"],
+    ["failed", "common.failed", "error", undefined],
+    ["running", "common.running", "warning", undefined],
+    ["skipped", "common.skipped", "gray", undefined],
+    ["pending", "common.pending", "gray", undefined],
+  ] as const)("maps %s to label %s / type %s (tick %s)", (status, label, type, tick) => {
+    expect(getWorkflowRunLogStatusBadge(status, t)).toEqual(tick ? { label, type, tick } : { label, type });
   });
 });
 
