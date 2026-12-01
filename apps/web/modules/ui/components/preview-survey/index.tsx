@@ -279,8 +279,7 @@ export const PreviewSurvey = ({
 
   const styling: TSurveyStyling | TWorkspaceStyling = useMemo(
     () =>
-      resolveSurveyLook({ workspace: { styling: workspace.styling }, survey: { styling: survey.styling } })
-        .styling,
+      resolveSurveyLook({ kit: { styling: workspace.styling }, survey: { styling: survey.styling } }).styling,
     [workspace.styling, survey.styling]
   );
 

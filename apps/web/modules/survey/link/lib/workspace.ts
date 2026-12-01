@@ -7,18 +7,25 @@ import { ZId } from "@formbricks/types/common";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { TOrganizationBilling, TOrganizationWhitelabel } from "@formbricks/types/organizations";
+import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { validateInputs } from "@/lib/utils/validate";
+import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-kits/lib/kit-look";
 
-type TWorkspaceForLinkSurvey = Pick<
-  Workspace,
-  "id" | "name" | "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts"
->;
+/**
+ * The workspace as a link survey shows it. `styling` and `logo` are the look of the survey's brand kit
+ * (ADR-0065), which `resolveSurveyLook` takes as the kit; the workspace keeps its branding and scripts.
+ */
+type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "linkSurveyBranding" | "customHeadScripts"> & {
+  styling: TWorkspaceStyling;
+  logo: TLogo | null;
+};
 
 export interface TWorkspaceContextForLinkSurvey {
   workspace: TWorkspaceForLinkSurvey;
   /**
-   * Stored workspace custom CSS (ENG-3552), source included. Deliberately NOT on `workspace`, which is
-   * handed to client components as a whole; only its compiled form reaches the browser.
+   * Stored custom CSS of the survey's brand kit (ENG-3552), source included. Deliberately NOT on
+   * `workspace`, which is handed to client components as a whole; only its compiled form reaches the
+   * browser.
    */
   customCss: TCustomCssStored | null;
   organizationId: string;
@@ -28,17 +35,18 @@ export interface TWorkspaceContextForLinkSurvey {
 
 /**
  * Fetches all workspace-related data needed for link surveys in a single optimized query.
- * Combines workspace, organization, and billing data using Prisma relationships to minimize
- * database round trips.
+ * Combines workspace, organization, billing and the survey's brand kit using Prisma relationships to
+ * minimize database round trips.
  *
  * @param workspaceId - The workspace identifier
- * @returns Object containing workspace styling data, organization ID, and billing information
- * @throws ResourceNotFoundError if workspace or organization not found
+ * @param brandKitId - The survey's brand kit (ADR-0065)
+ * @returns Object containing the kit's look, organization ID, and billing information
+ * @throws ResourceNotFoundError if workspace, organization or kit not found
  * @throws DatabaseError if database query fails
  */
 export const getWorkspaceContextForLinkSurvey = reactCache(
-  async (workspaceId: string): Promise<TWorkspaceContextForLinkSurvey> => {
-    validateInputs([workspaceId, ZId]);
+  async (workspaceId: string, brandKitId: string): Promise<TWorkspaceContextForLinkSurvey> => {
+    validateInputs([workspaceId, ZId], [brandKitId, ZId]);
 
     try {
       const workspace = await prisma.workspace.findUnique({
@@ -46,15 +54,14 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
         select: {
           id: true,
           name: true,
-          styling: true,
-          logo: true,
           linkSurveyBranding: true,
           customHeadScripts: true,
-          customCss: true,
           organizationId: true,
           organization: {
             select: {
               id: true,
+              // Scoped to the workspace's organization: a kit id from elsewhere finds nothing.
+              brandKits: { where: { id: brandKitId }, select: brandKitLookWithCssSelect },
               billing: {
                 select: {
                   stripeCustomerId: true,
@@ -81,16 +88,21 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
         throw new ResourceNotFoundError("OrganizationBilling", workspace.organization.id);
       }
 
+      const [brandKit] = workspace.organization.brandKits;
+      if (!brandKit) {
+        throw new ResourceNotFoundError("BrandKit", brandKitId);
+      }
+
       return {
         workspace: {
           id: workspace.id,
           name: workspace.name,
-          styling: workspace.styling,
-          logo: workspace.logo,
+          styling: brandKit.styling,
+          logo: brandKit.logo,
           linkSurveyBranding: workspace.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },
-        customCss: (workspace.customCss as TCustomCssStored | null) ?? null,
+        customCss: brandKit.customCss ?? null,
         organizationId: workspace.organizationId,
         organizationBilling: {
           stripeCustomerId: workspace.organization.billing.stripeCustomerId,
@@ -111,13 +123,17 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
   }
 );
 
+/** The workspace with its Workspace default kit's look (ADR-0065), for pages shown without a survey. */
 export const getWorkspaceById = reactCache(
   async (
     workspaceId: string
-  ): Promise<Pick<
-    Workspace,
-    "styling" | "logo" | "linkSurveyBranding" | "name" | "customHeadScripts"
-  > | null> => {
+  ): Promise<
+    | (Pick<Workspace, "linkSurveyBranding" | "name" | "customHeadScripts"> & {
+        styling: TWorkspaceStyling;
+        logo: TLogo | null;
+      })
+    | null
+  > => {
     validateInputs([workspaceId, ZId]);
 
     let workspacePrisma;
@@ -128,15 +144,14 @@ export const getWorkspaceById = reactCache(
           id: workspaceId,
         },
         select: {
-          styling: true,
-          logo: true,
           linkSurveyBranding: true,
           name: true,
           customHeadScripts: true,
+          defaultBrandKit: { select: { styling: true, logo: true } },
         },
       });
 
-      return workspacePrisma;
+      return workspacePrisma ? withDefaultKitLook(workspacePrisma) : null;
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error fetching workspace by id");

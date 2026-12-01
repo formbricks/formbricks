@@ -677,6 +677,9 @@ describe("copySurveyToOtherWorkspace", () => {
       "visibilityPending",
       "visibilityChangedAt",
       "visibilityChangedById",
+      // The copy gets its target workspace's default kit from the database. Keeping the source's kit
+      // when it is available in the target is ENG-7664 (ADR-0065).
+      "brandKitId",
     ]);
 
     await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, sourceWorkspaceId, userId);

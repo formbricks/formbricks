@@ -48,11 +48,11 @@ const getServableSurveyMetadata = async (
     acceptedLanguages
   );
 
-  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
   // The survey's look decides the brand color of the generated preview image, the favicon and the
   // custom link preview image.
   const look = resolveSurveyLook({
-    workspace: workspaceContext.workspace,
+    kit: workspaceContext.workspace,
     survey: { styling: survey.styling, metadata: { ogImage } },
     organizationWhitelabel: workspaceContext.organizationWhitelabel,
   });

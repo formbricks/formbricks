@@ -19,6 +19,7 @@ import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
+import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteFile, deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
@@ -45,9 +46,8 @@ const selectWorkspace = {
   overlayColor: true,
   overlayOpacity: true,
   appSetupCompleted: true,
-  styling: true,
-  logo: true,
   customHeadScripts: true,
+  ...workspaceDefaultKitSelect,
 };
 
 // Identifies an object by what it actually resolves to in the bucket, so two URLs that differ only
@@ -189,7 +189,32 @@ export const updateWorkspace = async (
     customCssPrevious: _customCssPrevious,
     ...data
   } = inputWorkspace as TWorkspaceUpdateInput & { customCss?: unknown; customCssPrevious?: unknown };
-  let updatedWorkspace;
+  // ADR-0065: the theme and logo belong to the Workspace default kit now. Until the Appearance page becomes
+  // a kit picker (ENG-7663), its editors write them to that kit. A kit change still moves the workspace's
+  // `updatedAt`, so the logo's `expectedUpdatedAt` baseline keeps guarding both. The fresh kit a new
+  // workspace gets keeps Page font on (ENG-3864); see `createWorkspace`.
+  const { styling, logo, ...workspaceData } = data;
+  const kitData = {
+    ...(styling === undefined ? {} : { styling }),
+    ...(logo === undefined ? {} : { logo }),
+  };
+  const changesKit = Object.keys(kitData).length > 0;
+
+  const write = async (tx: Prisma.TransactionClient) => {
+    const workspace = await tx.workspace.update({
+      where: { id: workspaceId },
+      data: changesKit ? { ...workspaceData, updatedAt: new Date() } : workspaceData,
+      select: { defaultBrandKitId: true },
+    });
+    if (changesKit) {
+      await tx.brandKit.update({ where: { id: workspace.defaultBrandKitId }, data: kitData });
+    }
+    return withDefaultKitLook(
+      await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: selectWorkspace })
+    );
+  };
+
+  let updatedWorkspace: TWorkspace;
   let previousLogoUrl: string | undefined;
   try {
     // Only an update carrying a logo can orphan one, so a rename or a styling change costs no read.
@@ -200,15 +225,16 @@ export const updateWorkspace = async (
         throw new ValidationError("expectedUpdatedAt is required when the update carries a logo");
       }
 
-      // Read, version check and write are one transaction over a locked row. Without it, two saves
-      // that both loaded logo A interleave: the replace writes C and deletes A, then the stale save
-      // restores A, leaving the row pointing at an object that no longer exists.
+      // Read, version check and write are one transaction over the locked workspace and kit rows.
+      // Without it, two saves that both loaded logo A interleave: the replace writes C and deletes A,
+      // then the stale save restores A, leaving the kit pointing at an object that no longer exists.
       ({ updatedWorkspace, previousLogoUrl } = await prisma.$transaction(async (tx) => {
         const [current] = await tx.$queryRaw<{ logo: TLogo | null; updatedAt: Date }[]>`
-          SELECT "logo", "updated_at" AS "updatedAt"
-          FROM "Workspace"
-          WHERE "id" = ${workspaceId}
-          FOR UPDATE
+          SELECT k."logo", w."updated_at" AS "updatedAt"
+          FROM "Workspace" w
+          JOIN "BrandKit" k ON k."id" = w."defaultBrandKitId"
+          WHERE w."id" = ${workspaceId}
+          FOR UPDATE OF w, k
         `;
 
         if (!current) {
@@ -221,23 +247,10 @@ export const updateWorkspace = async (
           );
         }
 
-        return {
-          updatedWorkspace: await tx.workspace.update({
-            where: { id: workspaceId },
-            data,
-            select: selectWorkspace,
-          }),
-          previousLogoUrl: current.logo?.url,
-        };
+        return { updatedWorkspace: await write(tx), previousLogoUrl: current.logo?.url };
       }));
     } else {
-      updatedWorkspace = await prisma.workspace.update({
-        where: {
-          id: workspaceId,
-        },
-        data,
-        select: selectWorkspace,
-      });
+      updatedWorkspace = await prisma.$transaction(write);
     }
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
@@ -338,12 +351,18 @@ export const createWorkspace = async (
   // expectedUpdatedAt shares ZWorkspaceUpdateInput with the update path but is a concurrency
   // baseline, not a column; leaving it in would hand Prisma an unknown field on create.
   // ENG-2949: a new workspace starts without custom CSS; see `updateWorkspace` for why it is stripped.
+  // ADR-0065: a new workspace's look is its Workspace default kit, which the database picks (the
+  // `brand_kit_workspace_default` trigger): the Organization default kit, or a fresh kit with Formbricks'
+  // default styling. A theme or logo in the input would edit a kit other workspaces may share, so neither
+  // is taken here.
   const {
     teamIds,
     config: configInput,
     expectedUpdatedAt: _expectedUpdatedAt,
     customCss: _customCss,
     customCssPrevious: _customCssPrevious,
+    styling: _styling,
+    logo: _logo,
     ...data
   } = workspaceInput as TWorkspaceUpdateInput & { customCss?: unknown; customCssPrevious?: unknown };
   // Captured out here so the guard above still narrows it: inside the transaction callback below,
@@ -392,12 +411,6 @@ export const createWorkspace = async (
       const workspace = await tx.workspace.create({
         data: {
           ...data,
-          // Page font (ENG-3864): on for every new workspace. Workspaces from before it have no flag and
-          // keep the survey font, which is why the column default and STYLE_DEFAULTS leave it out.
-          styling: {
-            ...(data.styling ?? { allowStyleOverwrite: true }),
-            pageFont: data.styling?.pageFont ?? true,
-          },
           // Built explicitly rather than spread from the caller: the default survey language has to be
           // one of the workspace's own languages, and a workspace being created has only the seeded
           // `DEFAULT_WORKSPACE_LANGUAGE`. It is configured afterwards from workspace settings, where
@@ -424,7 +437,7 @@ export const createWorkspace = async (
         });
       }
 
-      return workspace;
+      return withDefaultKitLook(workspace);
     })) as TWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
@@ -463,7 +476,7 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     select: { ...selectWorkspace, legacyEnvironmentId: true },
   });
 
-  return { feedbackDirectoryAssignments, workspace };
+  return { feedbackDirectoryAssignments, workspace: withDefaultKitLook(workspace) };
 };
 
 const completeWorkspaceDeletion = async (

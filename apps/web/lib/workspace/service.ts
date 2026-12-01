@@ -9,6 +9,7 @@ import {
   lookupAuthorizedOrganizationIds,
   lookupAuthorizedWorkspaceIds,
 } from "@/lib/authorization/resource-list";
+import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { ITEMS_PER_PAGE } from "../constants";
 import { normalizeEmailForComparison } from "../utils/email";
 import { validateInputs } from "../utils/validate";
@@ -31,9 +32,8 @@ const selectWorkspace = {
   overlayColor: true,
   overlayOpacity: true,
   appSetupCompleted: true,
-  styling: true,
-  logo: true,
   customHeadScripts: true,
+  ...workspaceDefaultKitSelect,
 };
 
 export const getUserWorkspaces = reactCache(
@@ -60,7 +60,7 @@ export const getUserWorkspaces = reactCache(
         take: page ? ITEMS_PER_PAGE : undefined,
         skip: page ? ITEMS_PER_PAGE * (page - 1) : undefined,
       });
-      return workspaces;
+      return workspaces.map(withDefaultKitLook);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -84,7 +84,7 @@ export const getWorkspaces = reactCache(
         take: page ? ITEMS_PER_PAGE : undefined,
         skip: page ? ITEMS_PER_PAGE * (page - 1) : undefined,
       });
-      return workspaces;
+      return workspaces.map(withDefaultKitLook);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -108,13 +108,14 @@ export const getWorkspacesByIds = reactCache(
     if (workspaceIds.length === 0) return [];
 
     try {
-      return await prisma.workspace.findMany({
+      const workspaces = await prisma.workspace.findMany({
         where: {
           id: { in: workspaceIds },
           organizationId,
         },
         select: selectWorkspace,
       });
+      return workspaces.map(withDefaultKitLook);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -136,13 +137,14 @@ export const getOrganizationScopedWorkspacesByIdsForUser = reactCache(
     if (workspaceIds.length === 0) return [];
 
     try {
-      return await prisma.workspace.findMany({
+      const workspaces = await prisma.workspace.findMany({
         where: {
           id: { in: workspaceIds },
           organization: { memberships: { some: { userId } } },
         },
         select: selectWorkspace,
       });
+      return workspaces.map(withDefaultKitLook);
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
@@ -163,7 +165,7 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<TWor
       select: selectWorkspace,
     });
 
-    return workspacePrisma;
+    return workspacePrisma ? withDefaultKitLook(workspacePrisma) : null;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);

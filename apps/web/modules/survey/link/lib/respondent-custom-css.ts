@@ -26,6 +26,8 @@ interface TRespondentSurvey {
   id: string;
   customCss?: TCustomCssStored | null;
   styling?: { overwriteThemeStyling?: boolean | null } | null;
+  /** The "Allow survey-level styling" lock of the survey's own brand kit, when it is known. */
+  allowStyleOverwrite?: boolean | null;
 }
 
 export interface TRespondentCustomCss {
@@ -62,14 +64,20 @@ export const resolveRespondentCustomCss = async ({
   allowStyleOverwrite,
   surveys,
 }: {
+  /** The brand kit CSS delivered once for every survey (ADR-0065). */
   workspaceCustomCss: TStoredCustomCss;
-  /** The workspace's "Allow survey-level styling". */
+  /** That kit's "Allow survey-level styling", for a survey whose own kit's lock is not given. */
   allowStyleOverwrite: boolean | null | undefined;
   surveys: ReadonlyArray<TRespondentSurvey>;
 }): Promise<TRespondentCustomCss> => {
   const result: TRespondentCustomCss = { surveys: new Map() };
   const surveysWithCss = surveys.filter(
-    (survey) => Boolean(survey.customCss) && isSurveyStylingApplied({ allowStyleOverwrite }, survey.styling)
+    (survey) =>
+      Boolean(survey.customCss) &&
+      isSurveyStylingApplied(
+        { allowStyleOverwrite: survey.allowStyleOverwrite ?? allowStyleOverwrite },
+        survey.styling
+      )
   );
 
   if (!workspaceCustomCss && surveysWithCss.length === 0) return result;

@@ -6,6 +6,7 @@ import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { getFooterLinkStyle } from "@/lib/styling/footer-link-color";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { LegalFooter } from "@/modules/survey/link/components/legal-footer";
 import { SurveyLoadingAnimation } from "@/modules/survey/link/components/survey-loading-animation";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
@@ -15,7 +16,7 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
-  workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding">;
+  workspace: Pick<Workspace, "linkSurveyBranding"> & TKitLookFields;
   workspaceId: string;
   isWelcomeCardEnabled: boolean;
   surveyId: string;

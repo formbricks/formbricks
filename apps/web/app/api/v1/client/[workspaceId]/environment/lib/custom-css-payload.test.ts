@@ -123,6 +123,7 @@ const survey = (index: number) => ({
   delay: 0,
   workspaceOverwrites: null,
   customCss: storedAtBudget("survey", `survey-${index}-css`),
+  brandKit: { styling: { allowStyleOverwrite: true } },
 });
 
 describe("environment state payload at the custom CSS limits", () => {
@@ -140,8 +141,8 @@ describe("environment state payload at the custom CSS limits", () => {
       overlayOpacity: null,
       placement: "bottomRight",
       inAppSurveyBranding: true,
-      styling: { allowStyleOverwrite: true },
-      customCss: workspaceCss,
+      // The Workspace default kit, which every survey here uses (ADR-0065).
+      defaultBrandKit: { styling: { allowStyleOverwrite: true }, customCss: workspaceCss },
       actionClasses: [],
       surveys: Array.from({ length: SURVEY_COUNT }, (_, index) => survey(index)),
       creatives: [],

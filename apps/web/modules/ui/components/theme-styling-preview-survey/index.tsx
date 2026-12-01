@@ -146,8 +146,7 @@ export const ThemeStylingPreviewSurvey = ({
   // The Look & Feel preview survey carries no styling of its own, so this is the workspace styling.
   const styling = useMemo(
     () =>
-      resolveSurveyLook({ workspace: { styling: workspace.styling }, survey: { styling: survey.styling } })
-        .styling,
+      resolveSurveyLook({ kit: { styling: workspace.styling }, survey: { styling: survey.styling } }).styling,
     [workspace.styling, survey.styling]
   );
 

@@ -46,6 +46,9 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     unique: true,
   },
   { name: "Workspace_contactDirectoryId_idx", table: "Workspace", columns: ["contactDirectoryId"] },
+  // Brand kits (ENG-7660): built after the backfill has filled `brandKitId`.
+  { name: "Survey_brandKitId_idx", table: "Survey", columns: ["brandKitId"] },
+  { name: "Workspace_defaultBrandKitId_idx", table: "Workspace", columns: ["defaultBrandKitId"] },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;

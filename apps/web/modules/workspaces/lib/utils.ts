@@ -19,6 +19,7 @@ import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
+import { workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
@@ -244,8 +245,8 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         overlayColor: true,
         overlayOpacity: true,
         appSetupCompleted: true,
-        styling: true,
-        logo: true,
+        // The Workspace default kit's theme and logo (ADR-0065), where `TWorkspace` keeps them.
+        ...workspaceDefaultKitSelect,
         customHeadScripts: true,
         organization: {
           select: {
@@ -302,8 +303,9 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         overlay: data.overlay,
         overlayColor: data.overlayColor,
         overlayOpacity: data.overlayOpacity,
-        styling: data.styling,
-        logo: data.logo,
+        defaultBrandKitId: data.defaultBrandKitId,
+        styling: data.defaultBrandKit.styling,
+        logo: data.defaultBrandKit.logo,
         customHeadScripts: data.customHeadScripts,
         appSetupCompleted: data.appSetupCompleted,
       },

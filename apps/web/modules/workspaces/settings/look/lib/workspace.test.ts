@@ -24,7 +24,7 @@ const baseWorkspace: Workspace = {
   contactDirectoryId: null,
   name: "Workspace 1",
   organizationId: "org1",
-  styling: { allowStyleOverwrite: true },
+  defaultBrandKitId: "clkit0000000000000000001",
   recontactDays: 0,
   inAppSurveyBranding: false,
   linkSurveyBranding: false,
@@ -34,10 +34,7 @@ const baseWorkspace: Workspace = {
   overlay: "none",
   overlayColor: null,
   overlayOpacity: null,
-  logo: null,
   customHeadScripts: null,
-  customCss: null,
-  customCssPrevious: null,
   appSetupCompleted: false,
 };
 

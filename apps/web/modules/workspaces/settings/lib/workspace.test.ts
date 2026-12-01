@@ -44,9 +44,19 @@ const baseWorkspace = {
   styling: { allowStyleOverwrite: true },
   logo: null,
   customHeadScripts: null,
-  customCss: null,
-  customCssPrevious: null,
-} satisfies TWorkspace & { customCss: null; customCssPrevious: null; contactDirectoryId: null };
+  defaultBrandKitId: "clkit0000000000000000001",
+} satisfies TWorkspace & { contactDirectoryId: null };
+
+/**
+ * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0065), and
+ * the services put them back where `TWorkspace` keeps them.
+ */
+const toRow = <T extends Partial<TWorkspace>>({ styling, logo, ...workspace }: T) =>
+  ({
+    ...workspace,
+    defaultBrandKitId: baseWorkspace.defaultBrandKitId,
+    defaultBrandKit: { styling, logo },
+  }) as never;
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -58,6 +68,10 @@ vi.mock("@formbricks/database", () => ({
       count: vi.fn(),
       delete: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
+    },
+    brandKit: {
+      update: vi.fn(),
     },
     workspaceTeam: {
       createMany: vi.fn(),
@@ -134,6 +148,12 @@ describe("workspace lib", () => {
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
+    // `updateWorkspace` writes, then re-reads the row it wrote with its default kit's look: the re-read
+    // answers with the workspace the test's write returned.
+    vi.mocked(prisma.workspace.findUniqueOrThrow).mockImplementation((async () => {
+      const last = vi.mocked(prisma.workspace.update).mock.results.at(-1);
+      return toRow(last?.type === "return" ? await last.value : baseWorkspace);
+    }) as never);
   });
 
   // ENG-2418: removing or replacing a logo was a database-only write, so the old object stayed in the
@@ -341,7 +361,7 @@ describe("workspace lib", () => {
       // createWorkspace shares the same input schema and spreads it into prisma.create, so the
       // baseline has to be stripped there too or it reaches Prisma as an unknown column.
       test("is stripped by createWorkspace too", async () => {
-        vi.mocked(prisma.workspace.create).mockResolvedValueOnce(baseWorkspace);
+        vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
 
         await createWorkspace("org1", { name: "New", expectedUpdatedAt: loadedAt }, NEW_ORGANIZATION);
 
@@ -515,7 +535,7 @@ describe("workspace lib", () => {
     test("creates workspace with team links and no FRD side-effects", async () => {
       const createdWorkspace = { ...baseWorkspace, id: "p2" };
       vi.mocked(prisma.team.findMany).mockResolvedValueOnce(mockOrgTeams("t1"));
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(createdWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(createdWorkspace));
       vi.mocked(prisma.workspaceTeam.createMany).mockResolvedValueOnce(
         {} as Awaited<ReturnType<typeof prisma.workspaceTeam.createMany>>
       );
@@ -540,28 +560,25 @@ describe("workspace lib", () => {
       expectNoFrdSideEffects();
     });
 
-    // ENG-3864: new workspaces start with Page font on; existing ones (no flag) keep the survey font.
-    test("starts a new workspace with Page font on, unless the caller's styling says otherwise", async () => {
-      vi.mocked(prisma.workspace.create).mockResolvedValue(baseWorkspace);
+    // ADR-0065: the database gives a new workspace its kit (the Organization default kit, or a fresh one
+    // with Page font on, ENG-3864). A theme or logo in the input would edit a kit others may share.
+    test("takes no theme or logo from the input and returns its default kit's look", async () => {
+      vi.mocked(prisma.workspace.create).mockResolvedValue(toRow(baseWorkspace));
 
-      await createWorkspace("org1", { name: "New" }, NEW_ORGANIZATION);
-      await createWorkspace(
+      const result = await createWorkspace(
         "org1",
-        { name: "Branded", styling: { allowStyleOverwrite: false, brandColor: { light: "#0b5394" } } },
+        {
+          name: "Branded",
+          styling: { allowStyleOverwrite: false, brandColor: { light: "#0b5394" } },
+          logo: { url: "https://cdn.example.com/logo.png" },
+        },
         NEW_ORGANIZATION
       );
-      await createWorkspace(
-        "org1",
-        { name: "Survey font", styling: { allowStyleOverwrite: true, pageFont: false } },
-        NEW_ORGANIZATION
-      );
 
-      const stylings = vi.mocked(prisma.workspace.create).mock.calls.map(([args]) => args.data.styling);
-      expect(stylings).toEqual([
-        { allowStyleOverwrite: true, pageFont: true },
-        { allowStyleOverwrite: false, brandColor: { light: "#0b5394" }, pageFont: true },
-        { allowStyleOverwrite: true, pageFont: false },
-      ]);
+      const [[{ data }]] = vi.mocked(prisma.workspace.create).mock.calls;
+      expect(data).not.toHaveProperty("styling");
+      expect(data).not.toHaveProperty("logo");
+      expect(result).toMatchObject({ styling: baseWorkspace.styling, logo: null });
     });
 
     // ENG-1922: a caller must not link a team from another organization to their workspace.
@@ -590,7 +607,7 @@ describe("workspace lib", () => {
     // ENG-1922: the rejection log must not fire when every team is in the caller's organization.
     test("does not log a cross-organization warning on the happy path", async () => {
       vi.mocked(prisma.team.findMany).mockResolvedValueOnce(mockOrgTeams("t1"));
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce({ ...baseWorkspace, id: "p3" });
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow({ ...baseWorkspace, id: "p3" }));
       vi.mocked(prisma.workspaceTeam.createMany).mockResolvedValueOnce(
         {} as Awaited<ReturnType<typeof prisma.workspaceTeam.createMany>>
       );
@@ -630,7 +647,7 @@ describe("workspace lib", () => {
 
     test("seeds English as the default survey language when creating a workspace", async () => {
       const createdWorkspace = { ...baseWorkspace, id: "p-language" };
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(createdWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(createdWorkspace));
 
       await createWorkspace("org1", { name: "Workspace language" }, NEW_ORGANIZATION);
 
@@ -640,7 +657,7 @@ describe("workspace lib", () => {
 
     test("creates a workspace with no contact directory and no attribute keys", async () => {
       const createdWorkspace = { ...baseWorkspace, id: "p-defaults" };
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(createdWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(createdWorkspace));
 
       await createWorkspace("org1", { name: "Workspace defaults" }, NEW_ORGANIZATION);
 
@@ -652,7 +669,7 @@ describe("workspace lib", () => {
 
     test("creates workspace without teams and does not auto-link any FRD", async () => {
       const createdWorkspace = { ...baseWorkspace, id: "p3" };
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(createdWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(createdWorkspace));
 
       const result = await createWorkspace("org1", { name: "Workspace No Teams" }, NEW_ORGANIZATION);
 
@@ -663,7 +680,7 @@ describe("workspace lib", () => {
 
     test("does not upsert a Default Feedback Directory under any flow", async () => {
       const createdWorkspace = { ...baseWorkspace, id: "p4" };
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(createdWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(createdWorkspace));
 
       await createWorkspace("org1", { name: "Second Workspace" }, NEW_ORGANIZATION);
 
@@ -721,7 +738,7 @@ describe("workspace lib", () => {
     test("locks the organization, then counts, then creates — all inside the transaction", async () => {
       vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ id: "org1" }]);
       vi.mocked(prisma.workspace.count).mockResolvedValueOnce(2);
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await expect(createWorkspace("org1", { name: "Workspace 3" }, { workspaceLimit: 3 })).resolves.toEqual(
         baseWorkspace
@@ -770,7 +787,7 @@ describe("workspace lib", () => {
       ["an unlimited plan", Infinity],
       ["a just-created organization", null],
     ])("takes no lock for %s", async (_label, workspaceLimit) => {
-      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await createWorkspace("org1", { name: "Workspace" }, { workspaceLimit });
 
@@ -789,7 +806,7 @@ describe("workspace lib", () => {
       vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValueOnce([
         feedbackDirectoryAssignment,
       ] as Awaited<ReturnType<typeof prisma.feedbackDirectoryWorkspace.findMany>>);
-      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       const result = await deleteWorkspace("p1");
       expect(result).toEqual(baseWorkspace);
@@ -813,7 +830,7 @@ describe("workspace lib", () => {
     // the workspace was migrated off its environment id survived the delete.
     test("passes the workspace's legacy environment prefix to storage cleanup", async () => {
       const migratedWorkspace = { ...baseWorkspace, legacyEnvironmentId: "env-1" };
-      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(migratedWorkspace);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(migratedWorkspace));
 
       await deleteWorkspace("p1");
 
@@ -821,7 +838,7 @@ describe("workspace lib", () => {
     });
 
     test("selects legacyEnvironmentId off the deleted row", async () => {
-      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await deleteWorkspace("p1");
 
@@ -848,7 +865,7 @@ describe("workspace lib", () => {
 
     test("deletes a workspace while another workspace remains", async () => {
       vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ id: "p1" }, { id: "p2" }]);
-      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await expect(deleteWorkspaceIfNotLast("p1", "org1")).resolves.toEqual(baseWorkspace);
     });

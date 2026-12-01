@@ -72,4 +72,6 @@ export const ZOrganization = z.object({
   whitelabel: ZOrganizationWhiteLabel,
   isAISmartToolsEnabled: z.boolean().default(false),
   displayTimeZone: z.string().nullable(),
+  /** The Organization default kit (ADR-0065); null when there is none. */
+  defaultBrandKitId: z.string().nullable(),
 }) satisfies z.ZodType<Organization>;

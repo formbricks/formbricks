@@ -87,4 +87,5 @@ export const serializeEditorWorkspace = (workspace: TEditorWorkspace): TEditorWo
   appSetupCompleted: workspace.appSetupCompleted,
   customHeadScripts: workspace.customHeadScripts,
   contactDirectoryId: workspace.contactDirectoryId,
+  defaultBrandKitId: workspace.defaultBrandKitId,
 });

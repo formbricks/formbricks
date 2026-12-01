@@ -36,9 +36,7 @@ const mockWorkspacePrisma = {
   surveys: [],
   webhooks: [],
   apiKey: null,
-  styling: {
-    allowStyleOverwrite: true,
-  },
+  defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
   variables: {},
   languages: [],
   recontactDays: 0,
@@ -51,12 +49,33 @@ const mockWorkspacePrisma = {
   surveyClosedMessage: null,
   organizationId: "clq6167un000008l56jd8s3f9",
   config: { channel: "app", industry: "eCommerce" },
-  logo: null,
 } as unknown as Workspace;
 
-const mockWorkspaceWithTeam: Workspace & { teamIds: string[] } = {
-  ...mockWorkspacePrisma,
+// The Workspace default kit's theme and logo, where the workspace kept them (ADR-0065).
+const {
+  workspaceTeams: _workspaceTeams,
+  defaultBrandKit: _defaultBrandKit,
+  ...mockWorkspaceRow
+} = mockWorkspacePrisma as unknown as Record<string, unknown>;
+const mockWorkspaceWithTeam = {
+  ...mockWorkspaceRow,
+  styling: { allowStyleOverwrite: true },
+  logo: null,
   teamIds: ["team1", "team2"],
+};
+
+const expectedQuery = {
+  where: {
+    id: workspaceId,
+  },
+  include: {
+    workspaceTeams: {
+      select: {
+        teamId: true,
+      },
+    },
+    defaultBrandKit: { select: { styling: true, logo: true } },
+  },
 };
 
 describe("getWorkspaceWithTeamIds", () => {
@@ -73,20 +92,7 @@ describe("getWorkspaceWithTeamIds", () => {
 
     const workspace = await getWorkspaceWithTeamIds(workspaceId);
 
-    expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
-      where: {
-        id: workspaceId,
-      },
-      include: {
-        workspaceTeams: {
-          select: {
-            teamId: true,
-          },
-        },
-      },
-      // ENG-2949: never ships custom CSS to the client props this feeds.
-      omit: { customCss: true, customCssPrevious: true },
-    });
+    expect(prisma.workspace.findUnique).toHaveBeenCalledWith(expectedQuery);
 
     expect(workspace).toEqual(mockWorkspaceWithTeam);
   });
@@ -94,8 +100,11 @@ describe("getWorkspaceWithTeamIds", () => {
   test("drops stored theme values that could add CSS before the editor copies them", async () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
       ...mockWorkspacePrisma,
-      styling: { allowStyleOverwrite: true, fontFamily: "Inter's Font", buttonHeight: "40px" },
-    });
+      defaultBrandKit: {
+        styling: { allowStyleOverwrite: true, fontFamily: "Inter's Font", buttonHeight: "40px" },
+        logo: null,
+      },
+    } as unknown as Workspace);
 
     const workspace = await getWorkspaceWithTeamIds(workspaceId);
 
@@ -107,20 +116,7 @@ describe("getWorkspaceWithTeamIds", () => {
 
     const workspace = await getWorkspaceWithTeamIds(workspaceId);
 
-    expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
-      where: {
-        id: workspaceId,
-      },
-      include: {
-        workspaceTeams: {
-          select: {
-            teamId: true,
-          },
-        },
-      },
-      // ENG-2949: never ships custom CSS to the client props this feeds.
-      omit: { customCss: true, customCssPrevious: true },
-    });
+    expect(prisma.workspace.findUnique).toHaveBeenCalledWith(expectedQuery);
     expect(workspace).toBeNull();
   });
 

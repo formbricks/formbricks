@@ -85,14 +85,14 @@ export const ContactSurveyPage = async (props: ContactSurveyPageProps) => {
 
   const singleUse = getLinkSurveySingleUseAccess({ survey, suId, suToken, surface: "contact_link_page" });
   if (!singleUse.allowed) {
-    const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+    const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
     return <SurveyInactive status="link invalid" workspace={workspaceContext.workspace} />;
   }
   const { singleUseId } = singleUse;
 
   // Parallel fetch of workspace context, locale and the respondent's browser languages
   const [workspaceContext, locale, acceptedLanguages, singleUseLinkResponse] = await Promise.all([
-    getWorkspaceContextForLinkSurvey(survey.workspaceId),
+    getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
     findMatchingLocale(),
     getAcceptedLanguages(),
     // The single-use link's own response, whoever gave it. Once finished, the link is "already answered"

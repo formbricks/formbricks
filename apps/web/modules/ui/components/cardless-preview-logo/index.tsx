@@ -2,14 +2,13 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import { TLogo } from "@formbricks/types/styling";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 
 const CARDLESS_PREVIEW_LOGO_SLOT_ID = "formbricks-cardless-preview-logo-slot";
 
 interface CardlessPreviewLogoProps {
-  workspaceLogo: Workspace["logo"];
+  workspaceLogo: TLogo | null | undefined;
   workspaceId: string;
   surveyLogo?: TLogo | null;
   mountKey?: string | number;

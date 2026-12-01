@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Language, Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 
 /**
@@ -18,10 +19,12 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<TEdi
       where: {
         id: workspaceId,
       },
-      omit: { customCss: true, customCssPrevious: true },
+      include: { defaultBrandKit: workspaceDefaultKitSelect.defaultBrandKit },
     });
 
-    return workspacePrisma;
+    // The Workspace default kit's look (ADR-0065). The editor shows every survey with it until a survey
+    // can pick another kit (ENG-7663).
+    return workspacePrisma ? withDefaultKitLook(workspacePrisma) : null;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       logger.error(error, "Error fetching workspace");

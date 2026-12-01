@@ -162,7 +162,7 @@ export const renderSurvey = async ({
     );
   }
 
-  const { styling } = resolveSurveyLook({ workspace, survey });
+  const { styling } = resolveSurveyLook({ kit: workspace, survey });
   const publicDomain = getPublicDomain();
   const [canReadUserIdFromUrl, customCss, creativeId] = await Promise.all([
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)

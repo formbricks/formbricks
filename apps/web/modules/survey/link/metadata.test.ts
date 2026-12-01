@@ -143,7 +143,7 @@ describe("link-survey metadata", () => {
       type: "link",
       status: "published",
     } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
-    const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+    const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
       ...context,
       workspace: { ...context.workspace, linkSurveyBranding: false },
@@ -185,7 +185,7 @@ describe("link-survey metadata", () => {
   ])(
     "takes the brand color $brandColor with survey-level styling allowed=$allowStyleOverwrite, used=$overwriteThemeStyling",
     async ({ allowStyleOverwrite, overwriteThemeStyling, brandColor }) => {
-      const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+      const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
       vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
         ...context,
         workspace: {
@@ -208,7 +208,7 @@ describe("link-survey metadata", () => {
   );
 
   test("uses the organization's custom favicon", async () => {
-    const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+    const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
       ...context,
       organizationWhitelabel: { logoUrl: null, faviconUrl: "https://example.com/favicon.ico" },

@@ -67,7 +67,14 @@ export const ZWorkspace = z.object({
     error: "Workspace name cannot be empty",
   }),
   organizationId: z.string(),
+  /**
+   * The Workspace default kit's theme (ADR-0065), read from the kit: new surveys start with that kit. A
+   * survey renders with its own kit, which `resolveSurveyLook` takes. Until the Appearance page becomes a
+   * kit picker (ENG-7663), its editors write this to the default kit.
+   */
   styling: ZWorkspaceStyling,
+  /** The Workspace default kit (GLOSSARY). Optional so workspace objects built without it type-check. */
+  defaultBrandKitId: z.cuid2().optional(),
   // This variable should be called `cooldownPeriod`, not `recontactDays`. It is related to the
   // Survey Cooldown Period feature (across surveys) and not the Recontact Options (per survey).
   recontactDays: z
@@ -89,6 +96,7 @@ export const ZWorkspace = z.object({
   overlayOpacity: ZOverlayOpacity.nullish(),
   languages: z.array(ZLanguage),
   appSetupCompleted: z.boolean(),
+  /** The Workspace default kit's logo, read from the kit like `styling`. */
   logo: ZLogo.nullish(),
   customHeadScripts: z.string().nullish(),
   // ENG-2949: workspace custom CSS is deliberately NOT part of this type. The stored value (source,

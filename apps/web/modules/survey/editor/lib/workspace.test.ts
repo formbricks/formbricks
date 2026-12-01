@@ -34,7 +34,7 @@ const mockWorkspace = {
   linkSurveyBranding: false,
   teamId: "team1",
   productOverwrites: null,
-  styling: {},
+  defaultBrandKit: { styling: {}, logo: null },
   variables: [],
   verifyOwnership: false,
   billing: {
@@ -56,11 +56,12 @@ describe("getWorkspace", () => {
       mockWorkspace as unknown as Awaited<ReturnType<typeof prisma.workspace.findUnique>>
     );
     const workspace = await getWorkspace("testWorkspaceId");
-    expect(workspace).toEqual(mockWorkspace);
+    // The Workspace default kit's look, where the workspace kept it (ADR-0065).
+    const { defaultBrandKit: _defaultBrandKit, ...workspaceRow } = mockWorkspace;
+    expect(workspace).toEqual({ ...workspaceRow, styling: {}, logo: null });
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
       where: { id: "testWorkspaceId" },
-      // ENG-2949: the editor's tab-focus refetch never carries custom CSS to the client.
-      omit: { customCss: true, customCssPrevious: true },
+      include: { defaultBrandKit: { select: { styling: true, logo: true } } },
     });
   });
 

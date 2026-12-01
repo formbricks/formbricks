@@ -4,14 +4,13 @@ import { ArrowUpRight } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import { TLogo } from "@formbricks/types/styling";
 import { isSafeThemeColor } from "@formbricks/types/styling-values";
 import { cn } from "@/lib/cn";
 import { isExternalImageSrc } from "@/lib/image-hosts";
 
 interface ClientLogoProps {
-  workspaceLogo: Workspace["logo"];
+  workspaceLogo: TLogo | null | undefined;
   workspaceId: string;
   surveyLogo?: TLogo | null;
   previewSurvey?: boolean;

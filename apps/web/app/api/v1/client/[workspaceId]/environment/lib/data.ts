@@ -162,6 +162,9 @@ const appSurveySelect = {
   workspaceOverwrites: true,
   // Stored survey custom CSS — see the workspace field below. Replaced by compiled output.
   customCss: true,
+  // The survey's brand kit (ADR-0065): its theme is what `resolvedStyling` starts from, and its lock
+  // decides whether the survey's own styling and CSS apply. Never sent as is.
+  brandKit: { select: { styling: true } },
 } satisfies Prisma.SurveySelect;
 
 /**
@@ -212,10 +215,10 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         overlayOpacity: true,
         placement: true,
         inAppSurveyBranding: true,
-        styling: true,
-        // Stored custom CSS (ENG-3552). Read here only to derive the compiled output below; the stored
-        // value carries the editable source and never reaches the response.
-        customCss: true,
+        // The Workspace default kit (ADR-0065): its theme and CSS are the workspace-level ones the SDK
+        // receives. Its stored custom CSS (ENG-3552) is read here only to derive the compiled output below;
+        // the stored value carries the editable source and never reaches the response.
+        defaultBrandKit: { select: { styling: true, customCss: true } },
         // Action classes (optimized for environment state)
         actionClasses: {
           select: {
@@ -265,7 +268,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           await withUpcomingCreatives(workspaceData.id, workspaceData.creatives, now),
           {
             publicDomain: getPublicDomain(),
-            workspaceStyling: workspaceData.styling,
+            workspaceStyling: workspaceData.defaultBrandKit.styling,
           }
         )
       : [];
@@ -352,12 +355,13 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     // Compiled custom CSS (ENG-3552): the workspace's once, in `workspaceSettings`, each survey's in the
     // survey, and a survey's only while its style overrides apply (ENG-3723).
     const customCss = await resolveRespondentCustomCss({
-      workspaceCustomCss: workspaceData.customCss as TCustomCssStored | null,
-      allowStyleOverwrite: workspaceData.styling?.allowStyleOverwrite,
+      workspaceCustomCss: workspaceData.defaultBrandKit.customCss,
+      allowStyleOverwrite: workspaceData.defaultBrandKit.styling?.allowStyleOverwrite,
       surveys: appSurveys.map((survey) => ({
         id: survey.id,
         customCss: survey.customCss as TCustomCssStored | null,
         styling: survey.styling,
+        allowStyleOverwrite: survey.brandKit.styling?.allowStyleOverwrite,
       })),
     });
 
@@ -382,7 +386,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         : null;
 
       // `customCss` is the STORED value (source included); only its compiled form is sent, below.
-      const { segment: _segment, customCss: _storedCustomCss, ...surveyWithoutSegment } = survey;
+      const { segment: _segment, customCss: _storedCustomCss, brandKit, ...surveyWithoutSegment } = survey;
 
       // Older SDKs (e.g. Android ≤ v1.2.0) decode `language.projectId` as a
       // required field. The column was renamed to `workspaceId` in v5, so
@@ -415,7 +419,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
       // The SDK renders this rather than choosing between the workspace and survey styling itself; the
       // stored `styling` stays for SDKs that still choose (ENG-7659).
       const { styling: resolvedStyling } = resolveSurveyLook({
-        workspace: { styling: workspaceData.styling },
+        kit: { styling: brandKit.styling },
         survey: { styling: survey.styling },
       });
 
@@ -444,7 +448,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           overlay: workspaceData.overlay,
           placement: workspaceData.placement,
           inAppSurveyBranding: workspaceData.inAppSurveyBranding,
-          styling: resolveStorageUrlsInObject(workspaceData.styling),
+          styling: resolveStorageUrlsInObject(workspaceData.defaultBrandKit.styling),
           ...(customCss.workspace ? { customCss: customCss.workspace } : {}),
         },
       },

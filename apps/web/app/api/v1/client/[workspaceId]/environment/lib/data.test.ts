@@ -74,6 +74,28 @@ vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
 
 const workspaceId = "cjld2cjxh0000qzrmn831i7rn";
 
+/**
+ * The fixtures below keep the theme and CSS on the workspace, as they read best. The database row has
+ * them on the Workspace default kit, and each survey on its own kit (ADR-0065): here every survey uses
+ * the workspace's default kit unless the fixture gives it a `brandKit`.
+ */
+const asDatabaseRow = (fixture: unknown) => {
+  if (fixture === null) return null;
+  const { styling, customCss, surveys, ...workspace } = fixture as {
+    styling?: unknown;
+    customCss?: unknown;
+    surveys?: Array<Record<string, unknown>>;
+  };
+  return {
+    ...workspace,
+    defaultBrandKit: { styling, customCss: customCss ?? null },
+    surveys: surveys?.map((survey) => ({ brandKit: { styling }, ...survey })),
+  };
+};
+
+const mockWorkspaceRow = (fixture: unknown) =>
+  vi.mocked(prisma.workspace.findUnique).mockResolvedValue(asDatabaseRow(fixture) as never);
+
 const mockWorkspaceData = {
   id: workspaceId,
   appSetupCompleted: true,
@@ -132,7 +154,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should return environment state data when workspace exists", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -179,7 +201,7 @@ describe("getWorkspaceStateData", () => {
   // pins nothing. The text itself ships in an unauthenticated public API response, so changing it is
   // an API change and has to be deliberate: this literal is what such an edit must get past (ENG-2799).
   test("substitutes the exact placeholder text for every survey name", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -195,7 +217,7 @@ describe("getWorkspaceStateData", () => {
    * dropped instead of ingested. This is where that has to fail.
    */
   test("carries the Embedded Data join, which is the renderer's ingest allow-list", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     await getWorkspaceStateData(workspaceId);
 
@@ -208,10 +230,10 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("carries the survey's language settings, which the SDK resolves the display language from", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [{ ...mockWorkspaceData.surveys[0], autoSelectLanguage: true }],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -225,7 +247,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should throw ResourceNotFoundError when workspace is not found", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
+    mockWorkspaceRow(null);
 
     await expect(getWorkspaceStateData(workspaceId)).rejects.toThrow(ResourceNotFoundError);
     await expect(getWorkspaceStateData(workspaceId)).rejects.toThrow("workspace");
@@ -251,10 +273,10 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should handle empty surveys array", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -262,10 +284,10 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should handle empty actionClasses array", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       actionClasses: [],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -282,10 +304,10 @@ describe("getWorkspaceStateData", () => {
       },
     ];
 
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: multipleSurveys,
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -302,11 +324,11 @@ describe("getWorkspaceStateData", () => {
     async ({ allowStyleOverwrite, overwriteThemeStyling, expected }) => {
       const workspaceStyling = { allowStyleOverwrite, brandColor: { light: "#111111" } };
       const surveyStyling = { overwriteThemeStyling, brandColor: { light: "#222222" } };
-      vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+      mockWorkspaceRow({
         ...mockWorkspaceData,
         styling: workspaceStyling,
         surveys: [{ ...mockWorkspaceData.surveys[0], styling: surveyStyling }],
-      } as never);
+      });
 
       const result = await getWorkspaceStateData(workspaceId);
 
@@ -329,7 +351,7 @@ describe("getWorkspaceStateData", () => {
       styling: { allowStyleOverwrite: true, brandColor: "#ff0000" },
     };
 
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(customWorkspace as never);
+    mockWorkspaceRow(customWorkspace);
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -350,10 +372,10 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should handle appSetupCompleted false", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       appSetupCompleted: false,
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -361,7 +383,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("should not include organization in result", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -384,7 +406,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("appends bare legacy language codes for multi-language surveys", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         {
@@ -392,7 +414,7 @@ describe("getWorkspaceStateData", () => {
           languages: [buildLanguage("en-US", true), buildLanguage("de-DE")],
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const codes = result.surveys[0].languages.map((sl) => sl.language.code);
@@ -402,10 +424,10 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("does not append legacy codes for single-language surveys", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [{ ...mockWorkspaceData.surveys[0], languages: [buildLanguage("en-US", true)] }],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const codes = result.surveys[0].languages.map((sl) => sl.language.code);
@@ -414,7 +436,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("does not duplicate a bare code that a real language already uses", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         {
@@ -422,7 +444,7 @@ describe("getWorkspaceStateData", () => {
           languages: [buildLanguage("en-US", true), buildLanguage("de-DE"), buildLanguage("de")],
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const codes = result.surveys[0].languages.map((sl) => sl.language.code);
@@ -432,7 +454,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("appends real legacy aliases (not a region-strip) for alias-mapped codes", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         {
@@ -441,7 +463,7 @@ describe("getWorkspaceStateData", () => {
           languages: [buildLanguage("en-US", true), buildLanguage("fil-PH"), buildLanguage("ak-GH")],
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const codes = result.surveys[0].languages.map((sl) => sl.language.code);
@@ -476,13 +498,13 @@ describe("getWorkspaceStateData", () => {
 
   test("attaches per-survey interactionRefresh for an interaction filter", async () => {
     // survey-B references survey-A via "have seen" → A gets onDisplay only; B (referenced by nobody) all-false.
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         { ...mockWorkspaceData.surveys[0], id: "survey-A", segment: null },
         interactionSurvey("survey-B", "haveSeen", "survey-A"),
       ],
-    } as never);
+    });
     vi.mocked(prisma.segment.findMany).mockResolvedValue([] as never);
 
     const result = await getWorkspaceStateData(workspaceId);
@@ -503,7 +525,7 @@ describe("getWorkspaceStateData", () => {
   test("resolves an interaction filter hidden inside a nested userIsIn segment", async () => {
     // survey-A's segment only references segment "seg-nested" (userIsIn); that segment holds the
     // "have completed survey-A" interaction leaf, so A must still be flagged onFinished.
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         {
@@ -526,7 +548,7 @@ describe("getWorkspaceStateData", () => {
           },
         },
       ],
-    } as never);
+    });
     vi.mocked(prisma.segment.findMany).mockResolvedValue([
       {
         id: "seg-nested",
@@ -564,7 +586,7 @@ describe("getWorkspaceStateData", () => {
   });
 
   test("distinguishes Simplified and Traditional Chinese (script preserved, not a bare 'zh')", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [
         {
@@ -572,7 +594,7 @@ describe("getWorkspaceStateData", () => {
           languages: [buildLanguage("en-US", true), buildLanguage("zh-Hans-CN"), buildLanguage("zh-Hant-TW")],
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const codes = result.surveys[0].languages.map((sl) => sl.language.code);
@@ -644,10 +666,10 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
   });
 
   test("the workspace-state payload still carries variables and hiddenFields, derived from the rows", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       surveys: [surveyWithRows],
-    } as never);
+    });
 
     const [survey] = (await getWorkspaceStateData(workspaceId)).surveys;
 
@@ -661,7 +683,7 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
   test("a survey with no rows still carries both keys, empty", async () => {
     // An old bundle reads `hiddenFields.fieldIds` without a guard, so an absent key is a crash, not
     // "no hidden fields".
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     const [survey] = (await getWorkspaceStateData(workspaceId)).surveys;
 
@@ -677,12 +699,12 @@ describe("legacy Embedded Data shape on the wire (ENG-1838)", () => {
  */
 describe("custom overlay appearance on the wire (ENG-3313)", () => {
   test("a preset overlay carries no overlayAppearance key", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       overlay: "dark",
       overlayColor: null,
       overlayOpacity: null,
-    } as never);
+    });
 
     const [survey] = (await getWorkspaceStateData(workspaceId)).surveys;
 
@@ -693,10 +715,10 @@ describe("custom overlay appearance on the wire (ENG-3313)", () => {
     ["no overlay with a leftover colour", { overlay: "none", overlayColor: "#ff0000", overlayOpacity: 40 }],
     ["a stored colour that does not parse", { overlay: "dark", overlayColor: "red", overlayOpacity: null }],
   ])("%s carries no overlayAppearance key", async (_, overlayFields) => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       ...overlayFields,
-    } as never);
+    });
 
     const [survey] = (await getWorkspaceStateData(workspaceId)).surveys;
 
@@ -704,13 +726,13 @@ describe("custom overlay appearance on the wire (ENG-3313)", () => {
   });
 
   test("a survey that does not override the overlay gets the workspace's custom values", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       overlay: "dark",
       overlayColor: "#ff0000",
       overlayOpacity: 40,
       surveys: [{ ...mockWorkspaceData.surveys[0], workspaceOverwrites: { placement: "center" } }],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -726,7 +748,7 @@ describe("custom overlay appearance on the wire (ENG-3313)", () => {
   });
 
   test("a survey that overrides the overlay uses its own values, never the workspace's", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       overlay: "dark",
       overlayColor: "#ff0000",
@@ -743,7 +765,7 @@ describe("custom overlay appearance on the wire (ENG-3313)", () => {
           workspaceOverwrites: { overlay: "light" },
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
     const byId = Object.fromEntries(result.surveys.map((survey) => [survey.id, survey]));
@@ -781,7 +803,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
   };
 
   test("sends the workspace CSS once in workspaceSettings and each survey's in that survey", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(workspaceWithCss as never);
+    mockWorkspaceRow(workspaceWithCss);
     vi.mocked(resolveRespondentCustomCss).mockResolvedValueOnce({
       workspace: { light: "@layer fb-workspace {}" },
       surveys: new Map([["styled", { dark: "@layer fb-survey-dark {}" }]]),
@@ -795,8 +817,18 @@ describe("custom CSS on the wire (ENG-3552)", () => {
       workspaceCustomCss: storedWorkspaceCss,
       allowStyleOverwrite: false,
       surveys: [
-        { id: "styled", customCss: storedSurveyCss, styling: mockWorkspaceData.surveys[0].styling },
-        { id: "plain", customCss: null, styling: mockWorkspaceData.surveys[0].styling },
+        {
+          id: "styled",
+          customCss: storedSurveyCss,
+          styling: mockWorkspaceData.surveys[0].styling,
+          allowStyleOverwrite: false,
+        },
+        {
+          id: "plain",
+          customCss: null,
+          styling: mockWorkspaceData.surveys[0].styling,
+          allowStyleOverwrite: false,
+        },
       ],
     });
     expect(result.workspace.workspaceSettings.customCss).toEqual({ light: "@layer fb-workspace {}" });
@@ -807,14 +839,14 @@ describe("custom CSS on the wire (ENG-3552)", () => {
       where: { id: workspaceId },
       select: expect.objectContaining({
         organizationId: true,
-        customCss: true,
+        defaultBrandKit: { select: { styling: true, customCss: true } },
         surveys: expect.objectContaining({ select: expect.objectContaining({ customCss: true }) }),
       }),
     });
   });
 
   test("omits every customCss key when nothing is delivered (no CSS, withheld, or overrides off)", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(workspaceWithCss as never);
+    mockWorkspaceRow(workspaceWithCss);
     vi.mocked(resolveRespondentCustomCss).mockResolvedValueOnce({ surveys: new Map() });
 
     const result = await getWorkspaceStateData(workspaceId);
@@ -875,10 +907,10 @@ describe("creatives on the wire (ENG-3994)", () => {
   };
 
   test("sends the deliverable creatives in the SDK's shape, schedule as ISO times", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [storedButton],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -914,7 +946,7 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("reads only creatives that are published, on, not archived, not ended, and open an Active survey", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspaceData as never);
+    mockWorkspaceRow(mockWorkspaceData);
 
     await getWorkspaceStateData(workspaceId);
 
@@ -951,10 +983,10 @@ describe("creatives on the wire (ENG-3994)", () => {
       createdAt: new Date("2026-10-20T00:00:00.000Z"),
       startAt: new Date("2099-01-01T00:00:00.000Z"),
     };
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [showing],
-    } as never);
+    });
     vi.mocked(prisma.creative.findMany).mockResolvedValue([upcoming] as never);
 
     const result = await getWorkspaceStateData(workspaceId);
@@ -966,10 +998,10 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("reads no upcoming creatives when those that can show now fill the payload", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: Array.from({ length: 100 }, (_, index) => ({ ...storedButton, id: `showing-${index}` })),
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -978,11 +1010,13 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("adds a popup Destination survey outside the 30 newest, with triggers: [] and the fields SDKs read", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [{ ...storedButton, surveyId: "older-survey" }],
-    } as never);
-    vi.mocked(prisma.survey.findMany).mockResolvedValue([olderCreativeOnlySurvey] as never);
+    });
+    vi.mocked(prisma.survey.findMany).mockResolvedValue([
+      { brandKit: { styling: mockWorkspaceData.styling }, ...olderCreativeOnlySurvey },
+    ] as never);
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1014,11 +1048,11 @@ describe("creatives on the wire (ENG-3994)", () => {
 
   test("leaves creatives, and the surveys only they open, out while the licence doesn't include Creatives", async () => {
     vi.mocked(getIsCreativesEnabled).mockResolvedValue(false);
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       organizationId: "org-1",
       creatives: [storedButton, { ...storedButton, id: "creative-2", surveyId: "older-survey" }],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1029,7 +1063,7 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("opens a link survey Destination at its public link, in a new tab", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [
         {
@@ -1038,7 +1072,7 @@ describe("creatives on the wire (ENG-3994)", () => {
           survey: { type: "link", languages: [] },
         },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1052,10 +1086,10 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("names the actions that show a creative the way survey triggers do", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [{ ...storedButton, showOn: "action", triggers: [{ actionClass: { name: "Checkout" } }] }],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1104,7 +1138,7 @@ describe("creatives on the wire (ENG-3994)", () => {
       // Its own setting, though it opens no survey (ENG-6871).
       autoSelectLanguage: true,
     };
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [
         {
@@ -1115,7 +1149,7 @@ describe("creatives on the wire (ENG-3994)", () => {
         },
         storedBanner,
       ],
-    } as never);
+    });
 
     const [button, banner] = (await getWorkspaceStateData(workspaceId)).creatives;
 
@@ -1143,14 +1177,14 @@ describe("creatives on the wire (ENG-3994)", () => {
   });
 
   test("leaves out a creative that could never show", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    mockWorkspaceRow({
       ...mockWorkspaceData,
       creatives: [
         { ...storedButton, id: "opens-nothing", surveyId: null, survey: null },
         { ...storedButton, id: "no-action", showOn: "action", triggers: [] },
         { ...storedButton, id: "broken", content: { label: "not per language" } },
       ],
-    } as never);
+    });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1168,7 +1202,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     });
 
     test("comes from the workspace Look & Feel, never from the survey's own styling", async () => {
-      vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+      mockWorkspaceRow({
         ...mockWorkspaceData,
         styling: { allowStyleOverwrite: true, buttonBgColor: { light: "#0b5394" }, pageFont: true },
         surveys: [
@@ -1178,7 +1212,7 @@ describe("creatives on the wire (ENG-3994)", () => {
           },
         ],
         creatives: [storedButton],
-      } as never);
+      });
 
       const [creative] = (await getWorkspaceStateData(workspaceId)).creatives;
 
@@ -1191,10 +1225,10 @@ describe("creatives on the wire (ENG-3994)", () => {
         workspace: { light: "#fbjs .workspace-rule{color:red!important}" },
         surveys: new Map(),
       });
-      vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+      mockWorkspaceRow({
         ...mockWorkspaceData,
         creatives: [withCustomStyles({ customCss: { light: "span { color: #ff0000; }", dark: null } })],
-      } as never);
+      });
 
       const [creative] = (await getWorkspaceStateData(workspaceId)).creatives;
 
@@ -1203,7 +1237,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     });
 
     test("leaves the CSS out while the creative's custom styles are off", async () => {
-      vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+      mockWorkspaceRow({
         ...mockWorkspaceData,
         creatives: [
           {
@@ -1214,7 +1248,7 @@ describe("creatives on the wire (ENG-3994)", () => {
             },
           },
         ],
-      } as never);
+      });
 
       const [creative] = (await getWorkspaceStateData(workspaceId)).creatives;
 

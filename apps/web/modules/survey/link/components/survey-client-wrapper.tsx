@@ -10,6 +10,7 @@ import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup"
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { CustomScriptsInjector } from "@/modules/survey/link/components/custom-scripts-injector";
 import { LinkSurveyWrapper } from "@/modules/survey/link/components/link-survey-wrapper";
@@ -27,7 +28,7 @@ import { SurveyInline } from "@/modules/ui/components/survey";
 
 interface SurveyClientWrapperProps {
   readonly survey: TSurvey;
-  readonly workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  readonly workspace: Pick<Workspace, "linkSurveyBranding" | "customHeadScripts"> & TKitLookFields;
   readonly styling: TWorkspaceStyling | TSurveyStyling;
   readonly publicDomain: string;
   readonly responseCount?: number;

@@ -247,6 +247,7 @@ export const mockOrganizationOutput: TOrganization = {
 };
 
 export const mockSyncSurveyOutput: SurveyMock = {
+  brandKitId: "clbrandkit00000000000000001",
   type: "app",
   status: "inProgress",
   visibility: "workspace",
@@ -288,6 +289,7 @@ export const mockSyncSurveyOutput: SurveyMock = {
 };
 
 export const mockSurveyOutput: SurveyMock = {
+  brandKitId: "clbrandkit00000000000000001",
   type: "link",
   status: "inProgress",
   visibility: "workspace",

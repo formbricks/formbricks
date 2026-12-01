@@ -11,6 +11,7 @@ import { TUserLocale } from "@formbricks/types/user";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TKitLookFields } from "@/modules/brand-kits/lib/kit-look";
 import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { useAppLocale } from "@/modules/survey/link/hooks/use-app-locale";
 import { isLinkSurveyGoneApiError, verifyLinkSurveyPin } from "@/modules/survey/link/lib/api-client";
@@ -18,7 +19,7 @@ import { OTPInput } from "@/modules/ui/components/otp-input";
 
 interface PinScreenProps {
   surveyId: string;
-  workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  workspace: Pick<Workspace, "linkSurveyBranding" | "customHeadScripts"> & TKitLookFields;
   singleUseId?: string;
   /** The single-use link as it appears in the URL, which the PIN check checks again. */
   suId?: string;

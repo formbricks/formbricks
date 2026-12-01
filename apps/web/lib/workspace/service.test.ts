@@ -38,6 +38,10 @@ vi.mock("@/lib/authorization/resource-list", () => ({
   lookupAuthorizedWorkspaceIds: vi.fn(),
 }));
 
+/** The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0065). */
+const asRow = ({ styling, logo, ...workspace }: { styling?: unknown; logo?: unknown }) =>
+  ({ ...workspace, defaultBrandKit: { styling, logo } }) as never;
+
 describe("Workspace Service", () => {
   afterEach(() => {
     vi.clearAllMocks();
@@ -69,7 +73,7 @@ describe("Workspace Service", () => {
       highlightBorderColor: null,
     };
 
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(mockWorkspace as unknown as Workspace);
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(asRow(mockWorkspace));
 
     const result = await getWorkspace(mockWorkspace.id);
 
@@ -157,7 +161,7 @@ describe("Workspace Service", () => {
     vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue([organizationId]);
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(mockWorkspaces.map(({ id }) => id));
 
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     const result = await getUserWorkspaces(userId, organizationId);
 
@@ -206,7 +210,7 @@ describe("Workspace Service", () => {
     vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue([organizationId]);
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(mockWorkspaces.map(({ id }) => id));
 
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     const result = await getUserWorkspaces(userId, organizationId);
 
@@ -306,7 +310,7 @@ describe("Workspace Service", () => {
     vi.mocked(lookupAuthorizedOrganizationIds).mockResolvedValue([organizationId]);
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(mockWorkspaces.map(({ id }) => id));
 
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     const page = 2;
     const result = await getUserWorkspaces(userId, organizationId, page);
@@ -376,7 +380,7 @@ describe("Workspace Service", () => {
       },
     ];
 
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     const result = await getWorkspaces(organizationId);
 
@@ -420,7 +424,7 @@ describe("Workspace Service", () => {
       },
     ];
 
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     const page = 2;
     const result = await getWorkspaces(organizationId, page);
@@ -451,7 +455,7 @@ describe("Workspace Service", () => {
     const organizationId = createId();
     const workspaceIds = [createId(), createId()];
     const mockWorkspaces = workspaceIds.map((id) => ({ id, organizationId }));
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     await expect(getWorkspacesByIds(organizationId, workspaceIds)).resolves.toEqual(mockWorkspaces);
     expect(prisma.workspace.findMany).toHaveBeenCalledExactlyOnceWith({
@@ -472,7 +476,7 @@ describe("Workspace Service", () => {
     const userId = createId();
     const workspaceIds = [createId(), createId()];
     const mockWorkspaces = workspaceIds.map((id) => ({ id, organizationId: createId() }));
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces as unknown as Workspace[]);
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue(mockWorkspaces.map(asRow));
 
     await expect(getOrganizationScopedWorkspacesByIdsForUser(userId, workspaceIds)).resolves.toEqual(
       mockWorkspaces

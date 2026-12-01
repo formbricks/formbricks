@@ -147,6 +147,16 @@ programming or UI concepts, and no implementation details.
 
 **Low quality** — The outcome of a response that should not count. A reviewer or a survey rule sets it, only a reviewer undoes it, nothing is deleted, and the response drops out of the Analysis export and of Dashboards. _Avoid_: rejected, deleted.
 
+## Brand kits
+
+**Brand kit** — An organization-level look for surveys: a theme, a logo, custom CSS, a favicon and a link preview image, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones, and every survey uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+
+**Workspace default kit** — The brand kit a workspace's new surveys start with. Changing it does not move existing surveys. _Avoid_: workspace theme, workspace kit.
+
+**Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
+
+**Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
+
 ## Survey import and export
 
 **Formbricks file** — A survey's content saved as a file (`.formbricks.json`) that imports into any workspace, organization or instance. It carries the survey's structure and logic, not its styling or settings. _Avoid_: JSON export, survey JSON.
