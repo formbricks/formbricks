@@ -98,11 +98,22 @@ const KIT = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
   surveyCount: 21,
+  availableWorkspaceIds: [],
   customCss: null,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
+
+/** The kit as a card of the list shows it: no editor fields. */
+const {
+  availableWorkspaceIds: _a,
+  customCss: _c,
+  linkPreviewImageUrl: _l,
+  logoPlacement: _p,
+  updatedAt: _u,
+  ...SUMMARY
+} = KIT;
 
 const collectionUrl = `http://localhost/api/internal/organizations/${ORG_ID}/brand-kits`;
 const collectionContext = { params: Promise.resolve({ organizationId: ORG_ID }) };
@@ -130,12 +141,13 @@ beforeEach(() => {
 
 describe("GET /api/internal/organizations/{organizationId}/brand-kits", () => {
   test("lists the kits with their usage for owners and managers", async () => {
-    mocks.list.mockResolvedValue([KIT]);
+    // A field the service carries beyond the card's (here the editor's `customCss`) stays out.
+    mocks.list.mockResolvedValue([{ ...SUMMARY, customCss: { light: ".x{}", dark: null } }]);
 
     const response = await GET(new NextRequest(collectionUrl), collectionContext);
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual([KIT]);
+    expect((await response.json()).data).toEqual([SUMMARY]);
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage", {
       type: "organization",
       id: ORG_ID,
