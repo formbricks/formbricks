@@ -2,6 +2,7 @@
 
 import { MotionConfig, Variants, motion } from "framer-motion";
 import { Fragment, useMemo, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { resolveDarkColors } from "@formbricks/types/dark-palette";
 import { resolveOverlayAppearance } from "@formbricks/types/overlay";
@@ -109,6 +110,7 @@ export const ThemeStylingPreviewSurvey = ({
   const ContentRef = useRef<HTMLDivElement | null>(null);
   const [shrink] = useState(false);
   const { workspaceOverwrites } = survey || {};
+  const { t } = useTranslation();
   const isAppSurvey = previewType === "app"; // Moved up
   const isLinkPreview = previewType === "linkPreview" && linkPreview !== undefined;
 
