@@ -1,10 +1,11 @@
 "use client";
 
-import { MoreVerticalIcon, PencilIcon, TextCursorInputIcon, TrashIcon } from "lucide-react";
+import { MoreVerticalIcon, PencilIcon, StarIcon, TextCursorInputIcon, TrashIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import {
   DropdownMenu,
@@ -21,6 +22,7 @@ interface BrandKitCardProps {
   kit: TBrandKitSummary;
   onRename: (kit: TBrandKitSummary) => void;
   onDelete: (kit: TBrandKitSummary) => void;
+  onMakeOrganizationDefault: (kit: TBrandKitSummary) => void;
 }
 
 /**
@@ -28,16 +30,20 @@ interface BrandKitCardProps {
  * it is the default and how many surveys use it. Kits of one company often look alike; the favicon tells
  * them apart.
  */
-export const BrandKitCard = ({ organizationId, kit, onRename, onDelete }: Readonly<BrandKitCardProps>) => {
+export const BrandKitCard = ({
+  organizationId,
+  kit,
+  onRename,
+  onDelete,
+  onMakeOrganizationDefault,
+}: Readonly<BrandKitCardProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
   const swatch = getBrandKitSwatch(kit.styling);
   const defaultFor = getDefaultForLabelParts(kit);
   const editHref = brandKitEditorPath(organizationId, kit.id);
-  const defaultLabels = [
-    ...(defaultFor.isOrganizationDefault ? [t("workspace.settings.brand_kits.organization_default")] : []),
-    ...defaultFor.workspaceNames,
-  ];
+  // The Organization default kit wears a badge; the label names the workspaces it is the default of.
+  const defaultLabels = defaultFor.workspaceNames;
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -101,6 +107,9 @@ export const BrandKitCard = ({ organizationId, kit, onRename, onDelete }: Readon
               {kit.name}
             </Link>
           </h3>
+          {defaultFor.isOrganizationDefault && (
+            <Badge text={t("workspace.settings.brand_kits.organization_default")} type="info" size="tiny" />
+          )}
           {defaultLabels.length > 0 && (
             <p className="truncate text-xs text-slate-500">
               {t("workspace.settings.brand_kits.default_for", { names: defaultLabels.join(", ") })}
@@ -128,6 +137,13 @@ export const BrandKitCard = ({ organizationId, kit, onRename, onDelete }: Readon
               onSelect={() => onRename(kit)}>
               {t("common.rename")}
             </DropdownMenuItem>
+            {!kit.isOrganizationDefault && (
+              <DropdownMenuItem
+                icon={<StarIcon className="size-4" />}
+                onSelect={() => onMakeOrganizationDefault(kit)}>
+                {t("workspace.settings.brand_kits.make_organization_default")}
+              </DropdownMenuItem>
+            )}
             <DropdownMenuItem icon={<TrashIcon className="size-4" />} onSelect={() => onDelete(kit)}>
               {t("common.delete")}
             </DropdownMenuItem>

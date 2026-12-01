@@ -113,6 +113,7 @@ export const INTERNAL_PROBLEM_CODES = [
   "attachment_export_not_ready",
   "attachment_export_too_large",
   "attachment_export_unavailable",
+  "brand_kit_availability_in_use",
   "brand_kit_in_use",
   "brand_kit_name_required",
   "brand_kit_name_taken",

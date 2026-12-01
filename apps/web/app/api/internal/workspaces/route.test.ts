@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   queueAuditEvent: vi.fn(),
   getMembershipByUserIdOrganizationId: vi.fn(),
   listDashboardViewerWorkspaces: vi.fn(),
+  getFreshBrandKit: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
@@ -55,6 +56,7 @@ vi.mock("@/modules/workspaces/settings/lib/workspace", () => ({
   updateWorkspace: vi.fn(),
   deleteWorkspaceIfNotLast: vi.fn(),
 }));
+vi.mock("@/modules/brand-kits/lib/kits", () => ({ getFreshBrandKit: mocks.getFreshBrandKit }));
 vi.mock("@/modules/workspaces/settings/general/lib/delete-workspace", () => ({
   resolvePostWorkspaceDeletionDestination: vi.fn(),
 }));
@@ -144,6 +146,7 @@ beforeEach(() => {
   mocks.getOrganization.mockResolvedValue({ id: ORG_ID, name: "Acme" });
   mocks.getOrganizationWorkspacesLimit.mockResolvedValue(3);
   mocks.getOrganizationWorkspacesCount.mockResolvedValue(1);
+  mocks.getFreshBrandKit.mockResolvedValue(null);
   mocks.getAccessControlPermission.mockResolvedValue(true);
   mocks.createWorkspace.mockResolvedValue(createdWorkspace);
   mocks.getUser.mockResolvedValue({
@@ -247,7 +250,11 @@ describe("POST /api/internal/workspaces", () => {
 
     expect(response.status).toBe(201);
     expect(response.headers.get("Location")).toBe(`/api/internal/workspaces/${WORKSPACE_ID}`);
-    expect((await response.json()).data).toEqual({ id: WORKSPACE_ID, name: "New Workspace" });
+    expect((await response.json()).data).toEqual({
+      id: WORKSPACE_ID,
+      name: "New Workspace",
+      freshBrandKit: null,
+    });
     expect(checks()).toEqual([
       {
         actor: { type: "user", id: USER_ID },
@@ -283,6 +290,20 @@ describe("POST /api/internal/workspaces", () => {
       { organization_id: ORG_ID, workspace_id: WORKSPACE_ID, name: "New Workspace" },
       { organizationId: ORG_ID, workspaceId: WORKSPACE_ID }
     );
+  });
+
+  test("names the fresh brand kit a workspace got because the organization has no default kit (ENG-7666)", async () => {
+    mocks.getFreshBrandKit.mockResolvedValueOnce({ id: "clkit11111111111111111111", name: "New Workspace" });
+
+    const response = await create({ name: "New Workspace" });
+
+    expect(response.status).toBe(201);
+    expect((await response.json()).data).toEqual({
+      id: WORKSPACE_ID,
+      name: "New Workspace",
+      freshBrandKit: { id: "clkit11111111111111111111", name: "New Workspace" },
+    });
+    expect(mocks.getFreshBrandKit).toHaveBeenCalledWith(WORKSPACE_ID);
   });
 
   test("creates a workspace without teams, and asks nothing of the access-control licence", async () => {

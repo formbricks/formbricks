@@ -13,22 +13,31 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import {
+  BrandKitAvailabilityInUseError,
   BrandKitInUseError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
+  BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
 } from "@/modules/brand-kits/lib/kit-errors";
 import {
   createBrandKit,
   deleteBrandKit,
   getBrandKit,
+  getBrandKitWorkspaces,
   listBrandKits,
+  setOrganizationDefaultBrandKit,
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
 import { getMultipleBrandKitsPermission } from "@/modules/ee/license-check/lib/utils";
-import type { TBrandKitCreateBody, TBrandKitUpdateBody } from "../schemas";
+import type {
+  TBrandKitCreateBody,
+  TBrandKitUpdateBody,
+  TOrganizationDefaultBrandKitBody,
+  TOrganizationDefaultBrandKitResource,
+} from "../schemas";
 import { requireBrandKitAccess, requireBrandKitsOrgAccess } from "./access";
 
 type TRequestContext = {
@@ -60,6 +69,20 @@ const toProblem = (error: unknown, requestId: string, instance?: string): Respon
     return problemConflict(requestId, error.message, instance, {
       code: "brand_kit_in_use",
       details: error.usage,
+    });
+  }
+  if (error instanceof BrandKitAvailabilityInUseError) {
+    return problemConflict(requestId, error.message, instance, {
+      code: "brand_kit_availability_in_use",
+      details: error.usage,
+    });
+  }
+  if (error instanceof BrandKitWorkspaceNotFoundError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      invalid_params: [
+        { name: "availability.workspaceIds", reason: error.message, code: "invalid_reference" },
+      ],
     });
   }
   if (error instanceof CustomCssPlanRequiredError) {
@@ -168,12 +191,66 @@ export async function updateBrandKitOperation({
       styling: result.kit.styling,
       logo: result.kit.logo,
       customCss: result.kit.customCss,
+      availability: result.kit.availability,
+      availableWorkspaceIds: result.kit.availableWorkspaceIds,
     };
   }
   return successResponse(
     { kit: result.kit, customCssWarnings: result.customCssWarnings },
     { requestId: context.requestId }
   );
+}
+
+/**
+ * Every workspace of the organization for the kit editor's Settings tab (ENG-7666): whether the kit is
+ * available there, its Workspace default kit and how many of its surveys use this kit.
+ */
+export async function listBrandKitWorkspacesOperation({
+  brandKitId,
+  ...context
+}: TRequestContext & { brandKitId: string }): Promise<Response> {
+  const access = await requireBrandKitAccess({ ...context, brandKitId });
+  if (access instanceof Response) return access;
+  try {
+    return successResponse(await getBrandKitWorkspaces(access.organizationId, brandKitId), {
+      requestId: context.requestId,
+    });
+  } catch (error) {
+    return toProblem(error, context.requestId, context.instance);
+  }
+}
+
+/**
+ * Make a kit the Organization default kit (ENG-7666), from the kit card's menu. The caller must manage
+ * the kit (`brandKit.manage`); a kit of another organization answers the same 403. It doesn't widen the
+ * kit's availability.
+ */
+export async function setOrganizationDefaultBrandKitOperation({
+  body,
+  auditLog,
+  ...context
+}: TRequestContext & { body: TOrganizationDefaultBrandKitBody }): Promise<Response> {
+  if (auditLog) {
+    auditLog.organizationId = context.organizationId;
+    auditLog.targetId = context.organizationId;
+    auditLog.newObject = { defaultBrandKitId: body.brandKitId };
+  }
+  const access = await requireBrandKitAccess({ ...context, brandKitId: body.brandKitId });
+  if (access instanceof Response) return access;
+
+  let previousBrandKitId: string | null;
+  try {
+    ({ previousBrandKitId } = await setOrganizationDefaultBrandKit(access.organizationId, body.brandKitId));
+  } catch (error) {
+    return toProblem(error, context.requestId, context.instance);
+  }
+  if (auditLog) auditLog.oldObject = { defaultBrandKitId: previousBrandKitId };
+
+  const resource: TOrganizationDefaultBrandKitResource = {
+    organizationId: access.organizationId,
+    defaultBrandKitId: body.brandKitId,
+  };
+  return successResponse(resource, { requestId: context.requestId });
 }
 
 /** Delete a kit nothing uses; a kit in use answers 409 `brand_kit_in_use` with what uses it. */

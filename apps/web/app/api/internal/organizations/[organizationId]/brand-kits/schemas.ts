@@ -9,7 +9,7 @@ import {
   WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH,
   checkStylingValues,
 } from "@/app/api/internal/workspaces/schemas";
-import { BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
+import { BRAND_KIT_AVAILABILITY_MAX_WORKSPACES, BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
 
 export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
 
@@ -26,14 +26,32 @@ export const ZBrandKitCreateBody = z.object({ name: ZBrandKitName }).strict();
 
 export type TBrandKitCreateBody = z.infer<typeof ZBrandKitCreateBody>;
 
+/**
+ * Where the kit can be picked (ENG-7666): all workspaces, or at least one selected workspace, each named
+ * once. A kit available nowhere is refused: it could not stay any workspace's default.
+ */
+const ZBrandKitAvailability = z.discriminatedUnion("type", [
+  z.object({ type: z.literal("all") }).strict(),
+  z
+    .object({
+      type: z.literal("workspaces"),
+      workspaceIds: z
+        .array(ZId)
+        .min(1)
+        .max(BRAND_KIT_AVAILABILITY_MAX_WORKSPACES)
+        .refine((ids) => new Set(ids).size === ids.length, { message: "Name each workspace once." }),
+    })
+    .strict(),
+]);
+
 const ZCssSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace).nullable();
 
 /**
  * The kit editor's Style tab save (and Rename). Each field left out stays as it is. `styling` is the whole
  * theme, the lock (`allowStyleOverwrite`) included, with no unknown key at any depth and the same bounds on
  * every string and number as the Appearance page's save. `logo: null` removes the logo; `customCss` is
- * source only, `null` removes it. Favicon, link preview image, logo placement and availability are later
- * tickets (ENG-7666/7667/7668).
+ * source only, `null` removes it. `availability` is the Settings tab's (ENG-7666); its lock is
+ * `styling.allowStyleOverwrite`. Favicon, link preview image and logo placement are ENG-7667/7668.
  */
 export const ZBrandKitUpdateBody = strictDeep(
   z.object({
@@ -46,13 +64,21 @@ export const ZBrandKitUpdateBody = strictDeep(
       .nullable()
       .optional(),
     customCss: z.object({ light: ZCssSource, dark: ZCssSource }).nullable().optional(),
+    availability: ZBrandKitAvailability.optional(),
   })
 )
   .superRefine((body, ctx) => {
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Send at least one of name, styling, logo or customCss.",
+    message: "Send at least one of name, styling, logo, customCss or availability.",
   });
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;
+
+/** `PUT /api/internal/organizations/{organizationId}/default-brand-kit`: the kit to make the default. */
+export const ZOrganizationDefaultBrandKitBody = z.object({ brandKitId: ZId }).strict();
+
+export type TOrganizationDefaultBrandKitBody = z.infer<typeof ZOrganizationDefaultBrandKitBody>;
+
+export type TOrganizationDefaultBrandKitResource = { organizationId: string; defaultBrandKitId: string };

@@ -1,7 +1,9 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { PUT as PUT_ORG_DEFAULT } from "../default-brand-kit/route";
 import { DELETE, GET as GET_ONE, PATCH } from "./[brandKitId]/route";
+import { GET as GET_WORKSPACES } from "./[brandKitId]/workspaces/route";
 import { GET, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -14,6 +16,8 @@ const mocks = vi.hoisted(() => ({
   getOrganizationId: vi.fn(),
   update: vi.fn(),
   remove: vi.fn(),
+  getWorkspaces: vi.fn(),
+  setOrgDefault: vi.fn(),
   queueAuditEvent: vi.fn(),
 }));
 
@@ -28,6 +32,8 @@ vi.mock("@/modules/brand-kits/lib/kits", () => ({
   getBrandKitOrganizationId: mocks.getOrganizationId,
   updateBrandKit: mocks.update,
   deleteBrandKit: mocks.remove,
+  getBrandKitWorkspaces: mocks.getWorkspaces,
+  setOrganizationDefaultBrandKit: mocks.setOrgDefault,
 }));
 vi.mock("@/modules/custom-css/lib/service", async () => {
   const { InvalidInputError, OperationNotAllowedError } = await import("@formbricks/types/errors");
@@ -62,8 +68,13 @@ vi.mock("@formbricks/logger", () => ({
 }));
 vi.mock("server-only", () => ({}));
 
-const { BrandKitInUseError, BrandKitNameTakenError, BrandKitsPlanRequiredError } =
-  await import("@/modules/brand-kits/lib/kit-errors");
+const {
+  BrandKitAvailabilityInUseError,
+  BrandKitInUseError,
+  BrandKitNameTakenError,
+  BrandKitWorkspaceNotFoundError,
+  BrandKitsPlanRequiredError,
+} = await import("@/modules/brand-kits/lib/kit-errors");
 const { CustomCssPlanRequiredError, CustomCssInvalidError } =
   await import("@/modules/custom-css/lib/service");
 
@@ -263,5 +274,130 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
     const inUse = await DELETE(write("DELETE", kitUrl), kitContext);
     expect(inUse.status).toBe(409);
     expect(await inUse.json()).toMatchObject({ code: "brand_kit_in_use", details: usage });
+  });
+});
+
+describe("kit settings (ENG-7666)", () => {
+  const usage = {
+    surveys: [
+      { id: "clsv1111111111111111111111", name: "CSAT", workspaceId: WS_1, workspaceName: "Austria" },
+    ],
+    surveyCount: 1,
+    workspaces: [],
+    isOrganizationDefault: false,
+  };
+
+  test("saves availability and audits the old and new availability", async () => {
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, availability: "workspaces", availableWorkspaceIds: [WS_1] },
+      previous: {
+        name: "AEG",
+        styling: KIT.styling,
+        logo: null,
+        customCss: null,
+        availability: "all",
+        availableWorkspaceIds: [],
+      },
+      customCssWarnings: [],
+    });
+    const body = { availability: { type: "workspaces", workspaceIds: [WS_1] } };
+
+    const response = await PATCH(write("PATCH", kitUrl, body), kitContext);
+
+    expect(response.status).toBe(200);
+    expect(mocks.update).toHaveBeenCalledWith({
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      ...body,
+      principal: USER_ID,
+    });
+    expect(lastAudit()).toMatchObject({
+      oldObject: { availability: "all", availableWorkspaceIds: [] },
+      newObject: { availability: "workspaces", availableWorkspaceIds: [WS_1] },
+    });
+  });
+
+  test("refuses selected workspaces without any, duplicated, or unknown keys", async () => {
+    for (const availability of [
+      { type: "workspaces", workspaceIds: [] },
+      { type: "workspaces" },
+      { type: "all", workspaceIds: [WS_1] },
+      { type: "some" },
+    ]) {
+      expect((await PATCH(write("PATCH", kitUrl, { availability }), kitContext)).status).toBe(400);
+    }
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  test("answers 409 with what the removed workspaces still use, and 422 for a foreign workspace", async () => {
+    mocks.update.mockRejectedValueOnce(new BrandKitAvailabilityInUseError(usage));
+    const inUse = await PATCH(
+      write("PATCH", kitUrl, { availability: { type: "workspaces", workspaceIds: [WS_1] } }),
+      kitContext
+    );
+    expect(inUse.status).toBe(409);
+    expect(await inUse.json()).toMatchObject({ code: "brand_kit_availability_in_use", details: usage });
+
+    mocks.update.mockRejectedValueOnce(new BrandKitWorkspaceNotFoundError());
+    const foreign = await PATCH(
+      write("PATCH", kitUrl, { availability: { type: "workspaces", workspaceIds: [WS_1] } }),
+      kitContext
+    );
+    expect(foreign.status).toBe(422);
+    expect((await foreign.json()).invalid_params[0]).toMatchObject({ name: "availability.workspaceIds" });
+  });
+
+  test("lists the organization's workspaces for the Settings tab after the kit's manage check", async () => {
+    const rows = [
+      {
+        id: WS_1,
+        name: "Germany",
+        isAvailable: true,
+        defaultBrandKit: { id: KIT_ID, name: "AEG" },
+        surveyCount: 14,
+      },
+    ];
+    mocks.getWorkspaces.mockResolvedValue(rows);
+
+    const response = await GET_WORKSPACES(new NextRequest(`${kitUrl}/workspaces`), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual(rows);
+    expect(mocks.getWorkspaces).toHaveBeenCalledWith(ORG_ID, KIT_ID);
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "brandKit.manage", {
+      type: "brandKit",
+      id: KIT_ID,
+    });
+
+    mocks.can.mockResolvedValueOnce(false);
+    expect((await GET_WORKSPACES(new NextRequest(`${kitUrl}/workspaces`), kitContext)).status).toBe(403);
+  });
+
+  test("makes a kit the Organization default kit and audits the organization", async () => {
+    mocks.setOrgDefault.mockResolvedValue({ previousBrandKitId: null });
+    const url = `http://localhost/api/internal/organizations/${ORG_ID}/default-brand-kit`;
+
+    const response = await PUT_ORG_DEFAULT(write("PUT", url, { brandKitId: KIT_ID }), collectionContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual({ organizationId: ORG_ID, defaultBrandKitId: KIT_ID });
+    expect(mocks.setOrgDefault).toHaveBeenCalledWith(ORG_ID, KIT_ID);
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "brandKit.manage", {
+      type: "brandKit",
+      id: KIT_ID,
+    });
+    expect(lastAudit()).toMatchObject({
+      action: "updated",
+      targetType: "organization",
+      targetId: ORG_ID,
+      oldObject: { defaultBrandKitId: null },
+      newObject: { defaultBrandKitId: KIT_ID },
+    });
+
+    mocks.getOrganizationId.mockResolvedValueOnce(OTHER_ORG_ID);
+    expect((await PUT_ORG_DEFAULT(write("PUT", url, { brandKitId: KIT_ID }), collectionContext)).status).toBe(
+      403
+    );
+    expect(mocks.setOrgDefault).toHaveBeenCalledTimes(1);
   });
 });

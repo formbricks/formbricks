@@ -47,3 +47,26 @@ export class BrandKitInUseError extends Error {
     this.usage = usage;
   }
 }
+
+/**
+ * Narrowing a kit's availability is refused while a workspace it would leave still uses it: that
+ * workspace's surveys, or its Workspace default kit (ENG-7666). Nothing is reassigned automatically.
+ * `usage` lists only what the removed workspaces use.
+ */
+export class BrandKitAvailabilityInUseError extends Error {
+  readonly usage: TBrandKitUsage;
+
+  constructor(usage: TBrandKitUsage) {
+    super("Workspaces you removed still use this brand kit, so its availability was not changed");
+    this.name = "BrandKitAvailabilityInUseError";
+    this.usage = usage;
+  }
+}
+
+/** A kit is made available only in workspaces of its own organization. */
+export class BrandKitWorkspaceNotFoundError extends Error {
+  constructor() {
+    super("A selected workspace is not a workspace of this organization");
+    this.name = "BrandKitWorkspaceNotFoundError";
+  }
+}

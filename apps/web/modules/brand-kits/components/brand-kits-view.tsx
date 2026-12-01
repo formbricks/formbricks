@@ -7,13 +7,19 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
-import { useBrandKits, useCreateBrandKit, useUpdateBrandKit } from "../hooks/use-brand-kits";
+import {
+  useBrandKits,
+  useCreateBrandKit,
+  useSetOrganizationDefaultBrandKit,
+  useUpdateBrandKit,
+} from "../hooks/use-brand-kits";
 import { brandKitEditorPath } from "../lib/routes";
+import { needsOrganizationDefault } from "../lib/settings";
 import type { TBrandKitSummary } from "../types";
 import { BrandKitCard } from "./brand-kit-card";
 import { BrandKitDeleteDialog } from "./brand-kit-delete-dialog";
@@ -46,6 +52,7 @@ export const BrandKitsView = ({
   const { data: kits, error, isError, isLoading, refetch } = useBrandKits({ organizationId });
   const create = useCreateBrandKit({ organizationId });
   const update = useUpdateBrandKit({ organizationId });
+  const makeOrganizationDefault = useSetOrganizationDefaultBrandKit({ organizationId });
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
 
   const showUpgrade = () => setOpenDialog({ kind: "upgrade" });
@@ -80,6 +87,17 @@ export const BrandKitsView = ({
     }
   };
 
+  const handleMakeOrganizationDefault = async (kit: TBrandKitSummary) => {
+    try {
+      await makeOrganizationDefault.mutateAsync({ brandKitId: kit.id });
+      toast.success(t("workspace.settings.brand_kits.organization_default_set", { name: kit.name }));
+    } catch (defaultError) {
+      toast.error(
+        getV3ApiErrorMessage(defaultError, t("workspace.settings.brand_kits.organization_default_failed"))
+      );
+    }
+  };
+
   return (
     <SettingsCard
       title={t("workspace.settings.brand_kits.title")}
@@ -91,6 +109,14 @@ export const BrandKitsView = ({
         </Button>
       </div>
 
+      {kits && needsOrganizationDefault(kits) && (
+        <Alert variant="warning" className="mb-4">
+          <AlertTitle>{t("workspace.settings.brand_kits.no_organization_default_title")}</AlertTitle>
+          <AlertDescription>
+            {t("workspace.settings.brand_kits.no_organization_default_description")}
+          </AlertDescription>
+        </Alert>
+      )}
       {isError && (
         <Alert variant="error">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -122,6 +148,7 @@ export const BrandKitsView = ({
                 kit={kit}
                 onRename={(target) => setOpenDialog({ kind: "rename", kit: target })}
                 onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
+                onMakeOrganizationDefault={(target) => void handleMakeOrganizationDefault(target)}
               />
             </li>
           ))}

@@ -13,13 +13,21 @@ import {
   resolveCustomCssWriteOrThrow,
 } from "@/modules/custom-css/lib/service";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
-import { BRAND_KIT_IN_USE_SURVEYS_LIMIT, type TBrandKit, type TBrandKitSummary } from "../types";
+import {
+  BRAND_KIT_IN_USE_SURVEYS_LIMIT,
+  type TBrandKit,
+  type TBrandKitAvailabilityInput,
+  type TBrandKitSummary,
+  type TBrandKitWorkspaceRow,
+} from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
 import {
+  BrandKitAvailabilityInUseError,
   BrandKitInUseError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
+  BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
   type TBrandKitUsage,
 } from "./kit-errors";
@@ -64,6 +72,7 @@ const toSummary = (row: TSummaryRow): TBrandKitSummary => ({
 
 const detailSelect = {
   ...summarySelect,
+  workspaces: { select: { workspaceId: true }, orderBy: { workspaceId: "asc" } },
   customCss: true,
   linkPreviewImageUrl: true,
   logoPlacement: true,
@@ -76,6 +85,8 @@ type TDetailRow = Awaited<ReturnType<typeof _findDetailRow>>;
 
 const toDetail = (row: TDetailRow): TBrandKit => ({
   ...toSummary(row),
+  availableWorkspaceIds:
+    row.availability === "workspaces" ? row.workspaces.map(({ workspaceId }) => workspaceId) : [],
   customCss: toCustomCssSource(parseStoredCustomCss(row.customCss)),
   linkPreviewImageUrl: row.linkPreviewImageUrl,
   logoPlacement: row.logoPlacement,
@@ -211,11 +222,19 @@ export type TBrandKitUpdate = {
   customCss?: TCustomCssInput | null;
   /** Who the CSS processing is charged to (the custom CSS budget). */
   principal?: string | null;
+  /**
+   * Where the kit can be picked (ENG-7666). Narrowing is refused with `BrandKitAvailabilityInUseError`
+   * while a workspace it leaves still uses the kit; selected workspaces must be the organization's.
+   */
+  availability?: TBrandKitAvailabilityInput;
 };
 
 export type TBrandKitUpdateResult = {
   kit: TBrandKit;
-  previous: Pick<TBrandKit, "name" | "styling" | "logo" | "customCss">;
+  previous: Pick<
+    TBrandKit,
+    "name" | "styling" | "logo" | "customCss" | "availability" | "availableWorkspaceIds"
+  >;
   customCssWarnings: TCustomCssWarning[];
 };
 
@@ -236,6 +255,7 @@ export const updateBrandKit = async ({
   logo,
   customCss,
   principal,
+  availability,
 }: TBrandKitUpdate): Promise<TBrandKitUpdateResult> => {
   const before = await prisma.brandKit.findFirst({
     where: { id: brandKitId, organizationId },
@@ -257,12 +277,20 @@ export const updateBrandKit = async ({
   let warnings: TCustomCssWarning[] = resolved?.warnings ?? [];
   try {
     row = await prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ customCss: unknown }[]>`
-        SELECT "customCss" FROM "BrandKit"
+      const [locked] = await tx.$queryRaw<{ customCss: unknown; availability: "all" | "workspaces" }[]>`
+        SELECT "customCss", "availability"::text AS "availability" FROM "BrandKit"
         WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
         FOR UPDATE
       `;
       if (!locked) throw new BrandKitNotFoundError();
+      if (availability) {
+        await writeAvailability(tx, {
+          organizationId,
+          brandKitId,
+          current: locked.availability,
+          next: availability,
+        });
+      }
 
       let css = resolved;
       const current = parseStoredCustomCss(locked.customCss);
@@ -276,6 +304,7 @@ export const updateBrandKit = async ({
           ...(name === undefined ? {} : { name: toName(name) }),
           ...(styling === undefined ? {} : { styling }),
           ...(logo === undefined ? {} : { logo: logo ?? Prisma.DbNull }),
+          ...(availability ? { availability: availability.type } : {}),
           ...(css?.changed
             ? { customCss: toJsonColumn(css.stored), ...(current ? { customCssPrevious: current } : {}) }
             : {}),
@@ -288,6 +317,9 @@ export const updateBrandKit = async ({
     throw error;
   }
 
+  // ADR-0066: the database triggers queued the availability edges; projecting them now makes the change
+  // usable in the pickers at once.
+  if (availability) await projectBrandKitsAfterCommit([brandKitId]);
   await invalidateBrandKitCaches(brandKitId);
   const previous = toDetail(before);
   return {
@@ -297,26 +329,31 @@ export const updateBrandKit = async ({
       styling: previous.styling,
       logo: previous.logo,
       customCss: previous.customCss,
+      availability: previous.availability,
+      availableWorkspaceIds: previous.availableWorkspaceIds,
     },
     customCssWarnings: warnings,
   };
 };
 
+/** What uses the kit, in every workspace or only in `workspaceIds`. */
 const readUsage = async (
   tx: Prisma.TransactionClient,
   brandKitId: string,
-  isOrganizationDefault: boolean
+  isOrganizationDefault: boolean,
+  workspaceIds?: string[]
 ): Promise<TBrandKitUsage> => {
+  const inWorkspaces = workspaceIds ? { workspaceId: { in: workspaceIds } } : {};
   const [surveys, surveyCount, workspaces] = await Promise.all([
     tx.survey.findMany({
-      where: { brandKitId },
+      where: { brandKitId, ...inWorkspaces },
       select: { id: true, name: true, workspace: { select: { id: true, name: true } } },
       orderBy: [{ name: "asc" }, { id: "asc" }],
       take: BRAND_KIT_IN_USE_SURVEYS_LIMIT,
     }),
-    tx.survey.count({ where: { brandKitId } }),
+    tx.survey.count({ where: { brandKitId, ...inWorkspaces } }),
     tx.workspace.findMany({
-      where: { defaultBrandKitId: brandKitId },
+      where: { defaultBrandKitId: brandKitId, ...(workspaceIds ? { id: { in: workspaceIds } } : {}) },
       select: { id: true, name: true },
       orderBy: [{ name: "asc" }, { id: "asc" }],
     }),
@@ -332,6 +369,144 @@ const readUsage = async (
     workspaces,
     isOrganizationDefault,
   };
+};
+
+/**
+ * Write the kit's availability inside the save's transaction, the kit row locked. Selected workspaces must
+ * be the organization's. The workspaces the kit leaves (every other workspace when it was available in all)
+ * must not use it: their surveys and Workspace default kits are listed in the refusal. The Organization
+ * default kit may be narrowed too: setting it never widened it, and new workspaces are added on creation.
+ * A survey save that picks the kit in a leaving workspace while this runs was checked against SpiceDB before
+ * the new edges land, so it can still go through; that survey then keeps the kit, like a copied one does.
+ */
+const writeAvailability = async (
+  tx: Prisma.TransactionClient,
+  {
+    organizationId,
+    brandKitId,
+    current,
+    next,
+  }: {
+    organizationId: string;
+    brandKitId: string;
+    current: "all" | "workspaces";
+    next: TBrandKitAvailabilityInput;
+  }
+): Promise<void> => {
+  if (next.type === "all") {
+    await tx.brandKitWorkspace.deleteMany({ where: { brandKitId } });
+    return;
+  }
+  const selected = [...new Set(next.workspaceIds)];
+  const found = await tx.workspace.count({ where: { id: { in: selected }, organizationId } });
+  if (found !== selected.length) throw new BrandKitWorkspaceNotFoundError();
+
+  const leaving =
+    current === "all"
+      ? (
+          await tx.workspace.findMany({
+            where: { organizationId, id: { notIn: selected } },
+            select: { id: true },
+          })
+        ).map(({ id }) => id)
+      : (
+          await tx.brandKitWorkspace.findMany({
+            where: { brandKitId, workspaceId: { notIn: selected } },
+            select: { workspaceId: true },
+          })
+        ).map(({ workspaceId }) => workspaceId);
+  if (leaving.length > 0) {
+    const usage = await readUsage(tx, brandKitId, false, leaving);
+    if (usage.surveyCount > 0 || usage.workspaces.length > 0) {
+      throw new BrandKitAvailabilityInUseError(usage);
+    }
+  }
+
+  await tx.brandKitWorkspace.deleteMany({ where: { brandKitId, workspaceId: { notIn: selected } } });
+  await tx.brandKitWorkspace.createMany({
+    data: selected.map((workspaceId) => ({ brandKitId, workspaceId })),
+    skipDuplicates: true,
+  });
+};
+
+/**
+ * Every workspace of the organization, by name, as the kit editor's Settings tab lists them: whether the
+ * kit is available there, the workspace's Workspace default kit and how many of its surveys use this kit.
+ * Throws `BrandKitNotFoundError` for a kit the organization doesn't have.
+ */
+export const getBrandKitWorkspaces = async (
+  organizationId: string,
+  brandKitId: string
+): Promise<TBrandKitWorkspaceRow[]> => {
+  const kit = await prisma.brandKit.findFirst({
+    where: { id: brandKitId, organizationId },
+    select: { availability: true, workspaces: { select: { workspaceId: true } } },
+  });
+  if (!kit) throw new BrandKitNotFoundError();
+
+  const [workspaces, counts] = await Promise.all([
+    prisma.workspace.findMany({
+      where: { organizationId },
+      select: { id: true, name: true, defaultBrandKit: { select: { id: true, name: true } } },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+    }),
+    prisma.survey.groupBy({ by: ["workspaceId"], where: { brandKitId }, _count: { _all: true } }),
+  ]);
+  const selected = new Set(kit.workspaces.map(({ workspaceId }) => workspaceId));
+  const countByWorkspace = new Map(counts.map((row) => [row.workspaceId, row._count._all]));
+  return workspaces.map(({ id, name, defaultBrandKit }) => ({
+    id,
+    name,
+    isAvailable: kit.availability === "all" || selected.has(id),
+    defaultBrandKit,
+    surveyCount: countByWorkspace.get(id) ?? 0,
+  }));
+};
+
+/**
+ * Make the kit the Organization default kit (ENG-7666): workspaces created from now on start with it and
+ * are added to it. It changes neither the kit's availability nor any existing workspace. The organization
+ * row is locked as the new-workspace trigger locks it, so a workspace created meanwhile gets one default or
+ * the other. Returns the kit it replaced. Throws `BrandKitNotFoundError` for a kit the organization doesn't
+ * have.
+ */
+export const setOrganizationDefaultBrandKit = async (
+  organizationId: string,
+  brandKitId: string
+): Promise<{ previousBrandKitId: string | null }> =>
+  prisma.$transaction(async (tx) => {
+    const [organization] = await tx.$queryRaw<{ defaultBrandKitId: string | null }[]>`
+      SELECT "defaultBrandKitId" FROM "Organization" WHERE "id" = ${organizationId} FOR NO KEY UPDATE
+    `;
+    if (!organization) throw new BrandKitNotFoundError();
+    const kit = await tx.brandKit.findFirst({
+      where: { id: brandKitId, organizationId },
+      select: { id: true },
+    });
+    if (!kit) throw new BrandKitNotFoundError();
+    await tx.organization.update({
+      where: { id: organizationId },
+      data: { defaultBrandKitId: brandKitId },
+      select: { id: true },
+    });
+    return { previousBrandKitId: organization.defaultBrandKitId };
+  });
+
+/**
+ * The fresh kit a new workspace got because its organization has no Organization default kit (the
+ * `brand_kit_workspace_default` trigger, ENG-7660), so the create flow can tell its creator; `null` when the
+ * workspace started with the Organization default kit, or is unknown.
+ */
+export const getFreshBrandKit = async (workspaceId: string): Promise<{ id: string; name: string } | null> => {
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: {
+      organization: { select: { defaultBrandKitId: true } },
+      defaultBrandKit: { select: { id: true, name: true } },
+    },
+  });
+  if (!workspace || workspace.defaultBrandKit.id === workspace.organization.defaultBrandKitId) return null;
+  return workspace.defaultBrandKit;
 };
 
 /**

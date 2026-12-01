@@ -1,7 +1,12 @@
 import type { TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
-import type { TBrandKit, TBrandKitSummary } from "../types";
+import type {
+  TBrandKit,
+  TBrandKitAvailabilityInput,
+  TBrandKitSummary,
+  TBrandKitWorkspaceRow,
+} from "../types";
 import type { TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>
@@ -10,12 +15,13 @@ const kitsPath = (organizationId: string) =>
 const kitPath = (organizationId: string, brandKitId: string) =>
   `${kitsPath(organizationId)}/${encodeURIComponent(brandKitId)}`;
 
-/** What the kit editor's Style tab saves, and Rename. Fields left out stay as they are. */
+/** What the kit editor's Save sends, and Rename. Fields left out stay as they are. */
 export type TBrandKitUpdateInput = {
   name?: string;
   styling?: TWorkspaceStyling;
   logo?: TLogo | null;
   customCss?: TCustomCssInput | null;
+  availability?: TBrandKitAvailabilityInput;
 };
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };
@@ -68,6 +74,31 @@ export const deleteBrandKit = ({
   organizationId: string;
   brandKitId: string;
 }): Promise<void> => sendApiRequest<void>(kitPath(organizationId, brandKitId), { method: "DELETE" });
+
+/** Every workspace of the organization as the kit editor's Settings tab lists them (ENG-7666). */
+export const fetchBrandKitWorkspaces = ({
+  organizationId,
+  brandKitId,
+  signal,
+}: {
+  organizationId: string;
+  brandKitId: string;
+  signal?: AbortSignal;
+}): Promise<TBrandKitWorkspaceRow[]> =>
+  getApiData<TBrandKitWorkspaceRow[]>(`${kitPath(organizationId, brandKitId)}/workspaces`, { signal });
+
+/** Make the kit the Organization default kit, the kit new workspaces start with. */
+export const setOrganizationDefaultBrandKit = ({
+  organizationId,
+  brandKitId,
+}: {
+  organizationId: string;
+  brandKitId: string;
+}): Promise<{ organizationId: string; defaultBrandKitId: string }> =>
+  sendApiRequest(`/api/internal/organizations/${encodeURIComponent(organizationId)}/default-brand-kit`, {
+    method: "PUT",
+    body: { brandKitId },
+  });
 
 const workspacePath = (workspaceId: string) => `/api/internal/workspaces/${encodeURIComponent(workspaceId)}`;
 

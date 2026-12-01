@@ -7,7 +7,10 @@ import {
   createBrandKit,
   deleteBrandKit,
   fetchBrandKit,
+  fetchBrandKitWorkspaces,
   fetchBrandKits,
+  setOrganizationDefaultBrandKit,
+  setWorkspaceDefaultBrandKit,
   updateBrandKit,
 } from "../lib/api-client";
 import { brandKitKeys } from "../lib/query";
@@ -49,7 +52,11 @@ export const useCreateBrandKit = ({ organizationId }: TOrganizationScope) => {
   });
 };
 
-/** Rename, or the kit editor's save. The saved kit replaces the cached one, so the editor shows it at once. */
+/**
+ * Rename, or the kit editor's save. The saved kit replaces the cached one, so the editor shows it at once.
+ * A save that changes availability also changes the Settings tab's rows and what the workspaces' pickers
+ * offer, so those are refetched too.
+ */
 export const useUpdateBrandKit = ({ organizationId }: TOrganizationScope) => {
   const queryClient = useQueryClient();
   const invalidateList = useInvalidateList(organizationId);
@@ -57,7 +64,53 @@ export const useUpdateBrandKit = ({ organizationId }: TOrganizationScope) => {
     mutationFn: ({ brandKitId, input }: { brandKitId: string; input: TBrandKitUpdateInput }) =>
       updateBrandKit({ organizationId, brandKitId, input }),
     onSuccess: ({ kit }) => queryClient.setQueryData(brandKitKeys.detail(organizationId, kit.id), kit),
-    onSettled: invalidateList,
+    onSettled: (_data, _error, { brandKitId, input }) =>
+      Promise.all([
+        invalidateList(),
+        ...(input.availability
+          ? [
+              queryClient.invalidateQueries({
+                queryKey: brandKitKeys.workspaces(organizationId, brandKitId),
+              }),
+              queryClient.invalidateQueries({ queryKey: brandKitKeys.workspaceLists() }),
+            ]
+          : []),
+      ]),
+  });
+};
+
+/** The kit editor's Settings tab rows: every workspace, its default kit and its surveys on this kit. */
+export const useBrandKitWorkspaces = ({
+  organizationId,
+  brandKitId,
+}: Readonly<{ organizationId: string; brandKitId: string }>) =>
+  useQuery({
+    queryKey: brandKitKeys.workspaces(organizationId, brandKitId),
+    queryFn: ({ signal }) => fetchBrandKitWorkspaces({ organizationId, brandKitId, signal }),
+    retry: retryUnlessClientError(3),
+    retryDelay: v3RetryDelay,
+  });
+
+/**
+ * The Settings tab's Default switch: make the kit a workspace's Workspace default kit (the Appearance
+ * page's endpoint). Rows, cards and pickers all show defaults, so every brand kit query is refetched.
+ */
+export const useSetBrandKitWorkspaceDefault = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ brandKitId, workspaceId }: { brandKitId: string; workspaceId: string }) =>
+      setWorkspaceDefaultBrandKit({ workspaceId, brandKitId }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: brandKitKeys.all }),
+  });
+};
+
+/** The kit card's "Make organization default". The cards' badges and the banner come from the list. */
+export const useSetOrganizationDefaultBrandKit = ({ organizationId }: TOrganizationScope) => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ brandKitId }: { brandKitId: string }) =>
+      setOrganizationDefaultBrandKit({ organizationId, brandKitId }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: brandKitKeys.all }),
   });
 };
 

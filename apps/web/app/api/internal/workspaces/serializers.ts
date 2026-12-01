@@ -51,6 +51,14 @@ export type TWorkspaceDeletionResource = { destination: TPostWorkspaceDeletionDe
 /** A workspace as a switcher or a picker lists it, and as creating one answers it: its id and name. */
 export type TWorkspaceOptionResource = { id: string; name: string };
 
+/**
+ * What creating a workspace answers: its id and name, and the fresh brand kit it got because its
+ * organization has no Organization default kit (ENG-7666), so the dialog can tell its creator; else `null`.
+ */
+export type TCreatedWorkspaceResource = TWorkspaceOptionResource & {
+  freshBrandKit: { id: string; name: string } | null;
+};
+
 export const serializeWorkspaceOption = (workspace: {
   id: string;
   name: string;

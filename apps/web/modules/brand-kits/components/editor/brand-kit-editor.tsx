@@ -19,7 +19,7 @@ import { previewSurvey } from "@/app/lib/templates";
 import { cn } from "@/lib/cn";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
-import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import {
   getCustomCssChangeKind,
@@ -32,8 +32,10 @@ import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
 import type { TBrandKitUpdateInput } from "../../lib/api-client";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
+import type { TBrandKitUsage } from "../../lib/kit-errors";
 import { brandKitsSettingsPath } from "../../lib/routes";
-import { BRAND_KIT_NAME_MAX_LENGTH, type TBrandKit } from "../../types";
+import { getAvailabilityChange } from "../../lib/settings";
+import { BRAND_KIT_NAME_MAX_LENGTH, type TBrandKit, type TBrandKitAvailabilityInput } from "../../types";
 import { SettingsTab } from "./settings-tab";
 import { StyleTab } from "./style-tab";
 
@@ -60,6 +62,11 @@ const toFormStyling = (styling: TWorkspaceStyling): TWorkspaceStyling => ({
   ...STYLE_DEFAULTS,
   ...Object.fromEntries(Object.entries(styling).filter(([, value]) => value != null)),
 });
+
+const toAvailabilityDraft = (kit: TBrandKit): TBrandKitAvailabilityInput =>
+  kit.availability === "all"
+    ? { type: "all" }
+    : { type: "workspaces", workspaceIds: kit.availableWorkspaceIds };
 
 const isSameLogo = (a: TLogo | null, b: TLogo | null) =>
   (a?.url ?? null) === (b?.url ?? null) && (a?.bgColor ?? null) === (b?.bgColor ?? null);
@@ -92,6 +99,8 @@ export const BrandKitEditor = ({
   const [name, setName] = useState(initialKit.name);
   const [logo, setLogo] = useState<TLogo | null>(initialKit.logo);
   const [cssDraft, setCssDraft] = useState(() => toCustomCssDraft(initialKit.customCss));
+  const [availability, setAvailability] = useState(() => toAvailabilityDraft(initialKit));
+  const [availabilityInUse, setAvailabilityInUse] = useState<TBrandKitUsage | null>(null);
   const [activeTab, setActiveTab] = useState<TEditorTab>("style");
   const [appearance, setAppearance] = useState<TStylingAppearance>("light");
   const [previewType, setPreviewType] = useState<TSurveyType>("link");
@@ -132,11 +141,13 @@ export const BrandKitEditor = ({
       toast.error(t("workspace.custom_css.fix_errors_before_saving_workspace"));
       return;
     }
+    const availabilityChange = getAvailabilityChange(kit, availability);
     const input: TBrandKitUpdateInput = {
       styling,
       ...(name.trim() === kit.name ? {} : { name }),
       ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
       ...(cssStep === "submit" ? { customCss: normalizeCustomCssInput(cssDraft) } : {}),
+      ...(availabilityChange ? { availability: availabilityChange } : {}),
     };
     try {
       const { kit: saved, customCssWarnings } = await update.mutateAsync({ brandKitId: kit.id, input });
@@ -144,6 +155,8 @@ export const BrandKitEditor = ({
       setName(saved.name);
       setLogo(saved.logo);
       setCssDraft(toCustomCssDraft(saved.customCss));
+      setAvailability(toAvailabilityDraft(saved));
+      setAvailabilityInUse(null);
       const removed = customCssWarnings.filter((warning) => !CUSTOM_CSS_NOTE_CODES.has(warning.code)).length;
       toast.success(
         removed > 0
@@ -151,6 +164,13 @@ export const BrandKitEditor = ({
           : t("workspace.settings.brand_kits.editor.saved", { count: saved.surveyCount })
       );
     } catch (error) {
+      if (error instanceof V3ApiError && error.code === "brand_kit_availability_in_use") {
+        // Nothing was saved: the Settings tab lists what the removed workspaces still use.
+        setAvailabilityInUse(error.details as TBrandKitUsage);
+        setActiveTab("settings");
+        toast.error(t("workspace.settings.brand_kits.editor.availability_in_use_toast"));
+        return;
+      }
       toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.save_failed")));
     }
   });
@@ -184,7 +204,11 @@ export const BrandKitEditor = ({
             <Button
               onClick={() => void save()}
               loading={update.isPending}
-              disabled={update.isPending || name.trim() === ""}>
+              disabled={
+                update.isPending ||
+                name.trim() === "" ||
+                (availability.type === "workspaces" && availability.workspaceIds.length === 0)
+              }>
               {t("common.save")}
             </Button>
           </div>
@@ -238,7 +262,14 @@ export const BrandKitEditor = ({
                   isStorageConfigured={isStorageConfigured}
                 />
               ) : (
-                <SettingsTab />
+                <SettingsTab
+                  organizationId={organizationId}
+                  kit={kit}
+                  form={form}
+                  availability={availability}
+                  onAvailabilityChange={setAvailability}
+                  availabilityInUse={availabilityInUse}
+                />
               )}
             </div>
           </div>

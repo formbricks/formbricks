@@ -8,6 +8,24 @@ export const BRAND_KIT_NAME_MAX_LENGTH = 100;
 export const BRAND_KIT_IN_USE_SURVEYS_LIMIT = 20;
 
 export type TBrandKitAvailability = "all" | "workspaces";
+
+/** Most workspaces one availability save may name. */
+export const BRAND_KIT_AVAILABILITY_MAX_WORKSPACES = 500;
+
+/** Where a kit can be picked: every workspace of its organization (later ones too), or the selected ones. */
+export type TBrandKitAvailabilityInput = { type: "all" } | { type: "workspaces"; workspaceIds: string[] };
+
+/** One workspace row of the kit editor's Settings tab (ENG-7666). */
+export type TBrandKitWorkspaceRow = {
+  id: string;
+  name: string;
+  /** Whether the kit can be picked there, as saved. */
+  isAvailable: boolean;
+  /** The workspace's Workspace default kit, this kit or another. */
+  defaultBrandKit: { id: string; name: string };
+  /** How many of the workspace's surveys use this kit. */
+  surveyCount: number;
+};
 export type TBrandKitLogoPlacement = "topLeft" | "topCenter" | "topRight" | "card";
 
 /** One card of Organization settings › Brand kits. */
@@ -27,6 +45,8 @@ export type TBrandKitSummary = {
 
 /** A kit as the kit editor edits it. CSS is its editable source, never the compiled output. */
 export type TBrandKit = TBrandKitSummary & {
+  /** The workspaces it is available in while `availability` is `workspaces`; empty for all workspaces. */
+  availableWorkspaceIds: string[];
   customCss: TCustomCssInput | null;
   linkPreviewImageUrl: string | null;
   logoPlacement: TBrandKitLogoPlacement;

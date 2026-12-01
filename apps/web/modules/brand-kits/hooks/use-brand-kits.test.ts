@@ -9,9 +9,12 @@ import { V3ApiError } from "@/modules/api/lib/v3-client";
 import { brandKitKeys } from "../lib/query";
 import {
   useBrandKit,
+  useBrandKitWorkspaces,
   useBrandKits,
   useCreateBrandKit,
   useDeleteBrandKit,
+  useSetBrandKitWorkspaceDefault,
+  useSetOrganizationDefaultBrandKit,
   useUpdateBrandKit,
 } from "./use-brand-kits";
 
@@ -19,6 +22,15 @@ const ORG_ID = "clorg11111111111111111111";
 const KIT_ID = "clkit11111111111111111111";
 const LIST_URL = `/api/internal/organizations/${ORG_ID}/brand-kits`;
 const KIT_URL = `${LIST_URL}/${KIT_ID}`;
+const ROWS_URL = `${KIT_URL}/workspaces`;
+const WS_ID = "clws111111111111111111111";
+const ROW = {
+  id: WS_ID,
+  name: "Germany",
+  isAvailable: true,
+  defaultBrandKit: { id: "clkit22222222222222222222", name: "Electrolux" },
+  surveyCount: 0,
+};
 const KIT = {
   id: KIT_ID,
   name: "AEG",
@@ -148,5 +160,95 @@ describe("brand kit hooks", () => {
     expect(error).toBeInstanceOf(V3ApiError);
     expect((error as V3ApiError).code).toBe("brand_kit_in_use");
     expect((error as V3ApiError).details).toEqual(usage);
+  });
+
+  test("the Settings tab loads the kit's workspace rows", async () => {
+    routeFetch({ [`GET ${ROWS_URL}`]: [json({ data: [ROW] })] });
+    const wrapper = wrapperFor(newClient());
+
+    const rows = renderHook(() => useBrandKitWorkspaces({ organizationId: ORG_ID, brandKitId: KIT_ID }), {
+      wrapper,
+    });
+
+    await waitFor(() => expect(rows.result.current.data).toEqual([ROW]));
+  });
+
+  test("saving availability refetches the workspace rows and the workspaces' pickers", async () => {
+    const narrowed = { ...KIT, availability: "workspaces", availableWorkspaceIds: [WS_ID] };
+    routeFetch({
+      [`GET ${ROWS_URL}`]: [json({ data: [{ ...ROW, isAvailable: false }] }), json({ data: [ROW] })],
+      [`GET ${LIST_URL}`]: [json({ data: [KIT] })],
+      [`PATCH ${KIT_URL}`]: [json({ data: { kit: narrowed, customCssWarnings: [] } })],
+    });
+    const queryClient = newClient();
+    queryClient.setQueryData(brandKitKeys.workspaceList(WS_ID), []);
+    const wrapper = wrapperFor(queryClient);
+    const rows = renderHook(() => useBrandKitWorkspaces({ organizationId: ORG_ID, brandKitId: KIT_ID }), {
+      wrapper,
+    });
+    await waitFor(() => expect(rows.result.current.data?.[0].isAvailable).toBe(false));
+    const update = renderHook(() => useUpdateBrandKit({ organizationId: ORG_ID }), { wrapper });
+
+    await act(async () => {
+      await update.result.current.mutateAsync({
+        brandKitId: KIT_ID,
+        input: { availability: { type: "workspaces", workspaceIds: [WS_ID] } },
+      });
+    });
+
+    expect(JSON.parse(requests("PATCH", KIT_URL)[0][1]?.body as string)).toEqual({
+      availability: { type: "workspaces", workspaceIds: [WS_ID] },
+    });
+    await waitFor(() => expect(rows.result.current.data?.[0].isAvailable).toBe(true));
+    expect(queryClient.getQueryState(brandKitKeys.workspaceList(WS_ID))?.isInvalidated).toBe(true);
+  });
+
+  test("the Default switch makes the kit the workspace's default and refetches the rows and the cards", async () => {
+    const url = `/api/internal/workspaces/${WS_ID}/default-brand-kit`;
+    routeFetch({
+      [`GET ${ROWS_URL}`]: [
+        json({ data: [ROW] }),
+        json({ data: [{ ...ROW, defaultBrandKit: { id: KIT_ID, name: "AEG" } }] }),
+      ],
+      [`GET ${LIST_URL}`]: [json({ data: [KIT] }), json({ data: [{ ...KIT, surveyCount: 4 }] })],
+      [`PUT ${url}`]: [json({ data: { workspaceId: WS_ID, defaultBrandKitId: KIT_ID } })],
+    });
+    const wrapper = wrapperFor(newClient());
+    const rows = renderHook(() => useBrandKitWorkspaces({ organizationId: ORG_ID, brandKitId: KIT_ID }), {
+      wrapper,
+    });
+    const list = renderHook(() => useBrandKits({ organizationId: ORG_ID }), { wrapper });
+    await waitFor(() => expect(rows.result.current.data).toEqual([ROW]));
+    await waitFor(() => expect(list.result.current.data).toEqual([KIT]));
+    const setDefault = renderHook(() => useSetBrandKitWorkspaceDefault(), { wrapper });
+
+    await act(async () => {
+      await setDefault.result.current.mutateAsync({ brandKitId: KIT_ID, workspaceId: WS_ID });
+    });
+
+    expect(JSON.parse(requests("PUT", url)[0][1]?.body as string)).toEqual({ brandKitId: KIT_ID });
+    await waitFor(() => expect(rows.result.current.data?.[0].defaultBrandKit.id).toBe(KIT_ID));
+    await waitFor(() => expect(list.result.current.data?.[0].surveyCount).toBe(4));
+  });
+
+  test("Make organization default puts the kit and refetches the cards", async () => {
+    const url = `/api/internal/organizations/${ORG_ID}/default-brand-kit`;
+    routeFetch({
+      [`GET ${LIST_URL}`]: [json({ data: [KIT] }), json({ data: [{ ...KIT, isOrganizationDefault: true }] })],
+      [`PUT ${url}`]: [json({ data: { organizationId: ORG_ID, defaultBrandKitId: KIT_ID } })],
+    });
+    const wrapper = wrapperFor(newClient());
+    const list = renderHook(() => useBrandKits({ organizationId: ORG_ID }), { wrapper });
+    await waitFor(() => expect(list.result.current.data).toEqual([KIT]));
+    const makeDefault = renderHook(() => useSetOrganizationDefaultBrandKit({ organizationId: ORG_ID }), {
+      wrapper,
+    });
+
+    await act(async () => {
+      await makeDefault.result.current.mutateAsync({ brandKitId: KIT_ID });
+    });
+
+    expect(JSON.parse(requests("PUT", url)[0][1]?.body as string)).toEqual({ brandKitId: KIT_ID });
+    await waitFor(() => expect(list.result.current.data?.[0].isOrganizationDefault).toBe(true));
   });
 });
