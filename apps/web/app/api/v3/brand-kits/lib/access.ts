@@ -23,7 +23,8 @@ import { getBrandKitOrganizationId } from "@/modules/brand-kits/lib/kits";
  *
  * An MCP grant limited to selected workspaces (ENG-7674, ADR-0066) reads the kits available in its
  * workspaces, and of each only what those workspaces reach (`mcpReach`, which the operations apply); it
- * changes no kit, since a kit applies across workspaces. Every other caller is decided by `can()`.
+ * changes no kit, since a kit applies across workspaces (see `withinMcpGrant`). Every other caller is
+ * decided by `can()`.
  */
 export type TV3BrandKitAccessLevel = "read" | "write";
 
@@ -61,20 +62,24 @@ const resolveActor = (
 };
 
 /**
- * A read under an MCP grant limited to selected workspaces, or `null` for anyone else (`can()` decides).
+ * A request under an MCP grant limited to selected workspaces, or `null` for anyone else (`can()` decides).
  * `reached` says whether the grant reaches what was asked for; a refusal outside it is recorded as such,
  * so the MCP layer answers not found.
+ *
+ * Such a grant writes no kit. A kit applies across workspaces, so a kit selected for one of the grant's
+ * workspaces may also be selected for one it doesn't reach, and `can()` would pass it on the reached
+ * workspace's edge (`brand_kit#mcp_reach`). A write needs a grant that reaches the organization.
  */
-const readWithinMcpGrant = async (
+const withinMcpGrant = async (
   actor: TAuthorizationActor,
   organizationId: string,
   level: TV3BrandKitAccessLevel,
   reached: (reach: TBrandKitMcpReach) => boolean
 ): Promise<{ reach: TBrandKitMcpReach; allowed: boolean } | null> => {
-  if (actor.type !== "user" || level !== "read") return null;
+  if (actor.type !== "user") return null;
   const reach = await resolveBrandKitMcpReach(actor, organizationId);
   if (!reach) return null;
-  if (!reached(reach)) {
+  if (level === "write" || !reached(reach)) {
     recordMcpReachDenied();
     return { reach, allowed: false };
   }
@@ -96,7 +101,7 @@ export async function requireV3BrandKitsAccess({
   const { actor, keyOrganizationId } = resolved;
   const log = logger.withContext({ requestId, organizationId });
 
-  const withinGrant = await readWithinMcpGrant(
+  const withinGrant = await withinMcpGrant(
     actor,
     organizationId,
     level,
@@ -146,14 +151,14 @@ export async function requireV3BrandKitAccess({
     return { organizationId, actor, principal: actor.id };
   }
 
-  const withinGrant = await readWithinMcpGrant(actor, organizationId, level, (reach) =>
+  const withinGrant = await withinMcpGrant(actor, organizationId, level, (reach) =>
     reach.brandKitIds.has(brandKitId)
   );
   if (withinGrant) {
     if (!withinGrant.reach.brandKitIds.has(brandKitId)) return notFound();
     if (withinGrant.allowed)
       return { organizationId, actor, principal: actor.id, mcpReach: withinGrant.reach };
-    log.warn({ statusCode: 403 }, "User may not read this brand kit");
+    log.warn({ statusCode: 403 }, "User may not reach this brand kit under the MCP grant");
     return forbidden();
   }
 
