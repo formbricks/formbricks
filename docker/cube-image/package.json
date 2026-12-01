@@ -3,8 +3,8 @@
   "private": true,
   "description": "Runtime dependencies of ghcr.io/formbricks/cube. Not a pnpm workspace; see README.md.",
   "dependencies": {
-    "@cubejs-backend/postgres-driver": "1.8.25",
-    "@cubejs-backend/server": "1.8.25"
+    "@cubejs-backend/postgres-driver": "1.8.35",
+    "@cubejs-backend/server": "1.8.35"
   },
   "overrides": {
     "get-uri": {
