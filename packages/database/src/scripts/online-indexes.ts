@@ -10,6 +10,9 @@ export type OnlineIndex = Readonly<{
   predicate?: string;
 }>;
 
+// Every entry is built by `ensureOnlineIndexes` after the last migration has run. Tests that call it on a
+// fixture schema (online-upgrade.integration.test.ts, the contact-directory migration test) create the
+// columns this list reads: a new entry adds its columns there too.
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
   { name: "Response_created_at_id_idx", table: "Response", columns: ["created_at", "id"] },
   {
