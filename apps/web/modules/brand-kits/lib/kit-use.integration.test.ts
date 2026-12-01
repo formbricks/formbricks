@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { AuthorizationError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { setWorkspaceDefaultBrandKit } from "./service";
@@ -41,9 +41,10 @@ describe("using a kit inside the write", () => {
     const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
     const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
 
-    await expect(
-      setWorkspaceDefaultBrandKit(germany.id, elsewhere.defaultBrandKitId!)
-    ).rejects.toBeInstanceOf(ResourceNotFoundError);
+    await expect(setWorkspaceDefaultBrandKit(germany.id, elsewhere.defaultBrandKitId!)).rejects.toMatchObject({
+      name: "BrandKitNotUsableError",
+      reason: "not_found",
+    });
   });
 
   test("a narrowing that commits while the write waits on the kit refuses the write", async () => {

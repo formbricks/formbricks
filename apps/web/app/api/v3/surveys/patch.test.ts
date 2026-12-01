@@ -19,6 +19,7 @@ import { cache } from "@/lib/cache";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
@@ -413,24 +414,24 @@ describe("patchV3Survey", () => {
       expect(cache.del).toHaveBeenCalledWith([`fb:env:${workspaceId}:state`]);
     });
 
-    test("a kit not available in the survey's workspace is a 422 naming brandKitId, and nothing is written", async () => {
-      vi.mocked(assertCanUseBrandKit).mockRejectedValue(
-        new AuthorizationError("Brand kit is not available in this workspace")
-      );
+    // ENG-7661: a kit answers 403/404 as other resources do, not 422.
+    test.each([
+      ["not available in the survey's workspace", new AuthorizationError("not available"), "not_available"],
+      ["unknown or of another organization", new ResourceNotFoundError("BrandKit", aegKitId), "not_found"],
+    ])("a kit %s is refused as not usable, and nothing is written", async (_case, error, reason) => {
+      vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
 
       const patch = patchV3Survey(surveyOnKit, { brandKitId: aegKitId }, { organizationId: "org_1", actor });
 
-      await expect(patch).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
-      await expect(patch).rejects.toMatchObject({
-        invalidParams: [expect.objectContaining({ name: "brandKitId", code: "invalid_reference" })],
-      });
+      await expect(patch).rejects.toBeInstanceOf(BrandKitNotUsableError);
+      await expect(patch).rejects.toMatchObject({ reason, brandKitId: aegKitId });
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });
 
     test("without an actor a kit change is refused", async () => {
       await expect(
         patchV3Survey(surveyOnKit, { brandKitId: aegKitId }, { organizationId: "org_1" })
-      ).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
+      ).rejects.toBeInstanceOf(BrandKitNotUsableError);
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });
 

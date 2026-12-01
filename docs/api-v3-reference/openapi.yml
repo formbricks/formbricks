@@ -556,11 +556,13 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
         '422':
           description: |-
             Unprocessable Content — the document passed schema validation but failed a cross-reference check that requires stored state to detect: duplicate stable ids, dangling logic/jump references, undeclared locale keys used in content, invalid media URLs, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, an unknown device value, or a nested segment that is another survey's own (private) targeting segment. Also returned when the document passes this endpoint's request schema but is rejected by the stricter validation the survey service applies on write — for example a CTA `buttonUrl` whose scheme the service does not accept. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
@@ -1333,11 +1335,13 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not. A new `brandKitId` not available in the survey''s workspace is a 403.'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
         '409':
           description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it; re-read and retry.
           content:
@@ -8052,8 +8056,8 @@ paths:
       description: |
         Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
         their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
-        organization's kits available in this workspace; any other answers **422** naming
-        `defaultBrandKitId`. Audited.
+        organization's kits available in this workspace: an unknown kit or one of another organization
+        answers **404**, a kit not available in this workspace **403**. Audited.
       tags:
         - V3 Workspaces
       parameters:
@@ -8091,8 +8095,8 @@ paths:
           $ref: '#/components/responses/V3Unauthorized'
         '403':
           $ref: '#/components/responses/V3Forbidden'
-        '422':
-          $ref: '#/components/responses/V3UnprocessableContent'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -12854,7 +12858,7 @@ components:
         brandKitId:
           type: string
           format: cuid2
-          description: The brand kit the survey starts with. Omitted, it takes the workspace's default kit. It must be one of the organization's kits available in the workspace; any other kit is a **422** `invalid_reference` naming `brandKitId`.
+          description: 'The brand kit the survey starts with. Omitted, it takes the workspace''s default kit. It must be one of the organization''s kits available in the workspace: an unknown kit or one of another organization is a **404**, a kit not available in the workspace a **403**.'
       additionalProperties: false
     CustomCssWarning:
       type: object
@@ -13235,7 +13239,7 @@ components:
         brandKitId:
           type: string
           format: cuid2
-          description: Moves the survey to this brand kit. It must be one of the organization's kits available in the survey's workspace, and the caller needs write access there; any other kit is a **422** `invalid_reference` naming `brandKitId`. Sending the stored kit back is a no-op.
+          description: 'Moves the survey to this brand kit. It must be one of the organization''s kits available in the survey''s workspace, and the caller needs write access there: an unknown kit or one of another organization is a **404**, a kit not available in the workspace a **403**. Sending the stored kit back is a no-op.'
       additionalProperties: false
     ValidateSurveyPatchRequest:
       type: object
@@ -21819,6 +21823,21 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3BrandKitNotFound:
+      description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3SurveyHasLinkedCreatives:
       description: 'Conflict — non-archived creatives open this survey (code `survey_has_linked_creatives`). `details.creatives` lists them. Delete them, then retry: pausing or closing a creative keeps it linked. Archived creatives never block: they are unlinked with the survey.'
       headers:
@@ -22164,21 +22183,6 @@ components:
                 requestId: req_01j8z5
     V3UnauthorizedSession:
       description: Not authenticated (no valid session).
-      headers:
-        X-Request-Id:
-          schema:
-            type: string
-          description: Request correlation ID
-        Cache-Control:
-          schema:
-            type: string
-          example: private, no-store
-      content:
-        application/problem+json:
-          schema:
-            $ref: '#/components/schemas/Problem'
-    V3BrandKitNotFound:
-      description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
       headers:
         X-Request-Id:
           schema:

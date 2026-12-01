@@ -103,22 +103,20 @@ describe("workspace resource", () => {
     });
   });
 
+  // ENG-7661: a kit answers 403/404 as other resources do, like the v3 kit operations.
   test.each([
     [
-      "not available in the workspace",
+      "not available in the workspace answers 403",
       new AuthorizationError("Brand kit is not available in this workspace"),
+      403,
     ],
-    ["of another organization or unknown", new ResourceNotFoundError("BrandKit", brandKitId)],
-  ])("a kit %s answers 422 naming defaultBrandKitId", async (_case, error) => {
+    ["of another organization or unknown answers 404", new ResourceNotFoundError("BrandKit", brandKitId), 404],
+  ])("a kit %s", async (_case, error, status) => {
     vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
 
     const response = await patchV3Workspace({ ...base, body: { defaultBrandKitId: brandKitId } });
 
-    expect(response.status).toBe(422);
-    const body = (await response.json()) as { invalid_params: { name: string; code: string }[] };
-    expect(body.invalid_params).toEqual([
-      expect.objectContaining({ name: "defaultBrandKitId", code: "invalid_reference" }),
-    ]);
+    expect(response.status).toBe(status);
     expect(setWorkspaceDefaultBrandKit).not.toHaveBeenCalled();
   });
 });

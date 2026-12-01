@@ -87,6 +87,7 @@ import {
   prepareV3SurveyPatchInput,
 } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
+import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import {
   type TV3CreateSurveyBody,
   type TV3SurveyBlockOp,
@@ -513,6 +514,11 @@ export function mapV3SurveyCreateError(
     instance,
   }: { log: ReturnType<typeof logger.withContext>; requestId: string; instance: string }
 ): Response {
+  const kitProblem = brandKitNotUsableToProblem(err, requestId, instance);
+  if (kitProblem) {
+    log.warn({ statusCode: kitProblem.status }, "Survey brand kit not usable in the workspace");
+    return kitProblem;
+  }
   const customCssProblem = mapV3CustomCssError(err, { requestId, instance });
   if (customCssProblem) {
     log.warn(
@@ -983,6 +989,11 @@ export function mapV3SurveyPatchError(
     workspaceId: string | undefined;
   }
 ): Response {
+  const kitProblem = brandKitNotUsableToProblem(err, requestId, instance);
+  if (kitProblem) {
+    log.warn({ statusCode: kitProblem.status, workspaceId }, "Survey brand kit not usable in the workspace");
+    return kitProblem;
+  }
   const customCssProblem = mapV3CustomCssError(err, { requestId, instance });
   if (customCssProblem) {
     log.warn(

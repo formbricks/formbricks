@@ -199,6 +199,7 @@ properties:
     format: cuid2
     description: >-
       Moves the survey to this brand kit. It must be one of the organization's kits available in the
-      survey's workspace, and the caller needs write access there; any other kit is a **422**
-      `invalid_reference` naming `brandKitId`. Sending the stored kit back is a no-op.
+      survey's workspace, and the caller needs write access there: an unknown kit or one of another
+      organization is a **404**, a kit not available in the workspace a **403**. Sending the stored kit
+      back is a no-op.
 additionalProperties: false

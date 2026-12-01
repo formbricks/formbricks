@@ -2,17 +2,12 @@ import "server-only";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import {
-  problemForbidden,
-  problemUnauthorized,
-  problemUnprocessableContent,
-  successResponse,
-} from "@/app/api/v3/lib/response";
+import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
+import { problemForbidden, problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
-import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { setWorkspaceDefaultBrandKit } from "@/modules/brand-kits/lib/service";
 
 /**
@@ -74,7 +69,8 @@ export async function getV3Workspace(context: TContext): Promise<Response> {
 /**
  * Make a kit the Workspace default kit. The caller needs Manage access to the workspace (403 otherwise),
  * and the kit must be usable there — one of the organization's kits, available in this workspace
- * (ADR-0066). Any other kit is a 422 naming `defaultBrandKitId`. Existing surveys keep their kit.
+ * (ADR-0066): an unknown kit or one of another organization is a 404, one not available here a 403, as
+ * for the kit itself. Existing surveys keep their kit.
  */
 export async function patchV3Workspace({
   body,
@@ -89,22 +85,7 @@ export async function patchV3Workspace({
     const actor = getV3AuthorizationActor(authentication);
     if (!actor) return problemUnauthorized(requestId, "Not authenticated", instance);
 
-    try {
-      await assertCanUseBrandKit({ actor, brandKitId: body.defaultBrandKitId, workspaceId });
-    } catch (error) {
-      if (!(error instanceof AuthorizationError) && !(error instanceof ResourceNotFoundError)) throw error;
-      log.warn({ statusCode: 422, errorCode: error.name }, "Brand kit not usable in the workspace");
-      return problemUnprocessableContent(requestId, "The brand kit is not available in this workspace.", {
-        instance,
-        invalid_params: [
-          {
-            name: "defaultBrandKitId",
-            reason: "Not a brand kit available in this workspace",
-            code: "invalid_reference",
-          },
-        ],
-      });
-    }
+    await assertBrandKitUsable({ actor, brandKitId: body.defaultBrandKitId, workspaceId });
 
     const { organizationId, previousBrandKitId } = await setWorkspaceDefaultBrandKit(
       workspaceId,
@@ -117,6 +98,11 @@ export async function patchV3Workspace({
     }
     return await respond(context);
   } catch (error) {
+    const kitProblem = brandKitNotUsableToProblem(error, requestId, instance);
+    if (kitProblem) {
+      log.warn({ statusCode: kitProblem.status }, "Brand kit not usable in the workspace");
+      return kitProblem;
+    }
     return mapV3ThrownError(error, { log, requestId, instance, operation: "workspaces.patch" });
   }
 }

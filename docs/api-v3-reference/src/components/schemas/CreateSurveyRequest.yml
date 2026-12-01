@@ -173,6 +173,6 @@ properties:
     format: cuid2
     description: >-
       The brand kit the survey starts with. Omitted, it takes the workspace's default kit. It must be one
-      of the organization's kits available in the workspace; any other kit is a **422**
-      `invalid_reference` naming `brandKitId`.
+      of the organization's kits available in the workspace: an unknown kit or one of another
+      organization is a **404**, a kit not available in the workspace a **403**.
 additionalProperties: false

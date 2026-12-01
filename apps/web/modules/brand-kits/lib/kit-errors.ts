@@ -1,3 +1,5 @@
+import { AuthorizationError } from "@formbricks/types/errors";
+
 /** Errors of the kit CRUD service (`kits.ts`); the internal routes map each to a problem response. */
 
 export class BrandKitNotFoundError extends Error {
@@ -78,6 +80,25 @@ export class BrandKitWorkspaceNotFoundError extends Error {
   constructor() {
     super("A selected workspace is not a workspace of this organization");
     this.name = "BrandKitWorkspaceNotFoundError";
+  }
+}
+
+/**
+ * A kit the caller can't use in the workspace (ADR-0066): unknown or of another organization
+ * (`not_found`), or not available there or not usable by the caller (`not_available`). An
+ * `AuthorizationError`, so callers that answer those with 403 keep doing so; v3 answers `not_found` 404.
+ */
+export class BrandKitNotUsableError extends AuthorizationError {
+  constructor(
+    readonly reason: "not_found" | "not_available",
+    readonly brandKitId: string
+  ) {
+    super(
+      reason === "not_found"
+        ? "Brand kit not found"
+        : "This brand kit is not available in this workspace"
+    );
+    this.name = "BrandKitNotUsableError";
   }
 }
 

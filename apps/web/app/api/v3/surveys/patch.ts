@@ -28,8 +28,8 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
@@ -734,9 +734,8 @@ function toV3SurveyPreparationError(
 
 /**
  * ENG-7670: the kit a patch moves the survey to, or `undefined` when it keeps its kit (none sent, or the
- * stored one sent back). The new kit must be usable in the survey's workspace (`assertCanUseBrandKit`:
- * write access there, and the kit available in it); otherwise the patch is a 422 naming `brandKitId`, as
- * any other reference the caller can't use.
+ * stored one sent back). The new kit must be usable in the survey's workspace (write access there, and the
+ * kit available in it); otherwise `BrandKitNotUsableError`, which answers 404 or 403 like the kit itself.
  */
 async function resolveV3SurveyBrandKitChange(
   currentSurvey: TSurvey,
@@ -744,21 +743,7 @@ async function resolveV3SurveyBrandKitChange(
   actor: TAuthorizationActor | undefined
 ): Promise<string | undefined> {
   if (requested === undefined || requested === currentSurvey.brandKitId) return undefined;
-  const refuse = () =>
-    new V3SurveyReferenceValidationError([
-      {
-        name: "brandKitId",
-        reason: "Not a brand kit available in this survey's workspace",
-        code: "invalid_reference",
-      },
-    ]);
-  if (!actor) throw refuse();
-  try {
-    await assertCanUseBrandKit({ actor, brandKitId: requested, workspaceId: currentSurvey.workspaceId });
-  } catch (error) {
-    if (error instanceof AuthorizationError || error instanceof ResourceNotFoundError) throw refuse();
-    throw error;
-  }
+  await assertBrandKitUsable({ actor, brandKitId: requested, workspaceId: currentSurvey.workspaceId });
   return requested;
 }
 

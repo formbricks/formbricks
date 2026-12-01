@@ -6,6 +6,8 @@ import {
   problemConflict,
   problemCustomCssInvalid,
   problemCustomCssPlanRequired,
+  problemForbidden,
+  problemNotFound,
   problemUnprocessableContent,
 } from "@/app/api/v3/lib/response";
 import {
@@ -15,10 +17,27 @@ import {
   BrandKitInUseError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
+  BrandKitNotUsableError,
   BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
 } from "@/modules/brand-kits/lib/kit-errors";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
+
+/**
+ * A kit the caller named but can't use in the workspace (a survey's kit, a Workspace default kit), as v3
+ * answers kits: 404 for an unknown kit or one of another organization, 403 for one not available there
+ * (ENG-7661, as `requireV3BrandKitAccess` does). `null` for any other error.
+ */
+export const brandKitNotUsableToProblem = (
+  error: unknown,
+  requestId: string,
+  instance?: string
+): Response | null => {
+  if (!(error instanceof BrandKitNotUsableError)) return null;
+  return error.reason === "not_found"
+    ? problemNotFound(requestId, "BrandKit", error.brandKitId, instance)
+    : problemForbidden(requestId, error.message, instance);
+};
 
 /**
  * The kit service's rule errors as problems, shared by the internal kit routes and v3 (and so MCP).

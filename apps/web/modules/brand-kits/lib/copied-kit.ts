@@ -1,8 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TAuthorizationActor } from "@/lib/authorization";
-import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { canUseBrandKit } from "@/modules/brand-kits/lib/kit-use-check";
 
 /** Why a copied survey has another kit than its source: the source's kit can't be used in the target. */
 export type TSurveyCopyBrandKitNotice = Readonly<{
@@ -27,11 +27,8 @@ export const resolveCopiedBrandKit = async ({
   sourceKit: Readonly<{ id: string; name: string }>;
   targetWorkspaceId: string;
 }): Promise<TCopiedBrandKit> => {
-  try {
-    await assertCanUseBrandKit({ actor, brandKitId: sourceKit.id, workspaceId: targetWorkspaceId });
+  if (await canUseBrandKit({ actor, brandKitId: sourceKit.id, workspaceId: targetWorkspaceId })) {
     return { brandKitId: sourceKit.id };
-  } catch (error) {
-    if (!(error instanceof AuthorizationError) && !(error instanceof ResourceNotFoundError)) throw error;
   }
 
   const target = await prisma.workspace.findUnique({

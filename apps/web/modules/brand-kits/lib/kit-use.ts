@@ -1,6 +1,6 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
-import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { BrandKitNotUsableError } from "./kit-errors";
 
 /**
  * The database half of "the kit is usable in this workspace" (ADR-0066), for a write that stores the kit
@@ -14,8 +14,8 @@ import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/err
  * sees this write's survey or default and refuses itself. The availability is read by a second statement,
  * which in READ COMMITTED sees what the narrowing committed while this one waited.
  *
- * Throws `ResourceNotFoundError` for a kit that is unknown or of another organization than the
- * workspace, and `AuthorizationError` for a kit not available in the workspace.
+ * Throws `BrandKitNotUsableError`: `not_found` for a kit that is unknown or of another organization than
+ * the workspace, `not_available` for a kit not available in the workspace.
  */
 export const lockBrandKitForUse = async (
   tx: Prisma.TransactionClient,
@@ -27,7 +27,7 @@ export const lockBrandKitForUse = async (
     WHERE k."id" = ${brandKitId}
     FOR SHARE OF k
   `;
-  if (!locked) throw new ResourceNotFoundError("BrandKit", brandKitId);
+  if (!locked) throw new BrandKitNotUsableError("not_found", brandKitId);
 
   const [usable] = await tx.$queryRaw<{ id: string }[]>`
     SELECT k."id" FROM "BrandKit" k
@@ -40,5 +40,5 @@ export const lockBrandKitForUse = async (
         )
       )
   `;
-  if (!usable) throw new AuthorizationError("This brand kit is not available in this workspace");
+  if (!usable) throw new BrandKitNotUsableError("not_available", brandKitId);
 };

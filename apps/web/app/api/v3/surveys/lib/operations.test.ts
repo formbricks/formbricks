@@ -34,6 +34,7 @@ import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
 import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { ZV3CreateSurveyBody } from "../schemas";
 import {
   V3SurveyLanguageError,
@@ -52,6 +53,8 @@ import {
   editV3SurveyBlocksResponse,
   getV3Survey,
   listV3Surveys,
+  mapV3SurveyCreateError,
+  mapV3SurveyPatchError,
   patchV3SurveyResponse,
   restoreV3Survey,
   setV3SurveyBlockOrderResponse,
@@ -3035,5 +3038,28 @@ describe("custom CSS (ENG-3641)", () => {
       expect(refused.status).toBe(403);
       expect(await readJson(refused)).toMatchObject({ code: "custom_css_plan_required" });
     });
+  });
+});
+
+// ENG-7661: a survey's kit answers 403/404 as the kit itself does, not 422.
+describe("a survey's brand kit the caller can't use", () => {
+  const log = { warn: vi.fn(), error: vi.fn(), info: vi.fn() } as never;
+  const kitId = "clkit00000000000000000002";
+
+  test.each([
+    ["not_found", 404],
+    ["not_available", 403],
+  ] as const)("%s answers %i on create and patch", async (reason, status) => {
+    const error = new BrandKitNotUsableError(reason, kitId);
+    const created = mapV3SurveyCreateError(error, { log, requestId: "req_1", instance: "/api/v3/surveys" });
+    const patched = mapV3SurveyPatchError(error, {
+      log,
+      requestId: "req_1",
+      instance: "/api/v3/surveys/s1",
+      workspaceId: "ws_1",
+    });
+
+    expect(created.status).toBe(status);
+    expect(patched.status).toBe(status);
   });
 });

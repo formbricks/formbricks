@@ -39,8 +39,8 @@ patch:
   description: |
     Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
     their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
-    organization's kits available in this workspace; any other answers **422** naming
-    `defaultBrandKitId`. Audited.
+    organization's kits available in this workspace: an unknown kit or one of another organization
+    answers **404**, a kit not available in this workspace **403**. Audited.
   tags:
     - V3 Workspaces
   parameters:
@@ -78,8 +78,8 @@ patch:
       $ref: ../components/responses/V3Unauthorized.yml
     "403":
       $ref: ../components/responses/V3Forbidden.yml
-    "422":
-      $ref: ../components/responses/V3UnprocessableContent.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":

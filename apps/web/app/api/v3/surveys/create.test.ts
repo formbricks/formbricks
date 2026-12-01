@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { AuthorizationError, TooManyRequestsError } from "@formbricks/types/errors";
+import { AuthorizationError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TV3SurveyWriteReport,
@@ -229,14 +229,16 @@ describe("createV3Survey", () => {
       );
     });
 
-    test("a kit not available in the workspace is a 422 naming brandKitId, and nothing is created", async () => {
-      vi.mocked(assertCanUseBrandKit).mockRejectedValue(new AuthorizationError("not available"));
+    // ENG-7661: a kit answers 403/404 as other resources do, not 422.
+    test.each([
+      ["not available in the workspace", new AuthorizationError("not available"), "not_available"],
+      ["unknown or of another organization", new ResourceNotFoundError("BrandKit", brandKitId), "not_found"],
+    ])("a kit %s is refused as not usable, and nothing is created", async (_case, error, reason) => {
+      vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
 
       await expect(
         createV3Survey({ ...createBody, brandKitId }, session, "req_1", "org_1")
-      ).rejects.toMatchObject({
-        invalidParams: [expect.objectContaining({ name: "brandKitId", code: "invalid_reference" })],
-      });
+      ).rejects.toMatchObject({ name: "BrandKitNotUsableError", reason, brandKitId });
       expect(createSurvey).not.toHaveBeenCalled();
     });
 
