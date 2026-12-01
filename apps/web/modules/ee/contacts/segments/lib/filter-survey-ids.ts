@@ -64,6 +64,13 @@ const sameIds = (a: ReadonlyArray<string>, b: ReadonlyArray<string>): boolean =>
   return left.size === right.size && [...left].every((id) => right.has(id));
 };
 
+/** A filter's survey ids: `[]` when absent, `null` when not an array. */
+const surveyIdsOf = (resource: TSegmentSurveyInteractionFilter): ReadonlyArray<string> | null => {
+  const surveyIds: unknown = resource.value?.surveyIds;
+  if (surveyIds === undefined) return [];
+  return Array.isArray(surveyIds) ? (surveyIds as string[]) : null;
+};
+
 /** Every filter node of a tree, groups included, at any depth. Defensive: draft trees are not parsed. */
 function* walkFilters(filters: unknown): Generator<TBaseFilter> {
   if (!Array.isArray(filters)) return;
@@ -78,6 +85,23 @@ const countFilterIds = (filters: TBaseFilters): Map<string, number> => {
   const counts = new Map<string, number>();
   for (const filter of walkFilters(filters)) counts.set(filter.id, (counts.get(filter.id) ?? 0) + 1);
   return counts;
+};
+
+/** Whether `next` keeps the stored filter's terms and survey ids (see `findUnchangedSurveyFilterIds`). */
+const carriesOver = (
+  next: TSegmentSurveyInteractionFilter,
+  stored: TSegmentSurveyInteractionFilter,
+  visibleSurveyIds: ReadonlySet<string> | undefined
+): boolean => {
+  if (!sameTerms(termsOf(next), termsOf(stored))) return false;
+  const storedIds = surveyIdsOf(stored);
+  const nextIds = surveyIdsOf(next);
+  // A malformed list on either side (drafts are not parsed) never counts as unchanged.
+  if (!storedIds || !nextIds) return false;
+  const comparable = visibleSurveyIds
+    ? storedIds.filter((surveyId) => visibleSurveyIds.has(surveyId))
+    : storedIds;
+  return sameIds(nextIds, comparable);
 };
 
 /**
@@ -114,12 +138,7 @@ export function findUnchangedSurveyFilterIds(
     if (!isSurveyInteraction(resource)) continue;
     if (incomingCounts.get(id) !== 1 || storedCounts.get(id) !== 1) continue;
     const next = incomingLeaves.get(id);
-    if (!next || !sameTerms(termsOf(next), termsOf(resource))) continue;
-    const storedIds = resource.value?.surveyIds ?? [];
-    const comparable = visibleSurveyIds
-      ? storedIds.filter((surveyId) => visibleSurveyIds.has(surveyId))
-      : storedIds;
-    if (sameIds(next.value?.surveyIds ?? [], comparable)) unchanged.add(id);
+    if (next && carriesOver(next, resource, visibleSurveyIds)) unchanged.add(id);
   }
   return unchanged;
 }

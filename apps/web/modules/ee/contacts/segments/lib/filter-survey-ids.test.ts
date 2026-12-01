@@ -180,6 +180,14 @@ describe("a hidden id is carried over only by an unchanged filter (ENG-6955)", (
     expect([...findUnchangedSurveyFilterIds(redacted(days30), nestedStored, visible)]).toEqual(["f1"]);
   });
 
+  test("a malformed survey id list on either side never counts as unchanged, and does not throw", () => {
+    const malformed = (ids: unknown) => [interaction("f1", ids as string[], days30)];
+    expect(findUnchangedSurveyFilterIds(malformed({}), stored, visible).size).toBe(0);
+    expect(findUnchangedSurveyFilterIds(malformed({}), stored).size).toBe(0);
+    expect(findUnchangedSurveyFilterIds(redacted(days30), malformed("hidden"), visible).size).toBe(0);
+    expect(collectChangedFilterSurveyIds(malformed({}), new Set())).toEqual([]);
+  });
+
   test("collectChangedFilterSurveyIds names the ids of changed specific filters only", () => {
     const incoming = [
       interaction("f1", ["a"], days30),
