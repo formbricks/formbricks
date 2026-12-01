@@ -209,7 +209,7 @@ export function registerBrandKitTools(server: McpServer): void {
         ({ authentication, requestId, auditLog }) =>
           patchV3Workspace({
             workspaceId: input.workspaceId,
-            body: { defaultBrandKitId: input.brandKitId },
+            body: { defaultBrandKitId: input.brandKitId, expectedUpdatedAt: input.expectedUpdatedAt },
             authentication,
             requestId,
             instance: MCP_API_ROUTE,
@@ -241,7 +241,7 @@ export function registerBrandKitTools(server: McpServer): void {
         ({ authentication, requestId, auditLog }) =>
           patchV3Organization({
             organizationId: input.organizationId,
-            body: { defaultBrandKitId: input.brandKitId },
+            body: { defaultBrandKitId: input.brandKitId, expectedUpdatedAt: input.expectedUpdatedAt },
             authentication,
             requestId,
             instance: MCP_API_ROUTE,

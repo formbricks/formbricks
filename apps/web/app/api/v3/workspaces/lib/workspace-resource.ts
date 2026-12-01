@@ -2,7 +2,10 @@ import "server-only";
 import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
+import {
+  brandKitNotUsableToProblem,
+  defaultBrandKitOwnerChangedToProblem,
+} from "@/app/api/v3/brand-kits/lib/problems";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemForbidden, problemUnauthorized, successResponse } from "@/app/api/v3/lib/response";
@@ -17,7 +20,14 @@ import { setWorkspaceDefaultBrandKit } from "@/modules/brand-kits/lib/service";
 
 export const ZV3WorkspaceParams = z.object({ workspaceId: z.cuid2() }).strict();
 
-export const ZV3WorkspacePatchBody = z.object({ defaultBrandKitId: z.cuid2() }).strict();
+/**
+ * `expectedUpdatedAt` is the workspace's `updatedAt` from the caller's last read: a workspace changed since
+ * answers 409 and nothing is written (CODING_STANDARDS "API Design"). Omitted, the write applies to the
+ * workspace as it is stored.
+ */
+export const ZV3WorkspacePatchBody = z
+  .object({ defaultBrandKitId: z.cuid2(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() })
+  .strict();
 
 export type TV3WorkspacePatchBody = z.infer<typeof ZV3WorkspacePatchBody>;
 
@@ -27,6 +37,7 @@ export type TV3WorkspaceResource = {
   name: string;
   organizationId: string;
   defaultBrandKitId: string;
+  updatedAt: string;
 };
 
 type TContext = {
@@ -37,11 +48,13 @@ type TContext = {
   auditLog?: TV3AuditLog;
 };
 
-const readWorkspace = async (workspaceId: string): Promise<TV3WorkspaceResource | null> =>
-  prisma.workspace.findUnique({
+const readWorkspace = async (workspaceId: string): Promise<TV3WorkspaceResource | null> => {
+  const workspace = await prisma.workspace.findUnique({
     where: { id: workspaceId },
-    select: { id: true, name: true, organizationId: true, defaultBrandKitId: true },
+    select: { id: true, name: true, organizationId: true, defaultBrandKitId: true, updatedAt: true },
   });
+  return workspace ? { ...workspace, updatedAt: workspace.updatedAt.toISOString() } : null;
+};
 
 const respond = async ({ workspaceId, requestId, instance }: TContext): Promise<Response> => {
   const workspace = await readWorkspace(workspaceId);
@@ -89,7 +102,8 @@ export async function patchV3Workspace({
 
     const { organizationId, previousBrandKitId } = await setWorkspaceDefaultBrandKit(
       workspaceId,
-      body.defaultBrandKitId
+      body.defaultBrandKitId,
+      body.expectedUpdatedAt === undefined ? undefined : new Date(body.expectedUpdatedAt)
     );
     if (auditLog) {
       auditLog.organizationId = organizationId;
@@ -102,6 +116,11 @@ export async function patchV3Workspace({
     if (kitProblem) {
       log.warn({ statusCode: kitProblem.status }, "Brand kit not usable in the workspace");
       return kitProblem;
+    }
+    const changed = defaultBrandKitOwnerChangedToProblem(error, requestId, instance);
+    if (changed) {
+      log.warn({ statusCode: 409 }, "Workspace changed since the caller's read");
+      return changed;
     }
     return mapV3ThrownError(error, { log, requestId, instance, operation: "workspaces.patch" });
   }

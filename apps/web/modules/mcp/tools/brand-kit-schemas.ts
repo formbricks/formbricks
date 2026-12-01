@@ -53,16 +53,27 @@ export type TMcpPatchBrandKitInput = z.infer<typeof ZMcpPatchBrandKitInput>;
 export const ZMcpDeleteBrandKitInput = ZMcpBrandKitIdInput.extend({ confirm: confirmArgument });
 export type TMcpDeleteBrandKitInput = z.infer<typeof ZMcpDeleteBrandKitInput>;
 
+/** The optional precondition of the set-default tools, as the v3 PATCH bodies take it. */
+const expectedUpdatedAtField = (owner: "workspace" | "organization") =>
+  z.iso
+    .datetime({ offset: true })
+    .optional()
+    .describe(
+      `Optional: the ${owner}'s updatedAt from your last read. If the ${owner} changed since, nothing is saved (409); read it again and retry. Omit to set the kit regardless.`
+    );
+
 export const ZMcpSetWorkspaceDefaultBrandKitInput = z.strictObject({
   workspaceId: z.cuid2().describe("Workspace ID (from list_workspaces) whose default kit to set."),
   brandKitId: brandKitIdField.describe(
     "Brand kit to make the Workspace default kit. It must be available in the workspace."
   ),
+  expectedUpdatedAt: expectedUpdatedAtField("workspace"),
 });
 export type TMcpSetWorkspaceDefaultBrandKitInput = z.infer<typeof ZMcpSetWorkspaceDefaultBrandKitInput>;
 
 export const ZMcpSetOrganizationDefaultBrandKitInput = z.strictObject({
   organizationId: organizationIdField,
   brandKitId: brandKitIdField.describe("Brand kit of the organization to make its Organization default kit."),
+  expectedUpdatedAt: expectedUpdatedAtField("organization"),
 });
 export type TMcpSetOrganizationDefaultBrandKitInput = z.infer<typeof ZMcpSetOrganizationDefaultBrandKitInput>;

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "@/app/api/v3/brand-kits/lib/access";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import { DefaultBrandKitOwnerChangedError } from "@/modules/brand-kits/lib/kit-errors";
 import { getBrandKitOrganizationId, setOrganizationDefaultBrandKit } from "@/modules/brand-kits/lib/kits";
 import { getV3Organization, patchV3Organization } from "./organization-resource";
 
@@ -23,6 +24,7 @@ const organizationId = "clorg00000000000000000001";
 const brandKitId = "clkit00000000000000000002";
 const authentication = {} as TV3Authentication;
 const base = { authentication, organizationId, requestId: "req_1", instance: "/api/v3/organizations/x" };
+const UPDATED_AT = new Date("2026-12-01T10:00:00.000Z");
 const access = { organizationId, actor: { type: "user", id: "u" }, principal: "u" } as const;
 
 beforeEach(() => {
@@ -34,6 +36,7 @@ beforeEach(() => {
     id: organizationId,
     name: "Electrolux",
     defaultBrandKitId: brandKitId,
+    updatedAt: UPDATED_AT,
   } as never);
 });
 
@@ -46,6 +49,7 @@ describe("organization resource", () => {
       id: organizationId,
       name: "Electrolux",
       defaultBrandKitId: brandKitId,
+      updatedAt: UPDATED_AT.toISOString(),
     });
     expect(requireV3BrandKitsAccess).toHaveBeenCalledWith(
       expect.objectContaining({ organizationId, level: "read" })
@@ -86,12 +90,43 @@ describe("organization resource", () => {
     });
 
     expect(response.status).toBe(200);
-    expect(setOrganizationDefaultBrandKit).toHaveBeenCalledWith(organizationId, brandKitId);
+    // No precondition: the write applies to the organization as stored.
+    expect(setOrganizationDefaultBrandKit).toHaveBeenCalledWith(organizationId, brandKitId, undefined);
     expect(auditLog).toMatchObject({
       organizationId,
       targetId: organizationId,
       oldObject: { defaultBrandKitId: null },
       newObject: { defaultBrandKitId: brandKitId },
+    });
+  });
+
+  test("passes the caller's expectedUpdatedAt to the write, which holds it", async () => {
+    vi.mocked(setOrganizationDefaultBrandKit).mockResolvedValue({ previousBrandKitId: null });
+
+    const response = await patchV3Organization({
+      ...base,
+      body: { defaultBrandKitId: brandKitId, expectedUpdatedAt: UPDATED_AT.toISOString() },
+    });
+
+    expect(response.status).toBe(200);
+    expect(setOrganizationDefaultBrandKit).toHaveBeenCalledWith(organizationId, brandKitId, UPDATED_AT);
+  });
+
+  test("an organization changed since the caller's read answers 409 with both timestamps", async () => {
+    const later = new Date("2026-12-01T11:00:00.000Z");
+    vi.mocked(setOrganizationDefaultBrandKit).mockRejectedValue(
+      new DefaultBrandKitOwnerChangedError("organization", UPDATED_AT, later)
+    );
+
+    const response = await patchV3Organization({
+      ...base,
+      body: { defaultBrandKitId: brandKitId, expectedUpdatedAt: UPDATED_AT.toISOString() },
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "conflict",
+      details: { expectedUpdatedAt: UPDATED_AT.toISOString(), currentUpdatedAt: later.toISOString() },
     });
   });
 });

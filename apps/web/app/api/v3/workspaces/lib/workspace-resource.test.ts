@@ -4,6 +4,7 @@ import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/err
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { DefaultBrandKitOwnerChangedError } from "@/modules/brand-kits/lib/kit-errors";
 import { setWorkspaceDefaultBrandKit } from "@/modules/brand-kits/lib/service";
 import { getV3Workspace, patchV3Workspace } from "./workspace-resource";
 
@@ -28,11 +29,13 @@ const base = {
   requestId: "req_1",
   instance: "/api/v3/workspaces/x",
 };
+const UPDATED_AT = new Date("2026-12-01T10:00:00.000Z");
 const row = {
   id: workspaceId,
   name: "Germany",
   organizationId,
   defaultBrandKitId: "clkit00000000000000000001",
+  updatedAt: UPDATED_AT,
 };
 
 beforeEach(() => {
@@ -46,7 +49,10 @@ describe("workspace resource", () => {
     const response = await getV3Workspace(base);
 
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { data: unknown }).data).toEqual(row);
+    expect(((await response.json()) as { data: unknown }).data).toEqual({
+      ...row,
+      updatedAt: UPDATED_AT.toISOString(),
+    });
     expect(requireV3WorkspaceAccess).toHaveBeenCalledWith(
       base.authentication,
       workspaceId,
@@ -91,7 +97,8 @@ describe("workspace resource", () => {
       brandKitId,
       workspaceId,
     });
-    expect(setWorkspaceDefaultBrandKit).toHaveBeenCalledWith(workspaceId, brandKitId);
+    // No precondition: the write applies to the workspace as stored.
+    expect(setWorkspaceDefaultBrandKit).toHaveBeenCalledWith(workspaceId, brandKitId, undefined);
     expect(((await response.json()) as { data: { defaultBrandKitId: string } }).data.defaultBrandKitId).toBe(
       brandKitId
     );
@@ -122,5 +129,38 @@ describe("workspace resource", () => {
 
     expect(response.status).toBe(status);
     expect(setWorkspaceDefaultBrandKit).not.toHaveBeenCalled();
+  });
+
+  test("passes the caller's expectedUpdatedAt to the write, which holds it", async () => {
+    vi.mocked(setWorkspaceDefaultBrandKit).mockResolvedValue({
+      organizationId,
+      previousBrandKitId: row.defaultBrandKitId,
+    });
+
+    const response = await patchV3Workspace({
+      ...base,
+      body: { defaultBrandKitId: brandKitId, expectedUpdatedAt: UPDATED_AT.toISOString() },
+    });
+
+    expect(response.status).toBe(200);
+    expect(setWorkspaceDefaultBrandKit).toHaveBeenCalledWith(workspaceId, brandKitId, UPDATED_AT);
+  });
+
+  test("a workspace changed since the caller's read answers 409 with both timestamps", async () => {
+    const later = new Date("2026-12-01T11:00:00.000Z");
+    vi.mocked(setWorkspaceDefaultBrandKit).mockRejectedValue(
+      new DefaultBrandKitOwnerChangedError("workspace", UPDATED_AT, later)
+    );
+
+    const response = await patchV3Workspace({
+      ...base,
+      body: { defaultBrandKitId: brandKitId, expectedUpdatedAt: UPDATED_AT.toISOString() },
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: "conflict",
+      details: { expectedUpdatedAt: UPDATED_AT.toISOString(), currentUpdatedAt: later.toISOString() },
+    });
   });
 });

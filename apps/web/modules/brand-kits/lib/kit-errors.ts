@@ -112,6 +112,21 @@ export class BrandKitNotUsableError extends AuthorizationError {
 }
 
 /** The kit changed since the `updatedAt` the caller read (its precondition): nothing was written. */
+/**
+ * A Workspace or Organization default kit write whose `expectedUpdatedAt` no longer matches the
+ * workspace or organization: it changed since the caller read it, and nothing was written (409).
+ */
+export class DefaultBrandKitOwnerChangedError extends Error {
+  constructor(
+    readonly owner: "organization" | "workspace",
+    readonly expectedUpdatedAt: Date,
+    readonly currentUpdatedAt: Date
+  ) {
+    super(`The ${owner} changed since it was last read`);
+    this.name = "DefaultBrandKitOwnerChangedError";
+  }
+}
+
 export class BrandKitChangedError extends Error {
   constructor(
     readonly expectedUpdatedAt: Date,
