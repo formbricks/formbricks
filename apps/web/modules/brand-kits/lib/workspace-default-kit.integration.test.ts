@@ -27,6 +27,8 @@ describe("the Workspace default kit", () => {
     const austriaKit = austria.defaultBrandKitId!;
     const before = await prisma.survey.create({ data: { name: "Service visit", workspaceId: germany.id } });
     expect(await kitIdOf(before.id)).toBe(aegKit);
+    // A Workspace default kit must be available in its workspace.
+    await prisma.brandKit.update({ where: { id: austriaKit }, data: { availability: "all" } });
 
     const result = await setWorkspaceDefaultBrandKit(germany.id, austriaKit);
 

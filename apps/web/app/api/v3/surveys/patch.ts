@@ -29,6 +29,7 @@ import {
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
@@ -545,6 +546,11 @@ export async function executeV3SurveyPatch(params: {
   // — which is what makes the unconditional transaction necessary: a same-statement fast path can
   // no longer be correct. Under a caller's transaction (ENG-6845) that transaction is this one.
   const writeSurvey = async (tx: Prisma.TransactionClient) => {
+    // ADR-0066: the new kit must still be available in the workspace when the write lands; this also
+    // serializes with a save that narrows the kit (`lockBrandKitForUse`).
+    if (brandKitId) {
+      await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
+    }
     if (segmentFilterWrite) {
       await setV3SurveySegmentFilters(
         {

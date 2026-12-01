@@ -413,8 +413,9 @@ const readUsage = async (
  * be the organization's. The workspaces the kit leaves (every other workspace when it was available in all)
  * must not use it: their surveys and Workspace default kits are listed in the refusal. The Organization
  * default kit may be narrowed too: setting it never widened it, and new workspaces are added on creation.
- * A survey save that picks the kit in a leaving workspace while this runs was checked against SpiceDB before
- * the new edges land, so it can still go through; that survey then keeps the kit, like a copied one does.
+ * A survey or Workspace default write that picks the kit takes a share lock on the kit row and re-reads
+ * its availability inside its own transaction (`lockBrandKitForUse`), so it serializes with this one: it
+ * either lands first and is listed here, or waits and is refused.
  */
 const writeAvailability = async (
   tx: Prisma.TransactionClient,

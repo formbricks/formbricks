@@ -65,6 +65,8 @@ vi.mock("@/modules/custom-css/lib/access", () => ({
 }));
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
+// The in-transaction availability check runs against real PostgreSQL in kit-use.integration.test.ts.
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 vi.mock("@formbricks/database", () => {

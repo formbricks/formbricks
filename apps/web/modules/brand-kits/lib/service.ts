@@ -10,6 +10,7 @@ import type { TAuthorizationActor } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
 import { listUsableBrandKits } from "./authorization";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
+import { lockBrandKitForUse } from "./kit-use";
 
 /** The look of a survey's brand kit (ADR-0065). Throws `ResourceNotFoundError` for an unknown survey. */
 export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promise<TBrandKitLook> => {
@@ -105,16 +106,20 @@ export const setWorkspaceDefaultBrandKit = async (
   workspaceId: string,
   brandKitId: string
 ): Promise<{ organizationId: string; previousBrandKitId: string }> => {
-  const workspace = await prisma.workspace.findUnique({
-    where: { id: workspaceId },
-    select: { organizationId: true, defaultBrandKitId: true },
-  });
-  if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
-
-  await prisma.workspace.update({
-    where: { id: workspaceId },
-    data: { defaultBrandKitId: brandKitId },
-    select: { id: true },
+  const workspace = await prisma.$transaction(async (tx) => {
+    const current = await tx.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { organizationId: true, defaultBrandKitId: true },
+    });
+    if (!current) throw new ResourceNotFoundError("Workspace", workspaceId);
+    // The kit must still be available here when the write lands, not only when it was authorized.
+    await lockBrandKitForUse(tx, { brandKitId, workspaceId });
+    await tx.workspace.update({
+      where: { id: workspaceId },
+      data: { defaultBrandKitId: brandKitId },
+      select: { id: true },
+    });
+    return current;
   });
 
   try {

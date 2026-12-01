@@ -69,6 +69,7 @@ import {
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import {
   invalidateCustomCssCaches,
   parseStoredCustomCss,
@@ -1291,6 +1292,12 @@ export const updateSurveyInternal = async (
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
         }
 
+        // ADR-0066: the new kit must still be available in the workspace when the write lands; this also
+        // serializes with a save that narrows the kit (`lockBrandKitForUse`).
+        if (brandKitId) {
+          await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
+        }
+
         // Narrow select: what this update returns would describe the survey before the reconcile
         // below, and the re-read at the end of the transaction is what the caller gets instead.
         // Scoped by workspace as well as id, per the repo's data-access rule. `Survey.id` is globally
@@ -2017,6 +2024,11 @@ export const createSurvey = async (
     // the segment (seeded with any caller-supplied filters), and the segment connection must all land
     // or none, so a mid-write failure can't leave a survey with missing or partial targeting.
     const writeSurvey = async (tx: Prisma.TransactionClient) => {
+      // ADR-0066: a named kit must still be available in the workspace when the write lands
+      // (`lockBrandKitForUse`); the caller checked who may use it.
+      if (brandKitId) {
+        await lockBrandKitForUse(tx, { brandKitId, workspaceId: parsedWorkspaceId });
+      }
       const createdSurvey = await tx.survey.create({
         data: {
           ...data,

@@ -7,10 +7,13 @@ const mocks = vi.hoisted(() => ({ listUsableBrandKits: vi.fn(), cacheDel: vi.fn(
 
 vi.mock("server-only", () => ({}));
 vi.mock("./authorization", () => ({ listUsableBrandKits: mocks.listUsableBrandKits }));
+// The in-transaction availability check runs against real PostgreSQL in kit-use.integration.test.ts.
+vi.mock("./kit-use", () => ({ lockBrandKitForUse: vi.fn() }));
 vi.mock("@/lib/cache", () => ({ cache: { del: mocks.cacheDel } }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    $transaction: vi.fn(),
     workspace: { findUnique: vi.fn(), update: vi.fn() },
     brandKit: { findMany: vi.fn() },
   },
@@ -23,6 +26,8 @@ const PRO_ID = "clkitpro11111111111111111";
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(prisma.$transaction).mockImplementation((async (callback: (tx: unknown) => unknown) =>
+    callback(prisma)) as never);
   mocks.listUsableBrandKits.mockResolvedValue([
     { id: AEG_ID, name: "AEG" },
     { id: PRO_ID, name: "Electrolux Professional" },

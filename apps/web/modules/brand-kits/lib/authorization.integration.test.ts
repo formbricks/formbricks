@@ -308,6 +308,34 @@ describe("brand kits checked in SpiceDB (ADR-0066)", () => {
     expect(await kitRelations(s.everywhere)).toEqual([]);
   });
 
+  // The SpiceDB check runs before the write; a narrowing that commits before the write's transaction is
+  // refused by the database check inside it, even while the graph still has the old edge.
+  test("a survey save re-checks the kit's availability inside its transaction", async () => {
+    const s = await seed();
+    const created = await prisma.survey.create({
+      data: { name: "Kit survey", workspaceId: s.main.id },
+      select: { id: true },
+    });
+    const survey = await getSurvey(created.id);
+    if (!survey) throw new Error("survey not found");
+    // Narrowed away from Main in the database; the outbox is not drained, so SpiceDB still allows it.
+    await prisma.brandKit.update({
+      where: { id: s.everywhere },
+      data: { availability: "workspaces", workspaces: { create: { workspaceId: s.other.id } } },
+    });
+    await expect(
+      assertCanUseBrandKit({ actor: s.writeMember, brandKitId: s.everywhere, workspaceId: s.main.id })
+    ).resolves.toBeUndefined();
+
+    await expect(
+      updateSurveyInternal({ ...survey, brandKitId: s.everywhere }, true, { actor: s.writeMember })
+    ).rejects.toThrow(AuthorizationError);
+    expect(
+      (await prisma.survey.findUniqueOrThrow({ where: { id: created.id }, select: { brandKitId: true } }))
+        .brandKitId
+    ).toBe(s.mainKit);
+  });
+
   test("a survey can't be saved with a kit that isn't available in its workspace", async () => {
     const s = await seed();
     const created = await prisma.survey.create({
