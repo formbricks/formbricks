@@ -34,6 +34,8 @@ export interface TRespondentCustomCss {
   workspace?: TCustomCssCompiled;
   /** Keyed by survey id; surveys without delivered CSS are absent. */
   surveys: Map<string, TCustomCssCompiled>;
+  /** Keyed by brand kit id, for the `kits` asked for; kits without delivered CSS are absent. */
+  kits: Map<string, TCustomCssCompiled>;
 }
 
 /** Copies only the compiled fields, and only non-empty ones, so no other key can ride along. */
@@ -63,14 +65,21 @@ export const resolveRespondentCustomCss = async ({
   workspaceCustomCss,
   allowStyleOverwrite,
   surveys,
+  kits = [],
 }: {
   /** The brand kit CSS delivered once for every survey (ADR-0065). */
   workspaceCustomCss: TStoredCustomCss;
   /** That kit's "Allow survey-level styling", for a survey whose own kit's lock is not given. */
   allowStyleOverwrite: boolean | null | undefined;
   surveys: ReadonlyArray<TRespondentSurvey>;
+  /**
+   * Other brand kits whose CSS some surveys render instead of `workspaceCustomCss` (ADR-0065): app
+   * surveys on a kit that is not the Workspace default kit. Delivered like the workspace CSS.
+   */
+  kits?: ReadonlyArray<{ id: string; customCss: TStoredCustomCss }>;
 }): Promise<TRespondentCustomCss> => {
-  const result: TRespondentCustomCss = { surveys: new Map() };
+  const result: TRespondentCustomCss = { surveys: new Map(), kits: new Map() };
+  const kitsWithCss = kits.filter((kit) => Boolean(kit.customCss));
   const surveysWithCss = surveys.filter(
     (survey) =>
       Boolean(survey.customCss) &&
@@ -80,17 +89,22 @@ export const resolveRespondentCustomCss = async ({
       )
   );
 
-  if (!workspaceCustomCss && surveysWithCss.length === 0) return result;
+  if (!workspaceCustomCss && surveysWithCss.length === 0 && kitsWithCss.length === 0) return result;
 
-  const [workspace, ...surveyCss] = await Promise.all([
+  const [workspace, surveyCss, kitCss] = await Promise.all([
     deliver(workspaceCustomCss, "workspace"),
-    ...surveysWithCss.map((survey) => deliver(survey.customCss, "survey")),
+    Promise.all(surveysWithCss.map((survey) => deliver(survey.customCss, "survey"))),
+    Promise.all(kitsWithCss.map((kit) => deliver(kit.customCss, "workspace"))),
   ]);
 
   if (workspace) result.workspace = workspace;
   surveysWithCss.forEach((survey, index) => {
     const compiled = surveyCss[index];
     if (compiled) result.surveys.set(survey.id, compiled);
+  });
+  kitsWithCss.forEach((kit, index) => {
+    const compiled = kitCss[index];
+    if (compiled) result.kits.set(kit.id, compiled);
   });
 
   return result;
