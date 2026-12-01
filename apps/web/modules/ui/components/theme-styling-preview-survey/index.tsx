@@ -12,6 +12,7 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 import { MediaBackground } from "@/modules/ui/components/media-background";
@@ -142,12 +143,13 @@ export const ThemeStylingPreviewSurvey = ({
     setSurveyFormKey((previousKey) => previousKey + 1);
   };
 
-  const styling = useMemo(() => {
-    if (survey.styling?.overwriteThemeStyling) {
-      return { ...workspace.styling, ...survey.styling };
-    }
-    return workspace.styling;
-  }, [workspace.styling, survey.styling]);
+  // The Look & Feel preview survey carries no styling of its own, so this is the workspace styling.
+  const styling = useMemo(
+    () =>
+      resolveSurveyLook({ workspace: { styling: workspace.styling }, survey: { styling: survey.styling } })
+        .styling,
+    [workspace.styling, survey.styling]
+  );
 
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);

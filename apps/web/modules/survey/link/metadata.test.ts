@@ -177,6 +177,54 @@ describe("link-survey metadata", () => {
     expect(result.twitter?.images).toEqual(mockOgImageUrl);
   });
 
+  // Pins how the link page's metadata takes the survey's look (ENG-7659).
+  test.each([
+    { allowStyleOverwrite: false, overwriteThemeStyling: true, brandColor: "#111111" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: false, brandColor: "#111111" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: true, brandColor: "#222222" },
+  ])(
+    "takes the brand color $brandColor with survey-level styling allowed=$allowStyleOverwrite, used=$overwriteThemeStyling",
+    async ({ allowStyleOverwrite, overwriteThemeStyling, brandColor }) => {
+      const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+      vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
+        ...context,
+        workspace: {
+          ...context.workspace,
+          styling: { allowStyleOverwrite, brandColor: { light: "#111111" } },
+        },
+      });
+      vi.mocked(getSurveyWithMetadata).mockResolvedValue({
+        id: mockSurveyId,
+        name: mockSurveyName,
+        type: "link",
+        status: "published",
+        styling: { overwriteThemeStyling, brandColor: { light: "#222222" } },
+      } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
+
+      await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+      expect(getSurveyOpenGraphMetadata).toHaveBeenCalledWith(mockSurveyId, mockOgTitle, brandColor);
+    }
+  );
+
+  test("uses the organization's custom favicon", async () => {
+    const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+    vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
+      ...context,
+      organizationWhitelabel: { logoUrl: null, faviconUrl: "https://example.com/favicon.ico" },
+    });
+    vi.mocked(getSurveyWithMetadata).mockResolvedValue({
+      id: mockSurveyId,
+      name: mockSurveyName,
+      type: "link",
+      status: "published",
+    } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
+
+    const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+    expect(result.icons).toBe("https://example.com/favicon.ico");
+  });
+
   test("calls notFound when survey type is not link", async () => {
     const mockSurvey = {
       id: mockSurveyId,

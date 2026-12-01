@@ -4,8 +4,8 @@ import { ZId } from "./common";
 import { ZCustomCssCompiled } from "./custom-css";
 import { ZOverlayAppearance } from "./overlay";
 import { ZUploadFileConfig } from "./storage";
-import { ZSurveyBase, surveyRefinement } from "./surveys/types";
-import { ZWorkspace } from "./workspace";
+import { ZSurveyBase, ZSurveyStyling, surveyRefinement } from "./surveys/types";
+import { ZWorkspace, ZWorkspaceStyling } from "./workspace";
 
 export const ZJsWorkspaceStateSurvey = ZSurveyBase.pick({
   id: true,
@@ -49,6 +49,10 @@ export const ZJsWorkspaceStateSurvey = ZSurveyBase.pick({
     // editable source. Absent when the survey has none, when it is withheld, or while the survey's
     // style overrides are off.
     customCss: ZCustomCssCompiled.optional(),
+    // The styling the survey renders with, resolved by the server (ENG-7659): the workspace's, or the
+    // survey's own while survey-level styling applies. Absent from servers older than that; the SDK then
+    // picks between `styling` and the workspace styling itself.
+    resolvedStyling: z.union([ZSurveyStyling, ZWorkspaceStyling]).optional(),
   })
   .superRefine((survey, ctx) => {
     surveyRefinement(survey as z.infer<typeof ZSurveyBase>, ctx);

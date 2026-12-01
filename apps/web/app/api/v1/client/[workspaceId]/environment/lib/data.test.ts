@@ -156,6 +156,7 @@ describe("getWorkspaceStateData", () => {
         {
           ...mockWorkspaceData.surveys[0],
           name: PUBLIC_API_SURVEY_NAME_PLACEHOLDER,
+          resolvedStyling: mockWorkspaceData.styling,
         },
       ],
       actionClasses: mockWorkspaceData.actionClasses,
@@ -290,6 +291,32 @@ describe("getWorkspaceStateData", () => {
 
     expect(result.surveys).toHaveLength(2);
   });
+
+  // The SDK renders this instead of choosing between the workspace and survey styling (ENG-7659).
+  test.each([
+    { allowStyleOverwrite: false, overwriteThemeStyling: true, expected: "workspace" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: false, expected: "workspace" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: true, expected: "survey" },
+  ])(
+    "sends the $expected styling as each survey's resolved styling (allowed=$allowStyleOverwrite, used=$overwriteThemeStyling)",
+    async ({ allowStyleOverwrite, overwriteThemeStyling, expected }) => {
+      const workspaceStyling = { allowStyleOverwrite, brandColor: { light: "#111111" } };
+      const surveyStyling = { overwriteThemeStyling, brandColor: { light: "#222222" } };
+      vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+        ...mockWorkspaceData,
+        styling: workspaceStyling,
+        surveys: [{ ...mockWorkspaceData.surveys[0], styling: surveyStyling }],
+      } as never);
+
+      const result = await getWorkspaceStateData(workspaceId);
+
+      expect(result.surveys[0].resolvedStyling).toEqual(
+        expected === "survey" ? surveyStyling : workspaceStyling
+      );
+      // The survey's own styling still goes out as stored, for SDKs that choose by themselves.
+      expect(result.surveys[0].styling).toEqual(surveyStyling);
+    }
+  );
 
   test("should correctly map workspace properties to workspaceSettings", async () => {
     const customWorkspace = {

@@ -1,9 +1,8 @@
 import { notFound } from "next/navigation";
 import { type Response } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
-import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
+import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
-import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import {
   APP_RELEASE_VERSION,
   IMPRINT_URL,
@@ -16,6 +15,7 @@ import {
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getCreativeAttribution } from "@/modules/ee/creatives/lib/attribution";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { PinScreen } from "@/modules/survey/link/components/pin-screen";
 import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
 import { SurveyCompletedMessage } from "@/modules/survey/link/components/survey-completed-message";
@@ -162,8 +162,7 @@ export const renderSurvey = async ({
     );
   }
 
-  // Compute final styling based on workspace and survey settings
-  const styling = computeStyling(workspace.styling, survey.styling);
+  const { styling } = resolveSurveyLook({ workspace, survey });
   const publicDomain = getPublicDomain();
   const [canReadUserIdFromUrl, customCss, creativeId] = await Promise.all([
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)
@@ -271,18 +270,4 @@ async function getOpeningCreativeId(
     surveyId: survey.id,
   });
   return openedBy?.id;
-}
-
-/**
- * Determines which styling to use based on workspace and survey settings.
- * Returns survey styling if theme overwriting is enabled, otherwise returns workspace styling.
- */
-function computeStyling(
-  workspaceStyling: TWorkspaceStyling,
-  surveyStyling?: TSurveyStyling | null
-): TWorkspaceStyling | TSurveyStyling {
-  if (!workspaceStyling.allowStyleOverwrite) {
-    return workspaceStyling;
-  }
-  return surveyStyling?.overwriteThemeStyling ? surveyStyling : workspaceStyling;
 }

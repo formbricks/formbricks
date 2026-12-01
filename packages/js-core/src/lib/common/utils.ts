@@ -131,22 +131,21 @@ export const getSurveyExclusionReason = (
 export const filterSurveys = (workspace: TWorkspaceState, userState: TUserState): TWorkspaceStateSurvey[] =>
   workspace.data.surveys.filter((survey) => getSurveyExclusionReason(survey, workspace, userState) === null);
 
+/**
+ * The styling the survey renders with: the server's resolved styling (ENG-7659). A payload from a server
+ * older than that has none, and the SDK falls back to choosing itself: the workspace styling, unless the
+ * workspace allows survey-level styling and the survey turned its own on.
+ */
 export const getStyling = (
   settings: TWorkspaceStateSettings,
   survey: TWorkspaceStateSurvey
 ): TWorkspaceStyling | TSurveyStyling => {
-  // allow style overwrite is enabled from the workspace
-  if (settings.styling.allowStyleOverwrite) {
-    // survey style overwrite is disabled
-    if (!survey.styling?.overwriteThemeStyling) {
-      return settings.styling;
-    }
+  if (survey.resolvedStyling) return survey.resolvedStyling;
 
-    // survey style overwrite is enabled
+  // Fallback for older servers.
+  if (settings.styling.allowStyleOverwrite && survey.styling?.overwriteThemeStyling) {
     return survey.styling;
   }
-
-  // allow style overwrite is disabled from the workspace
   return settings.styling;
 };
 
@@ -154,11 +153,8 @@ export const getStyling = (
  * Page font (ENG-3864): whether the survey renders in the page's font. A workspace Look & Feel setting;
  * a survey whose own styling applies overrides it, unless that styling predates the setting.
  */
-export const getPageFont = (settings: TWorkspaceStateSettings, survey: TWorkspaceStateSurvey): boolean => {
-  const surveyStyling =
-    settings.styling.allowStyleOverwrite && survey.styling?.overwriteThemeStyling ? survey.styling : null;
-  return (surveyStyling?.pageFont ?? settings.styling.pageFont) === true;
-};
+export const getPageFont = (settings: TWorkspaceStateSettings, survey: TWorkspaceStateSurvey): boolean =>
+  (getStyling(settings, survey).pageFont ?? settings.styling.pageFont) === true;
 
 /**
  * The renderer's explicit `customCss` prop (ENG-3552): the workspace CSS, sent once in the workspace

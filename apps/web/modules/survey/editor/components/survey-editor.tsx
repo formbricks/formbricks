@@ -38,7 +38,6 @@ import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/us
 import { useLiveWorkspaceCustomCss } from "@/modules/custom-css/components/hooks/use-live-workspace-custom-css";
 import { getCustomCssSource, toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
-import { isSurveyCustomCssApplied } from "@/modules/custom-css/lib/survey-css-gate";
 import { useSurveyLinkedCreatives } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import type { TSurveyLinkedCreative } from "@/modules/ee/creatives/lib/survey-side";
 import type { TSurveyDataRetentionContext } from "@/modules/ee/data-retention/types";
@@ -87,6 +86,7 @@ import { type TEditorWorkspace } from "@/modules/survey/editor/lib/workspace";
 import { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
 import { FollowUpsView } from "@/modules/survey/follow-ups/components/follow-ups-view";
 import { shouldShowFollowUpsTab } from "@/modules/survey/follow-ups/lib/deprecation";
+import { isSurveyStylingApplied } from "@/modules/survey/lib/survey-look";
 import { LanguageView } from "@/modules/survey/multi-language-surveys/components/language-view";
 import { type TSurveySchedulingConfig } from "@/modules/survey/scheduling/lib/config";
 import { RestrictedSurveyBanner } from "@/modules/survey/visibility/components/restricted-survey-banner";
@@ -340,10 +340,7 @@ export const SurveyEditor = ({
     }),
     [customCssEditor, liveWorkspaceCss.source, workspaceCompiledCss]
   );
-  const isSurveyCssApplied = isSurveyCustomCssApplied({
-    allowStyleOverwrite: workspace.styling.allowStyleOverwrite,
-    overwriteThemeStyling: localSurvey?.styling?.overwriteThemeStyling,
-  });
+  const isSurveyCssApplied = isSurveyStylingApplied(workspace.styling, localSurvey?.styling);
   const surveyPreviewCss = isSurveyCssApplied ? surveyCustomCssValidation.previewCss : null;
   // Stable, so the memoized preview re-mounts the survey only when the validated CSS changes.
   const previewCustomCss = useMemo(

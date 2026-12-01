@@ -31,6 +31,7 @@ import {
 } from "@/modules/ee/creatives/lib/delivery";
 import { getIsCreativesEnabled } from "@/modules/ee/license-check/lib/utils";
 import { resolveStorageUrlsInObject } from "@/modules/storage/utils";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { transformPrismaSurvey } from "@/modules/survey/lib/utils";
 import { resolveRespondentCustomCss } from "@/modules/survey/link/lib/respondent-custom-css";
 
@@ -411,10 +412,18 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
 
       const surveyCustomCss = customCss.surveys.get(survey.id);
 
+      // The SDK renders this rather than choosing between the workspace and survey styling itself; the
+      // stored `styling` stays for SDKs that still choose (ENG-7659).
+      const { styling: resolvedStyling } = resolveSurveyLook({
+        workspace: { styling: workspaceData.styling },
+        survey: { styling: survey.styling },
+      });
+
       return {
         ...transformed,
         name: PUBLIC_API_SURVEY_NAME_PLACEHOLDER,
         segment: sanitizedSegment,
+        resolvedStyling,
         // Omitted entirely when there is none to deliver; never `null` or `{}`.
         ...(surveyCustomCss ? { customCss: surveyCustomCss } : {}),
         ...(interactionRefresh ? { interactionRefresh } : {}),

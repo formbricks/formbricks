@@ -131,6 +131,11 @@ export interface TWorkspaceStateSurvey {
   // Compiled survey custom CSS (ENG-3552). Forwarded to the renderer untouched; absent when the
   // survey has none or the server withholds it.
   customCss?: TCustomCssCompiled;
+  /**
+   * The styling to render, resolved by the server (ENG-7659). Absent from servers older than that; the
+   * SDK then chooses between `styling` and the workspace styling itself (`getStyling`).
+   */
+  resolvedStyling?: TWorkspaceStyling | TSurveyStyling;
 }
 
 export interface TWorkspaceStateSettings {

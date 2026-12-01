@@ -17,6 +17,7 @@ import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { findReservedFieldUse } from "@/modules/survey/editor/lib/utils";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
@@ -276,25 +277,12 @@ export const PreviewSurvey = ({
   } = resolveOverlayAppearance(workspaceOverwrites, workspace);
   const clickOutsideClose = surveyClickOutsideClose ?? workspace.clickOutsideClose;
 
-  const styling: TSurveyStyling | TWorkspaceStyling = useMemo(() => {
-    // allow style overwrite is disabled from the workspace
-    if (!workspace.styling.allowStyleOverwrite) {
-      return workspace.styling;
-    }
-
-    // allow style overwrite is enabled from the workspace
-    if (workspace.styling.allowStyleOverwrite) {
-      // survey style overwrite is disabled
-      if (!survey.styling?.overwriteThemeStyling) {
-        return workspace.styling;
-      }
-
-      // survey style overwrite is enabled
-      return survey.styling;
-    }
-
-    return workspace.styling;
-  }, [workspace.styling, survey.styling]);
+  const styling: TSurveyStyling | TWorkspaceStyling = useMemo(
+    () =>
+      resolveSurveyLook({ workspace: { styling: workspace.styling }, survey: { styling: survey.styling } })
+        .styling,
+    [workspace.styling, survey.styling]
+  );
 
   // Page font (ENG-3864): the app survey takes the font of the page around it, here the editor's.
   const pageFont = (styling.pageFont ?? workspace.styling.pageFont) === true;

@@ -428,6 +428,20 @@ describe("utils.ts", () => {
       const result = getStyling(settings, survey);
       expect(result).toEqual(survey.styling);
     });
+
+    // ENG-7659: a current server resolves the styling; the choice above is only for older servers.
+    test("renders the server's resolved styling, whatever the flags say", () => {
+      const settings = {
+        styling: { allowStyleOverwrite: false, brandColor: { light: "#fff" } },
+      } as TWorkspaceStateSettings;
+      const resolvedStyling = { brandColor: { light: "#123456" } };
+      const survey = {
+        styling: { overwriteThemeStyling: true, brandColor: { light: "#000" } },
+        resolvedStyling,
+      } as TWorkspaceStateSurvey;
+
+      expect(getStyling(settings, survey)).toBe(resolvedStyling);
+    });
   });
 
   // ENG-3864: Page font is a workspace setting a survey's own styling can override.
@@ -459,6 +473,18 @@ describe("utils.ts", () => {
       expect(
         getPageFont(settings(true, false), survey({ overwriteThemeStyling: true, pageFont: false }))
       ).toBe(true);
+    });
+
+    test("follows the server's resolved styling when there is one (ENG-7659)", () => {
+      const resolved = (resolvedStyling: Record<string, unknown>) =>
+        ({
+          styling: { overwriteThemeStyling: true, pageFont: true },
+          resolvedStyling,
+        }) as unknown as TWorkspaceStateSurvey;
+
+      expect(getPageFont(settings(true, false), resolved({ pageFont: false }))).toBe(false);
+      expect(getPageFont(settings(false, false), resolved({ pageFont: true }))).toBe(true);
+      expect(getPageFont(settings(true, false), resolved({}))).toBe(true);
     });
   });
 

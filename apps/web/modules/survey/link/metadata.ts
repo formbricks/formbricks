@@ -1,16 +1,13 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
 import type { TSingleUseSearchParam } from "@/modules/survey/link/lib/single-use-link";
 import { getUnansweredLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-unanswered";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
-import {
-  getBasicSurveyMetadata,
-  getMetadataBrandColor,
-  getSurveyOpenGraphMetadata,
-} from "./lib/metadata-utils";
+import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
 
 /**
  * Every page that shows a survey to a respondent asks search engines not to index it, whatever the survey's
@@ -51,22 +48,27 @@ const getServableSurveyMetadata = async (
     acceptedLanguages
   );
 
-  // Fetch organization whitelabel data for custom favicon
   const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
-  const customFaviconUrl = workspaceContext.organizationWhitelabel?.faviconUrl;
+  // The survey's look decides the brand color of the generated preview image, the favicon and the
+  // custom link preview image.
+  const look = resolveSurveyLook({
+    workspace: workspaceContext.workspace,
+    survey: { styling: survey.styling, metadata: { ogImage } },
+    organizationWhitelabel: workspaceContext.organizationWhitelabel,
+  });
+  const linkPreviewImage = look.linkPreviewImage ?? undefined;
 
   // Use the shared function for creating the base metadata but override with custom data
-  const brandColor = getMetadataBrandColor(workspaceContext.workspace.styling, survey.styling);
-  const baseMetadata = getSurveyOpenGraphMetadata(survey.id, ogTitle, brandColor);
+  const baseMetadata = getSurveyOpenGraphMetadata(survey.id, ogTitle, look.styling.brandColor?.light);
 
   // Override with the custom image URL
   if (baseMetadata.openGraph) {
-    baseMetadata.openGraph.images = ogImage ?? baseMetadata.openGraph.images;
+    baseMetadata.openGraph.images = linkPreviewImage ?? baseMetadata.openGraph.images;
     baseMetadata.openGraph.description = description;
   }
 
   if (baseMetadata.twitter) {
-    baseMetadata.twitter.images = ogImage ?? baseMetadata.twitter.images;
+    baseMetadata.twitter.images = linkPreviewImage ?? baseMetadata.twitter.images;
     baseMetadata.twitter.description = description;
   }
 
@@ -76,7 +78,7 @@ const getServableSurveyMetadata = async (
     title: workspaceContext.workspace.linkSurveyBranding ? title : { absolute: title },
     description,
     ...baseMetadata,
-    ...(customFaviconUrl && { icons: customFaviconUrl }),
+    ...(look.faviconUrl && { icons: look.faviconUrl }),
   };
 };
 

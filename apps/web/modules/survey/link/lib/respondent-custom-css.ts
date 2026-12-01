@@ -7,15 +7,15 @@ import type {
   TRendererCustomCss,
 } from "@formbricks/types/custom-css";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
-import { isSurveyCustomCssApplied } from "@/modules/custom-css/lib/survey-css-gate";
+import { isSurveyStylingApplied } from "@/modules/survey/lib/survey-look";
 
 /**
  * Custom CSS as respondents receive it (ENG-3552), shared by every respondent surface: the SDK
  * environment state (website/app surveys and mobile SDKs) and the link survey page.
  *
  * - Compiled output only. Source, the previous revision and the processor version never leave here.
- * - A survey's own CSS goes out only while its other style overrides apply (`isSurveyCustomCssApplied`);
- *   the workspace CSS goes out either way.
+ * - A survey's own CSS goes out only while its own styling applies (`isSurveyStylingApplied`, the rule
+ *   of the survey look resolver); the workspace CSS goes out either way.
  * - Anything that is not there, withheld or failing is omitted, never sent as an empty or partial
  *   object: the renderer treats a missing scope as "no CSS".
  */
@@ -69,12 +69,7 @@ export const resolveRespondentCustomCss = async ({
 }): Promise<TRespondentCustomCss> => {
   const result: TRespondentCustomCss = { surveys: new Map() };
   const surveysWithCss = surveys.filter(
-    (survey) =>
-      Boolean(survey.customCss) &&
-      isSurveyCustomCssApplied({
-        allowStyleOverwrite,
-        overwriteThemeStyling: survey.styling?.overwriteThemeStyling,
-      })
+    (survey) => Boolean(survey.customCss) && isSurveyStylingApplied({ allowStyleOverwrite }, survey.styling)
   );
 
   if (!workspaceCustomCss && surveysWithCss.length === 0) return result;
