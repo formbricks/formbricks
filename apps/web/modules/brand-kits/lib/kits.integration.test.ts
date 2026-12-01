@@ -12,10 +12,10 @@ import {
 } from "./kit-errors";
 import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import {
+  brandKitWorkspaceIdBatches,
   createBrandKit,
   deleteBrandKit,
   getBrandKit,
-  getBrandKitWorkspaceIds,
   listBrandKitDetails,
   listBrandKits,
   updateBrandKit,
@@ -43,6 +43,12 @@ const createSurvey = (workspaceId: string, name: string, brandKitId?: string) =>
     data: { name, workspaceId, ...(brandKitId ? { brandKitId } : {}) },
     select: { id: true },
   });
+
+const workspaceIdsOf = async (brandKitId: string): Promise<string[]> => {
+  const ids: string[] = [];
+  for await (const batch of brandKitWorkspaceIdBatches(brandKitId)) ids.push(...batch);
+  return ids;
+};
 
 describe("brand kits CRUD", () => {
   let organizationId: string;
@@ -129,12 +135,10 @@ describe("brand kits CRUD", () => {
       logo: { url: "https://example.com/aeg.png" },
       surveyCount: 1,
     });
-    expect([...(await getBrandKitWorkspaceIds(aeg))].sort()).toEqual([austria.id, germany.id].sort());
+    expect([...(await workspaceIdsOf(aeg))].sort()).toEqual([austria.id, germany.id].sort());
 
     await prisma.brandKit.update({ where: { id: aeg }, data: { availability: "all" } });
-    expect([...(await getBrandKitWorkspaceIds(aeg))].sort()).toEqual(
-      [austria.id, germany.id, sweden.id].sort()
-    );
+    expect([...(await workspaceIdsOf(aeg))].sort()).toEqual([austria.id, germany.id, sweden.id].sort());
   });
 
   test("a renamed kit can't take another kit's name", async () => {

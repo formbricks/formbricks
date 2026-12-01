@@ -188,7 +188,7 @@ export const createBrandKit = async ({
   return created;
 };
 
-export { getBrandKitWorkspaceIds, invalidateBrandKitCaches } from "./kit-cache";
+export { brandKitWorkspaceIdBatches, invalidateBrandKitCaches } from "./kit-cache";
 export {
   countBrandKitSurveysInWorkspaces,
   getBrandKitPreviewWorkspaceId,
