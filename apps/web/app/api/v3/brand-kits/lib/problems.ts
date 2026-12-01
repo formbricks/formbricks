@@ -15,6 +15,7 @@ import {
   BrandKitChangedError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
+  BrandKitLimitReachedError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotUsableError,
@@ -60,6 +61,13 @@ export const brandKitErrorToProblem = (
     return problemConflict(requestId, error.message, instance, { code: "brand_kit_name_taken" });
   }
   if (error instanceof BrandKitsPlanRequiredError) return problemBrandKitsPlanRequired(requestId, instance);
+  if (error instanceof BrandKitLimitReachedError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      code: "brand_kit_limit_reached",
+      details: { count: error.count, limit: error.limit },
+    });
+  }
   if (error instanceof BrandKitImagesPlanRequiredError) {
     return problemBrandKitImagesPlanRequired(requestId, error.message, instance);
   }

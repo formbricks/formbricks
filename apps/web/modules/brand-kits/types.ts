@@ -4,6 +4,15 @@ import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 /** Longest kit name. The upgrade's and new workspaces' kit names are cut to it too (ENG-7660). */
 export const BRAND_KIT_NAME_MAX_LENGTH = 100;
 
+/** Most kits an organization creates (CODING_STANDARDS "Input Limits"): far above any brand portfolio. */
+export const BRAND_KIT_ORGANIZATION_LIMIT = 100;
+
+/**
+ * Most kits one page of `GET /api/v3/brand-kits` returns. Each kit carries its CSS source (up to 100 KB
+ * per appearance), so pages stay small; the list pages with a cursor.
+ */
+export const BRAND_KIT_LIST_PAGE_MAX = 25;
+
 /** How many of a kit's surveys the "still in use" answer names; the count covers the rest. */
 export const BRAND_KIT_IN_USE_SURVEYS_LIMIT = 20;
 

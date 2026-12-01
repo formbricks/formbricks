@@ -31,6 +31,17 @@ export class BrandKitsPlanRequiredError extends Error {
   }
 }
 
+/** The organization already has `BRAND_KIT_ORGANIZATION_LIMIT` kits: delete one first. */
+export class BrandKitLimitReachedError extends Error {
+  constructor(
+    readonly count: number,
+    readonly limit: number
+  ) {
+    super(`An organization can have at most ${limit} brand kits. Delete one to create another.`);
+    this.name = "BrandKitLimitReachedError";
+  }
+}
+
 /** A new favicon or link preview image needs a plan that can remove branding (ENG-7667). */
 export class BrandKitImagesPlanRequiredError extends Error {
   constructor() {

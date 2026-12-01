@@ -12,6 +12,7 @@ import {
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
 import {
   BRAND_KIT_IN_USE_SURVEYS_LIMIT,
+  BRAND_KIT_ORGANIZATION_LIMIT,
   type TBrandKit,
   type TBrandKitAvailability,
   type TBrandKitAvailabilityInput,
@@ -26,6 +27,7 @@ import {
   BrandKitChangedError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
+  BrandKitLimitReachedError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
@@ -96,24 +98,30 @@ const toDetail = (row: TDetailRow): TBrandKit => ({
   updatedAt: row.updatedAt.toISOString(),
 });
 
-/** The organization's kits by name, with where each is the default and how many surveys use it. */
-export const listBrandKits = async (organizationId: string): Promise<TBrandKitSummary[]> => {
-  const rows = await prisma.brandKit.findMany({
-    where: { organizationId },
-    select: summarySelect,
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-  });
-  return rows.map(toSummary);
-};
+/** One page of the organization's kits by name (names are unique in an organization): after `afterName`. */
+export type TBrandKitPage = { limit: number; afterName?: string };
 
-/** The organization's kits by name, each as `getBrandKit` reads it (the v3 list, ENG-7670). */
-export const listBrandKitDetails = async (organizationId: string): Promise<TBrandKit[]> => {
-  const rows = await prisma.brandKit.findMany({
-    where: { organizationId },
-    select: detailSelect,
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-  });
-  return rows.map(toDetail);
+/** The shared query of both lists; `take` is one past the page so the caller knows whether more follow. */
+const kitListArgs = (organizationId: string, page?: TBrandKitPage) => ({
+  where: { organizationId, ...(page?.afterName === undefined ? {} : { name: { gt: page.afterName } }) },
+  orderBy: [{ name: "asc" as const }, { id: "asc" as const }],
+  ...(page ? { take: page.limit + 1 } : {}),
+});
+
+/**
+ * The organization's kits by name, with where each is the default and how many surveys use it, for the
+ * Brand kits page. Bounded by `BRAND_KIT_ORGANIZATION_LIMIT` and the workspaces' fresh kits.
+ */
+export const listBrandKits = async (organizationId: string): Promise<TBrandKitSummary[]> =>
+  (await prisma.brandKit.findMany({ ...kitListArgs(organizationId), select: summarySelect })).map(toSummary);
+
+/** One page of the organization's kits by name, each as `getBrandKit` reads it (the v3 list, ENG-7670). */
+export const listBrandKitDetails = async (
+  organizationId: string,
+  page: TBrandKitPage
+): Promise<{ kits: TBrandKit[]; hasMore: boolean }> => {
+  const rows = await prisma.brandKit.findMany({ ...kitListArgs(organizationId, page), select: detailSelect });
+  return { kits: rows.slice(0, page.limit).map(toDetail), hasMore: rows.length > page.limit };
 };
 
 /**
@@ -157,7 +165,8 @@ const toName = (name: string): string => {
  * Create a kit, available in all workspaces (decision ENG-7128) with Formbricks' default theme and the
  * organization's whitelabel favicon, as a workspace's fresh kit gets. Every plan has one kit: when the
  * organization already has one, another needs `isMultipleKitsAllowed` (`getMultipleBrandKitsPermission`).
- * The organization row is locked so two creates can't both be the first kit.
+ * An organization holds at most `BRAND_KIT_ORGANIZATION_LIMIT` kits (`BrandKitLimitReachedError`). The
+ * organization row is locked so two creates can't both be the first kit, or both pass the limit.
  */
 export const createBrandKit = async ({
   organizationId,
@@ -176,8 +185,10 @@ export const createBrandKit = async ({
         SELECT "whitelabel" FROM "Organization" WHERE "id" = ${organizationId} FOR NO KEY UPDATE
       `;
       if (!organization) throw new BrandKitNotFoundError();
-      if (!isMultipleKitsAllowed && (await tx.brandKit.count({ where: { organizationId } })) > 0) {
-        throw new BrandKitsPlanRequiredError();
+      const count = await tx.brandKit.count({ where: { organizationId } });
+      if (!isMultipleKitsAllowed && count > 0) throw new BrandKitsPlanRequiredError();
+      if (count >= BRAND_KIT_ORGANIZATION_LIMIT) {
+        throw new BrandKitLimitReachedError(count, BRAND_KIT_ORGANIZATION_LIMIT);
       }
       return tx.brandKit.create({
         data: {

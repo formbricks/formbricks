@@ -1,7 +1,14 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import { createdResponse, noContentResponse, problemNotFound, successResponse } from "@/app/api/v3/lib/response";
+import {
+  createdResponse,
+  noContentResponse,
+  problemBadRequest,
+  problemNotFound,
+  successListResponse,
+  successResponse,
+} from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { TBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
@@ -74,19 +81,46 @@ const withinMcpReach = async (
   );
 };
 
-/** `GET /api/v3/brand-kits?organizationId=…`: the organization's kits by name. */
+const encodeNameCursor = (name: string): string => Buffer.from(name, "utf8").toString("base64url");
+
+/** The name a cursor was issued for; `null` for one the server could not have issued (a 400). */
+const decodeNameCursor = (cursor: string): string | null => {
+  const name = Buffer.from(cursor, "base64url").toString("utf8");
+  return name.length > 0 && encodeNameCursor(name) === cursor ? name : null;
+};
+
+/**
+ * `GET /api/v3/brand-kits?organizationId=…&limit=…&cursor=…`: one page of the organization's kits by name.
+ * The cursor carries the last kit's name (unique in an organization); `meta.nextCursor` is `null` on the
+ * last page. Under a workspace-limited MCP grant a page can hold fewer kits than `limit`.
+ */
 export async function listV3BrandKits({
   organizationId,
+  limit,
+  cursor,
   ...context
-}: TContext & { organizationId: string }): Promise<Response> {
+}: TContext & { organizationId: string; limit: number; cursor?: string }): Promise<Response> {
   try {
+    const afterName = cursor === undefined ? undefined : decodeNameCursor(cursor);
+    if (afterName === null) {
+      return problemBadRequest(context.requestId, "Invalid pagination cursor", {
+        invalid_params: [{ name: "cursor", reason: "Invalid pagination cursor" }],
+        instance: context.instance,
+      });
+    }
     const access = await requireV3BrandKitsAccess({ ...context, organizationId, level: "read" });
     if (access instanceof Response) return access;
-    const kits = await listBrandKitDetails(access.organizationId);
-    const resources = kits.map((kit) => serializeV3BrandKit(kit, access.organizationId));
-    return successResponse(await withinMcpReach(resources, access.mcpReach), {
-      requestId: context.requestId,
+    const { kits, hasMore } = await listBrandKitDetails(access.organizationId, {
+      limit,
+      ...(afterName === undefined ? {} : { afterName }),
     });
+    const resources = kits.map((kit) => serializeV3BrandKit(kit, access.organizationId));
+    const last = kits.at(-1);
+    return successListResponse(
+      await withinMcpReach(resources, access.mcpReach),
+      { limit, nextCursor: hasMore && last ? encodeNameCursor(last.name) : null },
+      { requestId: context.requestId }
+    );
   } catch (error) {
     return toProblem(error, context, "brandKits.list");
   }

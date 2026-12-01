@@ -61,6 +61,8 @@ export function registerBrandKitTools(server: McpServer): void {
       const requestId = getMcpRequestId(authInfo);
       const response = await listV3BrandKits({
         organizationId: input.organizationId,
+        limit: input.limit,
+        ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
         authentication: getMcpAuthentication(authInfo),
         requestId,
         instance: MCP_API_ROUTE,

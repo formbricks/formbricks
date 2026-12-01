@@ -8372,9 +8372,10 @@ paths:
       operationId: getBrandKitsV3
       summary: List brand kits
       description: |
-        The organization's brand kits by name, each with where it is a default and how many surveys use it.
-        Organization owners and managers, or an API key of the organization with Access Control read or
-        write. An organization the caller can't reach answers **403**.
+        The organization's brand kits by name, each with where it is a default and how many surveys use it,
+        a page at a time (each kit carries its CSS source, so pages are small). Organization owners and
+        managers, or an API key of the organization with Access Control read or write. An organization the
+        caller can't reach answers **403**.
       tags:
         - V3 Brand Kits
       parameters:
@@ -8385,6 +8386,15 @@ paths:
             type: string
             format: cuid2
           description: The organization whose kits to list. An API key only ever reaches its own.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 25
+            default: 25
+          description: Kits per page. A value above the maximum is rejected with **400**. A page may hold fewer kits than `limit`; `meta.nextCursor` is the only end-of-list signal.
+        - $ref: '#/components/parameters/CursorQuery'
       responses:
         '200':
           description: The organization's kits
@@ -8394,11 +8404,14 @@ paths:
                 type: object
                 required:
                   - data
+                  - meta
                 properties:
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/BrandKitResource'
+                  meta:
+                    $ref: '#/components/schemas/BrandKitListMeta'
         '400':
           $ref: '#/components/responses/V3BadRequest'
         '401':
@@ -8419,7 +8432,8 @@ paths:
       description: |
         Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
         has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
-        `brand_kits_plan_required`, the same answer the Brand kits page gives). Organization owners and
+        `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
+        most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
         managers, or an API key of the organization with Access Control write. Audited.
       tags:
         - V3 Brand Kits
@@ -12523,6 +12537,7 @@ components:
             - brand_kit_changed
             - brand_kit_images_plan_required
             - brand_kit_in_use
+            - brand_kit_limit_reached
             - brand_kit_name_required
             - brand_kit_name_taken
             - brand_kits_plan_required
@@ -20695,6 +20710,11 @@ components:
             name: Germany
         surveyCount: 40
         updatedAt: '2026-12-01T10:00:00.000Z'
+    BrandKitListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for brand kits — pagination only.
     BrandKitCreateRequest:
       type: object
       description: A new kit takes a name. It starts with Formbricks' default theme, unlocked, available in all workspaces of the organization; change the rest with `PATCH /api/v3/brand-kits/{brandKitId}`.

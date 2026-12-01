@@ -2,9 +2,10 @@ get:
   operationId: getBrandKitsV3
   summary: List brand kits
   description: |
-    The organization's brand kits by name, each with where it is a default and how many surveys use it.
-    Organization owners and managers, or an API key of the organization with Access Control read or
-    write. An organization the caller can't reach answers **403**.
+    The organization's brand kits by name, each with where it is a default and how many surveys use it,
+    a page at a time (each kit carries its CSS source, so pages are small). Organization owners and
+    managers, or an API key of the organization with Access Control read or write. An organization the
+    caller can't reach answers **403**.
   tags:
     - V3 Brand Kits
   parameters:
@@ -15,6 +16,17 @@ get:
         type: string
         format: cuid2
       description: The organization whose kits to list. An API key only ever reaches its own.
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 25
+        default: 25
+      description: >-
+        Kits per page. A value above the maximum is rejected with **400**. A page may hold fewer kits
+        than `limit`; `meta.nextCursor` is the only end-of-list signal.
+    - $ref: ../components/parameters/CursorQuery.yml
   responses:
     "200":
       description: The organization's kits
@@ -24,11 +36,14 @@ get:
             type: object
             required:
               - data
+              - meta
             properties:
               data:
                 type: array
                 items:
                   $ref: ../components/schemas/BrandKitResource.yml
+              meta:
+                $ref: ../components/schemas/BrandKitListMeta.yml
     "400":
       $ref: ../components/responses/V3BadRequest.yml
     "401":
@@ -49,7 +64,8 @@ post:
   description: |
     Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
     has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
-    `brand_kits_plan_required`, the same answer the Brand kits page gives). Organization owners and
+    `brand_kits_plan_required`, the same answer the Brand kits page gives). An organization holds at
+    most 100 kits (**422** `brand_kit_limit_reached`, with `count` and `limit` in `details`). Organization owners and
     managers, or an API key of the organization with Access Control write. Audited.
   tags:
     - V3 Brand Kits

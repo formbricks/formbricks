@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitChangedError,
   BrandKitInUseError,
+  BrandKitLimitReachedError,
   BrandKitNameTakenError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
@@ -13,6 +15,7 @@ import {
   deleteBrandKit,
   getBrandKit,
   getBrandKitWorkspaceIds,
+  listBrandKitDetails,
   listBrandKits,
   updateBrandKit,
 } from "./kits";
@@ -180,6 +183,39 @@ describe("brand kits CRUD", () => {
     const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
 
     expect(await getBrandKit(organizationId, await kitOf(elsewhere.id))).toBeNull();
+  });
+
+  // CODING_STANDARDS "Input Limits": records created have a cap that names itself.
+  test("an organization holds at most BRAND_KIT_ORGANIZATION_LIMIT kits", async () => {
+    await prisma.brandKit.createMany({
+      data: Array.from({ length: BRAND_KIT_ORGANIZATION_LIMIT }, (_, index) => ({
+        organizationId,
+        name: `Kit ${index}`,
+        styling: {},
+      })),
+    });
+
+    const refused = await createBrandKit({ organizationId, name: "One more", isMultipleKitsAllowed: true }).catch(
+      (error: unknown) => error
+    );
+
+    expect(refused).toBeInstanceOf(BrandKitLimitReachedError);
+    expect(refused).toMatchObject({ limit: BRAND_KIT_ORGANIZATION_LIMIT, count: BRAND_KIT_ORGANIZATION_LIMIT });
+    expect(await prisma.brandKit.count({ where: { organizationId } })).toBe(BRAND_KIT_ORGANIZATION_LIMIT);
+  });
+
+  test("the v3 list pages the kits by name after the cursor's name", async () => {
+    await prisma.brandKit.createMany({
+      data: ["Delta", "Alpha", "Charlie", "Bravo"].map((name) => ({ organizationId, name, styling: {} })),
+    });
+
+    const first = await listBrandKitDetails(organizationId, { limit: 3 });
+    expect(first.kits.map((kit) => kit.name)).toEqual(["Alpha", "Bravo", "Charlie"]);
+    expect(first.hasMore).toBe(true);
+
+    const second = await listBrandKitDetails(organizationId, { limit: 3, afterName: "Charlie" });
+    expect(second.kits.map((kit) => kit.name)).toEqual(["Delta"]);
+    expect(second.hasMore).toBe(false);
   });
 
   // CODING_STANDARDS "API Design": a save that can race takes the updatedAt compare-and-set.

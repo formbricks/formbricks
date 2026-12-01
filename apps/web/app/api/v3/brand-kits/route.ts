@@ -1,5 +1,5 @@
 /**
- * GET  /api/v3/brand-kits?organizationId=… — the organization's brand kits.
+ * GET  /api/v3/brand-kits?organizationId=…&limit=…&cursor=… — a page of the organization's brand kits.
  * POST /api/v3/brand-kits — create a kit.
  *
  * Owners and Managers (session), or an API key of the organization with Access Control read (GET) /
@@ -17,6 +17,8 @@ export const GET = withV3ApiWrapper({
     listV3BrandKits({
       authentication,
       organizationId: parsedInput.query.organizationId,
+      limit: parsedInput.query.limit,
+      cursor: parsedInput.query.cursor,
       requestId,
       instance,
     }),

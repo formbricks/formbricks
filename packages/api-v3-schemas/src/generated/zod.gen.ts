@@ -104,6 +104,7 @@ export const zProblem = z.object({
       "brand_kit_changed",
       "brand_kit_images_plan_required",
       "brand_kit_in_use",
+      "brand_kit_limit_reached",
       "brand_kit_name_required",
       "brand_kit_name_taken",
       "brand_kits_plan_required",

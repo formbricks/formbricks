@@ -202,6 +202,7 @@ describe("who reaches a kit", () => {
       ...base,
       authentication: apiKey,
       organizationId: otherOrganizationId,
+      limit: 25,
     });
 
     expect(response.status).toBe(403);
@@ -210,14 +211,48 @@ describe("who reaches a kit", () => {
 });
 
 describe("list and create", () => {
-  test("lists the organization's kits", async () => {
-    vi.mocked(listBrandKitDetails).mockResolvedValue([kit]);
+  test("lists one page of the organization's kits, with the cursor of the next", async () => {
+    vi.mocked(listBrandKitDetails).mockResolvedValue({ kits: [kit], hasMore: true });
 
-    const response = await listV3BrandKits({ ...base, authentication: session, organizationId });
+    const response = await listV3BrandKits({ ...base, authentication: session, organizationId, limit: 1 });
 
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { data: { id: string }[] };
+    const body = (await response.json()) as { data: { id: string }[]; meta: { limit: number; nextCursor: string } };
     expect(body.data.map((item) => item.id)).toEqual([brandKitId]);
+    expect(body.meta.limit).toBe(1);
+    expect(listBrandKitDetails).toHaveBeenCalledWith(organizationId, { limit: 1 });
+
+    vi.mocked(listBrandKitDetails).mockResolvedValue({ kits: [], hasMore: false });
+    const next = await listV3BrandKits({
+      ...base,
+      authentication: session,
+      organizationId,
+      limit: 1,
+      cursor: body.meta.nextCursor,
+    });
+    expect(listBrandKitDetails).toHaveBeenLastCalledWith(organizationId, { limit: 1, afterName: kit.name });
+    expect(((await next.json()) as { meta: { nextCursor: null } }).meta.nextCursor).toBeNull();
+  });
+
+  test("a cursor the server did not issue is a 400", async () => {
+    const response = await listV3BrandKits({
+      ...base,
+      authentication: session,
+      organizationId,
+      limit: 1,
+      cursor: "not a cursor!",
+    });
+
+    expect(response.status).toBe(400);
+    expect(listBrandKitDetails).not.toHaveBeenCalled();
+  });
+
+  test("lists with the session user's organization manage check", async () => {
+    vi.mocked(listBrandKitDetails).mockResolvedValue({ kits: [kit], hasMore: false });
+
+    const response = await listV3BrandKits({ ...base, authentication: session, organizationId, limit: 25 });
+
+    expect(response.status).toBe(200);
     expect(can).toHaveBeenCalledWith(
       { type: "user", id: "cluser0000000000000000001" },
       "organization.manage",

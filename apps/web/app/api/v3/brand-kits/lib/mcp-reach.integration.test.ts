@@ -103,6 +103,7 @@ describe("brand kits under an MCP grant limited to selected workspaces (ENG-7674
     const { result, reach } = await underGrant(s, () =>
       listV3BrandKits({
         organizationId: s.organizationId,
+        limit: 25,
         authentication: s.authentication,
         requestId: "r",
         instance,
@@ -119,6 +120,7 @@ describe("brand kits under an MCP grant limited to selected workspaces (ENG-7674
     const { result } = await underGrant(s, () =>
       listV3BrandKits({
         organizationId: s.organizationId,
+        limit: 25,
         authentication: s.authentication,
         requestId: "r",
         instance,
@@ -180,6 +182,7 @@ describe("brand kits under an MCP grant limited to selected workspaces (ENG-7674
     const { result, reach } = await underGrant(s, () =>
       listV3BrandKits({
         organizationId: other.id,
+        limit: 25,
         authentication: s.authentication,
         requestId: "r",
         instance,

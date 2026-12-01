@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { ZV3BrandKitCreateBody, ZV3BrandKitPatchBody } from "@/app/api/v3/brand-kits/lib/schemas";
+import {
+  ZV3BrandKitCreateBody,
+  ZV3BrandKitListQuery,
+  ZV3BrandKitPatchBody,
+} from "@/app/api/v3/brand-kits/lib/schemas";
+import { BRAND_KIT_LIST_PAGE_MAX } from "@/modules/brand-kits/types";
 import { confirmArgument } from "./confirm-argument";
 
 /**
@@ -14,7 +19,15 @@ const organizationIdField = z
 
 const brandKitIdField = z.cuid2().describe("Brand kit ID (id from list_brand_kits).");
 
-export const ZMcpListBrandKitsInput = z.strictObject({ organizationId: organizationIdField });
+export const ZMcpListBrandKitsInput = z.strictObject({
+  organizationId: organizationIdField,
+  limit: ZV3BrandKitListQuery.shape.limit.describe(
+    `Kits per page, at most ${BRAND_KIT_LIST_PAGE_MAX} (the default).`
+  ),
+  cursor: ZV3BrandKitListQuery.shape.cursor.describe(
+    "meta.nextCursor from the previous page; omit for the first page. A null nextCursor means the last page."
+  ),
+});
 export type TMcpListBrandKitsInput = z.infer<typeof ZMcpListBrandKitsInput>;
 
 export const ZMcpBrandKitIdInput = z.strictObject({ brandKitId: brandKitIdField });
