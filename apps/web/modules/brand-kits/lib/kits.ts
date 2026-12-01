@@ -5,6 +5,7 @@ import type { TCustomCssInput, TCustomCssStored, TCustomCssWarning } from "@form
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import {
+  classifyCustomCssChange,
   isSameStoredCustomCss,
   parseStoredCustomCss,
   resolveCustomCssWriteOrThrow,
@@ -315,14 +316,21 @@ export const updateBrandKit = async ({
   linkPreviewImageUrl,
   isRemoveBrandingAllowed = false,
 }: TBrandKitUpdate): Promise<TBrandKitUpdateResult> => {
-  const resolveCss = (existing: TCustomCssStored | null, charged?: string | null) =>
-    resolveCustomCssWriteOrThrow({
+  // Processing is charged to `principal` at most once per save: the pass that first sees the input as an
+  // edit is charged, so a free first pass (unchanged CSS) that turns into an edit under the lock is
+  // charged then, and an edit re-resolved after a concurrent change is not charged twice.
+  let uncharged = principal ?? null;
+  const resolveCss = (existing: TCustomCssStored | null) => {
+    const charged = uncharged;
+    if (classifyCustomCssChange(existing, customCss ?? null) === "edit") uncharged = null;
+    return resolveCustomCssWriteOrThrow({
       scope: "workspace",
       organizationId,
       existing,
       input: customCss ?? null,
       principal: charged,
     });
+  };
   // Only the CSS is read ahead of the lock, to process it outside; it is re-checked under the lock.
   let storedBefore: TCustomCssStored | null = null;
   let resolved: Awaited<ReturnType<typeof resolveCss>> | null = null;
@@ -333,7 +341,7 @@ export const updateBrandKit = async ({
     });
     if (!unlocked) throw new BrandKitNotFoundError();
     storedBefore = parseStoredCustomCss(unlocked.customCss);
-    resolved = await resolveCss(storedBefore, principal);
+    resolved = await resolveCss(storedBefore);
   }
 
   let warnings: TCustomCssWarning[] = resolved?.warnings ?? [];
