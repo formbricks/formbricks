@@ -1,6 +1,5 @@
 import { notFound } from "next/navigation";
 import { type Response } from "@formbricks/database/prisma-browser";
-import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import {
@@ -24,7 +23,10 @@ import { VerifyEmail } from "@/modules/survey/link/components/verify-email-lazy"
 import type { TLinkSurvey } from "@/modules/survey/link/lib/data";
 import { getEmailVerificationDetails } from "@/modules/survey/link/lib/helper";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
-import { getLinkSurveyCustomCss, omitCustomCssSource } from "@/modules/survey/link/lib/respondent-custom-css";
+import {
+  getLinkSurveyPageCustomCss,
+  omitCustomCssSource,
+} from "@/modules/survey/link/lib/respondent-custom-css";
 import { singleSearchParamValue } from "@/modules/survey/link/lib/single-use-link";
 import type { TLinkSurveySearchParams } from "@/modules/survey/link/lib/types";
 import { hasUserIdSearchParam } from "@/modules/survey/link/lib/user-id";
@@ -168,7 +170,11 @@ export const renderSurvey = async ({
     allowUrlUserIdLookup && !contactId && hasUserIdSearchParam(searchParams)
       ? getIsContactsEnabled(workspaceContext.organizationId)
       : false,
-    getRendererCustomCss(survey, workspaceContext),
+    getLinkSurveyPageCustomCss({
+      workspaceCustomCss: workspaceContext.customCss,
+      allowStyleOverwrite: workspace.styling?.allowStyleOverwrite,
+      survey,
+    }),
     getOpeningCreativeId(survey, searchParams.creativeId, isPreview),
   ]);
 
@@ -231,25 +237,6 @@ export const renderSurvey = async ({
     />
   );
 };
-
-/**
- * Workspace + survey CSS, compiled only (ENG-3552). A PIN-protected survey gets none here: it gets it from
- * the PIN check (`POST /api/internal/link-survey-pin-verifications`) once the PIN is right, together with
- * the survey itself.
- */
-async function getRendererCustomCss(
-  survey: TSurvey,
-  workspaceContext: TWorkspaceContextForLinkSurvey
-): Promise<TRendererCustomCss | undefined> {
-  if (survey.pin) {
-    return undefined;
-  }
-  return getLinkSurveyCustomCss({
-    workspaceCustomCss: workspaceContext.customCss,
-    allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,
-    survey,
-  });
-}
 
 /**
  * The creative whose link Destination opened this page with `?creativeId=` (ENG-4001). Checked here, so
