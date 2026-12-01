@@ -1,9 +1,11 @@
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { flushAfter } from "@/integration/after";
 import { callRoute, seedOwner } from "@/integration/api-routes";
 import { handle, signIn } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
+import { getTranslate } from "@/lingodotdev/server";
 import { auth } from "@/modules/auth/lib/auth";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
 import * as email from "@/modules/email/lib/account-security-emails";
@@ -13,6 +15,10 @@ import { POST as ENROLL } from "./enrollment/route";
 import { POST as REMOVE } from "./removal/route";
 
 vi.mock("next/headers", async () => (await import("@/integration/next-headers")).nextHeadersMock);
+// The mails go out with `after()`; `callRoute` below runs that work once the route has answered.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
 // The licence is a deployment fact the suite doesn't set up; turning 2FA off never asks for it anyway.
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
@@ -45,6 +51,13 @@ const codeAt = (secret: string, stepsFromNow = 0): string =>
   generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsFromNow });
 const advanceSteps = (steps: number) => vi.setSystemTime(Date.now() + steps * PERIOD_MS);
 
+/** A route call, then the work it handed to `after()`, which runs once the response is sent. */
+const callTwoFactorRoute = async (...args: Parameters<typeof callRoute>) => {
+  const response = await callRoute(...args);
+  await flushAfter();
+  return response;
+};
+
 /** The `Cookie` header a browser holds after the response set its cookies on top of `cookie`. */
 const applySetCookies = (cookie: string, headers: Headers): string => {
   const jar = new Map(
@@ -74,7 +87,7 @@ const twoFactorMails = () =>
 
 /** A user with 2FA on through the routes. Returns the secret, the backup codes and the current cookie. */
 const turnOn = async (owner: { email: string; password: string }, cookie: string) => {
-  const enrolled = await callRoute(ENROLL, {
+  const enrolled = await callTwoFactorRoute(ENROLL, {
     method: "POST",
     path: "/api/internal/users/me/two-factor/enrollment",
     body: { password: owner.password },
@@ -83,7 +96,7 @@ const turnOn = async (owner: { email: string; password: string }, cookie: string
   expect(enrolled.status).toBe(201);
   const { secret } = enrolled.body.data as { secret: string };
 
-  const confirmed = await callRoute(CONFIRM, {
+  const confirmed = await callTwoFactorRoute(CONFIRM, {
     method: "POST",
     path: "/api/internal/users/me/two-factor/enrollment/confirmation",
     body: { code: codeAt(secret) },
@@ -99,7 +112,12 @@ const turnOn = async (owner: { email: string; password: string }, cookie: string
 };
 
 const removal = (cookie: string, body: Record<string, string>) =>
-  callRoute(REMOVE, { method: "POST", path: "/api/internal/users/me/two-factor/removal", body, cookie });
+  callTwoFactorRoute(REMOVE, {
+    method: "POST",
+    path: "/api/internal/users/me/two-factor/removal",
+    body,
+    cookie,
+  });
 
 beforeEach(async () => {
   await resetDb();
@@ -121,7 +139,7 @@ describe("turning 2FA on and off through the routes", () => {
     await signIn(owner.email, owner.password); // another device
     expect(await sessionTokens(owner.userId)).toHaveLength(2);
 
-    const enrolled = await callRoute(ENROLL, {
+    const enrolled = await callTwoFactorRoute(ENROLL, {
       method: "POST",
       path: "/api/internal/users/me/two-factor/enrollment",
       body: { password: owner.password },
@@ -136,7 +154,7 @@ describe("turning 2FA on and off through the routes", () => {
       verified: false,
     });
 
-    const confirmed = await callRoute(CONFIRM, {
+    const confirmed = await callTwoFactorRoute(CONFIRM, {
       method: "POST",
       path: "/api/internal/users/me/two-factor/enrollment/confirmation",
       body: { code: codeAt(enrolled.body.data.secret) },
@@ -162,8 +180,11 @@ describe("turning 2FA on and off through the routes", () => {
     expect(email.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ userId: owner.userId, locale: "de-DE", change: "enabled" })
     );
+    // In the user's locale, not the instance default.
+    const subject = (await getTranslate("de-DE"))("emails.two_factor_enabled_email_subject");
+    expect(subject).not.toBe((await getTranslate("en-US"))("emails.two_factor_enabled_email_subject"));
     expect(twoFactorMails()).toEqual([
-      expect.objectContaining({ emailType: "two_factor_enabled", to: owner.email }),
+      expect.objectContaining({ emailType: "two_factor_enabled", to: owner.email, subject }),
     ]);
   });
 
@@ -230,7 +251,7 @@ describe("confirming a setup outside the route", () => {
   test("Better Auth's HTTP verify-totp can't confirm a pending setup; the route then can, with the same code", async () => {
     const owner = await seedOwner("raw");
     const { cookie } = await signIn(owner.email, owner.password);
-    const enrolled = await callRoute(ENROLL, {
+    const enrolled = await callTwoFactorRoute(ENROLL, {
       method: "POST",
       path: "/api/internal/users/me/two-factor/enrollment",
       body: { password: owner.password },
@@ -253,7 +274,7 @@ describe("confirming a setup outside the route", () => {
       verified: false,
     });
 
-    const confirmed = await callRoute(CONFIRM, {
+    const confirmed = await callTwoFactorRoute(CONFIRM, {
       method: "POST",
       path: "/api/internal/users/me/two-factor/enrollment/confirmation",
       body: { code },

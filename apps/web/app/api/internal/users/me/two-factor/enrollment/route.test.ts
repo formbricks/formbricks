@@ -1,0 +1,116 @@
+import {
+  TOTP_URI,
+  USER_ID,
+  betterAuthError,
+  enroll,
+  lastAudit,
+  mockUserRow,
+  mocks,
+  pendingUser,
+  user,
+} from "../__mocks__/two-factor-routes";
+import { prisma } from "@/lib/__mocks__/database";
+import { describe, expect, test } from "vitest";
+
+/** `POST /api/internal/users/me/two-factor/enrollment`. */
+describe("POST /api/internal/users/me/two-factor/enrollment", () => {
+  test("starts a setup and answers 201 with the URI, a QR code and the key, but no backup codes", async () => {
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Cache-Control")).toContain("no-store");
+    const { data } = await response.json();
+    expect(data).toEqual({
+      totpUri: TOTP_URI,
+      qrCodeDataUrl: expect.stringMatching(/^data:image\/png;base64,/),
+      secret: "JBSWY3DPEHPK3PXP",
+    });
+    expect(mocks.enableTwoFactor).toHaveBeenCalledWith({
+      body: { password: "Correct-horse-1" },
+      headers: expect.any(Headers),
+    });
+    expect(lastAudit()).toMatchObject({
+      action: "updated",
+      targetType: "twoFactorAuth",
+      status: "success",
+      targetId: USER_ID,
+      oldObject: { twoFactorAuth: "disabled" },
+      newObject: { twoFactorAuth: "setup" },
+    });
+  });
+
+  test("replaces a pending setup with the password, forgetting the step claimed on the old secret", async () => {
+    mockUserRow(pendingUser());
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(201);
+    expect(lastAudit()).toMatchObject({ oldObject: { twoFactorAuth: "setup" } });
+    expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID, verified: false },
+      data: { lastAcceptedStep: null },
+    });
+    expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
+  });
+
+  test("clears a verified row left over while 2FA is off, so Better Auth can start a setup", async () => {
+    mockUserRow(user({ twoFactor: { verified: true } }));
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(201);
+    expect(prisma.twoFactor.deleteMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
+    });
+    expect(prisma.twoFactor.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.enableTwoFactor.mock.invocationCallOrder[0]
+    );
+  });
+
+  // An account with only old data has no verified row but its factor is active.
+  test("answers 409 while 2FA is on, even with no Better Auth row, without calling Better Auth", async () => {
+    mockUserRow(user({ twoFactorEnabled: true }));
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_already_enabled");
+    expect(mocks.enableTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test("answers 422 on password for a wrong password, audited as a failure", async () => {
+    mocks.enableTwoFactor.mockRejectedValue(betterAuthError("BAD_REQUEST", "INVALID_PASSWORD"));
+
+    const response = await enroll({ password: "Wrong-horse-1" });
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).invalid_params).toEqual([
+      { name: "password", reason: "The password is not correct." },
+    ]);
+    expect(lastAudit()).toMatchObject({ status: "failure", targetId: USER_ID });
+  });
+
+  test("answers 403 without the licence", async () => {
+    mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(false);
+
+    expect((await enroll({ password: "Correct-horse-1" })).status).toBe(403);
+    expect(mocks.enableTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test("never passes trustDevice or anything but the password", async () => {
+    expect((await enroll({ password: "Correct-horse-1", trustDevice: true })).status).toBe(400);
+    expect(mocks.enableTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test("answers 400 for a missing or oversized password", async () => {
+    expect((await enroll({})).status).toBe(400);
+    expect((await enroll({ password: "x".repeat(1025) })).status).toBe(400);
+  });
+
+  test("sends no email and signs nobody out: nothing changes for sign-in yet", async () => {
+    await enroll({ password: "Correct-horse-1" });
+
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+  });
+});

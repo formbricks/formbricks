@@ -1,0 +1,168 @@
+import {
+  NEW_TOKEN,
+  USER_ID,
+  betterAuthError,
+  enabledUser,
+  lastAudit,
+  mockUserRow,
+  mocks,
+  pendingUser,
+  remove,
+  replacedSessionCookies,
+} from "../__mocks__/two-factor-routes";
+import { prisma } from "@/lib/__mocks__/database";
+import { APIError } from "better-auth/api";
+import { beforeEach, describe, expect, test } from "vitest";
+
+/** `POST /api/internal/users/me/two-factor/removal`. */
+describe("POST /api/internal/users/me/two-factor/removal", () => {
+  beforeEach(() => mockUserRow(enabledUser()));
+
+  test("with an authenticator code: turns 2FA off, clears the old columns and answers 204", async () => {
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(204);
+    expect(response.headers.getSetCookie()).toEqual(replacedSessionCookies().getSetCookie());
+    expect(mocks.verifyTOTP).toHaveBeenCalledWith({ body: { code: "123456" }, headers: expect.any(Headers) });
+    expect(mocks.verifyBackupCode).not.toHaveBeenCalled();
+    expect(mocks.disableTwoFactor).toHaveBeenCalledWith({
+      body: { password: "Correct-horse-1" },
+      headers: expect.any(Headers),
+      returnHeaders: true,
+    });
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: USER_ID },
+      data: { twoFactorSecret: null, backupCodes: null },
+    });
+    expect(lastAudit()).toMatchObject({
+      status: "success",
+      targetId: USER_ID,
+      oldObject: { twoFactorAuth: "enabled" },
+      newObject: { twoFactorAuth: "disabled", verifiedWith: "authenticatorCode" },
+    });
+  });
+
+  test("with a backup code: spends it through Better Auth, never the old column", async () => {
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(204);
+    expect(mocks.verifyBackupCode).toHaveBeenCalledWith({
+      body: { code: "0123-4567-89ab-cdef" },
+      headers: expect.any(Headers),
+    });
+    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ newObject: { verifiedWith: "backupCode" } });
+  });
+
+  test("signs out every other session, keeping the new one, then emails the user", async () => {
+    await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: NEW_TOKEN,
+    });
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ change: "disabled" })
+    );
+  });
+
+  // A mistyped password must not burn the code's time step or spend a backup code.
+  test("checks the password before the code, and a wrong one answers 422 on password", async () => {
+    mocks.verifyUserPassword.mockResolvedValue(false);
+
+    const response = await remove({ password: "Wrong-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).invalid_params[0].name).toBe("password");
+    expect(mocks.verifyBackupCode).not.toHaveBeenCalled();
+    expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["code", { code: "000000" }, "verifyTOTP", "INVALID_CODE"],
+    ["backupCode", { backupCode: "0123-4567-89ab-cdef" }, "verifyBackupCode", "INVALID_BACKUP_CODE"],
+  ] as const)(
+    "a wrong or spent %s answers 422 on that field and leaves 2FA on",
+    async (field, factor, method, code) => {
+      mocks[method].mockRejectedValue(betterAuthError("UNAUTHORIZED", code));
+
+      const response = await remove({ password: "Correct-horse-1", ...factor });
+
+      expect(response.status).toBe(422);
+      expect((await response.json()).invalid_params[0].name).toBe(field);
+      expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
+      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+      expect(lastAudit()).toMatchObject({
+        status: "failure",
+        newObject: { verifiedWith: expect.any(String) },
+      });
+    }
+  );
+
+  test("a backup code another request spent at the same moment answers 422", async () => {
+    mocks.verifyBackupCode.mockRejectedValue(APIError.fromStatus("CONFLICT", { message: "Try again" }));
+
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(422);
+    expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
+  });
+
+  test("answers 409 while 2FA is off", async () => {
+    mockUserRow(pendingUser());
+
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_not_enabled");
+    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
+  });
+
+  // A lapsed licence must never trap 2FA on.
+  test("works without the licence", async () => {
+    mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(false);
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
+  });
+
+  test("answers 400 for a code and a backup code together, or neither", async () => {
+    expect((await remove({ password: "Correct-horse-1", code: "123456", backupCode: "x" })).status).toBe(400);
+    expect((await remove({ password: "Correct-horse-1" })).status).toBe(400);
+    expect((await remove({ code: "123456" })).status).toBe(400);
+  });
+
+  test("still answers 204 when clearing the old columns fails: 2FA is already off where sign-in reads", async () => {
+    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(204);
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
+  });
+
+  test("answers 422 on password when the password changed between the two checks", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(betterAuthError("BAD_REQUEST", "INVALID_PASSWORD"));
+
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(422);
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["ACCOUNT_TEMPORARILY_LOCKED", { lockedUntil: new Date(Date.now() + 30_000) }, 30],
+    ["TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE", null, 1],
+  ])("answers 429 with Retry-After when Better Auth answers %s", async (code, row, retryAfter) => {
+    mocks.verifyBackupCode.mockRejectedValue(betterAuthError("TOO_MANY_REQUESTS", code));
+    prisma.twoFactor.findUnique.mockResolvedValue(row as never);
+
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(retryAfter - 1);
+    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(retryAfter);
+    expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+});

@@ -8,7 +8,7 @@ import {
   auditTwoFactorFailureAfterHandler,
   twoFactorVerifyBeforeHandler,
 } from "./better-auth-two-factor-verify";
-import { LegacyTwoFactorUnreadableError, copyLegacyTwoFactor } from "./legacy-two-factor-copy";
+import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { TOTP_OPTIONS, claimTotpStep } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
@@ -23,7 +23,7 @@ vi.mock("better-auth/crypto", async (importOriginal) => ({
 }));
 vi.mock("./legacy-two-factor-copy", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./legacy-two-factor-copy")>()),
-  copyLegacyTwoFactor: vi.fn(),
+  copyUserLegacyTwoFactor: vi.fn(),
 }));
 vi.mock("./totp-step", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./totp-step")>()),
@@ -208,14 +208,14 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
       expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body.code).toBe("refused");
-      expect(copyLegacyTwoFactor).not.toHaveBeenCalled();
+      expect(copyUserLegacyTwoFactor).not.toHaveBeenCalled();
     });
 
     test("fails the request on a database error during the copy, without calling it unreadable", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: null, twoFactorSecret: "old" }) as never
       );
-      vi.mocked(copyLegacyTwoFactor).mockRejectedValueOnce(new Error("connection reset"));
+      vi.mocked(copyUserLegacyTwoFactor).mockRejectedValueOnce(new Error("connection reset"));
 
       await expect(
         twoFactorVerifyBeforeHandler(hookContext("/two-factor/verify-totp", { code: "123456" }))
@@ -229,7 +229,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
-      expect(copyLegacyTwoFactor).toHaveBeenCalledWith(legacy, "auth-secret");
+      expect(copyUserLegacyTwoFactor).toHaveBeenCalledWith(legacy, "auth-secret");
       expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number));
     });
 
@@ -237,7 +237,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: null, twoFactorSecret: "old" }) as never
       );
-      vi.mocked(copyLegacyTwoFactor).mockRejectedValueOnce(
+      vi.mocked(copyUserLegacyTwoFactor).mockRejectedValueOnce(
         new LegacyTwoFactorUnreadableError(new Error("bad decrypt"))
       );
       const ctx = hookContext("/two-factor/verify-totp", { code: "123456" });
@@ -303,7 +303,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: null, twoFactorSecret: "old" }) as never
       );
-      vi.mocked(copyLegacyTwoFactor).mockRejectedValueOnce(
+      vi.mocked(copyUserLegacyTwoFactor).mockRejectedValueOnce(
         new LegacyTwoFactorUnreadableError(new Error("bad decrypt"))
       );
       const errorSpy = vi.spyOn(logger, "error");

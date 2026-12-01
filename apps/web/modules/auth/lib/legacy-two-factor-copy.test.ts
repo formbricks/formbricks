@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
-import { LegacyTwoFactorUnreadableError, copyLegacyTwoFactor } from "./legacy-two-factor-copy";
+import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 
 vi.mock("@/modules/auth/lib/cutover/reencode-two-factor", () => ({
   buildReencodedTwoFactorData: vi.fn(),
@@ -23,7 +23,7 @@ const insertCall = () => {
   return { sql: strings.join("?").replaceAll(/\s+/g, " "), values };
 };
 
-describe("copyLegacyTwoFactor", () => {
+describe("copyUserLegacyTwoFactor", () => {
   beforeEach(() => {
     vi.mocked(buildReencodedTwoFactorData).mockResolvedValue({
       secret: "ba-secret",
@@ -33,7 +33,7 @@ describe("copyLegacyTwoFactor", () => {
   });
 
   test("inserts the re-encoded setup, never updating a row, only while the old columns still hold it", async () => {
-    await copyLegacyTwoFactor(legacyUser, "auth-secret");
+    await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
 
     expect(buildReencodedTwoFactorData).toHaveBeenCalledWith("enc-secret", "enc-codes", "auth-secret");
     const { sql, values } = insertCall();
@@ -58,7 +58,7 @@ describe("copyLegacyTwoFactor", () => {
     ["2FA is off (an abandoned setup)", { ...legacyUser, twoFactorEnabled: false }],
     ["there is no old secret", { ...legacyUser, twoFactorSecret: null }],
   ])("copies nothing when %s", async (_, user) => {
-    await copyLegacyTwoFactor(user, "auth-secret");
+    await copyUserLegacyTwoFactor(user, "auth-secret");
 
     expect(buildReencodedTwoFactorData).not.toHaveBeenCalled();
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
@@ -67,7 +67,7 @@ describe("copyLegacyTwoFactor", () => {
   test("throws LegacyTwoFactorUnreadableError when the old values don't decrypt, and writes nothing", async () => {
     vi.mocked(buildReencodedTwoFactorData).mockRejectedValueOnce(new Error("bad decrypt"));
 
-    await expect(copyLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toBeInstanceOf(
+    await expect(copyUserLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toBeInstanceOf(
       LegacyTwoFactorUnreadableError
     );
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
@@ -76,6 +76,6 @@ describe("copyLegacyTwoFactor", () => {
   test("lets a database error through as itself", async () => {
     prisma.$executeRaw.mockRejectedValueOnce(new Error("connection reset"));
 
-    await expect(copyLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toThrow("connection reset");
+    await expect(copyUserLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toThrow("connection reset");
   });
 });

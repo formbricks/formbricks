@@ -43,16 +43,14 @@ export const afterTwoFactorChange = async ({
   }
 
   // The email goes out after the response: the confirmation's answer carries the only copy of the backup
-  // codes, and a slow mail server must not hold it until a proxy or the client gives up. Outside a request
-  // (scripts, tests) `after()` throws, and the email is sent inline instead.
-  try {
-    after(() => notifyTwoFactorChange(user, change));
-  } catch {
-    await notifyTwoFactorChange(user, change);
-  }
+  // codes, and a slow mail server must not hold it until a proxy or the client gives up.
+  after(() => notifyTwoFactorChange(user, change));
 };
 
-/** Emails the account's own address about the change. Never throws: a failure is logged by user id only. */
+/**
+ * Emails the account's own address about the change. It runs after the response, where nothing is left to
+ * answer, so every failure ends here, logged by user id only.
+ */
 const notifyTwoFactorChange = async (
   user: TTwoFactorChangedUser,
   change: "enabled" | "disabled"

@@ -40,7 +40,7 @@ export class LegacyTwoFactorUnreadableError extends Error {
  * the shape the migration accepts (the same rule, so both copies refuse the same setups); any other error
  * (the database) propagates as is.
  */
-export const copyLegacyTwoFactor = async (
+export const copyUserLegacyTwoFactor = async (
   user: LegacyTwoFactorUser,
   secretConfig: string | SecretConfig
 ): Promise<void> => {

@@ -87,7 +87,7 @@
       "oauth_second_factor_unavailable_title": "Two-factor sign-in cannot be completed here",
       "oauth_signup_not_allowed_description": "Your identity provider signed you in, but this Formbricks instance is not set up to create new accounts this way. Ask an administrator to invite you, then try again.",
       "oauth_signup_not_allowed_title": "We could not create your account",
-      "two_factor_unreadable": "We can't check your two-factor code. Contact your administrator.",
+      "two_factor_unreadable": "We can't check your authenticator or backup code. Contact your administrator.",
       "use_a_backup_code": "Use a backup code"
     },
     "oauth": {

@@ -87,7 +87,7 @@
       "oauth_second_factor_unavailable_title": "A kétlépcsős bejelentkezés itt nem fejezhető be",
       "oauth_signup_not_allowed_description": "A személyazonosság-szolgáltatója bejelentkeztette Önt, de ez a Formbricks-példány nem úgy van beállítva, hogy ilyen módon új fiókokat hozzon létre. Kérjen meg egy adminisztrátort, hogy hívja meg Önt, majd próbálja meg újra.",
       "oauth_signup_not_allowed_title": "Nem sikerült létrehoznunk a fiókját",
-      "two_factor_unreadable": "Sajnálattal értesítjük, hogy a kétfaktoros kódját nem tudjuk ellenőrizni. Kérjük, szíveskedjék felvenni a kapcsolatot a rendszergazdával.",
+      "two_factor_unreadable": "Sajnálattal értesítjük, hogy a hitelesítő alkalmazás által generált kódot, illetve a tartalék kódot nem áll módunkban ellenőrizni. Kérjük, szíveskedjék felvenni a kapcsolatot a rendszergazdával.",
       "use_a_backup_code": "Visszaszerzési kód használata"
     },
     "oauth": {

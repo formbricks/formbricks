@@ -1,10 +1,10 @@
 import "server-only";
+import { BASE_ERROR_CODES } from "@better-auth/core/error";
 import { isAPIError } from "better-auth/api";
 import { headers } from "next/headers";
 import qrcode from "qrcode";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import type { TUserLocale } from "@formbricks/types/user";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
@@ -12,15 +12,30 @@ import {
   problemConflict,
   problemForbidden,
   problemInternalError,
+  problemTooManyRequests,
   problemUnauthorized,
   problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { credentialPasswordAccountWhere, verifyUserPassword } from "@/lib/user/password";
+import { verifyUserPassword } from "@/lib/user/password";
+import {
+  type TTwoFactorAccount,
+  getTwoFactorAccount,
+  hasPendingTwoFactorSetup,
+} from "@/lib/user/two-factor-account";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
-import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
+import {
+  LOCKED_ERROR_CODES,
+  TWO_FACTOR_ERROR_CODES,
+  WRONG_CODE_ERROR_CODES,
+  betterAuthErrorCode,
+} from "@/modules/auth/lib/better-auth-two-factor-errors";
+import {
+  TWO_FACTOR_UNREADABLE_CODE,
+  TWO_FACTOR_UNREADABLE_MESSAGE,
+} from "@/modules/auth/lib/two-factor-error-codes";
 import { getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody, TTwoFactorRemovalBody } from "../schemas";
 import { readNewSessionToken, withSetCookies } from "./session-cookies";
@@ -29,68 +44,40 @@ import { afterTwoFactorChange } from "./side-effects";
 /** Where a user's 2FA stands, as the audit log records it. */
 type TTwoFactorState = "disabled" | "setup" | "enabled";
 
-type TTwoFactorUser = {
-  id: string;
-  email: string;
-  locale: TUserLocale;
-  /** Whether the account can sign in with a password: 2FA protects that sign-in and nothing else. */
-  hasPassword: boolean;
-  twoFactorEnabled: boolean;
-  /** Better Auth's row: unverified while a setup is pending, verified once it is confirmed. */
-  twoFactor: { verified: boolean } | null;
-};
-
-const stateOf = (user: TTwoFactorUser): TTwoFactorState => {
+const stateOf = (user: TTwoFactorAccount): TTwoFactorState => {
   if (user.twoFactorEnabled) return "enabled";
-  return user.twoFactor && !user.twoFactor.verified ? "setup" : "disabled";
+  return hasPendingTwoFactorSetup(user) ? "setup" : "disabled";
 };
 
 /**
- * The signed-in user, read fresh, with the state of their 2FA: `User.twoFactorEnabled` (which an account
- * with only old data also has) and Better Auth's `TwoFactor` row. Everything here acts on the caller's own
- * account, so the session is the authorization.
+ * The signed-in user's 2FA standing, read fresh. Everything here acts on the caller's own account, so the
+ * session is the authorization.
  */
 const requireTwoFactorUser = async ({
   authentication,
   requestId,
   instance,
-}: TRequestContext): Promise<Response | TTwoFactorUser> => {
+}: TRequestContext): Promise<Response | TTwoFactorAccount> => {
   const actor = getV3AuthorizationActor(authentication);
   if (actor?.type !== "user") return problemUnauthorized(requestId, "Session required", instance);
-  const user = await prisma.user.findUnique({
-    where: { id: actor.id },
-    select: {
-      id: true,
-      email: true,
-      locale: true,
-      twoFactorEnabled: true,
-      twoFactor: { select: { verified: true } },
-      // The credential account, which holds the password (`verifyUserPassword` reads the same row).
-      accounts: { where: credentialPasswordAccountWhere(actor.id), select: { id: true }, take: 1 },
-    },
-  });
-  if (!user) return problemUnauthorized(requestId, "Session required", instance);
-  const { accounts, ...rest } = user;
-  // The column is a plain string holding a `ZUserLocale` value (same cast as `getUserLocale` in auth.ts).
-  return { ...rest, locale: user.locale as TUserLocale, hasPassword: accounts.length > 0 };
+  const user = await getTwoFactorAccount(actor.id);
+  return user ?? problemUnauthorized(requestId, "Session required", instance);
 };
 
 /** Fill in who the audit entry is about and where they started, before anything can fail. */
-const startAudit = (auditLog: TV3AuditLog | undefined, user: TTwoFactorUser): void => {
+const startAudit = (auditLog: TV3AuditLog | undefined, user: TTwoFactorAccount): void => {
   if (!auditLog) return;
   auditLog.targetId = user.id;
   auditLog.oldObject = { twoFactorAuth: stateOf(user) };
 };
 
 /**
- * Refuses an account 2FA isn't for. An SSO-only account has no password sign-in for a second factor to
- * protect. Read from the credential account rather than `User.identityProvider`: SSO recovery sets the
- * provider on an owner who keeps their password and 2FA, and refusing them here would trap 2FA on.
- * Starting and confirming a setup also need the licence; turning 2FA off doesn't, so a lapsed licence
+ * Refuses an account 2FA isn't for: one without a password has no password sign-in for a second factor
+ * to protect (`TTwoFactorAccount.hasPassword`, the same read the 2FA setting renders from). Starting and confirming a setup also need the licence; turning 2FA off doesn't, so a lapsed licence
  * never traps it on.
  */
 const refuseIneligible = async (
-  user: TTwoFactorUser,
+  user: TTwoFactorAccount,
   { requestId, instance }: TRequestContext,
   { licence }: { licence: boolean }
 ): Promise<Response | null> => {
@@ -109,13 +96,6 @@ const refuseIneligible = async (
     );
   }
   return null;
-};
-
-/** Better Auth's error code for an `APIError`, or `null` for anything else. */
-const betterAuthErrorCode = (error: unknown): string | null => {
-  if (!isAPIError(error)) return null;
-  const code = (error.body as { code?: unknown } | undefined)?.code;
-  return typeof code === "string" ? code : null;
 };
 
 const WRONG_FIELD_REASONS = {
@@ -154,18 +134,28 @@ const setupNotStarted = ({ requestId, instance }: TRequestContext): Response =>
  * Better Auth's verify found neither a session nor a sign-in challenge: the session this request was
  * authenticated with ended while it ran, as when a second click's removal replaced it.
  */
-const INVALID_TWO_FACTOR_COOKIE = "INVALID_TWO_FACTOR_COOKIE";
 const sessionGone = ({ requestId, instance }: TRequestContext): Response =>
   problemUnauthorized(requestId, "Session required", instance);
 
 /** The verify hook could not decrypt the setup with the configured keys (ADR 0062). Logged by the hook. */
 const unreadable = ({ requestId, instance }: TRequestContext): Response =>
-  problemInternalError(
+  problemInternalError(requestId, TWO_FACTOR_UNREADABLE_MESSAGE, instance, "two_factor_unreadable");
+
+/**
+ * Better Auth refused the code because the account is locked after failed codes. Better Auth 1.7 locks
+ * only sign-in challenges, so a settings request meets this only if a later version also locks session
+ * checks; it then answers 429 with when the lock ends, instead of a 500.
+ */
+const lockedOut = async (userId: string, { requestId, instance }: TRequestContext): Promise<Response> => {
+  const row = await prisma.twoFactor.findUnique({ where: { userId }, select: { lockedUntil: true } });
+  const remainingMs = (row?.lockedUntil?.getTime() ?? 0) - Date.now();
+  return problemTooManyRequests(
     requestId,
-    "We can't check your two-factor code. Contact your administrator.",
-    instance,
-    "two_factor_unreadable"
+    "Too many wrong codes. Try again later.",
+    Math.max(1, Math.ceil(remainingMs / 1000)),
+    instance
   );
+};
 
 /**
  * A verified row while 2FA is off: left by a turn-off that cleared only the `User` columns (5.2 kept the
@@ -175,7 +165,7 @@ const unreadable = ({ requestId, instance }: TRequestContext): Response =>
  * setup confirmed since 6.3 claims a step, so a row confirmed a moment ago, whose `User` flag a stale
  * session snapshot left for the route to set, is never taken for a leftover.
  */
-const clearInertTwoFactorRow = async (user: TTwoFactorUser): Promise<void> => {
+const clearInertTwoFactorRow = async (user: TTwoFactorAccount): Promise<void> => {
   if (!user.twoFactor?.verified) return;
   await prisma.twoFactor.deleteMany({
     where: { userId: user.id, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
@@ -222,8 +212,8 @@ export async function startTwoFactorEnrollmentOperation({
     totpUri = result.totpURI;
   } catch (error) {
     const code = betterAuthErrorCode(error);
-    if (code === "INVALID_PASSWORD") return wrongField(context, "password");
-    if (code === "TOTP_ALREADY_ENABLED") return alreadyEnabled(context);
+    if (code === BASE_ERROR_CODES.INVALID_PASSWORD.code) return wrongField(context, "password");
+    if (code === TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED.code) return alreadyEnabled(context);
     throw error;
   }
 
@@ -246,7 +236,11 @@ export async function startTwoFactorEnrollmentOperation({
  * or the response to answer with. The root verify hook refuses a reused code (ADR 0062), which answers like
  * a wrong one.
  */
-const confirmPendingSetup = async (code: string, context: TRequestContext): Promise<Headers | Response> => {
+const confirmPendingSetup = async (
+  userId: string,
+  code: string,
+  context: TRequestContext
+): Promise<Headers | Response> => {
   try {
     const { headers: setCookies } = await auth.api.verifyTOTP({
       body: { code },
@@ -256,10 +250,12 @@ const confirmPendingSetup = async (code: string, context: TRequestContext): Prom
     return setCookies;
   } catch (error) {
     const errorCode = betterAuthErrorCode(error);
-    if (errorCode === "INVALID_CODE") return wrongField(context, "code");
-    if (errorCode === "TOTP_NOT_ENABLED") return setupNotStarted(context);
+    if (errorCode === null) throw error;
+    if (WRONG_CODE_ERROR_CODES.has(errorCode)) return wrongField(context, "code");
+    if (errorCode === TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED.code) return setupNotStarted(context);
+    if (LOCKED_ERROR_CODES.has(errorCode)) return lockedOut(userId, context);
     if (errorCode === TWO_FACTOR_UNREADABLE_CODE) return unreadable(context);
-    if (errorCode === INVALID_TWO_FACTOR_COOKIE) return sessionGone(context);
+    if (errorCode === TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE.code) return sessionGone(context);
     throw error;
   }
 };
@@ -298,7 +294,7 @@ export async function confirmTwoFactorEnrollmentOperation({
   if (user.twoFactorEnabled) return alreadyEnabled(context);
   if (!user.twoFactor || user.twoFactor.verified) return setupNotStarted(context);
 
-  const verified = await confirmPendingSetup(body.code, context);
+  const verified = await confirmPendingSetup(user.id, body.code, context);
   if (verified instanceof Response) return verified;
   const setCookies = verified;
 
@@ -338,16 +334,43 @@ export async function confirmTwoFactorEnrollmentOperation({
   return withSetCookies(response, setCookies);
 }
 
+/** Better Auth's codes for an account with 2FA on but nothing to check a code against. */
+const NO_FACTOR_ERROR_CODES: ReadonlySet<string> = new Set([
+  TWO_FACTOR_ERROR_CODES.TOTP_NOT_ENABLED.code,
+  TWO_FACTOR_ERROR_CODES.BACKUP_CODES_NOT_ENABLED.code,
+]);
+
+/**
+ * The answer to a second factor Better Auth refused, or the error itself when it isn't a refusal. A wrong
+ * or reused code, or none to check against (2FA on with no data behind it, which the verify hook could not
+ * heal), leaves the factor unproven either way; so does a backup code another request spent at the same
+ * moment (Better Auth's compare-and-swap answers 409 to the second).
+ */
+const secondFactorRefusal = async (
+  error: unknown,
+  userId: string,
+  field: "code" | "backupCode",
+  context: TRequestContext
+): Promise<Response> => {
+  const code = betterAuthErrorCode(error) ?? "";
+  if (code === TWO_FACTOR_UNREADABLE_CODE) return unreadable(context);
+  if (code === TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE.code) return sessionGone(context);
+  if (LOCKED_ERROR_CODES.has(code)) return lockedOut(userId, context);
+  if (WRONG_CODE_ERROR_CODES.has(code) || NO_FACTOR_ERROR_CODES.has(code)) return wrongField(context, field);
+  if (isAPIError(error) && error.statusCode === 409) return wrongField(context, field);
+  throw error;
+};
+
 /**
  * Prove the second factor for turning 2FA off: an authenticator code through `verifyTOTP` (whose root hook
  * refuses a reused code) or a backup code through `verifyBackupCode`, which uses it up (ENG-7598). Returns
- * the 422 or 409 to answer with, or `null` when the factor checked out.
+ * the response to answer with when it is refused, or `null` when the factor checked out.
  */
 const verifySecondFactor = async (
+  userId: string,
   body: TTwoFactorRemovalBody,
   context: TRequestContext
 ): Promise<Response | null> => {
-  const field = "code" in body ? "code" : "backupCode";
   try {
     if ("code" in body) {
       await auth.api.verifyTOTP({ body: { code: body.code }, headers: await headers() });
@@ -356,22 +379,7 @@ const verifySecondFactor = async (
     }
     return null;
   } catch (error) {
-    const code = betterAuthErrorCode(error);
-    if (code === TWO_FACTOR_UNREADABLE_CODE) return unreadable(context);
-    if (code === INVALID_TWO_FACTOR_COOKIE) return sessionGone(context);
-    // A wrong or reused code, or none to check against (2FA on with no data behind it, which the verify
-    // hook could not heal): the factor is not proven either way.
-    if (
-      code === "INVALID_CODE" ||
-      code === "INVALID_BACKUP_CODE" ||
-      code === "TOTP_NOT_ENABLED" ||
-      code === "BACKUP_CODES_NOT_ENABLED"
-    ) {
-      return wrongField(context, field);
-    }
-    // Two requests spent the same backup code at once; Better Auth's compare-and-swap let one through.
-    if (isAPIError(error) && error.statusCode === 409) return wrongField(context, field);
-    throw error;
+    return secondFactorRefusal(error, userId, "code" in body ? "code" : "backupCode", context);
   }
 };
 
@@ -398,7 +406,7 @@ export async function removeTwoFactorOperation({
 
   if (!(await verifyUserPassword(user.id, body.password))) return wrongField(context, "password");
 
-  const refused = await verifySecondFactor(body, context);
+  const refused = await verifySecondFactor(user.id, body, context);
   if (refused) return refused;
 
   let setCookies: Headers;
@@ -410,7 +418,9 @@ export async function removeTwoFactorOperation({
     }));
   } catch (error) {
     // The password changed between the two checks.
-    if (betterAuthErrorCode(error) === "INVALID_PASSWORD") return wrongField(context, "password");
+    if (betterAuthErrorCode(error) === BASE_ERROR_CODES.INVALID_PASSWORD.code) {
+      return wrongField(context, "password");
+    }
     // The session ended after the factor was checked (a concurrent removal replaced it).
     if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
     throw error;

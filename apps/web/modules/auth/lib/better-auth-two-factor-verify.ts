@@ -10,9 +10,10 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { normalizeBackupCodeInput } from "./backup-codes";
-import { LegacyTwoFactorUnreadableError, copyLegacyTwoFactor } from "./legacy-two-factor-copy";
+import { LOCKED_ERROR_CODES, WRONG_CODE_ERROR_CODES } from "./better-auth-two-factor-errors";
+import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
-import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
+import { TWO_FACTOR_UNREADABLE_CODE, TWO_FACTOR_UNREADABLE_MESSAGE } from "./two-factor-error-codes";
 import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
@@ -47,15 +48,6 @@ interface SignInAttempt {
  * (better-call merges middleware results into it in place), and it is dropped with the request.
  */
 const signInAttempts = new WeakMap<object, SignInAttempt>();
-
-/** Better Auth's codes for a challenge that is locked or out of attempts. */
-const LOCKED_ERROR_CODES: ReadonlySet<string> = new Set([
-  "ACCOUNT_TEMPORARILY_LOCKED",
-  "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE",
-]);
-
-/** Better Auth's codes for a wrong code. A rewritten (refused) code ends up here too. */
-const WRONG_CODE_ERROR_CODES: ReadonlySet<string> = new Set(["INVALID_CODE", "INVALID_BACKUP_CODE"]);
 
 interface VerifyingUser {
   isSignIn: boolean;
@@ -146,7 +138,7 @@ const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | 
   }
 
   try {
-    await copyLegacyTwoFactor(user, ctx.context.secretConfig);
+    await copyUserLegacyTwoFactor(user, ctx.context.secretConfig);
   } catch (error) {
     // Only a decrypt or decode failure is "unreadable"; a database error fails the request as one.
     if (!(error instanceof LegacyTwoFactorUnreadableError)) throw error;
@@ -172,7 +164,7 @@ const auditSignInFailure = async (attempt: SignInAttempt, reason: FailureReason)
 /** The coded error for a setup the configured keys can't read. Logged and audited by the caller. */
 const unreadableError = (): APIError =>
   new APIError("INTERNAL_SERVER_ERROR", {
-    message: "We can't check your two-factor code. Contact your administrator.",
+    message: TWO_FACTOR_UNREADABLE_MESSAGE,
     code: TWO_FACTOR_UNREADABLE_CODE,
   });
 

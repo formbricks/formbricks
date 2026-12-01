@@ -12,7 +12,7 @@ import { auth } from "@/modules/auth/lib/auth";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
-import { copyLegacyTwoFactor } from "./legacy-two-factor-copy";
+import { copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { TOTP_OPTIONS, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 
@@ -326,7 +326,7 @@ describe("the fallback copy of an old setup", () => {
           where: { id: userId },
           data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
         });
-        copy = copyLegacyTwoFactor(before, secretConfig);
+        copy = copyUserLegacyTwoFactor(before, secretConfig);
         await waitForBlockOn(tx);
       },
       { timeout: 15_000 }

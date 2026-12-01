@@ -11,13 +11,13 @@ import {
 } from "@/lib/constants";
 import { getOrganizationsWhereUserIsSingleOwner } from "@/lib/organization/service";
 import { getUser } from "@/lib/user/service";
+import { getTwoFactorAccount, hasPendingTwoFactorSetup } from "@/lib/user/two-factor-account";
 import { getTranslate } from "@/lingodotdev/server";
 import { requiresPasswordConfirmationForAccountDeletion } from "@/modules/account/lib/account-deletion-auth";
 import { getSession } from "@/modules/auth/lib/session";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getIsMultiOrgEnabled, getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
-import { getTwoFactorSettingsState } from "@/modules/ee/two-factor-auth/lib/settings-state";
 import { getSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { IdBadge } from "@/modules/ui/components/id-badge";
@@ -35,11 +35,11 @@ const Page = async () => {
   }
 
   const organizationsWithSingleOwner = await getOrganizationsWhereUserIsSingleOwner(session.user.id);
-  const [user, twoFactorSettings] = await Promise.all([
+  const [user, twoFactorAccount] = await Promise.all([
     getUser(session.user.id),
-    getTwoFactorSettingsState(session.user.id),
+    getTwoFactorAccount(session.user.id),
   ]);
-  if (!user) {
+  if (!user || !twoFactorAccount) {
     throw new AuthenticationError(t("common.not_authenticated"));
   }
 
@@ -61,7 +61,7 @@ const Page = async () => {
       <AccountSecurity
         email={user.email}
         twoFactorEnabled={user.twoFactorEnabled}
-        hasPendingTwoFactorSetup={twoFactorSettings.hasPendingSetup}
+        hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
       />
     );
   } else if (showTwoFactorLiteLicenseTip) {
@@ -110,7 +110,7 @@ const Page = async () => {
           />
         </SettingsCard>
         {/* 2FA protects password sign-in, so an account without a password has nothing to set here. */}
-        {twoFactorSettings.hasPassword && (
+        {twoFactorAccount.hasPassword && (
           <SettingsCard
             title={t("common.security")}
             description={t("workspace.settings.profile.security_description")}
