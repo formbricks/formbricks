@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Bu anketin {date} tarihine kadar geçerli bir veri saklama muafiyeti var. Muafiyet sona erdikten 30 gün sonra anket ve tüm yanıtları kalıcı olarak silinecek.",
       "archiving_survey": "Anket arşivleniyor...",
       "brand_kit_not_available_in_copy_target": "{kit}, {workspace} çalışma alanında kullanılamıyor, bu yüzden bu kopyada {fallbackKit} kullanılıyor.",
+      "brand_kit_not_available_in_copy_target_preview": "Anketin marka kiti {workspace} çalışma alanında kullanılamadığı için oradaki kopya {fallbackKit} kullanacak.",
       "change_status": "Durumu değiştir",
       "completed_responses": "Tamamlandı",
       "copy_survey": "Anketi kopyala",

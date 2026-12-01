@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Cette enquête bénéficie d'une dérogation de conservation des données jusqu'au {date}. Elle et toutes ses réponses seront définitivement supprimées 30 jours après la fin de cette dérogation.",
       "archiving_survey": "Archivage du sondage...",
       "brand_kit_not_available_in_copy_target": "{kit} n'est pas disponible dans {workspace}, donc cette copie utilise {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "Le kit de marque du sondage n'est pas disponible dans {workspace}, donc la copie utilisera {fallbackKit}.",
       "change_status": "Changer le statut",
       "completed_responses": "Terminés",
       "copy_survey": "Copier l'enquête",

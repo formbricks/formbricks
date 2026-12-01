@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Den här enkäten har ett undantag från datalagring till och med {date}. Den och alla dess svar raderas permanent 30 dagar efter att undantaget upphör.",
       "archiving_survey": "Arkiverar undersökning...",
       "brand_kit_not_available_in_copy_target": "{kit} är inte tillgängligt i {workspace}, så den här kopian använder {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "Enkätens varumärkesprofil finns inte i {workspace}, så kopian där kommer att använda {fallbackKit}.",
       "change_status": "Ändra status",
       "completed_responses": "Slutförda",
       "copy_survey": "Kopiera undersökning",

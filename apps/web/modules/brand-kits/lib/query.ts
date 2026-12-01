@@ -8,6 +8,8 @@ export const brandKitKeys = {
   workspaces: (organizationId: string, brandKitId: string) =>
     [...brandKitKeys.all, "workspaces", organizationId, brandKitId] as const,
   workspaceLists: () => [...brandKitKeys.all, "workspace"] as const,
+  /** The kit a survey uses, by survey. */
+  survey: (surveyId: string) => [...brandKitKeys.all, "survey", surveyId] as const,
   /** The kits a workspace's pickers offer. */
   workspaceList: (workspaceId: string) => [...brandKitKeys.workspaceLists(), workspaceId] as const,
 };

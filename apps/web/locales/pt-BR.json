@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Esta pesquisa tem uma isenção de retenção de dados até {date}. Ela e todas as respostas dela serão excluídas permanentemente 30 dias após o fim da isenção.",
       "archiving_survey": "Arquivando pesquisa...",
       "brand_kit_not_available_in_copy_target": "{kit} não está disponível em {workspace}, então esta cópia usa {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "O kit de marca da pesquisa não está disponível em {workspace}, então a cópia lá vai usar {fallbackKit}.",
       "change_status": "Alterar status",
       "completed_responses": "Concluídas",
       "copy_survey": "Copiar pesquisa",

@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Esta encuesta tiene una exención de conservación de datos hasta el {date}. Tanto la encuesta como todas sus respuestas se eliminarán de forma permanente 30 días después de que finalice la exención.",
       "archiving_survey": "Archivando encuesta...",
       "brand_kit_not_available_in_copy_target": "{kit} no está disponible en {workspace}, así que esta copia usa {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "El kit de marca de la encuesta no está disponible en {workspace}, así que la copia que se haga allí usará {fallbackKit}.",
       "change_status": "Cambiar estado",
       "completed_responses": "Completadas",
       "copy_survey": "Copiar encuesta",

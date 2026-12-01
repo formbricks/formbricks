@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Acest sondaj beneficiază de o derogare de la păstrarea datelor până la {date}. Sondajul și toate răspunsurile sale vor fi șterse definitiv la 30 de zile după încheierea derogării.",
       "archiving_survey": "Se arhivează sondajul...",
       "brand_kit_not_available_in_copy_target": "{kit} nu este disponibil în {workspace}, așa că această copie folosește {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "Kitul de brand al sondajului nu este disponibil în {workspace}, așa că replica de acolo va folosi {fallbackKit}.",
       "change_status": "Schimbă status",
       "completed_responses": "Finalizate",
       "copy_survey": "Copiază chestionarul",

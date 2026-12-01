@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "此问卷享有数据保留豁免，有效期至 {date}。豁免结束 30 天后，该问卷及其所有回复将被永久删除。",
       "archiving_survey": "正在归档问卷...",
       "brand_kit_not_available_in_copy_target": "{kit} 在 {workspace} 中不可用，所以这份副本改用 {fallbackKit}。",
+      "brand_kit_not_available_in_copy_target_preview": "该问卷的品牌套件在{workspace}中不可用，因此复制到那里的问卷将使用{fallbackKit}。",
       "change_status": "更改状态",
       "completed_responses": "已完成",
       "copy_survey": "复制问卷",

@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "This survey has a data retention exemption until {date}. It and all its responses will be permanently deleted 30 days after the exemption ends.",
       "archiving_survey": "Archiving survey…",
       "brand_kit_not_available_in_copy_target": "{kit} isn't available in {workspace}, so this copy uses {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "The survey's brand kit isn't available in {workspace}, so the copy there will use {fallbackKit}.",
       "change_status": "Change status",
       "completed_responses": "Completed",
       "copy_survey": "Copy survey",

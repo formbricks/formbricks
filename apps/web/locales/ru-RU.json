@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Для этого опроса действует исключение из правил хранения данных до {date}. Он и все ответы на него будут безвозвратно удалены через 30 дней после окончания срока исключения.",
       "archiving_survey": "Архивируем опрос...",
       "brand_kit_not_available_in_copy_target": "{kit} недоступен в {workspace}, поэтому в этой копии используется {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "Фирменный стиль опроса недоступен в {workspace}, поэтому в копии там будет использоваться {fallbackKit}.",
       "change_status": "Изменить статус",
       "completed_responses": "Завершено",
       "copy_survey": "Копировать опрос",

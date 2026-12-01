@@ -4455,6 +4455,7 @@
       "archive_survey_warning_exempt": "Este inquérito tem uma isenção de retenção de dados até {date}. Tanto o inquérito como todas as respostas serão eliminados permanentemente 30 dias após o fim da isenção.",
       "archiving_survey": "A arquivar inquérito...",
       "brand_kit_not_available_in_copy_target": "{kit} não está disponível em {workspace}, por isso esta cópia utiliza {fallbackKit}.",
+      "brand_kit_not_available_in_copy_target_preview": "O kit de marca do questionário não está disponível em {workspace}, por isso a cópia nesse espaço vai usar {fallbackKit}.",
       "change_status": "Alterar estado",
       "completed_responses": "Concluídos",
       "copy_survey": "Copiar inquérito",

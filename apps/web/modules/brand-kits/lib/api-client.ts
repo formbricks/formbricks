@@ -9,7 +9,7 @@ import type {
   TBrandKitWorkspaceRow,
 } from "../types";
 import { handleSignedFileUpload } from "@/modules/storage/file-upload";
-import type { TBrandKitOption } from "./kit-look";
+import type { TBrandKitLook, TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>
   `/api/internal/organizations/${encodeURIComponent(organizationId)}/brand-kits`;
@@ -119,6 +119,16 @@ export const setOrganizationDefaultBrandKit = ({
   });
 
 const workspacePath = (workspaceId: string) => `/api/internal/workspaces/${encodeURIComponent(workspaceId)}`;
+
+/** The look of the kit a survey uses (its id among it), for a caller who can read the survey. */
+export const fetchSurveyBrandKit = ({
+  surveyId,
+  signal,
+}: {
+  surveyId: string;
+  signal?: AbortSignal;
+}): Promise<TBrandKitLook> =>
+  getApiData<TBrandKitLook>(`/api/internal/surveys/${encodeURIComponent(surveyId)}/brand-kit`, { signal });
 
 /** The kits the caller may use in the workspace, for its pickers (ENG-7663). */
 export const fetchWorkspaceBrandKits = ({
