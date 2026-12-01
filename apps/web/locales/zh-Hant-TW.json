@@ -4357,6 +4357,7 @@
       "archive_survey_warning": "這份問卷及其所有回覆將在 30 天後永久刪除。",
       "archive_survey_warning_exempt": "這份問卷享有資料保留豁免，期限至 {date}。豁免期結束 30 天後，問卷及其所有回覆都會被永久刪除。",
       "archiving_survey": "正在封存問卷...",
+      "brand_kit_not_available_in_copy_target": "{kit} 無法在 {workspace} 中使用，所以這份副本會改用 {fallbackKit}。",
       "change_status": "變更狀態",
       "completed_responses": "已完成",
       "copy_survey": "複製問卷",

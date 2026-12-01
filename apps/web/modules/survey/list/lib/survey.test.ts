@@ -6,6 +6,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { TActionClassType } from "@formbricks/types/action-classes";
 import {
+  AuthorizationError,
   DatabaseError,
   InvalidInputError,
   OperationNotAllowedError,
@@ -17,6 +18,7 @@ import { can } from "@/lib/authorization";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -101,6 +103,12 @@ vi.mock("@/modules/custom-css/lib/service", () => ({
   resolveCopiedSurveyCustomCss: vi.fn(async () => ({ customCss: null })),
 }));
 
+// ENG-7664: whether the source's kit is usable in the target is SpiceDB's decision (its own suite,
+// `authorization.integration.test.ts`); here only that the copy asks it and acts on the answer.
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({
+  assertCanUseBrandKit: vi.fn(async () => undefined),
+}));
+
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({
   getQuotas: vi.fn(),
 }));
@@ -141,6 +149,9 @@ vi.mock("@formbricks/database", () => ({
     },
     organization: {
       findFirst: vi.fn(),
+    },
+    workspace: {
+      findUnique: vi.fn(),
     },
     // Added for the Embedded Data reconcile the copy runs (ENG-1978). `findMany` is ENG-3228: a
     // cross-workspace copy looks the source's shared fields up in the target's library before it
@@ -208,6 +219,13 @@ const resetMocks = () => {
   vi.mocked(prisma.embeddedData.findMany).mockResolvedValue([]);
   vi.mocked(prisma.embeddedData.create).mockResolvedValue({ id: "ed_1" } as never);
   vi.mocked(prisma.surveyEmbeddedData.create).mockResolvedValue({} as never);
+  vi.mocked(assertCanUseBrandKit).mockReset();
+  vi.mocked(assertCanUseBrandKit).mockResolvedValue(undefined);
+  // The target workspace's name and Workspace default kit, as `resolveCopiedBrandKit` selects them.
+  vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
+    name: "Sweden",
+    defaultBrandKit: { id: "kit_electrolux", name: "Electrolux" },
+  } as never);
 };
 
 const makePrismaKnownError = () =>
@@ -298,6 +316,7 @@ const mockExistingSurveyDetails = {
   singleUse: { enabled: false },
   workspaceOverwrites: null,
   styling: { theme: {} },
+  brandKit: { id: "kit_source", name: "Source kit" },
   segment: null,
   followUps: [{ name: "Follow Up 1", trigger: {}, action: {} }],
   displayOption: "respondMultiple" as const,
@@ -579,6 +598,53 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(prisma.survey.create).toHaveBeenCalled();
   });
 
+  describe("brand kit (ENG-7664)", () => {
+    test("keeps the source's kit when it is available in the target workspace", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+
+      const result = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+      expect(assertCanUseBrandKit).toHaveBeenCalledWith({
+        actor: { type: "user", id: userId },
+        brandKitId: "kit_aeg",
+        workspaceId: targetWorkspaceId,
+      });
+      const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0];
+      expect(data.brandKit).toEqual({ connect: { id: "kit_aeg" } });
+      expect(result).not.toHaveProperty("brandKitNotice");
+    });
+
+    test("gives the copy the target's Workspace default kit, and says so, when the kit is not available there", async () => {
+      mockSourceSurvey({
+        brandKit: { id: "kit_aeg", name: "AEG" },
+        styling: { brandColor: { light: "#f00" } },
+      });
+      vi.mocked(assertCanUseBrandKit).mockRejectedValueOnce(
+        new AuthorizationError("Brand kit is not available in this workspace")
+      );
+
+      const result = await copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId);
+
+      const { data } = vi.mocked(prisma.survey.create).mock.calls[0][0];
+      expect(data.brandKit).toEqual({ connect: { id: "kit_electrolux" } });
+      // Survey-level styling is copied as-is, whichever kit the copy gets.
+      expect(data.styling).toEqual({ brandColor: { light: "#f00" } });
+      expect(result).toMatchObject({
+        brandKitNotice: { kitName: "AEG", workspaceName: "Sweden", fallbackKitName: "Electrolux" },
+      });
+    });
+
+    test("a failed availability check other than a refusal fails the copy", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+      vi.mocked(assertCanUseBrandKit).mockRejectedValueOnce(new Error("SpiceDB unreachable"));
+
+      await expect(
+        copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+      ).rejects.toThrow("SpiceDB unreachable");
+      expect(prisma.survey.create).not.toHaveBeenCalled();
+    });
+  });
+
   describe("custom CSS (ENG-2949)", () => {
     const sourceCss = {
       light: { source: ".a{}", compiled: "@layer fb-survey{.a}" },
@@ -677,8 +743,7 @@ describe("copySurveyToOtherWorkspace", () => {
       "visibilityPending",
       "visibilityChangedAt",
       "visibilityChangedById",
-      // The copy gets its target workspace's default kit from the database. Keeping the source's kit
-      // when it is available in the target is ENG-7664 (ADR-0065).
+      // Not reset: the copy connects a kit it can use through the `brandKit` relation (ENG-7664).
       "brandKitId",
     ]);
 
