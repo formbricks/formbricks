@@ -122,10 +122,11 @@ export const setWorkspaceDefaultBrandKit = async (
   brandKitId: string
 ): Promise<{ organizationId: string; previousBrandKitId: string }> => {
   const workspace = await prisma.$transaction(async (tx) => {
-    const current = await tx.workspace.findUnique({
-      where: { id: workspaceId },
-      select: { organizationId: true, defaultBrandKitId: true },
-    });
+    // The row locked before the read, so two concurrent changes can't both report the same replaced kit
+    // (the audit's previous value); the same lock `setOrganizationDefaultBrandKit` takes on its row.
+    const [current] = await tx.$queryRaw<{ organizationId: string; defaultBrandKitId: string }[]>`
+      SELECT "organizationId", "defaultBrandKitId" FROM "Workspace" WHERE "id" = ${workspaceId} FOR NO KEY UPDATE
+    `;
     if (!current) throw new ResourceNotFoundError("Workspace", workspaceId);
     // The kit must still be available here when the write lands, not only when it was authorized.
     await lockBrandKitForUse(tx, { brandKitId, workspaceId });

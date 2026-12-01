@@ -14,6 +14,7 @@ vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $transaction: vi.fn(),
+    $queryRaw: vi.fn(),
     workspace: { findUnique: vi.fn(), update: vi.fn() },
     brandKit: { findMany: vi.fn() },
   },
@@ -78,10 +79,9 @@ describe("listUsableBrandKitLooks", () => {
 
 describe("setWorkspaceDefaultBrandKit", () => {
   test("makes the kit the workspace default, says which kit it replaced, and drops the SDK state cache", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
-      organizationId: "clorg11111111111111111111",
-      defaultBrandKitId: AEG_ID,
-    } as never);
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([
+      { organizationId: "clorg11111111111111111111", defaultBrandKitId: AEG_ID },
+    ]);
     mocks.cacheDel.mockResolvedValue({ ok: true });
 
     expect(await setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID)).toEqual({
@@ -97,8 +97,27 @@ describe("setWorkspaceDefaultBrandKit", () => {
     expect(mocks.cacheDel).toHaveBeenCalledWith([createCacheKey.workspace.state(WORKSPACE_ID)]);
   });
 
+  test("reads the replaced kit with the workspace row locked, so a concurrent change can't make it stale", async () => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([
+      { organizationId: "clorg11111111111111111111", defaultBrandKitId: AEG_ID },
+    ]);
+    mocks.cacheDel.mockResolvedValue({ ok: true });
+
+    await setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID);
+
+    const [query, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [
+      TemplateStringsArray,
+      ...unknown[],
+    ];
+    expect(query.join("?")).toMatch(/FROM "Workspace" WHERE "id" = \? FOR NO KEY UPDATE/);
+    expect(values).toEqual([WORKSPACE_ID]);
+    expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(prisma.workspace.update).mock.invocationCallOrder[0]
+    );
+  });
+
   test("throws for an unknown workspace, writing nothing", async () => {
-    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
 
     await expect(setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID)).rejects.toThrow("Workspace");
     expect(prisma.workspace.update).not.toHaveBeenCalled();
