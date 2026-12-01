@@ -1,7 +1,7 @@
 "use client";
 
 import { CodeIcon, ImageIcon, PaintBucketIcon, PaletteIcon, SparklesIcon, SquareIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { type Dispatch, type SetStateAction, useCallback, useEffect, useState } from "react";
 import type { UseFormReturn } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -62,7 +62,7 @@ export interface TKitCustomCssEditor {
 interface StyleTabProps {
   form: UseFormReturn<TWorkspaceStyling>;
   logo: TLogo | null;
-  onLogoChange: (logo: TLogo | null) => void;
+  onLogoChange: Dispatch<SetStateAction<TLogo | null>>;
   logoPlacement: TBrandKitLogoPlacement;
   onLogoPlacementChange: (placement: TBrandKitLogoPlacement) => void;
   customCss: TKitCustomCssEditor;

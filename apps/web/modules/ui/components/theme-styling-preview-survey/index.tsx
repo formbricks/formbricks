@@ -37,7 +37,8 @@ import type { TLinkPreviewCard, TThemePreviewType } from "./types";
 
 interface ThemeStylingPreviewSurveyProps {
   survey: TSurvey;
-  workspace: TWorkspace;
+  /** With a kit's look applied (`withBrandKitLook`), it carries the kit's logo placement too. */
+  workspace: TWorkspace & { logoPlacement?: TBrandKitLogoPlacement };
   /** `"linkPreview"` only shows something when `linkPreview` is given; otherwise it previews a link survey. */
   previewType: TThemePreviewType;
   setPreviewType: (type: TSurveyType) => void;
@@ -51,7 +52,10 @@ interface ThemeStylingPreviewSurveyProps {
    * validated workspace draft. Passed straight to the renderer, which applies CSS from this prop only.
    */
   customCss?: TRendererCustomCss;
-  /** The brand kit's logo placement (ENG-7668); the link survey preview follows it. Left out: top left. */
+  /**
+   * The brand kit's logo placement (ENG-7668); the link survey preview follows it. Left out: the
+   * workspace's (a kit look applied to it), else top left.
+   */
   logoPlacement?: TBrandKitLogoPlacement;
   /**
    * The browser tab a link survey shows (the brand kit editor, ENG-7667): the survey title and the kit's
@@ -178,9 +182,10 @@ export const ThemeStylingPreviewSurvey = ({
 
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
-  const logoLayout = getLinkSurveyLogoLayout(logoPlacement, { isCardless });
+  const resolvedLogoPlacement = logoPlacement ?? workspace.logoPlacement;
+  const logoLayout = getLinkSurveyLogoLayout(resolvedLogoPlacement, { isCardless });
   const cardLogo = getSurveyCardLogo({
-    placement: logoPlacement,
+    placement: resolvedLogoPlacement,
     styling: { isLogoHidden: workspace.styling.isLogoHidden },
     kitLogo: workspace.logo,
     isCardless,
