@@ -18,6 +18,16 @@ describe("using a kit inside the write", () => {
     organizationId = (await prisma.organization.create({ data: { name: "Electrolux" } })).id;
   }, 120_000);
 
+  /** Whether some other connection of this database waits for a row lock, as a write blocked on the kit does. */
+  const isWaitingForRowLock = async (): Promise<boolean> => {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::INT AS "waiting" FROM pg_locks l
+      JOIN pg_stat_activity a ON a."pid" = l."pid"
+      WHERE NOT l."granted" AND a."datname" = current_database() AND a."pid" <> pg_backend_pid()
+    `;
+    return waiting > 0;
+  };
+
   const narrowTo = (brandKitId: string, workspaceId: string) =>
     prisma.brandKit.update({
       where: { id: brandKitId },
@@ -71,12 +81,29 @@ describe("using a kit inside the write", () => {
     );
     await lockTaken;
 
+    let settledEarly = false;
     const write = setWorkspaceDefaultBrandKit(austria.id, kit.id);
-    await new Promise((resolve) => setTimeout(resolve, 300));
-    release();
-    await narrowing;
+    const outcome = write.then(
+      () => "saved",
+      (error: unknown) => error
+    );
+    void outcome.then(() => (settledEarly = true));
+    try {
+      // Bounded wait for evidence that the write is blocked on the kit row, not a fixed delay: a write
+      // that never takes the kit lock settles first, or never waits, and fails here.
+      const deadline = Date.now() + 10_000;
+      while (!(await isWaitingForRowLock())) {
+        if (settledEarly) throw new Error("the write settled before the narrowing released the kit");
+        if (Date.now() > deadline) throw new Error("the write never waited for the kit lock");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      expect(settledEarly).toBe(false);
+    } finally {
+      release();
+      await narrowing;
+    }
 
-    await expect(write).rejects.toBeInstanceOf(AuthorizationError);
+    expect(await outcome).toBeInstanceOf(AuthorizationError);
     expect((await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId).toBe(
       austria.defaultBrandKitId
     );
