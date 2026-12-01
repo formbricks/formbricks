@@ -4,6 +4,7 @@ import { Prisma } from "@formbricks/database/prisma";
 import { DatabaseError } from "@formbricks/types/errors";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,
@@ -106,11 +107,10 @@ export const sharedSegmentTargetingError = (): V3SurveyReferenceValidationError 
  * nesting segment. Read through `client` so a caller's transaction sees its own writes.
  */
 export async function assertV3OwnSegmentNotNestedElsewhere(
-  workspaceId: string,
   segmentId: string,
   client: Prisma.TransactionClient = prisma
 ): Promise<void> {
-  if (await isNestedByAnotherSegment(workspaceId, segmentId, client)) {
+  if (await isNestedByAnotherSegment(segmentId, client)) {
     throw new V3SurveyReferenceValidationError([
       { name: "targeting.filters", reason: PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE },
     ]);
@@ -206,8 +206,8 @@ async function getV3SegmentReferenceIssues(
     identifier: reference.value,
   });
 
-  // Scope to the workspace's own segments — `getSegment(id)` is global, so a bare existence check
-  // would accept (and store) a reference to another workspace's segment.
+  // Scope to the segments the workspace reaches, its directory's (decision 24) — `getSegment(id)` is
+  // global, so a bare existence check would accept (and store) a reference to another directory's segment.
   const segments = await getSegments(workspaceId, ALL_SEGMENT_SURVEY_REFS);
   const segmentsById = new Map(segments.map((segment) => [segment.id, segment]));
   for (const reference of segmentRefs) {
@@ -296,7 +296,10 @@ export async function assertV3SurveyTargetingFilterReferences(
   const attributeKeyRefs = references.filter((ref) => ref.kind === "attributeKey");
   if (attributeKeyRefs.length > 0) {
     const attributeKeys = tx
-      ? await tx.contactAttributeKey.findMany({ where: { workspaceId }, select: { key: true } })
+      ? await tx.contactAttributeKey.findMany({
+          where: whereAttributeKeysOfWorkspace(workspaceId),
+          select: { key: true },
+        })
       : await getContactAttributeKeys(workspaceId);
     const knownKeys = new Set(attributeKeys.map((attributeKey) => attributeKey.key));
     for (const reference of attributeKeyRefs.filter((ref) => !knownKeys.has(ref.value))) {

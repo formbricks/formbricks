@@ -2,6 +2,7 @@ import { NextRequest } from "next/server";
 import { prisma } from "@formbricks/database";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { setHeadersInFlight } from "@/integration/next-headers";
 import { BASE_URL, signIn as signInForCookie } from "@/integration/oauth-flow";
 import { hashSecret } from "@/lib/crypto";
@@ -97,15 +98,15 @@ export const seedOwner = async (name = "owner"): Promise<TApiOwner> => {
       billing: { create: { limits: { projects: null, monthly: { responses: null, miu: null } } } },
     },
   });
-  const workspace = await prisma.workspace.create({
-    data: { name: `${name}'s workspace`, organizationId: organization.id },
-  });
+  // On a contact directory of its own, as the migration leaves every existing workspace: without one the
+  // workspace has no contacts to manage.
+  const { workspaceId } = await createWorkspaceWithContactDirectory(organization.id, `${name}'s workspace`);
   await prisma.contactAttributeKey.createMany({
     data: [
-      { name: "Email", key: "email", isUnique: true, type: "default", workspaceId: workspace.id },
-      { name: "First Name", key: "firstName", isUnique: false, type: "default", workspaceId: workspace.id },
-      { name: "Last Name", key: "lastName", isUnique: false, type: "default", workspaceId: workspace.id },
-      { name: "userId", key: "userId", isUnique: true, type: "default", workspaceId: workspace.id },
+      { name: "Email", key: "email", isUnique: true, type: "default", workspaceId },
+      { name: "First Name", key: "firstName", isUnique: false, type: "default", workspaceId },
+      { name: "Last Name", key: "lastName", isUnique: false, type: "default", workspaceId },
+      { name: "userId", key: "userId", isUnique: true, type: "default", workspaceId },
     ],
   });
   const user = await prisma.user.create({
@@ -130,7 +131,7 @@ export const seedOwner = async (name = "owner"): Promise<TApiOwner> => {
   });
   await synchronizeAuthzedIntegrationFixture();
 
-  return { userId: user.id, email, password, organizationId: organization.id, workspaceId: workspace.id };
+  return { userId: user.id, email, password, organizationId: organization.id, workspaceId };
 };
 
 /**

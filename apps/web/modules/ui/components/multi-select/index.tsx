@@ -31,6 +31,8 @@ interface TOption<T> {
   /** Optional icon shown in a box beside the section heading (take from the first option in a group). */
   groupIcon?: React.ReactNode;
   disabled?: boolean;
+  /** Chosen and can't be removed here: its chip has no remove button and Backspace skips it. */
+  locked?: boolean;
   icon?: React.ReactNode;
   /** Optional control shown inside the option's chip once chosen, before its remove button (e.g. rename). */
   badgeAction?: React.ReactNode;
@@ -170,7 +172,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
 
   const handleUnselect = React.useCallback(
     (option: TOption<T>) => {
-      if (disabled) return;
+      if (disabled || option.locked) return;
       isUserInitiatedRef.current = true; // Mark as user-initiated
       setSelected((prev) => prev.filter((s) => s.value !== option.value));
     },
@@ -241,19 +243,20 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
       if (!input || disabled) return;
 
       if ((e.key === "Delete" || e.key === "Backspace") && input.value === "") {
+        // The last chip that may be removed, read from the options as passed (they carry `locked`).
+        const isLocked = (chosen: TOption<T>) =>
+          (options.find((o) => o.value === chosen.value) ?? chosen).locked === true;
+        const lastRemovable = selected.findLastIndex((chosen) => !isLocked(chosen));
+        if (lastRemovable === -1) return;
         isUserInitiatedRef.current = true; // Mark as user-initiated
-        setSelected((prev) => {
-          const newSelected = [...prev];
-          newSelected.pop();
-          return newSelected;
-        });
+        setSelected((prev) => prev.filter((_, index) => index !== lastRemovable));
       }
 
       if (e.key === "Escape") {
         input.blur();
       }
     },
-    [disabled]
+    [disabled, options, selected]
   );
 
   const selectableOptions = React.useMemo(() => {
@@ -385,7 +388,7 @@ export function MultiSelect<T extends string, K extends TOption<T>["value"][]>(
                 ) : null}
                 <span className="truncate">{option.label}</span>
                 {disabled ? null : option.badgeAction}
-                {readOnly ? null : (
+                {readOnly || option.locked ? null : (
                   <button
                     type="button"
                     aria-label={t("common.remove_item", { item: option.label })}

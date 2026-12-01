@@ -142,7 +142,7 @@ describe("assertV3OwnSegmentNotNestedElsewhere (ENG-7269)", () => {
   test("refuses at targeting.filters when another segment nests the survey's segment", async () => {
     vi.mocked(isNestedByAnotherSegment).mockResolvedValueOnce(true);
 
-    await expect(assertV3OwnSegmentNotNestedElsewhere("ws_1", "seg_1")).rejects.toMatchObject({
+    await expect(assertV3OwnSegmentNotNestedElsewhere("seg_1")).rejects.toMatchObject({
       invalidParams: [
         { name: "targeting.filters", reason: expect.stringContaining("used inside another segment") },
       ],
@@ -152,7 +152,7 @@ describe("assertV3OwnSegmentNotNestedElsewhere (ENG-7269)", () => {
   test("passes when nothing nests it", async () => {
     vi.mocked(isNestedByAnotherSegment).mockResolvedValueOnce(false);
 
-    await expect(assertV3OwnSegmentNotNestedElsewhere("ws_1", "seg_1")).resolves.toBeUndefined();
+    await expect(assertV3OwnSegmentNotNestedElsewhere("seg_1")).resolves.toBeUndefined();
   });
 });
 
