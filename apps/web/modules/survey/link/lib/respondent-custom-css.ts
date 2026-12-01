@@ -135,6 +135,18 @@ export const getLinkSurveyCustomCss = async ({
 };
 
 /**
+ * The link survey page's renderer prop. A PIN-protected survey gets none here: it gets it from the PIN
+ * check (`POST /api/internal/link-survey-pin-verifications`) once the PIN is right, with the survey itself.
+ */
+export const getLinkSurveyPageCustomCss = async ({
+  survey,
+  ...rest
+}: Parameters<typeof getLinkSurveyCustomCss>[0] & {
+  survey: TRespondentSurvey & { pin?: string | null };
+}): Promise<TRendererCustomCss | undefined> =>
+  survey.pin ? undefined : getLinkSurveyCustomCss({ ...rest, survey });
+
+/**
  * The survey object a respondent's browser may receive: its stored custom CSS (which carries the
  * editable source) removed. Compiled CSS travels separately, through the renderer's `customCss` prop.
  */

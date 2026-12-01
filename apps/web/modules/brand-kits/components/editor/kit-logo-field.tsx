@@ -2,7 +2,7 @@
 
 import { ImageUpIcon, TrashIcon } from "lucide-react";
 import Image from "next/image";
-import { type ChangeEvent, useId, useRef, useState } from "react";
+import { type ChangeEvent, type Dispatch, type SetStateAction, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
@@ -18,7 +18,8 @@ const DEFAULT_LOGO_BG_COLOR = "#f8f8f8";
 
 interface KitLogoFieldProps {
   logo: TLogo | null;
-  onChange: (logo: TLogo | null) => void;
+  /** Takes an updater too: an upload applies its URL to the logo as it is when the upload finishes. */
+  onChange: Dispatch<SetStateAction<TLogo | null>>;
   /** The kit the upload is filed under. */
   uploadTarget: TBrandKitUploadTarget;
   isStorageConfigured: boolean;
@@ -51,7 +52,8 @@ export const KitLogoField = ({
         showFileUploadErrorToast(result.error, t);
         return;
       }
-      onChange({ ...logo, url: result.url });
+      // The current logo, not the one captured at upload start: a background picked meanwhile stays.
+      onChange((current) => ({ ...current, url: result.url }));
     } catch {
       toast.error(t("workspace.look.logo_upload_failed"));
     } finally {

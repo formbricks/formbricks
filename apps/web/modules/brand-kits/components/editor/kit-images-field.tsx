@@ -9,7 +9,8 @@ import { KitImageInput } from "./kit-image-input";
 
 export interface KitImagesFieldProps {
   images: TBrandKitImages;
-  onChange: (images: TBrandKitImages) => void;
+  /** One image's change; applied to the current images, so an upload finishing late can't undo another. */
+  onChange: (change: Partial<TBrandKitImages>) => void;
   /** The kit the uploads are filed under. */
   uploadTarget: TBrandKitUploadTarget;
   isStorageConfigured: boolean;
@@ -51,7 +52,7 @@ export const KitImagesField = ({
         emptyText={t("workspace.settings.brand_kits.editor.no_favicon")}
         imageAlt={t("workspace.settings.brand_kits.editor.favicon")}
         url={images.faviconUrl}
-        onChange={(faviconUrl) => onChange({ ...images, faviconUrl })}
+        onChange={(faviconUrl) => onChange({ faviconUrl })}
         allowedFileExtensions={["png", "jpeg", "jpg", "ico", "webp"]}
         maxSizeMb={BRAND_KIT_FAVICON_MAX_SIZE_MB}
         tooLargeMessage={t("workspace.settings.brand_kits.editor.favicon_too_large")}
@@ -64,7 +65,7 @@ export const KitImagesField = ({
         emptyText={t("workspace.settings.brand_kits.editor.no_link_preview_image")}
         imageAlt={t("workspace.settings.brand_kits.editor.link_preview_image")}
         url={images.linkPreviewImageUrl}
-        onChange={(linkPreviewImageUrl) => onChange({ ...images, linkPreviewImageUrl })}
+        onChange={(linkPreviewImageUrl) => onChange({ linkPreviewImageUrl })}
         allowedFileExtensions={["png", "jpeg", "jpg", "webp"]}
         shape="wide"
       />

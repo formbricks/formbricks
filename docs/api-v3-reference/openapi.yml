@@ -1343,7 +1343,7 @@ paths:
         '404':
           $ref: '#/components/responses/V3BrandKitNotFound'
         '409':
-          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it; re-read and retry.
+          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it, or when it sends back the survey's `brandKitId` and another save moved the survey to another kit since this request read it; re-read and retry.
           content:
             application/problem+json:
               schema:
@@ -8316,8 +8316,8 @@ paths:
       description: |
         Sets `defaultBrandKitId`, the kit new workspaces start with. It does not change where the kit is
         available. Organization owners and managers only, or an API key of the organization with Access
-        Control write (**403** otherwise). A kit that is not the organization's answers **422** naming
-        `defaultBrandKitId`. Audited.
+        Control write (**403** otherwise). A kit that is not the organization's, unknown or of another
+        organization, answers **422** `invalid_reference` naming `defaultBrandKitId`. Audited.
       tags:
         - V3 Organizations
       parameters:
@@ -8356,7 +8356,20 @@ paths:
         '403':
           $ref: '#/components/responses/V3Forbidden'
         '404':
-          $ref: '#/components/responses/V3BrandKitNotFound'
+          description: Not Found — the kit was deleted after the request checked it. A kit that is not one of the organization's answers **422** instead.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '422':
           $ref: '#/components/responses/V3UnprocessableContent'
         '429':
@@ -19060,7 +19073,7 @@ components:
       additionalProperties: false
     CreativeFontSize:
       type: object
-      description: Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+      description: Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
       required:
         - desktop
         - phone
@@ -19080,7 +19093,7 @@ components:
       additionalProperties: false
     CreativePadding:
       type: object
-      description: Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+      description: Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
       required:
         - desktop
         - phone
@@ -19101,7 +19114,7 @@ components:
     FeedbackButtonTheme:
       type: object
       description: |
-        The feedback button's custom styles. With `customStyles` off the button follows the workspace Look & Feel (the survey button) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
+        The feedback button's custom styles. With `customStyles` off the button follows its brand kit (the survey button): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
       required:
         - customStyles
         - backgroundColor
@@ -19155,12 +19168,12 @@ components:
           type:
             - boolean
             - 'null'
-          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the workspace''s Page font setting. Applies only with `customStyles` on.'
+          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the brand kit''s Page font setting. Applies only with `customStyles` on.'
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; the workspace Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-button` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     FeedbackButtonStyling:
       type: object
@@ -19349,7 +19362,7 @@ components:
     BannerTheme:
       type: object
       description: |
-        The banner's custom styles. With `customStyles` off the banner follows the workspace Look & Feel (the survey card, with the survey button inside) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the survey button.
+        The banner's custom styles. With `customStyles` off the banner follows its brand kit (the survey card, with the survey button inside): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the kit's survey button.
       required:
         - customStyles
         - backgroundColor
@@ -19395,12 +19408,12 @@ components:
           type:
             - boolean
             - 'null'
-          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the workspace''s Page font setting. Applies only with `customStyles` on.'
+          description: 'Page font: `true` renders in the host page''s font, `false` in the survey font, `null` (or absent) follows the brand kit''s Page font setting. Applies only with `customStyles` on.'
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; the workspace Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
+          description: The creative's own Custom CSS **source**, `null` (or absent) when it has none. It applies only with `customStyles` on, only to this creative, and is scoped to its element `.fb-creative-banner` inside the creative's shadow root; a brand kit's Custom CSS never reaches a creative. The server processes it on every write that adds or edits it, silently removing `@import`, `@font-face` and external `url()`. Adding or editing it needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 naming `styling.theme.customCss`. Removing it, or sending it back unchanged, needs no plan. Limited to 20 000 UTF-8 bytes.
       additionalProperties: false
     BannerStyling:
       type: object
@@ -19609,7 +19622,7 @@ components:
               $ref: '#/components/schemas/FeedbackButtonContent'
             styling:
               $ref: '#/components/schemas/FeedbackButtonStyling'
-              description: Omit for the right edge at 50 % (centred top to bottom) on every device, with custom styles off (the workspace Look & Feel).
+              description: Omit for the right edge at 50 % (centred top to bottom) on every device, with custom styles off (the brand kit's look; see `FeedbackButtonTheme`).
       unevaluatedProperties: false
       description: Create a feedback button.
     CreateBannerCreativeRequest:
@@ -19627,7 +19640,7 @@ components:
               $ref: '#/components/schemas/BannerContent'
             styling:
               $ref: '#/components/schemas/BannerStyling'
-              description: Omit for the top of the page, in page, on every device, with custom styles off (the workspace Look & Feel).
+              description: Omit for the top of the page, in page, on every device, with custom styles off (the brand kit's look; see `BannerTheme`).
       unevaluatedProperties: false
       description: Create a banner.
     CreateCreativeRequest:
@@ -20149,7 +20162,7 @@ components:
         defaultBrandKitId: clkit000000000000000000001
     WorkspaceCustomCssResource:
       type: object
-      description: 'A workspace''s shared survey CSS (ENG-3641): editable source for authorized readers, never compiled output. It applies to every survey in the workspace, beneath each survey''s own CSS.'
+      description: 'The Custom CSS of the workspace''s Workspace default kit (ENG-3641, ADR-0065): editable source for authorized readers, never compiled output. It applies to every survey that uses that kit, in this workspace or another one, beneath each survey''s own CSS. A survey of this workspace that uses another kit gets that kit''s CSS instead.'
       required:
         - workspaceId
         - customCss
@@ -20164,7 +20177,7 @@ components:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
-          description: Current source; `null` when the workspace has no custom CSS.
+          description: Current source; `null` when the kit has no custom CSS.
         previous:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
@@ -20185,7 +20198,7 @@ components:
           description: Present only when `status` is `withheld`.
         canEdit:
           type: boolean
-          description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, a `manage` grant on this workspace for API keys.'
+          description: 'Whether this caller may PATCH it: organization owners and managers for signed-in users, Access Control write on the workspace''s organization for API keys. A key''s `manage` grant on the workspace is not enough. Whether the plan allows the write is `planAllowed`.'
         planAllowed:
           type: boolean
           description: Whether the organization's plan allows additions and edits (Scale on Formbricks Cloud; every self-hosted plan). Removing CSS is always allowed.
@@ -20572,8 +20585,8 @@ components:
             - $ref: '#/components/schemas/BrandKitLogo'
             - type: 'null'
           description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
-    BrandKitAvailability:
-      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`, 1 to 500 of the organization''s workspace ids, each once).'
+    BrandKitResourceAvailability:
+      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`). The selection can be empty when every selected workspace was deleted while the kit was still in use (the Organization default kit, or a kit some survey uses); a write must still select at least one workspace (`BrandKitAvailability`).'
       oneOf:
         - type: object
           additionalProperties: false
@@ -20594,7 +20607,6 @@ components:
               const: workspaces
             workspaceIds:
               type: array
-              minItems: 1
               maxItems: 500
               uniqueItems: true
               items:
@@ -20660,7 +20672,7 @@ components:
             - 'null'
           description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
         availability:
-          $ref: '#/components/schemas/BrandKitAvailability'
+          $ref: '#/components/schemas/BrandKitResourceAvailability'
         isOrganizationDefault:
           type: boolean
           description: The Organization default kit, the kit new workspaces start with. It can't be deleted.
@@ -20781,11 +20793,55 @@ components:
                 type: string
         isOrganizationDefault:
           type: boolean
+    BrandKitAvailability:
+      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`, 1 to 500 of the organization''s workspace ids, each once).'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: all
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - workspaceIds
+          properties:
+            type:
+              type: string
+              const: workspaces
+            workspaceIds:
+              type: array
+              minItems: 1
+              maxItems: 500
+              uniqueItems: true
+              items:
+                type: string
+                format: cuid2
     BrandKitPatchRequest:
       type: object
       description: Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
       additionalProperties: false
-      minProperties: 1
+      anyOf:
+        - required:
+            - name
+        - required:
+            - styling
+        - required:
+            - logo
+        - required:
+            - logoPlacement
+        - required:
+            - customCss
+        - required:
+            - faviconUrl
+        - required:
+            - linkPreviewImageUrl
+        - required:
+            - availability
       properties:
         name:
           type: string

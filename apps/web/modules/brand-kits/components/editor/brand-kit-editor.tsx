@@ -22,6 +22,7 @@ import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import {
   getCustomCssChangeKind,
+  isSameCustomCss,
   normalizeCustomCssInput,
   toCustomCssDraft,
 } from "@/modules/custom-css/components/lib/draft";
@@ -30,13 +31,12 @@ import { Button } from "@/modules/ui/components/button";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
-import type { TBrandKitUpdateInput } from "../../lib/api-client";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
+import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "../../lib/editor-save";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
 import { type TBrandKitImages, getKitLinkPreview } from "../../lib/kit-images";
 import { brandKitsSettingsPath } from "../../lib/routes";
-import { getAvailabilityChange } from "../../lib/settings";
 import {
   BRAND_KIT_NAME_MAX_LENGTH,
   type TBrandKit,
@@ -87,8 +87,7 @@ const toImages = ({ faviconUrl, linkPreviewImageUrl }: TBrandKitImages): TBrandK
   linkPreviewImageUrl,
 });
 
-const isSameLogo = (a: TLogo | null, b: TLogo | null) =>
-  (a?.url ?? null) === (b?.url ?? null) && (a?.bgColor ?? null) === (b?.bgColor ?? null);
+const isSameStyling = (a: TWorkspaceStyling, b: TWorkspaceStyling) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The full-page kit editor, built like the survey editor: a header with the name and Save, the Style and
@@ -113,6 +112,9 @@ export const BrandKitEditor = ({
   const { t } = useTranslation();
   const { data: kit = initialKit } = useBrandKit({ organizationId, brandKitId: initialKit.id });
   const update = useUpdateBrandKit({ organizationId });
+  // The kit version the drafts are based on. The query can refetch a newer version saved elsewhere; the
+  // drafts never saw it, so the Save checks against this one and a newer kit answers `brand_kit_changed`.
+  const [baseline, setBaseline] = useState(initialKit);
 
   const form = useForm<TWorkspaceStyling>({
     defaultValues: toFormStyling(initialKit.styling),
@@ -171,7 +173,7 @@ export const BrandKitEditor = ({
   };
 
   const save = form.handleSubmit(async (styling) => {
-    const cssChange = getCustomCssChangeKind(kit.customCss, cssDraft);
+    const cssChange = getCustomCssChangeKind(baseline.customCss, cssDraft);
     const cssStep = getWorkspaceCssSaveStep({
       mode: cssMode,
       changeKind: cssChange,
@@ -182,29 +184,25 @@ export const BrandKitEditor = ({
       toast.error(t("workspace.custom_css.fix_errors_before_saving_workspace"));
       return;
     }
-    const availabilityChange = getAvailabilityChange(kit, availability);
-    const input: TBrandKitUpdateInput = {
-      expectedUpdatedAt: kit.updatedAt,
-      styling,
-      ...(name.trim() === kit.name ? {} : { name }),
-      ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
-      ...(logoPlacement === kit.logoPlacement ? {} : { logoPlacement }),
-      ...(images.faviconUrl === kit.faviconUrl ? {} : { faviconUrl: images.faviconUrl }),
-      ...(images.linkPreviewImageUrl === kit.linkPreviewImageUrl
-        ? {}
-        : { linkPreviewImageUrl: images.linkPreviewImageUrl }),
-      ...(cssStep === "submit" ? { customCss: normalizeCustomCssInput(cssDraft) } : {}),
-      ...(availabilityChange ? { availability: availabilityChange } : {}),
-    };
+    const submitted = { name, logo, logoPlacement, images, cssDraft, availability };
+    const input = getBrandKitUpdateInput(
+      baseline,
+      { styling, name, logo, logoPlacement, images, availability },
+      cssStep === "submit" ? normalizeCustomCssInput(cssDraft) : undefined
+    );
     try {
-      const { kit: saved, customCssWarnings } = await update.mutateAsync({ brandKitId: kit.id, input });
-      form.reset(toFormStyling(saved.styling));
-      setName(saved.name);
-      setLogo(saved.logo);
-      setLogoPlacement(saved.logoPlacement);
-      setImages(toImages(saved));
-      setCssDraft(toCustomCssDraft(saved.customCss));
-      setAvailability(toAvailabilityDraft(saved));
+      const { kit: saved, customCssWarnings } = await update.mutateAsync({ brandKitId: baseline.id, input });
+      setBaseline(saved);
+      // A draft edited while the save was pending keeps the edit; the others take what was saved.
+      if (isSameStyling(form.getValues(), styling)) form.reset(toFormStyling(saved.styling));
+      setName((current) => settleDraft(current, submitted.name, saved.name));
+      setLogo((current) => settleDraft(current, submitted.logo, saved.logo));
+      setLogoPlacement((current) => settleDraft(current, submitted.logoPlacement, saved.logoPlacement));
+      setImages((current) => settleDraft(current, submitted.images, toImages(saved)));
+      setCssDraft((current) =>
+        settleDraft(current, submitted.cssDraft, toCustomCssDraft(saved.customCss), isSameCustomCss)
+      );
+      setAvailability((current) => settleDraft(current, submitted.availability, toAvailabilityDraft(saved)));
       setAvailabilityInUse(null);
       const removed = customCssWarnings.filter((warning) => !CUSTOM_CSS_NOTE_CODES.has(warning.code)).length;
       toast.success(
@@ -303,7 +301,7 @@ export const BrandKitEditor = ({
                     validation: cssValidation,
                     mode: cssMode,
                     billingHref,
-                    hasSavedCss: kit.customCss !== null,
+                    hasSavedCss: baseline.customCss !== null,
                   }}
                   appearance={appearance}
                   onAppearanceChange={handleAppearanceChange}
@@ -316,7 +314,7 @@ export const BrandKitEditor = ({
                   isStorageConfigured={isStorageConfigured}
                   kitImages={{
                     images,
-                    onChange: setImages,
+                    onChange: (change) => setImages((current) => mergeKitImages(current, change)),
                     uploadTarget: { organizationId, brandKitId: kit.id },
                     isStorageConfigured,
                     isRemoveBrandingAllowed,

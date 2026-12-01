@@ -40,11 +40,11 @@ Turn on **Add custom styles** to give the banner its own look:
 
 | Card | Fields |
 | --- | --- |
-| **Colors** | **Background**, **Text** and **Border** of the bar, for light mode and for dark mode. A dark color can only be set once its light color is set; left empty, it follows the workspace's dark colors. |
-| **Shape & size** | **Font** (the workspace setting, **Page font** or **Survey font**), **Font weight**, **Font size** (8–72 px), **Padding X** and **Padding Y** (0–64 px). Font size and padding can be different on phones (below 768 px wide). |
-| **Custom CSS** | CSS for this banner only. Its element is `.fb-creative-banner`; **Base CSS** applies in light and dark mode, **Dark CSS** adds rules for dark mode. Your workspace Custom CSS doesn't apply, and nothing can be loaded from another site. Up to 20 KB. |
+| **Colors** | **Background**, **Text** and **Border** of the bar, for light mode and for dark mode. A dark color can only be set once its light color is set; left empty, it follows the brand kit's dark colors. |
+| **Shape & size** | **Font** (the brand kit's setting, **Page font** or **Survey font**), **Font weight**, **Font size** (8–72 px), **Padding X** and **Padding Y** (0–64 px). Font size and padding can be different on phones (below 768 px wide). |
+| **Custom CSS** | CSS for this banner only. Its element is `.fb-creative-banner`; **Base CSS** applies in light and dark mode, **Dark CSS** adds rules for dark mode. Your brand kit's Custom CSS doesn't apply, and nothing can be loaded from another site. Up to 20 KB. |
 
-The banner's button always uses your workspace survey button style. To change it, use Custom CSS.
+The banner's button always uses the survey button style of the banner's brand kit: the kit of its destination survey, or the Workspace default kit without one. To change it, use Custom CSS.
 
 If the text on the bar's background drops below a 4.5 : 1 contrast ratio, in light or in dark mode, the editor warns you.
 

@@ -126,4 +126,33 @@ describe("getKitContrastWarnings", () => {
       }).filter((warning) => warning.against === "background")
     ).toEqual([]);
   });
+
+  // The footer's white backdrop sits behind the footer links only; cardless content is on the page itself.
+  test("a cardless link survey on an image, animation or upload is not measured: its page color is unknown", () => {
+    for (const bgType of ["image", "animation", "upload"] as const) {
+      const warnings = getKitContrastWarnings({
+        ...readable,
+        elementHeadlineColor: { light: "#ffffff" },
+        cardArrangement: { linkSurveys: "cardless", appSurveys: "straight" },
+        background: { bg: "https://cdn.example.com/dark.jpg", bgType, brightness: 100 },
+      }).filter((warning) => warning.against === "background");
+      expect(warnings).toEqual([]);
+    }
+  });
+
+  test("a cardless link survey without a background is measured on the renderer's gray page", () => {
+    // #6b7280 is 4.8 : 1 on white but 3.9 : 1 on the slate-200 page.
+    const warnings = getKitContrastWarnings({
+      ...readable,
+      elementHeadlineColor: { light: "#6b7280" },
+      cardArrangement: { linkSurveys: "cardless", appSurveys: "straight" },
+    }).filter((warning) => warning.against === "background");
+    expect(warnings).toContainEqual({
+      key: "elementHeadlineColor",
+      appearance: "light",
+      against: "background",
+      ratio: 3.9,
+      minimum: 4.5,
+    });
+  });
 });

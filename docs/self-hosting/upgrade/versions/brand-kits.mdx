@@ -28,6 +28,9 @@ change, and the upgrade needs a maintenance window. There is no rolling upgrade 
 - `GET` and `PATCH /api/v3/workspaces/{workspaceId}/custom-css` and the MCP tools `get_workspace_custom_css` and
   `patch_workspace_custom_css` are deprecated. They keep working and now read and write the CSS of the workspace's
   Workspace default kit. Use `/api/v3/brand-kits` instead.
+- Writing that CSS now takes what managing a brand kit takes: an organization owner or manager, or an API key with
+  **Access Control** write on the organization. An API key whose only grant is `manage` on the workspace could save
+  workspace CSS before and is now refused with `403`. Reads are unchanged.
 
 ## Before you upgrade
 
@@ -37,6 +40,7 @@ change, and the upgrade needs a maintenance window. There is no rolling upgrade 
 | Everyone | Take a PostgreSQL and a SpiceDB backup right before the window, as described in [backup and restore](/self-hosting/operate/backup-restore). |
 | Kubernetes with `upgrade.mode: online` | Online mode doesn't support this upgrade. Set `upgrade.mode: maintenance` for it. |
 | Large instances | The migrations write one kit per workspace in one transaction, which must finish within the migration runner's 30-minute limit, then give every survey its kit in batches. Their time grows with the number of workspaces and surveys, so plan the window with room to spare. |
+| Automation that saves workspace custom CSS with an API key | A key's permissions can't be changed. Create a key with **Access Control** write on the organization and switch the automation to it, or move it to `PATCH /api/v3/brand-kits/{brandKitId}`, which needs the same. |
 
 ## Upgrade
 

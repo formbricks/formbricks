@@ -32,7 +32,12 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
+import {
+  V3SurveyBrandKitChangedError,
+  V3SurveyStaleError,
+  V3SurveyStoredDocumentError,
+  patchV3Survey,
+} from "../patch";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
 import { ZV3CreateSurveyBody } from "../schemas";
@@ -169,6 +174,12 @@ vi.mock("../patch", () => {
       }
     },
     V3SurveyStaleError,
+    V3SurveyBrandKitChangedError: class V3SurveyBrandKitChangedError extends Error {
+      constructor() {
+        super("The survey's brand kit changed since it was read. Re-read the survey and retry.");
+        this.name = "V3SurveyBrandKitChangedError";
+      }
+    },
     // Real behaviour, not a stub: the no-write path depends on this to reject a stale caller, so a
     // no-op mock here would let that regression back in without failing a test.
     assertV3SurveyPrecondition: (
@@ -2358,6 +2369,17 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(response.status).toBe(409);
     expect((await response.json()).detail).toBe(
       "The survey's targeting changed since it was read. Re-read the survey and retry."
+    );
+  });
+
+  test("maps a brand kit change made since the read to 409 (ENG-7670)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(new V3SurveyBrandKitChangedError());
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe(
+      "The survey's brand kit changed since it was read. Re-read the survey and retry."
     );
   });
 });

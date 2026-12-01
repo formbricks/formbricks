@@ -24,6 +24,9 @@ const valid = (color: string | null | undefined): string | undefined =>
 
 const WHITE = "#ffffff";
 
+/** The renderer's page without a background (`MediaBackground`'s `bg-slate-200`). */
+const DEFAULT_PAGE = "#e2e8f0";
+
 type TPalette = Partial<Record<TStylingColorKey, string>>;
 
 /** The surfaces that are colors of the palette itself; the page background is checked on its own. */
@@ -107,9 +110,20 @@ export const getKitContrastWarnings = (styling: TWorkspaceStyling): TKitContrast
 };
 
 /**
+ * The page a cardless link survey's content sits on: a solid color as the renderer shows it (brightness
+ * applied, white for an unset one), else the default page. An image, animation or upload has no single
+ * color, so it gives `null` and nothing is measured; the footer's white backdrop is behind the links only.
+ */
+const getCardlessPageSurface = (styling: TWorkspaceStyling): string | null => {
+  const bgType = styling.background?.bgType;
+  if (bgType === "color") return getFooterLinkSurface(styling);
+  return bgType ? null : DEFAULT_PAGE;
+};
+
+/**
  * A cardless link survey has no card: what would sit on the card (its text and brand fills) sits on the
  * page background. The background has no dark version (link surveys always show light), so this is
- * checked in Light only, against the surface the footer links measure too.
+ * checked in Light only.
  */
 const getCardlessWarnings = (
   styling: TWorkspaceStyling,
@@ -117,7 +131,8 @@ const getCardlessWarnings = (
   hideProgressBar: boolean
 ): TKitContrastWarning[] => {
   if (styling.cardArrangement?.linkSurveys !== "cardless") return [];
-  const page = getFooterLinkSurface(styling);
+  const page = getCardlessPageSurface(styling);
+  if (!page) return [];
   const warnings: TKitContrastWarning[] = [];
   const check = (key: TStylingColorKey, minimum: number) => {
     const color = palette[key];

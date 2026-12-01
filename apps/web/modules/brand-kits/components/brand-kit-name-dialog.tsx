@@ -42,6 +42,12 @@ export const BrandKitNameDialog = ({
     defaultValues: { name: initialName },
   });
 
+  // A pending save keeps the dialog up: its completion closes whatever dialog the caller shows by then.
+  const isSubmitting = form.formState.isSubmitting;
+  const dismiss = () => {
+    if (!isSubmitting) onClose();
+  };
+
   const submit: SubmitHandler<TBrandKitNameForm> = async ({ name }) => {
     try {
       await onSubmit(name);
@@ -52,7 +58,7 @@ export const BrandKitNameDialog = ({
   };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(open) => !open && dismiss()}>
       <DialogContent width="narrow">
         <FormProvider {...form}>
           <form onSubmit={form.handleSubmit(submit)} noValidate>
@@ -75,10 +81,10 @@ export const BrandKitNameDialog = ({
               />
             </DialogBody>
             <DialogFooter>
-              <Button type="button" variant="secondary" onClick={onClose}>
+              <Button type="button" variant="secondary" onClick={dismiss} disabled={isSubmitting}>
                 {t("common.cancel")}
               </Button>
-              <Button type="submit" loading={form.formState.isSubmitting}>
+              <Button type="submit" loading={isSubmitting}>
                 {submitLabel}
               </Button>
             </DialogFooter>
