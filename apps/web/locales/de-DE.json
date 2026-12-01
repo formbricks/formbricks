@@ -4360,6 +4360,7 @@
       "archive_survey_warning": "Diese Umfrage und alle zugehörigen Antworten werden nach 30 Tagen endgültig gelöscht.",
       "archive_survey_warning_exempt": "Für diese Umfrage gilt bis zum {date} eine Ausnahme von der Datenaufbewahrung. Sie und alle zugehörigen Antworten werden 30 Tage nach Ablauf der Ausnahme endgültig gelöscht.",
       "archiving_survey": "Umfrage wird archiviert...",
+      "brand_kit_not_available_in_copy_target": "{kit} ist in {workspace} nicht verfügbar, daher verwendet diese Kopie {fallbackKit}.",
       "change_status": "Status ändern",
       "completed_responses": "Abgeschlossen",
       "copy_survey": "Umfrage kopieren",

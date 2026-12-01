@@ -12,6 +12,7 @@ import { logger } from "@formbricks/logger";
 import { QUERY_RETRY } from "@/modules/api/lib/query-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { Button } from "@/modules/ui/components/button";
 import {
@@ -121,6 +122,14 @@ export const CopySurveyModal = ({
       const targetWorkspaceId = data.workspaceIds[index];
       const workspaceName = workspaces.find((w) => w.id === targetWorkspaceId)?.name ?? targetWorkspaceId;
       toast.error(`[${workspaceName}] - ${customCssNotice}`, { duration: 8000 });
+    });
+
+    // A copy whose source's brand kit isn't available in the target uses the target's default kit
+    // (ENG-7664). The notice names the workspace itself.
+    settled.forEach((outcome) => {
+      if (outcome.status !== "fulfilled") return;
+      const brandKitNotice = getBrandKitCopyNotice(outcome.value, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
     });
 
     errorsIndexes.forEach((index, idx) => {
