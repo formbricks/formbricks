@@ -5009,8 +5009,14 @@ checksums:
     workspace/surveys/edit/validation/is_not_between: 4579a41b4e74d940eb036e13b3c63258
     workspace/surveys/edit/validation/kb: 476c6cddd277e93a1bb7af4a763e95dc
     workspace/surveys/edit/validation/max_length: 6edf9e1149c3893da102d9464138da22
+    workspace/surveys/edit/validation/max_ranked_above_option_count: 51ce49152278a334b165cc32499b7f8e
+    workspace/surveys/edit/validation/max_ranked_below_min_ranked: b8bea6250119d9be4dec3229475cb02e
+    workspace/surveys/edit/validation/max_ranked_duplicate: c5a0e4f17b65aa35685112a644e6a669
+    workspace/surveys/edit/validation/max_ranked_not_whole_number: 5ad0734c52d4656de1e423cd10b4d59b
+    workspace/surveys/edit/validation/max_ranked_with_rank_all: c0f3435d4641e6ef4c8801d63ee3f0e0
     workspace/surveys/edit/validation/max_selections: 6edf9e1149c3893da102d9464138da22
     workspace/surveys/edit/validation/max_value: 6edf9e1149c3893da102d9464138da22
+    workspace/surveys/edit/validation/maximum_options_ranked: 840750455cc582c5386be320992b4eae
     workspace/surveys/edit/validation/mb: dbcf612f2d898197a764a442747b5c06
     workspace/surveys/edit/validation/min_length: 204dbf1f1b3aa34c8b981642b1694262
     workspace/surveys/edit/validation/min_selections: 204dbf1f1b3aa34c8b981642b1694262

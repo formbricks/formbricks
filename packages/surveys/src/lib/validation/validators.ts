@@ -18,6 +18,7 @@ import type {
   TValidationRuleParamsIsLessThan,
   TValidationRuleParamsIsNotBetweenFixed,
   TValidationRuleParamsMaxLength,
+  TValidationRuleParamsMaxRanked,
   TValidationRuleParamsMaxSelections,
   TValidationRuleParamsMaxValue,
   TValidationRuleParamsMinLength,
@@ -549,6 +550,27 @@ export const validators: Record<TValidationRuleType, TValidator> = {
     getDefaultMessage: (params: TValidationRuleParams, _element: TSurveyElement, t: TFunction): string => {
       const typedParams = params as TValidationRuleParamsMinRanked;
       return t("errors.minimum_options_ranked", { min: typedParams.min });
+    },
+  },
+  maxRanked: {
+    check: (
+      value: TResponseDataValue,
+      params: TValidationRuleParams,
+      element: TSurveyElement
+    ): TValidatorCheckResult => {
+      if (element.type !== "ranking") {
+        return { valid: true };
+      }
+      // Nothing ranked is the required check's concern, as for minRanked
+      if (!value || !Array.isArray(value) || value.length === 0) {
+        return { valid: true };
+      }
+      const typedParams = params as TValidationRuleParamsMaxRanked;
+      return { valid: value.length <= typedParams.max };
+    },
+    getDefaultMessage: (params: TValidationRuleParams, _element: TSurveyElement, t: TFunction): string => {
+      const typedParams = params as TValidationRuleParamsMaxRanked;
+      return t("errors.maximum_options_ranked", { max: typedParams.max });
     },
   },
   rankAll: {

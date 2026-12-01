@@ -11,6 +11,7 @@ import {
   createRuleParams,
   describeRelativeDateRule,
   getAvailableRuleTypes,
+  getMaxRankedRuleMessage,
   getRuleValue,
   isRelativeDateParams,
   parseDateRangeRuleValue,
@@ -153,8 +154,20 @@ describe("getAvailableRuleTypes", () => {
     const available = getAvailableRuleTypes(elementType, existingRules);
 
     expect(available).toContain("minRanked");
+    expect(available).toContain("maxRanked");
     expect(available).toContain("rankAll");
-    expect(available).toHaveLength(2);
+    expect(available).toHaveLength(3);
+  });
+
+  test("offers Maximum ranked next to Minimum ranked, but never together with Rank all", () => {
+    const rule = (type: TValidationRule["type"]): TValidationRule => ({ id: type, type, params: {} });
+
+    expect(getAvailableRuleTypes(TSurveyElementTypeEnum.Ranking, [rule("minRanked")])).toEqual([
+      "maxRanked",
+      "rankAll",
+    ]);
+    expect(getAvailableRuleTypes(TSurveyElementTypeEnum.Ranking, [rule("maxRanked")])).toEqual(["minRanked"]);
+    expect(getAvailableRuleTypes(TSurveyElementTypeEnum.Ranking, [rule("rankAll")])).toEqual(["minRanked"]);
   });
 
   test("should return file validation rules for fileUpload element", () => {
@@ -347,6 +360,11 @@ describe("getRuleValue", () => {
 });
 
 describe("createRuleParams", () => {
+  test("creates max params for maxRanked, defaulting to 3", () => {
+    expect(createRuleParams("maxRanked", 2)).toEqual({ max: 2 });
+    expect(createRuleParams("maxRanked")).toEqual({ max: 3 });
+  });
+
   test("should create params for minLength rule with value", () => {
     const params = createRuleParams("minLength", 10);
     expect(params).toEqual({ min: 10 });
@@ -725,5 +743,52 @@ describe("clampRelativeAmount", () => {
       });
       expect(result.success, `raw input ${JSON.stringify(raw)} should clamp to a valid amount`).toBe(true);
     }
+  });
+});
+
+describe("getMaxRankedRuleMessage", () => {
+  const t = (key: string, options?: Record<string, string | number>) =>
+    options ? `${key} ${JSON.stringify(options)}` : key;
+  const min = (value: number): TValidationRule => ({ id: "min", type: "minRanked", params: { min: value } });
+  const max = (value: number): TValidationRule => ({ id: "max", type: "maxRanked", params: { max: value } });
+  const rankAll: TValidationRule = { id: "all", type: "rankAll", params: {} };
+
+  test("is null for a Maximum ranked rule that fits", () => {
+    expect(getMaxRankedRuleMessage(max(3), [min(1), max(3)], 8, t)).toBeNull();
+  });
+
+  test("refuses Maximum ranked below Minimum ranked", () => {
+    expect(getMaxRankedRuleMessage(max(2), [min(3), max(2)], 8, t)).toBe(
+      'workspace.surveys.edit.validation.max_ranked_below_min_ranked {"min":3}'
+    );
+  });
+
+  test("refuses Maximum ranked above the number of options", () => {
+    expect(getMaxRankedRuleMessage(max(9), [max(9)], 8, t)).toBe(
+      'workspace.surveys.edit.validation.max_ranked_above_option_count {"count":8}'
+    );
+  });
+
+  test("refuses Maximum ranked together with Rank all", () => {
+    expect(getMaxRankedRuleMessage(max(3), [rankAll, max(3)], 8, t)).toBe(
+      "workspace.surveys.edit.validation.max_ranked_with_rank_all"
+    );
+  });
+
+  test("refuses a Maximum ranked that is not a whole number", () => {
+    expect(getMaxRankedRuleMessage(max(0), [max(0)], 8, t)).toBe(
+      "workspace.surveys.edit.validation.max_ranked_not_whole_number"
+    );
+  });
+
+  test("refuses a second Maximum ranked rule", () => {
+    const second: TValidationRule = { id: "max2", type: "maxRanked", params: { max: 1 } };
+    expect(getMaxRankedRuleMessage(second, [max(3), second], 8, t)).toBe(
+      "workspace.surveys.edit.validation.max_ranked_duplicate"
+    );
+  });
+
+  test("says nothing about other rules", () => {
+    expect(getMaxRankedRuleMessage(min(3), [min(3), max(2)], 8, t)).toBeNull();
   });
 });

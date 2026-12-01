@@ -134,6 +134,12 @@ export const RULE_TYPE_CONFIG: Record<
     valueType: "number",
     valuePlaceholder: "1",
   },
+  maxRanked: {
+    labelKey: "maximum_options_ranked",
+    needsValue: true,
+    valueType: "number",
+    valuePlaceholder: "3",
+  },
   rankAll: {
     labelKey: "rank_all_options",
     needsValue: false,

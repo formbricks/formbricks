@@ -79,6 +79,7 @@
     "max_length": "Zadaj maximálne {max} znakov",
     "max_selections": "Vyber maximálne {max} možností",
     "max_value": "Zadaj hodnotu najviac {max}",
+    "maximum_options_ranked": "Zoraď, prosím, najviac {max} možností",
     "min_length": "Zadaj aspoň {min} znakov",
     "min_selections": "Vyber aspoň {min} možností",
     "min_value": "Zadaj hodnotu aspoň {min}",
