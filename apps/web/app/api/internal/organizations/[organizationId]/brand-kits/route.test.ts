@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   isMultipleKitsAllowed: vi.fn(),
+  isRemoveBrandingAllowed: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
   get: vi.fn(),
@@ -24,6 +25,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getMultipleBrandKitsPermission: mocks.isMultipleKitsAllowed,
+  getRemoveBrandingPermission: mocks.isRemoveBrandingAllowed,
 }));
 vi.mock("@/modules/brand-kits/lib/kits", () => ({
   listBrandKits: mocks.list,
@@ -70,6 +72,7 @@ vi.mock("server-only", () => ({}));
 
 const {
   BrandKitAvailabilityInUseError,
+  BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameTakenError,
   BrandKitWorkspaceNotFoundError,
@@ -119,6 +122,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.can.mockResolvedValue(true);
   mocks.isMultipleKitsAllowed.mockResolvedValue(false);
+  mocks.isRemoveBrandingAllowed.mockResolvedValue(true);
   mocks.getOrganizationId.mockResolvedValue(ORG_ID);
   mocks.queueAuditEvent.mockResolvedValue(undefined);
 });
@@ -237,8 +241,47 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
       brandKitId: KIT_ID,
       ...body,
       principal: USER_ID,
+      isRemoveBrandingAllowed: true,
     });
     expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
+  });
+
+  test("saves the kit's favicon and link preview image, with whether the plan can remove branding (ENG-7667)", async () => {
+    mocks.isRemoveBrandingAllowed.mockResolvedValue(false);
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, faviconUrl: "/storage/ws/public/aeg.ico" },
+      previous: { name: "AEG", styling: KIT.styling, logo: null, customCss: null },
+      customCssWarnings: [],
+    });
+    const body = { faviconUrl: "/storage/ws/public/aeg.ico", linkPreviewImageUrl: null };
+
+    const response = await PATCH(write("PATCH", kitUrl, body), kitContext);
+
+    expect(response.status).toBe(200);
+    expect(mocks.isRemoveBrandingAllowed).toHaveBeenCalledWith(ORG_ID);
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ ...body, isRemoveBrandingAllowed: false })
+    );
+    expect(lastAudit()?.newObject).toMatchObject({ faviconUrl: "/storage/ws/public/aeg.ico" });
+  });
+
+  test("answers 403 brand_kit_images_plan_required for a new image the plan can't show", async () => {
+    mocks.update.mockRejectedValueOnce(new BrandKitImagesPlanRequiredError());
+
+    const response = await PATCH(
+      write("PATCH", kitUrl, { linkPreviewImageUrl: "https://cdn.example.com/aeg.png" }),
+      kitContext
+    );
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("brand_kit_images_plan_required");
+  });
+
+  test("refuses an image URL that is not a storage or http(s) URL", async () => {
+    const response = await PATCH(write("PATCH", kitUrl, { faviconUrl: "javascript:alert(1)" }), kitContext);
+
+    expect(response.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   test("maps CSS the plan or the processor refuses", async () => {
@@ -310,6 +353,7 @@ describe("kit settings (ENG-7666)", () => {
       brandKitId: KIT_ID,
       ...body,
       principal: USER_ID,
+      isRemoveBrandingAllowed: true,
     });
     expect(lastAudit()).toMatchObject({
       oldObject: { availability: "all", availableWorkspaceIds: [] },

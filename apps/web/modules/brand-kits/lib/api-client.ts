@@ -22,6 +22,9 @@ export type TBrandKitUpdateInput = {
   logo?: TLogo | null;
   customCss?: TCustomCssInput | null;
   availability?: TBrandKitAvailabilityInput;
+  /** ENG-7667: `null` removes it; a new one needs a plan that can remove branding. */
+  faviconUrl?: string | null;
+  linkPreviewImageUrl?: string | null;
 };
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "@formbricks/types/common";
+import { ZId, ZStorageUrl } from "@formbricks/types/common";
 import { CUSTOM_CSS_MAX_SOURCE_BYTES } from "@formbricks/types/custom-css";
 import { ZLogo } from "@formbricks/types/styling";
 import { ZWorkspaceStyling } from "@formbricks/types/workspace";
@@ -46,12 +46,16 @@ const ZBrandKitAvailability = z.discriminatedUnion("type", [
 
 const ZCssSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace).nullable();
 
+/** A kit image (favicon, link preview image): an uploaded image's storage path, or an http(s) URL. */
+const ZKitImageUrl = ZStorageUrl.max(WHITELABEL_IMAGE_URL_MAX_LENGTH).nullable().optional();
+
 /**
  * The kit editor's Style tab save (and Rename). Each field left out stays as it is. `styling` is the whole
  * theme, the lock (`allowStyleOverwrite`) included, with no unknown key at any depth and the same bounds on
  * every string and number as the Appearance page's save. `logo: null` removes the logo; `customCss` is
- * source only, `null` removes it. `availability` is the Settings tab's (ENG-7666); its lock is
- * `styling.allowStyleOverwrite`. Favicon, link preview image and logo placement are ENG-7667/7668.
+ * source only, `null` removes it. `faviconUrl` and `linkPreviewImageUrl` (ENG-7667): `null` removes one;
+ * a new one needs a plan that can remove branding. `availability` is the Settings tab's (ENG-7666); its
+ * lock is `styling.allowStyleOverwrite`. Logo placement is ENG-7668.
  */
 export const ZBrandKitUpdateBody = strictDeep(
   z.object({
@@ -65,13 +69,16 @@ export const ZBrandKitUpdateBody = strictDeep(
       .optional(),
     customCss: z.object({ light: ZCssSource, dark: ZCssSource }).nullable().optional(),
     availability: ZBrandKitAvailability.optional(),
+    faviconUrl: ZKitImageUrl,
+    linkPreviewImageUrl: ZKitImageUrl,
   })
 )
   .superRefine((body, ctx) => {
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
   })
   .refine((body) => Object.values(body).some((value) => value !== undefined), {
-    message: "Send at least one of name, styling, logo, customCss or availability.",
+    message:
+      "Send at least one of name, styling, logo, customCss, faviconUrl, linkPreviewImageUrl or availability.",
   });
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;

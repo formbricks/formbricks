@@ -33,6 +33,7 @@ import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
 import type { TBrandKitUpdateInput } from "../../lib/api-client";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
+import { type TBrandKitImages, getKitLinkPreview } from "../../lib/kit-images";
 import { brandKitsSettingsPath } from "../../lib/routes";
 import { getAvailabilityChange } from "../../lib/settings";
 import { BRAND_KIT_NAME_MAX_LENGTH, type TBrandKit, type TBrandKitAvailabilityInput } from "../../types";
@@ -55,6 +56,11 @@ export interface BrandKitEditorProps {
   /** Cloud: Scale (`custom-css`). Self-hosted: always. Removing CSS never needs it. */
   isCustomCssPlanAllowed: boolean;
   billingHref: string | null;
+  /** `getRemoveBrandingPermission`: the kit's favicon and link preview image need it (ENG-7667). */
+  isRemoveBrandingAllowed: boolean;
+  isFormbricksCloud: boolean;
+  /** Where the images' upgrade prompt leads: billing on Cloud, the licence request form self-hosted. */
+  upgradeHref: string;
 }
 
 /** Saved styling with nullish entries dropped, so they don't override the defaults the form starts from. */
@@ -67,6 +73,10 @@ const toAvailabilityDraft = (kit: TBrandKit): TBrandKitAvailabilityInput =>
   kit.availability === "all"
     ? { type: "all" }
     : { type: "workspaces", workspaceIds: kit.availableWorkspaceIds };
+const toImages = ({ faviconUrl, linkPreviewImageUrl }: TBrandKitImages): TBrandKitImages => ({
+  faviconUrl,
+  linkPreviewImageUrl,
+});
 
 const isSameLogo = (a: TLogo | null, b: TLogo | null) =>
   (a?.url ?? null) === (b?.url ?? null) && (a?.bgColor ?? null) === (b?.bgColor ?? null);
@@ -87,6 +97,9 @@ export const BrandKitEditor = ({
   publicDomain,
   isCustomCssPlanAllowed,
   billingHref,
+  isRemoveBrandingAllowed,
+  isFormbricksCloud,
+  upgradeHref,
 }: Readonly<BrandKitEditorProps>) => {
   const { t } = useTranslation();
   const { data: kit = initialKit } = useBrandKit({ organizationId, brandKitId: initialKit.id });
@@ -98,6 +111,7 @@ export const BrandKitEditor = ({
   });
   const [name, setName] = useState(initialKit.name);
   const [logo, setLogo] = useState<TLogo | null>(initialKit.logo);
+  const [images, setImages] = useState<TBrandKitImages>(() => toImages(initialKit));
   const [cssDraft, setCssDraft] = useState(() => toCustomCssDraft(initialKit.customCss));
   const [availability, setAvailability] = useState(() => toAvailabilityDraft(initialKit));
   const [availabilityInUse, setAvailabilityInUse] = useState<TBrandKitUsage | null>(null);
@@ -146,6 +160,10 @@ export const BrandKitEditor = ({
       styling,
       ...(name.trim() === kit.name ? {} : { name }),
       ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
+      ...(images.faviconUrl === kit.faviconUrl ? {} : { faviconUrl: images.faviconUrl }),
+      ...(images.linkPreviewImageUrl === kit.linkPreviewImageUrl
+        ? {}
+        : { linkPreviewImageUrl: images.linkPreviewImageUrl }),
       ...(cssStep === "submit" ? { customCss: normalizeCustomCssInput(cssDraft) } : {}),
       ...(availabilityChange ? { availability: availabilityChange } : {}),
     };
@@ -154,6 +172,7 @@ export const BrandKitEditor = ({
       form.reset(toFormStyling(saved.styling));
       setName(saved.name);
       setLogo(saved.logo);
+      setImages(toImages(saved));
       setCssDraft(toCustomCssDraft(saved.customCss));
       setAvailability(toAvailabilityDraft(saved));
       setAvailabilityInUse(null);
@@ -180,6 +199,14 @@ export const BrandKitEditor = ({
     { id: "settings", label: t("common.settings"), icon: SettingsIcon },
   ];
   const styling = form.watch();
+  const sampleSurvey = previewSurvey(name || kit.name, t);
+  // What a link survey on this kit shows in the browser tab; ENG-7400's link preview uses it too.
+  const linkPreview = getKitLinkPreview({
+    images,
+    surveyTitle: sampleSurvey.name,
+    brandColor: styling.brandColor?.light ?? undefined,
+    isRemoveBrandingAllowed,
+  });
 
   return (
     <FormProvider {...form}>
@@ -260,6 +287,15 @@ export const BrandKitEditor = ({
                   colors={colors}
                   isUnsplashConfigured={isUnsplashConfigured}
                   isStorageConfigured={isStorageConfigured}
+                  kitImages={{
+                    images,
+                    onChange: setImages,
+                    uploadWorkspaceId,
+                    isStorageConfigured,
+                    isRemoveBrandingAllowed,
+                    isFormbricksCloud,
+                    upgradeHref,
+                  }}
                 />
               ) : (
                 <SettingsTab
@@ -276,7 +312,8 @@ export const BrandKitEditor = ({
 
           <div className="hidden min-w-0 flex-1 bg-slate-100/70 p-4 lg:block">
             <ThemeStylingPreviewSurvey
-              survey={previewSurvey(name || kit.name, t)}
+              survey={sampleSurvey}
+              browserTab={{ title: linkPreview.title, faviconUrl: linkPreview.faviconUrl }}
               workspace={{ ...previewWorkspace, styling, logo }}
               appearance={appearance}
               onAppearanceChange={handleAppearanceChange}

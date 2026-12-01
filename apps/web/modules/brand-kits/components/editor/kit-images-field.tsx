@@ -1,0 +1,102 @@
+"use client";
+
+import { useTranslation } from "react-i18next";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { BRAND_KIT_FAVICON_MAX_SIZE_MB, type TBrandKitImages } from "../../lib/kit-images";
+import { KitImageInput } from "./kit-image-input";
+
+export interface KitImagesFieldProps {
+  images: TBrandKitImages;
+  onChange: (images: TBrandKitImages) => void;
+  /** Public storage is keyed by workspace; see `getBrandKitUploadWorkspaceId`. */
+  uploadWorkspaceId: string;
+  isStorageConfigured: boolean;
+  /** `getRemoveBrandingPermission`: `hide-branding` on Cloud, the licence self-hosted. */
+  isRemoveBrandingAllowed: boolean;
+  isFormbricksCloud: boolean;
+  /** Billing on Cloud, the licence request form self-hosted. */
+  upgradeHref: string;
+}
+
+/**
+ * The kit's favicon and link preview image (ENG-7667), in the Logo and images panel. Both follow
+ * remove-branding: without it the fields are locked behind an upgrade prompt, and a stored image is kept
+ * (and can be removed) but link surveys don't show it.
+ */
+export const KitImagesField = ({
+  images,
+  onChange,
+  uploadWorkspaceId,
+  isStorageConfigured,
+  isRemoveBrandingAllowed,
+  isFormbricksCloud,
+  upgradeHref,
+}: Readonly<KitImagesFieldProps>) => {
+  const { t } = useTranslation();
+  const hasStoredImage = images.faviconUrl !== null || images.linkPreviewImageUrl !== null;
+  const shared = {
+    uploadWorkspaceId,
+    isStorageConfigured,
+    isUploadDisabled: !isRemoveBrandingAllowed,
+  };
+
+  const fields = (
+    <>
+      <KitImageInput
+        {...shared}
+        label={t("workspace.settings.brand_kits.editor.favicon")}
+        hint={t("workspace.settings.brand_kits.editor.favicon_hint")}
+        emptyText={t("workspace.settings.brand_kits.editor.no_favicon")}
+        imageAlt={t("workspace.settings.brand_kits.editor.favicon")}
+        url={images.faviconUrl}
+        onChange={(faviconUrl) => onChange({ ...images, faviconUrl })}
+        allowedFileExtensions={["png", "jpeg", "jpg", "ico", "webp"]}
+        maxSizeMb={BRAND_KIT_FAVICON_MAX_SIZE_MB}
+        tooLargeMessage={t("workspace.settings.brand_kits.editor.favicon_too_large")}
+        shape="square"
+      />
+      <KitImageInput
+        {...shared}
+        label={t("workspace.settings.brand_kits.editor.link_preview_image")}
+        hint={t("workspace.settings.brand_kits.editor.link_preview_image_hint")}
+        emptyText={t("workspace.settings.brand_kits.editor.no_link_preview_image")}
+        imageAlt={t("workspace.settings.brand_kits.editor.link_preview_image")}
+        url={images.linkPreviewImageUrl}
+        onChange={(linkPreviewImageUrl) => onChange({ ...images, linkPreviewImageUrl })}
+        allowedFileExtensions={["png", "jpeg", "jpg", "webp"]}
+        shape="wide"
+      />
+    </>
+  );
+
+  if (isRemoveBrandingAllowed)
+    return <div className="space-y-4 border-t border-slate-100 pt-4">{fields}</div>;
+
+  return (
+    <div className="space-y-4 border-t border-slate-100 pt-4">
+      <UpgradePrompt
+        title={t("workspace.settings.brand_kits.editor.images_upgrade_title")}
+        description={t("workspace.settings.brand_kits.editor.images_upgrade_description")}
+        feature="brand_kit_images"
+        buttons={[
+          {
+            text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
+            href: upgradeHref,
+          },
+          { text: t("common.learn_more"), href: upgradeHref },
+        ]}
+      />
+      {hasStoredImage && (
+        <>
+          <Alert variant="info" alertRole="status">
+            <AlertDescription>
+              {t("workspace.settings.brand_kits.editor.images_kept_ignored")}
+            </AlertDescription>
+          </Alert>
+          {fields}
+        </>
+      )}
+    </div>
+  );
+};

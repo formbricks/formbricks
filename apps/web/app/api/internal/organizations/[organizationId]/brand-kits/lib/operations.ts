@@ -3,6 +3,7 @@ import { capCustomCssIssues, customCssErrorsToInvalidParams } from "@/app/api/v3
 import {
   createdResponse,
   noContentResponse,
+  problemBrandKitImagesPlanRequired,
   problemBrandKitsPlanRequired,
   problemConflict,
   problemCustomCssInvalid,
@@ -14,6 +15,7 @@ import {
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import {
   BrandKitAvailabilityInUseError,
+  BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
@@ -31,7 +33,10 @@ import {
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
-import { getMultipleBrandKitsPermission } from "@/modules/ee/license-check/lib/utils";
+import {
+  getMultipleBrandKitsPermission,
+  getRemoveBrandingPermission,
+} from "@/modules/ee/license-check/lib/utils";
 import type {
   TBrandKitCreateBody,
   TBrandKitUpdateBody,
@@ -64,6 +69,9 @@ const toProblem = (error: unknown, requestId: string, instance?: string): Respon
   }
   if (error instanceof BrandKitsPlanRequiredError) {
     return problemBrandKitsPlanRequired(requestId, instance);
+  }
+  if (error instanceof BrandKitImagesPlanRequiredError) {
+    return problemBrandKitImagesPlanRequired(requestId, error.message, instance);
   }
   if (error instanceof BrandKitInUseError) {
     return problemConflict(requestId, error.message, instance, {
@@ -179,6 +187,7 @@ export async function updateBrandKitOperation({
       brandKitId,
       ...body,
       principal: access.userId,
+      isRemoveBrandingAllowed: await getRemoveBrandingPermission(access.organizationId),
     });
   } catch (error) {
     return toProblem(error, context.requestId, context.instance);
@@ -193,6 +202,8 @@ export async function updateBrandKitOperation({
       customCss: result.kit.customCss,
       availability: result.kit.availability,
       availableWorkspaceIds: result.kit.availableWorkspaceIds,
+      faviconUrl: result.kit.faviconUrl,
+      linkPreviewImageUrl: result.kit.linkPreviewImageUrl,
     };
   }
   return successResponse(
