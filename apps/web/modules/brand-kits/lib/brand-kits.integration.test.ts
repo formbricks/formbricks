@@ -100,25 +100,28 @@ describe("brand kits", () => {
     expect(brandKitId).toBe(workspace.defaultBrandKitId);
   });
 
-  test("editing the theme and logo on the Appearance page edits the Workspace default kit its surveys use", async () => {
+  // A workspace manager must not change a kit other workspaces may share (review fix, ADR-0065).
+  test("a workspace update leaves the theme and logo of its Workspace default kit alone", async () => {
     const workspace = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
-    const survey = await prisma.survey.create({ data: { name: "NPS", workspaceId: workspace.id } });
-    const styling = { allowStyleOverwrite: false, brandColor: { light: "#0f766e" } };
-    const logo = { url: "https://cdn.example.com/logo.png", bgColor: "#ffffff" };
+    const before = await prisma.brandKit.findUniqueOrThrow({
+      where: { id: workspace.defaultBrandKitId },
+      select: { styling: true, logo: true },
+    });
 
-    const updated = await updateWorkspace(workspace.id, {
-      styling,
-      logo,
+    await updateWorkspace(workspace.id, {
+      name: "Deutschland",
+      styling: { allowStyleOverwrite: false, brandColor: { light: "#0f766e" } },
+      logo: { url: "https://cdn.example.com/logo.png", bgColor: "#ffffff" },
       expectedUpdatedAt: workspace.updatedAt,
     });
 
-    expect(updated).toMatchObject({ styling, logo });
-    const { brandKit } = await prisma.survey.findUniqueOrThrow({
-      where: { id: survey.id },
-      select: { brandKit: { select: { styling: true, logo: true } } },
-    });
-    expect(brandKit).toEqual({ styling, logo });
-    expect(await getWorkspace(workspace.id)).toMatchObject({ styling, logo });
+    expect(
+      await prisma.brandKit.findUniqueOrThrow({
+        where: { id: workspace.defaultBrandKitId },
+        select: { styling: true, logo: true },
+      })
+    ).toEqual(before);
+    expect(await getWorkspace(workspace.id)).toMatchObject({ name: "Deutschland" });
   });
 
   test("a link survey renders with its own kit, not its workspace's default kit", async () => {
@@ -150,17 +153,5 @@ describe("brand kits", () => {
     await prisma.brandKit.update({ where: { id: workspace.defaultBrandKitId }, data: { customCss: css } });
 
     expect(await getWorkspaceCustomCssRecord(workspace.id)).toEqual({ customCss: css, previous: null });
-  });
-
-  test("a logo save from a stale page is refused after a theme save", async () => {
-    const workspace = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
-    await updateWorkspace(workspace.id, { styling: { allowStyleOverwrite: true, roundness: 4 } });
-
-    await expect(
-      updateWorkspace(workspace.id, {
-        logo: { url: "https://cdn.example.com/logo.png" },
-        expectedUpdatedAt: workspace.updatedAt,
-      })
-    ).rejects.toThrow(/changed somewhere else/);
   });
 });
