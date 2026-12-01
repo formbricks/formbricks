@@ -1071,7 +1071,7 @@ A `preselectAnswer` action (ENG-7437) opens a later question with an answer alre
 for a single select (exactly one option, never `other`) or a multi select, or
 `"value": { "type": "static", "value": "<text>" }` for a free text question. Options go by id, so one action
 works in every survey language. In block rules the question must be in a later block; in `startLogic` it may
-be any question. The respondent can change the answer, and the response stores only what their page submits:
+be any of these questions, the first one included. The respondent can change the answer, and the response stores only what their page submits:
 a question on a page they never see stays unanswered.
 
 Input:
