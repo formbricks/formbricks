@@ -262,13 +262,14 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
     // Creatives reach sites only while the licence includes them (ENG-6602); nothing is written either
     // way, so ones that were Active show again by themselves once it does. The licence read is cached,
     // and this payload's own 60 s cache adds at most a minute to the licence's refresh. Each creative's
-    // look is computed from the workspace Look & Feel, never its survey's (ENG-3998).
+    // look starts from its Destination survey's kit, else the Workspace default kit, never from the
+    // survey's own styling (ENG-3998, ENG-7665).
     const creatives = (await getIsCreativesEnabled(workspaceData.organizationId))
       ? await toCreativePayloads(
           await withUpcomingCreatives(workspaceData.id, workspaceData.creatives, now),
           {
             publicDomain: getPublicDomain(),
-            workspaceStyling: workspaceData.defaultBrandKit.styling,
+            defaultKitStyling: workspaceData.defaultBrandKit.styling,
           }
         )
       : [];
