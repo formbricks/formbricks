@@ -230,6 +230,37 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
     expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
   });
 
+  test("saves the kit's logo placement and refuses one it does not know (ENG-7668)", async () => {
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, logoPlacement: "card" },
+      previous: {
+        name: KIT.name,
+        styling: KIT.styling,
+        logo: null,
+        customCss: null,
+        logoPlacement: "topLeft",
+      },
+      customCssWarnings: [],
+    });
+
+    const response = await PATCH(write("PATCH", kitUrl, { logoPlacement: "card" }), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.kit.logoPlacement).toBe("card");
+    expect(mocks.update).toHaveBeenCalledWith({
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      logoPlacement: "card",
+      principal: USER_ID,
+    });
+    expect(lastAudit()).toMatchObject({ newObject: { logoPlacement: "card" } });
+
+    mocks.update.mockClear();
+    const unknown = await PATCH(write("PATCH", kitUrl, { logoPlacement: "bottomLeft" }), kitContext);
+    expect(unknown.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
   test("maps CSS the plan or the processor refuses", async () => {
     mocks.update.mockRejectedValueOnce(new CustomCssPlanRequiredError());
     const plan = await PATCH(write("PATCH", kitUrl, { customCss: { light: "a{}", dark: null } }), kitContext);

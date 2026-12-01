@@ -609,3 +609,61 @@ describe("Survey flow wiring", () => {
     });
   });
 });
+
+describe("Survey card logo (brand kit logo placement on the card)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    offlineStorageMocks.countPendingResponses.mockResolvedValue(0);
+    offlineStorageMocks.getPendingResponses.mockResolvedValue([]);
+    offlineStorageMocks.getSurveyProgress.mockResolvedValue(null);
+    apiClientMocks.createDisplay.mockResolvedValue({ ok: true, data: { id: "display-created" } });
+    window.parent.postMessage = vi.fn();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  const renderWithCardLogo = (
+    cardLogo: { url: string; bgColor?: string; alt: string } | undefined,
+    styling: Record<string, unknown> = {}
+  ) =>
+    render(
+      <Survey
+        appUrl="http://localhost:3000"
+        workspaceId="ws1234567890123456789012"
+        survey={baseSurvey}
+        styling={styling as any}
+        isBrandingEnabled={false}
+        languageCode="en"
+        isSpamProtectionEnabled={false}
+        cardLogo={cardLogo}
+      />
+    );
+
+  test("shows the logo at the top of the current card", async () => {
+    renderWithCardLogo({ url: "https://cdn.example.com/logo.png", bgColor: "#ff0000", alt: "Company logo" });
+
+    await screen.findByTestId("submit-block-1");
+    const logos = screen.getAllByRole("img", { name: "Company logo" });
+    expect(logos).toHaveLength(1);
+    expect(logos[0].getAttribute("src")).toBe("https://cdn.example.com/logo.png");
+  });
+
+  test("shows no logo on the card without one", async () => {
+    renderWithCardLogo(undefined);
+
+    await screen.findByTestId("submit-block-1");
+    expect(screen.queryByRole("img")).toBeNull();
+  });
+
+  test("shows no logo on the card of a cardless survey, which has no card", async () => {
+    renderWithCardLogo(
+      { url: "https://cdn.example.com/logo.png", alt: "Company logo" },
+      { cardArrangement: { linkSurveys: "cardless", appSurveys: "straight" } }
+    );
+
+    await screen.findByTestId("submit-block-1");
+    expect(screen.queryByRole("img", { name: "Company logo" })).toBeNull();
+  });
+});

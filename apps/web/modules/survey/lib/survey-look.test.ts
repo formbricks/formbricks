@@ -108,6 +108,28 @@ describe("resolveSurveyLook", () => {
   });
 });
 
+describe("resolveSurveyLook logo placement (ENG-7668)", () => {
+  test("places the logo where the kit says", () => {
+    const look = resolveSurveyLook({ kit: { ...kit(false), logoPlacement: "card" }, survey: survey(false) });
+
+    expect(look.logoPlacement).toBe("card");
+  });
+
+  test("uses the kit's placement for a logo set by the survey's own styling", () => {
+    const look = resolveSurveyLook({
+      kit: { ...kit(true), logoPlacement: "topRight" },
+      survey: survey(true),
+    });
+
+    expect(look.logo).toBe(surveyLogo);
+    expect(look.logoPlacement).toBe("topRight");
+  });
+
+  test("keeps today's top left when the kit names no placement", () => {
+    expect(resolveSurveyLook({ kit: kit(false), survey: survey(false) }).logoPlacement).toBe("topLeft");
+  });
+});
+
 describe("isSurveyStylingApplied", () => {
   test("is on only when the kit allows survey-level styling and the survey uses it", () => {
     expect(isSurveyStylingApplied({ allowStyleOverwrite: true }, { overwriteThemeStyling: true })).toBe(true);

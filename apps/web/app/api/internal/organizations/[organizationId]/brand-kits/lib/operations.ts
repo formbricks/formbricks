@@ -168,6 +168,7 @@ export async function updateBrandKitOperation({
       styling: result.kit.styling,
       logo: result.kit.logo,
       customCss: result.kit.customCss,
+      logoPlacement: result.kit.logoPlacement,
     };
   }
   return successResponse(

@@ -3551,6 +3551,11 @@ checksums:
     workspace/settings/brand_kits/editor/css_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
     workspace/settings/brand_kits/editor/logo_and_images: 9f070b02eaf1db363497ba4c4c749a9d
+    workspace/settings/brand_kits/editor/logo_placement: 44d011384add0bdd44370cebd369b6fd
+    workspace/settings/brand_kits/editor/logo_placement_card: 9b2224f51624cd4bd869c10105a34f0c
+    workspace/settings/brand_kits/editor/logo_placement_top_center: d8a6e34769b45fdeca5aac41f7481420
+    workspace/settings/brand_kits/editor/logo_placement_top_left: 8ab3c5330351835a0abfe15887ed6a4a
+    workspace/settings/brand_kits/editor/logo_placement_top_right: df66e938c2e5eb75df3d984aec563ef0
     workspace/settings/brand_kits/editor/name_label: 894c682b4749be2ee173929f193cc103
     workspace/settings/brand_kits/editor/no_logo: 1aea62028d50fdcf3f0495aa68d7a331
     workspace/settings/brand_kits/editor/no_workspace: af935ed91a6d011ba3d3b14c6661035c

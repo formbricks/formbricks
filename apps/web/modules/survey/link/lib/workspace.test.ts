@@ -134,6 +134,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
             id: KIT_ID,
             styling: { primaryColor: "#000000" },
             logo: { url: "https://example.com/logo.png" },
+            logoPlacement: "topCenter",
             customCss: null,
           },
         ],
@@ -162,6 +163,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         name: "Test Workspace",
         styling: { primaryColor: "#000000" },
         logo: { url: "https://example.com/logo.png" },
+        logoPlacement: "topCenter",
         linkSurveyBranding: true,
         customHeadScripts: null,
       },
@@ -191,7 +193,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
             id: true,
             brandKits: {
               where: { id: KIT_ID },
-              select: { id: true, styling: true, logo: true, customCss: true },
+              select: { id: true, styling: true, logo: true, logoPlacement: true, customCss: true },
             },
             billing: {
               select: {

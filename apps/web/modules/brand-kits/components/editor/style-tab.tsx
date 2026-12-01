@@ -32,7 +32,9 @@ import {
   getCardSummary,
   getCustomCssSummary,
 } from "../../lib/editor-panels";
+import type { TBrandKitLogoPlacement } from "../../types";
 import { KitLogoField } from "./kit-logo-field";
+import { KitLogoPlacementField } from "./kit-logo-placement-field";
 import { StylePanel, Swatch } from "./style-panel";
 
 type TStylingForm = UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
@@ -50,6 +52,8 @@ interface StyleTabProps {
   form: UseFormReturn<TWorkspaceStyling>;
   logo: TLogo | null;
   onLogoChange: (logo: TLogo | null) => void;
+  logoPlacement: TBrandKitLogoPlacement;
+  onLogoPlacementChange: (placement: TBrandKitLogoPlacement) => void;
   customCss: TKitCustomCssEditor;
   appearance: TStylingAppearance;
   onAppearanceChange: (appearance: TStylingAppearance) => void;
@@ -67,14 +71,16 @@ interface StyleTabProps {
  * Logo and images, and Colors and text, start open; Card, Background and Custom CSS start folded and show
  * their values. The Light / Dark switch at the top of Colors and text is the preview's sun/moon.
  *
- * Extension points: ENG-7667 adds the favicon and link preview image, and ENG-7668 the logo placement, to
- * Logo and images; ENG-7669 replaces the dark-only contrast warning in Colors and text with one warning
+ * Extension points: ENG-7667 adds the favicon and link preview image to Logo and images (beside the logo
+ * placement, ENG-7668); ENG-7669 replaces the dark-only contrast warning in Colors and text with one warning
  * for Light and Dark.
  */
 export const StyleTab = ({
   form,
   logo,
   onLogoChange,
+  logoPlacement,
+  onLogoPlacementChange,
   customCss,
   appearance,
   onAppearanceChange,
@@ -133,7 +139,8 @@ export const StyleTab = ({
           uploadWorkspaceId={uploadWorkspaceId}
           isStorageConfigured={isStorageConfigured}
         />
-        {/* ENG-7668: logo placement. ENG-7667: favicon and link preview image. */}
+        <KitLogoPlacementField value={logoPlacement} onChange={onLogoPlacementChange} />
+        {/* ENG-7667: favicon and link preview image. */}
       </StylePanel>
 
       <StylePanel

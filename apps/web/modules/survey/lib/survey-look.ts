@@ -1,5 +1,7 @@
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLogo } from "@formbricks/types/styling";
+import { DEFAULT_LOGO_PLACEMENT } from "@/modules/brand-kits/lib/logo-placement";
+import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /**
  * How a survey looks (ENG-7659): the one place that decides it, for every surface that shows a survey
@@ -21,6 +23,8 @@ export interface TSurveyLookInput<K extends TKitLookStyling, S extends TSurveyLo
   kit: {
     styling: K;
     logo?: TLogo | null;
+    /** Where link surveys show the logo (ENG-7668). Left out: top left, where it always was. */
+    logoPlacement?: TBrandKitLogoPlacement | null;
     /** Stored kit Custom CSS. Server only: it carries the editable source. */
     customCss?: TCustomCssStored | null;
   };
@@ -40,6 +44,8 @@ export interface TSurveyLook<K, S> {
   isSurveyStylingApplied: boolean;
   /** The logo shown with the survey: one set in the applied styling, else the kit logo. */
   logo: TLogo | null;
+  /** Where link surveys show that logo: always the kit's, also for a logo set by the survey's own styling. */
+  logoPlacement: TBrandKitLogoPlacement;
   /** The Custom CSS that applies, still stored (source included); compile before sending it anywhere. */
   customCss: { kit: TCustomCssStored | null; survey: TCustomCssStored | null };
   /** Still the organization's favicon: kits copy it, and ENG-7667 moves the read to the kit. */
@@ -67,6 +73,7 @@ export const resolveSurveyLook = <K extends TKitLookStyling, S extends TSurveyLo
     styling,
     isSurveyStylingApplied: isApplied,
     logo: styling.logo?.url ? styling.logo : (kit.logo ?? null),
+    logoPlacement: kit.logoPlacement ?? DEFAULT_LOGO_PLACEMENT,
     customCss: {
       kit: kit.customCss ?? null,
       survey: isApplied ? (survey.customCss ?? null) : null,

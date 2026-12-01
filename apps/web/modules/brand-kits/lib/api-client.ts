@@ -1,7 +1,7 @@
 import type { TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
-import type { TBrandKit, TBrandKitSummary } from "../types";
+import type { TBrandKit, TBrandKitLogoPlacement, TBrandKitSummary } from "../types";
 import type { TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>
@@ -16,6 +16,7 @@ export type TBrandKitUpdateInput = {
   styling?: TWorkspaceStyling;
   logo?: TLogo | null;
   customCss?: TCustomCssInput | null;
+  logoPlacement?: TBrandKitLogoPlacement;
 };
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };

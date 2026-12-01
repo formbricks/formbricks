@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { TLogo } from "@formbricks/types/styling";
+import { type TLogoAlign, getLogoRowClassName } from "@/modules/brand-kits/lib/logo-placement";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 
 const CARDLESS_PREVIEW_LOGO_SLOT_ID = "formbricks-cardless-preview-logo-slot";
@@ -14,6 +15,8 @@ interface CardlessPreviewLogoProps {
   mountKey?: string | number;
   onLogoClick?: () => void;
   previewSurvey?: boolean;
+  /** The brand kit's logo placement along the row (ENG-7668). */
+  align?: TLogoAlign;
 }
 
 export const CardlessPreviewLogo = ({
@@ -23,6 +26,7 @@ export const CardlessPreviewLogo = ({
   mountKey,
   onLogoClick,
   previewSurvey = true,
+  align = "start",
 }: Readonly<CardlessPreviewLogoProps>) => {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -71,5 +75,9 @@ export const CardlessPreviewLogo = ({
     />
   );
 
-  return createPortal(content, mountNode);
+  // Top left keeps the row exactly as it always was; the other placements align the logo in it.
+  return createPortal(
+    align === "start" ? content : <div className={getLogoRowClassName(align)}>{content}</div>,
+    mountNode
+  );
 };
