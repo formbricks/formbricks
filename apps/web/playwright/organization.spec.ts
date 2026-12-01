@@ -2,6 +2,7 @@ import { expect } from "playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { invites } from "./utils/mock";
+import { seedPublishedSurvey } from "./utils/seed";
 
 test.describe("Invite, accept and remove organization member", async () => {
   let workspaceId: string | undefined;
@@ -146,14 +147,12 @@ test.describe("Organization general settings", () => {
       },
       select: { id: true, workspaces: { select: { id: true } } },
     });
-    await prisma.survey.create({
-      data: {
-        workspaceId: otherOrganization.workspaces[0].id,
-        createdBy: user.id,
-        name: "Other Organization Seed Survey",
-        status: "draft",
-        type: "link",
-      },
+    await seedPublishedSurvey({
+      workspaceId: otherOrganization.workspaces[0].id,
+      userId: user.id,
+      name: "Other Organization Seed Survey",
+      status: "draft",
+      elements: "none",
     });
 
     await user.login();

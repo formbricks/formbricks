@@ -15,6 +15,7 @@ import {
   setupDashboard,
 } from "./utils/dashboards";
 import { type HubRecord, createHubRecords, deleteHubTenant, isHubAndCubeReachable } from "./utils/hub";
+import { seedPublishedSurvey } from "./utils/seed";
 
 // ENG-6896 user stories, "Dashboard filters": anyone who can open a dashboard filters it for themselves in
 // the table toolbar (Filter → Advanced filter, chips); those filters live in the page URL and a cookie, never
@@ -239,13 +240,12 @@ const seed = async (browser: Browser): Promise<Seeded> => {
   };
 
   // The survey behind the visits, mapped into its dataset, is what offers "Delivery" to an answer rule.
-  const survey = await prisma.survey.create({
-    data: {
-      name: `Visit survey ${suffix}`,
-      workspaceId,
-      blocks: SURVEY_BLOCKS as never,
-      status: "inProgress",
-    },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: owner.id,
+    name: `Visit survey ${suffix}`,
+    elements: "none",
+    data: { blocks: SURVEY_BLOCKS as never },
   });
   const source = await prisma.feedbackSource.create({
     data: {

@@ -5,8 +5,14 @@ import * as xlsx from "xlsx";
 import { prisma } from "@formbricks/database";
 import { readZip } from "@/lib/analysis-export/__fixtures__/read-zip";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
-import { type TLegacyQuestions, seedPublishedSurvey, seedResponse } from "./utils/seed";
+import {
+  SEEDED_ENDING_HEADLINE,
+  type TLegacyQuestions,
+  seedPublishedSurvey,
+  seedResponse,
+} from "./utils/seed";
 
 /**
  * **Response export, end to end (ENG-1847, ENG-6794).**
@@ -26,12 +32,9 @@ import { type TLegacyQuestions, seedPublishedSurvey, seedResponse } from "./util
  *     says so.
  *  4. The survey is published, so the server refuses to change an answer code.
  */
-type I18n = { default: string };
-const i18nValue = (value: string): I18n => ({ default: value });
 
 const QUESTION = "How did you hear about us?";
 const COLOUR_QUESTION = "Which colour do you prefer?";
-const ENDING_HEADLINE = "Thanks!";
 const SPAM_ANSWER = "Spam spam spam";
 
 const UTM_QUERY = "utm_source=newsletter&utm_medium=email";
@@ -41,8 +44,6 @@ const BOM = "﻿";
 type TSeededSurvey = { id: string; openTextId: string; colourId: string };
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<TSeededSurvey> => {
-  const endings = [{ id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) }];
-
   const openTextId = createId();
   const colourId = createId();
   const questions = [
@@ -76,7 +77,6 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<TSeed
     userId: createdBy,
     name: "Response export survey",
     elements: questions as unknown as TLegacyQuestions,
-    endings,
     data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
@@ -91,7 +91,7 @@ const submitAnswer = async (page: Page, answer: string, colour: string): Promise
   await page.getByRole("button", { name: "Finish" }).click();
   // The ending card only renders once the ingest POST resolves; the first submission of a run can
   // take longer than the default 5s, so wait for the real signal.
-  await expect(page.getByText(ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
 };
 
 /** Picks an option of one of the modal's selects. */

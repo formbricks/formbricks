@@ -2,9 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
+import { MOCK_PASSWORD } from "./utils/mock";
 
 const name = "SignUp Flow User";
-const password = "Mock_password_for_testing_0nly";
+const password = MOCK_PASSWORD;
 
 /** A fresh address for every attempt, so a retry or a parallel worker never meets an existing account. */
 const uniqueSignupEmail = (prefix: string): string => {

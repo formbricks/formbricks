@@ -44,21 +44,6 @@ const getWorkspaceIdsForEmail = async (email: string) => {
   };
 };
 
-// List rows only: the overview never opens these surveys, so they carry no elements.
-const createSurveySeed = ({
-  workspaceId,
-  userId,
-  name,
-  status = "draft",
-  type = "link",
-}: {
-  workspaceId: string;
-  userId: string;
-  name: string;
-  status?: "draft" | "inProgress" | "paused" | "completed";
-  type?: "link" | "app";
-}) => seedPublishedSurvey({ workspaceId, userId, name, status, type, elements: "none" });
-
 test.describe("Survey overview", () => {
   test("loads surveys, applies filters and sort, and paginates with load more", async ({ page, users }) => {
     const timestamp = Date.now();
@@ -99,12 +84,13 @@ test.describe("Survey overview", () => {
     ];
 
     for (const surveyDefinition of surveyDefinitions) {
-      await createSurveySeed({
+      await seedPublishedSurvey({
         workspaceId,
         userId,
         name: surveyDefinition.name,
         status: surveyDefinition.status,
         type: surveyDefinition.type,
+        elements: "none",
       });
     }
 
@@ -171,8 +157,15 @@ test.describe("Survey overview", () => {
     const { id: userId, workspaceId } = user;
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
 
-    // The workspace's only survey, so deleting it empties the list.
-    const survey = await createSurveySeed({ workspaceId, userId, name: surveyName, status: "draft" });
+    // The workspace's only survey, so deleting it empties the list. List rows only: the overview never
+    // opens these surveys, so they carry no elements.
+    const survey = await seedPublishedSurvey({
+      workspaceId,
+      userId,
+      name: surveyName,
+      status: "draft",
+      elements: "none",
+    });
 
     await user.login();
     await page.goto(`/workspaces/${workspaceId}/surveys`);

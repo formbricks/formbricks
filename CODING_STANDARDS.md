@@ -344,9 +344,11 @@ Do:
 - E2E seeding: a spec that needs a survey and is not about building one gets it from `seedPublishedSurvey`
   in `apps/web/playwright/utils/seed.ts` (link or app, an element preset — `openText`, `kitchenSink`,
   `none` — or the spec's own legacy `questions` list), and a stored response from `seedResponse`, complete
-  or partial. The helper writes the ownership and visibility columns the app's own create path writes, so
-  do not hand-roll a `prisma.survey.create`; when ownership would hand the creator rights the test must
-  not have, pass `ownerId: null`. `user.login()` only signs in: it opens no page, so the test goes
+  or partial. The helper writes the ownership and visibility columns every app-created survey carries
+  (owner, by default the creator; visibility always `workspace`) and an app survey's trigger and private
+  segment, so do not hand-roll a `prisma.survey.create`; when ownership would hand the creator rights the
+  test must not have, pass `ownerId: null`. A spec about restricted surveys creates its survey through
+  `/api/v3/surveys` with the owner's session, as `survey-visibility.spec.ts` does. `user.login()` only signs in: it opens no page, so the test goes
   straight to its own page and reads ids from the fixture (`user.workspaceId`), never from the URL. Pass
   `{ openApp: true }` only when where the app lands the user is the subject. Host pages and links build
   on the `baseURL` fixture and listen on port 0, never a fixed port or `localhost:3000`, so the suite runs

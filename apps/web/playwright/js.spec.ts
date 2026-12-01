@@ -11,6 +11,7 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import {
   type SdkHostPage,
   collectCspViolations,
+  configuredAppUrl,
   expectNoCspViolations,
   serveSdkHostPage,
 } from "./utils/sdk-host-page";
@@ -22,7 +23,7 @@ test.describe("JS Package Test", async () => {
   test.setTimeout(3 * 60 * 1000);
   test.beforeAll(async () => {
     hostPage = await serveSdkHostPage({
-      appUrl: test.info().project.use.baseURL ?? "http://localhost:3000",
+      appUrl: configuredAppUrl(),
       getWorkspaceId: () => workspaceId || "",
     });
   });
@@ -335,8 +336,7 @@ test.describe("The visit: show conditions and attribution (ENG-3926, ENG-7430)",
   let hostUrl: string;
 
   test.beforeAll(async () => {
-    const appUrl = new URL(test.info().project.use.baseURL ?? "http://localhost:3000").origin;
-    ({ server, hostUrl } = await serveVisitHostPage(appUrl));
+    ({ server, hostUrl } = await serveVisitHostPage(configuredAppUrl()));
   });
 
   test.afterAll(async () => {

@@ -5,6 +5,7 @@ import path from "node:path";
 import { type Page } from "playwright";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey } from "./utils/seed";
 import { tableRow } from "./utils/table-toolbar";
 
 /**
@@ -78,29 +79,30 @@ test.describe("Survey import and export", () => {
 
     // A draft (a live survey can only be saved as new, not updated) with one question in English and
     // German. The German language does not exist in workspace B yet, so the import has to create it.
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId: sourceWorkspaceId,
-        createdBy: user.id,
-        name: surveyName,
-        status: "draft",
-        type: "link",
-        blocks: [
+    const blocks = [
+      {
+        id: createId(),
+        name: "Block 1",
+        elements: [
           {
             id: createId(),
-            name: "Block 1",
-            elements: [
-              {
-                id: createId(),
-                type: "openText",
-                headline: { default: headline, "de-DE": germanHeadline },
-                required: true,
-                inputType: "text",
-                charLimit: { enabled: false },
-              },
-            ],
+            type: "openText",
+            headline: { default: headline, "de-DE": germanHeadline },
+            required: true,
+            inputType: "text",
+            charLimit: { enabled: false },
           },
         ],
+      },
+    ];
+    const survey = await seedPublishedSurvey({
+      workspaceId: sourceWorkspaceId,
+      userId: user.id,
+      name: surveyName,
+      status: "draft",
+      elements: "none",
+      data: {
+        blocks,
         endings: [
           {
             id: createId(),
@@ -124,7 +126,7 @@ test.describe("Survey import and export", () => {
         },
       },
     });
-    const sourceHeadlines = headlinesOf(survey.blocks);
+    const sourceHeadlines = headlinesOf(blocks);
 
     await user.login();
     await page.goto(`/workspaces/${sourceWorkspaceId}/surveys`);

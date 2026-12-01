@@ -2,7 +2,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { type UsersFixture } from "../fixtures/users";
-import { buildKitchenSinkQuestions, i18nValue } from "./kitchen-sink";
+import { i18nValue } from "./kitchen-sink";
 import { type TLegacyQuestions, seedPublishedSurvey } from "./seed";
 
 // Specs import these from here; they live with the question list they describe.
@@ -154,23 +154,23 @@ const buildEndings = () => [
   },
 ];
 
-/** The two fixture question lists this file can create a survey from. */
-type FixtureQuestionList =
-  | ReturnType<typeof buildKitchenSinkQuestions>
-  | ReturnType<typeof buildAnsweredStatesQuestions>;
-
-/** Creates a published link survey from one of this file's fixture question lists. */
+/**
+ * Creates a published link survey with this suite's welcome and ending cards, from the kitchen-sink
+ * preset or the answered-states list.
+ */
 const createLinkSurvey = async (
   workspaceId: string,
   userId: string,
   name: string,
-  questionList: FixtureQuestionList
+  elements: "kitchenSink" | ReturnType<typeof buildAnsweredStatesQuestions>,
+  baseURL: string
 ): Promise<string> => {
   const survey = await seedPublishedSurvey({
     workspaceId,
     userId,
     name,
-    elements: questionList as unknown as TLegacyQuestions,
+    elements: elements === "kitchenSink" ? elements : (elements as unknown as TLegacyQuestions),
+    baseURL,
     endings: buildEndings(),
     data: { welcomeCard: buildWelcomeCard() as unknown as Prisma.InputJsonValue },
   });
@@ -287,13 +287,14 @@ export const seedAccessibilitySurveys = async (
   }
 
   const [mainSurveyId, rtlSurveyId, answeredStatesSurveyId] = await Promise.all([
-    createLinkSurvey(workspaceId, user.id, A11Y_SURVEY_NAME, buildKitchenSinkQuestions(baseURL)),
-    createLinkSurvey(workspaceId, user.id, `${A11Y_SURVEY_NAME} (RTL)`, buildKitchenSinkQuestions(baseURL)),
+    createLinkSurvey(workspaceId, user.id, A11Y_SURVEY_NAME, "kitchenSink", baseURL),
+    createLinkSurvey(workspaceId, user.id, `${A11Y_SURVEY_NAME} (RTL)`, "kitchenSink", baseURL),
     createLinkSurvey(
       workspaceId,
       user.id,
       A11Y_ANSWERED_STATES_SURVEY_NAME,
-      buildAnsweredStatesQuestions(baseURL)
+      buildAnsweredStatesQuestions(baseURL),
+      baseURL
     ),
   ]);
   await attachArabicLanguage(rtlSurveyId, workspaceId);

@@ -3,6 +3,7 @@ import http from "http";
 import { type AddressInfo } from "net";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
+import { configuredAppUrl } from "./utils/sdk-host-page";
 
 /**
  * A corner survey with no overlay must not take anything from the page it sits on.
@@ -140,9 +141,7 @@ test.describe("App survey widget does not block the host page", () => {
   // The port is ephemeral so parallel workers do not fight over it, and the response is
   // a constant so the server holds no per-test state.
   test.beforeAll(async () => {
-    const hostPage = buildHostPage(
-      new URL(test.info().project.use.baseURL ?? "http://localhost:3000").origin
-    );
+    const hostPage = buildHostPage(configuredAppUrl());
     server = http.createServer((_, res) => {
       res.writeHead(200, { "Content-Type": "text/html" });
       res.end(hostPage);

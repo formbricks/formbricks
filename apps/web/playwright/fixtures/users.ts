@@ -165,6 +165,9 @@ export const createUsersFixture = (page: Page, workerInfo: TestInfo): UsersFixtu
           });
 
           if (!params?.skipSurveySeed) {
+            // Not `seedPublishedSurvey`: this draft is in every test's tenant, so it stays unowned (no
+            // owner rights for a user whose role a spec narrows) and workspace-visible by column
+            // default, which `survey-visibility.spec.ts` relies on as a member's proof of access.
             await prisma.survey.create({
               data: {
                 workspaceId: workspace.id,

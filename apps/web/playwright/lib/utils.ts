@@ -7,11 +7,10 @@ export async function gotoSurveyTemplates(page: Page, workspaceId: string): Prom
 }
 
 /**
- * Opens the workspace's survey list. `user.login()` no longer lands there, so a test that starts from the
- * list (to create a survey in the editor, say) opens it by the seeded workspace id.
+ * Opens the workspace's survey list, the page a test starts from to create a survey in the editor.
+ * `user.login()` opens no page, so the test names the seeded workspace.
  */
-export async function gotoSurveyList(page: Page, workspaceId: string | undefined): Promise<string> {
-  if (!workspaceId) throw new Error("The test user has no workspace; create it without withoutWorkspace");
+export async function gotoSurveyList(page: Page, workspaceId: string | undefined): Promise<void> {
+  if (!workspaceId) throw new Error("The test user has no workspace: it was created withoutWorkspace");
   await page.goto(`/workspaces/${workspaceId}/surveys`);
-  return workspaceId;
 }

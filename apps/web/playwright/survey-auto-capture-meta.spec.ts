@@ -2,7 +2,8 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
+import { i18nValue } from "./utils/kitchen-sink";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * **Auto-captured browser context, end to end (ENG-1841).**
@@ -19,19 +20,14 @@ import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
  * A link survey is what a browser test can reach; the app-survey path (v1, chosen by the SDK when
  * the response carries a `userId`) is covered by the v1 route unit test instead.
  */
-type I18n = { default: string };
-const i18nValue = (value: string): I18n => ({ default: value });
 
 const QUESTION = "How did you hear about us?";
-const ENDING_HEADLINE = "Thanks!";
 
 /** The campaign the respondent's link advertises, and which the renderer must read back off it. */
 const UTM_QUERY =
   "utm_source=newsletter&utm_medium=email&utm_campaign=august-launch&utm_term=pricing&utm_content=hero-cta";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [{ id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) }];
-
   const questions = [
     {
       id: createId(),
@@ -49,7 +45,6 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     userId: createdBy,
     name: "Auto-captured metadata survey",
     elements: questions as unknown as TLegacyQuestions,
-    endings,
     data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
@@ -85,7 +80,7 @@ const submitAnswer = async (page: Page, answer: string): Promise<void> => {
   // The renderer shows "Sending responses…" until the ingest POST resolves, and the ending card only
   // after. The default 5s is not enough for the first submission of a run, so wait for the real
   // signal rather than a fixed sleep.
-  await expect(page.getByText(ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
 };
 
 test.describe("Auto-captured browser context on responses @slow", () => {

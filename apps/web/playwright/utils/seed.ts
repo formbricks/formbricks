@@ -24,8 +24,7 @@ export type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 /** Headline of the `openText` preset's only element. */
 export const OPEN_TEXT_PRESET_HEADLINE = "What would you like to know?";
-/** Placeholder of the `openText` preset's only element. */
-export const OPEN_TEXT_PRESET_PLACEHOLDER = "Type your answer here...";
+const OPEN_TEXT_PRESET_PLACEHOLDER = "Type your answer here...";
 /** Headline of the ending card every preset gets unless `endings` is overridden. */
 export const SEEDED_ENDING_HEADLINE = "Thanks!";
 
@@ -66,6 +65,25 @@ const resolveQuestions = (
   return buildOpenTextQuestions() as unknown as TLegacyQuestions;
 };
 
+/** The private segment `lib/survey/service.ts` `createPrivateSegmentForSurvey` gives a new app survey. */
+const createPrivateSegment = async (workspaceId: string): Promise<string> => {
+  const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+    where: { id: workspaceId },
+    select: { contactDirectoryId: true },
+  });
+  const segment = await prisma.segment.create({
+    data: {
+      title: `e2e-private-${createId()}`,
+      filters: [],
+      isPrivate: true,
+      workspaceId,
+      directoryId: contactDirectoryId,
+    },
+    select: { id: true },
+  });
+  return segment.id;
+};
+
 export interface SeedPublishedSurveyOptions {
   workspaceId: string;
   /** The survey's creator, normally the `users` fixture's `id`. */
@@ -84,7 +102,7 @@ export interface SeedPublishedSurveyOptions {
   endings?: unknown[];
   /** Required by the `kitchenSink` preset: the test's `baseURL` fixture. */
   baseURL?: string;
-  /** Defaults to `inProgress`, the published state. */
+  /** Defaults to `inProgress`, the published state. A spec that lists surveys may seed other states. */
   status?: "draft" | "inProgress" | "paused" | "completed";
   /**
    * Any other survey column (welcome card, styling, a feature flag, raw `blocks`). Spread last, so it
@@ -100,20 +118,25 @@ export interface SeedPublishedSurveyOptions {
 
 export interface SeededSurvey {
   id: string;
-  /** Element ids in order, for answers in `seedResponse` and selectors in the spec. */
-  elementIds: string[];
   /** App surveys only: the `key` of the code action that triggers it — pass to `formbricks.track()`. */
   actionKey?: string;
 }
 
 /**
- * Creates a published survey in the state the app's own create path leaves (`lib/survey/service.ts`
- * `attachSurveyCreationFactsToCreateData`): owned by its creator, visible to the whole workspace, and
- * marked `ownershipInitialized` — without that flag the 6.0 online upgrade would still treat it as an
- * unmigrated row. Keeping this state in one place is the point of the helper; do not hand-roll a
- * `prisma.survey.create` in a spec that only needs a survey to exist.
+ * Creates a published survey with the ownership and visibility facts every survey the app creates carries
+ * (`lib/survey/service.ts` `attachSurveyCreationFactsToCreateData`): an owner, by default its creator, an
+ * explicit visibility, and `ownershipInitialized` — without that flag the 6.0 online upgrade would still
+ * treat it as an unmigrated row. Keeping these columns in one place is the point of the helper; do not
+ * hand-roll a `prisma.survey.create` in a spec that only needs a survey to exist.
  *
- * An app survey re-displays on every trigger (`respondMultiple`, an explicit `recontactDays: 0`, no
+ * Visibility is always `workspace`, so every member who can reach the workspace sees the survey. That is
+ * what the app writes when the survey visibility gates are off, and what it writes for an API key. With
+ * the gates on (CI's licensed, readiness-marked setup) a survey created in the editor starts `restricted`
+ * instead (`lib/survey/visibility/creation.ts`); a spec about restricted surveys creates its survey
+ * through `/api/v3/surveys` with the owner's session, as `survey-visibility.spec.ts` does.
+ *
+ * An app survey gets what the app's create path gives one: a code action trigger and a private targeting
+ * segment with no filters, in the workspace's contact directory. It re-displays on every trigger (`respondMultiple`, an explicit `recontactDays: 0`, no
  * delay), so a spec can open it repeatedly. The explicit 0 matters: null falls through to
  * `Workspace.recontactDays`, which defaults to 7, and a second `track()` would silently show nothing.
  */
@@ -145,6 +168,7 @@ export const seedPublishedSurvey = async (options: SeedPublishedSurveyOptions): 
       select: { id: true },
     });
     appFields = {
+      segmentId: await createPrivateSegment(workspaceId),
       displayOption: "respondMultiple",
       recontactDays: 0,
       delay: 0,
@@ -170,11 +194,12 @@ export const seedPublishedSurvey = async (options: SeedPublishedSurveyOptions): 
     select: { id: true },
   });
 
-  return {
-    id: survey.id,
-    elementIds: (questions as unknown as { id: string }[]).map((question) => question.id),
-    actionKey,
-  };
+  if (appFields.segmentId) {
+    // The app titles a survey's private segment with the survey id, which only exists now.
+    await prisma.segment.update({ where: { id: appFields.segmentId }, data: { title: survey.id } });
+  }
+
+  return { id: survey.id, actionKey };
 };
 
 export interface SeedResponseOptions {

@@ -1,4 +1,4 @@
-import { type Page, expect } from "@playwright/test";
+import { type Page, expect, test } from "@playwright/test";
 import { randomBytes } from "node:crypto";
 import http from "node:http";
 import { type AddressInfo } from "node:net";
@@ -63,6 +63,17 @@ export const buildHostCsp = (nonce: string, appUrl: string): string =>
     `img-src ${appUrl}`,
     `font-src ${appUrl}`,
   ].join("; ");
+
+/**
+ * The app's origin from the project's `baseURL`, for code that cannot take the `baseURL` fixture (a
+ * `beforeAll` hook). `playwright.config.ts` always sets it, from `PLAYWRIGHT_BASE_URL` when given, so a
+ * missing value is a broken config rather than a reason to guess a port.
+ */
+export const configuredAppUrl = (): string => {
+  const { baseURL } = test.info().project.use;
+  if (!baseURL) throw new Error("playwright.config.ts sets no baseURL for this project");
+  return new URL(baseURL).origin;
+};
 
 export interface SdkHostPage {
   url: string;
