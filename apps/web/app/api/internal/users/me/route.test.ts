@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { AuthorizationError, TooManyRequestsError } from "@formbricks/types/errors";
-import { SIGNUP_NAME_MAX } from "@/app/api/internal/signups/schemas";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { SIGNUP_NAME_MAX } from "@/modules/auth/signup/lib/signup-input";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST as REQUEST_DELETION } from "./deletion-requests/route";
 import { GET as GET_NOTIFICATIONS, PATCH as PATCH_NOTIFICATIONS } from "./notification-settings/route";

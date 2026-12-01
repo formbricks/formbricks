@@ -31,6 +31,7 @@ import {
   useSurveyStatusChangeWithCreatives,
 } from "@/modules/ee/creatives/hooks/use-survey-linked-creatives";
 import { getLinkedCreativesBlockers, joinCreativeNames } from "@/modules/ee/creatives/lib/survey-side";
+import { ArchiveSurveyRetentionWarning } from "@/modules/ee/data-retention/components/survey/archive-survey-retention-warning";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useExportSurvey } from "@/modules/survey/export/hooks/use-export-survey";
 import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
@@ -39,6 +40,7 @@ import { RenameSurveyModal } from "@/modules/survey/list/components/rename-surve
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
+import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
 import { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { CollaborateModal } from "@/modules/survey/visibility/components/collaborate-modal";
 import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/survey/visibility/lib/state";
@@ -338,7 +340,7 @@ export const SurveyDropDownMenu = ({
                 <Link
                   className="flex w-full items-center"
                   href={editHref}
-                  onClick={survey.responseCount > 0 ? handleEditforActiveSurvey : undefined}>
+                  onClick={shouldWarnBeforeEditing(survey) ? handleEditforActiveSurvey : undefined}>
                   <SquarePenIcon className="mr-2 size-4" />
                   {t("common.edit")}
                 </Link>
@@ -521,7 +523,8 @@ export const SurveyDropDownMenu = ({
           }
           body={
             <div className="space-y-3 whitespace-normal">
-              <p>{t("workspace.surveys.archive_survey_warning")}</p>
+              {/* Dialog content mounts only while open, so the retention request waits for the dialog. */}
+              <ArchiveSurveyRetentionWarning surveyId={survey.id} />
               {archiveLinkedCreatives.length > 0 && (
                 <Alert variant="warning" alertRole="status">
                   <AlertTitle>{t("workspace.creatives.survey_side.archive_note_title")}</AlertTitle>
@@ -576,7 +579,7 @@ export const SurveyDropDownMenu = ({
         />
       )}
 
-      {canManageSurvey && survey.responseCount > 0 && (
+      {canManageSurvey && shouldWarnBeforeEditing(survey) && (
         <EditPublicSurveyAlertDialog
           open={isCautionDialogOpen}
           setOpen={setIsCautionDialogOpen}

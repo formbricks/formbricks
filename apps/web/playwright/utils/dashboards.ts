@@ -85,7 +85,22 @@ export const setupDashboard = async (
       workspaceId,
       createdBy: owner.id,
       filters: filters as unknown as object[],
-      widgets: { create: { chartId: chart.id, layout: { x: 0, y: 0, w: 6, h: 4 }, order: 0 } },
+    },
+  });
+  // Every dashboard has a page; the chart sits on its first.
+  await prisma.dashboardPage.create({
+    data: {
+      dashboardId: dashboard.id,
+      name: "Overview",
+      order: 0,
+      widgets: {
+        create: {
+          dashboardId: dashboard.id,
+          chartId: chart.id,
+          layout: { x: 0, y: 0, w: 6, h: 4 },
+          order: 0,
+        },
+      },
     },
   });
 
@@ -117,8 +132,7 @@ export const setupDashboard = async (
  */
 export const addDashboardViewer = async (
   users: UsersFixture,
-  setup: Pick<DashboardSetup, "organizationId" | "teamId">,
-  { inTeam = true }: { inTeam?: boolean } = {}
+  setup: Pick<DashboardSetup, "organizationId" | "teamId">
 ): Promise<UserFixture> => {
   const viewer = await users.create({ withoutWorkspace: true });
   if (viewer.organizationId) {
@@ -136,13 +150,11 @@ export const addDashboardViewer = async (
       accepted: true,
     },
   });
-  if (inTeam) {
-    await prisma.teamUser.create({ data: { teamId: setup.teamId, userId: viewer.id, role: "contributor" } });
-  }
+  await prisma.teamUser.create({ data: { teamId: setup.teamId, userId: viewer.id, role: "contributor" } });
   return viewer;
 };
 
-const waitForOutboxDelivered = async (id: string): Promise<void> => {
+export const waitForOutboxDelivered = async (id: string): Promise<void> => {
   const deadline = Date.now() + 20_000;
   for (;;) {
     const pending = await prisma.authzedProjectionOutbox.count({

@@ -457,6 +457,58 @@ describe("renderEmbedSurveyPreviewEmail", () => {
   });
 });
 
+// What the summary modal's Email embed shows a respondent to click: each link opens the survey in a new
+// tab, and its input is drawn in the survey's own input background.
+describe("preview email links", () => {
+  const anchorAround = (html: string, text: string) => {
+    const anchor = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/g)].find(([, , content]) =>
+      content.includes(text)
+    );
+    if (!anchor) throw new Error(`No link around ${text}`);
+    const [, attributes, content] = anchor;
+    return { attributes: decodeSerializedHrefEntities(attributes), content };
+  };
+  const tintedStyling = { ...EMBED_SURVEY_PREVIEW_STYLING, inputBgColor: { light: "#edf0f9" } };
+  const renderFragment = async (type: TSurveyElementTypeEnum) =>
+    extractEmailBodyFragment(
+      await getPreviewEmailTemplateHtml(
+        createEmbedSurveyPreviewEmailSurvey(type),
+        EMBED_SURVEY_PREVIEW_SURVEY_URL,
+        tintedStyling,
+        EMBED_SURVEY_PREVIEW_LOCALE,
+        mockPreviewT
+      )
+    );
+
+  test("an option is a card link that prefills its answer, styled like the survey's options", async () => {
+    const apples = anchorAround(await renderFragment(TSurveyElementTypeEnum.MultipleChoiceMulti), "Apples");
+
+    expect(apples.attributes).toContain('target="_blank"');
+    expect(apples.attributes).toContain(
+      `preview=true&${EMBED_SURVEY_PREVIEW_QUESTION_ID}=${EMBED_SURVEY_PREVIEW_CHOICE_IDS.apples}&skipPrefilled=true`
+    );
+    expect(apples.attributes).toContain("background-color:#edf0f9 !important");
+    expect(apples.attributes).toContain("border-radius:8px");
+    expect(apples.attributes).toContain("padding-top:16px");
+    expect(apples.attributes).toMatch(/font-family:Inter/);
+    // The checkbox in front of the label.
+    expect(apples.content).toMatch(/<span[^>]*style="[^"]*height:1rem[^"]*border-radius:0.25rem/);
+  });
+
+  // An open text question has no answer to prefill, so its whole input opens the survey instead.
+  test("a non-option question stays one link to the survey, without prefilling", async () => {
+    const fragment = await renderFragment(TSurveyElementTypeEnum.OpenText);
+    const input = anchorAround(fragment, EMBED_SURVEY_PREVIEW_OPEN_TEXT_PLACEHOLDER);
+
+    expect(input.attributes).toContain('target="_blank"');
+    expect(input.attributes).toContain(`href="${EMBED_SURVEY_PREVIEW_SURVEY_URL}?preview=true"`);
+    expect(input.attributes).not.toContain("skipPrefilled");
+    expect(fragment).toMatch(
+      /<div\b[^>]*style="[^"]*background-color:#edf0f9 !important[^"]*border-radius:8px[^"]*padding:8px 8px[^"]*"[^>]*>\s*<a\b/
+    );
+  });
+});
+
 // The sanitized headline is safe on its own, but two later steps scan the rendered email as a string:
 // react-email's `render` drops the first `<!DOCTYPE…>` it finds, and `extractEmailBodyFragment` cuts
 // between the first `<body` and the next `</body>`. Markup left inside an attribute value turns live

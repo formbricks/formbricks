@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import {
   INVITE_TOKEN_INVALID_ERROR_CODE,
   PASSWORD_COMPROMISED_ERROR_CODE,
+  SETUP_TOKEN_INVALID_ERROR_CODE,
   SIGNUP_DISABLED_ERROR_CODE,
   SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE,
   TooManyRequestsError,
@@ -12,7 +13,9 @@ import {
 import { PRE_LOGIN_BODY_LIMIT_BYTES } from "@/app/api/internal/lib/limits";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { flushAfter } from "@/integration/after";
-import { getIsFreshInstance } from "@/lib/instance/service";
+import { reconcileOrganizationMembership } from "@/lib/authzed/organization-membership";
+import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { getIsFreshInstance, markInstanceSetupCompleted } from "@/lib/instance/service";
 import { createEmailToken, verifyInviteToken } from "@/lib/jwt";
 import { createMembership } from "@/lib/membership/service";
 import { createOrganization } from "@/lib/organization/service";
@@ -27,7 +30,12 @@ import {
   readSignupIntent,
 } from "@/modules/auth/lib/signup-intent";
 import { updateUser } from "@/modules/auth/lib/user";
-import { deleteInvite, getInvite, resolveInviteMatch } from "@/modules/auth/signup/lib/invite";
+import {
+  InviteNoLongerValidError,
+  acceptInviteInTransaction,
+  getInvite,
+  resolveInviteMatch,
+} from "@/modules/auth/signup/lib/invite";
 import { verifyTurnstileToken } from "@/modules/auth/signup/lib/utils";
 import { applyIPRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -90,11 +98,13 @@ vi.mock("@/lib/user/service", () => ({ getUserByEmail: vi.fn() }));
 vi.mock("@/modules/auth/lib/user", () => ({ updateUser: vi.fn() }));
 vi.mock("@/lib/jwt", () => ({ verifyInviteToken: vi.fn(), createEmailToken: vi.fn() }));
 vi.mock("@/modules/auth/signup/lib/invite", () => ({
+  InviteNoLongerValidError: class InviteNoLongerValidError extends Error {},
+  acceptInviteInTransaction: vi.fn(),
   getInvite: vi.fn(),
-  deleteInvite: vi.fn(),
   resolveInviteMatch: vi.fn(),
 }));
-vi.mock("@/modules/auth/signup/lib/team", () => ({ createTeamMembership: vi.fn() }));
+vi.mock("@/lib/authzed/organization-membership", () => ({ reconcileOrganizationMembership: vi.fn() }));
+vi.mock("@/lib/authzed/team-workspace", () => ({ reconcileTeamWorkspaceRelationships: vi.fn() }));
 vi.mock("@/modules/auth/signup/lib/utils", () => ({ verifyTurnstileToken: vi.fn() }));
 vi.mock("@/lib/membership/service", () => ({ createMembership: vi.fn() }));
 vi.mock("@/lib/organization/service", () => ({ createOrganization: vi.fn(), getOrganization: vi.fn() }));
@@ -111,7 +121,10 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsMultiOrgEnabled: v
 vi.mock("@/modules/ee/mailing/lib/mailing-subscription", () => ({ subscribeUserToMailingList: vi.fn() }));
 vi.mock("@/modules/email", () => ({ sendInviteAcceptedEmail: vi.fn() }));
 vi.mock("@/modules/workspaces/settings/lib/workspace", () => ({ createWorkspace: vi.fn() }));
-vi.mock("@/lib/instance/service", () => ({ getIsFreshInstance: vi.fn() }));
+vi.mock("@/lib/instance/service", () => ({
+  getIsFreshInstance: vi.fn(),
+  markInstanceSetupCompleted: vi.fn(),
+}));
 
 // Getters so individual tests can flip the Cloud gate / invite kill-switch / Turnstile at runtime. The
 // real signup-email-domain utility reads these through live bindings; only the constants are mocked.
@@ -121,6 +134,7 @@ const constantsOverrides = vi.hoisted(() => ({
   SIGNUP_ENABLED: true,
   IS_TURNSTILE_CONFIGURED: false,
   TURNSTILE_SECRET_KEY: undefined as string | undefined,
+  SETUP_TOKEN: undefined as string | undefined,
 }));
 
 vi.mock("@/lib/constants", async (importOriginal) => ({
@@ -144,6 +158,9 @@ vi.mock("@/lib/constants", async (importOriginal) => ({
   },
   get SIGNUP_ENABLED() {
     return constantsOverrides.SIGNUP_ENABLED;
+  },
+  get SETUP_TOKEN() {
+    return constantsOverrides.SETUP_TOKEN;
   },
 }));
 
@@ -194,6 +211,7 @@ const acceptInvite = () => {
   vi.mocked(resolveInviteMatch).mockResolvedValue("valid");
   vi.mocked(verifyInviteToken).mockReturnValue({ inviteId: "invite-1", email: "ada@example.com" });
   vi.mocked(getInvite).mockResolvedValue(validInvite as never);
+  vi.mocked(acceptInviteInTransaction).mockResolvedValue({ teamIds: [] });
 };
 
 beforeEach(() => {
@@ -204,7 +222,9 @@ beforeEach(() => {
   constantsOverrides.SIGNUP_ENABLED = true;
   constantsOverrides.IS_TURNSTILE_CONFIGURED = false;
   constantsOverrides.TURNSTILE_SECRET_KEY = undefined;
+  constantsOverrides.SETUP_TOKEN = undefined;
   vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+  vi.mocked(markInstanceSetupCompleted).mockResolvedValue(undefined);
   vi.mocked(applyIPRateLimit).mockResolvedValue({ allowed: true });
   vi.mocked(getUserByEmail).mockResolvedValue(createdUser as never);
   vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
@@ -457,9 +477,9 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
     );
   });
 
-  // The notice to the inviter is sent after the membership exists, so a failed send must not fail the
-  // sign-up or leave the used invite behind.
-  test("completes an invite sign-up and deletes the invite when the inviter's notice fails", async () => {
+  // The notice to the inviter is sent after the acceptance committed, so a failed send must not fail the
+  // sign-up.
+  test("completes an invite sign-up when the inviter's notice fails", async () => {
     acceptInvite();
     vi.mocked(sendInviteAcceptedEmail).mockRejectedValue(new Error("smtp unavailable"));
 
@@ -467,8 +487,43 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
     await flushAfter();
 
     expect(await response.json()).toEqual(SUCCESS);
-    expect(createMembership).toHaveBeenCalled();
-    expect(deleteInvite).toHaveBeenCalledWith("invite-1");
+    // Spending the invite, the membership and the copied Member attribute values commit as one (ENG-7468).
+    expect(acceptInviteInTransaction).toHaveBeenCalledWith(validInvite, createdUser.id);
+    expect(createMembership).not.toHaveBeenCalled();
+  });
+
+  // SpiceDB follows PostgreSQL only once the acceptance committed, for the membership and each team written.
+  test("projects the accepted membership and its teams after the acceptance commits", async () => {
+    acceptInvite();
+    vi.mocked(acceptInviteInTransaction).mockResolvedValue({ teamIds: ["team-1"] });
+
+    await signUp({ ...baseInput, inviteToken: "invite-jwt-123" });
+    await flushAfter();
+
+    expect(reconcileOrganizationMembership).toHaveBeenCalledWith("org-1", createdUser.id);
+    expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
+      teamMemberships: [{ teamId: "team-1", userId: createdUser.id }],
+    });
+    expect(vi.mocked(acceptInviteInTransaction).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(reconcileOrganizationMembership).mock.invocationCallOrder[0]
+    );
+  });
+
+  // An invite spent or expired between the admission check and the acceptance rolls the acceptance back,
+  // granting nothing; the account is recorded as a failed provisioning.
+  test("grants nothing when the invite was spent during the sign-up", async () => {
+    acceptInvite();
+    vi.mocked(acceptInviteInTransaction).mockRejectedValue(new InviteNoLongerValidError());
+
+    const response = await signUp({ ...baseInput, inviteToken: "invite-jwt-123" });
+    await flushAfter();
+
+    expect(await response.json()).toEqual(SUCCESS);
+    expect(reconcileOrganizationMembership).not.toHaveBeenCalled();
+    expect(sendInviteAcceptedEmail).not.toHaveBeenCalled();
+    expect(createdAuditEvents()).toEqual([
+      expect.objectContaining({ organizationId: UNKNOWN_DATA, status: "failure" }),
+    ]);
   });
 
   // Regression: signup-form.tsx sends `inviteToken: inviteToken ?? ""`, so an uninvited sign-up arrives
@@ -505,7 +560,7 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
       // The stable code, not just "some error": the sign-up form maps this to localized copy.
       expect(response.status).toBe(422);
       expect(await reasonOf(response)).toBe(INVITE_TOKEN_INVALID_ERROR_CODE);
-      expect(createMembership).not.toHaveBeenCalled();
+      expect(acceptInviteInTransaction).not.toHaveBeenCalled();
       // Rejected before the account is written, so a bad token leaves no orphaned user behind.
       expect(auth.api.signUpEmail).not.toHaveBeenCalled();
       // A refusal is still audited, as a failure.
@@ -650,12 +705,69 @@ describe("POST /api/internal/signups — signup verification email callbackURL",
       expect(auth.api.signUpEmail).toHaveBeenCalled();
     });
 
+    // ENG-7313: with SETUP_TOKEN configured, the fresh-instance exception requires the token the setup
+    // form carries. The route is the only caller that can present it.
+    describe("with SETUP_TOKEN configured", () => {
+      const token = "0123456789abcdef-setup-token";
+      beforeEach(() => {
+        constantsOverrides.SETUP_TOKEN = token;
+        vi.mocked(getIsFreshInstance).mockResolvedValue(true);
+      });
+
+      test("refuses a fresh-instance signup with no token and creates no user", async () => {
+        const response = await signUp();
+
+        expect(response.status).toBe(422);
+        expect(await reasonOf(response)).toBe(SETUP_TOKEN_INVALID_ERROR_CODE);
+        expect(auth.api.signUpEmail).not.toHaveBeenCalled();
+        expect(markInstanceSetupCompleted).not.toHaveBeenCalled();
+      });
+
+      test("refuses a wrong token and creates no user", async () => {
+        const response = await signUp({ ...baseInput, setupToken: "not-the-token" });
+
+        expect(response.status).toBe(422);
+        expect(await reasonOf(response)).toBe(SETUP_TOKEN_INVALID_ERROR_CODE);
+        expect(auth.api.signUpEmail).not.toHaveBeenCalled();
+        expect(markInstanceSetupCompleted).not.toHaveBeenCalled();
+      });
+
+      test("logs a wrong-token attempt for the operator, without the token or the address", async () => {
+        await signUp({ ...baseInput, setupToken: "not-the-token" });
+
+        expect(logger.warn).toHaveBeenCalledWith(
+          { layer: "sign-up-route", reason: SETUP_TOKEN_INVALID_ERROR_CODE },
+          "Rejected a fresh-instance sign-up without the correct setup token"
+        );
+        expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain("not-the-token");
+        expect(JSON.stringify(vi.mocked(logger.warn).mock.calls)).not.toContain(baseInput.email);
+      });
+
+      test("admits the right token and records the instance as set up", async () => {
+        const response = await signUp({ ...baseInput, setupToken: token });
+
+        expect(response.status).toBe(200);
+        expect(auth.api.signUpEmail).toHaveBeenCalled();
+        expect(markInstanceSetupCompleted).toHaveBeenCalledTimes(1);
+      });
+
+      test("does not make a closed instance fresh again", async () => {
+        vi.mocked(getIsFreshInstance).mockResolvedValue(false);
+
+        const response = await signUp({ ...baseInput, setupToken: token });
+
+        expect(response.status).toBe(422);
+        expect(await reasonOf(response)).toBe(SIGNUP_DISABLED_ERROR_CODE);
+        expect(auth.api.signUpEmail).not.toHaveBeenCalled();
+      });
+    });
+
     test("still allows a signup backed by a valid matching invite", async () => {
       acceptInvite();
 
       expect((await signUp({ ...baseInput, inviteToken: "invite-jwt-123" })).status).toBe(200);
       await flushAfter();
-      expect(createMembership).toHaveBeenCalled();
+      expect(acceptInviteInTransaction).toHaveBeenCalled();
     });
   });
 });

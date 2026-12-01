@@ -50,6 +50,7 @@ export const ListTable = <TData,>({
   testId,
   minWidth,
   pinnedColumnIds = [],
+  variant = "default",
 }: Readonly<{
   table: TTable<TData>;
   isLoading: boolean;
@@ -73,7 +74,14 @@ export const ListTable = <TData,>({
    * date). Pinning switches the table to pixel widths, so each pinned column's offset is exact.
    */
   pinnedColumnIds?: readonly string[];
+  /**
+   * `embedded` is for a table that sits inside a card (a settings card): the card is the frame, so the
+   * table drops its own border and radius and shades its header row instead, rather than drawing a card
+   * inside the card.
+   */
+  variant?: "default" | "embedded";
 }>) => {
+  const isEmbedded = variant === "embedded";
   const { t } = useTranslation();
   const visibleColumns = table.getVisibleLeafColumns();
   const columnCount = visibleColumns.length;
@@ -82,6 +90,8 @@ export const ListTable = <TData,>({
   // sideways because the visible columns happen to add up to more than the screen is wide.
   const totalSize = visibleColumns.reduce((sum, column) => sum + column.getSize(), 0) || 1;
   const isPinned = pinnedColumnIds.length > 0;
+  // A table wider than its card (pinned columns, or a minimum width) can scroll sideways.
+  const canScrollSideways = isPinned || Boolean(minWidth);
   const canResize = Boolean(table.options.enableColumnResizing);
   // Once a column has been dragged to a width, every width is that many pixels: proportions would
   // hand the change to every other column instead. The table may then scroll sideways.
@@ -107,7 +117,7 @@ export const ListTable = <TData,>({
   const pinClass = (columnId: string, isHeader = false) =>
     pinOffsets.has(columnId) &&
     cn(
-      "bg-white",
+      isHeader && isEmbedded ? "bg-slate-50" : "bg-white",
       !isHeader && "group-hover:bg-slate-50 group-data-[state=selected]:bg-slate-50",
       columnId === lastPinnedId && "border-r border-slate-200"
     );
@@ -144,8 +154,9 @@ export const ListTable = <TData,>({
       ));
     }
     if (rows.length === 0) {
-      // A wide, scrolling table shows its empty state under the table, where it is in view.
-      if (isPinned) return null;
+      // A wide, scrolling table shows its empty state under the table, where it is in view: in a cell
+      // spanning every column it would center across the whole table, off the edge of a narrow card.
+      if (canScrollSideways) return null;
       if (!hasFilters && emptyContent) {
         return (
           <tr>
@@ -220,11 +231,18 @@ export const ListTable = <TData,>({
 
   return (
     <div className="space-y-4" data-testid={testId}>
-      <div className="w-full overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div
+        className={cn(
+          "w-full overflow-x-auto bg-white",
+          isEmbedded ? "border-t border-slate-200" : "rounded-xl border border-slate-200"
+        )}>
         <Table className="w-full table-fixed" style={tableStyle()}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
-              <TableRow key={headerGroup.id} className="hover:bg-white">
+              <TableRow
+                key={headerGroup.id}
+                // TableRow paints bg-white, which would hide the shaded header until hovered.
+                className={isEmbedded ? "bg-slate-50 hover:bg-slate-50" : "hover:bg-white"}>
                 {headerGroup.headers.map((header) => (
                   <TableHead
                     key={header.id}
@@ -265,7 +283,7 @@ export const ListTable = <TData,>({
           </TableHeader>
           <TableBody className="[&_tr:last-child]:border-0">{renderBody()}</TableBody>
         </Table>
-        {isPinned && !isLoading && rows.length === 0 && (
+        {canScrollSideways && !isLoading && rows.length === 0 && (
           <div className="sticky left-0 border-t border-slate-200">{emptyState()}</div>
         )}
       </div>

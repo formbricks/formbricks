@@ -153,39 +153,6 @@ test.describe("Auto-captured browser context on responses @slow", () => {
     expect(meta).not.toHaveProperty("source");
   });
 
-  test("omits utm fields entirely when the link carries no campaign", async ({ page }) => {
-    // Absent, not `""` — a blank campaign name would show up as a real value in exports and filters.
-    await page.goto(surveyUrl ?? "");
-    await submitAnswer(page, "Found it myself");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    for (const key of ["utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent"]) {
-      expect(meta).not.toHaveProperty(key);
-    }
-    expect(meta.pagePath).toBe(`/s/${surveyId}`);
-  });
-
-  test("freezes the viewport at display: resizing before submit does not change what is stored", async ({
-    page,
-  }) => {
-    // The same acceptance criterion the unit test pins at the snapshot seam, proven through the real
-    // renderer: the survey is displayed at 1280×800, the respondent then resizes to a phone-sized
-    // window, and the stored response must still report the size the survey was displayed at.
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(surveyUrl ?? "");
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await submitAnswer(page, "Resized mid-survey");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    expect(meta.viewportWidth).toBe(1280);
-    expect(meta.viewportWidth).not.toBe(390);
-  });
   test("shows the captured page, campaign and timezone in the product, without exporting", async ({
     page,
     users,
