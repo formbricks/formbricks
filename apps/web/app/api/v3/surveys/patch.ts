@@ -297,6 +297,18 @@ export class V3SurveyStaleError extends Error {
   }
 }
 
+/**
+ * ENG-7670: the patch sent back the kit the survey had when it was read, but another save moved the survey
+ * to another kit before this write. The request was fine, so the v3 layer answers 409 and the caller
+ * re-reads and retries: answering 200 would report the kit it asked for as kept while the other one stays.
+ */
+export class V3SurveyBrandKitChangedError extends Error {
+  constructor() {
+    super("The survey's brand kit changed since it was read. Re-read the survey and retry.");
+    this.name = "V3SurveyBrandKitChangedError";
+  }
+}
+
 /** The survey was archived between the authorized read and the write. Same 422 as the pre-write guard. */
 export class V3SurveyArchivedError extends Error {
   constructor() {
@@ -332,11 +344,12 @@ async function resolveUpdateMiss(
   currentSurvey: TSurvey,
   precondition: TV3SurveyWritePrecondition | undefined,
   cause: Error,
-  expectedSegmentId?: string
+  expectedSegmentId?: string,
+  expectedBrandKitId?: string
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
-    select: { updatedAt: true, archivedAt: true, segmentId: true },
+    select: { updatedAt: true, archivedAt: true, segmentId: true, brandKitId: true },
   });
 
   if (!row) {
@@ -350,6 +363,9 @@ async function resolveUpdateMiss(
   }
   if (expectedSegmentId && row.segmentId !== expectedSegmentId) {
     return new V3SurveyTargetingChangedError();
+  }
+  if (expectedBrandKitId && row.brandKitId !== expectedBrandKitId) {
+    return new V3SurveyBrandKitChangedError();
   }
 
   // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.
@@ -379,6 +395,11 @@ export async function executeV3SurveyPatch(params: {
   customCss?: { stored: TCustomCssStored | null };
   /** ENG-7670: the brand kit to move the survey to, already checked usable in its workspace. */
   brandKitId?: string;
+  /**
+   * ENG-7670: the kit the patch sent back unchanged. The write lands only while the survey still has it,
+   * so a save that moved the survey meanwhile answers 409 instead of keeping the other kit.
+   */
+  keptBrandKitId?: string;
   /** Whether the request sent `distribution`, which replaces the stored one whole. */
   replacesDistribution?: boolean;
   /** The survey's organization, when the caller already has it; else it is read from the workspace. */
@@ -402,6 +423,7 @@ export async function executeV3SurveyPatch(params: {
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
     customCss,
     brandKitId,
+    keptBrandKitId,
     replacesDistribution = false,
     organizationId,
     embeddedFields,
@@ -528,6 +550,7 @@ export async function executeV3SurveyPatch(params: {
         // still be on it, or another save moved it after that write and the PATCH would report targeting
         // it no longer has; the miss rolls the segment write back.
         ...(segmentFilterWrite ? { segmentId: segmentFilterWrite.segmentId } : {}),
+        ...(keptBrandKitId ? { brandKitId: keptBrandKitId } : {}),
       },
       data,
       // Narrow: the survey this returns would describe the Embedded Data rows before the reconcile
@@ -654,7 +677,13 @@ export async function executeV3SurveyPatch(params: {
       // reconcile and trigger writes are `*Many`/`create`, and the re-read runs inside the
       // transaction that just updated the row, so it cannot miss.
       if (error.code === "P2025") {
-        throw await resolveUpdateMiss(currentSurvey, precondition, error, segmentFilterWrite?.segmentId);
+        throw await resolveUpdateMiss(
+          currentSurvey,
+          precondition,
+          error,
+          segmentFilterWrite?.segmentId,
+          keptBrandKitId
+        );
       }
       throw new DatabaseError(error.message);
     }
@@ -853,6 +882,9 @@ export async function patchV3Survey(
     visibleSurveyWhere,
     ...(customCss.changed ? { customCss: { stored: customCss.stored } } : {}),
     ...(brandKitId ? { brandKitId } : {}),
+    ...(preparation.brandKitId !== undefined && preparation.brandKitId === currentSurvey.brandKitId
+      ? { keptBrandKitId: preparation.brandKitId }
+      : {}),
     replacesDistribution: typeof input === "object" && input !== null && "distribution" in input,
     organizationId,
     embeddedFields,

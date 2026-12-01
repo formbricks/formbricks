@@ -393,7 +393,9 @@ patch:
         your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live
         `currentUpdatedAt`, so a client can re-read and retry without guessing.
         Also returned, without `details`, when the patch changes `targeting.filters` and the
-        survey's targeting changed since this request read it; re-read and retry.
+        survey's targeting changed since this request read it, or when it sends back the survey's
+        `brandKitId` and another save moved the survey to another kit since this request read it;
+        re-read and retry.
       content:
         application/problem+json:
           schema:
