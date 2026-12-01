@@ -3,11 +3,14 @@ import { cache as reactCache } from "react";
 import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import type { TCustomCssCompiled } from "@formbricks/types/custom-css";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { cache } from "@/lib/cache";
+import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
+import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { listUsableBrandKits } from "./authorization";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 import { lockBrandKitForUse } from "./kit-use";
@@ -91,6 +94,16 @@ export const listUsableBrandKitLooks = async ({
       },
     ];
   });
+};
+
+/**
+ * The compiled CSS a kit delivers to respondents (what the link page and the SDK get), for the survey
+ * editor's preview of a kit picked but not saved yet. `undefined` for a kit without CSS or an unknown kit.
+ * The caller checks the kit is usable first.
+ */
+export const getBrandKitDeliveredCss = async (brandKitId: string): Promise<TCustomCssCompiled | undefined> => {
+  const kit = await prisma.brandKit.findUnique({ where: { id: brandKitId }, select: { customCss: true } });
+  return kit ? toDeliveredCustomCss(parseStoredCustomCss(kit.customCss), "workspace") : undefined;
 };
 
 /**

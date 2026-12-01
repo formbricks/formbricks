@@ -1,4 +1,4 @@
-import type { TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
+import type { TCustomCssCompiled, TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import type {
@@ -129,6 +129,21 @@ export const fetchSurveyBrandKit = ({
   signal?: AbortSignal;
 }): Promise<TBrandKitLook> =>
   getApiData<TBrandKitLook>(`/api/internal/surveys/${encodeURIComponent(surveyId)}/brand-kit`, { signal });
+
+/** The compiled CSS a kit delivers, for the survey editor's preview of a kit picked but not saved. */
+export const fetchBrandKitPreviewCss = ({
+  workspaceId,
+  brandKitId,
+  signal,
+}: {
+  workspaceId: string;
+  brandKitId: string;
+  signal?: AbortSignal;
+}): Promise<{ compiled: TCustomCssCompiled | null }> =>
+  getApiData<{ compiled: TCustomCssCompiled | null }>(
+    `${workspacePath(workspaceId)}/brand-kits/${encodeURIComponent(brandKitId)}/css`,
+    { signal }
+  );
 
 /** The kits the caller may use in the workspace, for its pickers (ENG-7663). */
 export const fetchWorkspaceBrandKits = ({

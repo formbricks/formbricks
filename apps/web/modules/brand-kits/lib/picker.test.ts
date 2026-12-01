@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { TBrandKitOption } from "./kit-look";
-import { getPickerBrandKits, withBrandKitLook } from "./picker";
+import { getPickedBrandKitPreviewCss, getPickerBrandKits, withBrandKitLook } from "./picker";
 
 const kit = (id: string, name: string, overrides: Partial<TBrandKitOption> = {}): TBrandKitOption => ({
   id,
@@ -56,5 +56,26 @@ describe("withBrandKitLook", () => {
       styling: { allowStyleOverwrite: false },
       logo,
     });
+  });
+});
+
+// Review fix 10: a kit picked but not saved previews with its own CSS, not none.
+describe("getPickedBrandKitPreviewCss", () => {
+  const saved = { light: "saved{}", dark: null };
+  const picked = { light: "picked{}", dark: null };
+
+  test("the saved kit previews with its live CSS", () => {
+    expect(getPickedBrandKitPreviewCss({ isSavedKitPicked: true, savedKitCss: saved, pickedKitCss: picked })).toBe(
+      saved
+    );
+  });
+
+  test("a kit picked but not saved previews with its own CSS, and with none while it loads", () => {
+    expect(getPickedBrandKitPreviewCss({ isSavedKitPicked: false, savedKitCss: saved, pickedKitCss: picked })).toBe(
+      picked
+    );
+    expect(
+      getPickedBrandKitPreviewCss({ isSavedKitPicked: false, savedKitCss: saved, pickedKitCss: undefined })
+    ).toBeNull();
   });
 });

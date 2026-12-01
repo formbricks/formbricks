@@ -26,3 +26,16 @@ export const withBrandKitLook = <
   workspace: T,
   kit: Pick<TBrandKitLook, "styling" | "logo" | "logoPlacement">
 ): T => ({ ...workspace, styling: kit.styling, logo: kit.logo, logoPlacement: kit.logoPlacement });
+
+/**
+ * The kit CSS the survey editor previews (review fix 10): the saved kit's live CSS, or for a kit picked but
+ * not saved yet its own compiled CSS, read from the server — none while that read is pending, never the
+ * previous kit's.
+ */
+export const getPickedBrandKitPreviewCss = <T>({
+  isSavedKitPicked,
+  savedKitCss,
+  pickedKitCss,
+}: Readonly<{ isSavedKitPicked: boolean; savedKitCss: T | null; pickedKitCss: T | null | undefined }>):
+  | T
+  | null => (isSavedKitPicked ? savedKitCss : (pickedKitCss ?? null));

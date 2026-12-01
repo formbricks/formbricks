@@ -10,6 +10,9 @@ export const brandKitKeys = {
   workspaceLists: () => [...brandKitKeys.all, "workspace"] as const,
   /** The kit a survey uses, by survey. */
   survey: (surveyId: string) => [...brandKitKeys.all, "survey", surveyId] as const,
+  /** The compiled CSS of a kit picked in a workspace's survey editor. */
+  previewCss: (workspaceId: string, brandKitId: string) =>
+    [...brandKitKeys.all, "previewCss", workspaceId, brandKitId] as const,
   /** The kits a workspace's pickers offer. */
   workspaceList: (workspaceId: string) => [...brandKitKeys.workspaceLists(), workspaceId] as const,
 };

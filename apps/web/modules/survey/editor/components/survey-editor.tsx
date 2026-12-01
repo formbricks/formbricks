@@ -34,9 +34,16 @@ import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
 import { isDeepEqual } from "@/lib/utils/object";
-import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import {
+  useBrandKitPreviewCss,
+  useWorkspaceBrandKits,
+} from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
 import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
-import { getPickerBrandKits, withBrandKitLook } from "@/modules/brand-kits/lib/picker";
+import {
+  getPickedBrandKitPreviewCss,
+  getPickerBrandKits,
+  withBrandKitLook,
+} from "@/modules/brand-kits/lib/picker";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { useLiveWorkspaceCustomCss } from "@/modules/custom-css/components/hooks/use-live-workspace-custom-css";
 import { getCustomCssSource, toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
@@ -357,10 +364,19 @@ export const SurveyEditor = ({
     enabled: brandKit.isWorkspaceDefault,
     initial: { source: customCssEditor.workspace.source, compiled: customCssEditor.workspace.compiled },
   });
-  // A kit picked but not saved yet: its CSS is not on the page until the save reloads it, so the preview
-  // shows none rather than the previous kit's.
+  // A kit picked but not saved yet: its CSS is not on the page, so the preview reads its compiled CSS
+  // from the server (none while that is pending, never the previous kit's). Its source stays there.
   const isSavedBrandKitSelected = selectedBrandKit.id === brandKit.id;
-  const workspaceCompiledCss = isSavedBrandKitSelected ? liveWorkspaceCss.compiled : null;
+  const pickedBrandKitCss = useBrandKitPreviewCss({
+    workspaceId: workspace.id,
+    brandKitId: selectedBrandKit.id,
+    enabled: !isSavedBrandKitSelected,
+  });
+  const workspaceCompiledCss = getPickedBrandKitPreviewCss({
+    isSavedKitPicked: isSavedBrandKitSelected,
+    savedKitCss: liveWorkspaceCss.compiled,
+    pickedKitCss: pickedBrandKitCss.data?.compiled,
+  });
   const liveCustomCssEditor = useMemo(
     () => ({
       ...customCssEditor,

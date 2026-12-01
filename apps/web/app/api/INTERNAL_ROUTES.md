@@ -158,6 +158,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/workspaces` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/route.ts` |
 | `/api/internal/workspaces/{workspaceId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/brand-kits` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits/{brandKitId}/css` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/[brandKitId]/css/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/branding/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/deletions` | POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/deletions/route.ts` |
