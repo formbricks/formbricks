@@ -64,7 +64,7 @@ vi.mock("@formbricks/email", () => ({
   renderNewEmailVerification: async () => "html",
   renderPasswordResetNotifyEmail: async () => "html",
   renderResponseFinishedEmail: async () => "html",
-  renderSsoRecoveryFactorsRemovedEmail: async () => "html",
+  renderSsoRecoveryFactorsRemovedEmail: vi.fn(async () => "html"),
   renderSsoSignInHintEmail: async () => "html",
   renderSsoIdentityLinkedEmail: async () => "html",
   renderSsoRecoveryEmail: async () => "html",
@@ -295,6 +295,21 @@ describe("email source attribution", () => {
     await sendInviteAcceptedEmail("Inviter https://spam.example", "Win at spam.example", email, locale);
     expect(renderInviteAcceptedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ inviterName: "Inviter", inviteeName: "Win at" })
+    );
+  });
+
+  test("links the factors-removed email to the profile page, where both factors are re-enrolled", async () => {
+    const { renderSsoRecoveryFactorsRemovedEmail } = await import("@formbricks/email");
+    const { WEBAPP_URL } = await import("@/lib/constants");
+    await sendSsoRecoveryFactorsRemovedEmail({
+      email,
+      locale,
+      passwordRemoved: true,
+      twoFactorRemoved: true,
+      apiKeysRemoved: false,
+    });
+    expect(renderSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ securitySettingsLink: `${WEBAPP_URL}/account/settings/profile` })
     );
   });
 
