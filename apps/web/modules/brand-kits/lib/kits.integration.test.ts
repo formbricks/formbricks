@@ -1,0 +1,179 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { prisma } from "@formbricks/database";
+import { resetDb } from "@/integration/reset-db";
+import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { BrandKitInUseError, BrandKitNameTakenError, BrandKitsPlanRequiredError } from "./kit-errors";
+import {
+  createBrandKit,
+  deleteBrandKit,
+  getBrandKit,
+  getBrandKitWorkspaceIds,
+  listBrandKits,
+  updateBrandKit,
+} from "./kits";
+
+/**
+ * Kit CRUD for Organization settings › Brand kits (ENG-7662) against real PostgreSQL: the usage counts
+ * the list shows, the one-kit plan rule, the workspaces a save reaches and the in-use rule for delete,
+ * which leans on the NO ACTION foreign keys of ENG-7660.
+ */
+
+const kitOf = async (workspaceId: string) =>
+  (
+    await prisma.workspace.findUniqueOrThrow({
+      where: { id: workspaceId },
+      select: { defaultBrandKitId: true },
+    })
+  ).defaultBrandKitId;
+
+const createSurvey = (workspaceId: string, name: string, brandKitId?: string) =>
+  prisma.survey.create({
+    data: { name, workspaceId, ...(brandKitId ? { brandKitId } : {}) },
+    select: { id: true },
+  });
+
+describe("brand kits CRUD", () => {
+  let organizationId: string;
+
+  beforeEach(async () => {
+    await resetDb();
+    organizationId = (await prisma.organization.create({ data: { name: "Electrolux" } })).id;
+  }, 120_000);
+
+  test("lists each kit with where it is the default and how many surveys use it", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    const aeg = await kitOf(germany.id);
+    await prisma.workspace.update({ where: { id: austria.id }, data: { defaultBrandKitId: aeg } });
+    await prisma.organization.update({ where: { id: organizationId }, data: { defaultBrandKitId: aeg } });
+    await createSurvey(germany.id, "NPS");
+    await createSurvey(austria.id, "CSAT");
+    const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
+    await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
+
+    const kits = await listBrandKits(organizationId);
+
+    expect(kits.map((kit) => kit.name)).toEqual(["Austria", "Germany"]);
+    expect(kits.find((kit) => kit.id === aeg)).toMatchObject({
+      name: "Germany",
+      isOrganizationDefault: true,
+      defaultForWorkspaces: [
+        { id: austria.id, name: "Austria" },
+        { id: germany.id, name: "Germany" },
+      ],
+      surveyCount: 2,
+    });
+    expect(kits.find((kit) => kit.id !== aeg)).toMatchObject({
+      isOrganizationDefault: false,
+      defaultForWorkspaces: [],
+      surveyCount: 0,
+    });
+  });
+
+  test("every plan has one kit; another needs the plan, and names are unique", async () => {
+    await expect(
+      createBrandKit({ organizationId, name: "AEG", isMultipleKitsAllowed: false })
+    ).resolves.toEqual({ id: expect.any(String) });
+    await expect(
+      createBrandKit({ organizationId, name: "Electrolux", isMultipleKitsAllowed: false })
+    ).rejects.toBeInstanceOf(BrandKitsPlanRequiredError);
+
+    const { id } = await createBrandKit({
+      organizationId,
+      name: " Electrolux ",
+      isMultipleKitsAllowed: true,
+    });
+    expect(await getBrandKit(organizationId, id)).toMatchObject({
+      name: "Electrolux",
+      availability: "all",
+      styling: { allowStyleOverwrite: true },
+      logo: null,
+      customCss: null,
+      surveyCount: 0,
+    });
+    await expect(
+      createBrandKit({ organizationId, name: "Electrolux", isMultipleKitsAllowed: true })
+    ).rejects.toBeInstanceOf(BrandKitNameTakenError);
+  });
+
+  test("a save changes the kit, and reaches the workspaces whose surveys or default use it", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    const sweden = await createWorkspace(organizationId, { name: "Sweden" }, { workspaceLimit: null });
+    const aeg = await kitOf(germany.id);
+    await createSurvey(austria.id, "Uses AEG", aeg);
+
+    const saved = await updateBrandKit({
+      organizationId,
+      brandKitId: aeg,
+      name: "AEG",
+      styling: { allowStyleOverwrite: false, brandColor: { light: "#ff0000" } },
+      logo: { url: "https://example.com/aeg.png" },
+    });
+
+    expect(saved.kit).toMatchObject({
+      name: "AEG",
+      styling: { allowStyleOverwrite: false, brandColor: { light: "#ff0000" } },
+      logo: { url: "https://example.com/aeg.png" },
+      surveyCount: 1,
+    });
+    expect([...(await getBrandKitWorkspaceIds(aeg))].sort()).toEqual([austria.id, germany.id].sort());
+
+    await prisma.brandKit.update({ where: { id: aeg }, data: { availability: "all" } });
+    expect([...(await getBrandKitWorkspaceIds(aeg))].sort()).toEqual(
+      [austria.id, germany.id, sweden.id].sort()
+    );
+  });
+
+  test("a renamed kit can't take another kit's name", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+
+    await expect(
+      updateBrandKit({ organizationId, brandKitId: await kitOf(germany.id), name: "Austria" })
+    ).rejects.toBeInstanceOf(BrandKitNameTakenError);
+  });
+
+  test("a kit in use can't be deleted and says what uses it; an unused kit can", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const aeg = await kitOf(germany.id);
+    await createSurvey(germany.id, "NPS");
+    const { id: spare } = await createBrandKit({
+      organizationId,
+      name: "Spare",
+      isMultipleKitsAllowed: true,
+    });
+    const { id: orgDefault } = await createBrandKit({
+      organizationId,
+      name: "Org default",
+      isMultipleKitsAllowed: true,
+    });
+    await prisma.organization.update({
+      where: { id: organizationId },
+      data: { defaultBrandKitId: orgDefault },
+    });
+
+    const inUse = await deleteBrandKit(organizationId, aeg).catch((error: unknown) => error);
+    expect(inUse).toBeInstanceOf(BrandKitInUseError);
+    expect((inUse as BrandKitInUseError).usage).toEqual({
+      surveys: [{ id: expect.any(String), name: "NPS", workspaceId: germany.id, workspaceName: "Germany" }],
+      surveyCount: 1,
+      workspaces: [{ id: germany.id, name: "Germany" }],
+      isOrganizationDefault: false,
+    });
+
+    const isDefault = await deleteBrandKit(organizationId, orgDefault).catch((error: unknown) => error);
+    expect((isDefault as BrandKitInUseError).usage).toMatchObject({ isOrganizationDefault: true });
+
+    await deleteBrandKit(organizationId, spare);
+    expect(await getBrandKit(organizationId, spare)).toBeNull();
+    expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
+  });
+
+  test("a kit of another organization is not found", async () => {
+    const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
+    const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
+
+    expect(await getBrandKit(organizationId, await kitOf(elsewhere.id))).toBeNull();
+  });
+});

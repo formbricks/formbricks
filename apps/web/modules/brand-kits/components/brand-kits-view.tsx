@@ -1,0 +1,176 @@
+"use client";
+
+import { PlusIcon } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
+import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { Button } from "@/modules/ui/components/button";
+import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
+import { Skeleton } from "@/modules/ui/components/skeleton";
+import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import { useBrandKits, useCreateBrandKit, useUpdateBrandKit } from "../hooks/use-brand-kits";
+import { brandKitEditorPath } from "../lib/routes";
+import type { TBrandKitSummary } from "../types";
+import { BrandKitCard } from "./brand-kit-card";
+import { BrandKitDeleteDialog } from "./brand-kit-delete-dialog";
+import { BrandKitNameDialog } from "./brand-kit-name-dialog";
+
+interface BrandKitsViewProps {
+  organizationId: string;
+  /** Scale on Cloud or an Enterprise licence self-hosted: more than one kit. */
+  isMultipleKitsAllowed: boolean;
+  upgradeHref: string;
+  isFormbricksCloud: boolean;
+}
+
+/** Which dialog is open. Holds the kit itself: the dialogs only read its id and name. */
+type TOpenDialog =
+  | { kind: "create" }
+  | { kind: "upgrade" }
+  | { kind: "rename"; kit: TBrandKitSummary }
+  | { kind: "delete"; kit: TBrandKitSummary }
+  | null;
+
+export const BrandKitsView = ({
+  organizationId,
+  isMultipleKitsAllowed,
+  upgradeHref,
+  isFormbricksCloud,
+}: Readonly<BrandKitsViewProps>) => {
+  const { t } = useTranslation();
+  const router = useRouter();
+  const { data: kits, error, isError, isLoading, refetch } = useBrandKits({ organizationId });
+  const create = useCreateBrandKit({ organizationId });
+  const update = useUpdateBrandKit({ organizationId });
+  const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
+
+  const showUpgrade = () => setOpenDialog({ kind: "upgrade" });
+  const handleNewKit = () =>
+    // Every plan has one kit; the server decides again on create.
+    setOpenDialog(
+      !isMultipleKitsAllowed && (kits?.length ?? 0) > 0 ? { kind: "upgrade" } : { kind: "create" }
+    );
+
+  const handleCreate = async (name: string) => {
+    try {
+      const kit = await create.mutateAsync({ name });
+      router.push(brandKitEditorPath(organizationId, kit.id));
+    } catch (createError) {
+      if (createError instanceof V3ApiError && createError.code === "brand_kits_plan_required") {
+        // Replaces the name dialog; rejecting keeps the name dialog from closing over it.
+        showUpgrade();
+        throw createError;
+      }
+      toast.error(getV3ApiErrorMessage(createError, t("workspace.settings.brand_kits.create_failed")));
+      throw createError;
+    }
+  };
+
+  const handleRename = async (kit: TBrandKitSummary, name: string) => {
+    try {
+      await update.mutateAsync({ brandKitId: kit.id, input: { name } });
+      toast.success(t("workspace.settings.brand_kits.renamed"));
+    } catch (renameError) {
+      toast.error(getV3ApiErrorMessage(renameError, t("workspace.settings.brand_kits.rename_failed")));
+      throw renameError;
+    }
+  };
+
+  return (
+    <SettingsCard
+      title={t("workspace.settings.brand_kits.title")}
+      description={t("workspace.settings.brand_kits.description")}>
+      <div className="mb-4 flex justify-end">
+        <Button size="sm" disabled={!kits} onClick={handleNewKit}>
+          <PlusIcon aria-hidden="true" />
+          {t("workspace.settings.brand_kits.new_kit")}
+        </Button>
+      </div>
+
+      {isError && (
+        <Alert variant="error">
+          <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
+            {getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.load_failed"))}
+            <Button variant="secondary" size="sm" onClick={() => refetch()}>
+              {t("common.try_again")}
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {isLoading && (
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {[0, 1, 2].map((index) => (
+            <Skeleton key={index} className="h-52 rounded-xl" />
+          ))}
+        </div>
+      )}
+      {kits?.length === 0 && (
+        <p className="py-6 text-center text-sm text-slate-500">
+          {t("workspace.settings.brand_kits.empty_state")}
+        </p>
+      )}
+      {kits && kits.length > 0 && (
+        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {kits.map((kit) => (
+            <li key={kit.id}>
+              <BrandKitCard
+                organizationId={organizationId}
+                kit={kit}
+                onRename={(target) => setOpenDialog({ kind: "rename", kit: target })}
+                onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
+              />
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {openDialog?.kind === "create" && (
+        <BrandKitNameDialog
+          title={t("workspace.settings.brand_kits.new_kit")}
+          submitLabel={t("common.create")}
+          onClose={() => setOpenDialog(null)}
+          onSubmit={handleCreate}
+        />
+      )}
+      {openDialog?.kind === "rename" && (
+        <BrandKitNameDialog
+          title={t("workspace.settings.brand_kits.rename_kit")}
+          submitLabel={t("common.save")}
+          initialName={openDialog.kit.name}
+          onClose={() => setOpenDialog(null)}
+          onSubmit={(name) => handleRename(openDialog.kit, name)}
+        />
+      )}
+      {openDialog?.kind === "delete" && (
+        <BrandKitDeleteDialog
+          organizationId={organizationId}
+          kit={openDialog.kit}
+          onClose={() => setOpenDialog(null)}
+        />
+      )}
+      {openDialog?.kind === "upgrade" && (
+        <Dialog open onOpenChange={(open) => !open && setOpenDialog(null)}>
+          <DialogContent>
+            <DialogTitle className="sr-only">{t("workspace.settings.brand_kits.upgrade_title")}</DialogTitle>
+            <UpgradePrompt
+              title={t("workspace.settings.brand_kits.upgrade_title")}
+              description={t("workspace.settings.brand_kits.upgrade_description")}
+              feature="brand-kits"
+              buttons={[
+                {
+                  text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
+                  href: upgradeHref,
+                },
+                { text: t("common.cancel"), onClick: () => setOpenDialog(null) },
+              ]}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
+    </SettingsCard>
+  );
+};

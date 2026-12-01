@@ -1,0 +1,49 @@
+/** Errors of the kit CRUD service (`kits.ts`); the internal routes map each to a problem response. */
+
+export class BrandKitNotFoundError extends Error {
+  constructor() {
+    super("Brand kit not found");
+    this.name = "BrandKitNotFoundError";
+  }
+}
+
+export class BrandKitNameTakenError extends Error {
+  constructor() {
+    super("A brand kit with this name already exists in the organization");
+    this.name = "BrandKitNameTakenError";
+  }
+}
+
+export class BrandKitNameRequiredError extends Error {
+  constructor() {
+    super("A brand kit needs a name");
+    this.name = "BrandKitNameRequiredError";
+  }
+}
+
+/** Every plan has one kit; another needs Scale on Cloud or an Enterprise licence self-hosted (ENG-7130). */
+export class BrandKitsPlanRequiredError extends Error {
+  constructor() {
+    super("More than one brand kit needs the Scale plan on Formbricks Cloud or an Enterprise licence");
+    this.name = "BrandKitsPlanRequiredError";
+  }
+}
+
+/** What still uses a kit: its surveys (the first few, and how many), its Workspace defaults, the org default. */
+export type TBrandKitUsage = {
+  surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];
+  surveyCount: number;
+  workspaces: { id: string; name: string }[];
+  isOrganizationDefault: boolean;
+};
+
+/** A kit is deleted only when nothing uses it: no survey, no Workspace default, not the org default. */
+export class BrandKitInUseError extends Error {
+  readonly usage: TBrandKitUsage;
+
+  constructor(usage: TBrandKitUsage) {
+    super("The brand kit is still in use, so it was not deleted");
+    this.name = "BrandKitInUseError";
+    this.usage = usage;
+  }
+}

@@ -1,0 +1,262 @@
+"use client";
+
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ArrowLeftIcon, PaletteIcon, SettingsIcon } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useMemo, useState } from "react";
+import { FormProvider, useForm } from "react-hook-form";
+import toast from "react-hot-toast";
+import { useTranslation } from "react-i18next";
+import { CUSTOM_CSS_NOTE_CODES } from "@formbricks/types/custom-css";
+import type { TSurveyType } from "@formbricks/types/surveys/types";
+import {
+  type TLogo,
+  type TWorkspace,
+  type TWorkspaceStyling,
+  ZWorkspaceStyling,
+} from "@formbricks/types/workspace";
+import { previewSurvey } from "@/app/lib/templates";
+import { cn } from "@/lib/cn";
+import { STYLE_DEFAULTS } from "@/lib/styling/constants";
+import type { TStylingAppearance } from "@/lib/styling/dark-mode";
+import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
+import {
+  getCustomCssChangeKind,
+  normalizeCustomCssInput,
+  toCustomCssDraft,
+} from "@/modules/custom-css/components/lib/draft";
+import { getCustomCssEditMode, getWorkspaceCssSaveStep } from "@/modules/custom-css/components/lib/edit-mode";
+import { Button } from "@/modules/ui/components/button";
+import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
+import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
+import type { TBrandKitUpdateInput } from "../../lib/api-client";
+import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
+import { brandKitsSettingsPath } from "../../lib/routes";
+import { BRAND_KIT_NAME_MAX_LENGTH, type TBrandKit } from "../../types";
+import { SettingsTab } from "./settings-tab";
+import { StyleTab } from "./style-tab";
+
+type TEditorTab = "style" | "settings";
+
+export interface BrandKitEditorProps {
+  organizationId: string;
+  initialKit: TBrandKit;
+  /** A workspace of the organization the preview borrows its placement and branding from. */
+  previewWorkspace: TWorkspace;
+  /** Where the kit's images are uploaded; see `getBrandKitUploadWorkspaceId`. */
+  uploadWorkspaceId: string;
+  colors: string[];
+  isUnsplashConfigured: boolean;
+  isStorageConfigured: boolean;
+  publicDomain: string;
+  /** Cloud: Scale (`custom-css`). Self-hosted: always. Removing CSS never needs it. */
+  isCustomCssPlanAllowed: boolean;
+  billingHref: string | null;
+}
+
+/** Saved styling with nullish entries dropped, so they don't override the defaults the form starts from. */
+const toFormStyling = (styling: TWorkspaceStyling): TWorkspaceStyling => ({
+  ...STYLE_DEFAULTS,
+  ...Object.fromEntries(Object.entries(styling).filter(([, value]) => value != null)),
+});
+
+const isSameLogo = (a: TLogo | null, b: TLogo | null) =>
+  (a?.url ?? null) === (b?.url ?? null) && (a?.bgColor ?? null) === (b?.bgColor ?? null);
+
+/**
+ * The full-page kit editor, built like the survey editor: a header with the name and Save, the Style and
+ * Settings tabs on the left, and the live preview with Link Survey / App Survey and sun/moon on the right.
+ * A save applies to every survey using the kit, and the header says how many that is.
+ */
+export const BrandKitEditor = ({
+  organizationId,
+  initialKit,
+  previewWorkspace,
+  uploadWorkspaceId,
+  colors,
+  isUnsplashConfigured,
+  isStorageConfigured,
+  publicDomain,
+  isCustomCssPlanAllowed,
+  billingHref,
+}: Readonly<BrandKitEditorProps>) => {
+  const { t } = useTranslation();
+  const { data: kit = initialKit } = useBrandKit({ organizationId, brandKitId: initialKit.id });
+  const update = useUpdateBrandKit({ organizationId });
+
+  const form = useForm<TWorkspaceStyling>({
+    defaultValues: toFormStyling(initialKit.styling),
+    resolver: zodResolver(ZWorkspaceStyling),
+  });
+  const [name, setName] = useState(initialKit.name);
+  const [logo, setLogo] = useState<TLogo | null>(initialKit.logo);
+  const [cssDraft, setCssDraft] = useState(() => toCustomCssDraft(initialKit.customCss));
+  const [activeTab, setActiveTab] = useState<TEditorTab>("style");
+  const [appearance, setAppearance] = useState<TStylingAppearance>("light");
+  const [previewType, setPreviewType] = useState<TSurveyType>("link");
+  const [openPanels, setOpenPanels] = useState<ReadonlySet<TStylePanelId>>(INITIAL_OPEN_PANELS);
+  const setPanelOpen = useCallback(
+    (id: TStylePanelId, open: boolean) => setOpenPanels((current) => withPanelsOpen(current, [id], open)),
+    []
+  );
+
+  const cssValidation = useCustomCssValidation({
+    workspaceId: uploadWorkspaceId,
+    scope: "workspace",
+    draft: cssDraft,
+    enabled: true,
+  });
+  const cssMode = getCustomCssEditMode({ canEdit: true, planAllowed: isCustomCssPlanAllowed });
+  const previewCustomCss = useMemo(
+    () => ({ workspace: cssValidation.previewCss }),
+    [cssValidation.previewCss]
+  );
+
+  // One switch: the Light / Dark selector in Colors and text is the preview's sun/moon. Only app surveys
+  // render dark, so Dark previews the app survey.
+  const handleAppearanceChange = (next: TStylingAppearance) => {
+    setAppearance(next);
+    if (next === "dark") setPreviewType("app");
+  };
+
+  const save = form.handleSubmit(async (styling) => {
+    const cssChange = getCustomCssChangeKind(kit.customCss, cssDraft);
+    const cssStep = getWorkspaceCssSaveStep({
+      mode: cssMode,
+      changeKind: cssChange,
+      status: cssValidation.status,
+    });
+    if (cssStep === "block") {
+      setPanelOpen("customCss", true);
+      toast.error(t("workspace.custom_css.fix_errors_before_saving_workspace"));
+      return;
+    }
+    const input: TBrandKitUpdateInput = {
+      styling,
+      ...(name.trim() === kit.name ? {} : { name }),
+      ...(isSameLogo(logo, kit.logo) ? {} : { logo: logo?.url ? logo : null }),
+      ...(cssStep === "submit" ? { customCss: normalizeCustomCssInput(cssDraft) } : {}),
+    };
+    try {
+      const { kit: saved, customCssWarnings } = await update.mutateAsync({ brandKitId: kit.id, input });
+      form.reset(toFormStyling(saved.styling));
+      setName(saved.name);
+      setLogo(saved.logo);
+      setCssDraft(toCustomCssDraft(saved.customCss));
+      const removed = customCssWarnings.filter((warning) => !CUSTOM_CSS_NOTE_CODES.has(warning.code)).length;
+      toast.success(
+        removed > 0
+          ? t("workspace.custom_css.saved_with_warnings", { count: removed })
+          : t("workspace.settings.brand_kits.editor.saved", { count: saved.surveyCount })
+      );
+    } catch (error) {
+      toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.save_failed")));
+    }
+  });
+
+  const tabs: { id: TEditorTab; label: string; icon: typeof PaletteIcon }[] = [
+    { id: "style", label: t("workspace.settings.brand_kits.editor.style"), icon: PaletteIcon },
+    { id: "settings", label: t("common.settings"), icon: SettingsIcon },
+  ];
+  const styling = form.watch();
+
+  return (
+    <FormProvider {...form}>
+      <div className="flex h-full flex-col">
+        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
+          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
+            <Link href={brandKitsSettingsPath(organizationId)} aria-label={t("common.back")}>
+              <ArrowLeftIcon />
+            </Link>
+          </Button>
+          <input
+            value={name}
+            onChange={(event) => setName(event.target.value)}
+            aria-label={t("workspace.settings.brand_kits.editor.name_label")}
+            maxLength={BRAND_KIT_NAME_MAX_LENGTH}
+            className="h-9 w-56 min-w-0 rounded-md border border-transparent px-2 text-base font-semibold text-slate-900 transition-colors outline-none hover:border-slate-200 focus:border-slate-300 lg:w-72"
+          />
+          <div className="ml-auto flex shrink-0 items-center gap-3">
+            <p className="text-sm text-slate-500">
+              {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
+            </p>
+            <Button
+              onClick={() => void save()}
+              loading={update.isPending}
+              disabled={update.isPending || name.trim() === ""}>
+              {t("common.save")}
+            </Button>
+          </div>
+        </header>
+
+        <div className="flex min-h-0 flex-1">
+          <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[30rem] xl:w-[34rem]">
+            <nav
+              className="flex h-12 shrink-0 items-stretch gap-1 border-b border-slate-200 px-3"
+              aria-label={t("workspace.settings.brand_kits.editor.sections")}>
+              {tabs.map(({ id, label, icon: Icon }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  aria-current={id === activeTab ? "page" : undefined}
+                  className={cn(
+                    "flex items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
+                    id === activeTab
+                      ? "border-brand-dark text-slate-900"
+                      : "border-transparent text-slate-500 hover:text-slate-700"
+                  )}>
+                  <Icon className="size-4" aria-hidden="true" />
+                  {label}
+                </button>
+              ))}
+            </nav>
+            {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
+            <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-5">
+              {activeTab === "style" ? (
+                <StyleTab
+                  form={form}
+                  logo={logo}
+                  onLogoChange={setLogo}
+                  customCss={{
+                    draft: cssDraft,
+                    setDraft: setCssDraft,
+                    validation: cssValidation,
+                    mode: cssMode,
+                    billingHref,
+                    hasSavedCss: kit.customCss !== null,
+                  }}
+                  appearance={appearance}
+                  onAppearanceChange={handleAppearanceChange}
+                  previewType={previewType}
+                  openPanels={openPanels}
+                  setPanelOpen={setPanelOpen}
+                  uploadWorkspaceId={uploadWorkspaceId}
+                  colors={colors}
+                  isUnsplashConfigured={isUnsplashConfigured}
+                  isStorageConfigured={isStorageConfigured}
+                />
+              ) : (
+                <SettingsTab />
+              )}
+            </div>
+          </div>
+
+          <div className="hidden min-w-0 flex-1 bg-slate-100/70 p-4 lg:block">
+            <ThemeStylingPreviewSurvey
+              survey={previewSurvey(name || kit.name, t)}
+              workspace={{ ...previewWorkspace, styling, logo }}
+              appearance={appearance}
+              onAppearanceChange={handleAppearanceChange}
+              customCss={previewCustomCss}
+              previewType={previewType}
+              setPreviewType={setPreviewType}
+              publicDomain={publicDomain}
+            />
+          </div>
+        </div>
+      </div>
+    </FormProvider>
+  );
+};

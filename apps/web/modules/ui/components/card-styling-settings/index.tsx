@@ -25,6 +25,8 @@ type CardStylingSettingsProps = {
   readonly surveyType?: TSurveyType;
   readonly disabled?: boolean;
   readonly form: UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  readonly embedded?: boolean;
 };
 
 export const CardStylingSettings = ({
@@ -34,6 +36,7 @@ export const CardStylingSettings = ({
   open,
   setOpen,
   form,
+  embedded = false,
 }: CardStylingSettingsProps) => {
   const { t } = useTranslation();
   const appearance = useStylingAppearance();
@@ -47,14 +50,18 @@ export const CardStylingSettings = ({
 
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
       }}
-      className="w-full rounded-lg border border-slate-300 bg-white">
+      className={cn(
+        "w-full rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
+      )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         className={cn(
           "w-full cursor-pointer rounded-lg hover:bg-slate-50",
@@ -82,7 +89,7 @@ export const CardStylingSettings = ({
       </Collapsible.CollapsibleTrigger>
 
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="py-1 text-slate-600" />
+        <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
 
         <div className="grid grid-cols-2 gap-4 p-6 pt-2">
           {/* Roundness */}
