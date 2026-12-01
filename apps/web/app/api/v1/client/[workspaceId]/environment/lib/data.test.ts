@@ -890,7 +890,7 @@ describe("creatives on the wire (ENG-3994)", () => {
     startAt: new Date("2026-10-20T02:00:00.000Z"),
     endAt: null,
     autoSelectLanguage: null,
-    survey: { type: "app", languages: [] },
+    survey: { type: "app", languages: [], brandKit: { styling: mockWorkspaceData.styling } },
     triggers: [],
     languages: [{ default: true, enabled: true, language: { code: "en-US", alias: null } }],
   };
@@ -1069,7 +1069,7 @@ describe("creatives on the wire (ENG-3994)", () => {
         {
           ...storedButton,
           surveyId: "link-survey",
-          survey: { type: "link", languages: [] },
+          survey: { type: "link", languages: [], brandKit: { styling: mockWorkspaceData.styling } },
         },
       ],
     });
@@ -1083,6 +1083,72 @@ describe("creatives on the wire (ENG-3994)", () => {
       url: "https://surveys.example.com/s/link-survey",
     });
     expect(prisma.survey.findMany).not.toHaveBeenCalled();
+  });
+
+  /** ENG-7665: a creative's defaults come from the kit of the survey its Destination opens. */
+  describe("style defaults from the brand kit", () => {
+    const aeg = { allowStyleOverwrite: true, buttonBgColor: { light: "#b40000" } };
+    const electrolux = { allowStyleOverwrite: true, buttonBgColor: { light: "#041e50" } };
+    const workspaceDefault = { allowStyleOverwrite: true, buttonBgColor: { light: "#00aa55" } };
+
+    const deliveredBackground = async (creative: Record<string, unknown>) => {
+      mockWorkspaceRow({ ...mockWorkspaceData, styling: workspaceDefault, creatives: [creative] });
+      const result = await getWorkspaceStateData(workspaceId);
+      return result.creatives[0].style.element.light.backgroundColor;
+    };
+
+    test("a feedback button whose Destination survey uses AEG starts from AEG's colors", async () => {
+      const background = await deliveredBackground({
+        ...storedButton,
+        survey: { type: "app", languages: [], brandKit: { styling: aeg } },
+      });
+
+      expect(background).toBe("#b40000");
+    });
+
+    test("a Destination survey on another kit gives that kit's colors", async () => {
+      const background = await deliveredBackground({
+        ...storedButton,
+        survey: { type: "app", languages: [], brandKit: { styling: electrolux } },
+      });
+
+      expect(background).toBe("#041e50");
+    });
+
+    test("a creative that links to a page uses the Workspace default kit", async () => {
+      const background = await deliveredBackground({
+        ...storedButton,
+        surveyId: null,
+        linkUrl: "https://example.com/pricing",
+        survey: null,
+      });
+
+      expect(background).toBe("#00aa55");
+    });
+
+    test("styling set on the creative itself still wins over its survey's kit", async () => {
+      const background = await deliveredBackground({
+        ...storedButton,
+        styling: {
+          ...storedButton.styling,
+          theme: { ...storedButton.styling.theme, customStyles: true, backgroundColor: { light: "#123456" } },
+        },
+        survey: { type: "app", languages: [], brandKit: { styling: aeg } },
+      });
+
+      expect(background).toBe("#123456");
+    });
+
+    test("reads the Destination survey's kit styling with each creative", async () => {
+      mockWorkspaceRow(mockWorkspaceData);
+
+      await getWorkspaceStateData(workspaceId);
+
+      const [[{ select }]] = vi.mocked(prisma.workspace.findUnique).mock.calls as unknown as [
+        [{ select: { creatives: { select: { survey: { select: Record<string, unknown> } } } } }],
+      ];
+      expect(select.creatives.select.survey.select.brandKit).toEqual({ select: { styling: true } });
+    });
   });
 
   test("names the actions that show a creative the way survey triggers do", async () => {
@@ -1144,7 +1210,11 @@ describe("creatives on the wire (ENG-3994)", () => {
         {
           ...storedButton,
           autoSelectLanguage: false,
-          survey: { type: "app", languages: surveyLanguages },
+          survey: {
+            type: "app",
+            languages: surveyLanguages,
+            brandKit: { styling: mockWorkspaceData.styling },
+          },
           languages,
         },
         storedBanner,
@@ -1201,17 +1271,20 @@ describe("creatives on the wire (ENG-3994)", () => {
       },
     });
 
-    test("comes from the workspace Look & Feel, never from the survey's own styling", async () => {
+    test("comes from the Destination survey's kit, never from the survey's own styling", async () => {
+      const kitStyling = { allowStyleOverwrite: true, buttonBgColor: { light: "#0b5394" }, pageFont: true };
       mockWorkspaceRow({
         ...mockWorkspaceData,
-        styling: { allowStyleOverwrite: true, buttonBgColor: { light: "#0b5394" }, pageFont: true },
+        styling: kitStyling,
         surveys: [
           {
             ...mockWorkspaceData.surveys[0],
             styling: { overwriteThemeStyling: true, buttonBgColor: { light: "#ff0000" } },
           },
         ],
-        creatives: [storedButton],
+        creatives: [
+          { ...storedButton, survey: { ...storedButton.survey, brandKit: { styling: kitStyling } } },
+        ],
       });
 
       const [creative] = (await getWorkspaceStateData(workspaceId)).creatives;

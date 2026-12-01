@@ -109,6 +109,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/signups` | POST | none | dashboard | `/api/internal` | `app/api/internal/signups/route.ts` |
 | `/api/internal/survey-retention/{surveyId}` | GET | session | dashboard | `/api/internal` | `app/api/internal/survey-retention/[surveyId]/route.ts` |
 | `/api/internal/surveys/{surveyId}` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/route.ts` |
+| `/api/internal/surveys/{surveyId}/brand-kit` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/brand-kit/route.ts` |
 | `/api/internal/surveys/{surveyId}/content` | PUT | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/content/route.ts` |
 | `/api/internal/surveys/{surveyId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/copies/route.ts` |
 | `/api/internal/surveys/{surveyId}/displays` | GET | session | dashboard | `/api/internal` | `app/api/internal/surveys/[surveyId]/displays/route.ts` |

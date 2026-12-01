@@ -18,6 +18,7 @@ import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import type { TBrandKitLook } from "@/modules/brand-kits/lib/kit-look";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
 import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
@@ -28,7 +29,10 @@ import { useCreativeResource, useUpdateCreative } from "../../hooks/use-creative
 import { useCreativeStatusChange } from "../../hooks/use-creative-status-change";
 import { useCreativeWarningText } from "../../hooks/use-creative-warning-text";
 import type { TDestinationSurveyOption } from "../../lib/destination-options";
-import { destinationSurveyLanguagesQuery } from "../../lib/destination-survey-api";
+import {
+  destinationSurveyBrandKitQuery,
+  destinationSurveyLanguagesQuery,
+} from "../../lib/destination-survey-api";
 import {
   type TCreativeEditorForm,
   type TCreativeResource,
@@ -90,7 +94,8 @@ export const CreativeEditor = ({
   initialCreative,
   linkedSurvey,
   actionOptions,
-  workspaceStyling,
+  defaultKitStyling,
+  linkedSurveyBrandKit,
   customCss,
   workspaceLanguageCodes,
   isReadOnly,
@@ -102,8 +107,13 @@ export const CreativeEditor = ({
   linkedSurvey: TDestinationSurveyOption | null;
   /** The workspace's actions, for Show on: When an action fires. */
   actionOptions: TCreativeActionOption[];
-  /** The workspace Look & Feel a creative starts from (never the linked survey's own styling). */
-  workspaceStyling: TWorkspaceStyling;
+  /**
+   * The Workspace default kit's styling: what a creative that opens no survey starts from. One that opens a
+   * survey starts from that survey's kit, never from the survey's own styling (ENG-7665).
+   */
+  defaultKitStyling: TWorkspaceStyling;
+  /** The kit of the survey the creative opens on load, read with it, so the preview starts in its look. */
+  linkedSurveyBrandKit: TBrandKitLook | null;
   customCss: TCreativeCustomCssConfig;
   /** The workspace's languages the Language tab offers (ENG-4003). */
   workspaceLanguageCodes: string[];
@@ -168,6 +178,17 @@ export const CreativeEditor = ({
     ...destinationSurveyLanguagesQuery(pickedSurveyId ?? ""),
     enabled: pickedSurveyId !== null,
   });
+  // The Destination survey's kit gives the defaults, read live, so picking another survey changes them;
+  // until it loads, and with a link or no Destination, the Workspace default kit does (ENG-7665).
+  const { data: pickedSurveyBrandKit } = useQuery({
+    ...destinationSurveyBrandKitQuery(pickedSurveyId ?? ""),
+    enabled: pickedSurveyId !== null,
+    initialData:
+      pickedSurveyId !== null && pickedSurveyId === linkedSurvey?.id
+        ? (linkedSurveyBrandKit ?? undefined)
+        : undefined,
+  });
+  const kitStyling = (pickedSurveyId ? pickedSurveyBrandKit?.styling : undefined) ?? defaultKitStyling;
   const knownPickedSurvey = pickedSurveyId ? (knownSurveys.get(pickedSurveyId) ?? null) : null;
   const pickedSurvey =
     knownPickedSurvey && pickedSurveyLanguages
@@ -325,10 +346,10 @@ export const CreativeEditor = ({
   };
 
   // The look the visitor gets, computed as the server computes it for the environment payload.
-  const style = getCreativeStyle(toStyleSource(form.styling), workspaceStyling, cssValidation.previewCss);
+  const style = getCreativeStyle(toStyleSource(form.styling), kitStyling, cssValidation.previewCss);
   const workspaceStyle = getCreativeStyle(
     toStyleSource(withTheme(form.styling, { customStyles: false })),
-    workspaceStyling
+    kitStyling
   );
 
   // On a site a press opens the Destination; here it says what it would open.
