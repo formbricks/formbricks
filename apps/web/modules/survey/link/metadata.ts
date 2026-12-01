@@ -1,6 +1,7 @@
 import { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { type TLinkSurvey, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { isLinkSurveyServable } from "@/modules/survey/link/lib/public-access";
@@ -50,11 +51,11 @@ const getServableSurveyMetadata = async (
 
   const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
   // The survey's look decides the brand color of the generated preview image, the favicon and the
-  // custom link preview image.
+  // link preview image. The kit's favicon and image need a plan that can remove branding (ENG-7667).
   const look = resolveSurveyLook({
-    kit: workspaceContext.workspace,
+    kit: { ...workspaceContext.workspace, ...workspaceContext.brandKitImages },
     survey: { styling: survey.styling, metadata: { ogImage } },
-    organizationWhitelabel: workspaceContext.organizationWhitelabel,
+    isBrandingRemovable: await getRemoveBrandingPermission(workspaceContext.organizationId),
   });
   const linkPreviewImage = look.linkPreviewImage ?? undefined;
 

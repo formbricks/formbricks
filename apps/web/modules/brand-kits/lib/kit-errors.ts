@@ -29,6 +29,16 @@ export class BrandKitsPlanRequiredError extends Error {
   }
 }
 
+/** A new favicon or link preview image needs a plan that can remove branding (ENG-7667). */
+export class BrandKitImagesPlanRequiredError extends Error {
+  constructor() {
+    super(
+      "A brand kit's favicon and link preview image need a plan that can remove branding: Formbricks Cloud's hide-branding or an Enterprise licence"
+    );
+    this.name = "BrandKitImagesPlanRequiredError";
+  }
+}
+
 /** What still uses a kit: its surveys (the first few, and how many), its Workspace defaults, the org default. */
 export type TBrandKitUsage = {
   surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];

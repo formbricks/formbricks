@@ -96,15 +96,73 @@ describe("resolveSurveyLook", () => {
     });
   });
 
-  test("takes the favicon from the organization and the link preview image from the survey", () => {
+  test("takes the favicon and link preview image from the survey's kit when branding can be removed", () => {
     const look = resolveSurveyLook({
-      kit: kit(false),
-      survey: survey(false),
-      organizationWhitelabel: { faviconUrl: "https://cdn.example.com/favicon.ico" },
+      kit: {
+        ...kit(false),
+        faviconUrl: "https://cdn.example.com/aeg.ico",
+        linkPreviewImageUrl: "https://cdn.example.com/aeg-preview.png",
+      },
+      survey: { styling: null },
+      isBrandingRemovable: true,
     });
 
-    expect(look.faviconUrl).toBe("https://cdn.example.com/favicon.ico");
+    expect(look.faviconUrl).toBe("https://cdn.example.com/aeg.ico");
+    expect(look.linkPreviewImage).toBe("https://cdn.example.com/aeg-preview.png");
+  });
+
+  test("prefers the survey's own link preview image over the kit's", () => {
+    const look = resolveSurveyLook({
+      kit: { ...kit(false), linkPreviewImageUrl: "https://cdn.example.com/aeg-preview.png" },
+      survey: survey(false),
+      isBrandingRemovable: true,
+    });
+
     expect(look.linkPreviewImage).toBe("https://cdn.example.com/preview.png");
+  });
+
+  test("ignores the kit's stored favicon and link preview image without remove-branding (ENG-7667)", () => {
+    const input = {
+      kit: {
+        ...kit(false),
+        faviconUrl: "https://cdn.example.com/aeg.ico",
+        linkPreviewImageUrl: "https://cdn.example.com/aeg-preview.png",
+      },
+      survey: { styling: null },
+    };
+
+    expect(resolveSurveyLook({ ...input, isBrandingRemovable: false })).toMatchObject({
+      faviconUrl: null,
+      linkPreviewImage: null,
+    });
+    // Off unless the caller checked the plan.
+    expect(resolveSurveyLook(input)).toMatchObject({ faviconUrl: null, linkPreviewImage: null });
+    // The survey's own image is not a branding feature: it still shows.
+    expect(
+      resolveSurveyLook({ ...input, survey: survey(false), isBrandingRemovable: false }).linkPreviewImage
+    ).toBe("https://cdn.example.com/preview.png");
+  });
+});
+
+describe("resolveSurveyLook logo placement (ENG-7668)", () => {
+  test("places the logo where the kit says", () => {
+    const look = resolveSurveyLook({ kit: { ...kit(false), logoPlacement: "card" }, survey: survey(false) });
+
+    expect(look.logoPlacement).toBe("card");
+  });
+
+  test("uses the kit's placement for a logo set by the survey's own styling", () => {
+    const look = resolveSurveyLook({
+      kit: { ...kit(true), logoPlacement: "topRight" },
+      survey: survey(true),
+    });
+
+    expect(look.logo).toBe(surveyLogo);
+    expect(look.logoPlacement).toBe("topRight");
+  });
+
+  test("keeps today's top left when the kit names no placement", () => {
+    expect(resolveSurveyLook({ kit: kit(false), survey: survey(false) }).logoPlacement).toBe("topLeft");
   });
 });
 

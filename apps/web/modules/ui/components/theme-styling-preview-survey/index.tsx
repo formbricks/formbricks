@@ -12,6 +12,12 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
 import { toJsWorkspaceStateSurvey } from "@/lib/survey/client-utils";
+import {
+  getLinkSurveyLogoLayout,
+  getPreviewLogoClassName,
+  getSurveyCardLogo,
+} from "@/modules/brand-kits/lib/logo-placement";
+import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 import { resolveSurveyLook } from "@/modules/survey/lib/survey-look";
 import { CardlessPreviewLogo } from "@/modules/ui/components/cardless-preview-logo";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
@@ -25,6 +31,7 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
 import { SurveyInline } from "@/modules/ui/components/survey";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { BrowserTabTitle } from "./components/browser-tab-title";
 
 interface ThemeStylingPreviewSurveyProps {
   survey: TSurvey;
@@ -41,6 +48,13 @@ interface ThemeStylingPreviewSurveyProps {
    * validated workspace draft. Passed straight to the renderer, which applies CSS from this prop only.
    */
   customCss?: TRendererCustomCss;
+  /** The brand kit's logo placement (ENG-7668); the link survey preview follows it. Left out: top left. */
+  logoPlacement?: TBrandKitLogoPlacement;
+  /**
+   * The browser tab a link survey shows (the brand kit editor, ENG-7667): the survey title and the kit's
+   * favicon, Formbricks' when `null`. Without it the window bar just says "Preview".
+   */
+  browserTab?: { title: string; faviconUrl: string | null };
 }
 
 const previewParentContainerVariant: Variants = {
@@ -79,6 +93,8 @@ export const ThemeStylingPreviewSurvey = ({
   appearance = "light",
   onAppearanceChange,
   customCss,
+  logoPlacement,
+  browserTab,
 }: Readonly<ThemeStylingPreviewSurveyProps>) => {
   const [isFullScreenPreview] = useState(false);
   const [previewPosition] = useState("relative");
@@ -152,6 +168,15 @@ export const ThemeStylingPreviewSurvey = ({
 
   const isCardless = styling.cardArrangement?.linkSurveys === "cardless";
   const linkSurveyCardMaxWidth = getLinkSurveyCardMaxWidth(styling.linkSurveyCardWidth);
+  const logoLayout = getLinkSurveyLogoLayout(logoPlacement, { isCardless });
+  const cardLogo = getSurveyCardLogo({
+    placement: logoPlacement,
+    styling: { isLogoHidden: workspace.styling.isLogoHidden },
+    kitLogo: workspace.logo,
+    isCardless,
+    alt: t("workspace.surveys.edit.company_logo"),
+  });
+  const isLogoAbovePreview = !workspace.styling.isLogoHidden && !logoLayout.onCard;
 
   // Create a unique key that includes both timestamp and preview type
   // This ensures the survey remounts when switching between app and link
@@ -166,7 +191,7 @@ export const ThemeStylingPreviewSurvey = ({
 
   // Cardless surveys span the full width; card-based surveys are capped to the configured width.
   const cardMaxWidthStyle = isCardless ? undefined : { maxWidth: linkSurveyCardMaxWidth };
-  const linkPreviewLogoOffsetClass = !workspace.styling.isLogoHidden && !isFullScreenPreview ? "mt-12" : "";
+  const linkPreviewLogoOffsetClass = isLogoAbovePreview && !isFullScreenPreview ? "mt-12" : "";
 
   const renderAppPreview = () => (
     <Modal
@@ -214,8 +239,11 @@ export const ThemeStylingPreviewSurvey = ({
           "flex w-full justify-center",
           isCardless ? "h-full min-h-0 flex-1 flex-col items-stretch overflow-hidden" : "h-full items-center"
         )}>
-        {!workspace.styling?.isLogoHidden && !isCardless && (
-          <button type="button" className="absolute top-5 left-5" onClick={scrollToEditLogoSection}>
+        {isLogoAbovePreview && !isCardless && (
+          <button
+            type="button"
+            className={cn("absolute", getPreviewLogoClassName(logoLayout.align))}
+            onClick={scrollToEditLogoSection}>
             <ClientLogo
               workspaceLogo={workspace.logo ?? null}
               workspaceId={workspace.id}
@@ -246,6 +274,7 @@ export const ThemeStylingPreviewSurvey = ({
               responseCount={42}
               styling={styling}
               showCardlessPreviewLogoSlot={!workspace.styling?.isLogoHidden}
+              cardLogo={cardLogo}
               languageCode="default"
             />
           </div>
@@ -282,7 +311,7 @@ export const ThemeStylingPreviewSurvey = ({
               <div className="size-3 rounded-full bg-emerald-500"></div>
             </div>
             <div className="ml-4 flex w-full justify-between font-mono text-sm text-slate-400">
-              <p>{isAppSurvey ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}</p>
+              <BrowserTabTitle isAppSurvey={isAppSurvey} browserTab={browserTab} />
 
               <div className="flex items-center">
                 <ResetProgressButton onClick={resetQuestionProgress} />
@@ -303,6 +332,7 @@ export const ThemeStylingPreviewSurvey = ({
             workspaceId={workspace.id}
             mountKey={surveyKey}
             onLogoClick={scrollToEditLogoSection}
+            align={logoLayout.align}
           />
         )}
 

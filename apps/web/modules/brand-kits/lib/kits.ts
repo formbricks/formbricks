@@ -13,9 +13,15 @@ import {
   resolveCustomCssWriteOrThrow,
 } from "@/modules/custom-css/lib/service";
 import { toCustomCssSource } from "@/modules/custom-css/lib/source";
-import { BRAND_KIT_IN_USE_SURVEYS_LIMIT, type TBrandKit, type TBrandKitSummary } from "../types";
+import {
+  BRAND_KIT_IN_USE_SURVEYS_LIMIT,
+  type TBrandKit,
+  type TBrandKitLogoPlacement,
+  type TBrandKitSummary,
+} from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
 import {
+  BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
@@ -23,6 +29,7 @@ import {
   BrandKitsPlanRequiredError,
   type TBrandKitUsage,
 } from "./kit-errors";
+import { needsRemoveBrandingForImages } from "./kit-images";
 
 /**
  * Kit CRUD for Organization settings › Brand kits (ENG-7662). Authorization is the caller's: owners and
@@ -209,13 +216,24 @@ export type TBrandKitUpdate = {
   logo?: TLogo | null;
   /** The kit CSS source; `null` removes it. Processed and plan-checked like workspace CSS (ENG-2949). */
   customCss?: TCustomCssInput | null;
+  /** Where link surveys show the kit's logo (ENG-7668). */
+  logoPlacement?: TBrandKitLogoPlacement;
   /** Who the CSS processing is charged to (the custom CSS budget). */
   principal?: string | null;
+  /** The kit's favicon (ENG-7667); `null` removes it. */
+  faviconUrl?: string | null;
+  /** The kit's link preview image (ENG-7667); `null` removes it. */
+  linkPreviewImageUrl?: string | null;
+  /** `getRemoveBrandingPermission`: a new favicon or link preview image needs it. */
+  isRemoveBrandingAllowed?: boolean;
 };
 
 export type TBrandKitUpdateResult = {
   kit: TBrandKit;
-  previous: Pick<TBrandKit, "name" | "styling" | "logo" | "customCss">;
+  previous: Pick<
+    TBrandKit,
+    "name" | "styling" | "logo" | "customCss" | "logoPlacement" | "faviconUrl" | "linkPreviewImageUrl"
+  >;
   customCssWarnings: TCustomCssWarning[];
 };
 
@@ -226,7 +244,8 @@ const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
  * state of every workspace the kit reaches is dropped after the commit. CSS is resolved against the stored
  * revision outside the row lock (the processor is CPU-bound) and re-resolved under it only when another
  * save changed it in between; a real change keeps the replaced CSS as `customCssPrevious`. Throws
- * `CustomCssPlanRequiredError` / `CustomCssInvalidError` for CSS it can't store.
+ * `CustomCssPlanRequiredError` / `CustomCssInvalidError` for CSS it can't store, and
+ * `BrandKitImagesPlanRequiredError` for a new favicon or link preview image without remove-branding.
  */
 export const updateBrandKit = async ({
   organizationId,
@@ -235,13 +254,20 @@ export const updateBrandKit = async ({
   styling,
   logo,
   customCss,
+  logoPlacement,
   principal,
+  faviconUrl,
+  linkPreviewImageUrl,
+  isRemoveBrandingAllowed = false,
 }: TBrandKitUpdate): Promise<TBrandKitUpdateResult> => {
   const before = await prisma.brandKit.findFirst({
     where: { id: brandKitId, organizationId },
     select: detailSelect,
   });
   if (!before) throw new BrandKitNotFoundError();
+  if (!isRemoveBrandingAllowed && needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })) {
+    throw new BrandKitImagesPlanRequiredError();
+  }
   const storedBefore = parseStoredCustomCss(before.customCss);
   const resolveCss = (existing: TCustomCssStored | null, charged?: string | null) =>
     resolveCustomCssWriteOrThrow({
@@ -276,6 +302,9 @@ export const updateBrandKit = async ({
           ...(name === undefined ? {} : { name: toName(name) }),
           ...(styling === undefined ? {} : { styling }),
           ...(logo === undefined ? {} : { logo: logo ?? Prisma.DbNull }),
+          ...(logoPlacement === undefined ? {} : { logoPlacement }),
+          ...(faviconUrl === undefined ? {} : { faviconUrl }),
+          ...(linkPreviewImageUrl === undefined ? {} : { linkPreviewImageUrl }),
           ...(css?.changed
             ? { customCss: toJsonColumn(css.stored), ...(current ? { customCssPrevious: current } : {}) }
             : {}),
@@ -297,6 +326,9 @@ export const updateBrandKit = async ({
       styling: previous.styling,
       logo: previous.logo,
       customCss: previous.customCss,
+      logoPlacement: previous.logoPlacement,
+      faviconUrl: previous.faviconUrl,
+      linkPreviewImageUrl: previous.linkPreviewImageUrl,
     },
     customCssWarnings: warnings,
   };

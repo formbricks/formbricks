@@ -58,7 +58,7 @@ const makeContext = (allowStyleOverwrite: boolean): TWorkspaceContextForLinkSurv
     customCss: stored(".workspace{}"),
     organizationId: "org1",
     organizationBilling: {},
-    organizationWhitelabel: null,
+    brandKitImages: { faviconUrl: null, linkPreviewImageUrl: null },
   }) as unknown as TWorkspaceContextForLinkSurvey;
 
 const makeSurvey = (overrides: Partial<TLinkSurvey> = {}): TLinkSurvey =>

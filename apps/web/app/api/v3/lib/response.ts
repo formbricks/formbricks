@@ -113,6 +113,7 @@ export const INTERNAL_PROBLEM_CODES = [
   "attachment_export_not_ready",
   "attachment_export_too_large",
   "attachment_export_unavailable",
+  "brand_kit_images_plan_required",
   "brand_kit_in_use",
   "brand_kit_name_required",
   "brand_kit_name_taken",
@@ -634,6 +635,17 @@ export function problemBrandKitsPlanRequired(requestId: string, instance?: strin
     requestId,
     { code: "brand_kits_plan_required", instance }
   );
+}
+
+export function problemBrandKitImagesPlanRequired(
+  requestId: string,
+  detail: string,
+  instance?: string
+): Response {
+  return problemResponse(403, "Forbidden", detail, requestId, {
+    code: "brand_kit_images_plan_required",
+    instance,
+  });
 }
 
 export function problemConflict(

@@ -45,6 +45,7 @@ export const getSurveyBrandKit = reactCache(
       name: brandKit.name,
       styling: sanitizeThemeStyling(brandKit.styling as TWorkspaceStyling),
       logo: brandKit.logo as TLogo | null,
+      logoPlacement: brandKit.logoPlacement,
       isWorkspaceDefault: brandKit.id === survey.workspace.defaultBrandKitId,
       customCss: brandKit.customCss,
     };
@@ -84,6 +85,7 @@ export const listUsableBrandKitLooks = async ({
         name,
         styling: sanitizeThemeStyling(look.styling as TWorkspaceStyling),
         logo: look.logo as TLogo | null,
+        logoPlacement: look.logoPlacement,
         isWorkspaceDefault: id === workspace.defaultBrandKitId,
       },
     ];
@@ -144,6 +146,7 @@ export const getWorkspaceDefaultBrandKit = reactCache(
       name: defaultBrandKit.name,
       styling: sanitizeThemeStyling(defaultBrandKit.styling as TWorkspaceStyling),
       logo: defaultBrandKit.logo as TLogo | null,
+      logoPlacement: defaultBrandKit.logoPlacement,
       isWorkspaceDefault: true,
     };
   }

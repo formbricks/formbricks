@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   can: vi.fn(),
   getSession: vi.fn(),
   isMultipleKitsAllowed: vi.fn(),
+  isRemoveBrandingAllowed: vi.fn(),
   list: vi.fn(),
   create: vi.fn(),
   get: vi.fn(),
@@ -20,6 +21,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getMultipleBrandKitsPermission: mocks.isMultipleKitsAllowed,
+  getRemoveBrandingPermission: mocks.isRemoveBrandingAllowed,
 }));
 vi.mock("@/modules/brand-kits/lib/kits", () => ({
   listBrandKits: mocks.list,
@@ -62,8 +64,12 @@ vi.mock("@formbricks/logger", () => ({
 }));
 vi.mock("server-only", () => ({}));
 
-const { BrandKitInUseError, BrandKitNameTakenError, BrandKitsPlanRequiredError } =
-  await import("@/modules/brand-kits/lib/kit-errors");
+const {
+  BrandKitImagesPlanRequiredError,
+  BrandKitInUseError,
+  BrandKitNameTakenError,
+  BrandKitsPlanRequiredError,
+} = await import("@/modules/brand-kits/lib/kit-errors");
 const { CustomCssPlanRequiredError, CustomCssInvalidError } =
   await import("@/modules/custom-css/lib/service");
 
@@ -108,6 +114,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.can.mockResolvedValue(true);
   mocks.isMultipleKitsAllowed.mockResolvedValue(false);
+  mocks.isRemoveBrandingAllowed.mockResolvedValue(true);
   mocks.getOrganizationId.mockResolvedValue(ORG_ID);
   mocks.queueAuditEvent.mockResolvedValue(undefined);
 });
@@ -226,8 +233,80 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
       brandKitId: KIT_ID,
       ...body,
       principal: USER_ID,
+      isRemoveBrandingAllowed: true,
     });
     expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
+  });
+
+  test("saves the kit's logo placement and refuses one it does not know (ENG-7668)", async () => {
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, logoPlacement: "card" },
+      previous: {
+        name: KIT.name,
+        styling: KIT.styling,
+        logo: null,
+        customCss: null,
+        logoPlacement: "topLeft",
+      },
+      customCssWarnings: [],
+    });
+
+    const response = await PATCH(write("PATCH", kitUrl, { logoPlacement: "card" }), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data.kit.logoPlacement).toBe("card");
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        organizationId: ORG_ID,
+        brandKitId: KIT_ID,
+        logoPlacement: "card",
+        principal: USER_ID,
+      })
+    );
+    expect(lastAudit()).toMatchObject({ newObject: { logoPlacement: "card" } });
+
+    mocks.update.mockClear();
+    const unknown = await PATCH(write("PATCH", kitUrl, { logoPlacement: "bottomLeft" }), kitContext);
+    expect(unknown.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  test("saves the kit's favicon and link preview image, with whether the plan can remove branding (ENG-7667)", async () => {
+    mocks.isRemoveBrandingAllowed.mockResolvedValue(false);
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, faviconUrl: "/storage/ws/public/aeg.ico" },
+      previous: { name: "AEG", styling: KIT.styling, logo: null, customCss: null },
+      customCssWarnings: [],
+    });
+    const body = { faviconUrl: "/storage/ws/public/aeg.ico", linkPreviewImageUrl: null };
+
+    const response = await PATCH(write("PATCH", kitUrl, body), kitContext);
+
+    expect(response.status).toBe(200);
+    expect(mocks.isRemoveBrandingAllowed).toHaveBeenCalledWith(ORG_ID);
+    expect(mocks.update).toHaveBeenCalledWith(
+      expect.objectContaining({ ...body, isRemoveBrandingAllowed: false })
+    );
+    expect(lastAudit()?.newObject).toMatchObject({ faviconUrl: "/storage/ws/public/aeg.ico" });
+  });
+
+  test("answers 403 brand_kit_images_plan_required for a new image the plan can't show", async () => {
+    mocks.update.mockRejectedValueOnce(new BrandKitImagesPlanRequiredError());
+
+    const response = await PATCH(
+      write("PATCH", kitUrl, { linkPreviewImageUrl: "https://cdn.example.com/aeg.png" }),
+      kitContext
+    );
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("brand_kit_images_plan_required");
+  });
+
+  test("refuses an image URL that is not a storage or http(s) URL", async () => {
+    const response = await PATCH(write("PATCH", kitUrl, { faviconUrl: "javascript:alert(1)" }), kitContext);
+
+    expect(response.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
   });
 
   test("maps CSS the plan or the processor refuses", async () => {

@@ -6,10 +6,11 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { TOrganizationBilling, TOrganizationWhitelabel } from "@formbricks/types/organizations";
+import { TOrganizationBilling } from "@formbricks/types/organizations";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { validateInputs } from "@/lib/utils/validate";
 import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-kits/lib/kit-look";
+import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /**
  * The workspace as a link survey shows it. `styling` and `logo` are the look of the survey's brand kit
@@ -18,6 +19,7 @@ import { brandKitLookWithCssSelect, withDefaultKitLook } from "@/modules/brand-k
 type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "linkSurveyBranding" | "customHeadScripts"> & {
   styling: TWorkspaceStyling;
   logo: TLogo | null;
+  logoPlacement: TBrandKitLogoPlacement;
 };
 
 export interface TWorkspaceContextForLinkSurvey {
@@ -30,7 +32,11 @@ export interface TWorkspaceContextForLinkSurvey {
   customCss: TCustomCssStored | null;
   organizationId: string;
   organizationBilling: TOrganizationBilling;
-  organizationWhitelabel: TOrganizationWhitelabel | null;
+  /**
+   * The kit's favicon and link preview image (ENG-7667), as stored. They show only on a plan that can
+   * remove branding, which `resolveSurveyLook` decides.
+   */
+  brandKitImages: { faviconUrl: string | null; linkPreviewImageUrl: string | null };
 }
 
 /**
@@ -61,7 +67,10 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
             select: {
               id: true,
               // Scoped to the workspace's organization: a kit id from elsewhere finds nothing.
-              brandKits: { where: { id: brandKitId }, select: brandKitLookWithCssSelect },
+              brandKits: {
+                where: { id: brandKitId },
+                select: { ...brandKitLookWithCssSelect, faviconUrl: true, linkPreviewImageUrl: true },
+              },
               billing: {
                 select: {
                   stripeCustomerId: true,
@@ -70,7 +79,6 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
                   stripe: true,
                 },
               },
-              whitelabel: true,
             },
           },
         },
@@ -99,6 +107,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
           name: workspace.name,
           styling: brandKit.styling,
           logo: brandKit.logo,
+          logoPlacement: brandKit.logoPlacement,
           linkSurveyBranding: workspace.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },
@@ -112,7 +121,10 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
             ? {}
             : { stripe: workspace.organization.billing.stripe }),
         },
-        organizationWhitelabel: workspace.organization.whitelabel ?? null,
+        brandKitImages: {
+          faviconUrl: brandKit.faviconUrl,
+          linkPreviewImageUrl: brandKit.linkPreviewImageUrl,
+        },
       };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
