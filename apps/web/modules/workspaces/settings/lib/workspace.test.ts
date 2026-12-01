@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { TWorkspace } from "@formbricks/types/workspace";
+import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
@@ -102,6 +103,9 @@ const mockOrgTeams = (...ids: string[]) =>
 
 vi.mock("@/lib/authzed/team-workspace", () => ({
   reconcileTeamWorkspaceRelationships: vi.fn(),
+}));
+vi.mock("@/lib/authzed/brand-kit", () => ({
+  reconcileBrandKitRelationships: vi.fn(),
 }));
 vi.mock("@/lib/authzed/feedback-directory", () => ({
   reconcileFeedbackDirectoryRelationships: vi.fn(),
@@ -556,6 +560,10 @@ describe("workspace lib", () => {
       expect(reconcileTeamWorkspaceRelationships).toHaveBeenCalledWith({
         workspaceIds: ["p2"],
         workspaceTeamGrants: [{ teamId: "t1", workspaceId: "p2" }],
+      });
+      // ADR-0066: the default kit the triggers gave the workspace is projected right after the commit.
+      expect(reconcileBrandKitRelationships).toHaveBeenCalledWith({
+        brandKitIds: [baseWorkspace.defaultBrandKitId],
       });
       expectNoFrdSideEffects();
     });

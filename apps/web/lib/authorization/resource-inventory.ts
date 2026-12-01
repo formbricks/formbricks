@@ -28,10 +28,10 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   AttachmentExport: "parent_derived_or_data_integrity",
   AuthzedProjectionOutbox: "authentication_or_application",
   AuthzedProjectionScopeState: "authentication_or_application",
-  // Organisation configuration (ADR-0065), managed through its organisation and read through the surveys
-  // and workspaces that use it, with no SpiceDB definition of its own until ENG-7661 projects it.
-  BrandKit: "parent_derived_or_data_integrity",
-  BrandKitWorkspace: "parent_derived_or_data_integrity",
+  // Projected into SpiceDB as `brand_kit` (ADR-0066): managed by the organisation's owners and managers,
+  // used in the workspaces it is available in. `BrandKitWorkspace` sources its `workspace` edges.
+  BrandKit: "direct_authorization_resource",
+  BrandKitWorkspace: "relationship_or_grant_source",
   Chart: "workspace_inherited_resource",
   Contact: "workspace_inherited_resource",
   ContactAttribute: "parent_derived_or_data_integrity",

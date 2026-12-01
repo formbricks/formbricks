@@ -11,6 +11,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { TLogo, TWorkspace, TWorkspaceUpdateInput, ZWorkspaceUpdateInput } from "@formbricks/types/workspace";
+import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
@@ -455,6 +456,15 @@ export const createWorkspace = async (
       workspaceTeamGrants: (teamIds ?? []).map((teamId) => ({ teamId, workspaceId: workspace.id })),
     })
   );
+  // ADR-0066: the database triggers gave the workspace its default kit (a fresh one, or the Organization
+  // default kit with this workspace added) and queued its projection; projecting it now lets the
+  // workspace's first survey use it without waiting for the outbox.
+  const { defaultBrandKitId } = workspace;
+  if (defaultBrandKitId) {
+    await runPostCommitProjection("workspace_create_brand_kit", () =>
+      reconcileBrandKitRelationships({ brandKitIds: [defaultBrandKitId] })
+    );
+  }
 
   return workspace;
 };

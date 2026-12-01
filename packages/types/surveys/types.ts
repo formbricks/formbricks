@@ -1003,6 +1003,10 @@ export const ZSurveyBase = z.object({
   visibilityProjectedVersion: z.number().int(),
   visibilityChangedAt: z.date().nullable(),
   visibilityChangedById: z.string().nullable(),
+  // ADR-0065: the survey's brand kit. Optional because surveys built in memory (templates, previews) have
+  // none yet; the database gives every stored survey one. A save that changes it checks the kit can be
+  // used in the survey's workspace (ADR-0066); a create never sets it (the workspace default applies).
+  brandKitId: z.cuid2().optional(),
   status: ZSurveyStatus,
   displayOption: ZSurveyDisplayOption,
   autoClose: z.number().nullable(),
@@ -4472,6 +4476,8 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0066: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4533,6 +4539,8 @@ export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0066: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required

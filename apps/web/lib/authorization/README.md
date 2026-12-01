@@ -81,6 +81,13 @@ read/write/manage through `FeedbackDirectoryWorkspace` and their existing permis
 workspace. The `feedbackDirectoryAssignment` resource therefore requires both the directory ID and a
 `workspaceId`; directory-wide gateway operations use the aggregate `feedbackDirectory` resource.
 
+Brand kits (ADR-0066) use `brandKit` as their application resource, projected as `brand_kit`.
+`brandKit.manage` (create, edit, set availability, delete) belongs to organization owners and managers
+and is decided on the kit's organization; API keys never manage kits. Using a kit in a workspace is asked
+by `assertCanUseBrandKit` in `modules/brand-kits/lib/authorization.ts`: `workspace.write` on that
+workspace, and the kit's `available_in` for that workspace (or, for a kit available in all workspaces,
+its organization).
+
 The downstream SpiceDB schema names these definitions `feedback_directory` and
 `feedback_directory_assignment`. Product code must continue using the camel-case application names and
 must not depend on that downstream naming convention.

@@ -25,6 +25,7 @@ vi.mock("./backfill-source", () => ({
 const apply = {
   deleteFeedbackDirectoryAssignmentResources: vi.fn(),
   reconcileApiKeys: vi.fn(),
+  reconcileBrandKits: vi.fn(),
   reconcileDashboards: vi.fn(),
   reconcileFeedbackDirectories: vi.fn(),
   reconcileMcpGrants: vi.fn(),
@@ -42,6 +43,7 @@ const PROJECTED = { passes: 1, status: "projected" } as const;
 const emptySource: TAuthzedOrganizationSource = {
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
+  brandKitIds: [],
   dashboardIds: [],
   dashboardPageIds: [],
   expectedRelationships: [],
@@ -71,6 +73,7 @@ const emptyPage = { cursor: null, relationships: [], snapshot: null };
 beforeEach(() => {
   vi.clearAllMocks();
   apply.reconcileApiKeys.mockResolvedValue(PROJECTED);
+  apply.reconcileBrandKits.mockResolvedValue(PROJECTED);
   apply.reconcileDashboards.mockResolvedValue(PROJECTED);
   apply.deleteFeedbackDirectoryAssignmentResources.mockResolvedValue(PROJECTED);
   apply.reconcileFeedbackDirectories.mockResolvedValue(PROJECTED);
@@ -722,6 +725,7 @@ describe("scope and observation completeness", () => {
     expect(result.orphanScope).toBe("all");
     expect(readRelationships.mock.calls.map(([query]) => query.filter)).toEqual([
       { resourceType: "api_key" },
+      { resourceType: "brand_kit" },
       { resourceType: "dashboard" },
       { resourceType: "dashboard_page" },
       { resourceType: "feedback_directory" },

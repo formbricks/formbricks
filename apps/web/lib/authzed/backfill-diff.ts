@@ -1,6 +1,7 @@
 import "server-only";
 import type { TAuthzedRelationship } from "./client";
 import {
+  BRAND_KIT_RELATIONS,
   DASHBOARD_PAGE_RELATIONS,
   DASHBOARD_RELATIONS,
   MCP_GRANT_RELATION,
@@ -53,6 +54,7 @@ export type TAuthzedRelationshipRef = Readonly<{
 export type TAuthzedSourceRef =
   | Readonly<{ apiKeyId: string; kind: "apiKey" }>
   | Readonly<{ apiKeyId: string; kind: "apiKeyWorkspaceGrant"; workspaceId: string }>
+  | Readonly<{ brandKitId: string; kind: "brandKit" }>
   | Readonly<{ dashboardId: string; kind: "dashboard" }>
   | Readonly<{ kind: "dashboardPage"; pageId: string }>
   | Readonly<{ feedbackDirectoryId: string; kind: "feedbackDirectory" }>
@@ -271,6 +273,25 @@ const toDashboardPageSourceRef: TSourceRefResolver = ({ relation, resource, subj
 };
 
 /**
+ * A brand kit's edges (ADR-0066): its organization, its selected workspaces, and the all-workspaces
+ * self-marker, all sourced by the kit's row, which the projector reconciles as a whole. A marker naming
+ * another kit is outside the vocabulary: it would make that kit's organization this kit's.
+ */
+const toBrandKitSourceRef: TSourceRefResolver = ({ relation, resource, subject }) => {
+  if (
+    (relation === BRAND_KIT_RELATIONS.organization && subject.objectType === "organization") ||
+    (relation === BRAND_KIT_RELATIONS.workspace && subject.objectType === "workspace") ||
+    (relation === BRAND_KIT_RELATIONS.allWorkspaces &&
+      subject.objectType === "brand_kit" &&
+      subject.objectId === resource.objectId)
+  ) {
+    return { brandKitId: resource.objectId, kind: "brandKit" };
+  }
+
+  return null;
+};
+
+/**
  * The vocabulary in one table: which resource types imply a source record, and how.
  *
  * `MANAGED_RESOURCE_TYPES` is derived from these keys rather than listed separately, so a resource
@@ -282,6 +303,7 @@ const toDashboardPageSourceRef: TSourceRefResolver = ({ relation, resource, subj
  */
 const SOURCE_REF_RESOLVERS = {
   api_key: toApiKeySourceRef,
+  brand_kit: toBrandKitSourceRef,
   dashboard: toDashboardSourceRef,
   dashboard_page: toDashboardPageSourceRef,
   feedback_directory: toFeedbackDirectorySourceRef,
@@ -358,7 +380,7 @@ export type TAuthzedParentEdge =
 
 export type TAuthzedOrganizationParentEdge = Readonly<{
   childId: string;
-  childType: "api_key" | "feedback_directory" | "team" | "workspace";
+  childType: "api_key" | "brand_kit" | "feedback_directory" | "team" | "workspace";
   organizationId: string;
   /**
    * The relation that asserted the ownership.
@@ -476,6 +498,7 @@ const toParentEdge = (relationship: TAuthzedRelationship): TAuthzedParentEdge | 
   }
   if (
     resource.objectType !== "api_key" &&
+    resource.objectType !== "brand_kit" &&
     resource.objectType !== "feedback_directory" &&
     resource.objectType !== "team" &&
     resource.objectType !== "workspace"

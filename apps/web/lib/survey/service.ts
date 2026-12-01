@@ -12,6 +12,7 @@ import {
   toLegacyEmbeddedFields,
 } from "@formbricks/types/embedded-data-mapping";
 import {
+  AuthorizationError,
   DatabaseError,
   InvalidInputError,
   OperationNotAllowedError,
@@ -43,6 +44,7 @@ import {
   ZSurveyCreateInput,
   ZSurveyHiddenFields,
 } from "@formbricks/types/surveys/types";
+import type { TAuthorizationActor } from "@/lib/authorization";
 import { lockSurveyVisibility } from "@/lib/authzed/survey";
 import {
   assertLinkableEmbeddedFields,
@@ -66,6 +68,7 @@ import {
   SurveyWriteAfterCommitError,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import {
   invalidateCustomCssCaches,
   parseStoredCustomCss,
@@ -178,6 +181,7 @@ export const selectSurvey = {
   visibilityProjectedVersion: true,
   visibilityChangedAt: true,
   visibilityChangedById: true,
+  brandKitId: true,
   status: true,
   welcomeCard: true,
   questions: true,
@@ -525,6 +529,34 @@ export type TUpdateSurveyOptions = {
    * surveys this actor can see, so a save that adds any fails without it.
    */
   targetingActor?: TSurveyActorContext;
+  /**
+   * ADR-0066: who is saving, for the checks that need the actor itself. A save that changes the survey's
+   * brand kit is refused without it.
+   */
+  actor?: TAuthorizationActor;
+};
+
+/**
+ * ADR-0066: the kit a save moves the survey to, or `null` when it keeps its kit (no `brandKitId` in the
+ * payload, or the stored one). A move is checked here, before anything is written: the kit must be usable
+ * by the saving actor in the survey's stored workspace (`workspace.write` and available there).
+ */
+const resolveSurveyBrandKitChange = async (
+  updatedSurvey: TSurvey,
+  currentSurvey: TSurvey,
+  options: TUpdateSurveyOptions
+): Promise<string | null> => {
+  const { brandKitId } = updatedSurvey;
+  if (brandKitId === undefined || brandKitId === currentSurvey.brandKitId) return null;
+  if (!options.actor) {
+    throw new AuthorizationError("Changing a survey's brand kit requires an authorized actor");
+  }
+  await assertCanUseBrandKit({
+    actor: options.actor,
+    brandKitId,
+    workspaceId: currentSurvey.workspaceId,
+  });
+  return brandKitId;
 };
 
 /** ENG-7127: what a survey save does with a key of its payload; see `SURVEY_SAVE_KEYS`. */
@@ -590,6 +622,7 @@ const SURVEY_SAVE_KEYS = {
   variables: "handler",
   hiddenFields: "handler",
   customCss: "handler",
+  brandKitId: "handler",
   updatedAt: "derived",
   publishOn: "derived",
   closeOn: "derived",
@@ -1219,6 +1252,11 @@ export const updateSurveyInternal = async (
     // the plan, a unit of the custom CSS budget and a clean processor run. Failures keep the stored
     // revision.
     const customCssWrite = await resolveSurveyCustomCssWrite(customCss, currentSurvey, options);
+
+    const brandKitId = await resolveSurveyBrandKitChange(updatedSurvey, currentSurvey, options);
+    if (brandKitId) {
+      data.brandKit = { connect: { id: brandKitId } };
+    }
 
     if (languages) {
       data.languages = buildSurveyLanguagesUpdate(currentSurvey, updatedSurvey, languages);

@@ -222,6 +222,7 @@ describe("resource type classification", () => {
   test("exposes the managed types for a resource-type sweep", () => {
     expect([...getManagedResourceTypes()].sort()).toEqual([
       "api_key",
+      "brand_kit",
       "dashboard",
       "dashboard_page",
       "feedback_directory",

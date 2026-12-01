@@ -20,6 +20,7 @@ vi.mock("@formbricks/database", () => ({
   prisma: {
     apiKey: { findMany: vi.fn() },
     apiKeyWorkspace: { findMany: vi.fn() },
+    brandKit: { findMany: vi.fn() },
     dashboard: { findMany: vi.fn() },
     dashboardPage: { findMany: vi.fn() },
     feedbackDirectory: { findMany: vi.fn() },
@@ -53,6 +54,7 @@ const setEmptySource = (): void => {
   vi.mocked(prisma.survey.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.mcpGrantOrganization.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.mcpGrantWorkspace.findMany).mockResolvedValue([] as never);
+  vi.mocked(prisma.brandKit.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.dashboard.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.dashboardPage.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.teamDashboard.findMany).mockResolvedValue([] as never);
@@ -171,6 +173,7 @@ describe("readOrganizationSource", () => {
     await expect(readOrganizationSource(ORGANIZATION_ID)).resolves.toEqual({
       apiKeyIds: ["key-1"],
       apiKeyWorkspaceGrants: [{ apiKeyId: "key-1", workspaceId: "ws-1" }],
+      brandKitIds: [],
       dashboardIds: [],
       dashboardPageIds: [],
       expectedRelationships: expect.arrayContaining([
@@ -402,6 +405,7 @@ describe("readOrganizationSource", () => {
     expect(source).toEqual({
       apiKeyIds: [],
       apiKeyWorkspaceGrants: [],
+      brandKitIds: [],
       dashboardIds: [],
       dashboardPageIds: [],
       expectedRelationships: [],
@@ -423,6 +427,43 @@ describe("readOrganizationSource", () => {
     vi.mocked(prisma.teamUser.findMany).mockRejectedValue(new Error("statement timeout"));
 
     await expect(readOrganizationSource(ORGANIZATION_ID)).rejects.toThrow("statement timeout");
+  });
+});
+
+describe("brand kit sources (ADR-0066)", () => {
+  test("an organization's expected graph holds its kits, their selected workspaces and the all-workspaces marker", async () => {
+    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
+      { availability: "all", id: "kit-all", organizationId: ORGANIZATION_ID, workspaces: [] },
+      {
+        availability: "workspaces",
+        id: "kit-some",
+        organizationId: ORGANIZATION_ID,
+        workspaces: [
+          { workspace: { organizationId: ORGANIZATION_ID }, workspaceId: "ws-1" },
+          { workspace: { organizationId: "org-foreign" }, workspaceId: "ws-foreign" },
+        ],
+      },
+    ] as never);
+
+    const source = await readOrganizationSource(ORGANIZATION_ID);
+
+    expect(prisma.brandKit.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { organizationId: ORGANIZATION_ID } })
+    );
+    expect(source.brandKitIds).toEqual(["kit-all", "kit-some"]);
+    const kit = (id: string, relation: string, objectType: string, objectId: string) => ({
+      relation,
+      resource: { objectId: id, objectType: "brand_kit" },
+      subject: { objectId, objectType },
+    });
+    expect(
+      source.expectedRelationships.filter(({ resource }) => resource.objectType === "brand_kit")
+    ).toEqual([
+      kit("kit-all", "organization", "organization", ORGANIZATION_ID),
+      kit("kit-all", "all_workspaces", "brand_kit", "kit-all"),
+      kit("kit-some", "organization", "organization", ORGANIZATION_ID),
+      kit("kit-some", "workspace", "workspace", "ws-1"),
+    ]);
   });
 });
 

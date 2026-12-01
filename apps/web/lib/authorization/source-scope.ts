@@ -11,6 +11,7 @@ import {
   getActiveAuthorizationUserIds,
   getApiKeyOrganizationId,
   getAuthorizationOrganizationId,
+  getBrandKitOrganizationId,
   getDashboardAuthorizationWorkspaceScope,
   getDashboardPageAuthorizationWorkspaceScope,
   getFeedbackDirectoryAssignmentAuthorizationScope,
@@ -161,6 +162,15 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
       const organizationId = await getApiKeyOrganizationId(resource.id);
       return organizationId
         ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
+        : null;
+    }
+    case "brandKit": {
+      // ADR-0066: decided on the kit's organization node (`organization#manage`), which is exactly what
+      // `brand_kit#manage` resolves to, so a kit created a moment ago is manageable before its projection
+      // lands. The kit's own node answers the lookups (`lookupManageableBrandKitIds`).
+      const organizationId = await getBrandKitOrganizationId(resource.id);
+      return organizationId
+        ? { organizationId, permissionResource: { type: "organization", id: organizationId } }
         : null;
     }
     case "survey":
