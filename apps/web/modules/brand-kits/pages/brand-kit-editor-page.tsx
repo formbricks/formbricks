@@ -12,6 +12,8 @@ import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
+import { ENTERPRISE_LICENSE_REQUEST_FORM_URL } from "@/modules/ee/license-check/lib/lite-license";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
@@ -54,7 +56,11 @@ export const BrandKitEditorPage = async (
     );
   }
 
-  const isCustomCssPlanAllowed = await getCustomCssPlanAllowed(organization.id);
+  const [isCustomCssPlanAllowed, isRemoveBrandingAllowed] = await Promise.all([
+    getCustomCssPlanAllowed(organization.id),
+    getRemoveBrandingPermission(organization.id),
+  ]);
+  const billingHref = IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null;
 
   return (
     <div className="h-screen bg-slate-50">
@@ -71,7 +77,10 @@ export const BrandKitEditorPage = async (
           isStorageConfigured={IS_STORAGE_CONFIGURED}
           publicDomain={getPublicDomain()}
           isCustomCssPlanAllowed={isCustomCssPlanAllowed}
-          billingHref={IS_FORMBRICKS_CLOUD ? `/organizations/${organization.id}/settings/billing` : null}
+          billingHref={billingHref}
+          isRemoveBrandingAllowed={isRemoveBrandingAllowed}
+          isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+          upgradeHref={billingHref ?? ENTERPRISE_LICENSE_REQUEST_FORM_URL}
         />
       </BrandKitsQueryClientProvider>
     </div>

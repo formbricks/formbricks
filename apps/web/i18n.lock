@@ -3550,8 +3550,19 @@ checksums:
     workspace/settings/brand_kits/editor/colors_and_text: e4ee91cc1e33233d104ae7273c8ac070
     workspace/settings/brand_kits/editor/css_none: d163ad01ba50118a86047c8b73fbe922
     workspace/settings/brand_kits/editor/custom_css: d43a2cc2f8f47dd96d03099dcc6e68bb
+    workspace/settings/brand_kits/editor/favicon: 5c975be07a2a8e319c2c58c7d8c0c78f
+    workspace/settings/brand_kits/editor/favicon_hint: 5a64c5eb90e532aad84668c4a6f9e9b0
+    workspace/settings/brand_kits/editor/favicon_too_large: 8fbbc145f95b5d7f5df4cd07ca6a5b2c
+    workspace/settings/brand_kits/editor/image_upload_failed: 99aaf4510394af3563d5b608261d5fd1
+    workspace/settings/brand_kits/editor/images_kept_ignored: 4f80b883660de86a6792431689fe4344
+    workspace/settings/brand_kits/editor/images_upgrade_description: eafd6c444d6d6fc83df7ccfa1eda0139
+    workspace/settings/brand_kits/editor/images_upgrade_title: d5c9229a772a4a4adf0e41aec03c8f51
+    workspace/settings/brand_kits/editor/link_preview_image: 7336500acb121dcf7940cf1fac487c59
+    workspace/settings/brand_kits/editor/link_preview_image_hint: 00bd39cf9858a5d6e9d45332bd3e4abc
     workspace/settings/brand_kits/editor/logo_and_images: 9f070b02eaf1db363497ba4c4c749a9d
     workspace/settings/brand_kits/editor/name_label: 894c682b4749be2ee173929f193cc103
+    workspace/settings/brand_kits/editor/no_favicon: e379beb2ee463d903f41e694f2ad044d
+    workspace/settings/brand_kits/editor/no_link_preview_image: 06c905ed49e0b862a8965505db438aa6
     workspace/settings/brand_kits/editor/no_logo: 1aea62028d50fdcf3f0495aa68d7a331
     workspace/settings/brand_kits/editor/no_workspace: af935ed91a6d011ba3d3b14c6661035c
     workspace/settings/brand_kits/editor/roundness_summary: 41dd737505863ce07aebdc5f0724f6be
@@ -3766,15 +3777,7 @@ checksums:
     workspace/settings/data_retention/upgrade_prompt_description: efce1658f30784307a0c0d38fbbfac7e
     workspace/settings/data_retention/upgrade_prompt_title: 2eebe686465b3c1bafddb53e89d727b7
     workspace/settings/data_retention/view_policies: 1f74c8f1d4f65c3f68c9897720e2a381
-    workspace/settings/domain/customize_favicon_description: d3ac29934a66fd56294c0d8069fbc11e
-    workspace/settings/domain/customize_favicon_with_higher_plan: 43a6b834a8fd013c52923863d62248f3
     workspace/settings/domain/description: f0b4d8c96da816f793cf1f4fdfaade34
-    workspace/settings/domain/favicon_customization: 5c975be07a2a8e319c2c58c7d8c0c78f
-    workspace/settings/domain/favicon_customization_description: ad8845239d2bcc4734acdac2f28fa589
-    workspace/settings/domain/favicon_removed_successfully: cebbf050b77dd7218b622d3a4cc4aa18
-    workspace/settings/domain/favicon_saved_successfully: a6fbbe2f87b241bc5f661896299fc2b6
-    workspace/settings/domain/favicon_size_hint: b3a35625898353380152de0be17dd5f7
-    workspace/settings/domain/favicon_too_large: 82a014c0eba8ea8029fd76f61b795984
     workspace/settings/domain/no_pretty_urls: 2a83d8e399d325fcd4e2db14e45b1a86
     workspace/settings/domain/pretty_url: 10a4b387b6df844245fc842be29527e3
     workspace/settings/domain/survey_name: 169f24df0e2f42254c5458f32eb7bf00
