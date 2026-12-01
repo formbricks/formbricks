@@ -152,12 +152,11 @@ export type HubTenantDataDeleteResult = {
  * Purge ALL Hub-owned data for a tenant: feedback records, derived embeddings, the tenant's entire
  * taxonomy, its webhooks, and its settings. This is the offboarding purge — call it when the owning
  * organization is deleted so Hub-side rows don't become orphaned, not to empty a dataset that stays
- * in use (see `purgeHubFeedbackRecords` for that). Idempotent on the Hub side; the caller treats
- * failures as best-effort.
+ * in use (see `purgeHubFeedbackRecords` for that). Idempotent on the Hub side, so the only caller, the
+ * deletion cleanup drain's `hubTenant` rows (ENG-7614), retries a failure with backoff until it succeeds.
  *
- * The Hub also returns per-table taxonomy counts. They are not surfaced because the only caller is
- * the org-delete cascade, which logs nothing and acts on nothing — add them here if a caller ever
- * needs to report what was removed.
+ * The Hub also returns per-table taxonomy counts. They are not surfaced because that caller acts only on
+ * success or failure — add them here if a caller ever needs to report what was removed.
  */
 export const deleteHubTenantData = async (tenantId: string): Promise<HubTenantDataDeleteResult> => {
   const client = getHubClient();

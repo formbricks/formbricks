@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
 /**
  * ENG-1824 self-heal. The custom 2FA enable flow (`modules/ee/two-factor-auth`) historically wrote the
@@ -22,7 +23,7 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
  * have a `TwoFactor` row.
  */
 export const twoFactorBackfillAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
-  if (ctx.path !== "/sign-in/email") return;
+  if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
 
   // Only heal after a successful password step; a failed sign-in surfaces as an APIError response.
   const returned = (ctx.context as { returned?: unknown }).returned;

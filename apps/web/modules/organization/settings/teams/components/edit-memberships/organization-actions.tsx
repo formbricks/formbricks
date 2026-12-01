@@ -7,6 +7,7 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { TOrganizationRole } from "@formbricks/types/memberships";
 import { TOrganization } from "@formbricks/types/organizations";
+import { cn } from "@/lib/cn";
 import { FORMBRICKS_ENVIRONMENT_ID_LS, removeLocalStorage } from "@/lib/localStorage";
 import { getAccessFlags } from "@/lib/membership/utils";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
@@ -45,12 +46,16 @@ interface OrganizationActionsProps {
   readonly isDashboardViewerRoleEnabled: boolean;
   readonly isMultiOrgEnabled: boolean;
   readonly isUserManagementDisabledFromUi: boolean;
-  /** `organization.manage_access`: owners and managers above the user-management floor (ENG-6812). */
-  readonly canManageUsers: boolean;
   readonly isTeamAdmin: boolean;
+  /** Decided on the server, the same way `POST /api/internal/invites` decides it (ENG-7376). */
+  readonly canInvite: boolean;
   readonly userAdminTeamIds?: string[];
   readonly enterpriseLicenseRequestFormUrl: string;
   readonly isBulkInviteAllowed: boolean;
+  /** The CSV import also sets Member attributes: an Owner or Manager above the floor, plan on (ENG-7475). */
+  readonly isMemberAttributesEnabled?: boolean;
+  /** Replaces the default bottom margin, for a toolbar that spaces its actions itself. */
+  readonly className?: string;
 }
 
 export const OrganizationActions = ({
@@ -65,11 +70,13 @@ export const OrganizationActions = ({
   isDashboardViewerRoleEnabled,
   isMultiOrgEnabled,
   isUserManagementDisabledFromUi,
-  canManageUsers,
   isTeamAdmin,
+  canInvite,
   userAdminTeamIds,
   enterpriseLicenseRequestFormUrl,
   isBulkInviteAllowed,
+  isMemberAttributesEnabled = false,
+  className,
 }: OrganizationActionsProps) => {
   const router = useRouter();
   const { t } = useTranslation();
@@ -79,10 +86,6 @@ export const OrganizationActions = ({
 
   const { isOwner, isManager } = getAccessFlags(membershipRole);
   const isOwnerOrManager = isOwner || isManager;
-
-  // Owners and managers invite as the organization, which the role floor decides; a team admin who is
-  // neither invites into their own teams, which it doesn't (the server takes the same two paths).
-  const canInvite = isOwnerOrManager ? canManageUsers : isAccessControlAllowed && isTeamAdmin;
 
   const handleLeaveOrganization = async () => {
     setLoading(true);
@@ -178,7 +181,7 @@ export const OrganizationActions = ({
 
   return (
     <>
-      <div className="mb-4 flex justify-end gap-x-2 text-right">
+      <div className={cn("mb-4 flex justify-end gap-x-2 text-right", className)}>
         {role !== "owner" && isMultiOrgEnabled && (
           <Button variant="destructive" size="sm" onClick={() => setIsLeaveOrganizationModalOpen(true)}>
             {t("workspace.settings.general.leave_organization")}
@@ -212,6 +215,7 @@ export const OrganizationActions = ({
         userAdminTeamIds={userAdminTeamIds}
         enterpriseLicenseRequestFormUrl={enterpriseLicenseRequestFormUrl}
         isBulkInviteAllowed={isBulkInviteAllowed}
+        isMemberAttributesEnabled={isMemberAttributesEnabled}
       />
 
       <Dialog open={isLeaveOrganizationModalOpen} onOpenChange={setIsLeaveOrganizationModalOpen}>

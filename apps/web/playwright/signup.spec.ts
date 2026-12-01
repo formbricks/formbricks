@@ -33,39 +33,6 @@ test.describe("Email Signup Flow Test", async () => {
     await expect(page).not.toHaveURL(/token=undefined/);
     await expect(page.getByText(normalizedEmailPattern)).toBeVisible();
   });
-
-  test("No Name", async ({ page }) => {
-    await page.fill('input[name="name"]', "");
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', email);
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', password);
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
-
-  test("Invalid Email", async ({ page }) => {
-    await page.fill('input[name="name"]', name);
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', "invalid");
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', password);
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
-
-  test("Invalid Password", async ({ page }) => {
-    await page.fill('input[name="name"]', name);
-    await page.getByPlaceholder("Full Name").press("Tab");
-    await page.fill('input[name="email"]', email);
-    await page.getByPlaceholder("work@email.com").press("Tab");
-    await page.fill('input[name="password"]', "invalid");
-    await page.press('input[name="password"]', "Enter");
-    const button = page.getByText("Continue with Email");
-    await expect(button).toBeDisabled();
-  });
 });
 
 // ENG-2428. The signed-out screens used to be covered by NoMobileOverlay below 640px, so

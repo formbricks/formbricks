@@ -142,7 +142,7 @@ For the `AI_*` variables, see [AI Features](/self-hosting/configuration/ai-featu
 | SENTRY_AUTH_TOKEN                       | Set this if you want to make errors more readable in Sentry.                                                                                                                                    | optional                                                                                 |                                                                           |
 | SESSION_MAX_AGE                         | Configure the maximum age for the session in seconds.                                                                                                                                           | optional                                                                                 | 86400 (24 hours)                                                          |
 | SINGLE_USE_LEGACY_UNSIGNED_UNTIL        | Grace window for single-use links issued before v6, which carry no `suToken` signature. An ISO 8601 date (`YYYY-MM-DD`); unsigned **encrypted** links are accepted until 00:00 UTC on it. While set, the instance accepts a single-use link that is bound to no survey, so one issued for one survey opens any other on the same instance — on a multi-tenant deployment that is cross-organisation. Leave unset unless you are re-issuing outstanding links, and see the [migration guide](/self-hosting/advanced/migration). | optional                                                                                 |                                                                           |
-| USER_MANAGEMENT_MINIMUM_ROLE            | Set this to control which roles can access user management features. Accepted values: "owner", "manager", "disabled"                                                                            | optional                                                                                 | manager                                                                   |
+| USER_MANAGEMENT_MINIMUM_ROLE            | Set this to control which roles can access user management features. Accepted values: "owner", "manager", "disabled". "disabled" turns user management and inviting off for everyone, team admins included; with "owner" or "manager", team admins can still invite members into their own teams (Access Control)                                                                            | optional                                                                                 | manager                                                                   |
 | REDIS_URL                               | Redis URL for caching, rate limiting, audit logging, and the shared BullMQ background-job queue. All web and worker replicas must share this Redis instance. Application will not start without this. | required                                                                                 | redis://localhost:6379                                                    |
 | REDIS_TLS_CA | Optional PEM CA bundle for private-CA `rediss://` connections. Applies only to Redis; include all active CAs during rotation and restart all consumers after changes. Certificate and hostname/IP verification remain enabled. | optional | |
 | BULLMQ_WORKER_ENABLED                   | Set to `1` to start BullMQ workers inside each Formbricks web process. Set to `0` only in a custom deployment that already runs an external consumer with the complete Formbricks application job handlers. | optional                                                                                 | 1 outside test environments                                              |
@@ -176,6 +176,20 @@ DATABASE_URL=postgresql://formbricks:<password>@db.example.com:5432/formbricks?s
   to keep both consistent.
 - Migrations use TLS whenever the app's connections do: with any `sslmode` other than `disable`, or with
   `sslaccept` when no `sslmode` is set. They never fall back to an unencrypted connection.
+- Without `sslmode`, migrations follow the other URL settings the app reads as TLS: `ssl=true` (or `ssl=1`),
+  `sslcert` and `sslkey` verify the server against the OS certificate store, `ssl=no-verify` requires TLS without
+  a check, and `ssl=0` turns TLS off. Migrations also verify with `sslnegotiation=direct`, which the app ignores. Any other `ssl` value or an empty TLS
+  setting stops the migrations, and `sslaccept` given twice with different values stops the app too. Prefer
+  `sslmode=verify-full`, which both read the same way.
+- The app ignores `PGSSLMODE` once the URL has TLS settings (other than `sslnegotiation`). Migrations then refuse
+  a `PGSSLMODE` that would weaken what the URL asks for.
+- Migrations don't pass a client certificate (`sslcert`, `sslkey`) to the database: the migration tool would
+  trust `sslcert` as a CA instead. They keep `sslcert` only as their CA, when the URL sets `sslaccept` and neither
+  `sslrootcert` nor `sslkey`.
+- Write TLS setting names without `%` escapes, and encode spaces in the URL as `%20`. A space (also one at the end
+  of the URL) or a malformed `%` escape makes the app read TLS settings differently from the migrations, so the
+  migrations stop. So does
+  a tab, newline or other control character inside the URL.
 
 If the migrations stop with Prisma error `P1011` while the app connects fine, the migration tool could not verify
 the server where the app could (a CA added only through `NODE_EXTRA_CA_CERTS`, or an IP host without an IP entry in

@@ -24,6 +24,7 @@ import {
   streamSurveyImportFile,
 } from "@/modules/survey/import/lib/import-stream-client";
 import { payloadToDraftSnapshot } from "@/modules/survey/import/lib/payload-to-draft";
+import { rememberSkippedQuestions } from "@/modules/survey/import/lib/skipped-questions-store";
 import {
   createSurveyFromImport,
   updateSurveyFromImport,
@@ -300,19 +301,24 @@ export const useImportSurvey = ({ workspaceId, isAIAvailable, onSuccess }: UseIm
     // The review comes with its draft, and the create is reachable only from a review.
     if (!current) return Promise.reject(new Error("No review to create the survey from"));
     const { workspaceId: _workspaceId, ...survey } = payload;
-    if (current.match && choice === "update" && current.references) {
-      return updateMutation.mutateAsync({
-        match: current.match,
-        survey,
-        references: current.references,
-        triggers: triggersChoice,
-        isUpdateAnyway: conflict === "stale",
-      });
-    }
-    return createMutation.mutateAsync({
-      survey,
-      ...(current.references ? { references: current.references } : {}),
-      idempotencyKey: current.idempotencyKey,
+    const saved =
+      current.match && choice === "update" && current.references
+        ? updateMutation.mutateAsync({
+            match: current.match,
+            survey,
+            references: current.references,
+            triggers: triggersChoice,
+            isUpdateAnyway: conflict === "stale",
+          })
+        : createMutation.mutateAsync({
+            survey,
+            ...(current.references ? { references: current.references } : {}),
+            idempotencyKey: current.idempotencyKey,
+          });
+    // The questions the import skipped stay listed in the editor of the survey it saved (ENG-7429).
+    return saved.then((result) => {
+      rememberSkippedQuestions(result.id, current.report);
+      return result;
     });
   };
 

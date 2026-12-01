@@ -20,15 +20,16 @@ import { test } from "./lib/fixtures";
  * regression this spec catches — a screen reader announcing 17% over a 16% bar
  * looks fine in every screenshot.
  *
- * Covered here:
- * - determinate semantics + name on the default (stacked) link-survey layout,
- * - value == painted width on every card of a full walk, forwards and backwards,
- * - 0 on the welcome card, 100 on the ending card, strictly increasing between,
- * - the cardless layout, which renders the same bar from a different call site
- *   and deliberately omits it on the welcome card,
- * - `hideProgressBar` styling: no phantom progressbar left in the a11y tree.
+ * Covered here: determinate semantics + name on the default (stacked) link-survey
+ * layout, and value == painted width on every card of a full walk, 0 on the welcome
+ * card to 100 on the ending card, strictly increasing between. Five question cards
+ * make four of the six values truncate, which is where a split computation drifts.
  *
- * Tagged @slow — it provisions three surveys and walks two of them end to end.
+ * Back navigation, the cardless layout, `hideProgressBar` and the auto-close
+ * countdown are attribute contracts covered by
+ * packages/surveys/src/components/general/survey-progress-a11y.test.tsx.
+ *
+ * Tagged @slow — it walks a six-card survey end to end.
  * The tag is metadata only; the spec still runs in the standard `pnpm test:e2e`
  * job (testMatch **\/*.spec.ts).
  */
@@ -73,15 +74,6 @@ const buildQuestions = () =>
 
 type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
-interface SeedOptions {
-  name: string;
-  /** Defaults to a link survey; "app" is only used for the auto-close countdown. */
-  type?: "link" | "app";
-  styling?: Record<string, unknown>;
-  welcomeCardEnabled?: boolean;
-  autoCloseSeconds?: number;
-}
-
 /**
  * Seeds a published multi-card survey straight through Prisma — the same boundary
  * the `users` fixture writes through, so no login or dashboard step is needed for
@@ -90,11 +82,7 @@ interface SeedOptions {
  * blocks cannot drift from the API contract. Created as `inProgress` because
  * `/s/<id>` 404s for drafts.
  */
-const seedProgressSurvey = async (
-  workspaceId: string,
-  createdBy: string,
-  options: SeedOptions
-): Promise<string> => {
+const seedProgressSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
   const endings = [
     {
       id: createId(),
@@ -109,19 +97,17 @@ const seedProgressSurvey = async (
     data: {
       workspaceId,
       createdBy,
-      name: options.name,
-      type: options.type ?? "link",
+      name: "Progress semantics (stacked)",
+      type: "link",
       status: "inProgress",
       welcomeCard: {
-        enabled: options.welcomeCardEnabled ?? true,
+        enabled: true,
         headline: i18nValue("Welcome"),
         timeToFinish: false,
         showResponseCount: false,
       } as unknown as Prisma.InputJsonValue,
       blocks: blocks as unknown as Prisma.InputJsonValue[],
       endings: endings as unknown as Prisma.InputJsonValue[],
-      ...(options.styling ? { styling: options.styling as Prisma.InputJsonValue } : {}),
-      ...(options.autoCloseSeconds ? { autoClose: options.autoCloseSeconds } : {}),
     },
     select: { id: true },
   });
@@ -256,36 +242,12 @@ const walkForward = async (page: Page, steps: number, startValue: number): Promi
 };
 
 test.describe("Survey progress accessibility @slow", () => {
-  // Seeded once per worker and reused: the tests only read the published surveys,
-  // and responses never mutate them, so re-seeding per test would buy no isolation.
-  // Same lazy-beforeEach pattern as survey-accessibility.spec.ts / survey-keyboard.spec.ts.
   let stackedUrl: string | undefined;
-  let cardlessUrl: string | undefined;
-  let hiddenBarUrl: string | undefined;
 
   test.beforeEach(async ({ users }) => {
-    if (stackedUrl) return;
     const user = await users.create({ skipSurveySeed: true });
     if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
-
-    const [stackedId, cardlessId, hiddenBarId] = await Promise.all([
-      seedProgressSurvey(user.workspaceId, user.id, { name: "Progress semantics (stacked)" }),
-      seedProgressSurvey(user.workspaceId, user.id, {
-        name: "Progress semantics (cardless)",
-        styling: {
-          overwriteThemeStyling: true,
-          cardArrangement: { linkSurveys: "cardless", appSurveys: "straight" },
-        },
-      }),
-      seedProgressSurvey(user.workspaceId, user.id, {
-        name: "Progress semantics (bar hidden)",
-        styling: { overwriteThemeStyling: true, hideProgressBar: true },
-      }),
-    ]);
-
-    stackedUrl = `/s/${stackedId}`;
-    cardlessUrl = `/s/${cardlessId}`;
-    hiddenBarUrl = `/s/${hiddenBarId}`;
+    stackedUrl = `/s/${await seedProgressSurvey(user.workspaceId, user.id)}`;
   });
 
   test("progress advances with determinate semantics that match the painted width", async ({ page }) => {
@@ -312,205 +274,5 @@ test.describe("Survey progress accessibility @slow", () => {
       timeout: CARD_TIMEOUT,
     });
     expect(observed.at(-1), "the ending card should report a complete survey").toBe(100);
-  });
-
-  test("back navigation moves the reported progress back down", async ({ page }) => {
-    await page.goto(stackedUrl ?? "");
-    await settledBars(page, (value) => value === 0, "welcome card should report 0%");
-
-    // Forward twice so Back lands on a card that still has progress to report.
-    const [firstValue, secondValue] = await walkForward(page, 2, 0);
-    expect(secondValue, "second card should report more progress than the first").toBeGreaterThan(firstValue);
-
-    await navButton(page, "Back").click({ timeout: ACTION_TIMEOUT });
-    const bars = await settledBars(
-      page,
-      (value) => value < secondValue,
-      "going back should reduce the reported progress"
-    );
-    expect(assertDeterminate(bars, "after back navigation")).toBe(firstValue);
-  });
-
-  test("cardless layout exposes the same determinate semantics", async ({ page }) => {
-    await page.goto(cardlessUrl ?? "");
-    await expect(advanceButton(page), "cardless survey should render").toBeVisible({ timeout: CARD_TIMEOUT });
-
-    // The cardless layout deliberately hides the bar on the welcome card — so it must
-    // be absent from the accessibility tree there, not present and reporting 0.
-    await expect(
-      page.getByRole("progressbar"),
-      "cardless welcome card should expose no progress bar"
-    ).toHaveCount(0);
-
-    // From the first question onwards the single bar behaves exactly like the stacked one.
-    const observed = await walkForward(page, WALK_STEPS, -1);
-    await expect(
-      page.getByRole("progressbar", { name: PROGRESS_LABEL }),
-      "cardless layout should render exactly one named progress bar"
-    ).toHaveCount(1);
-
-    await expect(page.getByText(ENDING_HEADLINE), "walk should reach the ending card").toBeVisible({
-      timeout: CARD_TIMEOUT,
-    });
-    expect(observed.at(-1), "the ending card should report a complete survey").toBe(100);
-  });
-
-  test("hiding the progress bar leaves nothing behind in the accessibility tree", async ({ page }) => {
-    await page.goto(hiddenBarUrl ?? "");
-    await expect(advanceButton(page), "survey should render with the bar hidden").toBeVisible({
-      timeout: CARD_TIMEOUT,
-    });
-
-    await expect(page.getByRole("progressbar"), "a hidden progress bar must not be announced").toHaveCount(0);
-
-    // Still true after navigating — the role is not attached late by a different path.
-    await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
-    await expect(page.getByText(QUESTION_HEADLINES[0]).first()).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(page.getByRole("progressbar")).toHaveCount(0);
-  });
-});
-
-/**
- * The auto-close countdown only renders for `type: "app"` surveys with `autoClose`
- * set, and `/s/<id>` 404s for anything that is not a link survey — so it is
- * unreachable from the link-survey fixtures above. The editor's live preview renders
- * the very same `AutoCloseProgressBar` through `SurveyInline`, which makes it the
- * cheapest surface that exercises this component: seed + login + one navigation, no
- * js-core widget harness.
- *
- * What this does NOT cover: the countdown as delivered by the js-core widget in a
- * host page (js.spec.ts territory). The component and its ARIA output are identical;
- * only the embedding differs.
- */
-const COUNTDOWN_LABEL = "Time remaining before the survey closes";
-const AUTO_CLOSE_SECONDS = 30;
-/** en-US resolution of `common.survey_closes_automatically_in_x_seconds` (plural branch). */
-const COUNTDOWN_ANNOUNCEMENT = `This survey closes automatically in ${AUTO_CLOSE_SECONDS.toString()} seconds unless you respond`;
-/** The editor route is heavier than a link survey; a cold dev server compiles it on first hit. */
-const EDITOR_TIMEOUT = 60_000;
-
-test.describe("App survey auto-close countdown accessibility @slow", () => {
-  let editorUrl: string | undefined;
-
-  // Seeded per test rather than per worker: each test gets its own browser context,
-  // so the login the editor route needs has to happen inside the test's own context.
-  test.beforeEach(async ({ users }) => {
-    const user = await users.create({ skipSurveySeed: true });
-    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const surveyId = await seedProgressSurvey(user.workspaceId, user.id, {
-      name: "Auto-close countdown semantics",
-      type: "app",
-      // No welcome card, so the countdown shows on the first question card — the
-      // wrapper only renders it while `isFirstQuestion && !hasInteracted`.
-      welcomeCardEnabled: false,
-      autoCloseSeconds: AUTO_CLOSE_SECONDS,
-    });
-    editorUrl = `/workspaces/${user.workspaceId}/surveys/${surveyId}/edit`;
-    await user.login();
-  });
-
-  test("countdown is an indeterminate progressbar with a polite one-shot announcement", async ({ page }) => {
-    await page.addInitScript(() => {
-      const announcementStates: string[] = [];
-      const observedRegions = new WeakSet<Element>();
-      const selector = '.sr-only[aria-live="polite"][aria-atomic="true"]';
-
-      (window as typeof window & { __countdownAnnouncementStates?: string[] }).__countdownAnnouncementStates =
-        announcementStates;
-
-      const observeRegion = (region: Element) => {
-        if (
-          observedRegions.has(region) ||
-          !region.parentElement?.querySelector(
-            '[role="progressbar"][aria-label="Time remaining before the survey closes"]'
-          )
-        ) {
-          return;
-        }
-
-        observedRegions.add(region);
-        announcementStates.push(region.textContent ?? "");
-        new MutationObserver(() => announcementStates.push(region.textContent ?? "")).observe(region, {
-          childList: true,
-          characterData: true,
-          subtree: true,
-        });
-      };
-
-      new MutationObserver((mutations) => {
-        for (const mutation of mutations) {
-          for (const addedNode of mutation.addedNodes) {
-            if (!(addedNode instanceof Element)) continue;
-            if (addedNode.matches(selector)) observeRegion(addedNode);
-            addedNode.querySelectorAll(selector).forEach(observeRegion);
-          }
-        }
-      }).observe(document, { childList: true, subtree: true });
-    });
-
-    await page.goto(editorUrl ?? "");
-    const preview = page.locator("#formbricks-survey-container");
-    await expect(preview, "editor preview should render the app survey").toBeVisible({
-      timeout: EDITOR_TIMEOUT,
-    });
-
-    // Two progress bars share the screen here; a screen reader user can only tell
-    // them apart by their accessible names, so both must be uniquely named.
-    const countdown = preview.getByRole("progressbar", { name: COUNTDOWN_LABEL });
-    await expect(countdown, "countdown should be exposed as a named progressbar").toHaveCount(1);
-    await expect(
-      preview.getByRole("progressbar", { name: PROGRESS_LABEL }),
-      "the survey progress bar should remain separately named"
-    ).toHaveCount(1);
-
-    // Indeterminate by design: the bar is CSS-animated, so there is no value to keep
-    // in sync and ARIA says to omit `aria-valuenow` rather than declare a lie. This
-    // is exactly the attribute a well-meaning refactor would "restore".
-    await expect(
-      countdown,
-      "an indeterminate progressbar must not declare aria-valuenow"
-    ).not.toHaveAttribute("aria-valuenow");
-
-    // The shrinking bar is visual only; the deadline is stated once, politely.
-    const announcement = preview.getByText(COUNTDOWN_ANNOUNCEMENT, { exact: true });
-    await expect(announcement, "the countdown should be announced once").toHaveCount(1);
-    await expect(announcement).toHaveAttribute("aria-live", "polite");
-    await expect(announcement).toHaveAttribute("aria-atomic", "true");
-
-    const announcementStates = await page.evaluate(
-      () =>
-        (window as typeof window & { __countdownAnnouncementStates?: string[] })
-          .__countdownAnnouncementStates ?? []
-    );
-    expect(announcementStates[0], "the live region should mount empty").toBe("");
-    expect(announcementStates.at(-1), "the live region should be populated after mounting").toBe(
-      COUNTDOWN_ANNOUNCEMENT
-    );
-  });
-
-  test("countdown and its announcement leave the accessibility tree once the user interacts", async ({
-    page,
-  }) => {
-    await page.goto(editorUrl ?? "");
-    const preview = page.locator("#formbricks-survey-container");
-    await expect(preview).toBeVisible({ timeout: EDITOR_TIMEOUT });
-    await expect(preview.getByRole("progressbar", { name: COUNTDOWN_LABEL })).toHaveCount(1);
-
-    // Answering cancels the countdown, so the "closes in 30 seconds" statement must
-    // not be left behind for assistive tech to read as still true.
-    await preview.getByRole("textbox").first().click({ timeout: ACTION_TIMEOUT });
-
-    await expect(
-      preview.getByRole("progressbar", { name: COUNTDOWN_LABEL }),
-      "a cancelled countdown must not stay in the accessibility tree"
-    ).toHaveCount(0);
-    await expect(
-      preview.getByText(COUNTDOWN_ANNOUNCEMENT, { exact: true }),
-      "a cancelled countdown must not leave a stale announcement"
-    ).toHaveCount(0);
-    await expect(
-      preview.getByRole("progressbar", { name: PROGRESS_LABEL }),
-      "the survey progress bar is unaffected by the countdown"
-    ).toHaveCount(1);
   });
 });
