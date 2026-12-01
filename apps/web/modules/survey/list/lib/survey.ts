@@ -30,7 +30,10 @@ import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
-import { assertSegmentSurveyFiltersVisible } from "@/modules/ee/contacts/segments/lib/helper";
+import {
+  assertNoAddedPrivateSegmentReferences,
+  assertSegmentSurveyFiltersVisible,
+} from "@/modules/ee/contacts/segments/lib/helper";
 import { whereSegmentsOfDirectoryOrWorkspace } from "@/modules/ee/contacts/segments/lib/segment-scope";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -444,6 +447,8 @@ const buildCopiedSegment = async (
   const owner = { workspace: { connect: { id: targetWorkspaceId } } };
   const directory = targetDirectoryId ? { directory: { connect: { id: targetDirectoryId } } } : {};
   if (segment.isPrivate) {
+    // ENG-7269: the copy's tree is new, so a private segment it names would be a nesting it adds.
+    await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId);
     return {
       create: { title: surveyId, isPrivate: true, filters: segment.filters, ...owner, ...directory },
     };
@@ -451,6 +456,9 @@ const buildCopiedSegment = async (
   if (isSegmentShared(segment, { isSameWorkspace, targetWorkspaceId, targetDirectoryId })) {
     return { connect: { id: segment.id } };
   }
+  // ENG-7269: the copy is a new tree in the target workspace's directory, where an id its filters name can be a private
+  // segment the source workspace never had.
+  await assertNoAddedPrivateSegmentReferences(segment.filters, [], targetWorkspaceId);
   const existingSegmentInTarget = await prisma.segment.findFirst({
     where: {
       title: segment.title,

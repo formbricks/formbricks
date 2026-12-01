@@ -1,6 +1,8 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { deleteHubTenantData } from "@/modules/hub/service";
+import { NO_CONFIG_ERROR } from "@/modules/hub/utils";
 import { deleteResponseFileUrls } from "@/modules/storage/lib/delete-response-files";
 import { deleteSurveyUploadFolder } from "@/modules/storage/service";
 import {
@@ -17,6 +19,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/modules/storage/lib/delete-response-files", () => ({ deleteResponseFileUrls: vi.fn() }));
 vi.mock("@/modules/storage/service", () => ({ deleteSurveyUploadFolder: vi.fn() }));
+vi.mock("@/modules/hub/service", () => ({ deleteHubTenantData: vi.fn() }));
 vi.mock("./hub-outcome", () => ({ reconcileResponseOutcomes: vi.fn() }));
 vi.mock("./hub-cleanup", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./hub-cleanup")>()),
@@ -37,6 +40,7 @@ type TKind =
   | "hubSurvey"
   | "hubResponses"
   | "hubResponseOutcome"
+  | "hubTenant"
   | "storageSurveyFolder"
   | "storageFiles"
   | "somethingNew";
@@ -352,6 +356,114 @@ describe("drainDeletionCleanups", () => {
       await drainDeletionCleanups();
 
       expect(reconcileResponseOutcomes).not.toHaveBeenCalled();
+      expect(updates().at(-1)).toEqual({ where: { OR: [leased("c1")] }, data: { nextAttemptAt: NOW } });
+    });
+  });
+  describe("hubTenant rows", () => {
+    // What an organisation delete queues: one row per feedback directory, with no workspace or survey.
+    const tenantRow = (id: string, tenantId: string) =>
+      row(id, "hubTenant", {
+        workspaceId: null,
+        surveyId: null,
+        tenantIds: [tenantId],
+        responseIds: [],
+        fileKeys: [],
+      });
+    const purged = { deletedFeedbackRecords: 4, deletedEmbeddings: 4, deletedWebhooks: 1 };
+
+    test("purge the whole tenant on the Hub and are done once it succeeds", async () => {
+      queue(tenantRow("c1", "dir-a"), tenantRow("c2", "dir-b"));
+      vi.mocked(deleteHubTenantData).mockResolvedValue({ data: purged, error: null });
+
+      await expect(drainDeletionCleanups({ ids: ["c1", "c2"] })).resolves.toEqual({
+        done: 2,
+        again: 0,
+        failed: 0,
+      });
+
+      expect(vi.mocked(deleteHubTenantData).mock.calls).toEqual([["dir-a"], ["dir-b"]]);
+      // The organisation, its surveys and responses are gone: there is nothing to wait for.
+      expect(prisma.survey.findUnique).not.toHaveBeenCalled();
+      expect(deleteHubRecords).not.toHaveBeenCalled();
+      expect(prisma.deletionCleanup.deleteMany).toHaveBeenCalledWith({ where: leased("c1") });
+      expect(prisma.deletionCleanup.deleteMany).toHaveBeenCalledWith({ where: leased("c2") });
+    });
+
+    test("back off when the Hub purge fails, and are tried again rather than dropped", async () => {
+      queue(tenantRow("c1", "dir-a"));
+      vi.mocked(deleteHubTenantData).mockResolvedValue({
+        data: null,
+        error: { status: 503, message: "503 unavailable", detail: "unavailable" },
+      });
+
+      await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 0, failed: 1 });
+
+      expect(prisma.deletionCleanup.deleteMany).not.toHaveBeenCalled();
+      expect(updates()).toEqual([
+        {
+          where: leased("c1"),
+          data: {
+            attempts: 3,
+            lastError: "hubTenant:503",
+            nextAttemptAt: new Date(NOW.getTime() + getDeletionCleanupRetryDelayMs(3)),
+          },
+        },
+      ]);
+    });
+
+    test("a purge that throws fails the row with backoff and never the drain", async () => {
+      queue(tenantRow("c1", "dir-a"), row("c2", "storageSurveyFolder"));
+      vi.mocked(deleteHubTenantData).mockRejectedValue(new Error("socket hang up"));
+
+      await expect(drainDeletionCleanups()).resolves.toEqual({ done: 1, again: 0, failed: 1 });
+
+      expect(updates()[0].data).toMatchObject({ lastError: "error" });
+    });
+
+    test("wait quietly for a Hub that isn't configured", async () => {
+      queue(tenantRow("c1", "dir-a"));
+      vi.mocked(deleteHubTenantData).mockResolvedValue({ data: null, error: { ...NO_CONFIG_ERROR } });
+
+      await drainDeletionCleanups();
+
+      expect(updates()[0].data).toMatchObject({ lastError: "hubNotConfigured" });
+      expect(logger.info).toHaveBeenCalledWith(
+        expect.objectContaining({ cleanupId: "c1", error: "hubNotConfigured" }),
+        "Deletion cleanup failed; will retry"
+      );
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["a tenant row with no tenant", () => tenantRow("c1", "dir-a")],
+      ["a survey row with no survey", () => row("c1", "hubSurvey", { surveyId: null })],
+      ["a storage row with no workspace", () => row("c1", "storageSurveyFolder", { workspaceId: null })],
+    ])("never act on %s, which the table's CHECK forbids", async (name, make) => {
+      const bad = name.startsWith("a tenant") ? { ...make(), tenantIds: [] } : make();
+      queue(bad);
+
+      await expect(drainDeletionCleanups()).resolves.toEqual({ done: 0, again: 0, failed: 1 });
+
+      expect(deleteHubTenantData).not.toHaveBeenCalled();
+      expect(deleteHubRecords).not.toHaveBeenCalled();
+      expect(deleteSurveyUploadFolder).not.toHaveBeenCalled();
+      expect(updates()[0].data).toMatchObject({ lastError: "invalidRow" });
+    });
+
+    test("spend the run's Hub call budget, so a large backlog is left to the next run", async () => {
+      // The first claim spends the budget; the second holds the tenant row.
+      vi.mocked(prisma.$queryRaw)
+        .mockResolvedValueOnce([row("c0", "hubSurvey")] as never)
+        .mockResolvedValueOnce([tenantRow("c1", "dir-a")] as never)
+        .mockResolvedValue([] as never);
+      vi.mocked(deleteHubRecords).mockImplementation(async (_target, budget) => {
+        budget.remaining = 0;
+        return { status: "budget", count: 100 };
+      });
+
+      await drainDeletionCleanups();
+
+      expect(deleteHubTenantData).not.toHaveBeenCalled();
       expect(updates().at(-1)).toEqual({ where: { OR: [leased("c1")] }, data: { nextAttemptAt: NOW } });
     });
   });

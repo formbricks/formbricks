@@ -58,6 +58,7 @@ import {
   subscribeOrganizationMembersToSurveyResponses,
 } from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
+import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { andVisibleSurveys, buildHiddenSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -77,11 +78,14 @@ import {
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   assertAddedSegmentSurveyFiltersVisible,
+  assertNoAddedPrivateSegmentReferences,
+  assertPrivateSegmentNotNestedElsewhere,
   assertSegmentSurveyFiltersVisible,
   checkReferencedSegmentsForRecursion,
   getAddedSegmentSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/helper";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
+import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   assertNoLinkedCreatives,
   getDestinationSettingTurnedOn,
@@ -707,6 +711,11 @@ const assertAppTargetingFiltersAllowed = async (
     // recursion must be refused before `saveAppSurveySegment` writes the tree it takes on.
     await checkReferencedSegmentsForRecursion(referenced, segment.id, currentSurvey.workspaceId);
     if (isDeepStrictEqual(filters, currentSurvey.segment.filters ?? [])) return;
+    await assertNoAddedPrivateSegmentReferences(
+      filters,
+      currentSurvey.segment.filters ?? [],
+      currentSurvey.workspaceId
+    );
     await assertContactsLicence(currentSurvey.workspaceId);
   }
 };
@@ -1519,21 +1528,6 @@ export class SurveySegmentChangedError extends Error {
 }
 
 /**
- * ENG-6957: whether `segment` is the survey's own private segment: the one it is targeted with, private,
- * and used by no other survey. It is the only segment a survey save writes. A shared segment changes the
- * targeting of every survey that uses it, so it is edited through the segment endpoints, which hold
- * `workspace.write` and check each survey (`PATCH /api/internal/segments/{segmentId}`).
- */
-const isOwnPrivateSegment = (
-  survey: Pick<TSurvey, "id" | "segment">,
-  segmentId: string
-): survey is Pick<TSurvey, "id"> & { segment: NonNullable<TSurvey["segment"]> } =>
-  !!survey.segment &&
-  survey.segment.id === segmentId &&
-  survey.segment.isPrivate &&
-  survey.segment.surveys.every((connectedId) => connectedId === survey.id);
-
-/**
  * ENG-6957: an app survey's save, applied to targeting. `segment` comes from the client, so the stored
  * survey decides what it may do, and only this survey's targeting changes:
  * - its own private segment (`isOwnPrivateSegment`): the filters are written;
@@ -1559,6 +1553,9 @@ const saveAppSurveySegment = async (
       actor,
       segment.id
     );
+    if (!isDeepStrictEqual(segment.filters, survey.segment.filters ?? [])) {
+      await assertPrivateSegmentNotNestedElsewhere(segment.id);
+    }
     let written: { count: number };
     try {
       // Only the filters: the title names the survey (`connectOrCreate` finds the segment by it), and a
@@ -1636,15 +1633,9 @@ const unlinkSurveySegment = async (
     throw new SurveySegmentChangedError();
   }
   if (survey.segment.isPrivate) {
-    // `isPrivate` again: a segment made shared since the survey was read is kept.
-    await prisma.segment.deleteMany({
-      where: {
-        id: survey.segment.id,
-        workspaceId: survey.workspaceId,
-        isPrivate: true,
-        surveys: { none: {} },
-      },
-    });
+    // `isPrivate` again: a segment made shared since the survey was read is kept, and so is one another
+    // segment nests (ENG-7269).
+    await deletePrivateSegmentIfUnused(survey.segment.id, survey.workspaceId);
   }
 };
 
@@ -1899,6 +1890,8 @@ export const createSurvey = async (
     const segmentDirectoryId = await getWorkspaceContactDirectoryId(parsedWorkspaceId);
     assertNoSegmentFiltersWithoutDirectory(segmentDirectoryId, privateSegmentFilters);
     await assertCreateTargetingVisible(parsedWorkspaceId, segment, privateSegmentFilters, targetingActor, db);
+    // ENG-7269: the new survey's own targeting may not nest another survey's private segment.
+    await assertNoAddedPrivateSegmentReferences(privateSegmentFilters, [], parsedWorkspaceId, db);
 
     // ENG-1839: `existing` is empty because a create authors every name fresh — there is nothing to
     // grandfather yet. Covers templates, `POST /api/v1/management/surveys` and the v3 create route.
@@ -1941,8 +1934,11 @@ export const createSurvey = async (
         status: restSurveyBody.status ?? "draft",
       }),
       languages: buildSurveyLanguagesCreateData(languages),
-      // `isPrivate` repeats the check in the write.
-      segment: segment?.id ? { connect: { id: segment.id, isPrivate: false } } : undefined,
+      // `isPrivate` and `directoryId` repeat the checks above in the write (ENG-7269): a shared segment of the
+      // workspace's directory, whichever workspace made it (decision 24).
+      segment: segment?.id
+        ? { connect: { id: segment.id, isPrivate: false, directoryId: segmentDirectoryId } }
+        : undefined,
       triggers: restSurveyBody.triggers
         ? handleTriggerUpdates(restSurveyBody.triggers, [], actionClasses)
         : undefined,
@@ -2125,15 +2121,8 @@ export const loadNewSegmentInSurvey = async (surveyId: string, newSegmentId: str
     });
 
     if (currentSurveySegment?.isPrivate && currentSurveySegment.title === currentSurvey.id) {
-      // Only once no survey uses it any more (ENG-6957).
-      await prisma.segment.deleteMany({
-        where: {
-          id: currentSurveySegment.id,
-          workspaceId: currentSurvey.workspaceId,
-          isPrivate: true,
-          surveys: { none: {} },
-        },
-      });
+      // Only once no survey uses it any more (ENG-6957) and no other segment nests it (ENG-7269).
+      await deletePrivateSegmentIfUnused(currentSurveySegment.id, currentSurvey.workspaceId);
     }
 
     return transformPrismaSurvey<TSurvey>(prismaSurvey);

@@ -326,7 +326,7 @@ export function LogicEditorActions({
                   onChangeValue={(val: string | number | string[]) => {
                     handleObjectiveChange(idx, val as TSurveyBlockLogicActionObjective);
                   }}
-                  comboboxClasses="grow"
+                  comboboxClasses="grow max-w-none"
                 />
               </div>
 
@@ -348,7 +348,7 @@ export function LogicEditorActions({
                         target: String(val),
                       });
                     }}
-                    comboboxClasses="grow"
+                    comboboxClasses="grow max-w-none"
                   />
                 </div>
               )}
@@ -366,7 +366,7 @@ export function LogicEditorActions({
                         target: String(val),
                       });
                     }}
-                    comboboxClasses="grow"
+                    comboboxClasses="grow max-w-none"
                   />
                 </div>
               )}
@@ -411,7 +411,7 @@ export function LogicEditorActions({
                                     | TActionNumberVariableCalculateOperator,
                                 });
                               }}
-                              comboboxClasses="grow"
+                              comboboxClasses="grow max-w-none"
                             />
                           </div>
 

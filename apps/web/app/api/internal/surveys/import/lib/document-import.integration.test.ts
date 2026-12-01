@@ -331,10 +331,11 @@ describe("Sample_Survey_2's types", () => {
     // The text to agree to is the consent's checkbox, once.
     expect(byId.get("15")).toMatchObject({ label: { "en-US": "I agree to the terms and conditions." } });
     expect(byId.get("15")).not.toHaveProperty("subheader");
-    // Named by the row they are on and what the row says, not by the import's own key (ENG-7070).
+    // Named by the ID the file gives them, the row they are on and what the row says, not by the
+    // import's own key (ENG-7070, ENG-7429). A skipped question has no entry: its ID is read off its row.
     const skipped = report.issues.filter((issue) => issue.code === "question_skipped");
     expect(skipped.map((issue) => issue.place)).toEqual([6, 14, 17, 18].map((row) => ({ kind: "row", row })));
-    expect(skipped.map((issue) => issue.questionTag)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(skipped.map((issue) => issue.questionTag)).toEqual(["05", "13", "16", "17"]);
     expect(skipped.every((issue) => (issue.questionText ?? "").length > 0)).toBe(true);
   });
 });

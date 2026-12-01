@@ -1028,6 +1028,31 @@ describe("widget-file", () => {
       consoleSpy.mockRestore();
     });
 
+    test("loads under a new URL after a failed load, so a cut-off copy in any cache is missed", async () => {
+      getInstanceConfigMock.mockReturnValue(scriptLoadMockConfig as unknown as Config);
+      widget.setIsSurveyRunning(false);
+      const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      const appendChildMock = vi.mocked(document.head.appendChild);
+
+      const failingRender = widget.renderWidget({ ...mockSurvey, delay: 0 });
+      (getAppendedScript().onerror as (error: unknown) => void)("Network error");
+      await failingRender;
+
+      appendChildMock.mockClear();
+      widget.setIsSurveyRunning(false);
+      const retryRender = widget.renderWidget({ ...mockSurvey, delay: 0 });
+      const retryScript = getAppendedScript();
+      // Settle the load before asserting, so a failed assertion leaves no pending load for later tests.
+      (retryScript.onerror as (error: unknown) => void)("Network error");
+      await retryRender;
+      consoleSpy.mockRestore();
+
+      // The same release version, plus a query neither the browser nor a CDN has stored (ENG-7387).
+      expect(retryScript.src).toMatch(
+        new RegExp(String.raw`^https://fake\.app/js/surveys\.umd\.cjs\?v=${RENDERER_HASH}&retry=\d+$`)
+      );
+    });
+
     test.each([
       ["missing", undefined],
       ["empty", {}],
