@@ -76,7 +76,7 @@ export const nameDirectories = (
 export const createContactDirectories: MigrationScript = {
   type: "data",
   id: "skiqsh3koz5vm79gh86lppt5",
-  name: "20261130120001_create_contact_directories",
+  name: "20261201120001_create_contact_directories",
   run: async ({ tx }) => {
     // A workspace name has no length limit. One character past the limit is enough to tell a cut name.
     const workspaces = await tx.$queryRaw<TWorkspaceRow[]>`

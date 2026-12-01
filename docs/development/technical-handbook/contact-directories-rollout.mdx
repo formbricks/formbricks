@@ -14,10 +14,10 @@ All of it ships in one release, run in this order by the migration runner:
 
 | Step | File | What it does |
 | --- | --- | --- |
-| Schema | `packages/database/migration/20261130120000_add_contact_directories/migration.sql` | Adds `ContactDirectory`, the nullable `directoryId` columns, the rollout trigger `contact_directory_from_workspace` and the workspace-delete trigger `contact_directory_delete_workspace_rows`. One transaction, `lock_timeout` 5 s. |
-| Directories | `20261130120001_create_contact_directories/migration.ts` | One directory per workspace that uses contacts: at least one contact, `appSetupCompleted`, a segment whose `filters` isn't `[]`, or a `custom` attribute key. In chunks of 5,000 workspaces (`CHUNK_SIZE`). Moves attribute keys and segments. Every other workspace gets no directory, and its `default` attribute keys and its segments with `filters = []` are deleted (`Survey.segmentId` is `SET NULL`). Runs in the runner's transaction. |
-| Contact backfill | `20261130120002_backfill_contact_directories/migration.ts` | Sets `Contact.directoryId` in batches of `BATCH_SIZE` contacts by id, each batch committing on its own (`transactional: false`). Two passes: every workspace except the three largest, then everything left. Ends with a counts-only report. |
-| Foreign keys | `20261130120003_validate_contact_directory_foreign_keys/migration.sql` | Validates the foreign keys added `NOT VALID`. Scans each table under a lock that lets reads and writes through. |
+| Schema | `packages/database/migration/20261201120000_add_contact_directories/migration.sql` | Adds `ContactDirectory`, the nullable `directoryId` columns, the rollout trigger `contact_directory_from_workspace` and the workspace-delete trigger `contact_directory_delete_workspace_rows`. One transaction, `lock_timeout` 5 s. |
+| Directories | `20261201120001_create_contact_directories/migration.ts` | One directory per workspace that uses contacts: at least one contact, `appSetupCompleted`, a segment whose `filters` isn't `[]`, or a `custom` attribute key. In chunks of 5,000 workspaces (`CHUNK_SIZE`). Moves attribute keys and segments. Every other workspace gets no directory, and its `default` attribute keys and its segments with `filters = []` are deleted (`Survey.segmentId` is `SET NULL`). Runs in the runner's transaction. |
+| Contact backfill | `20261201120002_backfill_contact_directories/migration.ts` | Sets `Contact.directoryId` in batches of `BATCH_SIZE` contacts by id, each batch committing on its own (`transactional: false`). Two passes: every workspace except the three largest, then everything left. Ends with a counts-only report. |
+| Foreign keys | `20261201120003_validate_contact_directory_foreign_keys/migration.sql` | Validates the foreign keys added `NOT VALID`. Scans each table under a lock that lets reads and writes through. |
 | Indexes | `packages/database/src/scripts/online-indexes.ts` | Builds `Contact_directoryId_idx`, `ContactAttributeKey_directoryId_key_key`, `Segment_directoryId_title_key` and `Workspace_contactDirectoryId_idx` with `CREATE INDEX CONCURRENTLY` after every migration. |
 
 The v2 bulk contact route upserts keys with `ON CONFLICT ("directoryId", "key")`, so it fails until `ContactAttributeKey_directoryId_key_key` exists and is valid.
@@ -29,7 +29,7 @@ The app reads contacts only by `directoryId` and has no fallback for a contact w
 **Open question for the Cloud deploy owner:** does Cloud deploy the chart through Argo CD, so the migration Job finishes before the new web pods roll?
 
 - **Yes:** nothing to build.
-- **No:** add a readiness gate. In `apps/web/app/health/ready/route.ts`, report not ready until both hold: the `DataMigration` row named `20261130120002_backfill_contact_directories` has status `applied`, and the index `ContactAttributeKey_directoryId_key_key` exists and is valid (the backfill can finish before the index build). Throw a named reason for each, such as `contact_directory_backfill_pending` and `contact_directory_index_pending`. The route already checks `User_isBootstrapAdmin_key` the same way. Extend `app/health/ready/route.test.ts`. Old pods keep serving meanwhile.
+- **No:** add a readiness gate. In `apps/web/app/health/ready/route.ts`, report not ready until both hold: the `DataMigration` row named `20261201120002_backfill_contact_directories` has status `applied`, and the index `ContactAttributeKey_directoryId_key_key` exists and is valid (the backfill can finish before the index build). Throw a named reason for each, such as `contact_directory_backfill_pending` and `contact_directory_index_pending`. The route already checks `User_isBootstrapAdmin_key` the same way. Extend `app/health/ready/route.test.ts`. Old pods keep serving meanwhile.
 
 ## Timing Check On A Cloud-Size Clone
 
@@ -155,7 +155,7 @@ SELECT "directoryId", count(*) FROM "Contact" WHERE "directoryId" = ANY(ARRAY[:'
 
 ### 4. Tune the batch size
 
-The batch size is `BATCH_SIZE` in `packages/database/migration/20261130120002_backfill_contact_directories/migration.ts` (10,000 to start). No test pins it.
+The batch size is `BATCH_SIZE` in `packages/database/migration/20261201120002_backfill_contact_directories/migration.ts` (10,000 to start). No test pins it.
 
 - Each batch holds row locks on its contacts until it commits. A writer of the previous release that updates one of them waits that long. Keep a batch well under a second.
 - If batches take tens of milliseconds and the total time is long, raise it. If they take more than a second or `log_lock_waits` shows waits on `Contact`, lower it.

@@ -103,7 +103,7 @@ const walkContacts = async (
 export const backfillContactDirectories: AutocommitDataMigrationScript = {
   type: "data",
   id: "uazp19qjacl2twn8k00r39rm",
-  name: "20261130120002_backfill_contact_directories",
+  name: "20261201120002_backfill_contact_directories",
   transactional: false,
   run: async ({ prisma, signal }) => {
     const pending = await prisma.$queryRaw<{ workspaceId: string | null; contacts: number }[]>`
