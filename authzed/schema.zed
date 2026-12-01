@@ -548,7 +548,8 @@ definition brand_kit {
     /**
      * Create, edit, set availability of, or delete the kit, and set the Organization default kit:
      * organization owners and managers (`organization.manage`). A workspace's Manage access does not
-     * reach it, and API keys never manage kits.
+     * reach it. Users only: an API key is authorized for kits by its organization's Access Control in
+     * the app (ADR-0066), never by this permission.
      */
     permission manage: user = organization->manage
 
