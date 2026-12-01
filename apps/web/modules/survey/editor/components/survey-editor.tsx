@@ -34,6 +34,9 @@ import type { TSurveyAccess } from "@/lib/survey/visibility/access";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useDocumentVisibility } from "@/lib/useDocumentVisibility";
 import { isDeepEqual } from "@/lib/utils/object";
+import { useWorkspaceBrandKits } from "@/modules/brand-kits/hooks/use-workspace-brand-kits";
+import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
+import { getPickerBrandKits, withBrandKitLook } from "@/modules/brand-kits/lib/picker";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
 import { useLiveWorkspaceCustomCss } from "@/modules/custom-css/components/hooks/use-live-workspace-custom-css";
 import { getCustomCssSource, toCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
@@ -156,6 +159,10 @@ interface SurveyEditorProps {
   dataRetention: TSurveyDataRetentionContext;
   /** The creatives that open this survey, read on the server (a survey they open publishes without a trigger). */
   linkedCreatives: TSurveyLinkedCreative[];
+  /** The brand kit the survey is saved with (ENG-7663), read on the server. */
+  brandKit: TBrandKitOption;
+  /** Whether the viewer may edit the organization's kits (owners and managers): the Styling tab links there. */
+  canEditBrandKits: boolean;
 }
 
 export const SurveyEditor = ({
@@ -197,6 +204,8 @@ export const SurveyEditor = ({
   customCssEditor,
   dataRetention,
   linkedCreatives: initialLinkedCreatives,
+  brandKit,
+  canEditBrandKits,
 }: Readonly<SurveyEditorProps>) => {
   const linkedCreatives = useSurveyLinkedCreatives({
     workspaceId: survey.workspaceId,
@@ -307,6 +316,25 @@ export const SurveyEditor = ({
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
 
+  // ENG-7663: the survey renders with its own brand kit (ADR-0065). The picker in the Styling tab moves the
+  // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
+  // and the preview read the picked kit's look through a workspace-shaped object.
+  const brandKitsQuery = useWorkspaceBrandKits({ workspaceId: workspace.id });
+  const { kits: pickerBrandKits, selected: savedBrandKit } = getPickerBrandKits({
+    usable: brandKitsQuery.data,
+    current: brandKit,
+  });
+  const selectedBrandKitId = localSurvey?.brandKitId ?? brandKit.id;
+  const selectedBrandKit = pickerBrandKits.find((kit) => kit.id === selectedBrandKitId) ?? savedBrandKit;
+  const editorWorkspace = useMemo(
+    () => withBrandKitLook(localWorkspace, selectedBrandKit),
+    [localWorkspace, selectedBrandKit]
+  );
+  const handleBrandKitChange = useCallback(
+    (brandKitId: string) => setLocalSurvey((prev) => (prev ? { ...prev, brandKitId } : prev)),
+    []
+  );
+
   const [styling, setStyling] = useState<TSurveyStyling | null>(localSurvey?.styling ?? null);
   const [localStylingChanges, setLocalStylingChanges] = useState<TSurveyStyling | null>(null);
   // Light / Dark selector of the Styling tab (D14). The preview follows it while that tab is open.
@@ -322,25 +350,29 @@ export const SurveyEditor = ({
     draft: toCustomCssDraft(getCustomCssSource(localSurvey?.customCss)),
     enabled: true,
   });
-  // Workspace CSS saved in another tab reaches the preview and the inherited panel without a reload.
+  // The saved kit's CSS, read by the page. When that kit is the Workspace default kit, CSS saved in another
+  // tab reaches the preview and the inherited panel without a reload (the live read is the default kit's).
   const liveWorkspaceCss = useLiveWorkspaceCustomCss({
     workspaceId: workspace.id,
-    enabled: true,
+    enabled: brandKit.isWorkspaceDefault,
     initial: { source: customCssEditor.workspace.source, compiled: customCssEditor.workspace.compiled },
   });
-  const workspaceCompiledCss = liveWorkspaceCss.compiled;
+  // A kit picked but not saved yet: its CSS is not on the page until the save reloads it, so the preview
+  // shows none rather than the previous kit's.
+  const isSavedBrandKitSelected = selectedBrandKit.id === brandKit.id;
+  const workspaceCompiledCss = isSavedBrandKitSelected ? liveWorkspaceCss.compiled : null;
   const liveCustomCssEditor = useMemo(
     () => ({
       ...customCssEditor,
       workspace: {
         ...customCssEditor.workspace,
-        source: liveWorkspaceCss.source,
+        source: isSavedBrandKitSelected ? liveWorkspaceCss.source : null,
         compiled: workspaceCompiledCss,
       },
     }),
-    [customCssEditor, liveWorkspaceCss.source, workspaceCompiledCss]
+    [customCssEditor, isSavedBrandKitSelected, liveWorkspaceCss.source, workspaceCompiledCss]
   );
-  const isSurveyCssApplied = isSurveyStylingApplied(workspace.styling, localSurvey?.styling);
+  const isSurveyCssApplied = isSurveyStylingApplied(selectedBrandKit.styling, localSurvey?.styling);
   const surveyPreviewCss = isSurveyCssApplied ? surveyCustomCssValidation.previewCss : null;
   // Stable, so the memoized preview re-mounts the survey only when the validated CSS changes.
   const previewCustomCss = useMemo(
@@ -627,7 +659,6 @@ export const SurveyEditor = ({
             activeId={activeView}
             setActiveId={setActiveView}
             isCxMode={isCxMode}
-            isStylingTabVisible={!!workspace.styling.allowStyleOverwrite}
             isFollowUpsTabVisible={isFollowUpsTabVisible}
             hasLanguageErrors={hasIncompleteTranslations}
           />
@@ -668,13 +699,20 @@ export const SurveyEditor = ({
             />
           )}
 
-          {activeView === "styling" && workspace.styling.allowStyleOverwrite && (
+          {activeView === "styling" && (
             <StylingView
+              // A kit switch starts the form again from the new kit's values; the survey's own styling stays.
+              key={selectedBrandKit.id}
               colors={colors}
               workspaceId={workspace.id}
               localSurvey={localSurvey}
               setLocalSurvey={setLocalSurveyNonNull}
-              workspace={localWorkspace}
+              workspace={editorWorkspace}
+              brandKits={pickerBrandKits}
+              selectedBrandKit={selectedBrandKit}
+              onBrandKitChange={handleBrandKitChange}
+              isBrandKitListFailed={brandKitsQuery.isError}
+              canEditBrandKits={canEditBrandKits}
               styling={styling ?? null}
               setStyling={setStyling}
               localStylingChanges={localStylingChanges}
@@ -755,7 +793,7 @@ export const SurveyEditor = ({
             // The Flow tab's preview is for trying the flow: editing a rule there must not pull it
             // back to the question last active on the Questions tab.
             elementId={activeView === "flow" ? null : activeElementId}
-            workspace={localWorkspace}
+            workspace={editorWorkspace}
             previewType={previewSurvey.type === "app" ? "modal" : "fullwidth"}
             languageCode={selectedLanguageCode}
             setLanguageCode={setSelectedLanguageCode}

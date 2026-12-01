@@ -17,6 +17,16 @@ export type TKitLookFields = { styling: TWorkspaceStyling; logo: TLogo | null };
 
 export type TBrandKitLookWithCss = TBrandKitLook & { customCss: TCustomCssStored | null };
 
+/**
+ * A kit a picker offers (ENG-7663): its name, the look its card and the previews show, and whether it is
+ * the workspace's Workspace default kit. Locked when `styling.allowStyleOverwrite` is off.
+ */
+export type TBrandKitOption = TBrandKitLook & { name: string; isWorkspaceDefault: boolean };
+
+/** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0065). */
+export const isBrandKitLocked = (styling: Pick<TWorkspaceStyling, "allowStyleOverwrite">): boolean =>
+  styling.allowStyleOverwrite !== true;
+
 /** Prisma select for a kit's look. */
 export const brandKitLookSelect = { id: true, styling: true, logo: true } as const;
 

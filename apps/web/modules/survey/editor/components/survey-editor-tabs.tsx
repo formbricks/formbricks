@@ -25,7 +25,6 @@ interface Tab {
 interface SurveyEditorTabsProps {
   activeId: TSurveyEditorTabs;
   setActiveId: React.Dispatch<React.SetStateAction<TSurveyEditorTabs>>;
-  isStylingTabVisible?: boolean;
   /** Follow-ups are deprecated — see `shouldShowFollowUpsTab` for who still gets the tab. */
   isFollowUpsTabVisible?: boolean;
   isCxMode: boolean;
@@ -35,7 +34,6 @@ interface SurveyEditorTabsProps {
 export const SurveyEditorTabs = ({
   activeId,
   setActiveId,
-  isStylingTabVisible,
   isFollowUpsTabVisible,
   isCxMode,
   hasLanguageErrors,
@@ -78,11 +76,10 @@ export const SurveyEditorTabs = ({
     ];
 
     return tabs.filter((tab) => {
-      if (tab.id === "styling") return !!isStylingTabVisible;
       if (tab.id === "followUps") return !!isFollowUpsTabVisible;
       return true;
     });
-  }, [isStylingTabVisible, isFollowUpsTabVisible, t, hasLanguageErrors]);
+  }, [isFollowUpsTabVisible, t, hasLanguageErrors]);
 
   const cxModeHiddenTabIds = new Set<TSurveyEditorTabs>(["settings", "language", "followUps"]);
   const tabsToDisplay = isCxMode

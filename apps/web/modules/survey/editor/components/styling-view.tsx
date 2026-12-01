@@ -2,7 +2,7 @@
 
 import { RotateCcwIcon } from "lucide-react";
 import Link from "next/link";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useId, useMemo, useState } from "react";
 import { UseFormReturn, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
@@ -11,6 +11,9 @@ import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { COLOR_DEFAULTS, STYLE_DEFAULTS, getSuggestedColors } from "@/lib/styling/constants";
 import { type TStylingAppearance } from "@/lib/styling/dark-mode";
+import { BrandKitPicker } from "@/modules/brand-kits/components/brand-kit-picker";
+import { type TBrandKitOption, isBrandKitLocked } from "@/modules/brand-kits/lib/kit-look";
+import { brandKitEditorPath, brandKitsSettingsPath } from "@/modules/brand-kits/lib/routes";
 import { type TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { SurveyCustomCssCard } from "@/modules/custom-css/components/survey-custom-css-card";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
@@ -38,7 +41,16 @@ import { Switch } from "@/modules/ui/components/switch";
 
 interface StylingViewProps {
   readonly workspaceId: string;
+  /** The workspace, with the picked brand kit's theme and logo as its `styling` and `logo` (ENG-7663). */
   readonly workspace: TWorkspaceWithoutCustomCss;
+  /** The kits the picker offers, the survey's own always among them. */
+  readonly brandKits: ReadonlyArray<TBrandKitOption>;
+  readonly selectedBrandKit: TBrandKitOption;
+  readonly onBrandKitChange: (brandKitId: string) => void;
+  /** The kit list could not be read: only the survey's own kit shows. */
+  readonly isBrandKitListFailed: boolean;
+  /** Owners and managers get links to the kits' editor. */
+  readonly canEditBrandKits: boolean;
   readonly localSurvey: TSurvey;
   readonly setLocalSurvey: React.Dispatch<React.SetStateAction<TSurvey>>;
   readonly colors: string[];
@@ -62,6 +74,11 @@ export const StylingView = ({
   colors,
   workspaceId,
   workspace,
+  brandKits,
+  selectedBrandKit,
+  onBrandKitChange,
+  isBrandKitListFailed,
+  canEditBrandKits,
   localSurvey,
   setLocalSurvey,
   setStyling,
@@ -77,8 +94,12 @@ export const StylingView = ({
   customCssValidation,
   savedCustomCss,
 }: StylingViewProps) => {
-  const workspaceBasePath = `/workspaces/${workspace.id}`;
   const { t } = useTranslation();
+  const brandKitHeadingId = useId();
+  // A locked kit renders its own styling whatever the survey stores (ADR-0065): the switch and the panels
+  // give way to one line saying so.
+  const isKitLocked = isBrandKitLocked(selectedBrandKit.styling);
+  const workspaceDefaultKit = brandKits.find((kit) => kit.isWorkspaceDefault);
 
   const savedWorkspaceStyling = workspace.styling as Partial<TWorkspaceStyling> | null;
 
@@ -99,6 +120,7 @@ export const StylingView = ({
   });
 
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
+  const showPanels = !isKitLocked && !!overwriteThemeStyling;
   const setOverwriteThemeStyling = (value: boolean) => form.setValue("overwriteThemeStyling", value);
 
   const [formStylingOpen, setFormStylingOpen] = useState(false);
@@ -146,7 +168,7 @@ export const StylingView = ({
     });
 
     setConfirmResetStylingModalOpen(false);
-    toast.success(t("workspace.surveys.edit.styling_set_to_theme_styles"));
+    toast.success(t("workspace.surveys.edit.styling_set_to_kit_styles"));
   };
 
   useEffect(() => {
@@ -227,140 +249,192 @@ export const StylingView = ({
     <FormProvider {...form}>
       <form onSubmit={(e) => e.preventDefault()}>
         <div className="mt-12 space-y-3 p-5">
-          <div className="flex items-center gap-4 rounded-lg border border-slate-300 bg-white p-4">
-            <FormField
-              control={form.control}
-              name="overwriteThemeStyling"
-              render={({ field }) => (
-                <FormItem className="flex items-center gap-4 gap-y-0">
-                  <FormControl>
-                    <Switch
-                      id="overwrite-theme-styling"
-                      checked={!!field.value}
-                      onCheckedChange={handleOverwriteToggle}
-                    />
-                  </FormControl>
-
-                  <div>
-                    <FormLabel
-                      htmlFor="overwrite-theme-styling"
-                      className="text-base font-semibold text-slate-900">
-                      {t("workspace.surveys.edit.use_custom_styling_for_this_survey")}
-                    </FormLabel>
-                    <FormDescription className="text-sm text-slate-500">
-                      {t("workspace.surveys.edit.override_theme_with_individual_styles_for_this_survey")}
-                    </FormDescription>
-                  </div>
-                </FormItem>
-              )}
+          <section className="rounded-lg border border-slate-300 bg-white p-4">
+            <h3 id={brandKitHeadingId} className="text-base font-semibold text-slate-900">
+              {t("workspace.surveys.edit.brand_kit")}
+            </h3>
+            <p className="text-sm text-slate-500">
+              {workspaceDefaultKit
+                ? t("workspace.surveys.edit.brand_kit_picker_description", { name: workspaceDefaultKit.name })
+                : t("workspace.surveys.edit.brand_kit_picker_description_no_default")}
+            </p>
+            <BrandKitPicker
+              className="mt-4"
+              aria-labelledby={brandKitHeadingId}
+              kits={brandKits}
+              value={selectedBrandKit.id}
+              onChange={onBrandKitChange}
             />
-          </div>
+            {isBrandKitListFailed && (
+              <output className="mt-3 block text-sm text-slate-500">
+                {t("workspace.surveys.edit.brand_kits_could_not_be_loaded")}
+              </output>
+            )}
+          </section>
 
-          {localSurvey.type === "app" && setAppearance && (
-            <StylingAppearanceToggle appearance={appearance} onChange={setAppearance} />
+          {isKitLocked ? (
+            <p className="flex flex-wrap items-center gap-x-2 rounded-lg border border-slate-300 bg-white p-4 text-sm text-slate-700">
+              {t("workspace.surveys.edit.brand_kit_does_not_allow_custom_styling", {
+                name: selectedBrandKit.name,
+              })}
+              {canEditBrandKits && (
+                <Link
+                  href={brandKitEditorPath(workspace.organizationId, selectedBrandKit.id)}
+                  target="_blank"
+                  className="font-semibold underline">
+                  {t("workspace.surveys.edit.edit_the_brand_kit")}
+                </Link>
+              )}
+            </p>
+          ) : (
+            <div className="flex items-center gap-4 rounded-lg border border-slate-300 bg-white p-4">
+              <FormField
+                control={form.control}
+                name="overwriteThemeStyling"
+                render={({ field }) => (
+                  <FormItem className="flex items-center gap-4 gap-y-0">
+                    <FormControl>
+                      <Switch
+                        id="overwrite-theme-styling"
+                        checked={!!field.value}
+                        onCheckedChange={handleOverwriteToggle}
+                      />
+                    </FormControl>
+
+                    <div>
+                      <FormLabel
+                        htmlFor="overwrite-theme-styling"
+                        className="text-base font-semibold text-slate-900">
+                        {t("workspace.surveys.edit.use_custom_styling_for_this_survey")}
+                      </FormLabel>
+                      <FormDescription className="text-sm text-slate-500">
+                        {t(
+                          "workspace.surveys.edit.override_brand_kit_with_individual_styles_for_this_survey"
+                        )}
+                      </FormDescription>
+                    </div>
+                  </FormItem>
+                )}
+              />
+            </div>
           )}
 
-          <StylingAppearanceProvider appearance={effectiveAppearance}>
-            <FormStylingSettings
-              open={formStylingOpen}
-              setOpen={setFormStylingOpen}
-              disabled={!overwriteThemeStyling}
-              form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
-              onSuggestColorsClick={() => setConfirmSuggestColorsOpen(true)}
-              brandColorNotice={
-                localSurvey.type === "app" &&
-                setAppearance &&
-                overwriteThemeStyling && (
-                  <DarkContrastWarnings appearance={appearance} styling={form.watch()} />
-                )
-              }
-              pageFontFallback={
-                localSurvey.type === "app" ? savedWorkspaceStyling?.pageFont === true : undefined
-              }
-            />
-
-            <CardStylingSettings
-              open={cardStylingOpen}
-              setOpen={setCardStylingOpen}
-              surveyType={localSurvey.type}
-              disabled={!overwriteThemeStyling}
-              form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
-            />
-          </StylingAppearanceProvider>
-
-          {localSurvey.type === "link" && (
+          {/* The styling panels show only while the survey uses its own styling (ENG-7663). */}
+          {showPanels && (
             <>
-              <BackgroundStylingCard
-                open={stylingOpen}
-                setOpen={setStylingOpen}
-                workspaceId={workspaceId}
-                colors={colors}
-                disabled={!overwriteThemeStyling}
-                isUnsplashConfigured={isUnsplashConfigured}
-                form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
-                isStorageConfigured={isStorageConfigured}
-              />
+              {localSurvey.type === "app" && setAppearance && (
+                <StylingAppearanceToggle appearance={appearance} onChange={setAppearance} />
+              )}
 
-              <LogoSettingsCard
-                open={logoSettingsOpen}
-                setOpen={setLogoSettingsOpen}
+              <StylingAppearanceProvider appearance={effectiveAppearance}>
+                <FormStylingSettings
+                  open={formStylingOpen}
+                  setOpen={setFormStylingOpen}
+                  disabled={!overwriteThemeStyling}
+                  form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
+                  onSuggestColorsClick={() => setConfirmSuggestColorsOpen(true)}
+                  brandColorNotice={
+                    localSurvey.type === "app" &&
+                    setAppearance &&
+                    overwriteThemeStyling && (
+                      <DarkContrastWarnings appearance={appearance} styling={form.watch()} />
+                    )
+                  }
+                  pageFontFallback={
+                    localSurvey.type === "app" ? savedWorkspaceStyling?.pageFont === true : undefined
+                  }
+                />
+
+                <CardStylingSettings
+                  open={cardStylingOpen}
+                  setOpen={setCardStylingOpen}
+                  surveyType={localSurvey.type}
+                  disabled={!overwriteThemeStyling}
+                  form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
+                />
+              </StylingAppearanceProvider>
+
+              {localSurvey.type === "link" && (
+                <>
+                  <BackgroundStylingCard
+                    open={stylingOpen}
+                    setOpen={setStylingOpen}
+                    workspaceId={workspaceId}
+                    colors={colors}
+                    disabled={!overwriteThemeStyling}
+                    isUnsplashConfigured={isUnsplashConfigured}
+                    form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
+                    isStorageConfigured={isStorageConfigured}
+                  />
+
+                  <LogoSettingsCard
+                    open={logoSettingsOpen}
+                    setOpen={setLogoSettingsOpen}
+                    disabled={!overwriteThemeStyling}
+                    workspaceId={workspaceId}
+                    form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
+                    isStorageConfigured={isStorageConfigured}
+                  />
+                </>
+              )}
+
+              {/* Like the cards above, survey CSS only applies while the survey uses custom styling (ENG-3723). */}
+              <SurveyCustomCssCard
+                config={customCssEditor}
+                localSurvey={localSurvey}
+                setLocalSurvey={setLocalSurvey}
+                savedCustomCss={savedCustomCss}
+                validation={customCssValidation}
+                appearance={effectiveAppearance}
+                appearanceHref={
+                  canEditBrandKits
+                    ? brandKitEditorPath(workspace.organizationId, selectedBrandKit.id)
+                    : `/workspaces/${workspace.id}/settings/workspace/look`
+                }
                 disabled={!overwriteThemeStyling}
-                workspaceId={workspaceId}
-                form={form as UseFormReturn<TWorkspaceStyling | TSurveyStyling>}
-                isStorageConfigured={isStorageConfigured}
+                open={customCssOpen}
+                setOpen={setCustomCssOpen}
               />
             </>
           )}
 
-          {/* Like the cards above, survey CSS only applies while the survey uses custom styling (ENG-3723). */}
-          <SurveyCustomCssCard
-            config={customCssEditor}
-            localSurvey={localSurvey}
-            setLocalSurvey={setLocalSurvey}
-            savedCustomCss={savedCustomCss}
-            validation={customCssValidation}
-            appearance={effectiveAppearance}
-            appearanceHref={`${workspaceBasePath}/settings/workspace/look`}
-            disabled={!overwriteThemeStyling}
-            open={customCssOpen}
-            setOpen={setCustomCssOpen}
-          />
-
-          {!isCxMode && (
+          {!isCxMode && (showPanels || canEditBrandKits) && (
             <div className="mt-4 flex h-8 items-center justify-between">
               <div>
-                {overwriteThemeStyling && (
+                {showPanels && (
                   <Button
                     type="button"
                     variant="ghost"
                     className="flex items-center gap-2"
                     onClick={() => setConfirmResetStylingModalOpen(true)}>
-                    {t("workspace.surveys.edit.reset_to_theme_styles")}
+                    {t("workspace.surveys.edit.reset_to_kit_styles")}
                     <RotateCcwIcon className="size-4" />
                   </Button>
                 )}
               </div>
-              <p className="text-sm text-slate-500">
-                <Trans
-                  i18nKey="workspace.surveys.edit.adjust_theme_in_look_and_feel_settings"
-                  components={{
-                    lookFeelLink: (
-                      <Link
-                        href={`${workspaceBasePath}/settings/workspace/look`}
-                        target="_blank"
-                        className="font-semibold underline"
-                      />
-                    ),
-                  }}
-                />
-              </p>
+              {canEditBrandKits && (
+                <p className="text-sm text-slate-500">
+                  <Trans
+                    i18nKey="workspace.surveys.edit.edit_brand_kits_in_organization_settings"
+                    components={{
+                      settingsLink: (
+                        <Link
+                          href={brandKitsSettingsPath(workspace.organizationId)}
+                          target="_blank"
+                          className="font-semibold underline"
+                        />
+                      ),
+                    }}
+                  />
+                </p>
+              )}
             </div>
           )}
           <AlertDialog
             open={confirmResetStylingModalOpen}
             setOpen={setConfirmResetStylingModalOpen}
-            headerText={t("workspace.surveys.edit.reset_to_theme_styles")}
-            mainText={t("workspace.surveys.edit.reset_to_theme_styles_main_text")}
+            headerText={t("workspace.surveys.edit.reset_to_kit_styles")}
+            mainText={t("workspace.surveys.edit.reset_to_kit_styles_main_text")}
             confirmBtnLabel={t("common.confirm")}
             onDecline={() => setConfirmResetStylingModalOpen(false)}
             onConfirm={onResetThemeStyling}
