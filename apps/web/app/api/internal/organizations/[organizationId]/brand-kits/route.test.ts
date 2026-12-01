@@ -238,7 +238,7 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
 
     mocks.update.mockRejectedValueOnce(
       new CustomCssInvalidError([
-        { code: "parse_error", scope: "workspace", appearance: "light", line: 1, column: 1, reason: "Bad" },
+        { code: "syntax_error", scope: "workspace", appearance: "light", line: 1, column: 1, reason: "Bad" },
       ])
     );
     expect(
