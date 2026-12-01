@@ -3,6 +3,7 @@ import {
   INITIAL_OPEN_PANELS,
   getBackgroundSummary,
   getCardSummary,
+  getContrastFieldPanel,
   getCustomCssSummary,
   withPanelsOpen,
 } from "./editor-panels";
@@ -49,5 +50,13 @@ describe("kit editor panels", () => {
     expect(getCustomCssSummary({ light: ".a{}", dark: "" })).toEqual(["light"]);
     expect(getCustomCssSummary({ light: " ", dark: ".b{}" })).toEqual(["dark"]);
     expect(getCustomCssSummary({ light: "", dark: "" })).toEqual([]);
+  });
+
+  test("a contrast warning opens the panel that holds its field", () => {
+    expect(getContrastFieldPanel("elementDescriptionColor")).toBe("colorsAndText");
+    expect(getContrastFieldPanel("brandColor")).toBe("colorsAndText");
+    expect(getContrastFieldPanel("buttonTextColor")).toBe("colorsAndText");
+    expect(getContrastFieldPanel("progressIndicatorBgColor")).toBe("card");
+    expect(getContrastFieldPanel("footerLinkColor")).toBe("background");
   });
 });

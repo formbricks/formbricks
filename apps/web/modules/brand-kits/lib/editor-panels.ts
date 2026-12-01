@@ -1,3 +1,4 @@
+import type { TStylingColorKey } from "@formbricks/types/dark-palette";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { COLOR_DEFAULTS } from "@/lib/styling/constants";
 import type { TCustomCssDraft } from "@/modules/custom-css/components/lib/draft";
@@ -21,6 +22,16 @@ export const withPanelsOpen = (
     else next.delete(id);
   }
   return next;
+};
+
+/**
+ * The panel holding a color field, so a contrast warning entry can open it before focusing the field:
+ * the progress indicator is in Card, the footer link color in Background, the rest in Colors and text.
+ */
+export const getContrastFieldPanel = (key: TStylingColorKey): TStylePanelId => {
+  if (key === "progressIndicatorBgColor") return "card";
+  if (key === "footerLinkColor") return "background";
+  return "colorsAndText";
 };
 
 const DEFAULT_ROUNDNESS = 8;
