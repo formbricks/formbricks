@@ -179,7 +179,7 @@ export const StyleTab = ({
         <KitLogoField
           logo={logo}
           onChange={onLogoChange}
-          uploadWorkspaceId={uploadWorkspaceId}
+          uploadTarget={kitImages.uploadTarget}
           isStorageConfigured={isStorageConfigured}
         />
         <KitLogoPlacementField value={logoPlacement} onChange={onLogoPlacementChange} />

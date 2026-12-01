@@ -3,14 +3,15 @@
 import { useTranslation } from "react-i18next";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
+import type { TBrandKitUploadTarget } from "../../lib/api-client";
 import { BRAND_KIT_FAVICON_MAX_SIZE_MB, type TBrandKitImages } from "../../lib/kit-images";
 import { KitImageInput } from "./kit-image-input";
 
 export interface KitImagesFieldProps {
   images: TBrandKitImages;
   onChange: (images: TBrandKitImages) => void;
-  /** Public storage is keyed by workspace; see `getBrandKitUploadWorkspaceId`. */
-  uploadWorkspaceId: string;
+  /** The kit the uploads are filed under. */
+  uploadTarget: TBrandKitUploadTarget;
   isStorageConfigured: boolean;
   /** `getRemoveBrandingPermission`: `hide-branding` on Cloud, the licence self-hosted. */
   isRemoveBrandingAllowed: boolean;
@@ -27,7 +28,7 @@ export interface KitImagesFieldProps {
 export const KitImagesField = ({
   images,
   onChange,
-  uploadWorkspaceId,
+  uploadTarget,
   isStorageConfigured,
   isRemoveBrandingAllowed,
   isFormbricksCloud,
@@ -36,7 +37,7 @@ export const KitImagesField = ({
   const { t } = useTranslation();
   const hasStoredImage = images.faviconUrl !== null || images.linkPreviewImageUrl !== null;
   const shared = {
-    uploadWorkspaceId,
+    uploadTarget,
     isStorageConfigured,
     isUploadDisabled: !isRemoveBrandingAllowed,
   };

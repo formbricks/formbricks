@@ -20,7 +20,7 @@ import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitEditor } from "../components/editor/brand-kit-editor";
 import { assertCanManageBrandKit } from "../lib/authorization";
-import { getBrandKit, getBrandKitUploadWorkspaceId } from "../lib/kits";
+import { getBrandKit, getBrandKitPreviewWorkspaceId } from "../lib/kits";
 
 /**
  * The full-page kit editor (ENG-7662), outside the settings shell like the survey editor. Owners and
@@ -44,7 +44,7 @@ export const BrandKitEditorPage = async (
   if (!kit) return notFound();
   await withAuthorizationSurface("page", () => assertCanManageBrandKit(actor, kit.id));
 
-  const uploadWorkspaceId = await getBrandKitUploadWorkspaceId(organization.id, kit.id);
+  const uploadWorkspaceId = await getBrandKitPreviewWorkspaceId(organization.id, kit.id);
   const previewWorkspace = uploadWorkspaceId ? await getWorkspace(uploadWorkspaceId) : null;
   if (!uploadWorkspaceId || !previewWorkspace) {
     return (

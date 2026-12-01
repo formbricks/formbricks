@@ -4,6 +4,7 @@ import {
   createdResponse,
   noContentResponse,
   problemForbidden,
+  problemUnprocessableContent,
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -22,9 +23,12 @@ import {
   getMultipleBrandKitsPermission,
   getRemoveBrandingPermission,
 } from "@/modules/ee/license-check/lib/utils";
+import { BRAND_KIT_IMAGE_MAX_SIZE_MB } from "@/modules/brand-kits/types";
+import { getSignedUrlForUpload } from "@/modules/storage/service";
 import type {
   TBrandKitCreateBody,
   TBrandKitUpdateBody,
+  TBrandKitUploadBody,
   TOrganizationDefaultBrandKitBody,
   TOrganizationDefaultBrandKitResource,
 } from "../schemas";
@@ -223,4 +227,31 @@ export async function deleteBrandKitOperation({
   }
   if (auditLog) auditLog.oldObject = deleted;
   return noContentResponse({ requestId: context.requestId });
+}
+
+/**
+ * A signed upload for one of the kit's images, filed under the kit (`{brandKitId}/public/…`) so the file
+ * goes with the kit (Decision 4), not with whichever workspace the editor was opened from.
+ */
+export async function uploadBrandKitImageOperation({
+  brandKitId,
+  body,
+  ...context
+}: TRequestContext & { brandKitId: string; body: TBrandKitUploadBody }): Promise<Response> {
+  const access = await requireBrandKitAccess({ ...context, brandKitId });
+  if (access instanceof Response) return access;
+
+  const signed = await getSignedUrlForUpload(
+    body.fileName,
+    brandKitId,
+    "public",
+    BRAND_KIT_IMAGE_MAX_SIZE_MB * 1024 * 1024
+  );
+  if (!signed.ok) {
+    return problemUnprocessableContent(context.requestId, "The image could not be prepared for upload", {
+      instance: context.instance,
+      invalid_params: [{ name: "fileName", reason: "The image could not be prepared for upload" }],
+    });
+  }
+  return successResponse(signed.data, { requestId: context.requestId });
 }

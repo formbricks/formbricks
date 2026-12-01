@@ -8,6 +8,7 @@ import type {
   TBrandKitSummary,
   TBrandKitWorkspaceRow,
 } from "../types";
+import { handleSignedFileUpload } from "@/modules/storage/file-upload";
 import type { TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>
@@ -30,6 +31,16 @@ export type TBrandKitUpdateInput = {
   /** The kit's `updatedAt` as loaded: a kit changed since answers 409 `brand_kit_changed`. */
   expectedUpdatedAt?: string;
 };
+
+/** The kit an editor's image upload is filed under (Decision 4: a kit's images go with the kit). */
+export type TBrandKitUploadTarget = { organizationId: string; brandKitId: string };
+
+/** Upload one of the kit's images (logo, favicon, link preview image), filed under the kit. */
+export const uploadBrandKitImage = (file: File, { organizationId, brandKitId }: TBrandKitUploadTarget) =>
+  handleSignedFileUpload(file, `${kitPath(organizationId, brandKitId)}/uploads`, (fileName, fileType) => ({
+    fileName,
+    fileType,
+  }));
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };
 

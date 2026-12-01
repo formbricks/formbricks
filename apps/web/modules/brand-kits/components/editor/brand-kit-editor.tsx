@@ -53,7 +53,10 @@ export interface BrandKitEditorProps {
   initialKit: TBrandKit;
   /** A workspace of the organization the preview borrows its placement and branding from. */
   previewWorkspace: TWorkspace;
-  /** Where the kit's images are uploaded; see `getBrandKitUploadWorkspaceId`. */
+  /**
+   * The workspace the preview, the CSS validation and background image uploads run in; see
+   * `getBrandKitPreviewWorkspaceId`. The kit's own images are filed under the kit.
+   */
   uploadWorkspaceId: string;
   colors: string[];
   isUnsplashConfigured: boolean;
@@ -309,7 +312,7 @@ export const BrandKitEditor = ({
                   kitImages={{
                     images,
                     onChange: setImages,
-                    uploadWorkspaceId,
+                    uploadTarget: { organizationId, brandKitId: kit.id },
                     isStorageConfigured,
                     isRemoveBrandingAllowed,
                     isFormbricksCloud,

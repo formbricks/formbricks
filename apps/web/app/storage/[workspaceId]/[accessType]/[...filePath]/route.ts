@@ -5,6 +5,7 @@ import { responses } from "@/app/lib/api/response";
 import { transformErrorToDetails } from "@/app/lib/api/validator";
 import { authorizePrivateDownload } from "@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
+import { isBrandKitStorageId } from "@/modules/brand-kits/lib/kit-storage";
 import { getSession } from "@/modules/auth/lib/session";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -53,6 +54,10 @@ export const GET = async (
   // Resolve: the URL param may be an environmentId (old uploads) or workspaceId (new uploads)
   const resolved = await resolveClientApiIds(idParam);
   if (!resolved) {
+    // A brand kit's images are filed under the kit (Decision 4), and only ever public.
+    if (accessType === "public" && (await isBrandKitStorageId(idParam))) {
+      return streamFile(await getFileStreamForDownload(fileName, idParam, "public"), fileName, accessType);
+    }
     return responses.notFoundResponse("Workspace", idParam);
   }
 
@@ -67,11 +72,21 @@ export const GET = async (
   }
 
   // Stream the file — try workspaceId path first (new uploads), fall back to environmentId (legacy)
-  const streamResult = await getFileStreamForDownload(fileName, resolved.workspaceId, accessType, idParam);
+  return streamFile(
+    await getFileStreamForDownload(fileName, resolved.workspaceId, accessType, idParam),
+    fileName,
+    accessType
+  );
+};
 
+/** The file a download found, or the storage error's response. */
+const streamFile = (
+  streamResult: Awaited<ReturnType<typeof getFileStreamForDownload>>,
+  fileName: string,
+  accessType: "public" | "private"
+): Response => {
   if (!streamResult.ok) {
-    const errorResponse = getErrorResponseFromStorageError(streamResult.error, { fileName });
-    return errorResponse;
+    return getErrorResponseFromStorageError(streamResult.error, { fileName });
   }
 
   const { body, contentLength } = streamResult.data;

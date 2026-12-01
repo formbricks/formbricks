@@ -22,6 +22,7 @@ import {
 } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
 import { invalidateBrandKitCaches } from "./kit-cache";
+import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitChangedError,
@@ -562,14 +563,15 @@ export const getFreshBrandKit = async (workspaceId: string): Promise<{ id: strin
 export type TDeletedBrandKit = Pick<TBrandKit, "name" | "styling" | "logo">;
 
 /**
- * Delete a kit nothing uses, and answer what it was. A kit used by a survey or as a Workspace default
+ * Delete a kit nothing uses, and answer what it was; its images filed under it go too. A kit used by a survey or as a Workspace default
  * kit, or the Organization default kit, throws `BrandKitInUseError` with what uses it. The kit row is
  * locked and read under the lock; the NO ACTION foreign keys refuse a use that lands after the check,
  * which answers the same error.
  */
 export const deleteBrandKit = async (organizationId: string, brandKitId: string): Promise<TDeletedBrandKit> => {
+  let deleted: TDeletedBrandKit;
   try {
-    return await prisma.$transaction(async (tx) => {
+    deleted = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "BrandKit"
         WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
@@ -601,15 +603,18 @@ export const deleteBrandKit = async (organizationId: string, brandKitId: string)
     }
     throw error;
   }
+  // Decision 4: a kit's images go with the kit.
+  await deleteBrandKitFilesBestEffort(brandKitId);
+  return deleted;
 };
 
 /**
- * Where the kit editor uploads the kit's images (logo, background; ENG-7667's favicon and link preview
- * image): public storage is keyed by workspace, and a kit belongs to the organization. A workspace whose
- * default the kit is, else the organization's oldest workspace; owners and managers may write to every
- * workspace of their organization. `null` for an organization without workspaces.
+ * The workspace the kit editor previews in, validates CSS against and uploads background images to: a
+ * workspace whose default the kit is, else the organization's oldest workspace; owners and managers may
+ * write to every workspace of their organization. `null` for an organization without workspaces. The
+ * kit's logo, favicon and link preview image are filed under the kit instead (`kit-storage.ts`).
  */
-export const getBrandKitUploadWorkspaceId = async (
+export const getBrandKitPreviewWorkspaceId = async (
   organizationId: string,
   brandKitId: string
 ): Promise<string | null> => {

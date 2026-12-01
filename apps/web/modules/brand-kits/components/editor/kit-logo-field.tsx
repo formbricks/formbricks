@@ -6,7 +6,7 @@ import { type ChangeEvent, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
-import { handleFileUpload } from "@/modules/storage/file-upload";
+import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
@@ -19,8 +19,8 @@ const DEFAULT_LOGO_BG_COLOR = "#f8f8f8";
 interface KitLogoFieldProps {
   logo: TLogo | null;
   onChange: (logo: TLogo | null) => void;
-  /** Public storage is keyed by workspace; see `getBrandKitUploadWorkspaceId`. */
-  uploadWorkspaceId: string;
+  /** The kit the upload is filed under. */
+  uploadTarget: TBrandKitUploadTarget;
   isStorageConfigured: boolean;
 }
 
@@ -28,7 +28,7 @@ interface KitLogoFieldProps {
 export const KitLogoField = ({
   logo,
   onChange,
-  uploadWorkspaceId,
+  uploadTarget,
   isStorageConfigured,
 }: Readonly<KitLogoFieldProps>) => {
   const { t } = useTranslation();
@@ -46,7 +46,7 @@ export const KitLogoField = ({
     }
     setIsUploading(true);
     try {
-      const result = await handleFileUpload(file, uploadWorkspaceId, ["png", "jpeg", "jpg", "webp", "svg"]);
+      const result = await uploadBrandKitImage(file, uploadTarget);
       if (result.error) {
         showFileUploadErrorToast(result.error, t);
         return;
@@ -78,7 +78,7 @@ export const KitLogoField = ({
         <input
           ref={inputRef}
           type="file"
-          accept="image/png,image/jpeg,image/webp,image/svg+xml"
+          accept="image/png,image/jpeg,image/webp"
           className="hidden"
           onChange={(event) => void handleFileChange(event)}
         />

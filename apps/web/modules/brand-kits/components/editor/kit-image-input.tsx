@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next";
 import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import { cn } from "@/lib/cn";
 import { isExternalImageSrc } from "@/lib/image-hosts";
-import { handleFileUpload } from "@/modules/storage/file-upload";
+import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { Button } from "@/modules/ui/components/button";
 import { showStorageNotConfiguredToast } from "@/modules/ui/components/storage-not-configured-toast/lib/utils";
@@ -34,7 +34,8 @@ interface KitImageInputProps {
   tooLargeMessage?: string;
   /** How the thumbnail is shaped: a small square for a favicon, a wide card for a link preview image. */
   shape: "square" | "wide";
-  uploadWorkspaceId: string;
+  /** The kit the upload is filed under. */
+  uploadTarget: TBrandKitUploadTarget;
   isStorageConfigured: boolean;
   /** Without the plan: no new image, but a stored one can still be removed. */
   isUploadDisabled: boolean;
@@ -52,7 +53,7 @@ export const KitImageInput = ({
   maxSizeMb,
   tooLargeMessage,
   shape,
-  uploadWorkspaceId,
+  uploadTarget,
   isStorageConfigured,
   isUploadDisabled,
 }: Readonly<KitImageInputProps>) => {
@@ -74,7 +75,7 @@ export const KitImageInput = ({
     }
     setIsUploading(true);
     try {
-      const result = await handleFileUpload(file, uploadWorkspaceId, allowedFileExtensions);
+      const result = await uploadBrandKitImage(file, uploadTarget);
       if (result.error) {
         showFileUploadErrorToast(result.error, t);
         return;

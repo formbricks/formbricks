@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   logFileDeletion: vi.fn(),
   resolveClientApiIds: vi.fn(),
+  isBrandKitStorageId: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -19,6 +20,7 @@ vi.mock("@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth", () =>
 }));
 vi.mock("./lib/audit-logs", () => ({ logFileDeletion: mocks.logFileDeletion }));
 vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));
+vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({ isBrandKitStorageId: mocks.isBrandKitStorageId }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: mocks.applyRateLimit }));
 vi.mock("@/modules/core/rate-limit/rate-limit-configs", () => ({
@@ -170,6 +172,41 @@ describe("storage route", () => {
 
       expect(response.status).toBe(200);
       expect(mocks.getFileStreamForDownload).toHaveBeenCalled();
+    });
+  });
+
+  // Decision 4: a kit's images are filed under the kit, not a workspace (review fix 7).
+  describe("a brand kit's images", () => {
+    const KIT_ID = "clkit11111111111111111111";
+    const kitParams = (accessType: string) => ({
+      params: Promise.resolve({ workspaceId: KIT_ID, accessType, filePath: ["logo--fid--1.png"] }),
+    });
+
+    beforeEach(() => {
+      mocks.resolveClientApiIds.mockResolvedValue(null);
+      mocks.isBrandKitStorageId.mockResolvedValue(true);
+    });
+
+    test("GET serves a public image filed under a kit", async () => {
+      const response = await GET(request, kitParams("public"));
+
+      expect(response.status).toBe(200);
+      expect(mocks.getFileStreamForDownload).toHaveBeenCalledWith("logo--fid--1.png", KIT_ID, "public");
+    });
+
+    test("GET serves nothing private under a kit, and nothing under an unknown id", async () => {
+      expect((await GET(request, kitParams("private"))).status).toBe(404);
+
+      mocks.isBrandKitStorageId.mockResolvedValue(false);
+      expect((await GET(request, kitParams("public"))).status).toBe(404);
+      expect(mocks.getFileStreamForDownload).not.toHaveBeenCalled();
+    });
+
+    test("DELETE removes nothing under a kit: a kit's images go with the kit", async () => {
+      const response = await DELETE(request, kitParams("public"));
+
+      expect(response.status).toBe(404);
+      expect(mocks.deleteFile).not.toHaveBeenCalled();
     });
   });
 });

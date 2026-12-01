@@ -4,6 +4,15 @@ import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 /** Longest kit name. The upgrade's and new workspaces' kit names are cut to it too (ENG-7660). */
 export const BRAND_KIT_NAME_MAX_LENGTH = 100;
 
+/** The kit images' file types (logo, favicon, link preview image): raster only, SVG is never stored. */
+export const BRAND_KIT_IMAGE_EXTENSIONS = ["png", "jpeg", "jpg", "webp", "ico"] as const;
+
+/** Longest file name or type a kit image upload names. */
+export const BRAND_KIT_UPLOAD_FILE_NAME_MAX_LENGTH = 255;
+
+/** Largest kit image upload, as the workspace-scoped public upload allowed. */
+export const BRAND_KIT_IMAGE_MAX_SIZE_MB = 5;
+
 /** Most kits an organization creates (CODING_STANDARDS "Input Limits"): far above any brand portfolio. */
 export const BRAND_KIT_ORGANIZATION_LIMIT = 100;
 

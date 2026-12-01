@@ -1,7 +1,8 @@
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitChangedError,
@@ -19,6 +20,9 @@ import {
   listBrandKits,
   updateBrandKit,
 } from "./kits";
+
+// The bucket is not part of this suite; what matters is that a deleted kit's images are asked to go.
+vi.mock("./kit-storage", () => ({ deleteBrandKitFilesBestEffort: vi.fn() }));
 
 /**
  * Kit CRUD for Organization settings › Brand kits (ENG-7662) against real PostgreSQL: the usage counts
@@ -173,7 +177,10 @@ describe("brand kits CRUD", () => {
     const isDefault = await deleteBrandKit(organizationId, orgDefault).catch((error: unknown) => error);
     expect((isDefault as BrandKitInUseError).usage).toMatchObject({ isOrganizationDefault: true });
 
+    expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
     await deleteBrandKit(organizationId, spare);
+    // Decision 4: a kit's images go with the kit.
+    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(spare);
     expect(await getBrandKit(organizationId, spare)).toBeNull();
     expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
   });

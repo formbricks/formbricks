@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZId, ZStorageUrl } from "@formbricks/types/common";
 import { CUSTOM_CSS_MAX_SOURCE_BYTES } from "@formbricks/types/custom-css";
+import { getMimeTypeForFileName } from "@formbricks/types/storage";
 import { ZLogo } from "@formbricks/types/styling";
 import { ZWorkspaceStyling } from "@formbricks/types/workspace";
 import { strictDeep } from "@/app/api/internal/lib/strict-schema";
@@ -10,7 +11,12 @@ import {
   checkStylingValues,
 } from "@/app/api/internal/workspaces/schemas";
 import { BRAND_KIT_LOGO_PLACEMENTS } from "@/modules/brand-kits/lib/logo-placement";
-import { BRAND_KIT_AVAILABILITY_MAX_WORKSPACES, BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
+import {
+  BRAND_KIT_AVAILABILITY_MAX_WORKSPACES,
+  BRAND_KIT_IMAGE_EXTENSIONS,
+  BRAND_KIT_NAME_MAX_LENGTH,
+  BRAND_KIT_UPLOAD_FILE_NAME_MAX_LENGTH,
+} from "@/modules/brand-kits/types";
 
 export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
 
@@ -87,6 +93,32 @@ export const ZBrandKitUpdateBody = strictDeep(
   });
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;
+
+/**
+ * `POST …/brand-kits/{brandKitId}/uploads`: one kit image to sign an upload for. Raster images only (SVG
+ * is never stored, it is not sanitized); the declared type must be the one the name's extension has, as
+ * the storage route serves the type derived from the extension.
+ */
+export const ZBrandKitUploadBody = z
+  .object({
+    fileName: z.string().trim().min(1).max(BRAND_KIT_UPLOAD_FILE_NAME_MAX_LENGTH),
+    fileType: z.string().trim().min(1).max(BRAND_KIT_UPLOAD_FILE_NAME_MAX_LENGTH),
+  })
+  .strict()
+  .superRefine(({ fileName, fileType }, ctx) => {
+    const extension = fileName.split(".").pop()?.toLowerCase() ?? "";
+    if (!(BRAND_KIT_IMAGE_EXTENSIONS as readonly string[]).includes(extension)) {
+      ctx.addIssue({ code: "custom", path: ["fileName"], message: "Upload a PNG, JPEG, WebP or ICO image." });
+      return;
+    }
+    const declared = fileType.toLowerCase().split(";")[0].trim();
+    const expected = getMimeTypeForFileName(fileName);
+    if (declared !== expected && !(extension === "ico" && declared === "image/vnd.microsoft.icon")) {
+      ctx.addIssue({ code: "custom", path: ["fileType"], message: "The file type does not match its name." });
+    }
+  });
+
+export type TBrandKitUploadBody = z.infer<typeof ZBrandKitUploadBody>;
 
 /** `PUT /api/internal/organizations/{organizationId}/default-brand-kit`: the kit to make the default. */
 export const ZOrganizationDefaultBrandKitBody = z.object({ brandKitId: ZId }).strict();
