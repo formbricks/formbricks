@@ -22,7 +22,26 @@ import {
   BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
 } from "@/modules/brand-kits/lib/kit-errors";
+import { BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
 import { CustomCssInvalidError, CustomCssPlanRequiredError } from "@/modules/custom-css/lib/service";
+
+/**
+ * A kit name over `BRAND_KIT_NAME_MAX_LENGTH` characters (trimmed, as it is stored): 422 naming the limit,
+ * or `null` for a name within it or none. Every write that takes a name — the internal kit routes and v3
+ * (and so MCP) create and patch — asks this before anything else.
+ */
+export const brandKitNameLimitProblem = (
+  name: string | undefined,
+  requestId: string,
+  instance?: string
+): Response | null => {
+  if (name === undefined || name.trim().length <= BRAND_KIT_NAME_MAX_LENGTH) return null;
+  const reason = `A brand kit name has at most ${BRAND_KIT_NAME_MAX_LENGTH} characters.`;
+  return problemUnprocessableContent(requestId, reason, {
+    instance,
+    invalid_params: [{ name: "name", reason, code: "limit_exceeded" }],
+  });
+};
 
 /**
  * A kit the caller named but can't use in the workspace (a survey's kit, a Workspace default kit), as v3

@@ -4,7 +4,7 @@ import {
   ZV3BrandKitListQuery,
   ZV3BrandKitPatchBody,
 } from "@/app/api/v3/brand-kits/lib/schemas";
-import { BRAND_KIT_LIST_PAGE_MAX } from "@/modules/brand-kits/types";
+import { BRAND_KIT_LIST_PAGE_MAX, BRAND_KIT_NAME_MAX_LENGTH } from "@/modules/brand-kits/types";
 import { confirmArgument } from "./confirm-argument";
 
 /**
@@ -35,7 +35,9 @@ export type TMcpBrandKitIdInput = z.infer<typeof ZMcpBrandKitIdInput>;
 
 export const ZMcpCreateBrandKitInput = z.strictObject({
   organizationId: organizationIdField,
-  name: ZV3BrandKitCreateBody.shape.name.describe("Name of the new kit, unique in the organization."),
+  name: ZV3BrandKitCreateBody.shape.name.describe(
+    `Name of the new kit, unique in the organization, at most ${BRAND_KIT_NAME_MAX_LENGTH} characters.`
+  ),
 });
 export type TMcpCreateBrandKitInput = z.infer<typeof ZMcpCreateBrandKitInput>;
 

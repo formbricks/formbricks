@@ -24,6 +24,9 @@ properties:
   name:
     type: string
     maxLength: 100
+    description: >-
+      Trimmed, as on create: blank is a **422** `brand_kit_name_required`, over 100 characters a **422**
+      naming `name` (`limit_exceeded`), taken a **409** `brand_kit_name_taken`.
   styling:
     $ref: ./BrandKitStyling.yml
   logo:
