@@ -9,7 +9,6 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
-import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -19,11 +18,12 @@ import {
   setOrganizationDefaultBrandKit,
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
+import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
+import { BRAND_KIT_IMAGE_MAX_SIZE_MB } from "@/modules/brand-kits/types";
 import {
   getMultipleBrandKitsPermission,
   getRemoveBrandingPermission,
 } from "@/modules/ee/license-check/lib/utils";
-import { BRAND_KIT_IMAGE_MAX_SIZE_MB } from "@/modules/brand-kits/types";
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import type {
   TBrandKitCreateBody,

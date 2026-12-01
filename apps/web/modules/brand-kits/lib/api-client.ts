@@ -1,6 +1,7 @@
 import type { TCustomCssCompiled, TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { handleSignedFileUpload } from "@/modules/storage/file-upload";
 import type {
   TBrandKit,
   TBrandKitAvailabilityInput,
@@ -8,7 +9,6 @@ import type {
   TBrandKitSummary,
   TBrandKitWorkspaceRow,
 } from "../types";
-import { handleSignedFileUpload } from "@/modules/storage/file-upload";
 import type { TBrandKitLook, TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>

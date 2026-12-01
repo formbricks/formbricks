@@ -110,7 +110,11 @@ describe("workspace resource", () => {
       new AuthorizationError("Brand kit is not available in this workspace"),
       403,
     ],
-    ["of another organization or unknown answers 404", new ResourceNotFoundError("BrandKit", brandKitId), 404],
+    [
+      "of another organization or unknown answers 404",
+      new ResourceNotFoundError("BrandKit", brandKitId),
+      404,
+    ],
   ])("a kit %s", async (_case, error, status) => {
     vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
 

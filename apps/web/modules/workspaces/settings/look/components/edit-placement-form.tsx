@@ -94,7 +94,7 @@ export const EditPlacementForm = ({ workspace, isReadOnly }: EditPlacementProps)
         overlayOpacity: data.overlayOpacity,
         clickOutsideClose: data.clickOutsideClose,
       });
-      // The logo form sends the workspace's updatedAt with its save; refresh it, or the next logo save is stale.
+      // Refresh the page's server data so the other Appearance settings read the saved placement.
       router.refresh();
       toast.success(t("workspace.look.placement_updated_successfully"));
     } catch (error) {

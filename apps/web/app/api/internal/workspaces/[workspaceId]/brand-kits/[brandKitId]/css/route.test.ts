@@ -11,8 +11,12 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
-vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: mocks.assertCanUseBrandKit }));
-vi.mock("@/modules/brand-kits/lib/service", () => ({ getBrandKitDeliveredCss: mocks.getBrandKitDeliveredCss }));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({
+  assertCanUseBrandKit: mocks.assertCanUseBrandKit,
+}));
+vi.mock("@/modules/brand-kits/lib/service", () => ({
+  getBrandKitDeliveredCss: mocks.getBrandKitDeliveredCss,
+}));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({

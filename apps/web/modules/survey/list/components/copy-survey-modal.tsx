@@ -18,8 +18,8 @@ import {
   getBrandKitCopyNotice,
   getCopyTargetBrandKitNotices,
 } from "@/modules/survey/list/lib/brand-kit-notice";
-import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,

@@ -87,10 +87,14 @@ export const ZBrandKitUpdateBody = strictDeep(
   .superRefine((body, ctx) => {
     if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
   })
-  .refine(({ expectedUpdatedAt: _precondition, ...fields }) => Object.values(fields).some((value) => value !== undefined), {
-    message:
-      "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl or availability.",
-  });
+  .refine(
+    ({ expectedUpdatedAt: _precondition, ...fields }) =>
+      Object.values(fields).some((value) => value !== undefined),
+    {
+      message:
+        "Send at least one of name, styling, logo, customCss, logoPlacement, faviconUrl, linkPreviewImageUrl or availability.",
+    }
+  );
 
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;
 

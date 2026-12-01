@@ -12,7 +12,6 @@ import {
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import type { TBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
-import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import {
   countBrandKitSurveysInWorkspaces,
   createBrandKit,
@@ -21,6 +20,7 @@ import {
   listBrandKitDetails,
   updateBrandKit,
 } from "@/modules/brand-kits/lib/kits";
+import { withPrecondition } from "@/modules/brand-kits/lib/precondition";
 import {
   getMultipleBrandKitsPermission,
   getRemoveBrandingPermission,

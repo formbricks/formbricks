@@ -105,9 +105,7 @@ export class BrandKitNotUsableError extends AuthorizationError {
     readonly brandKitId: string
   ) {
     super(
-      reason === "not_found"
-        ? "Brand kit not found"
-        : "This brand kit is not available in this workspace"
+      reason === "not_found" ? "Brand kit not found" : "This brand kit is not available in this workspace"
     );
     this.name = "BrandKitNotUsableError";
   }

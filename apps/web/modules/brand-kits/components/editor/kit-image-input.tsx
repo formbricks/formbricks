@@ -8,10 +8,10 @@ import { useTranslation } from "react-i18next";
 import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import { cn } from "@/lib/cn";
 import { isExternalImageSrc } from "@/lib/image-hosts";
-import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { Button } from "@/modules/ui/components/button";
 import { showStorageNotConfiguredToast } from "@/modules/ui/components/storage-not-configured-toast/lib/utils";
+import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 
 const MIME_BY_EXTENSION: Partial<Record<TAllowedFileExtension, string>> = {
   png: "image/png",

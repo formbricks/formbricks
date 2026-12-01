@@ -4,6 +4,7 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
+import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import { queueV3AuditLog, skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import {
@@ -87,7 +88,6 @@ import {
   prepareV3SurveyPatchInput,
 } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
-import { brandKitNotUsableToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import {
   type TV3CreateSurveyBody,
   type TV3SurveyBlockOp,

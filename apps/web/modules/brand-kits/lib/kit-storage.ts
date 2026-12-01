@@ -21,7 +21,8 @@ export const isBrandKitStorageId = async (storageId: string): Promise<boolean> =
 export const deleteBrandKitFilesBestEffort = async (brandKitId: string): Promise<void> => {
   try {
     const result = await deleteFilesByPrefix(`${brandKitId}/`);
-    if (!result.ok) logger.error({ error: result.error, brandKitId }, "Could not delete a brand kit's images");
+    if (!result.ok)
+      logger.error({ error: result.error, brandKitId }, "Could not delete a brand kit's images");
   } catch (error) {
     logger.error({ error, brandKitId }, "Could not delete a brand kit's images");
   }

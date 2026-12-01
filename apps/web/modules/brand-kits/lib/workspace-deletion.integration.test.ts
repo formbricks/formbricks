@@ -39,9 +39,14 @@ describe("deleting a workspace", () => {
     const onlyGermany = await kitOnlyIn("Only Germany", germany.id);
     // A copy into Austria kept its kit, which is not available there (ADR-0065).
     const usedInAustria = await kitOnlyIn("Used in Austria", germany.id);
-    await prisma.survey.create({ data: { name: "Copied", workspaceId: austria.id, brandKitId: usedInAustria.id } });
+    await prisma.survey.create({
+      data: { name: "Copied", workspaceId: austria.id, brandKitId: usedInAustria.id },
+    });
     const orgDefault = await kitOnlyIn("Organization default", germany.id);
-    await prisma.organization.update({ where: { id: organizationId }, data: { defaultBrandKitId: orgDefault.id } });
+    await prisma.organization.update({
+      where: { id: organizationId },
+      data: { defaultBrandKitId: orgDefault.id },
+    });
     const alsoAustria = await kitOnlyIn("Also Austria", germany.id);
     await prisma.brandKitWorkspace.create({ data: { brandKitId: alsoAustria.id, workspaceId: austria.id } });
     const everywhere = await prisma.brandKit.create({
@@ -57,8 +62,11 @@ describe("deleting a workspace", () => {
     expect(await exists(alsoAustria.id)).toBe(true);
     expect(await exists(everywhere.id)).toBe(true);
     expect(await exists(austria.defaultBrandKitId!)).toBe(true);
-    expect(vi.mocked(deleteBrandKitFilesBestEffort).mock.calls.map(([id]) => id).sort()).toEqual(
-      [germanyFresh, onlyGermany.id].sort()
-    );
+    expect(
+      vi
+        .mocked(deleteBrandKitFilesBestEffort)
+        .mock.calls.map(([id]) => id)
+        .sort()
+    ).toEqual([germanyFresh, onlyGermany.id].sort());
   });
 });

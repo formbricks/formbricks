@@ -19,6 +19,7 @@ import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import { SurveyWriteAfterCommitError } from "@/lib/survey/write-transaction";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { previewCustomCss } from "@/modules/custom-css/lib/service";
@@ -34,7 +35,6 @@ import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
 import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
-import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { ZV3CreateSurveyBody } from "../schemas";
 import {
   V3SurveyLanguageError,

@@ -153,6 +153,23 @@ export const BrandKitEditor = ({
     setPreviewType((current) => getPreviewTypeAfterAppearanceChange(current, next));
   };
 
+  /** Nothing was saved: say why, and for a narrowing still in use, what uses it. */
+  const handleSaveError = (error: unknown) => {
+    if (error instanceof V3ApiError && error.code === "brand_kit_availability_in_use") {
+      // The Settings tab lists what the removed workspaces still use.
+      setAvailabilityInUse(error.details as TBrandKitUsage);
+      setActiveTab("settings");
+      toast.error(t("workspace.settings.brand_kits.editor.availability_in_use_toast"));
+      return;
+    }
+    if (error instanceof V3ApiError && error.code === "brand_kit_changed") {
+      // Someone else saved the kit since it was loaded.
+      toast.error(t("workspace.settings.brand_kits.editor.changed_elsewhere"));
+      return;
+    }
+    toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.save_failed")));
+  };
+
   const save = form.handleSubmit(async (styling) => {
     const cssChange = getCustomCssChangeKind(kit.customCss, cssDraft);
     const cssStep = getWorkspaceCssSaveStep({
@@ -196,19 +213,7 @@ export const BrandKitEditor = ({
           : t("workspace.settings.brand_kits.editor.saved", { count: saved.surveyCount })
       );
     } catch (error) {
-      if (error instanceof V3ApiError && error.code === "brand_kit_availability_in_use") {
-        // Nothing was saved: the Settings tab lists what the removed workspaces still use.
-        setAvailabilityInUse(error.details as TBrandKitUsage);
-        setActiveTab("settings");
-        toast.error(t("workspace.settings.brand_kits.editor.availability_in_use_toast"));
-        return;
-      }
-      if (error instanceof V3ApiError && error.code === "brand_kit_changed") {
-        // Nothing was saved: someone else saved the kit since it was loaded.
-        toast.error(t("workspace.settings.brand_kits.editor.changed_elsewhere"));
-        return;
-      }
-      toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.save_failed")));
+      handleSaveError(error);
     }
   });
 

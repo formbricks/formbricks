@@ -32,7 +32,9 @@ export const LinkPreview = ({ card }: Readonly<LinkPreviewProps>) => {
           className="aspect-[1200/630] w-full bg-slate-100 object-cover"
         />
         <div className="space-y-0.5 border-t border-slate-200 px-4 py-3">
-          <p className="truncate text-xs tracking-wide text-slate-500 [font-variant:small-caps]">{card.domain}</p>
+          <p className="truncate text-xs tracking-wide text-slate-500 [font-variant:small-caps]">
+            {card.domain}
+          </p>
           <p className="truncate text-sm font-semibold text-slate-900">{card.title}</p>
           <p className="truncate text-sm text-slate-600">{card.description}</p>
         </div>

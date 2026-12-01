@@ -19,8 +19,6 @@ import {
 } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
 import { invalidateBrandKitCaches } from "./kit-cache";
-import { readUsage, writeAvailability } from "./kit-usage";
-import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import {
   BrandKitChangedError,
   BrandKitImagesPlanRequiredError,
@@ -32,6 +30,8 @@ import {
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
 import { needsRemoveBrandingForImages } from "./kit-images";
+import { deleteBrandKitFilesBestEffort } from "./kit-storage";
+import { readUsage, writeAvailability } from "./kit-usage";
 
 /**
  * Kit CRUD for Organization settings › Brand kits (ENG-7662). Authorization is the caller's: owners and
@@ -255,6 +255,41 @@ export type TBrandKitUpdateResult = {
 const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
 
 /**
+ * Refuses a save under the kit's lock: the kit changed since the caller's read (`BrandKitChangedError`),
+ * or a new favicon or link preview image without remove-branding (`BrandKitImagesPlanRequiredError`).
+ */
+const assertKitSavable = (
+  before: TDetailRow,
+  update: Pick<
+    TBrandKitUpdate,
+    "expectedUpdatedAt" | "faviconUrl" | "linkPreviewImageUrl" | "isRemoveBrandingAllowed"
+  >
+): void => {
+  const { expectedUpdatedAt, faviconUrl, linkPreviewImageUrl, isRemoveBrandingAllowed } = update;
+  if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+    throw new BrandKitChangedError(expectedUpdatedAt, before.updatedAt);
+  }
+  if (!isRemoveBrandingAllowed && needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })) {
+    throw new BrandKitImagesPlanRequiredError();
+  }
+};
+
+/** The plain fields a save writes; each one left out stays as it is. */
+const toKitFieldsData = (
+  update: Pick<
+    TBrandKitUpdate,
+    "name" | "styling" | "logo" | "logoPlacement" | "faviconUrl" | "linkPreviewImageUrl"
+  >
+) => ({
+  ...(update.name === undefined ? {} : { name: toName(update.name) }),
+  ...(update.styling === undefined ? {} : { styling: update.styling }),
+  ...(update.logo === undefined ? {} : { logo: update.logo ?? Prisma.DbNull }),
+  ...(update.logoPlacement === undefined ? {} : { logoPlacement: update.logoPlacement }),
+  ...(update.faviconUrl === undefined ? {} : { faviconUrl: update.faviconUrl }),
+  ...(update.linkPreviewImageUrl === undefined ? {} : { linkPreviewImageUrl: update.linkPreviewImageUrl }),
+});
+
+/**
  * Save a kit from the editor. It applies to every survey using the kit at once; the cached environment
  * state of every workspace the kit reaches is dropped after the commit. The kit row is locked for the
  * save, and what the save is checked and audited against (the precondition, the images gate, the previous
@@ -312,15 +347,12 @@ export const updateBrandKit = async ({
       `;
       if (!locked) throw new BrandKitNotFoundError();
       const before = await tx.brandKit.findUniqueOrThrow({ where: { id: brandKitId }, select: detailSelect });
-      if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
-        throw new BrandKitChangedError(expectedUpdatedAt, before.updatedAt);
-      }
-      if (
-        !isRemoveBrandingAllowed &&
-        needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })
-      ) {
-        throw new BrandKitImagesPlanRequiredError();
-      }
+      assertKitSavable(before, {
+        expectedUpdatedAt,
+        faviconUrl,
+        linkPreviewImageUrl,
+        isRemoveBrandingAllowed,
+      });
       if (availability) {
         await writeAvailability(tx, {
           organizationId,
@@ -339,13 +371,8 @@ export const updateBrandKit = async ({
       const row = await tx.brandKit.update({
         where: { id: brandKitId },
         data: {
-          ...(name === undefined ? {} : { name: toName(name) }),
-          ...(styling === undefined ? {} : { styling }),
-          ...(logo === undefined ? {} : { logo: logo ?? Prisma.DbNull }),
+          ...toKitFieldsData({ name, styling, logo, logoPlacement, faviconUrl, linkPreviewImageUrl }),
           ...(availability ? { availability: availability.type } : {}),
-          ...(logoPlacement === undefined ? {} : { logoPlacement }),
-          ...(faviconUrl === undefined ? {} : { faviconUrl }),
-          ...(linkPreviewImageUrl === undefined ? {} : { linkPreviewImageUrl }),
           ...(css?.changed
             ? { customCss: toJsonColumn(css.stored), ...(current ? { customCssPrevious: current } : {}) }
             : {}),
@@ -379,7 +406,10 @@ export type TDeletedBrandKit = Pick<TBrandKit, "name" | "styling" | "logo">;
  * locked and read under the lock; the NO ACTION foreign keys refuse a use that lands after the check,
  * which answers the same error.
  */
-export const deleteBrandKit = async (organizationId: string, brandKitId: string): Promise<TDeletedBrandKit> => {
+export const deleteBrandKit = async (
+  organizationId: string,
+  brandKitId: string
+): Promise<TDeletedBrandKit> => {
   let deleted: TDeletedBrandKit;
   try {
     deleted = await prisma.$transaction(async (tx) => {

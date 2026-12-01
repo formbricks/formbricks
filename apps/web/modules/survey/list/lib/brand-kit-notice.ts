@@ -29,7 +29,10 @@ type TCopyTarget = Readonly<{
  * say nothing.
  */
 export const getCopyTargetBrandKitNotices = (
-  { sourceKitId, targets }: Readonly<{ sourceKitId: string | undefined; targets: ReadonlyArray<TCopyTarget> }>,
+  {
+    sourceKitId,
+    targets,
+  }: Readonly<{ sourceKitId: string | undefined; targets: ReadonlyArray<TCopyTarget> }>,
   t: TFunction
 ): string[] => {
   if (!sourceKitId) return [];

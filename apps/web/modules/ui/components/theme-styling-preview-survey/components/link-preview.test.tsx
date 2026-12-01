@@ -4,7 +4,7 @@ import { LinkPreview } from "./link-preview";
 
 vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("next/image", () => ({
-  default: ({ src, alt }: { src: string; alt: string }) => <img src={src} alt={alt} />,
+  default: () => null,
 }));
 
 const card = {

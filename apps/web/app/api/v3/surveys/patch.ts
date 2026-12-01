@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import { AuthorizationError, DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { hasUnfinishedShowConditions } from "@formbricks/types/show-conditions";
 import {
   collectDeclaredFieldNames,

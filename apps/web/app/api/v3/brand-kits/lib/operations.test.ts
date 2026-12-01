@@ -217,7 +217,10 @@ describe("list and create", () => {
     const response = await listV3BrandKits({ ...base, authentication: session, organizationId, limit: 1 });
 
     expect(response.status).toBe(200);
-    const body = (await response.json()) as { data: { id: string }[]; meta: { limit: number; nextCursor: string } };
+    const body = (await response.json()) as {
+      data: { id: string }[];
+      meta: { limit: number; nextCursor: string };
+    };
     expect(body.data.map((item) => item.id)).toEqual([brandKitId]);
     expect(body.meta.limit).toBe(1);
     expect(listBrandKitDetails).toHaveBeenCalledWith(organizationId, { limit: 1 });

@@ -101,7 +101,9 @@ export const listUsableBrandKitLooks = async ({
  * editor's preview of a kit picked but not saved yet. `undefined` for a kit without CSS or an unknown kit.
  * The caller checks the kit is usable first.
  */
-export const getBrandKitDeliveredCss = async (brandKitId: string): Promise<TCustomCssCompiled | undefined> => {
+export const getBrandKitDeliveredCss = async (
+  brandKitId: string
+): Promise<TCustomCssCompiled | undefined> => {
   const kit = await prisma.brandKit.findUnique({ where: { id: brandKitId }, select: { customCss: true } });
   return kit ? toDeliveredCustomCss(parseStoredCustomCss(kit.customCss), "workspace") : undefined;
 };

@@ -120,8 +120,10 @@ describe("getKitContrastWarnings", () => {
     ]);
     // With a card, the text sits on the card instead.
     expect(
-      getKitContrastWarnings({ ...cardless, cardArrangement: { linkSurveys: "simple", appSurveys: "straight" } })
-        .filter((warning) => warning.against === "background")
+      getKitContrastWarnings({
+        ...cardless,
+        cardArrangement: { linkSurveys: "simple", appSurveys: "straight" },
+      }).filter((warning) => warning.against === "background")
     ).toEqual([]);
   });
 });

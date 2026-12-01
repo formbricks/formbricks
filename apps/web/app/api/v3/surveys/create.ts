@@ -11,7 +11,6 @@ import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
-import type { TAuthorizationActor } from "@/lib/authorization";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
 import { addsRichTextLink } from "@/lib/survey/rich-text-links";

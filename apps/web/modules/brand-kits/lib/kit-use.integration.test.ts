@@ -31,9 +31,9 @@ describe("using a kit inside the write", () => {
     await narrowTo(kit.id, germany.id);
 
     await expect(setWorkspaceDefaultBrandKit(austria.id, kit.id)).rejects.toBeInstanceOf(AuthorizationError);
-    expect(
-      (await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId
-    ).toBe(austria.defaultBrandKitId);
+    expect((await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId).toBe(
+      austria.defaultBrandKitId
+    );
   });
 
   test("a kit of another organization is not found", async () => {
@@ -41,10 +41,12 @@ describe("using a kit inside the write", () => {
     const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
     const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
 
-    await expect(setWorkspaceDefaultBrandKit(germany.id, elsewhere.defaultBrandKitId!)).rejects.toMatchObject({
-      name: "BrandKitNotUsableError",
-      reason: "not_found",
-    });
+    await expect(setWorkspaceDefaultBrandKit(germany.id, elsewhere.defaultBrandKitId!)).rejects.toMatchObject(
+      {
+        name: "BrandKitNotUsableError",
+        reason: "not_found",
+      }
+    );
   });
 
   test("a narrowing that commits while the write waits on the kit refuses the write", async () => {
@@ -75,8 +77,8 @@ describe("using a kit inside the write", () => {
     await narrowing;
 
     await expect(write).rejects.toBeInstanceOf(AuthorizationError);
-    expect(
-      (await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId
-    ).toBe(austria.defaultBrandKitId);
+    expect((await prisma.workspace.findUniqueOrThrow({ where: { id: austria.id } })).defaultBrandKitId).toBe(
+      austria.defaultBrandKitId
+    );
   });
 });

@@ -36,6 +36,8 @@ export const getPickedBrandKitPreviewCss = <T>({
   isSavedKitPicked,
   savedKitCss,
   pickedKitCss,
-}: Readonly<{ isSavedKitPicked: boolean; savedKitCss: T | null; pickedKitCss: T | null | undefined }>):
-  | T
-  | null => (isSavedKitPicked ? savedKitCss : (pickedKitCss ?? null));
+}: Readonly<{
+  isSavedKitPicked: boolean;
+  savedKitCss: T | null;
+  pickedKitCss: T | null | undefined;
+}>): T | null => (isSavedKitPicked ? savedKitCss : (pickedKitCss ?? null));

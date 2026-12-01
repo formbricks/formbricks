@@ -6,13 +6,13 @@ import { type ChangeEvent, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TLogo } from "@formbricks/types/workspace";
-import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { Label } from "@/modules/ui/components/label";
 import { showStorageNotConfiguredToast } from "@/modules/ui/components/storage-not-configured-toast/lib/utils";
 import { Switch } from "@/modules/ui/components/switch";
+import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
 
 const DEFAULT_LOGO_BG_COLOR = "#f8f8f8";
 

@@ -1,11 +1,11 @@
 import { describe, expect, test } from "vitest";
-import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import {
   STYLING_BRIGHTNESS_MAX,
   STYLING_NUMBER_MAX,
   STYLING_TEXT_MAX_LENGTH,
   WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH,
 } from "@/app/api/internal/workspaces/schemas";
+import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { ZBrandKitUpdateBody } from "./schemas";
 
 // The theme and logo moved from the workspace PATCH to the kit PATCH (ADR-0065): the same bounds apply.
@@ -27,7 +27,12 @@ describe("ZBrandKitUpdateBody", () => {
     ],
     [
       "the card arrangement",
-      { styling: { ...STYLE_DEFAULTS, cardArrangement: { linkSurveys: "simple", appSurveys: "simple", x: 1 } } },
+      {
+        styling: {
+          ...STYLE_DEFAULTS,
+          cardArrangement: { linkSurveys: "simple", appSurveys: "simple", x: 1 },
+        },
+      },
     ],
     ["the styling background", { styling: { ...STYLE_DEFAULTS, background: { bg: "#fff", opacity: 1 } } }],
     ["the styling logo", { styling: { ...STYLE_DEFAULTS, logo: { url: undefined, size: 1 } } }],

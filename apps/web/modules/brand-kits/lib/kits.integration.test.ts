@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
-import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import {
   BrandKitChangedError,
@@ -11,6 +10,7 @@ import {
   BrandKitNameTakenError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
+import { deleteBrandKitFilesBestEffort } from "./kit-storage";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -202,12 +202,17 @@ describe("brand kits CRUD", () => {
       })),
     });
 
-    const refused = await createBrandKit({ organizationId, name: "One more", isMultipleKitsAllowed: true }).catch(
-      (error: unknown) => error
-    );
+    const refused = await createBrandKit({
+      organizationId,
+      name: "One more",
+      isMultipleKitsAllowed: true,
+    }).catch((error: unknown) => error);
 
     expect(refused).toBeInstanceOf(BrandKitLimitReachedError);
-    expect(refused).toMatchObject({ limit: BRAND_KIT_ORGANIZATION_LIMIT, count: BRAND_KIT_ORGANIZATION_LIMIT });
+    expect(refused).toMatchObject({
+      limit: BRAND_KIT_ORGANIZATION_LIMIT,
+      count: BRAND_KIT_ORGANIZATION_LIMIT,
+    });
     expect(await prisma.brandKit.count({ where: { organizationId } })).toBe(BRAND_KIT_ORGANIZATION_LIMIT);
   });
 

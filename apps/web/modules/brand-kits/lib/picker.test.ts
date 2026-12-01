@@ -65,15 +65,15 @@ describe("getPickedBrandKitPreviewCss", () => {
   const picked = { light: "picked{}", dark: null };
 
   test("the saved kit previews with its live CSS", () => {
-    expect(getPickedBrandKitPreviewCss({ isSavedKitPicked: true, savedKitCss: saved, pickedKitCss: picked })).toBe(
-      saved
-    );
+    expect(
+      getPickedBrandKitPreviewCss({ isSavedKitPicked: true, savedKitCss: saved, pickedKitCss: picked })
+    ).toBe(saved);
   });
 
   test("a kit picked but not saved previews with its own CSS, and with none while it loads", () => {
-    expect(getPickedBrandKitPreviewCss({ isSavedKitPicked: false, savedKitCss: saved, pickedKitCss: picked })).toBe(
-      picked
-    );
+    expect(
+      getPickedBrandKitPreviewCss({ isSavedKitPicked: false, savedKitCss: saved, pickedKitCss: picked })
+    ).toBe(picked);
     expect(
       getPickedBrandKitPreviewCss({ isSavedKitPicked: false, savedKitCss: saved, pickedKitCss: undefined })
     ).toBeNull();

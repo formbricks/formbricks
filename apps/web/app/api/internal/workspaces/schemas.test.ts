@@ -49,19 +49,23 @@ describe("ZWorkspacePatchBody", () => {
   // ADR-0065: the theme and logo belong to the Workspace default kit; the kit PATCH bounds them.
   test.each([
     ["styling", { styling: STYLE_DEFAULTS }],
-    ["logo", { logo: { url: "https://example.com/logo.png" }, expectedUpdatedAt: "2026-10-01T10:00:00.000Z" }],
+    [
+      "logo",
+      { logo: { url: "https://example.com/logo.png" }, expectedUpdatedAt: "2026-10-01T10:00:00.000Z" },
+    ],
     ["expectedUpdatedAt", { name: "Renamed", expectedUpdatedAt: "2026-10-01T10:00:00.000Z" }],
   ])("rejects %s", (_field, body) => {
     expect(parse(body).success).toBe(false);
   });
 
-  test.each([
-    ["config", { config: { defaultSurveyLangauge: "de-DE" } }],
-  ])("rejects an unknown key in %s", (_where, body) => {
-    // The shared schema takes it, stripping the key; only the route's strict copy refuses it.
-    expect(ZWorkspaceUpdateInput.safeParse(body).success).toBe(true);
-    expect(parse(body).success).toBe(false);
-  });
+  test.each([["config", { config: { defaultSurveyLangauge: "de-DE" } }]])(
+    "rejects an unknown key in %s",
+    (_where, body) => {
+      // The shared schema takes it, stripping the key; only the route's strict copy refuses it.
+      expect(ZWorkspaceUpdateInput.safeParse(body).success).toBe(true);
+      expect(parse(body).success).toBe(false);
+    }
+  );
 
   // `/branding` is the one write path for branding, behind the licence check.
   test.each([["inAppSurveyBranding"], ["linkSurveyBranding"]])("rejects %s", (field) => {
@@ -100,14 +104,15 @@ describe("ZWorkspacePatchBody input limits", () => {
     ).toEqual(["confirmationName"]);
   });
 
-  test.each([
-    ["recontactDays", 0, WORKSPACE_RECONTACT_DAYS_MAX, (n: number) => ({ recontactDays: n })],
-  ])("takes %s from %i to %i and refuses either side", (field, min, max, build) => {
-    expect(parse(build(min)).success).toBe(true);
-    expect(parse(build(max)).success).toBe(true);
-    expect(refusedAt(build(min - 1))).toEqual([field]);
-    expect(refusedAt(build(max + 1))).toEqual([field]);
-  });
+  test.each([["recontactDays", 0, WORKSPACE_RECONTACT_DAYS_MAX, (n: number) => ({ recontactDays: n })]])(
+    "takes %s from %i to %i and refuses either side",
+    (field, min, max, build) => {
+      expect(parse(build(min)).success).toBe(true);
+      expect(parse(build(max)).success).toBe(true);
+      expect(refusedAt(build(min - 1))).toEqual([field]);
+      expect(refusedAt(build(max + 1))).toEqual([field]);
+    }
+  );
 
   test("refuses a fractional cooldown", () => {
     expect(refusedAt({ recontactDays: 1.5 })).toEqual(["recontactDays"]);
