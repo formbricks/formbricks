@@ -64,7 +64,7 @@ export const KitContrastWarning = ({ warnings, onSelect }: Readonly<KitContrastW
         </span>
         <ul className="space-y-0.5">
           {warnings.map((warning) => (
-            <li key={`${warning.key}-${warning.appearance}`}>
+            <li key={`${warning.key}-${warning.appearance}-${warning.against}`}>
               <button
                 type="button"
                 className="rounded-sm underline underline-offset-2 hover:text-amber-900 focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-hidden"

@@ -97,11 +97,43 @@ const checkPalette = (
  */
 export const getKitContrastWarnings = (styling: TWorkspaceStyling): TKitContrastWarning[] => {
   const hideProgressBar = styling.hideProgressBar === true;
+  const lightPalette = getLightPalette(styling);
   return [
-    ...checkPalette(getLightPalette(styling), "light", hideProgressBar),
+    ...checkPalette(lightPalette, "light", hideProgressBar),
     ...getFooterLinkWarnings(styling),
+    ...getCardlessWarnings(styling, lightPalette, hideProgressBar),
     ...checkPalette(resolveDarkColors(styling), "dark", hideProgressBar),
   ];
+};
+
+/**
+ * A cardless link survey has no card: what would sit on the card (its text and brand fills) sits on the
+ * page background. The background has no dark version (link surveys always show light), so this is
+ * checked in Light only, against the surface the footer links measure too.
+ */
+const getCardlessWarnings = (
+  styling: TWorkspaceStyling,
+  palette: TPalette,
+  hideProgressBar: boolean
+): TKitContrastWarning[] => {
+  if (styling.cardArrangement?.linkSurveys !== "cardless") return [];
+  const page = getFooterLinkSurface(styling);
+  const warnings: TKitContrastWarning[] = [];
+  const check = (key: TStylingColorKey, minimum: number) => {
+    const color = palette[key];
+    if (!color) return;
+    const ratio = getContrastRatio(color, page);
+    if (ratio < minimum) {
+      warnings.push({ key, appearance: "light", against: "background", ratio: floorToTenth(ratio), minimum });
+    }
+  };
+  for (const key of FILL_KEYS) {
+    if (key === "progressIndicatorBgColor" && hideProgressBar) continue;
+    if (key !== "brandColor" && palette[key]?.toLowerCase() === palette.brandColor?.toLowerCase()) continue;
+    check(key, NON_TEXT_CONTRAST_RATIO);
+  }
+  for (const { key, against } of TEXT_PAIRS) if (against === "card") check(key, AA_CONTRAST_RATIO);
+  return warnings;
 };
 
 /**

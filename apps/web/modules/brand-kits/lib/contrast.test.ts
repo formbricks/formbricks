@@ -101,4 +101,27 @@ describe("getKitContrastWarnings", () => {
     // Unset, the footer picks a readable color itself.
     expect(getKitContrastWarnings({ ...footer, footerLinkColor: undefined })).toEqual([]);
   });
+
+  // ENG-7669: "Background has no dark version, so it is checked in Light only." A cardless link survey has
+  // no card: its text and fills sit on the page background, so in Light they are measured there.
+  test("a cardless link survey checks its text and fills on the page background, in Light only", () => {
+    const cardless: TWorkspaceStyling = {
+      ...readable,
+      cardArrangement: { linkSurveys: "cardless", appSurveys: "straight" },
+      background: { bg: "#0f172a", bgType: "color", brightness: 100 },
+    };
+
+    const warnings = getKitContrastWarnings(cardless).filter((warning) => warning.against === "background");
+
+    // #0f172a text on a #0f172a page is 1 : 1; the #3b82f6 brand on it is 4.6 : 1, above 3 : 1.
+    expect(warnings).toEqual([
+      { key: "elementHeadlineColor", appearance: "light", against: "background", ratio: 1, minimum: 4.5 },
+      { key: "elementDescriptionColor", appearance: "light", against: "background", ratio: 1, minimum: 4.5 },
+    ]);
+    // With a card, the text sits on the card instead.
+    expect(
+      getKitContrastWarnings({ ...cardless, cardArrangement: { linkSurveys: "simple", appSurveys: "straight" } })
+        .filter((warning) => warning.against === "background")
+    ).toEqual([]);
+  });
 });
