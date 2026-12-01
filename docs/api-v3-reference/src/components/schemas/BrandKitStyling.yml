@@ -16,7 +16,7 @@ properties:
       (kept, not deleted). `true` lets a survey override the kit.
   brandColor:
     anyOf:
-      - $ref: ./BrandKitColor.yml
+      - $ref: ./BrandKitColorUnusedDark.yml
       - type: "null"
   accentBgColor:
     anyOf:
@@ -28,12 +28,16 @@ properties:
       - type: "null"
   footerLinkColor:
     anyOf:
-      - $ref: ./BrandKitColor.yml
+      - $ref: ./BrandKitColorUnusedDark.yml
       - type: "null"
   fontFamily:
     type:
       - string
       - "null"
+    deprecated: true
+    description: >-
+      Deprecated. Surveys render in the theme's own fonts; only the email preview reads it. Still
+      accepted and stored; a later release removes it.
   pageFont:
     type:
       - boolean
@@ -227,6 +231,10 @@ properties:
     type:
       - boolean
       - "null"
+    deprecated: true
+    description: >-
+      Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still
+      accepted and stored; a later release removes it.
   roundness:
     type:
       - number

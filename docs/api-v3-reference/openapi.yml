@@ -20205,6 +20205,24 @@ components:
         id: clorg000000000000000000001
         name: Electrolux
         defaultBrandKitId: clkit000000000000000000001
+    BrandKitColorUnusedDark:
+      type: object
+      description: 'A theme color whose dark variant no survey reads: the brand color''s dark variant is derived from `light`, and the link-survey footer always renders light.'
+      required:
+        - light
+      additionalProperties: false
+      properties:
+        light:
+          type: string
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          example: '#0f766e'
+        dark:
+          type:
+            - string
+            - 'null'
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          deprecated: true
+          description: Deprecated. No survey reads it. Still accepted and stored; a later release removes it.
     BrandKitColor:
       type: object
       description: A theme color for light appearance and, optionally, dark appearance.
@@ -20246,7 +20264,7 @@ components:
           description: 'The lock. `false` locks the kit: surveys using it ignore their own styling, logo and custom CSS (kept, not deleted). `true` lets a survey override the kit.'
         brandColor:
           anyOf:
-            - $ref: '#/components/schemas/BrandKitColor'
+            - $ref: '#/components/schemas/BrandKitColorUnusedDark'
             - type: 'null'
         accentBgColor:
           anyOf:
@@ -20258,12 +20276,14 @@ components:
             - type: 'null'
         footerLinkColor:
           anyOf:
-            - $ref: '#/components/schemas/BrandKitColor'
+            - $ref: '#/components/schemas/BrandKitColorUnusedDark'
             - type: 'null'
         fontFamily:
           type:
             - string
             - 'null'
+          deprecated: true
+          description: Deprecated. Surveys render in the theme's own fonts; only the email preview reads it. Still accepted and stored; a later release removes it.
         pageFont:
           type:
             - boolean
@@ -20457,6 +20477,8 @@ components:
           type:
             - boolean
             - 'null'
+          deprecated: true
+          description: Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still accepted and stored; a later release removes it.
         roundness:
           type:
             - number

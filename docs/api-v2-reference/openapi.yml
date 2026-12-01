@@ -5637,11 +5637,15 @@ components:
                 - string
                 - "null"
               pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+              deprecated: true
+              description: Deprecated. No survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.
             highlightBorderColor:
               type:
                 - string
                 - "null"
               pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+              deprecated: true
+              description: Deprecated. No survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.
             placement:
               type:
                 - string
@@ -5685,6 +5689,8 @@ components:
                     - string
                     - "null"
                   pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+                  deprecated: true
+                  description: Deprecated. No survey reads the dark variant of the brand color. Still accepted and stored; a later release removes it.
               required:
                 - light
             inputBorderColor:
@@ -5751,6 +5757,8 @@ components:
               type:
                 - boolean
                 - "null"
+              deprecated: true
+              description: Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still accepted and stored; a later release removes it.
             roundness:
               type:
                 - number

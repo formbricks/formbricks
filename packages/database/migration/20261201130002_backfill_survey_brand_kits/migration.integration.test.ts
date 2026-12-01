@@ -240,6 +240,30 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect(await rows(`SELECT 1 FROM "Survey" WHERE "styling" IS NOT NULL`)).toHaveLength(SURVEYS / 2);
   });
 
+  // ENG-7675: every survey renders as it did on 6.2. The survey look resolver is a pure function of the
+  // survey's own styling and CSS (untouched) and of the theme, lock, logo, CSS and favicon it used to read
+  // from the workspace and organization and now reads from the survey's kit. The 6.2 columns are still in
+  // the database (ignored by Prisma), so each survey's kit is compared with them directly.
+  test("every survey's kit holds exactly the look its workspace gave it on 6.2", async () => {
+    const changed = await rows<{ id: string }>(
+      `SELECT s."id" FROM "Survey" s
+         JOIN "Workspace" w ON w."id" = s."workspaceId"
+         JOIN "Organization" o ON o."id" = w."organizationId"
+         JOIN "BrandKit" k ON k."id" = s."brandKitId"
+       WHERE k."styling" IS DISTINCT FROM w."styling"
+          OR k."customCss" IS DISTINCT FROM w."customCss"
+          OR k."customCssPrevious" IS DISTINCT FROM w."customCssPrevious"
+          OR k."logo" IS DISTINCT FROM (
+               CASE WHEN coalesce(w."styling"->'logo'->>'url', '') <> '' THEN w."styling"->'logo' ELSE w."logo" END)
+          OR k."faviconUrl" IS DISTINCT FROM (o."whitelabel"->>'faviconUrl')
+          OR k."linkPreviewImageUrl" IS NOT NULL
+          OR k."logoPlacement" <> 'topLeft'`
+    );
+
+    expect(changed).toEqual([]);
+    expect(await rows(`SELECT 1 FROM "Survey" WHERE "brandKitId" IS NOT NULL`)).toHaveLength(SURVEYS);
+  });
+
   test("the last step makes the kit columns required, and applies twice", async () => {
     const sql = await readSql("20261201130003_require_brand_kits");
     await client.query(sql);
