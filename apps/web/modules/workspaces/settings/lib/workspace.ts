@@ -10,7 +10,7 @@ import {
   ResourceNotFoundError,
   ValidationError,
 } from "@formbricks/types/errors";
-import { TLogo, TWorkspace, TWorkspaceUpdateInput, ZWorkspaceUpdateInput } from "@formbricks/types/workspace";
+import { TWorkspace, TWorkspaceUpdateInput, ZWorkspaceUpdateInput } from "@formbricks/types/workspace";
 import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
@@ -19,11 +19,9 @@ import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
-import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteFile, deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
-import { parseStorageFileUrl } from "@/modules/storage/utils";
+import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 
 const DEFAULT_WORKSPACE_LANGUAGE: Prisma.LanguageCreateWithoutWorkspaceInput = {
   code: DEFAULT_LOCALE,
@@ -51,115 +49,6 @@ const selectWorkspace = {
   ...workspaceDefaultKitSelect,
 };
 
-// Identifies an object by what it actually resolves to in the bucket, so two URLs that differ only
-// in origin or percent-encoding still compare equal.
-const storageObjectKey = (fileUrl: string): string | null => {
-  const parsed = parseStorageFileUrl(fileUrl);
-  if (!parsed) return null;
-
-  try {
-    return `${parsed.storageId}/${parsed.accessType}/${decodeURIComponent(parsed.fileName)}`;
-  } catch {
-    // `logo.url` is caller-supplied and nothing upstream validates percent escapes, so a name like
-    // `bad%zz.png` reaches this far and makes decodeURIComponent throw. The caller is compared and
-    // cleaned up *after* the workspace write has committed, so throwing here would report a save
-    // that actually succeeded as failed. An unresolvable name is simply not a key we can match.
-    return null;
-  }
-};
-
-/**
- * Whether the object is one the organization still points at.
- *
- * Organization favicons and email logos upload through the same `/api/v1/management/storage` route
- * as workspace logos, so they land under `{workspaceId}/public/` and clear both guards below.
- * Changing them takes `organization.manage`; this path takes only `workspace.manage`. Without this
- * check a workspace manager could point the workspace logo at an organization asset, clear it, and
- * delete a file they have no permission to touch — while the organization row still references it.
- */
-const isOrganizationOwnedAsset = async (organizationId: string, objectKey: string): Promise<boolean> => {
-  const organization = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { whitelabel: true },
-  });
-
-  const whitelabel = organization?.whitelabel;
-  if (!whitelabel) return false;
-
-  return [whitelabel.logoUrl, whitelabel.faviconUrl].some(
-    (url) => url && storageObjectKey(url) === objectKey
-  );
-};
-
-/**
- * Deletes the storage object a removed or replaced workspace logo used to point at.
- *
- * `logo.url` arrives through the update input and `parseStorageFileUrl` derives the storage id from
- * the URL itself without checking its origin, so that id alone decides whose object gets deleted.
- * Acting on it unguarded would be a cross-tenant delete primitive: point the logo at another
- * workspace's storage URL, clear it, and the app removes their file. So the parsed id is checked
- * against the prefixes this workspace actually owns first — the same guard ENG-1981 and ENG-2258
- * put on response files.
- *
- * Best-effort: the user asked to change the logo, and the database already says so. A storage
- * failure is logged and never thrown, or a dead bucket would fail an update that did happen.
- */
-const deleteOrphanedWorkspaceLogoFile = async (
-  workspaceId: string,
-  organizationId: string,
-  previousUrl: string
-) => {
-  try {
-    const storageFile = parseStorageFileUrl(previousUrl);
-    // An external logo URL (a CDN link, which the UI supports) is not ours to delete.
-    if (!storageFile) return;
-
-    const ownedPrefixes = await getWorkspaceLegacyStoragePrefixes(workspaceId);
-    if (!ownedPrefixes.includes(storageFile.storageId)) {
-      logger.error(
-        { workspaceId, storageId: storageFile.storageId },
-        "Refusing to delete a workspace logo stored outside the workspace"
-      );
-      return;
-    }
-
-    // Owning the prefix says the object is this workspace's, not that it is a logo — `logo.url` is
-    // caller-supplied, so it can name any object under that prefix. Logo uploads always go through
-    // the management storage route, which issues `public` keys, so refusing anything else keeps this
-    // path away from `private/` objects (response attachments) even when the url is chosen.
-    if (storageFile.accessType !== "public") {
-      logger.error(
-        { workspaceId, accessType: storageFile.accessType },
-        "Refusing to delete a non-public object through workspace logo cleanup"
-      );
-      return;
-    }
-
-    const objectKey = `${storageFile.storageId}/${storageFile.accessType}/${decodeURIComponent(storageFile.fileName)}`;
-    if (await isOrganizationOwnedAsset(organizationId, objectKey)) {
-      logger.error(
-        { workspaceId, organizationId },
-        "Refusing to delete an organization-owned asset through workspace logo cleanup"
-      );
-      return;
-    }
-
-    // Upload percent-encodes the file name into the URL, but the object is stored under the decoded
-    // name, so a logo called "my logo.png" misses its key entirely unless it is decoded here.
-    const result = await deleteFile(
-      storageFile.storageId,
-      storageFile.accessType,
-      decodeURIComponent(storageFile.fileName)
-    );
-
-    if (!result.ok) {
-      logger.error({ workspaceId, error: result.error }, "Failed to delete the previous workspace logo");
-    }
-  } catch (error) {
-    logger.error({ error, workspaceId }, "Failed to delete the previous workspace logo");
-  }
-};
-
 const WORKSPACE_NAME_TAKEN = "A workspace with this name already exists in your organization";
 
 /**
@@ -183,76 +72,25 @@ export const updateWorkspace = async (
   // ENG-2949: custom CSS is written only by `updateWorkspaceCustomCss`, which checks the stricter role,
   // the plan and the processor. `ZWorkspaceUpdateInput` has no such keys, but validation above does not
   // replace the input, so a caller passing them would otherwise reach the write untouched.
+  //
+  // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share, so
+  // a workspace manager can't change them here: the kit editor writes them, behind `brandKit.manage`.
+  // `expectedUpdatedAt` guarded the logo write and goes with it.
   const {
     organizationId: _organizationId,
-    expectedUpdatedAt,
+    expectedUpdatedAt: _expectedUpdatedAt,
     customCss: _customCss,
     customCssPrevious: _customCssPrevious,
+    styling: _styling,
+    logo: _logo,
     ...data
   } = inputWorkspace as TWorkspaceUpdateInput & { customCss?: unknown; customCssPrevious?: unknown };
-  // ADR-0065: the theme and logo belong to the Workspace default kit now. Until the Appearance page becomes
-  // a kit picker (ENG-7663), its editors write them to that kit. A kit change still moves the workspace's
-  // `updatedAt`, so the logo's `expectedUpdatedAt` baseline keeps guarding both. The fresh kit a new
-  // workspace gets keeps Page font on (ENG-3864); see `createWorkspace`.
-  const { styling, logo, ...workspaceData } = data;
-  const kitData = {
-    ...(styling === undefined ? {} : { styling }),
-    ...(logo === undefined ? {} : { logo }),
-  };
-  const changesKit = Object.keys(kitData).length > 0;
-
-  const write = async (tx: Prisma.TransactionClient) => {
-    const workspace = await tx.workspace.update({
-      where: { id: workspaceId },
-      data: changesKit ? { ...workspaceData, updatedAt: new Date() } : workspaceData,
-      select: { defaultBrandKitId: true },
-    });
-    if (changesKit) {
-      await tx.brandKit.update({ where: { id: workspace.defaultBrandKitId }, data: kitData });
-    }
-    return withDefaultKitLook(
-      await tx.workspace.findUniqueOrThrow({ where: { id: workspaceId }, select: selectWorkspace })
-    );
-  };
 
   let updatedWorkspace: TWorkspace;
-  let previousLogoUrl: string | undefined;
   try {
-    // Only an update carrying a logo can orphan one, so a rename or a styling change costs no read.
-    if ("logo" in inputWorkspace) {
-      // Required rather than optional: an opt-in guard protects nobody who forgets it, and a save
-      // with no baseline is exactly the stale write that restores a url whose object is gone.
-      if (!expectedUpdatedAt) {
-        throw new ValidationError("expectedUpdatedAt is required when the update carries a logo");
-      }
-
-      // Read, version check and write are one transaction over the locked workspace and kit rows.
-      // Without it, two saves that both loaded logo A interleave: the replace writes C and deletes A,
-      // then the stale save restores A, leaving the kit pointing at an object that no longer exists.
-      ({ updatedWorkspace, previousLogoUrl } = await prisma.$transaction(async (tx) => {
-        const [current] = await tx.$queryRaw<{ logo: TLogo | null; updatedAt: Date }[]>`
-          SELECT k."logo", w."updated_at" AS "updatedAt"
-          FROM "Workspace" w
-          JOIN "BrandKit" k ON k."id" = w."defaultBrandKitId"
-          WHERE w."id" = ${workspaceId}
-          FOR UPDATE OF w, k
-        `;
-
-        if (!current) {
-          throw new ResourceNotFoundError("workspace", workspaceId);
-        }
-
-        if (current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
-          throw new OperationNotAllowedError(
-            "This workspace was changed somewhere else. Reload the page and try again."
-          );
-        }
-
-        return { updatedWorkspace: await write(tx), previousLogoUrl: current.logo?.url };
-      }));
-    } else {
-      updatedWorkspace = await prisma.$transaction(write);
-    }
+    updatedWorkspace = withDefaultKitLook(
+      await prisma.workspace.update({ where: { id: workspaceId }, data, select: selectWorkspace })
+    );
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
       throw new InvalidInputError(WORKSPACE_NAME_TAKEN);
@@ -266,21 +104,6 @@ export const updateWorkspace = async (
   await runPostCommitProjection("workspace_update", () =>
     reconcileTeamWorkspaceRelationships({ workspaceIds: [workspaceId] })
   );
-
-  // Compared against what was actually persisted, not against the input: Prisma treats
-  // `logo: undefined` as "leave this field alone", so trusting the input would delete the object
-  // while the row still points at it. Every upload gets a unique `--fid--{uuid}` key, so the old
-  // object has exactly one referrer and losing it orphans the file.
-  //
-  // Compared on the resolved object key, not the raw url: one object can be named by an absolute
-  // and a relative url, and with the file name percent-encoded or not, so a string compare would
-  // read a re-spelled url as a change and delete the object the row still points at.
-  const previousObjectKey = previousLogoUrl ? storageObjectKey(previousLogoUrl) : null;
-  const persistedObjectKey = updatedWorkspace.logo?.url ? storageObjectKey(updatedWorkspace.logo.url) : null;
-
-  if (previousLogoUrl && previousObjectKey !== persistedObjectKey) {
-    await deleteOrphanedWorkspaceLogoFile(workspaceId, updatedWorkspace.organizationId, previousLogoUrl);
-  }
 
   return updatedWorkspace;
 };

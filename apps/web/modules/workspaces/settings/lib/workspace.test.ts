@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { StorageErrorCode } from "@formbricks/storage";
 import {
   DatabaseError,
   InvalidInputError,
@@ -14,9 +13,8 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
-import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteFile, deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
+import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { createWorkspace, deleteWorkspace, deleteWorkspaceIfNotLast, updateWorkspace } from "./workspace";
 
 vi.mock("server-only", () => ({}));
@@ -131,14 +129,9 @@ vi.mock("@/lib/utils/validate", () => ({
 
 vi.mock("@/modules/storage/service", () => ({
   deleteWorkspaceFilesBestEffort: vi.fn(),
-  deleteFile: vi.fn(),
 }));
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   requestEmailAuditErasureRequired: vi.fn().mockResolvedValue(undefined),
-}));
-
-vi.mock("@/lib/workspace/service", () => ({
-  getWorkspaceLegacyStoragePrefixes: vi.fn(),
 }));
 
 // Existing cases exercise everything but the cap; it has its own describe below (ENG-3921).
@@ -152,295 +145,11 @@ describe("workspace lib", () => {
     vi.mocked(prisma.$transaction).mockImplementation(async (callback) => callback(prisma));
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
-    // `updateWorkspace` writes, then re-reads the row it wrote with its default kit's look: the re-read
-    // answers with the workspace the test's write returned.
-    vi.mocked(prisma.workspace.findUniqueOrThrow).mockImplementation((async () => {
-      const last = vi.mocked(prisma.workspace.update).mock.results.at(-1);
-      return toRow(last?.type === "return" ? await last.value : baseWorkspace);
-    }) as never);
-  });
-
-  // ENG-2418: removing or replacing a logo was a database-only write, so the old object stayed in the
-  // bucket forever. Every upload gets a unique `--fid--{uuid}` key, so exactly one row referenced it.
-  describe("updateWorkspace logo cleanup", () => {
-    const LOGO_PREFIX = "/storage/p1/public";
-    const oldUrl = `${LOGO_PREFIX}/old--fid--111.png`;
-    const newUrl = `${LOGO_PREFIX}/new--fid--222.png`;
-
-    const loadedAt = new Date("2026-09-23T10:00:00.000Z");
-
-    // updateWorkspace reads the stored logo through a locked `SELECT … FOR UPDATE`, so the fixture
-    // models that row rather than a whole workspace — same reasoning as mockOrgTeams above.
-    const withStoredLogo = (url: string | null, updatedAt: Date = loadedAt) => {
-      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ logo: url ? { url } : null, updatedAt }]);
-    };
-    const resolvesTo = (workspace: Partial<TWorkspace> & { logo?: { url: string } | null }) => {
-      vi.mocked(prisma.workspace.update, { partial: true }).mockResolvedValueOnce({
-        ...baseWorkspace,
-        ...workspace,
-      });
-    };
-
-    // The organization's whitelabel decides whether an object under this workspace's prefix is
-    // actually an organization asset; by default the org claims nothing.
-    const orgClaims = (whitelabel: { logoUrl?: string | null; faviconUrl?: string | null } | null) => {
-      vi.mocked(prisma.organization.findUnique, { partial: true }).mockResolvedValue({ whitelabel });
-    };
-
-    beforeEach(() => {
-      vi.mocked(getWorkspaceLegacyStoragePrefixes).mockResolvedValue(["p1"]);
-      vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined });
-      orgClaims(null);
-    });
-
-    test("deletes the old object when the logo is removed", async () => {
-      withStoredLogo(oldUrl);
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).toHaveBeenCalledWith("p1", "public", "old--fid--111.png");
-    });
-
-    test("deletes only the old object when the logo is replaced", async () => {
-      withStoredLogo(oldUrl);
-      resolvesTo({ logo: { url: newUrl } });
-
-      await updateWorkspace("p1", { logo: { url: newUrl }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).toHaveBeenCalledTimes(1);
-      expect(deleteFile).toHaveBeenCalledWith("p1", "public", "old--fid--111.png");
-    });
-
-    test("deletes nothing when the logo url is unchanged", async () => {
-      withStoredLogo(oldUrl);
-      resolvesTo({ logo: { url: oldUrl } });
-
-      await updateWorkspace("p1", { logo: { url: oldUrl, bgColor: "#fff" }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // The same object can be named by an absolute and a relative url, and with the file name
-    // percent-encoded or not. A raw string compare reads that as a change and deletes the object
-    // the row still points at.
-    test("deletes nothing when the url is re-spelled but resolves to the same object", async () => {
-      withStoredLogo(`${LOGO_PREFIX}/my%20logo--fid--1.png`);
-      resolvesTo({ logo: { url: "https://app.formbricks.com/storage/p1/public/my logo--fid--1.png" } });
-
-      await updateWorkspace("p1", {
-        logo: { url: "https://app.formbricks.com/storage/p1/public/my logo--fid--1.png" },
-        expectedUpdatedAt: loadedAt,
-      });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // The comparison runs after the write has committed, so a url whose percent escapes cannot be
-    // decoded must not throw — that would report a save that actually succeeded as failed.
-    test("resolves the update when the stored url has a malformed percent escape", async () => {
-      withStoredLogo(`${LOGO_PREFIX}/bad%zz.png`);
-      resolvesTo({ logo: null });
-
-      await expect(
-        updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt })
-      ).resolves.toBeDefined();
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    test("does not read or delete anything when the update carries no logo", async () => {
-      resolvesTo({ name: "renamed" });
-
-      await updateWorkspace("p1", { name: "renamed" });
-
-      expect(prisma.$queryRaw).not.toHaveBeenCalled();
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // Prisma treats `logo: undefined` as "leave the field alone". Trusting the input instead of what
-    // was persisted would delete the object while the row still points at it.
-    test("deletes nothing when Prisma ignores an undefined logo", async () => {
-      withStoredLogo(oldUrl);
-      resolvesTo({ logo: { url: oldUrl } });
-
-      await updateWorkspace("p1", { logo: undefined, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // ENG-2258 / ENG-1981: logo.url is caller-supplied and parseStorageFileUrl does not check the
-    // origin, so an unguarded delete is a cross-tenant delete primitive.
-    test("refuses to delete an object under a prefix the workspace does not own", async () => {
-      withStoredLogo("/storage/other-workspace/public/victim--fid--999.png");
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-      expect(logger.error).toHaveBeenCalled();
-    });
-
-    // Owning the prefix does not make the object a logo. Response attachments live under `private/`,
-    // so the cleanup refuses anything that is not a public key.
-    test("refuses to delete a private object even inside the workspace", async () => {
-      withStoredLogo("/storage/p1/private/response-attachment--fid--888.pdf");
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-      expect(logger.error).toHaveBeenCalled();
-    });
-
-    // Organization favicons and email logos upload to the same `{workspaceId}/public/` prefix, but
-    // changing them needs `organization.manage` while this path needs only `workspace.manage`.
-    test.each([
-      ["email logo", "logoUrl"],
-      ["favicon", "faviconUrl"],
-    ])("refuses to delete the organization's %s", async (_label, field) => {
-      const orgAssetUrl = `${LOGO_PREFIX}/org-asset--fid--777.png`;
-      orgClaims({ [field]: orgAssetUrl });
-      withStoredLogo(orgAssetUrl);
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-      expect(logger.error).toHaveBeenCalled();
-    });
-
-    // The organization stores an absolute url while the workspace logo holds the relative one; both
-    // resolve to the same object, so a raw string compare would miss it.
-    test("matches an organization asset across url forms", async () => {
-      orgClaims({ logoUrl: "https://app.formbricks.com/storage/p1/public/shared%20asset--fid--888.png" });
-      withStoredLogo(`${LOGO_PREFIX}/shared asset--fid--888.png`);
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // Two saves that both loaded logo A: the replace writes C and deletes A, then the stale save
-    // restores A. Without a baseline the row ends up pointing at an object that no longer exists.
-    describe("stale-save guard", () => {
-      const changedAt = new Date("2026-09-23T10:05:00.000Z");
-
-      test("rejects a save whose baseline is older than the stored row", async () => {
-        withStoredLogo(newUrl, changedAt);
-
-        await expect(
-          updateWorkspace("p1", { logo: { url: oldUrl }, expectedUpdatedAt: loadedAt })
-        ).rejects.toThrow(OperationNotAllowedError);
-
-        expect(prisma.workspace.update).not.toHaveBeenCalled();
-        expect(deleteFile).not.toHaveBeenCalled();
-      });
-
-      test("accepts a save whose baseline matches", async () => {
-        withStoredLogo(oldUrl);
-        resolvesTo({ logo: { url: newUrl } });
-
-        await updateWorkspace("p1", { logo: { url: newUrl }, expectedUpdatedAt: loadedAt });
-
-        expect(deleteFile).toHaveBeenCalledWith("p1", "public", "old--fid--111.png");
-      });
-
-      // An opt-in guard protects nobody who forgets it, so a logo-bearing update without a baseline
-      // is refused outright rather than silently skipping the version check.
-      test("refuses a logo update that carries no baseline", async () => {
-        await expect(updateWorkspace("p1", { logo: { url: undefined } })).rejects.toThrow(ValidationError);
-
-        expect(prisma.workspace.update).not.toHaveBeenCalled();
-        expect(deleteFile).not.toHaveBeenCalled();
-      });
-
-      test("leaves updates without a logo free of the baseline requirement", async () => {
-        resolvesTo({ name: "renamed" });
-
-        await expect(updateWorkspace("p1", { name: "renamed" })).resolves.toBeDefined();
-      });
-
-      // createWorkspace shares the same input schema and spreads it into prisma.create, so the
-      // baseline has to be stripped there too or it reaches Prisma as an unknown column.
-      test("is stripped by createWorkspace too", async () => {
-        vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
-
-        await createWorkspace("org1", { name: "New", expectedUpdatedAt: loadedAt }, NEW_ORGANIZATION);
-
-        expect(prisma.workspace.create).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: expect.not.objectContaining({ expectedUpdatedAt: expect.anything() }),
-          })
-        );
-      });
-
-      test("never writes the baseline as a column", async () => {
-        withStoredLogo(oldUrl);
-        resolvesTo({ logo: null });
-
-        await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-        expect(prisma.workspace.update).toHaveBeenCalledWith(
-          expect.objectContaining({
-            data: expect.not.objectContaining({ expectedUpdatedAt: expect.anything() }),
-          })
-        );
-      });
-    });
-
-    test("deletes an object under the workspace's legacy environment prefix", async () => {
-      vi.mocked(getWorkspaceLegacyStoragePrefixes).mockResolvedValue(["p1", "env-legacy"]);
-      withStoredLogo("/storage/env-legacy/public/legacy--fid--333.png");
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).toHaveBeenCalledWith("env-legacy", "public", "legacy--fid--333.png");
-    });
-
-    test("leaves an external logo url alone", async () => {
-      withStoredLogo("https://cdn.example.com/logo.png");
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).not.toHaveBeenCalled();
-    });
-
-    // The url carries the percent-encoded name; the object is stored under the decoded one.
-    test("decodes the file name before deleting", async () => {
-      withStoredLogo(`${LOGO_PREFIX}/my%20logo--fid--444.png`);
-      resolvesTo({ logo: null });
-
-      await updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt });
-
-      expect(deleteFile).toHaveBeenCalledWith("p1", "public", "my logo--fid--444.png");
-    });
-
-    test.each([
-      [
-        "returns an error",
-        () =>
-          vi.mocked(deleteFile).mockResolvedValue({ ok: false, error: { code: StorageErrorCode.Unknown } }),
-      ],
-      ["rejects", () => vi.mocked(deleteFile).mockRejectedValue(new Error("bucket down"))],
-    ])("still resolves the update when deleteFile %s", async (_label, arrange) => {
-      arrange();
-      withStoredLogo(oldUrl);
-      resolvesTo({ logo: null });
-
-      await expect(
-        updateWorkspace("p1", { logo: { url: undefined }, expectedUpdatedAt: loadedAt })
-      ).resolves.toBeDefined();
-      expect(logger.error).toHaveBeenCalled();
-    });
   });
 
   describe("updateWorkspace", () => {
     test("updates workspace and revalidates cache", async () => {
-      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow(baseWorkspace));
       const result = await updateWorkspace("p1", {
         name: "Workspace 1",
       });
@@ -450,7 +159,7 @@ describe("workspace lib", () => {
     });
 
     test("never writes custom CSS through a general workspace update (ENG-2949)", async () => {
-      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await updateWorkspace("p1", {
         name: "Workspace 1",
@@ -518,17 +227,30 @@ describe("workspace lib", () => {
     });
 
     test("returns workspace data without Zod validation", async () => {
-      vi.mocked(prisma.workspace.update).mockResolvedValueOnce({
-        ...baseWorkspace,
-        id: 123,
-      } as unknown as Awaited<ReturnType<typeof prisma.workspace.update>>);
+      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow({ ...baseWorkspace, id: 123 as never }));
       const result = await updateWorkspace("p1", { name: "Workspace 1" });
       expect(result).toEqual({ ...baseWorkspace, id: 123 });
     });
 
+    // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share; a
+    // workspace manager must not change them through a workspace update.
+    test("never writes a theme or logo, to the workspace or its default kit", async () => {
+      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow(baseWorkspace));
+
+      await updateWorkspace("p1", {
+        name: "Workspace 1",
+        styling: { allowStyleOverwrite: false },
+        logo: { url: "https://example.com/logo.png" },
+        expectedUpdatedAt: new Date(),
+      });
+
+      expect(vi.mocked(prisma.workspace.update).mock.calls[0][0].data).toEqual({ name: "Workspace 1" });
+      expect(prisma.brandKit.update).not.toHaveBeenCalled();
+    });
+
     // ENG-1919: a workspace must not be moved to another organization via update.
     test("never persists a caller-supplied organizationId", async () => {
-      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(baseWorkspace);
+      vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow(baseWorkspace));
       await updateWorkspace("p1", { name: "Workspace 1", organizationId: "attacker-target-org" });
       const arg = vi.mocked(prisma.workspace.update).mock.calls[0][0];
       expect(arg.data).not.toHaveProperty("organizationId");

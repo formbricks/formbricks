@@ -73,7 +73,7 @@ export const checkStylingValues = (value: unknown, path: string[], ctx: z.Refine
   }
 };
 
-const { config: ZConfigInput, logo: ZLogoInput } = ZWorkspaceUpdateInput.shape;
+const { config: ZConfigInput } = ZWorkspaceUpdateInput.shape;
 
 /**
  * `GET /api/internal/workspaces?organizationId=&access=`: the caller's workspaces in one organization.
@@ -103,13 +103,14 @@ export const ZWorkspaceCreateBody = z
 export type TWorkspaceCreateBody = z.infer<typeof ZWorkspaceCreateBody>;
 
 /**
- * The workspace settings the dashboard edits: name, cooldown, look and placement, branding, custom scripts
+ * The workspace settings the dashboard edits: name, cooldown, placement, custom scripts
  * and the default survey language. Custom CSS has its own resource (`/api/v3/workspaces/{id}/custom-css`).
  *
  * `organizationId` is the workspace's tenant anchor and never writable (ENG-1919), and team assignment is
  * not a workspace column, so both are refused rather than silently dropped. Survey branding is refused too:
- * `PATCH /api/internal/workspaces/{id}/branding` is its one write path, behind the licence check. The
- * nested `config`, `styling` and `logo` reject unknown keys like the top level does: the shared schema
+ * `PATCH /api/internal/workspaces/{id}/branding` is its one write path, behind the licence check. So are
+ * the theme and logo (ADR-0065): they belong to the Workspace default kit, which other workspaces may
+ * share, and the kit editor writes them behind `brandKit.manage`. The nested `config` rejects unknown keys like the top level does: the shared schema
  * strips them, which would answer a typo with a confident 200.
  *
  * `config.defaultSurveyLanguage` is limited to the languages the survey runtime ships strings for. The set
@@ -125,6 +126,9 @@ export const ZWorkspacePatchBody = strictDeep(
     teamIds: true,
     inAppSurveyBranding: true,
     linkSurveyBranding: true,
+    styling: true,
+    logo: true,
+    expectedUpdatedAt: true,
   }).extend({
     name: ZWorkspaceUpdateInput.shape.name.unwrap().max(WORKSPACE_NAME_MAX).optional(),
     recontactDays: z.int().min(0).max(WORKSPACE_RECONTACT_DAYS_MAX).optional(),
@@ -138,30 +142,15 @@ export const ZWorkspacePatchBody = strictDeep(
           .nullish(),
       })
       .optional(),
-    logo: ZLogoInput.unwrap()
-      .extend({
-        url: ZLogoInput.unwrap().shape.url.unwrap().max(WHITELABEL_IMAGE_URL_MAX_LENGTH).optional(),
-        bgColor: z.string().max(WORKSPACE_LOGO_BG_COLOR_MAX_LENGTH).optional(),
-      })
-      .optional(),
   })
 )
-  .superRefine((body, ctx) => {
-    if (body.styling) checkStylingValues(body.styling, ["styling"], ctx);
-  })
   .refine(
     (body) =>
       body.config?.defaultSurveyLanguage == null ||
       isSurveyRuntimeLanguage(body.config.defaultSurveyLanguage),
     { path: ["config", "defaultSurveyLanguage"], error: "Unsupported default survey language" }
   )
-  // A logo carries both a url and a bgColor, so a save from a stale page could restore a url whose object
-  // another save already deleted. The baseline is what lets the write refuse that.
-  .refine((body) => body.logo === undefined || body.expectedUpdatedAt !== undefined, {
-    path: ["expectedUpdatedAt"],
-    error: "expectedUpdatedAt is required when the update carries a logo",
-  })
-  .refine((body) => Object.keys(body).some((key) => key !== "expectedUpdatedAt"), {
+  .refine((body) => Object.keys(body).length > 0, {
     error: "Provide at least one field to update.",
   });
 

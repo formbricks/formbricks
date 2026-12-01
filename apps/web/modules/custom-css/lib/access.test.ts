@@ -37,19 +37,19 @@ describe("canWriteWorkspaceCustomCss", () => {
     await expect(canWriteWorkspaceCustomCss({ type: "user", id: "member" }, workspace)).resolves.toBe(false);
   });
 
-  test("an API key needs manage on that workspace; a read or read-write grant is not enough", async () => {
-    vi.mocked(can).mockImplementation(async (_actor, action) => action === "workspace.manage");
+  // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0065): a key needs the
+  // rule that manages kits (ENG-7670), Access Control write on the organization, not a workspace grant.
+  test("an API key needs Access Control write on the organization; workspace manage is not enough", async () => {
+    vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.manage_access");
 
-    await expect(canWriteWorkspaceCustomCss({ type: "apiKey", id: "key_manage" }, workspace)).resolves.toBe(
-      true
-    );
-    expect(can).toHaveBeenCalledWith({ type: "apiKey", id: "key_manage" }, "workspace.manage", {
-      type: "workspace",
-      id: "ws_1",
+    await expect(canWriteWorkspaceCustomCss({ type: "apiKey", id: "key_ac" }, workspace)).resolves.toBe(true);
+    expect(can).toHaveBeenCalledWith({ type: "apiKey", id: "key_ac" }, "organization.manage_access", {
+      type: "organization",
+      id: "org_1",
     });
 
-    vi.mocked(can).mockResolvedValue(false);
-    await expect(canWriteWorkspaceCustomCss({ type: "apiKey", id: "key_write" }, workspace)).resolves.toBe(
+    vi.mocked(can).mockImplementation(async (_actor, action) => action === "workspace.manage");
+    await expect(canWriteWorkspaceCustomCss({ type: "apiKey", id: "key_manage" }, workspace)).resolves.toBe(
       false
     );
   });

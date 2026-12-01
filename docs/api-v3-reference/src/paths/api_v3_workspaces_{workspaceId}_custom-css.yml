@@ -80,9 +80,10 @@ patch:
     sending its source back. Unchanged source writes nothing.
 
 
-    Workspace CSS reaches every survey in the workspace, so writing it is narrower than writing a
-    survey: **organization owners and managers** for signed-in users (session or OAuth), and a
-    **`manage`** grant on this workspace for API keys — a Read & write grant is refused with **403**.
+    Workspace CSS is the CSS of the workspace's default brand kit, which other workspaces may share,
+    so writing it takes what managing a kit takes: **organization owners and managers** for signed-in
+    users (session or OAuth), and **Access Control write** on the organization for API keys — a
+    workspace grant, even `manage`, is refused with **403**.
     On Formbricks Cloud, adding or editing needs the Scale plan (**403**
     `custom_css_plan_required`); clearing never does. Successful changes refresh the cached
     configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that
