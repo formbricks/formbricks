@@ -111,6 +111,16 @@ programming or UI concepts, and no implementation details.
 
 **Match count** — How many rows match the active filters and search in total, not how many are loaded. Large counts may stop at a cap and read as "at least". _Avoid_: result count, loaded rows.
 
+## Brand kits
+
+**Brand kit** — An organization's named look for surveys: theme colors in light and dark, logo and where it sits, background, custom CSS, favicon and link preview image. It is available in all workspaces or only selected ones, and every survey uses exactly one. _Avoid_: theme, brand theme, styling preset.
+
+**Workspace default kit** — The brand kit a workspace's new surveys start with. Changing it later doesn't move existing surveys to the new kit. _Avoid_: default kit (ambiguous), workspace theme.
+
+**Organization default kit** — The brand kit a newly created workspace starts with as its Workspace default kit. An organization may have none until an owner picks one, and it can't be deleted. _Avoid_: default kit (ambiguous), fallback kit.
+
+**Survey-level styling** — A survey's own copy of a theme, logo and custom CSS, used instead of its brand kit's while the kit allows it. A locked kit ignores it without deleting it. _Avoid_: custom styling, theme override.
+
 ## Creatives
 
 **Creative** — A page element Formbricks shows on a customer's site next to surveys (a Feedback button or a Banner), with its own content, look, display rules and schedule. It is separate from the survey it may open. _Avoid_: widget, prompt, intercept, launcher.
