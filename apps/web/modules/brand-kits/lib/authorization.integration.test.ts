@@ -336,6 +336,34 @@ describe("brand kits checked in SpiceDB (ADR-0066)", () => {
     ).toBe(s.mainKit);
   });
 
+  test("a save refused for its kit leaves the survey's targeting as it was", async () => {
+    const s = await seed();
+    const segment = await prisma.segment.create({
+      data: { filters: [], isPrivate: true, title: "private", workspaceId: s.main.id },
+      select: { id: true },
+    });
+    const created = await prisma.survey.create({
+      data: { name: "Kit survey", segmentId: segment.id, type: "link", workspaceId: s.main.id },
+      select: { id: true },
+    });
+    const survey = await getSurvey(created.id);
+    if (!survey) throw new Error("survey not found");
+    // Narrowed away from Main in the database; SpiceDB still allows it (the outbox is not drained).
+    await prisma.brandKit.update({
+      where: { id: s.everywhere },
+      data: { availability: "workspaces", workspaces: { create: { workspaceId: s.other.id } } },
+    });
+
+    // A link survey's save unlinks and deletes its private segment, unless the save is refused first.
+    await expect(
+      updateSurveyInternal({ ...survey, brandKitId: s.everywhere }, true, { actor: s.writeMember })
+    ).rejects.toThrow(AuthorizationError);
+    expect(
+      await prisma.survey.findUniqueOrThrow({ where: { id: created.id }, select: { segmentId: true } })
+    ).toEqual({ segmentId: segment.id });
+    expect(await prisma.segment.count({ where: { id: segment.id } })).toBe(1);
+  });
+
   test("a survey can't be saved with a kit that isn't available in its workspace", async () => {
     const s = await seed();
     const created = await prisma.survey.create({

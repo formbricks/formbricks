@@ -557,6 +557,12 @@ const resolveSurveyBrandKitChange = async (
     brandKitId,
     workspaceId: currentSurvey.workspaceId,
   });
+  // The database half too, before the segment writes, which commit outside the survey's transaction: a
+  // kit SpiceDB still allows but PostgreSQL no longer makes available is refused before targeting
+  // changes. The survey's transaction checks again under the kit lock (`lockBrandKitForUse`).
+  await prisma.$transaction((tx) =>
+    lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId })
+  );
   return brandKitId;
 };
 
