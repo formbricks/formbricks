@@ -34,8 +34,8 @@ type DeleteUserConfig = NonNullable<NonNullable<BetterAuthOptions["user"]>["dele
  * native `GET /delete-user/callback` consumes). The global `sendDeleteAccountVerification` is
  * intentionally NOT set in auth.ts — it would email credential users too.
  *
- * The hooks below run for BOTH paths and only get `(user, request)`, so everything is derived from
- * `user.id` / `user.email`. The DeleteAccountModal drives this flow (credential users call
+ * The hooks below run for BOTH paths and only get the user, so everything is derived from `user.id` /
+ * `user.email`. The DeleteAccountModal drives this flow (credential users call
  * `authClient.deleteUser`; SSO users go through the email-link request action). The `[...all]` route is
  * mounted, so the deletion endpoints are live.
  */
@@ -55,7 +55,7 @@ export const accountDeletionBeforeDelete: NonNullable<DeleteUserConfig["beforeDe
 
   if (soleOwnerOrganizations.length > 0 && !(await getIsMultiOrgEnabled())) {
     // Failure-path audit parity: record the blocked deletion attempt before surfacing the error
-    // (the afterDelete success audit never runs for a blocked deletion).
+    // (the post-commit success audit never runs for a blocked deletion).
     await queueAccountDeletionAuditEvent({
       status: "failure",
       targetUserId: user.id,

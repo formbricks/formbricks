@@ -71,7 +71,6 @@ describe("password-reset follow-ups", () => {
   });
 
   test.each([
-    ["an expired token", { token: "tok" }, { value: "user_1", expiresAt: new Date(Date.now() - 1) }],
     ["an unknown token", { token: "tok" }, null],
     ["no token", {}, { value: "user_1", expiresAt: new Date(Date.now() + 60_000) }],
   ])("record no user for %s", async (_, body, verification) => {
@@ -97,10 +96,10 @@ describe("password-reset follow-ups", () => {
     expect(runFollowUps).toHaveBeenCalledWith("user_1");
   });
 
-  test("let a store failure through to Better Auth, which reads the same record next", async () => {
+  test("fail the request when the store can't be read, before anything is consumed", async () => {
     const { before, authContext } = request();
     authContext.internalAdapter.findVerificationValue.mockRejectedValueOnce(new Error("socket closed"));
 
-    await expect(rememberPasswordResetUserBeforeHandler(before)).resolves.toBeUndefined();
+    await expect(rememberPasswordResetUserBeforeHandler(before)).rejects.toThrow("socket closed");
   });
 });

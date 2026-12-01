@@ -14,6 +14,7 @@ import type { TUserLocale } from "@formbricks/types/user";
 import {
   AUTH_SECRET,
   AUTH_TRUSTED_ORIGINS,
+  DEFAULT_LOCALE,
   EMAIL_AUTH_ENABLED,
   EMAIL_VERIFICATION_DISABLED,
   PASSWORD_RESET_DISABLED,
@@ -153,10 +154,16 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
 const passwordResetFollowUps = createPasswordResetFollowUpHook(async (userId) => {
   const revocation = revokeOAuthGrantsAfterPasswordReset(userId);
   try {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { email: true, locale: true },
+    });
     if (user) {
       const { sendPasswordResetNotifyEmail } = await import("@/modules/email");
-      await sendPasswordResetNotifyEmail({ email: user.email, locale: await getUserLocale(userId) });
+      await sendPasswordResetNotifyEmail({
+        email: user.email,
+        locale: (user.locale ?? DEFAULT_LOCALE) as TUserLocale,
+      });
     }
   } catch (error) {
     logger.error({ error, userId }, "Failed to send password-reset notification email");
@@ -524,10 +531,6 @@ export const auth = betterAuth({
       // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
       // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.
       await requirePasswordResetEnabledBeforeHandler(ctx, PASSWORD_RESET_DISABLED);
-      // Remember whose password a /reset-password request resets, for the follow-ups the account write
-      // triggers after the commit (its hook sees only a row count). After the gate above, so a disabled
-      // reset costs no lookup. See password-reset-follow-ups.ts.
-      await rememberPasswordResetUserBeforeHandler(ctx);
       // ENG-2293: enforce the closed-sign-up policy on Better Auth's native /sign-up/email, which used
       // to be served beside the sign-up route and bypassed it entirely. The HTTP route is now closed
       // (`disabledPaths`, ENG-3988), so this guards in-process callers other than the action. Runs
@@ -544,6 +547,10 @@ export const auth = betterAuth({
       // the reset token isn't consumed on a rejection. Fails open when api.pwnedpasswords.com is
       // unreachable and honors PASSWORD_HIBP_CHECK_DISABLED. See better-auth-hibp.ts.
       await hibpBreachCheckBeforeHandler(ctx);
+      // Remember whose password a /reset-password request resets, for the follow-ups the account write
+      // triggers after the commit (its hook sees only a row count). After every reset gate above, so a
+      // refused reset costs no lookup. See password-reset-follow-ups.ts.
+      await rememberPasswordResetUserBeforeHandler(ctx);
       // ENG-3258: repair a NULL-issuer credential row before sign-in / reset-request looks it up. Last,
       // so only a request every gate above let through can write. See credential-issuer-heal.ts.
       await healCredentialAccountIssuerBeforeHandler(ctx);

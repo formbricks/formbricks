@@ -22,8 +22,12 @@ const followedUp = new WeakSet<object>();
 
 /**
  * Root `hooks.before` on `/reset-password`: remember whose password the request resets, read from the same
- * verification record Better Auth reads next. Anything unresolvable is left alone: Better Auth then
- * refuses the token itself and writes nothing, so there is nothing to follow up.
+ * verification record Better Auth reads next. An unknown or expired token writes nothing (Better Auth
+ * refuses it), so whatever is recorded for it is never used.
+ *
+ * A failed read fails the request (fail closed): if the store recovered before Better Auth's own read, the
+ * reset would commit with no user recorded and its follow-ups, the grant revocation first, would be
+ * skipped. Nothing is consumed yet at this point, so the user can simply retry.
  */
 export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== RESET_PATH) return;
@@ -33,14 +37,9 @@ export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContex
   const token = body?.token || query?.token;
   if (typeof token !== "string" || !token) return;
 
-  try {
-    const verification = await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`);
-    if (verification && new Date(verification.expiresAt).getTime() > Date.now()) {
-      resetUserIds.set(ctx.context, verification.value);
-    }
-  } catch {
-    // The store is unreachable: Better Auth's own read of the same record fails next.
-  }
+  // Expiry is left to Better Auth: recording a user costs nothing when no write follows.
+  const verification = await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+  if (verification) resetUserIds.set(ctx.context, verification.value);
 };
 
 /**

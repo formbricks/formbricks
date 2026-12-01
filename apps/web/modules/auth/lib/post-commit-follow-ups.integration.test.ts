@@ -119,6 +119,18 @@ describe("password reset follow-ups", () => {
     // …and everything that follows it ran, once.
     expectFollowUpsOnce(userId);
   });
+
+  test("don't run again when the spent token is replayed after the reset", async () => {
+    const userId = await createUser("reset-replay@example.com");
+    const token = await resetToken("reset-replay@example.com");
+    await auth.api.resetPassword({ body: { token, newPassword: NEW_PASSWORD } });
+
+    await expect(
+      auth.api.resetPassword({ body: { token, newPassword: "Another-unique-passphrase-3" } })
+    ).rejects.toMatchObject({ body: { code: "INVALID_TOKEN" } });
+
+    expectFollowUpsOnce(userId);
+  });
 });
 
 describe("account deletion follow-ups", () => {
@@ -129,6 +141,10 @@ describe("account deletion follow-ups", () => {
     expect(queueAccountDeletionAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({ status: "success", targetUserId: userId })
     );
+    // Better Auth's user output, as the session user was: `returned: false` fields stay out of the audit.
+    const { oldUser } = vi.mocked(queueAccountDeletionAuditEvent).mock.calls[0][0];
+    expect(oldUser).toMatchObject({ id: userId, email });
+    expect(oldUser).not.toHaveProperty("isBootstrapAdmin");
   };
 
   test("run once on a normal deletion", async () => {
@@ -139,6 +155,25 @@ describe("account deletion follow-ups", () => {
 
     expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
     expectCleanupOnce(userId, "delete-ok@example.com");
+  });
+
+  test("don't run for a deletion the sole-owner guard blocks", async () => {
+    const userId = await createUser("delete-blocked@example.com");
+    const organization = await prisma.organization.create({ data: { name: "Solo Org" } });
+    await prisma.membership.create({
+      data: { userId, organizationId: organization.id, role: "owner", accepted: true },
+    });
+    const cookie = await signInCookie("delete-blocked@example.com", PASSWORD);
+
+    await expect(
+      auth.api.deleteUser({ body: { password: PASSWORD }, headers: { cookie } })
+    ).rejects.toThrow();
+
+    expect(await prisma.user.findUnique({ where: { id: userId } })).not.toBeNull();
+    expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();
+    expect(queueAccountDeletionAuditEvent).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: "success" })
+    );
   });
 
   test("still run once when the session-cache cleanup fails after the deletion commits", async () => {

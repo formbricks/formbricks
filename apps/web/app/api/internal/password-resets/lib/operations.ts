@@ -22,8 +22,9 @@ const refused = ({ requestId, instance }: TRequestMeta, reason: string, detail: 
 
 /**
  * `POST /api/internal/password-resets`: set a new password with a reset token. Pre-login, so charged to the
- * client's IP. Session revocation, the security notification email and the audit event happen inside
- * Better Auth (`revokeSessionsOnPasswordReset`, `onPasswordReset` in `auth.ts`).
+ * client's IP. Session revocation happens inside Better Auth (`revokeSessionsOnPasswordReset`); the grant
+ * revocation, security notification email and audit event run from its after-commit account hook
+ * (password-reset-follow-ups.ts, wired in `auth.ts`).
  */
 export async function completePasswordResetOperation({
   body,
