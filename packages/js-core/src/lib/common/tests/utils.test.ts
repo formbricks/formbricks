@@ -376,6 +376,21 @@ describe("utils.ts", () => {
 
       expect(getCustomCss(settings, survey)).toEqual({ workspace: undefined, survey: surveyCss });
     });
+
+    test("renders the CSS of the survey's own brand kit instead of the workspace CSS", () => {
+      const kitCss = { light: "@layer fb-workspace {/* other kit */}", dark: "@layer fb-workspace-dark {}" };
+      const settings = { customCss: workspaceCss } as unknown as TWorkspaceStateSettings;
+      const survey = { brandKitCustomCss: kitCss, customCss: surveyCss } as unknown as TWorkspaceStateSurvey;
+
+      expect(getCustomCss(settings, survey)).toEqual({ workspace: kitCss, survey: surveyCss });
+    });
+
+    test("renders no kit CSS when the survey's brand kit has none, even if the workspace CSS exists", () => {
+      const settings = { customCss: workspaceCss } as unknown as TWorkspaceStateSettings;
+      const survey = { brandKitCustomCss: null } as unknown as TWorkspaceStateSurvey;
+
+      expect(getCustomCss(settings, survey)).toEqual({ workspace: null, survey: undefined });
+    });
   });
 
   // ---------------------------------------------------------------------------------
