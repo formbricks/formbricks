@@ -301,9 +301,16 @@ export const ZSurveySlug = z
 
 export type TSurveySlug = z.infer<typeof ZSurveySlug>;
 
+/** Read nowhere since per-survey styling replaced them (ENG-7488); a later release removes them. */
+const deprecatedWorkspaceOverwrite = {
+  deprecated: true,
+  description:
+    "Deprecated: no survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.",
+};
+
 export const ZSurveyWorkspaceOverwrites = z.object({
-  brandColor: ZColor.nullish(),
-  highlightBorderColor: ZColor.nullish(),
+  brandColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
+  highlightBorderColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
   placement: ZPlacement.nullish(),
   clickOutsideClose: z.boolean().nullish(),
   overlay: ZOverlay.nullish(),
