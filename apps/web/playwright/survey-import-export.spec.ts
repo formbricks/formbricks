@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import { expect } from "@playwright/test";
+import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Page } from "playwright";
@@ -21,7 +22,7 @@ import { tableRow } from "./utils/table-toolbar";
  */
 
 // Unique per run and per worker, so parallel runs never share a user or a survey name.
-const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
 
 type TI18n = { default: string; [languageCode: string]: string };
 

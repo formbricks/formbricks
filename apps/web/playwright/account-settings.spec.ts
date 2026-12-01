@@ -1,4 +1,5 @@
 import { expect } from "@playwright/test";
+import { randomInt } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilURL } from "./utils/click-until";
@@ -14,7 +15,7 @@ import { seedPublishedSurvey } from "./utils/seed";
  * (`PASSWORD_RESET_DISABLED`, no identity provider), so their routes are covered by route tests instead.
  */
 
-const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
 
 const storedUser = (id: string) =>
   prisma.user.findUniqueOrThrow({
