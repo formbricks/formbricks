@@ -1,0 +1,267 @@
+import { NextRequest } from "next/server";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { DELETE, GET as GET_ONE, PATCH } from "./[brandKitId]/route";
+import { GET, POST } from "./route";
+
+const mocks = vi.hoisted(() => ({
+  can: vi.fn(),
+  getSession: vi.fn(),
+  isMultipleKitsAllowed: vi.fn(),
+  list: vi.fn(),
+  create: vi.fn(),
+  get: vi.fn(),
+  getOrganizationId: vi.fn(),
+  update: vi.fn(),
+  remove: vi.fn(),
+  queueAuditEvent: vi.fn(),
+}));
+
+vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getMultipleBrandKitsPermission: mocks.isMultipleKitsAllowed,
+}));
+vi.mock("@/modules/brand-kits/lib/kits", () => ({
+  listBrandKits: mocks.list,
+  createBrandKit: mocks.create,
+  getBrandKit: mocks.get,
+  getBrandKitOrganizationId: mocks.getOrganizationId,
+  updateBrandKit: mocks.update,
+  deleteBrandKit: mocks.remove,
+}));
+vi.mock("@/modules/custom-css/lib/service", async () => {
+  const { InvalidInputError, OperationNotAllowedError } = await import("@formbricks/types/errors");
+  class CustomCssPlanRequiredError extends OperationNotAllowedError {
+    constructor() {
+      super("Custom CSS needs the Scale plan");
+    }
+  }
+  class CustomCssInvalidError extends InvalidInputError {
+    constructor(readonly errors: unknown[]) {
+      super("Custom CSS could not be saved");
+    }
+  }
+  return { CustomCssPlanRequiredError, CustomCssInvalidError };
+});
+vi.mock("@formbricks/database", () => ({ prisma: {} }));
+vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
+vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
+vi.mock("@/modules/core/rate-limit/helpers", () => ({
+  applyRateLimit: vi.fn().mockResolvedValue(undefined),
+}));
+vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
+vi.mock("@/app/lib/api/with-api-logging", () => ({
+  buildAuditLogBaseObject: vi.fn((action: string, targetType: string) => ({
+    action,
+    targetType,
+    status: "failure",
+  })),
+}));
+vi.mock("@formbricks/logger", () => ({
+  logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })), error: vi.fn() },
+}));
+vi.mock("server-only", () => ({}));
+
+const { BrandKitInUseError, BrandKitNameTakenError, BrandKitsPlanRequiredError } =
+  await import("@/modules/brand-kits/lib/kit-errors");
+const { CustomCssPlanRequiredError, CustomCssInvalidError } =
+  await import("@/modules/custom-css/lib/service");
+
+const ORG_ID = "clorg11111111111111111111";
+const OTHER_ORG_ID = "clorg22222222222222222222";
+const USER_ID = "cluser1111111111111111111";
+const KIT_ID = "clkit11111111111111111111";
+const WS_1 = "clws111111111111111111111";
+
+const KIT = {
+  id: KIT_ID,
+  name: "AEG",
+  styling: { allowStyleOverwrite: true },
+  logo: null,
+  faviconUrl: null,
+  availability: "all",
+  isOrganizationDefault: false,
+  defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
+  surveyCount: 21,
+  customCss: null,
+  linkPreviewImageUrl: null,
+  logoPlacement: "topLeft",
+  updatedAt: "2026-12-01T00:00:00.000Z",
+};
+
+const collectionUrl = `http://localhost/api/internal/organizations/${ORG_ID}/brand-kits`;
+const collectionContext = { params: Promise.resolve({ organizationId: ORG_ID }) };
+const kitUrl = `${collectionUrl}/${KIT_ID}`;
+const kitContext = { params: Promise.resolve({ organizationId: ORG_ID, brandKitId: KIT_ID }) };
+
+const write = (method: string, url: string, body?: unknown) =>
+  new NextRequest(url, {
+    method,
+    headers: { "Content-Type": "application/json", ...SAME_ORIGIN_HEADERS },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+  });
+
+const lastAudit = () => mocks.queueAuditEvent.mock.calls.at(-1)?.[0];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
+  mocks.can.mockResolvedValue(true);
+  mocks.isMultipleKitsAllowed.mockResolvedValue(false);
+  mocks.getOrganizationId.mockResolvedValue(ORG_ID);
+  mocks.queueAuditEvent.mockResolvedValue(undefined);
+});
+
+describe("GET /api/internal/organizations/{organizationId}/brand-kits", () => {
+  test("lists the kits with their usage for owners and managers", async () => {
+    mocks.list.mockResolvedValue([KIT]);
+
+    const response = await GET(new NextRequest(collectionUrl), collectionContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual([KIT]);
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage", {
+      type: "organization",
+      id: ORG_ID,
+    });
+  });
+
+  test("answers 401 without a session and 403 to a member", async () => {
+    mocks.getSession.mockResolvedValueOnce(null);
+    expect((await GET(new NextRequest(collectionUrl), collectionContext)).status).toBe(401);
+
+    mocks.can.mockResolvedValueOnce(false);
+    expect((await GET(new NextRequest(collectionUrl), collectionContext)).status).toBe(403);
+    expect(mocks.list).not.toHaveBeenCalled();
+  });
+});
+
+describe("POST /api/internal/organizations/{organizationId}/brand-kits", () => {
+  test("creates a kit under the organization's plan, answers 201 and audits it", async () => {
+    mocks.create.mockResolvedValue({ id: KIT_ID });
+    mocks.get.mockResolvedValue(KIT);
+
+    const response = await POST(write("POST", collectionUrl, { name: "AEG" }), collectionContext);
+
+    expect(response.status).toBe(201);
+    expect(response.headers.get("Location")).toBe(
+      `/api/internal/organizations/${ORG_ID}/brand-kits/${KIT_ID}`
+    );
+    expect(mocks.create).toHaveBeenCalledWith({
+      organizationId: ORG_ID,
+      name: "AEG",
+      isMultipleKitsAllowed: false,
+    });
+    expect(lastAudit()).toMatchObject({ action: "created", targetType: "brandKit", targetId: KIT_ID });
+  });
+
+  test("answers the plan problem for another kit without the plan, and 409 for a taken name", async () => {
+    mocks.create.mockRejectedValueOnce(new BrandKitsPlanRequiredError());
+    const plan = await POST(write("POST", collectionUrl, { name: "AEG" }), collectionContext);
+    expect(plan.status).toBe(403);
+    expect((await plan.json()).code).toBe("brand_kits_plan_required");
+
+    mocks.create.mockRejectedValueOnce(new BrandKitNameTakenError());
+    const taken = await POST(write("POST", collectionUrl, { name: "AEG" }), collectionContext);
+    expect(taken.status).toBe(409);
+    expect((await taken.json()).code).toBe("brand_kit_name_taken");
+  });
+
+  test("refuses a blank or overlong name and stray fields", async () => {
+    expect(
+      (await POST(write("POST", collectionUrl, { name: "x".repeat(101) }), collectionContext)).status
+    ).toBe(400);
+    expect(
+      (await POST(write("POST", collectionUrl, { name: "AEG", styling: {} }), collectionContext)).status
+    ).toBe(400);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+});
+
+describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}", () => {
+  test("reads a kit after the kit's own manage check", async () => {
+    mocks.get.mockResolvedValue(KIT);
+
+    const response = await GET_ONE(new NextRequest(kitUrl), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual(KIT);
+    expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "brandKit.manage", {
+      type: "brandKit",
+      id: KIT_ID,
+    });
+  });
+
+  test("answers 403 for a kit of another organization or an unknown kit, without asking further", async () => {
+    mocks.getOrganizationId.mockResolvedValueOnce(OTHER_ORG_ID);
+    expect((await GET_ONE(new NextRequest(kitUrl), kitContext)).status).toBe(403);
+
+    mocks.getOrganizationId.mockResolvedValueOnce(null);
+    expect((await GET_ONE(new NextRequest(kitUrl), kitContext)).status).toBe(403);
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  test("saves a kit and audits the change", async () => {
+    mocks.update.mockResolvedValue({
+      kit: { ...KIT, name: "AEG Germany" },
+      previous: { name: "AEG", styling: KIT.styling, logo: null, customCss: null },
+      customCssWarnings: [],
+    });
+    const body = {
+      name: "AEG Germany",
+      styling: { allowStyleOverwrite: true, brandColor: { light: "#ff0000" } },
+      logo: null,
+      customCss: { light: ".fb { color: red; }", dark: null },
+    };
+
+    const response = await PATCH(write("PATCH", kitUrl, body), kitContext);
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toMatchObject({
+      kit: { name: "AEG Germany" },
+      customCssWarnings: [],
+    });
+    expect(mocks.update).toHaveBeenCalledWith({
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      ...body,
+      principal: USER_ID,
+    });
+    expect(lastAudit()).toMatchObject({ action: "updated", targetType: "brandKit", targetId: KIT_ID });
+  });
+
+  test("maps CSS the plan or the processor refuses", async () => {
+    mocks.update.mockRejectedValueOnce(new CustomCssPlanRequiredError());
+    const plan = await PATCH(write("PATCH", kitUrl, { customCss: { light: "a{}", dark: null } }), kitContext);
+    expect(plan.status).toBe(403);
+    expect((await plan.json()).code).toBe("custom_css_plan_required");
+
+    mocks.update.mockRejectedValueOnce(
+      new CustomCssInvalidError([
+        { code: "parse_error", scope: "workspace", appearance: "light", line: 1, column: 1, reason: "Bad" },
+      ])
+    );
+    expect(
+      (await PATCH(write("PATCH", kitUrl, { customCss: { light: "a{", dark: null } }), kitContext)).status
+    ).toBe(422);
+  });
+
+  test("deletes an unused kit, and answers 409 with what still uses a kit in use", async () => {
+    mocks.remove.mockResolvedValueOnce(undefined);
+    expect((await DELETE(write("DELETE", kitUrl), kitContext)).status).toBe(204);
+    expect(lastAudit()).toMatchObject({ action: "deleted", targetType: "brandKit", targetId: KIT_ID });
+
+    const usage = {
+      surveys: [
+        { id: "clsv1111111111111111111111", name: "NPS", workspaceId: WS_1, workspaceName: "Germany" },
+      ],
+      surveyCount: 21,
+      workspaces: [{ id: WS_1, name: "Germany" }],
+      isOrganizationDefault: true,
+    };
+    mocks.remove.mockRejectedValueOnce(new BrandKitInUseError(usage));
+    const inUse = await DELETE(write("DELETE", kitUrl), kitContext);
+    expect(inUse.status).toBe(409);
+    expect(await inUse.json()).toMatchObject({ code: "brand_kit_in_use", details: usage });
+  });
+});

@@ -16,3 +16,5 @@ Kits belong to the organization. A kit is available in all workspaces or in sele
 - The survey's kit column is required, so a survey can never be without a look.
 - A kit in use by a survey, or as a Workspace default kit or the Organization default kit, cannot be deleted. Narrowing a kit's availability is blocked the same way; nothing is reassigned automatically.
 - The Appearance page edits the Workspace default kit until it becomes a kit picker.
+- Saving a kit drops the cached environment state of every workspace the kit reaches (all of the organization's workspaces while it is available in all of them), so app surveys show the change without waiting for the cache.
+- Every plan has one kit. Only creating another is gated: Scale on Cloud, read from the Scale-only `custom-css` entitlement because the Stripe catalog has no kit feature, or any active Enterprise licence self-hosted. Existing kits stay editable and usable after a downgrade.

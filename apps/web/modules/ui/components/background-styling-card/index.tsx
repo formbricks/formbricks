@@ -25,6 +25,8 @@ interface BackgroundStylingCardProps {
   isUnsplashConfigured: boolean;
   form: UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
   isStorageConfigured: boolean;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  embedded?: boolean;
 }
 
 export const BackgroundStylingCard = ({
@@ -38,12 +40,13 @@ export const BackgroundStylingCard = ({
   isUnsplashConfigured,
   form,
   isStorageConfigured = true,
+  embedded = false,
 }: Readonly<BackgroundStylingCardProps>) => {
   const { t } = useTranslation();
 
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
@@ -51,10 +54,12 @@ export const BackgroundStylingCard = ({
       className={cn(
         // No hover effect while disabled: the card cannot be opened.
         open || disabled ? "" : "hover:bg-slate-50",
-        "w-full space-y-2 rounded-lg border border-slate-300 bg-white"
+        "w-full space-y-2 rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
       )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         data-testid="background-styling-card-trigger"
         className={cn(
@@ -89,7 +94,7 @@ export const BackgroundStylingCard = ({
         </div>
       </Collapsible.CollapsibleTrigger>
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="pt-1 text-slate-600" />
+        <hr className={cn("pt-1 text-slate-600", embedded && "hidden")} />
         <div className="flex flex-col gap-6 p-6 pt-2">
           <FormField
             control={form.control}

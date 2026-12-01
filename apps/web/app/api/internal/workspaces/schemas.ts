@@ -55,7 +55,7 @@ const STYLING_NUMBER_RANGES: Record<string, { min: number; max: number }> = {
  * shared schema gains later is bounded without a change here. `strictDeep` has already refused unknown
  * keys, and styling nests two levels deep (`background.bg`, `brandColor.light`).
  */
-const checkStylingValues = (value: unknown, path: string[], ctx: z.RefinementCtx): void => {
+export const checkStylingValues = (value: unknown, path: string[], ctx: z.RefinementCtx): void => {
   const key = path.slice(1).join(".");
   if (typeof value === "string") {
     checkStringMax(ctx, value, STYLING_TEXT_CAPS[key] ?? STYLING_TEXT_MAX_LENGTH, path);

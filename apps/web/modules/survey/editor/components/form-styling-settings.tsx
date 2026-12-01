@@ -33,6 +33,8 @@ type FormStylingSettingsProps = {
    * value is what the survey renders in while its own styling has no Page font yet: the workspace's.
    */
   pageFontFallback?: boolean;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  embedded?: boolean;
 };
 
 export const FormStylingSettings = ({
@@ -44,6 +46,7 @@ export const FormStylingSettings = ({
   onSuggestColorsClick,
   brandColorNotice,
   pageFontFallback,
+  embedded = false,
 }: Readonly<FormStylingSettingsProps>) => {
   const { t } = useTranslation();
   // In Dark the brand color field shows an "Automatic" hint under the input; the button keeps the
@@ -57,14 +60,18 @@ export const FormStylingSettings = ({
 
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
       }}
-      className="w-full rounded-lg border border-slate-300 bg-white">
+      className={cn(
+        "w-full rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
+      )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         className={cn(
           "w-full cursor-pointer rounded-lg hover:bg-slate-50",
@@ -92,7 +99,7 @@ export const FormStylingSettings = ({
       </Collapsible.CollapsibleTrigger>
 
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="py-1 text-slate-600" />
+        <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
 
         <div className="flex flex-col gap-6 p-6">
           {!isSettingsPage && (

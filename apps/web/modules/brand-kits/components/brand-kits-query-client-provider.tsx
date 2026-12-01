@@ -3,7 +3,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 
-/** The query client of a page with a brand kit picker outside the survey editor (the Appearance page). */
+/** The query client of the brand kit pages outside the survey editor: Brand kits, the kit editor, Appearance. */
 export const BrandKitsQueryClientProvider = ({ children }: Readonly<{ children: ReactNode }>) => {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { mutations: { retry: false } } }));
 

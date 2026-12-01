@@ -83,6 +83,8 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations/{organizationId}/billing/setup-checkout-upgrades` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/setup-checkout-upgrades/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/stripe-setups` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/stripe-setups/route.ts` |
 | `/api/internal/organizations/{organizationId}/billing/upgrade-charge-preview` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/billing/upgrade-charge-preview/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/route.ts` |
+| `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}` | GET, PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/route.ts` |
 | `/api/internal/organizations/{organizationId}/email-logo` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/email-logo/route.ts` |
 | `/api/internal/organizations/{organizationId}/favicon` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/favicon/route.ts` |
 | `/api/internal/organizations/{organizationId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/test-emails/route.ts` |
