@@ -518,6 +518,14 @@ const resolveDisplayLanguage = (
 let surveysLoadPromise: Promise<TFormbricksSurveys> | null = null;
 
 /**
+ * Empty until a load of the renderer fails on this page; then a query no cache has stored, which the
+ * next load (on the next trigger) appends. `/js/*` is cached by the browser for an hour and at the CDN
+ * for up to 30 days, so a cut-off copy held in either would otherwise come back on every retry
+ * (ENG-7387). The first load keeps the URL the prefetch warmed.
+ */
+let retryQuery = "";
+
+/**
  * Content hash of the survey renderer this SDK was built against, inlined by the production build (see
  * `vite.config.ts`). `/js/*` is served with a 30-day `s-maxage` (`apps/web/next.config.mjs`), so without
  * a token that moves with the renderer a new SDK could be handed a month-old cached renderer, which
@@ -525,7 +533,10 @@ let surveysLoadPromise: Promise<TFormbricksSurveys> | null = null;
  */
 declare const __FB_SURVEY_RENDERER_HASH__: string;
 
-/** The renderer URL, the same for the load and the prefetch so the load reuses the prefetched file. */
+/**
+ * The renderer URL, the same for the first load and the prefetch so the load reuses the prefetched file.
+ * A load after a failed one appends `retryQuery`.
+ */
 const getSurveysScriptUrl = (appUrl: string): string => {
   const version = typeof __FB_SURVEY_RENDERER_HASH__ === "string" ? __FB_SURVEY_RENDERER_HASH__ : "dev";
   return `${appUrl}/js/surveys.umd.cjs?v=${version}`;
@@ -577,22 +588,18 @@ export const loadFormbricksSurveysExternally = (): Promise<TFormbricksSurveys> =
   surveysLoadPromise = new Promise<TFormbricksSurveys>((resolve, reject: (error: unknown) => void) => {
     const config = Config.getInstance();
     const script = document.createElement("script");
-    script.src = getSurveysScriptUrl(config.get().appUrl);
-    script.async = true;
-    script.onload = () => {
-      waitForSurveysGlobal()
-        .then(resolve)
-        .catch((error: unknown) => {
-          surveysLoadPromise = null;
-          console.error("Failed to load Formbricks Surveys library:", error);
-          reject(new Error(`Failed to load Formbricks Surveys library`));
-        });
-    };
-    script.onerror = (error) => {
+    const failLoad = (error: unknown): void => {
       surveysLoadPromise = null;
+      retryQuery = `&retry=${Date.now()}`;
       console.error("Failed to load Formbricks Surveys library:", error);
       reject(new Error(`Failed to load Formbricks Surveys library`));
     };
+    script.src = getSurveysScriptUrl(config.get().appUrl) + retryQuery;
+    script.async = true;
+    script.onload = () => {
+      waitForSurveysGlobal().then(resolve).catch(failLoad);
+    };
+    script.onerror = failLoad;
     document.head.appendChild(script);
   });
 
