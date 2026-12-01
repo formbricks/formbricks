@@ -1,5 +1,6 @@
 import "server-only";
-import type { TAuthzedRelationship } from "./client";
+import type { TAuthzedRelationship, TAuthzedRelationshipUpdate } from "./client";
+import { dashboardRelationshipKey } from "./dashboard-relationships";
 import { BRAND_KIT_RELATIONS } from "./relationship-map";
 
 /**
@@ -83,3 +84,50 @@ export const toBrandKitProjectionRow = (
             .map(({ workspaceId }) => workspaceId)
         ),
 });
+
+/**
+ * The updates that turn a kit's observed edges into exactly the expected set: a touch for each expected
+ * edge the graph lacks, a delete for each observed edge the kit no longer implies. Edges already in place
+ * are left alone (the projector reads them fully consistently under the kit's advisory lock), so a kit's
+ * diff stays within one write: its organization edge, the all-workspaces marker and at most
+ * `BRAND_KIT_AVAILABILITY_MAX_WORKSPACES` (500) workspace edges on each side, so swapping 500 selected
+ * workspaces for 500 others is 1,000 updates, one `AUTHZED_MAX_RELATIONSHIP_UPDATES` write.
+ */
+export const diffBrandKitRelationships = (
+  current: ReadonlyArray<TAuthzedRelationship>,
+  expected: ReadonlyArray<TAuthzedRelationship>
+): TAuthzedRelationshipUpdate[] => {
+  const currentKeys = new Set(current.map(dashboardRelationshipKey));
+  const expectedKeys = new Set(expected.map(dashboardRelationshipKey));
+  return [
+    ...expected
+      .filter((relationship) => !currentKeys.has(dashboardRelationshipKey(relationship)))
+      .map((relationship): TAuthzedRelationshipUpdate => ({ operation: "touch", relationship })),
+    ...current
+      .filter((relationship) => !expectedKeys.has(dashboardRelationshipKey(relationship)))
+      .map((relationship): TAuthzedRelationshipUpdate => ({ operation: "delete", relationship })),
+  ];
+};
+
+/**
+ * A kit's updates as write groups of at most `maxUpdates`. A diff that fits stays one group, so it lands
+ * atomically. A larger one, possible only when the graph holds edges PostgreSQL never implied, is split
+ * with every delete before any touch, so no intermediate state grants more than the old or the new set,
+ * and the projection converges instead of failing the kit on every pass.
+ */
+export const groupBrandKitUpdates = (
+  updates: ReadonlyArray<TAuthzedRelationshipUpdate>,
+  maxUpdates: number
+): TAuthzedRelationshipUpdate[][] => {
+  if (updates.length === 0) return [];
+  if (updates.length <= maxUpdates) return [[...updates]];
+  const ordered = [
+    ...updates.filter(({ operation }) => operation === "delete"),
+    ...updates.filter(({ operation }) => operation !== "delete"),
+  ];
+  const groups: TAuthzedRelationshipUpdate[][] = [];
+  for (let start = 0; start < ordered.length; start += maxUpdates) {
+    groups.push(ordered.slice(start, start + maxUpdates));
+  }
+  return groups;
+};

@@ -2,11 +2,17 @@ import "server-only";
 import { status } from "@grpc/grpc-js";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
-import { type TBrandKitProjectionRow, expectedBrandKitRelationships } from "./brand-kit-relationships";
+import { mapWithConcurrency } from "@/lib/utils/map-with-concurrency";
+import {
+  type TBrandKitProjectionRow,
+  diffBrandKitRelationships,
+  expectedBrandKitRelationships,
+  groupBrandKitUpdates,
+} from "./brand-kit-relationships";
 import { readBrandKitProjectionRows } from "./brand-kit-source";
 import type { TAuthzedClient, TAuthzedRelationshipFilter, TAuthzedRelationshipUpdate } from "./client";
 import { getAuthzedClient } from "./client";
-import { diffDashboardRelationships } from "./dashboard";
+import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES, AUTHZED_MAX_RELATIONSHIP_UPDATES } from "./constants";
 import { AuthzedError } from "./errors";
 import {
   AUTHZED_MAX_RECONCILIATION_PASSES,
@@ -27,8 +33,8 @@ export { expectedBrandKitRelationships, type TBrandKitProjectionRow } from "./br
  * `BrandKitWorkspace` rows (narrowed to workspaces of its organization). The graph never holds a fact on
  * its own, so a rebuild from an empty graph restores everything.
  *
- * Each kit is reconciled to exactly the set its row implies: every expected edge is touched and every
- * other edge on the kit deleted, in one write per kit, so switching availability never passes through a
+ * Each kit is reconciled to exactly the set its row implies: every missing expected edge is touched and
+ * every other edge on the kit deleted, in one write per kit (`diffBrandKitRelationships`), so switching availability never passes through a
  * state with both the all-workspaces marker and workspace edges, or with neither. A pass re-reads the
  * rows after writing and repeats while they moved, and reconciles of one kit never overlap (a per-kit
  * advisory lock held for the whole read-write-re-read), like the dashboard projector (`./dashboard`).
@@ -88,26 +94,28 @@ const writeSnapshot = async (
   deadline: number
 ): Promise<void> => {
   const kitsById = new Map(snapshot.map((row) => [row.id, row]));
-  const updateGroups: TAuthzedRelationshipUpdate[][] = [];
-  const deletionFilters: TAuthzedRelationshipFilter[] = [];
+  // A deleted kit is not a revocation (see the trigger migration): every kit decision resolves the row in
+  // PostgreSQL first, so its leftover edges grant nothing.
+  const deletionFilters: TAuthzedRelationshipFilter[] = brandKitIds
+    .filter((brandKitId) => !kitsById.has(brandKitId))
+    .map((brandKitId) => ({ resourceId: brandKitId, resourceType: "brand_kit" }));
 
-  // Sequential: one kit's relationships in flight at a time.
-  for (const brandKitId of brandKitIds) {
-    const row = kitsById.get(brandKitId);
-    if (!row) {
-      // A deleted kit is not a revocation (see the trigger migration): every kit decision resolves the
-      // row in PostgreSQL first, so its leftover edges grant nothing.
-      deletionFilters.push({ resourceId: brandKitId, resourceType: "brand_kit" });
-      continue;
-    }
-    const { relationships: current } = await readAllRelationships(client, {
-      resourceId: brandKitId,
-      resourceType: "brand_kit",
-    }); // NOSONAR
-    updateGroups.push(diffDashboardRelationships(current, expectedBrandKitRelationships(row)));
-  }
+  // The kits' reads are independent: a bounded number in flight, so a reconcile of many kits doesn't
+  // spend its write window on sequential reads. Each kit's updates stay one group (`groupBrandKitUpdates`).
+  const updateGroups = (
+    await mapWithConcurrency(snapshot, AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES, async (row) => {
+      const { relationships: current } = await readAllRelationships(client, {
+        resourceId: row.id,
+        resourceType: "brand_kit",
+      });
+      return groupBrandKitUpdates(
+        diffBrandKitRelationships(current, expectedBrandKitRelationships(row)),
+        AUTHZED_MAX_RELATIONSHIP_UPDATES
+      );
+    })
+  ).flat();
 
-  for (const batch of packRelationshipUpdateGroups(updateGroups.filter((group) => group.length > 0))) {
+  for (const batch of packRelationshipUpdateGroups(updateGroups)) {
     await writeBeforeDeadline(client, batch, deadline); // NOSONAR
   }
   await deleteRelationshipsInBoundedBatches(client, deletionFilters, () => assertBeforeDeadline(deadline));

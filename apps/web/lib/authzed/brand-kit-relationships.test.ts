@@ -1,5 +1,10 @@
 import { describe, expect, test } from "vitest";
-import { expectedBrandKitRelationships, toBrandKitProjectionRow } from "./brand-kit-relationships";
+import {
+  diffBrandKitRelationships,
+  expectedBrandKitRelationships,
+  groupBrandKitUpdates,
+  toBrandKitProjectionRow,
+} from "./brand-kit-relationships";
 
 const edge = (relation: string, subjectType: string, subjectId: string, kitId = "kit-1") => ({
   relation,
@@ -59,5 +64,61 @@ describe("toBrandKitProjectionRow", () => {
         workspaces: [{ workspace: { organizationId: "org-1" }, workspaceId: "ws-1" }],
       }).workspaceIds
     ).toEqual([]);
+  });
+});
+
+describe("diffBrandKitRelationships", () => {
+  const workspaces = (prefix: string, count: number) =>
+    Array.from({ length: count }, (_, index) => edge("workspace", "workspace", `${prefix}-${index}`));
+
+  test("touches only the missing expected edges and deletes the edges the kit no longer implies", () => {
+    const organization = edge("organization", "organization", "org-1");
+    const kept = edge("workspace", "workspace", "ws-kept");
+    const added = edge("workspace", "workspace", "ws-added");
+    const stale = edge("workspace", "workspace", "ws-stale");
+
+    expect(diffBrandKitRelationships([organization, kept, stale], [organization, kept, added])).toEqual([
+      { operation: "touch", relationship: added },
+      { operation: "delete", relationship: stale },
+    ]);
+  });
+
+  test("swapping 500 selected workspaces for 500 others fits one write", () => {
+    const organization = edge("organization", "organization", "org-1");
+    const updates = diffBrandKitRelationships(
+      [organization, ...workspaces("old", 500)],
+      [organization, ...workspaces("new", 500)]
+    );
+
+    expect(updates).toHaveLength(1_000);
+    expect(groupBrandKitUpdates(updates, 1_000)).toEqual([updates]);
+  });
+});
+
+describe("groupBrandKitUpdates", () => {
+  const touch = (id: string) => ({
+    operation: "touch" as const,
+    relationship: edge("workspace", "workspace", id),
+  });
+  const remove = (id: string) => ({
+    operation: "delete" as const,
+    relationship: edge("workspace", "workspace", id),
+  });
+
+  test("keeps a kit's updates in one group while they fit one write", () => {
+    const updates = [touch("a"), remove("b")];
+    expect(groupBrandKitUpdates(updates, 2)).toEqual([updates]);
+  });
+
+  test("an empty diff writes nothing", () => {
+    expect(groupBrandKitUpdates([], 2)).toEqual([]);
+  });
+
+  test("splits a diff larger than one write, deletes first, so no step grants more than either side", () => {
+    expect(groupBrandKitUpdates([touch("a"), touch("b"), remove("c"), remove("d"), remove("e")], 2)).toEqual([
+      [remove("c"), remove("d")],
+      [remove("e"), touch("a")],
+      [touch("b")],
+    ]);
   });
 });
