@@ -3,14 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
-import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
-import { useFocusWhenSettled } from "@/modules/ee/two-factor-auth/hooks/use-focus-when-settled";
+import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useStartTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
-import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
+import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   type TTwoFactorPasswordFormData,
-  getTwoFactorFieldErrorMessage,
   getTwoFactorPasswordFormSchema,
 } from "@/modules/ee/two-factor-auth/lib/validate-two-factor-forms";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
@@ -42,26 +40,16 @@ export const ConfirmPasswordForm = ({
     resolver: zodResolver(getTwoFactorPasswordFormSchema(t)),
   });
   const startEnrollment = useStartTwoFactorEnrollment();
-  const focusWhenSettled = useFocusWhenSettled(startEnrollment.isPending, form.setFocus);
+  const onEnrollmentError = useTwoFactorErrorHandler({
+    form,
+    isPending: startEnrollment.isPending,
+    onBanner,
+    toFormField: () => "password",
+  });
 
   const onSubmit: SubmitHandler<TTwoFactorPasswordFormData> = ({ password }) => {
     onBanner(null);
-    startEnrollment.mutate(
-      { password },
-      {
-        onSuccess: onStarted,
-        onError: (error) => {
-          const dialogError = toTwoFactorDialogError(error);
-          if (dialogError.kind === "banner") {
-            onBanner(dialogError);
-            return;
-          }
-          form.setValue("password", "");
-          form.setError("password", { message: getTwoFactorFieldErrorMessage(dialogError.field, t) });
-          focusWhenSettled("password");
-        },
-      }
-    );
+    startEnrollment.mutate({ password }, { onSuccess: onStarted, onError: onEnrollmentError });
   };
 
   return (

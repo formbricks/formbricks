@@ -4,6 +4,7 @@ import {
   TWO_FACTOR_CODE_MAX_LENGTH,
   TWO_FACTOR_PASSWORD_MAX_LENGTH,
 } from "@/app/api/internal/users/me/two-factor/schemas";
+import type { TTwoFactorField } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 
 /** An authenticator code: the six digits the app shows. */
 export const AUTHENTICATOR_CODE_LENGTH = 6;
@@ -51,7 +52,7 @@ export const getTwoFactorRemovalFormSchema = (t: TFunction) =>
 export type TTwoFactorRemovalFormData = z.infer<ReturnType<typeof getTwoFactorRemovalFormSchema>>;
 
 /** The message under a field the server refused (422). A reused code reads exactly like a wrong one. */
-export const getTwoFactorFieldErrorMessage = (field: "password" | "code" | "backupCode", t: TFunction) => {
+export const getTwoFactorFieldErrorMessage = (field: TTwoFactorField, t: TFunction) => {
   switch (field) {
     case "password":
       return t("workspace.settings.profile.two_factor.wrong_password");

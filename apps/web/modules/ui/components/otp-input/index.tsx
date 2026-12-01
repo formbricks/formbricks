@@ -2,6 +2,7 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Input } from "@/modules/ui/components/input";
+import { getTabbableIndex } from "./tabbable-index";
 
 export type OTPInputProps = {
   readonly value: string;
@@ -120,8 +121,7 @@ export const OTPInput = ({
   // Tab enters the group there and the next Tab leaves it; the arrow keys move inside. With every box
   // tabbable, Tab from an empty first box landed on the second, which `inputOnFocus` sends straight back:
   // a keyboard trap (WCAG 2.1.2) that kept keyboard users from the controls after the code.
-  const firstEmptyIndex = valueItems.indexOf("");
-  const tabbableIndex = firstEmptyIndex === -1 ? valueLength - 1 : firstEmptyIndex;
+  const tabbableIndex = getTabbableIndex(valueItems);
 
   const inputOnFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     const { target } = e;

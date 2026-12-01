@@ -6,7 +6,7 @@ import { handle, signIn } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
 import { auth } from "@/modules/auth/lib/auth";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
-import * as email from "@/modules/email";
+import * as email from "@/modules/email/lib/account-security-emails";
 import { sendEmail } from "@/modules/email/lib/send-email";
 import { POST as CONFIRM } from "./enrollment/confirmation/route";
 import { POST as ENROLL } from "./enrollment/route";
@@ -25,8 +25,8 @@ vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/audit-logs/lib/handler")>()),
   queueAuditEvent: vi.fn(async () => undefined),
 }));
-vi.mock("@/modules/email", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/modules/email")>();
+vi.mock("@/modules/email/lib/account-security-emails", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/modules/email/lib/account-security-emails")>();
   return { ...actual, sendTwoFactorChangedEmail: vi.fn(actual.sendTwoFactorChangedEmail) };
 });
 

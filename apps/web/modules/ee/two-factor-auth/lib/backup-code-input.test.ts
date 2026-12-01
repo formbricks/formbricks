@@ -7,6 +7,7 @@ describe("formatBackupCodeInput", () => {
     ["a1b2", "a1b2"],
     ["a1b2c", "a1b2-c"],
     ["a1b2c3d4e5f60718", "a1b2-c3d4-e5f6-0718"],
+    ["A1B2C3D4E5F60718", "a1b2-c3d4-e5f6-0718"],
     ["A1B2 C3D4 E5F6 0718", "a1b2-c3d4-e5f6-0718"],
     ["a1b2-c3d4-e5f6-0718", "a1b2-c3d4-e5f6-0718"],
     ["a1b2c3d4e5f60718ffff", "a1b2-c3d4-e5f6-0718"],

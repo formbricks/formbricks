@@ -5,12 +5,14 @@ import { useTranslation } from "react-i18next";
 import { ConfirmAuthenticatorCodeForm } from "@/modules/ee/two-factor-auth/components/confirm-authenticator-code-form";
 import { ConfirmPasswordForm } from "@/modules/ee/two-factor-auth/components/confirm-password-form";
 import { DisplayBackupCodes } from "@/modules/ee/two-factor-auth/components/display-backup-codes";
-import {
-  type TTwoFactorBanner,
-  TwoFactorBanner,
-} from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
 import { useIsTwoFactorChangePending } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
+import {
+  type TTwoFactorBanner,
+  type TTwoFactorBannerAction,
+  TWO_FACTOR_BANNERS,
+} from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   Dialog,
   DialogContent,
@@ -63,16 +65,16 @@ export const EnableTwoFactorModal = ({
     onClose();
   };
 
-  const onBannerAction = (action: "close" | "start_over") => {
+  const onBannerAction = (action: TTwoFactorBannerAction) => {
     if (action === "start_over") {
       setBanner(null);
       setStep({ name: "password" });
       return;
     }
-    if (banner?.reason === "already_enabled" || banner?.reason === "backup_codes_unavailable") {
-      onEnabledChange(true);
-      onPendingSetupChange(false);
-    }
+    const twoFactorEnabled = banner ? TWO_FACTOR_BANNERS[banner.reason].twoFactorEnabled : undefined;
+    if (twoFactorEnabled !== undefined) onEnabledChange(twoFactorEnabled);
+    // With 2FA on, no setup is left pending.
+    if (twoFactorEnabled) onPendingSetupChange(false);
     onClose();
   };
 

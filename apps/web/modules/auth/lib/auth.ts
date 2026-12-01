@@ -5,7 +5,7 @@ import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, jwt, twoFactor } from "better-auth/plugins";
+import { genericOAuth, jwt } from "better-auth/plugins";
 import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
@@ -32,7 +32,6 @@ import { ssoGenericOAuthConfig, ssoSocialProviders } from "@/modules/ee/sso/lib/
 import { ssoRecoverySignInPlugin } from "@/modules/ee/sso/lib/better-auth-recovery-signin";
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { EMAIL_VERIFICATION_TTL_SECONDS, USE_SECURE_COOKIES } from "./auth-cookies";
-import { generateBackupCodes } from "./backup-codes";
 import { rejectInactiveUserOnSessionCreate } from "./better-auth-active-user-gate";
 import { runAfterEmailVerificationHooks } from "./better-auth-email-verification";
 import { hibpBreachCheckBeforeHandler } from "./better-auth-hibp";
@@ -48,7 +47,7 @@ import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password
 import { isPasswordSignInRequest } from "./better-auth-request-context";
 import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
 import { trustDeviceBeforeHandler } from "./better-auth-trust-device-gate";
-import { twoFactorVerifyBeforeHandler } from "./better-auth-two-factor-verify";
+import { twoFactorBeforeHandler, twoFactorPlugin } from "./better-auth-two-factor";
 import { healCredentialAccountIssuerBeforeHandler } from "./credential-issuer-heal";
 import { restrictDashboardViewerConsentBeforeHandler } from "./dashboard-viewer-oauth-consent";
 import { requireValidMcpGrantOnConsentBeforeHandler } from "./mcp-grant-consent";
@@ -64,8 +63,6 @@ import { createTemplateKeyedRateLimitStorage } from "./rate-limit-template-key";
 import { redisSecondaryStorage } from "./secondary-storage";
 import { signupPolicyBeforeHandler } from "./signup-policy";
 import { isInSignupRequest } from "./signup-request-context";
-import { TOTP_OPTIONS } from "./totp-step";
-import { refuseHttpSetupConfirmationBeforeHandler } from "./two-factor-setup-confirmation-gate";
 
 const DAY_IN_SECONDS = 60 * 60 * 24;
 
@@ -205,10 +202,11 @@ export const auth = betterAuth({
   // The account-security routes (ENG-7268). Each has a stricter in-app counterpart that calls
   // `auth.api.*` in-process, and a raw POST with a stolen or borrowed session cookie skipped it:
   //
-  //  - `/two-factor/disable` removed 2FA with the password alone, where `disableTwoFactorAuthAction`
-  //    also asks for a TOTP or backup code; `/two-factor/generate-backup-codes` minted fresh codes the
-  //    same way. `/two-factor/enable`, `/get-totp-uri`, `/send-otp` and `/verify-otp` likewise have no
-  //    caller (the login form needs only `/two-factor/verify-totp` and `/verify-backup-code`, which stay).
+  //  - `/two-factor/disable` removed 2FA with the password alone, where the in-app removal route
+  //    (`POST /api/internal/users/me/two-factor/removal`) also asks for a TOTP or backup code;
+  //    `/two-factor/generate-backup-codes` minted fresh codes the same way. `/two-factor/enable`,
+  //    `/get-totp-uri`, `/send-otp` and `/verify-otp` likewise have no caller (the login form needs only
+  //    `/two-factor/verify-totp` and `/verify-backup-code`, which stay).
   //  - `/verify-password` answered valid or invalid at Better Auth's default ~100 per 10 s, around the
   //    5-per-hour limit on account deletion that exists so a stolen session cannot brute-force the password.
   //  - `/change-password` skipped the HIBP check and `ZUserPassword` (ENG-4042); `/change-email` skipped
@@ -519,16 +517,9 @@ export const auth = betterAuth({
       // below (verify / sign-in vs consent). See better-auth-trust-device-gate.ts.
       const trustDevice = trustDeviceBeforeHandler(ctx);
       if (trustDevice) return trustDevice;
-      // ENG-7599 / ADR 0062: on the two verify paths, refuse an authenticator code that was already
-      // accepted (the code rewrite is load-bearing), refuse an unreadable setup with a coded error, clean a
-      // typed backup code up, and copy a setup that only lives in the old User columns (insert-only). After
-      // the trust-device gate, which refuses `trustDevice` on the same paths. Returns a body patch only on
-      // the verify paths, which nothing below matches. See better-auth-two-factor-verify.ts.
-      // ENG-1825: over HTTP, `/two-factor/verify-totp` must not confirm a pending setup; only the in-app
-      // confirmation route may, so the licence check, audit, email and sign-out of other sessions run.
-      // Ahead of the verify hook, so a refused request claims no step. See two-factor-setup-confirmation-gate.ts.
-      await refuseHttpSetupConfirmationBeforeHandler(ctx);
-      const verifyPatch = await twoFactorVerifyBeforeHandler(ctx);
+      // ENG-1825, ENG-7599: the 2FA verify paths' setup-confirmation gate and code checks, after the
+      // trust-device gate. Nothing below matches those paths. See better-auth-two-factor.ts.
+      const verifyPatch = await twoFactorBeforeHandler(ctx);
       if (verifyPatch) return verifyPatch;
       // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
       // cache, so a revoked session mints no authorization code. Ahead of the consent hooks below, which read
@@ -637,20 +628,8 @@ export const auth = betterAuth({
     // so it gets no such guarantee), and for a user with 2FA a correct password alone sets a session
     // that twoFactor()'s after hook then withdraws until the second factor arrives. Ahead of it,
     // oauthProvider() resumed a pending MCP authorization with that session and minted an authorization
-    // code for a password alone (ENG-3933).
-    // TOTP + backup codes, matched to the current otplib setup (6 digits / 30s) and 10 encrypted
-    // backup codes. Trusted-device is off and enforced server-side (`hooks.before`, SEC-17): Better Auth
-    // has no option to disable it, so 2FA is required every login — strict parity. Cutover work (Phase 7): migrate secrets/backup codes out of
-    // User.twoFactorSecret|backupCodes into the twoFactor table, and move the login-time TOTP/
-    // backup challenge out of the credentials authorize into Better Auth's flow.
-    twoFactor({
-      issuer: "Formbricks",
-      skipVerificationOnEnable: false, // require a valid TOTP before 2FA is enabled
-      // Shared with the reuse check's step finder (totp-step.ts), which must match Better Auth's verify.
-      totpOptions: { ...TOTP_OPTIONS },
-      // New codes are 16 lowercase hex characters (`backup-codes.ts`); old 10-character ones keep working.
-      backupCodeOptions: { customBackupCodesGenerate: generateBackupCodes, storeBackupCodes: "encrypted" },
-    }),
+    // code for a password alone (ENG-3933). Options in better-auth-two-factor.ts.
+    twoFactorPlugin,
     // Options extracted to mcp-oauth-provider-options.ts so the DCR/authorize scope semantics are
     // integration-testable against a throwaway Better Auth instance.
     oauthProvider(getMcpOauthProviderOptions()),

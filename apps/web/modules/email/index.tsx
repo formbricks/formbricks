@@ -16,15 +16,11 @@ import {
   renderNewEmailVerification,
   renderPasswordResetNotifyEmail,
   renderResponseFinishedEmail,
-  renderSsoIdentityLinkedEmail,
-  renderSsoRecoveryEmail,
   renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
   renderSurveyRetentionNoticeEmail,
-  renderTwoFactorChangedEmail,
   renderVerificationEmail,
 } from "@formbricks/email";
-import { TEmailTemplateLegalProps } from "@formbricks/email/src/types/email";
 import { logger } from "@formbricks/logger";
 import type { TLinkSurveyEmailData } from "@formbricks/types/email";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
@@ -32,7 +28,7 @@ import type { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserEmail, TUserLocale } from "@formbricks/types/user";
-import { IMPRINT_ADDRESS, IMPRINT_URL, MAIL_FROM, PRIVACY_URL, TERMS_URL, WEBAPP_URL } from "@/lib/constants";
+import { MAIL_FROM, WEBAPP_URL } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import {
   createEmailChangeToken,
@@ -50,8 +46,10 @@ import {
   buildVerificationLinks,
 } from "@/modules/auth/lib/verification-links";
 import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
+import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
+import { legalProps } from "@/modules/email/lib/legal-props";
 import { sendEmail } from "@/modules/email/lib/send-email";
 import { buildVerifiedLinkSurveyUrl } from "@/modules/email/lib/verified-link-survey-url";
 import { resolveStorageUrl } from "@/modules/storage/utils";
@@ -59,13 +57,6 @@ import { resolveStorageUrl } from "@/modules/storage/utils";
 export { IS_SMTP_CONFIGURED } from "@/lib/constants";
 export type { TAttachmentExportFailureReason };
 export { sendEmail } from "@/modules/email/lib/send-email";
-
-const legalProps: TEmailTemplateLegalProps = {
-  privacyUrl: PRIVACY_URL || undefined,
-  termsUrl: TERMS_URL || undefined,
-  imprintUrl: IMPRINT_URL || undefined,
-  imprintAddress: IMPRINT_ADDRESS || undefined,
-};
 
 export type TResponseFinishedEmailSurvey = TElementResponseMappingSurvey &
   // `variables` / `hiddenFields` are the resolver's fallback; `embeddedFields` carries the joined
@@ -126,7 +117,6 @@ export const sendVerificationEmail = async ({
   ssoRecoveryProviderName?: string;
 }): Promise<boolean> => {
   try {
-    const t = await getTranslate(locale);
     const token = createToken(id, {
       expiresIn: linkTtlSeconds,
       purpose,
@@ -141,26 +131,16 @@ export const sendVerificationEmail = async ({
     });
 
     if (purpose === "sso_recovery") {
-      if (!ssoRecoveryProviderName) {
-        throw new Error("An SSO recovery email needs the provider's name");
-      }
-      const html = await renderSsoRecoveryEmail({
+      return await sendSsoRecoveryEmail({
+        email,
+        locale,
         recoveryLink: verifyLink,
         providerName: ssoRecoveryProviderName,
-        // Rounded up: a resend's link can have less than a minute left, and "0 minutes" would be false.
-        linkValidityInMinutes: Math.max(1, Math.ceil(linkTtlSeconds / 60)),
-        t,
-        ...legalProps,
-      });
-      return await sendEmail({
-        emailType: "sso_recovery_verification",
-        auditContext: { trigger: "system" },
-        to: email,
-        subject: t("emails.sso_recovery_email_subject", { provider: ssoRecoveryProviderName }),
-        html,
+        linkTtlSeconds,
       });
     }
 
+    const t = await getTranslate(locale);
     const html = await renderVerificationEmail({
       verificationRequestLink,
       verifyLink,
@@ -327,73 +307,6 @@ export const sendSsoRecoveryFactorsRemovedEmail = async ({
     auditContext: { trigger: "system" },
     to: email,
     subject: t("emails.sso_recovery_factors_removed_email_subject"),
-    html,
-  });
-};
-
-/**
- * Tell a user that an SSO recovery linked a provider to their account (ENG-7420). Sent after the link has
- * committed, only when the recovery removed none of the account's own credentials: that case sends
- * `sendSsoRecoveryFactorsRemovedEmail`, which already says a single sign-on sign-in happened.
- */
-export const sendSsoIdentityLinkedEmail = async ({
-  email,
-  locale,
-  providerName,
-}: {
-  email: string;
-  locale: TUserLocale;
-  providerName: string;
-}): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  const html = await renderSsoIdentityLinkedEmail({
-    providerName,
-    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
-    t,
-    ...legalProps,
-  });
-  return await sendEmail({
-    emailType: "sso_identity_linked",
-    auditContext: { trigger: "system" },
-    to: email,
-    subject: t("emails.sso_identity_linked_email_subject", { provider: providerName }),
-    html,
-  });
-};
-
-/**
- * Tell a user that two-factor authentication was turned on or off for their account (ENG-1825). Sent to the
- * account's own address after the change has committed; the caller logs a failure and never fails the
- * change because of it.
- */
-export const sendTwoFactorChangedEmail = async ({
-  userId,
-  email,
-  locale,
-  change,
-}: {
-  userId: string;
-  email: string;
-  locale: TUserLocale;
-  change: "enabled" | "disabled";
-}): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  const html = await renderTwoFactorChangedEmail({
-    change,
-    // The profile page hosts the 2FA card; there is no separate security settings route.
-    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
-    passwordResetLink: `${WEBAPP_URL}/auth/forgot-password`,
-    t,
-    ...legalProps,
-  });
-  return await sendEmail({
-    emailType: change === "enabled" ? "two_factor_enabled" : "two_factor_disabled",
-    auditContext: { trigger: "user", actorUserId: userId },
-    to: email,
-    subject:
-      change === "enabled"
-        ? t("emails.two_factor_enabled_email_subject")
-        : t("emails.two_factor_disabled_email_subject"),
     html,
   });
 };

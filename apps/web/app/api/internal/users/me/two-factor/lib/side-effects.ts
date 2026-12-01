@@ -4,7 +4,7 @@ import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
-import { sendTwoFactorChangedEmail } from "@/modules/email";
+import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
 
 type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
 

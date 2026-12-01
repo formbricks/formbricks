@@ -7,16 +7,15 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
 import { BackupCodeInput } from "@/modules/ee/two-factor-auth/components/backup-code-input";
+import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
+import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import {
   type TTwoFactorBanner,
-  TwoFactorBanner,
-} from "@/modules/ee/two-factor-auth/components/two-factor-banner";
-import { useFocusWhenSettled } from "@/modules/ee/two-factor-auth/hooks/use-focus-when-settled";
-import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
-import { toTwoFactorDialogError } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
+  TWO_FACTOR_BANNERS,
+} from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   type TTwoFactorRemovalFormData,
-  getTwoFactorFieldErrorMessage,
   getTwoFactorRemovalFormSchema,
 } from "@/modules/ee/two-factor-auth/lib/validate-two-factor-forms";
 import { Button } from "@/modules/ui/components/button";
@@ -57,7 +56,12 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
     resolver: zodResolver(getTwoFactorRemovalFormSchema(t)),
   });
   const removeTwoFactor = useRemoveTwoFactor();
-  const focusWhenSettled = useFocusWhenSettled(removeTwoFactor.isPending, form.setFocus);
+  const onRemovalError = useTwoFactorErrorHandler({
+    form,
+    isPending: removeTwoFactor.isPending,
+    onBanner: setBanner,
+    toFormField: (field) => field,
+  });
   const factor = form.watch("factor");
 
   const onSubmit: SubmitHandler<TTwoFactorRemovalFormData> = (data) => {
@@ -72,22 +76,13 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
         toast.success(t("workspace.settings.profile.two_factor.disabled_toast"));
         onClose();
       },
-      onError: (error) => {
-        const dialogError = toTwoFactorDialogError(error);
-        if (dialogError.kind === "banner") {
-          setBanner(dialogError);
-          return;
-        }
-        const { field } = dialogError;
-        form.setValue(field, "");
-        form.setError(field, { message: getTwoFactorFieldErrorMessage(field, t) });
-        focusWhenSettled(field);
-      },
+      onError: onRemovalError,
     });
   };
 
   const onBannerAction = () => {
-    if (banner?.reason === "already_disabled") onEnabledChange(false);
+    const twoFactorEnabled = banner ? TWO_FACTOR_BANNERS[banner.reason].twoFactorEnabled : undefined;
+    if (twoFactorEnabled !== undefined) onEnabledChange(twoFactorEnabled);
     onClose();
   };
 

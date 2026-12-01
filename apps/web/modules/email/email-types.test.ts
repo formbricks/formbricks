@@ -17,15 +17,14 @@ import {
   sendPasswordResetLinkEmail,
   sendPasswordResetNotifyEmail,
   sendResponseFinishedEmail,
-  sendSsoIdentityLinkedEmail,
   sendSsoRecoveryFactorsRemovedEmail,
   sendSsoSignInHintEmail,
   sendSurveyRetentionNoticeEmail,
-  sendTwoFactorChangedEmail,
   sendVerificationEmail,
   sendVerificationLinkEmail,
   sendVerificationNewEmail,
 } from "./index";
+import { sendSsoIdentityLinkedEmail, sendTwoFactorChangedEmail } from "./lib/account-security-emails";
 
 const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail }));

@@ -57,7 +57,9 @@ vi.mock("@/modules/auth/lib/auth", () => ({
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
   revokeUserSessionsExcept: mocks.revokeUserSessionsExcept,
 }));
-vi.mock("@/modules/email", () => ({ sendTwoFactorChangedEmail: mocks.sendTwoFactorChangedEmail }));
+vi.mock("@/modules/email/lib/account-security-emails", () => ({
+  sendTwoFactorChangedEmail: mocks.sendTwoFactorChangedEmail,
+}));
 vi.mock("next/headers", async (importOriginal) => ({
   ...(await importOriginal<typeof import("next/headers")>()),
   headers: vi.fn(async () => new Headers({ cookie: "formbricks.session_token=old.sig" })),

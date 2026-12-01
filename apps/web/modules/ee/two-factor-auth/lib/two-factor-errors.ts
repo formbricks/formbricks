@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 
 /** The fields a 2FA route can refuse with a 422. */
@@ -15,9 +16,12 @@ export type TTwoFactorBannerReason =
   | "backup_codes_unavailable"
   | "unknown";
 
+/** A banner in a 2FA dialog: why it shows, and for a 429 how long to wait. */
+export type TTwoFactorBanner = { reason: TTwoFactorBannerReason; retryAfterMinutes?: number };
+
 export type TTwoFactorDialogError =
   | { kind: "field"; field: TTwoFactorField }
-  | { kind: "banner"; reason: TTwoFactorBannerReason; retryAfterMinutes?: number };
+  | ({ kind: "banner" } & TTwoFactorBanner);
 
 const FIELDS = new Set<string>(["password", "code", "backupCode"]);
 
@@ -70,21 +74,72 @@ export const toTwoFactorDialogError = (error: unknown): TTwoFactorDialogError =>
   }
 };
 
-/** What the banner's one button does: get the user unstuck, or nothing (the form stays filled). */
-export type TTwoFactorBannerAction = "close" | "start_over" | null;
+/** What the banner's one button does: get the user unstuck by closing the dialog, or by starting over. */
+export type TTwoFactorBannerAction = "close" | "start_over";
 
-/** Which banners offer a way out, and which leave the user to try again. */
-export const getTwoFactorBannerAction = (reason: TTwoFactorBannerReason): TTwoFactorBannerAction => {
-  switch (reason) {
-    case "setup_not_started":
-      return "start_over";
-    case "already_enabled":
-    case "already_disabled":
-    case "not_available":
-    case "session_ended":
-    case "backup_codes_unavailable":
-      return "close";
-    default:
-      return null;
-  }
+interface TTwoFactorBannerConfig {
+  /** The banner's text. Lib code can't call hooks, so the component passes its own `t`. */
+  readonly message: (t: TFunction, banner: TTwoFactorBanner) => string;
+  /** The banner's one button, or none: the form stays filled for another try. */
+  readonly action: TTwoFactorBannerAction | null;
+  /** A warning says the setting changed elsewhere; an error says the request failed. */
+  readonly variant: "warning" | "error";
+  /** Whether 2FA is on, when the banner proves it: the settings switch follows it as the dialog closes. */
+  readonly twoFactorEnabled?: boolean;
+}
+
+/** Everything a 2FA dialog shows and does for each banner. */
+export const TWO_FACTOR_BANNERS: Readonly<Record<TTwoFactorBannerReason, TTwoFactorBannerConfig>> = {
+  already_enabled: {
+    message: (t) => t("workspace.settings.profile.two_factor.already_enabled"),
+    action: "close",
+    variant: "warning",
+    twoFactorEnabled: true,
+  },
+  already_disabled: {
+    message: (t) => t("workspace.settings.profile.two_factor.already_disabled"),
+    action: "close",
+    variant: "warning",
+    twoFactorEnabled: false,
+  },
+  setup_not_started: {
+    message: (t) => t("workspace.settings.profile.two_factor.setup_not_started"),
+    action: "start_over",
+    variant: "error",
+  },
+  not_available: {
+    message: (t) => t("workspace.settings.profile.two_factor.not_available"),
+    action: "close",
+    variant: "error",
+  },
+  rate_limited: {
+    message: (t, { retryAfterMinutes }) =>
+      retryAfterMinutes === undefined
+        ? t("workspace.settings.profile.two_factor.rate_limited_later")
+        : t("workspace.settings.profile.two_factor.rate_limited", { minutes: retryAfterMinutes }),
+    action: null,
+    variant: "error",
+  },
+  session_ended: {
+    message: (t) => t("workspace.settings.profile.two_factor.session_ended"),
+    action: "close",
+    variant: "error",
+  },
+  unreadable: {
+    message: (t) => t("auth.login.two_factor_unreadable"),
+    action: null,
+    variant: "error",
+  },
+  // The confirmation went through, so 2FA is on, but its backup codes can't be shown.
+  backup_codes_unavailable: {
+    message: (t) => t("workspace.settings.profile.two_factor.backup_codes_unavailable"),
+    action: "close",
+    variant: "error",
+    twoFactorEnabled: true,
+  },
+  unknown: {
+    message: (t) => t("workspace.settings.profile.two_factor.something_went_wrong"),
+    action: null,
+    variant: "error",
+  },
 };

@@ -1,12 +1,18 @@
-/** A new backup code: 16 hex characters, shown as `xxxx-xxxx-xxxx-xxxx`. */
-const NEW_CODE_LENGTH = 16;
-/** An old backup code (before 6.3): 10 hex characters, shown as `xxxxx-xxxxx`. */
-const OLD_CODE_LENGTH = 10;
+import {
+  NEW_BACKUP_CODE_GROUPS,
+  OLD_BACKUP_CODE_GROUPS,
+  backupCodeLength,
+  hyphenateBackupCode,
+} from "@/modules/auth/lib/backup-code-shape";
+
+const NEW_CODE_LENGTH = backupCodeLength(NEW_BACKUP_CODE_GROUPS);
+const OLD_CODE_LENGTH = backupCodeLength(OLD_BACKUP_CODE_GROUPS);
 /**
- * Five hex characters, then a hyphen the user typed. Hyphens between the first five are ignored: they are
- * the ones this formatter put in after four characters, before the user's own hyphen showed the old form.
+ * An old code's first group of hex characters, then a hyphen the user typed. Hyphens inside that group are
+ * ignored: they are the ones this formatter put in for a new code, before the user's own hyphen showed the
+ * old form.
  */
-const OLD_CODE_HYPHEN = /^(?:[0-9a-f]-?){5}-/;
+const OLD_CODE_HYPHEN = new RegExp(String.raw`^(?:[0-9a-f]-?){${OLD_BACKUP_CODE_GROUPS[0]}}-`);
 
 /**
  * Formats what the user types into a backup-code field: lowercase hex only, grouped in fours as a new code
@@ -17,8 +23,11 @@ export const formatBackupCodeInput = (raw: string): string => {
   const lower = raw.toLowerCase();
   if (OLD_CODE_HYPHEN.test(lower)) {
     const hex = lower.replaceAll(/[^0-9a-f]/g, "").slice(0, OLD_CODE_LENGTH);
-    return hex.length > 5 ? `${hex.slice(0, 5)}-${hex.slice(5)}` : `${hex}-`;
+    // Keep the hyphen the user typed until the second group starts.
+    return hex.length > OLD_BACKUP_CODE_GROUPS[0]
+      ? hyphenateBackupCode(hex, OLD_BACKUP_CODE_GROUPS)
+      : `${hex}-`;
   }
   const hex = lower.replaceAll(/[^0-9a-f]/g, "").slice(0, NEW_CODE_LENGTH);
-  return hex.match(/.{1,4}/g)?.join("-") ?? "";
+  return hyphenateBackupCode(hex, NEW_BACKUP_CODE_GROUPS);
 };

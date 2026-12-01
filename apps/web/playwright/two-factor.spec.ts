@@ -6,13 +6,13 @@ import { login } from "./utils/helper";
 
 /**
  * Two-factor authentication end to end (ENG-1825): turn it on from the profile with codes from a real TOTP
- * generator, sign in with an authenticator code, see a reused code refused, sign in with a backup code, and
- * turn it off with another backup code. Every change signs out the account's other sessions, which a
- * second browser context proves. One journey with `test.step` phases, because each phase needs the state
- * the one before left.
+ * generator, sign in with an authenticator code, sign in with a backup code, and turn it off with another
+ * backup code. Every change signs out the account's other sessions, which a second browser context proves.
+ * One journey with `test.step` phases, because each phase needs the state the one before left.
  *
- * The emails sent on each change are checked in the route integration tests: the E2E stack has no mail
- * catcher.
+ * Lower levels cover the rest: the emails sent on each change and a reused authenticator code in the
+ * integration tests (the E2E stack has no mail catcher), the backup-code field's formatting in
+ * `formatBackupCodeInput`'s unit tests, and the code boxes' tab order in `getTabbableIndex`'s.
  */
 
 const TOTP_STEP_SECONDS = 30;
@@ -79,7 +79,7 @@ test.describe("Two-factor authentication", () => {
     browser,
     users,
   }) => {
-    // Five sign-ins through the login form and two 2FA dialogs; no step waits for the next code.
+    // Four sign-ins and two 2FA dialogs; no step waits for the next code.
     test.setTimeout(4 * 60 * 1000);
 
     const run = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
@@ -147,9 +147,6 @@ test.describe("Two-factor authentication", () => {
     // The confirmation used the current step. The next step's code is already accepted (the window is one
     // step either way), so sign-in needn't wait for the phone to move on.
     const signInCode = codeAt(secret, 1);
-    // The code stays inside the window until about a minute from now. The reuse check must run before
-    // then, or a refusal could be the window running out rather than the reuse check.
-    const signInCodeValidUntil = Date.now() + 55_000;
 
     await test.step("signs in with an authenticator code", async () => {
       const context = await browser.newContext();
@@ -165,39 +162,15 @@ test.describe("Two-factor authentication", () => {
       }
     });
 
-    await test.step("refuses the same authenticator code a second time", async () => {
-      const context = await browser.newContext();
-      try {
-        const signInPage = await context.newPage();
-        await startSignIn(signInPage, email, name);
-        await typeAuthenticatorCode(signInPage, signInCode);
-        expect(Date.now(), "the code left its window before the reuse check ran").toBeLessThan(
-          signInCodeValidUntil
-        );
-        const verify = signInPage.waitForResponse((response) =>
-          response.url().endsWith("/api/auth/two-factor/verify-totp")
-        );
-        await signInPage.getByRole("button", { name: "Submit" }).click();
-        expect((await verify).ok()).toBe(false);
-        await expect(signInPage).toHaveURL(/\/auth\/login/);
-        expect(await hasSession(context)).toBe(false);
-      } finally {
-        await context.close();
-      }
-    });
-
     const [signInBackupCode, removalBackupCode] = backupCodes;
     // Signed in with a backup code; this session is the one turning 2FA off must sign out.
     const backupCodeSession = await browser.newContext();
     try {
-      await test.step("signs in with a backup code, typed in capitals without hyphens", async () => {
+      await test.step("signs in with a backup code", async () => {
         const signInPage = await backupCodeSession.newPage();
         await startSignIn(signInPage, email, name);
         await signInPage.getByRole("button", { name: "Use a backup code" }).click();
-        const field = signInPage.getByLabel("Backup code");
-        await field.fill(signInBackupCode.replaceAll("-", "").toUpperCase());
-        // The field groups what is typed, the way the code was shown.
-        await expect(field).toHaveValue(signInBackupCode);
+        await signInPage.getByLabel("Backup code").fill(signInBackupCode);
         await signInPage.getByRole("button", { name: "Submit" }).click();
         await expect(signInPage).not.toHaveURL(/\/auth\/login/);
         expect(await hasSession(backupCodeSession)).toBe(true);
@@ -208,12 +181,7 @@ test.describe("Two-factor authentication", () => {
         const dialog = page.getByRole("dialog", { name: "Turn off two-factor authentication" });
         await openDialogFromSwitch(twoFactorSwitch, dialog);
         await dialog.getByLabel("Password", { exact: true }).fill(name);
-        // Tab leaves the empty code boxes for the next control instead of cycling inside them.
-        await dialog.getByRole("textbox", { name: "Digit 1 of 6" }).focus();
-        await page.keyboard.press("Tab");
-        const useBackupCode = dialog.getByRole("button", { name: "Use a backup code instead" });
-        await expect(useBackupCode).toBeFocused();
-        await page.keyboard.press("Enter");
+        await dialog.getByRole("button", { name: "Use a backup code instead" }).click();
 
         const field = dialog.getByLabel("Backup code");
         await field.fill(signInBackupCode);
