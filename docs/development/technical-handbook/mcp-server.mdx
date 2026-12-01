@@ -119,7 +119,7 @@ Supported scopes:
 | Scope                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `surveys:read`          | `list_surveys`, `get_survey`, `validate_survey`, `get_workspace_custom_css` (deprecated), `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`                                                                                                                                                                                                                                                                                   |
-| `surveys:write`         | `create_survey`, `generate_survey`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`                                                                                                                                               |
+| `surveys:write`         | `create_survey`, `generate_survey`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`                                                                                                                                               |
 | `workflows:read`        | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`                                                                                                                                                                                                                                                                                                                           |
 | `workflows:write`       | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test`                                                                                                                                                                                                                                                                                      |
 | `feedbackRecords:read`  | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records`                                                                                                                                                                                                                                                        |
@@ -363,6 +363,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `list_brand_kits`, `get_brand_kit` | Access Control read on the organization (`organization.read_access`); an organization owner or manager for an OAuth user |
 | `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
 | `set_workspace_default_brand_kit` | `manage` on the workspace, and the kit available there |
+| `set_organization_default_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
 | `list_creatives`                                                                                                                                                                                            | `read`                                                                                                                                                                        |
 | `get_creative`                                                                                                                                                                                              | `read`                                                                                                                                                                        |
 | `get_creative_stats`                                                                                                                                                                                        | `read`                                                                                                                                                                        |
@@ -1343,18 +1344,19 @@ a write.
 
 ### Brand kit tools
 
-Six tools over the v3 Brand Kits operations (`modules/mcp/tools/brand-kits.ts`, ENG-7674), all on the
+Seven tools over the v3 Brand Kits operations (`modules/mcp/tools/brand-kits.ts`, ENG-7674), all on the
 existing Survey styling permission: Read for the two reads, Write for the rest. No new permission or scope,
 so no grant needed migrating.
 
 | Tool                              | Does                                                                                     | Permission           |
 | --------------------------------- | ---------------------------------------------------------------------------------------- | -------------------- |
-| `list_brand_kits`                 | An organization's kits by name, each in full                                             | Survey styling: Read  |
+| `list_brand_kits`                 | One page of an organization's kits by name (`limit`, `cursor`), each in full            | Survey styling: Read  |
 | `get_brand_kit`                   | One kit                                                                                  | Survey styling: Read  |
 | `create_brand_kit`                | A new kit with the default theme, available in all workspaces                            | Survey styling: Write |
 | `patch_brand_kit`                 | Name, styling and its lock, logo, CSS, images, availability; `data` is the v3 patch body | Survey styling: Write |
 | `delete_brand_kit`                | Confirms first; a kit in use is the v3 `409 brand_kit_in_use` with its usage             | Survey styling: Write |
 | `set_workspace_default_brand_kit` | The Workspace default kit; a kit available in the workspace                              | Survey styling: Write |
+| `set_organization_default_brand_kit` | The Organization default kit new workspaces start with; one of the organization's kits | Survey styling: Write |
 
 A survey's kit is set with `patch_survey` (`data.brandKitId`), checked as a use of the kit in the survey's
 workspace. The tools declare no `outputSchema`: the v3 kit resource has no Zod schema to build one from.
@@ -2591,6 +2593,7 @@ survey operations used by the REST routes:
 | `patch_brand_kit` | `PATCH /api/v3/brand-kits/{brandKitId}` |
 | `delete_brand_kit` | `DELETE /api/v3/brand-kits/{brandKitId}` |
 | `set_workspace_default_brand_kit` | `PATCH /api/v3/workspaces/{workspaceId}` (`defaultBrandKitId`) |
+| `set_organization_default_brand_kit` | `PATCH /api/v3/organizations/{organizationId}` (`defaultBrandKitId`) |
 
 When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
 hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For

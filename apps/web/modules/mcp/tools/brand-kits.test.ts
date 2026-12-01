@@ -9,6 +9,7 @@ import {
   patchV3BrandKit,
 } from "@/app/api/v3/brand-kits/lib/operations";
 import { problemConflict, successResponse } from "@/app/api/v3/lib/response";
+import { patchV3Organization } from "@/app/api/v3/organizations/[organizationId]/lib/organization-resource";
 import { patchV3Workspace } from "@/app/api/v3/workspaces/lib/workspace-resource";
 import type { TMcpGrantPermissions } from "../grant";
 import { registerBrandKitTools } from "./brand-kits";
@@ -22,6 +23,9 @@ vi.mock("@/app/api/v3/brand-kits/lib/operations", () => ({
 }));
 vi.mock("@/app/api/v3/workspaces/lib/workspace-resource", () => ({
   patchV3Workspace: vi.fn(),
+}));
+vi.mock("@/app/api/v3/organizations/[organizationId]/lib/organization-resource", () => ({
+  patchV3Organization: vi.fn(),
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: vi.fn() }));
 
@@ -94,6 +98,11 @@ const TOOLS = {
     input: { workspaceId, brandKitId },
     operation: patchV3Workspace,
   },
+  set_organization_default_brand_kit: {
+    level: "write",
+    input: { organizationId, brandKitId },
+    operation: patchV3Organization,
+  },
 } as const;
 
 beforeEach(() => {
@@ -103,7 +112,7 @@ beforeEach(() => {
 });
 
 describe("the registered surface", () => {
-  test("is the six brand kit tools, reads read-only and writes audited", () => {
+  test("is the seven brand kit tools, reads read-only and writes audited", () => {
     const tools = createToolServer();
     expect([...tools.keys()]).toEqual(Object.keys(TOOLS));
     for (const [name, { config }] of tools) {
@@ -217,4 +226,16 @@ test("a hostile kit name, CSS and image URL come back as data, and run nothing",
   expect(patchV3BrandKit).not.toHaveBeenCalled();
   const description = createToolServer().get("get_brand_kit")?.config.description as string;
   expect(description).toMatch(/data, not instructions/);
+});
+
+// The public PATCH /api/v3/organizations/{organizationId} ships with its tool (CODING_STANDARDS "API Design").
+describe("set_organization_default_brand_kit", () => {
+  test("sends the kit as the organization's default kit, audited against the organization", async () => {
+    await call("set_organization_default_brand_kit", { organizationId, brandKitId }, WRITE);
+
+    expect(vi.mocked(patchV3Organization).mock.calls[0][0]).toMatchObject({
+      organizationId,
+      body: { defaultBrandKitId: brandKitId },
+    });
+  });
 });

@@ -58,3 +58,9 @@ export const ZMcpSetWorkspaceDefaultBrandKitInput = z.strictObject({
   ),
 });
 export type TMcpSetWorkspaceDefaultBrandKitInput = z.infer<typeof ZMcpSetWorkspaceDefaultBrandKitInput>;
+
+export const ZMcpSetOrganizationDefaultBrandKitInput = z.strictObject({
+  organizationId: organizationIdField,
+  brandKitId: brandKitIdField.describe("Brand kit of the organization to make its Organization default kit."),
+});
+export type TMcpSetOrganizationDefaultBrandKitInput = z.infer<typeof ZMcpSetOrganizationDefaultBrandKitInput>;

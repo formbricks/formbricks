@@ -206,6 +206,7 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   patch_brand_kit: ["surveys:write"],
   delete_brand_kit: ["surveys:write"],
   set_workspace_default_brand_kit: ["surveys:write"],
+  set_organization_default_brand_kit: ["surveys:write"],
 };
 
 /**
@@ -373,6 +374,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   patch_brand_kit: ["surveyStyling:write"],
   delete_brand_kit: ["surveyStyling:write"],
   set_workspace_default_brand_kit: ["surveyStyling:write"],
+  set_organization_default_brand_kit: ["surveyStyling:write"],
 };
 
 const VIEWER = { extra: { dashboardViewerOnly: true } } as unknown as AuthInfo;

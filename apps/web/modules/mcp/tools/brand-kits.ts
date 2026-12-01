@@ -6,6 +6,7 @@ import {
   listV3BrandKits,
   patchV3BrandKit,
 } from "@/app/api/v3/brand-kits/lib/operations";
+import { patchV3Organization } from "@/app/api/v3/organizations/[organizationId]/lib/organization-resource";
 import { patchV3Workspace } from "@/app/api/v3/workspaces/lib/workspace-resource";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { getMcpAuthentication, getMcpRequestId, getMcpToolAuthInfo } from "../auth";
@@ -16,12 +17,14 @@ import {
   type TMcpDeleteBrandKitInput,
   type TMcpListBrandKitsInput,
   type TMcpPatchBrandKitInput,
+  type TMcpSetOrganizationDefaultBrandKitInput,
   type TMcpSetWorkspaceDefaultBrandKitInput,
   ZMcpBrandKitIdInput,
   ZMcpCreateBrandKitInput,
   ZMcpDeleteBrandKitInput,
   ZMcpListBrandKitsInput,
   ZMcpPatchBrandKitInput,
+  ZMcpSetOrganizationDefaultBrandKitInput,
   ZMcpSetWorkspaceDefaultBrandKitInput,
 } from "./brand-kit-schemas";
 import { runConfirmedDelete } from "./delete-confirmation";
@@ -206,6 +209,38 @@ export function registerBrandKitTools(server: McpServer): void {
         ({ authentication, requestId, auditLog }) =>
           patchV3Workspace({
             workspaceId: input.workspaceId,
+            body: { defaultBrandKitId: input.brandKitId },
+            authentication,
+            requestId,
+            instance: MCP_API_ROUTE,
+            auditLog,
+          })
+      )
+  );
+
+  registerMcpTool(
+    server,
+    "set_organization_default_brand_kit",
+    {
+      title: "Set organization default brand kit",
+      description: `Make one of the organization's brand kits its Organization default kit: workspaces created from now on start with it. Existing workspaces and surveys keep their kits, and the kit's availability doesn't change. ${ORGANIZATION_WRITE_NOTE}`,
+      inputSchema: ZMcpSetOrganizationDefaultBrandKitInput,
+      audit: { action: "updated", targetType: "organization", targetIdArg: "organizationId" },
+      // Destructive: the result doesn't carry the kit it replaced.
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: true },
+    },
+    [{ permission: "surveyStyling", level: "write" }],
+    async (input: TMcpSetOrganizationDefaultBrandKitInput, ctx) =>
+      runMcpMutation(
+        ctx,
+        {
+          action: "updated",
+          resource: "organization",
+          logContext: { organizationId: input.organizationId },
+        },
+        ({ authentication, requestId, auditLog }) =>
+          patchV3Organization({
+            organizationId: input.organizationId,
             body: { defaultBrandKitId: input.brandKitId },
             authentication,
             requestId,
