@@ -40,10 +40,18 @@ reconnected.
 
 ## Two-factor authentication carries over
 
-Formbricks checks two-factor codes with Better Auth. Some accounts that turned on two-factor authentication
-before Better Auth still have their setup only in the old columns. The 6.3 data migration copies each of them into
-Better Auth, so those users keep their authenticator app and their unused backup codes. Nobody has to set two-factor
-authentication up again, and a backup code that was already used stays used.
+Formbricks checks authenticator and backup codes with Better Auth. Some accounts that turned on two-factor
+authentication before Better Auth still have their setup only in the old columns. The 6.3 data migration copies each
+of them into Better Auth, so those users keep their authenticator app and their unused backup codes. Nobody has to set
+two-factor authentication up again, and a backup code that was already used stays used.
+
+What users notice:
+
+- **New backup codes have 16 characters** (`xxxx-xxxx-xxxx-xxxx`) instead of 10. Codes saved before 6.3 keep working,
+  typed with or without the hyphen.
+- **An authenticator code works once.** Entering the same code again, at sign-in or in the settings, is refused; the
+  next code works.
+- **Turning two-factor authentication on or off signs out every other session** and emails the account's own address.
 
 ### Before you upgrade
 

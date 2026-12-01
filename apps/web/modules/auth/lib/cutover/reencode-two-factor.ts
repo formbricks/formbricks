@@ -18,9 +18,9 @@ import { symmetricDecrypt } from "@/lib/crypto";
  * (`randomBytes(20).toString("ascii")`) BEFORE base32-encoding, so `base32.decode` always yields bytes
  * ≤ 0x7F. Within that 7-bit range latin1 and utf8 coincide, so `latin1 → symmetricEncrypt(utf8) →
  * symmetricDecrypt(utf8) → HMAC(utf8)` round-trips byte-exact. This is NOT generically latin1-safe — it
- * holds because `two-factor-auth.ts` is the only writer of `twoFactorSecret` and always uses
- * `generateSecret(20)`. Validated end-to-end (the user's current authenticator code verifies via BA) by
- * reencode-two-factor.integration.test.ts.
+ * holds because the pre-6.3 setup was the only writer of `twoFactorSecret` and always used
+ * `generateSecret(20)`; `LEGACY_SECRET_PATTERN` refuses anything else. Validated end-to-end (the user's
+ * current authenticator code verifies via BA) by reencode-two-factor.integration.test.ts.
  *
  * `secretConfig` comes from `(await auth.$context).secretConfig` (the BA secret string, or — under key
  * rotation — the SecretConfig object). These run at the cutover deploy; the per-user functions are pure
