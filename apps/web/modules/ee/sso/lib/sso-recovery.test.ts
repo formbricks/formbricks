@@ -6,8 +6,11 @@ import { reconcileApiKeyRelationships } from "@/lib/authzed/api-key";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
 import { buildVerificationRequestedPath } from "@/modules/auth/lib/verification-links";
-import { sendSsoRecoveryFactorsRemovedEmail, sendVerificationEmail } from "@/modules/email";
-import { sendSsoIdentityLinkedEmail } from "@/modules/email/lib/account-security-emails";
+import { sendVerificationEmail } from "@/modules/email";
+import {
+  sendSsoIdentityLinkedEmail,
+  sendSsoRecoveryFactorsRemovedEmail,
+} from "@/modules/email/lib/account-security-emails";
 import { syncSsoIdentityForUser } from "./account-linking";
 import { cancelSsoRecovery, getSsoRecoveryConfirmation } from "./recovery-authorize";
 import {
@@ -84,12 +87,12 @@ vi.mock("@/modules/auth/lib/verification-links", async (importOriginal) => {
   };
 });
 
-vi.mock("@/modules/email", () => ({
-  sendVerificationEmail: vi.fn(),
+vi.mock("@/modules/email", () => ({ sendVerificationEmail: vi.fn() }));
+
+vi.mock("@/modules/email/lib/account-security-emails", () => ({
+  sendSsoIdentityLinkedEmail: vi.fn(),
   sendSsoRecoveryFactorsRemovedEmail: vi.fn(),
 }));
-
-vi.mock("@/modules/email/lib/account-security-emails", () => ({ sendSsoIdentityLinkedEmail: vi.fn() }));
 
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEventBackground: mocks.queueAuditEventBackground,

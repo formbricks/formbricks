@@ -73,8 +73,8 @@ const startAudit = (auditLog: TV3AuditLog | undefined, user: TTwoFactorAccount):
 
 /**
  * Refuses an account 2FA isn't for: one without a password has no password sign-in for a second factor
- * to protect (`TTwoFactorAccount.hasPassword`, the same read the 2FA setting renders from). Starting and confirming a setup also need the licence; turning 2FA off doesn't, so a lapsed licence
- * never traps it on.
+ * to protect (`TTwoFactorAccount.hasPassword`, the same read the 2FA setting renders from). Starting and
+ * confirming a setup also need the licence; turning 2FA off doesn't, so a lapsed licence never traps it on.
  */
 const refuseIneligible = async (
   user: TTwoFactorAccount,
@@ -144,7 +144,7 @@ const unreadable = ({ requestId, instance }: TRequestContext): Response =>
 /**
  * Better Auth refused the code because the account is locked after failed codes. Better Auth 1.7 locks
  * only sign-in challenges, so a settings request meets this only if a later version also locks session
- * checks; it then answers 429 with when the lock ends, instead of a 500.
+ * checks; it then answers 429 instead of a 500, with `Retry-After` when the row says when the lock ends.
  */
 const lockedOut = async (userId: string, { requestId, instance }: TRequestContext): Promise<Response> => {
   const row = await prisma.twoFactor.findUnique({ where: { userId }, select: { lockedUntil: true } });
@@ -152,7 +152,7 @@ const lockedOut = async (userId: string, { requestId, instance }: TRequestContex
   return problemTooManyRequests(
     requestId,
     "Too many wrong codes. Try again later.",
-    Math.max(1, Math.ceil(remainingMs / 1000)),
+    remainingMs > 0 ? Math.ceil(remainingMs / 1000) : undefined,
     instance
   );
 };

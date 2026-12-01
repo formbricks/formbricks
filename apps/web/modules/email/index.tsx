@@ -16,7 +16,6 @@ import {
   renderNewEmailVerification,
   renderPasswordResetNotifyEmail,
   renderResponseFinishedEmail,
-  renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
   renderSurveyRetentionNoticeEmail,
   renderVerificationEmail,
@@ -264,49 +263,6 @@ export const sendAccountDeletedEmail = async (user: {
     auditContext: { trigger: "system" },
     to: user.email,
     subject: t("emails.account_deleted_email_subject"),
-    html,
-  });
-};
-
-/**
- * Tell a user that SSO recovery removed the local sign-in factors from their account (ENG-2633).
- *
- * Recovery strips the password and any second factor from an account whose address was never proven,
- * because marking it verified would otherwise leave an attacker who registered on someone else's
- * address holding a live credential. No signal separates that attacker from an owner who simply never
- * clicked a verification link, so the strip is unconditional and this mail is what keeps the
- * legitimate case from being a silent downgrade: it names what went and links to re-enrolment.
- */
-export const sendSsoRecoveryFactorsRemovedEmail = async ({
-  email,
-  locale,
-  passwordRemoved,
-  twoFactorRemoved,
-  apiKeysRemoved,
-}: {
-  email: string;
-  locale: TUserLocale;
-  passwordRemoved: boolean;
-  twoFactorRemoved: boolean;
-  /** Keys the account had created were deleted with the strip (ENG-2634). */
-  apiKeysRemoved: boolean;
-}): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  const html = await renderSsoRecoveryFactorsRemovedEmail({
-    passwordRemoved,
-    twoFactorRemoved,
-    apiKeysRemoved,
-    // The account profile page is where both factors this mail can name are re-enrolled — the password
-    // form and the 2FA card both live there. There is no separate /settings/security route.
-    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
-    t,
-    ...legalProps,
-  });
-  return await sendEmail({
-    emailType: "sso_recovery_notification",
-    auditContext: { trigger: "system" },
-    to: email,
-    subject: t("emails.sso_recovery_factors_removed_email_subject"),
     html,
   });
 };

@@ -16,8 +16,9 @@ const GROUPS_BY_LENGTH: ReadonlyMap<number, readonly number[]> = new Map(
 
 /**
  * A backup code as the user typed it, in the form it is stored in: trimmed, spaces and hyphens dropped,
- * lowercased when it is hex, then hyphenated again for its length. Better Auth compares backup codes exactly, so without
- * this `ABCDE-12345`, `abcde12345` and ` abcde-12345 ` fail although they are the same code.
+ * lowercased when it is hex, then hyphenated again for its length. Better Auth compares backup codes
+ * exactly, so without this `ABCDE-12345`, `abcde12345` and ` abcde-12345 ` fail although they are the
+ * same code.
  *
  * Every stored code is lowercase hex: codes from before 6.3 were generated with
  * `randomBytes().toString("hex")` and hyphenated when copied into Better Auth's row, and Better Auth generates new

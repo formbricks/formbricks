@@ -150,19 +150,31 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
   });
 
-  test.each([
-    ["ACCOUNT_TEMPORARILY_LOCKED", { lockedUntil: new Date(Date.now() + 30_000) }, 30],
-    ["TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE", null, 1],
-  ])("answers 429 with Retry-After when Better Auth answers %s", async (code, row, retryAfter) => {
-    mocks.verifyBackupCode.mockRejectedValue(betterAuthError("TOO_MANY_REQUESTS", code));
-    prisma.twoFactor.findUnique.mockResolvedValue(row as never);
+  test("answers 429 with Retry-After until the lock ends when Better Auth has the account locked", async () => {
+    mocks.verifyBackupCode.mockRejectedValue(
+      betterAuthError("TOO_MANY_REQUESTS", "ACCOUNT_TEMPORARILY_LOCKED")
+    );
+    prisma.twoFactor.findUnique.mockResolvedValue({ lockedUntil: new Date(Date.now() + 30_000) } as never);
 
     const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
 
     expect(response.status).toBe(429);
-    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(retryAfter - 1);
-    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(retryAfter);
+    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(29);
+    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(30);
     expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+
+  test("answers 429 without Retry-After when no lock end is known", async () => {
+    mocks.verifyBackupCode.mockRejectedValue(
+      betterAuthError("TOO_MANY_REQUESTS", "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE")
+    );
+    prisma.twoFactor.findUnique.mockResolvedValue({ lockedUntil: null } as never);
+
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBeNull();
+    expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
   });
 });

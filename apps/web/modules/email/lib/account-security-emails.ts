@@ -1,6 +1,7 @@
 import {
   renderSsoIdentityLinkedEmail,
   renderSsoRecoveryEmail,
+  renderSsoRecoveryFactorsRemovedEmail,
   renderTwoFactorChangedEmail,
 } from "@formbricks/email";
 import { TUserEmail, TUserLocale } from "@formbricks/types/user";
@@ -113,6 +114,48 @@ export const sendTwoFactorChangedEmail = async ({
       change === "enabled"
         ? t("emails.two_factor_enabled_email_subject")
         : t("emails.two_factor_disabled_email_subject"),
+    html,
+  });
+};
+
+/**
+ * Tell a user that SSO recovery removed the local sign-in factors from their account (ENG-2633).
+ *
+ * Recovery strips the password and any second factor from an account whose address was never proven,
+ * because marking it verified would otherwise leave an attacker who registered on someone else's
+ * address holding a live credential. No signal separates that attacker from an owner who simply never
+ * clicked a verification link, so the strip is unconditional and this mail is what keeps the
+ * legitimate case from being a silent downgrade: it names what went and links to re-enrolment.
+ */
+export const sendSsoRecoveryFactorsRemovedEmail = async ({
+  email,
+  locale,
+  passwordRemoved,
+  twoFactorRemoved,
+  apiKeysRemoved,
+}: {
+  email: string;
+  locale: TUserLocale;
+  passwordRemoved: boolean;
+  twoFactorRemoved: boolean;
+  /** Keys the account had created were deleted with the strip (ENG-2634). */
+  apiKeysRemoved: boolean;
+}): Promise<boolean> => {
+  const t = await getTranslate(locale);
+  const html = await renderSsoRecoveryFactorsRemovedEmail({
+    passwordRemoved,
+    twoFactorRemoved,
+    apiKeysRemoved,
+    // Where both factors this mail can name are re-enrolled.
+    securitySettingsLink: `${WEBAPP_URL}${SECURITY_SETTINGS_PATH}`,
+    t,
+    ...legalProps,
+  });
+  return await sendEmail({
+    emailType: "sso_recovery_notification",
+    auditContext: { trigger: "system" },
+    to: email,
+    subject: t("emails.sso_recovery_factors_removed_email_subject"),
     html,
   });
 };

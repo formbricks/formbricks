@@ -6,7 +6,7 @@ import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
-import { sendSsoRecoveryFactorsRemovedEmail } from "@/modules/email";
+import { sendSsoRecoveryFactorsRemovedEmail } from "@/modules/email/lib/account-security-emails";
 import type { TMcpGrantAuditRecord } from "@/modules/mcp/grant-audit";
 import { TSsoLookupUser } from "./account-linking";
 
