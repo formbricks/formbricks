@@ -14,7 +14,6 @@ import { BRAND_KIT_LOGO_PLACEMENTS } from "@/modules/brand-kits/lib/logo-placeme
 import {
   BRAND_KIT_AVAILABILITY_MAX_WORKSPACES,
   BRAND_KIT_IMAGE_EXTENSIONS,
-  BRAND_KIT_NAME_MAX_LENGTH,
   BRAND_KIT_UPLOAD_FILE_NAME_MAX_LENGTH,
 } from "@/modules/brand-kits/types";
 
@@ -22,10 +21,13 @@ export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
 
 export const ZBrandKitParams = z.object({ organizationId: ZId, brandKitId: ZId }).strict();
 
-/** The service trims the name and refuses a blank one (422). */
+/**
+ * The service trims the name and refuses a blank one (422). Its length cap is not a schema check, which
+ * would answer 400: `brandKitNameLimitProblem` answers 422 naming the limit (CODING_STANDARDS "Input
+ * Limits"); the body's byte limit bounds what reaches it.
+ */
 const ZBrandKitName = z
   .string()
-  .max(BRAND_KIT_NAME_MAX_LENGTH)
   .refine((name) => !name.includes("\u0000"), { message: "Must not contain NUL characters." });
 
 /** A new kit takes only a name: it starts with Formbricks' default theme, available in all workspaces. */

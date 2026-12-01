@@ -12,6 +12,7 @@ import { cache } from "@/lib/cache";
 import { toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
 import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { listUsableBrandKits } from "./authorization";
+import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 import { lockBrandKitForUse } from "./kit-use";
 
@@ -112,29 +113,43 @@ export const getBrandKitDeliveredCss = async (
  * Make `brandKitId` the workspace's Workspace default kit (ENG-7663): its new surveys start with it; its
  * existing surveys keep their kit (ADR-0065). The caller checks `assertCanSetWorkspaceDefaultBrandKit`
  * first. Returns the workspace's organization and the kit it replaced. Throws `ResourceNotFoundError` for
- * an unknown workspace.
+ * an unknown workspace. With `expectedUpdatedAt` (the workspace's `updatedAt` from the caller's read), a
+ * workspace changed since throws `DefaultBrandKitOwnerChangedError` and nothing is written; the update is a
+ * compare-and-set on `updatedAt`, so a write landing between the read and it also counts.
  *
  * The SDK environment state carries the default kit's theme and CSS in `workspaceSettings`, so its cache
  * is dropped. Best-effort: a failed invalidation only delays the change by the cache TTL.
  */
 export const setWorkspaceDefaultBrandKit = async (
   workspaceId: string,
-  brandKitId: string
+  brandKitId: string,
+  expectedUpdatedAt?: Date
 ): Promise<{ organizationId: string; previousBrandKitId: string }> => {
   const workspace = await prisma.$transaction(async (tx) => {
     // The row locked before the read, so two concurrent changes can't both report the same replaced kit
     // (the audit's previous value); the same lock `setOrganizationDefaultBrandKit` takes on its row.
-    const [current] = await tx.$queryRaw<{ organizationId: string; defaultBrandKitId: string }[]>`
-      SELECT "organizationId", "defaultBrandKitId" FROM "Workspace" WHERE "id" = ${workspaceId} FOR NO KEY UPDATE
+    const [current] = await tx.$queryRaw<
+      { organizationId: string; defaultBrandKitId: string; updatedAt: Date }[]
+    >`
+      SELECT "organizationId", "defaultBrandKitId", "updated_at" AS "updatedAt"
+      FROM "Workspace" WHERE "id" = ${workspaceId} FOR NO KEY UPDATE
     `;
     if (!current) throw new ResourceNotFoundError("Workspace", workspaceId);
+    if (expectedUpdatedAt && current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+      throw new DefaultBrandKitOwnerChangedError("workspace", expectedUpdatedAt, current.updatedAt);
+    }
     // The kit must still be available here when the write lands, not only when it was authorized.
     await lockBrandKitForUse(tx, { brandKitId, workspaceId });
-    await tx.workspace.update({
-      where: { id: workspaceId },
+    // Compare-and-set: with a precondition, the row matches only if nobody wrote it since the read.
+    const { count } = await tx.workspace.updateMany({
+      where: { id: workspaceId, ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}) },
       data: { defaultBrandKitId: brandKitId },
-      select: { id: true },
     });
+    if (count === 0) {
+      const now = await tx.workspace.findUnique({ where: { id: workspaceId }, select: { updatedAt: true } });
+      if (!now || !expectedUpdatedAt) throw new ResourceNotFoundError("Workspace", workspaceId);
+      throw new DefaultBrandKitOwnerChangedError("workspace", expectedUpdatedAt, now.updatedAt);
+    }
     return current;
   });
 

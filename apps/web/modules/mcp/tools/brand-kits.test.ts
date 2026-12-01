@@ -179,6 +179,25 @@ describe("arguments reach the operation as the v3 request", () => {
       body: { defaultBrandKitId: brandKitId },
     });
   });
+
+  test("the set-default tools pass an expectedUpdatedAt precondition through to the v3 PATCH", async () => {
+    const expectedUpdatedAt = "2026-12-01T10:00:00.000Z";
+    await call("set_workspace_default_brand_kit", { workspaceId, brandKitId, expectedUpdatedAt }, WRITE);
+    await call(
+      "set_organization_default_brand_kit",
+      { organizationId: "clorg00000000000000000001", brandKitId, expectedUpdatedAt },
+      WRITE
+    );
+
+    expect(vi.mocked(patchV3Workspace).mock.calls[0][0].body).toEqual({
+      defaultBrandKitId: brandKitId,
+      expectedUpdatedAt,
+    });
+    expect(vi.mocked(patchV3Organization).mock.calls[0][0].body).toEqual({
+      defaultBrandKitId: brandKitId,
+      expectedUpdatedAt,
+    });
+  });
 });
 
 describe("delete_brand_kit", () => {

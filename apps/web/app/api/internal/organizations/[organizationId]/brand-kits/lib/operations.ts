@@ -1,5 +1,5 @@
 import "server-only";
-import { brandKitErrorToProblem } from "@/app/api/v3/brand-kits/lib/problems";
+import { brandKitErrorToProblem, brandKitNameLimitProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import {
   createdResponse,
   noContentResponse,
@@ -68,6 +68,8 @@ export async function createBrandKitOperation({
   ...context
 }: TRequestContext & { body: TBrandKitCreateBody }): Promise<Response> {
   if (auditLog) auditLog.newObject = { ...body };
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   const access = await requireBrandKitsOrgAccess(context);
   if (access instanceof Response) return access;
   if (auditLog) auditLog.organizationId = access.organizationId;
@@ -123,6 +125,8 @@ export async function updateBrandKitOperation({
     auditLog.targetId = brandKitId;
     auditLog.newObject = { ...body };
   }
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   const access = await requireBrandKitAccess({ ...context, brandKitId });
   if (access instanceof Response) return access;
   if (auditLog) auditLog.organizationId = access.organizationId;

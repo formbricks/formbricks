@@ -14,8 +14,9 @@ properties:
     type: string
     maxLength: 100
     description: >-
-      Trimmed; a blank name is a **422** `brand_kit_name_required`, and it must be unique in the
-      organization (**409** `brand_kit_name_taken`).
+      Trimmed; a blank name is a **422** `brand_kit_name_required`, a name over 100 characters a
+      **422** naming `name` (`limit_exceeded`), and it must be unique in the organization (**409**
+      `brand_kit_name_taken`).
 example:
   organizationId: clorg000000000000000000001
   name: AEG

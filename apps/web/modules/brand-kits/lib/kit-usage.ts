@@ -11,6 +11,7 @@ import {
   BrandKitAvailabilityInUseError,
   BrandKitNotFoundError,
   BrandKitWorkspaceNotFoundError,
+  DefaultBrandKitOwnerChangedError,
   type TBrandKitUsage,
 } from "./kit-errors";
 
@@ -170,17 +171,24 @@ export const getBrandKitWorkspaces = async (
  * are added to it. It changes neither the kit's availability nor any existing workspace. The organization
  * row is locked as the new-workspace trigger locks it, so a workspace created meanwhile gets one default or
  * the other. Returns the kit it replaced. Throws `BrandKitNotFoundError` for a kit the organization doesn't
- * have.
+ * have. With `expectedUpdatedAt` (the organization's `updatedAt` from the caller's read), an organization
+ * changed since throws `DefaultBrandKitOwnerChangedError` and nothing is written; the row lock makes the
+ * comparison hold until the write.
  */
 export const setOrganizationDefaultBrandKit = async (
   organizationId: string,
-  brandKitId: string
+  brandKitId: string,
+  expectedUpdatedAt?: Date
 ): Promise<{ previousBrandKitId: string | null }> =>
   prisma.$transaction(async (tx) => {
-    const [organization] = await tx.$queryRaw<{ defaultBrandKitId: string | null }[]>`
-      SELECT "defaultBrandKitId" FROM "Organization" WHERE "id" = ${organizationId} FOR NO KEY UPDATE
+    const [organization] = await tx.$queryRaw<{ defaultBrandKitId: string | null; updatedAt: Date }[]>`
+      SELECT "defaultBrandKitId", "updated_at" AS "updatedAt" FROM "Organization"
+      WHERE "id" = ${organizationId} FOR NO KEY UPDATE
     `;
     if (!organization) throw new BrandKitNotFoundError();
+    if (expectedUpdatedAt && organization.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+      throw new DefaultBrandKitOwnerChangedError("organization", expectedUpdatedAt, organization.updatedAt);
+    }
     const kit = await tx.brandKit.findFirst({
       where: { id: brandKitId, organizationId },
       select: { id: true },

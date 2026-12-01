@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { getSurveyBrandKit, getWorkspaceDefaultBrandKit, setWorkspaceDefaultBrandKit } from "./service";
 
 /**
@@ -41,6 +42,31 @@ describe("the Workspace default kit", () => {
       name: "AEG Austria",
       isWorkspaceDefault: true,
     });
+  });
+
+  // The row is read raw under its lock; its updatedAt must compare equal to the one Prisma read earlier.
+  test("a precondition from the caller's read applies, and a stale one is refused", async () => {
+    const germany = await createWorkspace(organizationId, { name: "AEG Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "AEG Austria" }, { workspaceLimit: null });
+    await prisma.brandKit.update({
+      where: { id: austria.defaultBrandKitId! },
+      data: { availability: "all" },
+    });
+    const { updatedAt } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: germany.id },
+      select: { updatedAt: true },
+    });
+
+    await expect(
+      setWorkspaceDefaultBrandKit(
+        germany.id,
+        austria.defaultBrandKitId!,
+        new Date(updatedAt.getTime() - 1_000)
+      )
+    ).rejects.toBeInstanceOf(DefaultBrandKitOwnerChangedError);
+    await expect(
+      setWorkspaceDefaultBrandKit(germany.id, austria.defaultBrandKitId!, updatedAt)
+    ).resolves.toMatchObject({ previousBrandKitId: germany.defaultBrandKitId });
   });
 
   test("the editor reads the survey's own kit, and whether it is the workspace's default", async () => {
