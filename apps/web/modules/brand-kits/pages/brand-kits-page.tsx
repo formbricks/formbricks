@@ -2,7 +2,10 @@ import { assertCan } from "@/lib/authorization";
 import { withAuthorizationSurface } from "@/lib/authorization/context";
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
-import { getMultipleBrandKitsPermission } from "@/modules/ee/license-check/lib/utils";
+import {
+  getMultipleBrandKitsPermission,
+  getRemoveBrandingPermission,
+} from "@/modules/ee/license-check/lib/utils";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
@@ -29,7 +32,10 @@ export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organiza
     })
   );
 
-  const isMultipleKitsAllowed = await getMultipleBrandKitsPermission(organization.id);
+  const [isMultipleKitsAllowed, isRemoveBrandingAllowed] = await Promise.all([
+    getMultipleBrandKitsPermission(organization.id),
+    getRemoveBrandingPermission(organization.id),
+  ]);
 
   return (
     <PageContentWrapper>
@@ -44,6 +50,7 @@ export const BrandKitsPage = async (props: Readonly<{ params: Promise<{ organiza
               : ENTERPRISE_LICENSE_REQUEST_FORM_URL
           }
           isFormbricksCloud={IS_FORMBRICKS_CLOUD}
+          isRemoveBrandingAllowed={isRemoveBrandingAllowed}
         />
       </BrandKitsQueryClientProvider>
     </PageContentWrapper>

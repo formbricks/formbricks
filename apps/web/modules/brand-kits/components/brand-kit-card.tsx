@@ -14,6 +14,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { getBrandKitSwatch, getDefaultForLabelParts } from "../lib/display";
+import { getShownKitFavicon } from "../lib/kit-images";
 import { brandKitEditorPath } from "../lib/routes";
 import type { TBrandKitSummary } from "../types";
 
@@ -23,6 +24,8 @@ interface BrandKitCardProps {
   onRename: (kit: TBrandKitSummary) => void;
   onDelete: (kit: TBrandKitSummary) => void;
   onMakeOrganizationDefault: (kit: TBrandKitSummary) => void;
+  /** `getRemoveBrandingPermission`: link surveys show the favicon only then, so the card does too. */
+  isRemoveBrandingAllowed: boolean;
 }
 
 /**
@@ -36,6 +39,7 @@ export const BrandKitCard = ({
   onRename,
   onDelete,
   onMakeOrganizationDefault,
+  isRemoveBrandingAllowed,
 }: Readonly<BrandKitCardProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -44,6 +48,7 @@ export const BrandKitCard = ({
   const editHref = brandKitEditorPath(organizationId, kit.id);
   // The Organization default kit wears a badge; the label names the workspaces it is the default of.
   const defaultLabels = defaultFor.workspaceNames;
+  const faviconUrl = getShownKitFavicon(kit.faviconUrl, isRemoveBrandingAllowed);
 
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
@@ -52,9 +57,9 @@ export const BrandKitCard = ({
         className="relative flex h-32 items-center justify-center focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden"
         style={{ backgroundColor: swatch.pageColor }}
         aria-label={t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}>
-        {kit.faviconUrl && (
+        {faviconUrl && (
           <Image
-            src={kit.faviconUrl}
+            src={faviconUrl}
             alt=""
             width={16}
             height={16}

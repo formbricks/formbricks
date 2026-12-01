@@ -40,6 +40,10 @@ const getDomain = (publicDomain: string) => {
   }
 };
 
+/** The favicon link surveys show for a kit: a stored one, only on a plan that can remove branding. */
+export const getShownKitFavicon = (faviconUrl: string | null, isRemoveBrandingAllowed: boolean) =>
+  isRemoveBrandingAllowed ? faviconUrl : null;
+
 export const getKitLinkPreview = ({
   images,
   surveyTitle,
@@ -56,7 +60,7 @@ export const getKitLinkPreview = ({
   const imageUrl = isRemoveBrandingAllowed ? images.linkPreviewImageUrl : null;
   return {
     title: surveyTitle,
-    faviconUrl: isRemoveBrandingAllowed ? images.faviconUrl : null,
+    faviconUrl: getShownKitFavicon(images.faviconUrl, isRemoveBrandingAllowed),
     imageUrl,
     imageSrc: imageUrl ?? getGeneratedImageSrc(surveyTitle, brandColor),
     domain: getDomain(publicDomain),

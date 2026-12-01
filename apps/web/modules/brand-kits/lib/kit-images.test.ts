@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getKitLinkPreview, needsRemoveBrandingForImages } from "./kit-images";
+import { getKitLinkPreview, getShownKitFavicon, needsRemoveBrandingForImages } from "./kit-images";
 
 describe("getKitLinkPreview", () => {
   const images = {
@@ -83,5 +83,14 @@ describe("needsRemoveBrandingForImages", () => {
     expect(needsRemoveBrandingForImages(stored, {})).toBe(false);
     expect(needsRemoveBrandingForImages(stored, { faviconUrl: stored.faviconUrl })).toBe(false);
     expect(needsRemoveBrandingForImages(stored, { faviconUrl: null, linkPreviewImageUrl: null })).toBe(false);
+  });
+});
+
+// Review fix 11: the Brand kits page card shows a favicon only where link surveys would.
+describe("getShownKitFavicon", () => {
+  test("shows a stored favicon only on a plan that can remove branding", () => {
+    expect(getShownKitFavicon("/storage/k/public/aeg.ico", true)).toBe("/storage/k/public/aeg.ico");
+    expect(getShownKitFavicon("/storage/k/public/aeg.ico", false)).toBeNull();
+    expect(getShownKitFavicon(null, true)).toBeNull();
   });
 });

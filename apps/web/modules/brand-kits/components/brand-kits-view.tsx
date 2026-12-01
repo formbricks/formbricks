@@ -31,6 +31,8 @@ interface BrandKitsViewProps {
   isMultipleKitsAllowed: boolean;
   upgradeHref: string;
   isFormbricksCloud: boolean;
+  /** Whether link surveys show kit favicons (`getRemoveBrandingPermission`); the cards follow it. */
+  isRemoveBrandingAllowed: boolean;
 }
 
 /** Which dialog is open. Holds the kit itself: the dialogs only read its id and name. */
@@ -46,6 +48,7 @@ export const BrandKitsView = ({
   isMultipleKitsAllowed,
   upgradeHref,
   isFormbricksCloud,
+  isRemoveBrandingAllowed,
 }: Readonly<BrandKitsViewProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -149,6 +152,7 @@ export const BrandKitsView = ({
                 onRename={(target) => setOpenDialog({ kind: "rename", kit: target })}
                 onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
                 onMakeOrganizationDefault={(target) => void handleMakeOrganizationDefault(target)}
+                isRemoveBrandingAllowed={isRemoveBrandingAllowed}
               />
             </li>
           ))}
