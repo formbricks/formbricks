@@ -43,6 +43,23 @@ describe("CacheService", () => {
   });
 
   describe("get", () => {
+    test("clears deadline timers after successful and failed reads", async ({ onTestFinished }) => {
+      vi.useFakeTimers();
+      onTestFinished(() => {
+        vi.useRealTimers();
+      });
+      const key = "test:key" as CacheKey;
+      mockRedis.get.mockResolvedValueOnce(null).mockRejectedValueOnce(new Error("Redis connection failed"));
+
+      expect(await cacheService.get(key)).toEqual({ ok: true, data: null });
+      expect(await cacheService.get(key)).toEqual({
+        ok: false,
+        error: { code: ErrorCode.RedisOperationError },
+      });
+
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     test("should return parsed JSON value when found", async () => {
       const key = "test:key" as CacheKey;
       const value = { data: "test" };

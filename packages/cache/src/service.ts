@@ -24,14 +24,19 @@ export class CacheService {
    * Wraps Redis operations with connection check and timeout to prevent hanging
    */
   private async withTimeout<T>(operation: Promise<T>, timeoutMs = 1000): Promise<T> {
-    return Promise.race([
-      operation,
-      new Promise<T>((_, reject) => {
-        setTimeout(() => {
-          reject(new CacheErrorClass(ErrorCode.RedisOperationError, "Cache operation timeout"));
-        }, timeoutMs);
-      }),
-    ]);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      return await Promise.race([
+        operation,
+        new Promise<T>((_, reject) => {
+          timer = setTimeout(() => {
+            reject(new CacheErrorClass(ErrorCode.RedisOperationError, "Cache operation timeout"));
+          }, timeoutMs);
+        }),
+      ]);
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   /**
