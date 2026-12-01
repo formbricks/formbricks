@@ -13,6 +13,10 @@ type TWorkspaceRow = { id: string; organizationId: string; name: string };
 /** Cuts a name to at most `max` characters (code points, like PostgreSQL's `left`), and trims it. */
 const cutName = (name: string, max: number): string => [...name].slice(0, max).join("").trim();
 
+/** The name a workspace's kit starts from: its name cut to the limit, or "Brand kit" when that is empty. */
+export const brandKitBaseName = (workspaceName: string): string =>
+  cutName(workspaceName, NAME_MAX_LENGTH) || "Brand kit";
+
 /**
  * Each kit is named after its workspace, cut to 100 characters. Workspace names are unique per
  * organization and kit names must be too, so only a cut, or a kit that already has the name, can clash:
@@ -24,7 +28,7 @@ export const nameBrandKits = (
   taken: Map<string, Set<string>>
 ): Map<string, string> => {
   const candidates = workspaces.map((workspace, order) => {
-    const base = cutName(workspace.name, NAME_MAX_LENGTH) || "Brand kit";
+    const base = brandKitBaseName(workspace.name);
     return { ...workspace, base, cut: base !== workspace.name, order };
   });
   candidates.sort((a, b) => Number(a.cut) - Number(b.cut) || a.order - b.order);
@@ -83,9 +87,18 @@ export const createBrandKits: MigrationScript = {
       if (workspaces.length === 0) break;
       afterId = workspaces[workspaces.length - 1].id;
 
-      const organizationIds = [...new Set(workspaces.map(({ organizationId }) => organizationId))];
+      // Only the existing names a kit of this batch could clash with: its base name, or a prefix of it
+      // followed by a " (n)" suffix. Not every kit name of the organization, so the names held per batch
+      // don't grow with the workspaces already done.
       const existing = await tx.$queryRaw<{ organizationId: string; name: string }[]>`
-        SELECT "organizationId", "name" FROM "BrandKit" WHERE "organizationId" = ANY(${organizationIds}::TEXT[])
+        SELECT DISTINCT b."organizationId", b."name"
+        FROM unnest(
+          ${workspaces.map(({ organizationId }) => organizationId)}::TEXT[],
+          ${workspaces.map(({ name }) => brandKitBaseName(name))}::TEXT[]
+        ) AS c("organizationId", "base")
+        JOIN "BrandKit" b ON b."organizationId" = c."organizationId"
+        WHERE b."name" = c."base"
+          OR (b."name" ~ ' \\(\\d+\\)$' AND starts_with(c."base", regexp_replace(b."name", ' \\(\\d+\\)$', '')))
       `;
       const taken = new Map<string, Set<string>>();
       for (const { organizationId, name } of existing) {

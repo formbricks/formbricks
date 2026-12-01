@@ -219,6 +219,22 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect((await kitOfWorkspace("ws_long_2")).name).toBe(`${"L".repeat(96)} (3)`);
   });
 
+  // A later chunk, or a rerun, sees the names earlier ones took only through the database.
+  test("a rerun names a new kit past the names already taken, and leaves unrelated names alone", async () => {
+    await client.query(`INSERT INTO "BrandKit" ("id", "created_at", "updated_at", "name", "organizationId", "styling")
+      VALUES ('kit_unrelated', now(), now(), 'Unrelated (7)', 'org_long', '{}')`);
+    // Without the workspace triggers, as a workspace that existed before the schema step.
+    await client.query("SET session_replication_role = replica");
+    await client.query(
+      `INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_long_3', repeat('L', 100) || ' three', 'org_long')`
+    );
+    await client.query("SET session_replication_role = DEFAULT");
+
+    await runCreateKits();
+
+    expect((await kitOfWorkspace("ws_long_3")).name).toBe(`${"L".repeat(96)} (4)`);
+  });
+
   test("only an organization with exactly one workspace gets an Organization default kit", async () => {
     expect(await organizationDefault("org_single")).toBe((await kitOfWorkspace("ws_plain")).id);
     expect(await organizationDefault("org_multi")).toBeNull();
