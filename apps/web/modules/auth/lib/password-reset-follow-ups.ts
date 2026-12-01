@@ -1,0 +1,78 @@
+import "server-only";
+import type { createAuthMiddleware } from "better-auth/api";
+import { logger } from "@formbricks/logger";
+
+/** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
+type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
+
+const RESET_PATH = "/reset-password";
+
+/** The endpoint context a Better Auth database hook receives (null outside a request). */
+type DatabaseHookContext = { path?: string; context?: object } | null | undefined;
+
+/**
+ * The user a `/reset-password` request is for, keyed by the request's auth context: Better Auth hands the
+ * same object to the root `hooks.before` and to the database hooks of one request, and it is dropped with
+ * the request. The account update the reset writes reports only a row count, not whose row it was.
+ */
+const resetUserIds = new WeakMap<object, string>();
+
+/** Requests whose follow-ups already ran, so a second account write in one request can't repeat them. */
+const followedUp = new WeakSet<object>();
+
+/**
+ * Root `hooks.before` on `/reset-password`: remember whose password the request resets, read from the same
+ * verification record Better Auth reads next. Anything unresolvable is left alone: Better Auth then
+ * refuses the token itself and writes nothing, so there is nothing to follow up.
+ */
+export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
+  if (ctx.path !== RESET_PATH) return;
+
+  const body = ctx.body as { token?: unknown } | undefined;
+  const query = ctx.query as { token?: unknown } | undefined;
+  const token = body?.token || query?.token;
+  if (typeof token !== "string" || !token) return;
+
+  try {
+    const verification = await ctx.context.internalAdapter.findVerificationValue(`reset-password:${token}`);
+    if (verification && new Date(verification.expiresAt).getTime() > Date.now()) {
+      resetUserIds.set(ctx.context, verification.value);
+    }
+  } catch {
+    // The store is unreachable: Better Auth's own read of the same record fails next.
+  }
+};
+
+/**
+ * The work that follows a committed password reset (ENG-7364 grant revocation, the notification email,
+ * the audit event), run from Better Auth's after-commit database hooks on the credential account instead
+ * of `emailAndPassword.onPasswordReset`.
+ *
+ * Why not the callback: since Better Auth 1.7.28 the session-cache cleanup that follows the reset's commit
+ * throws when Redis fails (better-auth#12806, #12858), and the endpoint then never reaches
+ * `onPasswordReset`. The password is already changed and the session rows are gone, but the attacker's
+ * OAuth grants would survive. After-commit hooks run from the same queue as that cleanup, and a failed
+ * cleanup (queued with its own error handler) doesn't skip them, so this runs on both paths, and only
+ * here, so exactly once.
+ */
+export const createPasswordResetFollowUpHook =
+  (runFollowUps: (userId: string) => Promise<void>) =>
+  async (account: unknown, context: DatabaseHookContext): Promise<void> => {
+    if (context?.path !== RESET_PATH || !context.context) return;
+    if (followedUp.has(context.context)) return;
+
+    // `account.create.after` (a reset that creates the credential row) carries the row; the password
+    // update (`updateMany`) carries only a count, so its user comes from the before hook.
+    const created = account as { userId?: unknown; providerId?: unknown } | null;
+    const userId =
+      resetUserIds.get(context.context) ??
+      (created?.providerId === "credential" && typeof created.userId === "string" ? created.userId : null);
+    if (!userId) {
+      logger.error("Password reset committed for a user this request didn't record; follow-ups skipped");
+      return;
+    }
+
+    followedUp.add(context.context);
+    resetUserIds.delete(context.context);
+    await runFollowUps(userId);
+  };

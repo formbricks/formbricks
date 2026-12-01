@@ -24,6 +24,7 @@ import {
 import { hashSecret, verifySecret } from "@/lib/crypto";
 import { BETTER_AUTH_IP_ADDRESS_CONFIG } from "@/lib/utils/client-ip";
 import {
+  accountDeletionAfterUserDelete,
   accountDeletionConfig,
   requireDeletionConfirmationBeforeHandler,
 } from "@/modules/account/lib/better-auth-account-deletion";
@@ -58,6 +59,10 @@ import { oauthGrantReadsSessionStoreBeforeHandler } from "./oauth-grant-session-
 import { boundOAuthRecordsBeforeHandler } from "./oauth-record-bounds";
 import { refuseCodeIssuedBeforeRevocationBeforeHandler } from "./oauth-revocation-marker";
 import { getAuthBaseUrl, getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
+import {
+  createPasswordResetFollowUpHook,
+  rememberPasswordResetUserBeforeHandler,
+} from "./password-reset-follow-ups";
 import { createTemplateKeyedRateLimitStorage } from "./rate-limit-template-key";
 import { redisSecondaryStorage } from "./secondary-storage";
 import { signupPolicyBeforeHandler } from "./signup-policy";
@@ -136,6 +141,29 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
     throw error;
   }
 };
+
+/**
+ * What follows a committed password reset: the security notification (parity with the retired
+ * completePasswordReset), the audit event, and revoking the OAuth grants Better Auth leaves (ENG-7364;
+ * Better Auth itself revokes the sessions, `revokeSessionsOnPasswordReset`). All best-effort — never fail
+ * the completed reset. The revocation starts first and overlaps the notification and audit; it is still
+ * awaited because a dropped promise would leave 30-day refresh tokens alive in a serverless runtime, and
+ * its transaction carries its own timeout. Runs from the account after-commit hook, exactly once per reset.
+ */
+const passwordResetFollowUps = createPasswordResetFollowUpHook(async (userId) => {
+  const revocation = revokeOAuthGrantsAfterPasswordReset(userId);
+  try {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (user) {
+      const { sendPasswordResetNotifyEmail } = await import("@/modules/email");
+      await sendPasswordResetNotifyEmail({ email: user.email, locale: await getUserLocale(userId) });
+    }
+  } catch (error) {
+    logger.error({ error, userId }, "Failed to send password-reset notification email");
+  }
+  await auditPasswordReset(userId);
+  await revocation;
+});
 
 /**
  * Better Auth server instance (ENG-1054 — NextAuth → Better Auth migration).
@@ -303,23 +331,9 @@ export const auth = betterAuth({
         throw new Error("Password reset email was not sent (mailer reported no delivery)");
       }
     },
-    // After a successful reset, send the security notification (parity with the retired
-    // completePasswordReset) and audit it. Better Auth already revoked sessions
-    // (revokeSessionsOnPasswordReset above); the OAuth grants it leaves are revoked here (ENG-7364).
-    // All of it is best-effort — never fail the completed reset. The revocation starts first and overlaps
-    // the notification and audit; it is still awaited because a dropped promise would leave 30-day refresh
-    // tokens alive in a serverless runtime, and its transaction carries its own timeout.
-    onPasswordReset: async ({ user }) => {
-      const revocation = revokeOAuthGrantsAfterPasswordReset(user.id);
-      try {
-        const { sendPasswordResetNotifyEmail } = await import("@/modules/email");
-        await sendPasswordResetNotifyEmail({ email: user.email, locale: await getUserLocale(user.id) });
-      } catch (error) {
-        logger.error({ error, userId: user.id }, "Failed to send password-reset notification email");
-      }
-      await auditPasswordReset(user.id);
-      await revocation;
-    },
+    // No `onPasswordReset`: the follow-ups (grant revocation, notification, audit) run from the account
+    // after-commit hook in `databaseHooks` below, which also runs when Better Auth's session-cache cleanup
+    // fails after the commit and the endpoint never reaches the callback. See password-reset-follow-ups.ts.
   },
 
   emailVerification: {
@@ -456,6 +470,24 @@ export const auth = betterAuth({
   // `signInAuditPlugin`, the activity by `lastActivePlugin`.
   databaseHooks: {
     ...ssoDatabaseHooks,
+    user: {
+      ...ssoDatabaseHooks.user,
+      // Account deletion's post-commit cleanup (Brevo, audit, email), here rather than in
+      // `deleteUser.afterDelete` so it also runs when the session-cache cleanup fails after the commit.
+      // Scoped to the /delete-user routes inside the hook. See better-auth-account-deletion.ts.
+      delete: { after: accountDeletionAfterUserDelete },
+    },
+    account: {
+      ...ssoDatabaseHooks.account,
+      create: {
+        ...ssoDatabaseHooks.account?.create,
+        after: async (account, context) => {
+          await ssoDatabaseHooks.account?.create?.after?.(account, context);
+          await passwordResetFollowUps(account, context);
+        },
+      },
+      update: { after: passwordResetFollowUps },
+    },
     session: {
       create: {
         before: rejectInactiveUserOnSessionCreate,
@@ -492,6 +524,10 @@ export const auth = betterAuth({
       // ENG-2105: reject password-reset requests at the native Better Auth layer when the operator
       // has disabled password resets (PASSWORD_RESET_DISABLED=1). See better-auth-password-reset-gate.ts.
       await requirePasswordResetEnabledBeforeHandler(ctx, PASSWORD_RESET_DISABLED);
+      // Remember whose password a /reset-password request resets, for the follow-ups the account write
+      // triggers after the commit (its hook sees only a row count). After the gate above, so a disabled
+      // reset costs no lookup. See password-reset-follow-ups.ts.
+      await rememberPasswordResetUserBeforeHandler(ctx);
       // ENG-2293: enforce the closed-sign-up policy on Better Auth's native /sign-up/email, which used
       // to be served beside the sign-up route and bypassed it entirely. The HTTP route is now closed
       // (`disabledPaths`, ENG-3988), so this guards in-process callers other than the action. Runs

@@ -1,6 +1,7 @@
 import "server-only";
-import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthOptions, User } from "better-auth";
 import { APIError } from "better-auth/api";
+import { parseUserOutput } from "better-auth/db";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { deleteUserOrganizationRelationships } from "@/lib/authzed/organization-membership";
@@ -127,10 +128,34 @@ export const accountDeletionAfterDelete: NonNullable<DeleteUserConfig["afterDele
   capturePostHogEvent(user.id, "delete_account");
 };
 
+/** The routes that delete the signed-in user: the password-confirmed POST and the emailed link. */
+const DELETE_USER_PATHS: ReadonlySet<string> = new Set(["/delete-user", "/delete-user/callback"]);
+
+/**
+ * `databaseHooks.user.delete.after`: run {@link accountDeletionAfterDelete} once the deletion commits.
+ *
+ * Not `deleteUser.afterDelete`: since Better Auth 1.7.28 the session-cache cleanup that follows the commit
+ * throws when Redis fails (better-auth#12806, #12858), and the endpoint then never reaches `afterDelete`
+ * although the user is gone. After-commit hooks run from the same queue as that cleanup, and a failed
+ * cleanup (queued with its own error handler) doesn't skip them, so this runs on both paths, and only
+ * here, so exactly once.
+ *
+ * Scoped to the self-service deletion routes: other deletions (the data-retention sweep, admin tooling)
+ * do their own bookkeeping. The row is the adapter's output (Better Auth's user schema fields only, never
+ * the legacy password or 2FA columns); `parseUserOutput` then drops the `returned: false` fields, as the
+ * session user this callback used to receive did.
+ */
+export const accountDeletionAfterUserDelete = async (
+  user: Record<string, unknown>,
+  context: { path?: string; context: { options: BetterAuthOptions } } | null
+): Promise<void> => {
+  if (!context?.path || !DELETE_USER_PATHS.has(context.path)) return;
+  await accountDeletionAfterDelete(parseUserOutput<User>(context.context.options, user as User));
+};
+
 export const accountDeletionConfig = {
   enabled: true,
   beforeDelete: accountDeletionBeforeDelete,
-  afterDelete: accountDeletionAfterDelete,
 } satisfies DeleteUserConfig;
 
 /**

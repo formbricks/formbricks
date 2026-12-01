@@ -17,6 +17,7 @@ import {
 import { queueAccountDeletionAuditEvent } from "./account-deletion-audit";
 import {
   accountDeletionAfterDelete,
+  accountDeletionAfterUserDelete,
   accountDeletionBeforeDelete,
   accountDeletionConfig,
   requireDeletionConfirmationBeforeHandler,
@@ -267,11 +268,51 @@ afterEach(() => {
 });
 
 describe("accountDeletionConfig", () => {
-  test("is enabled, wires both hooks, and sets no global delete-verification email", () => {
+  test("is enabled, wires the guard, and sets no afterDelete or global delete-verification email", () => {
     expect(accountDeletionConfig.enabled).toBe(true);
     expect(accountDeletionConfig.beforeDelete).toBe(accountDeletionBeforeDelete);
-    expect(accountDeletionConfig.afterDelete).toBe(accountDeletionAfterDelete);
+    // The post-commit cleanup runs from `databaseHooks.user.delete.after` instead, so it can't run twice.
+    expect("afterDelete" in accountDeletionConfig).toBe(false);
     expect("sendDeleteAccountVerification" in accountDeletionConfig).toBe(false);
+  });
+});
+
+describe("accountDeletionAfterUserDelete", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(deleteBrevoCustomerByEmail).mockResolvedValue(undefined);
+    vi.mocked(queueAccountDeletionAuditEvent).mockResolvedValue(undefined);
+    vi.mocked(sendAccountDeletedEmail).mockResolvedValue(true);
+  });
+
+  // `isBootstrapAdmin` is declared `returned: false` in auth.ts, like here: never audited.
+  const row = { ...user, isBootstrapAdmin: "marker" };
+  const options = {
+    user: { additionalFields: { isBootstrapAdmin: { type: "string", required: false, returned: false } } },
+  } as const;
+  const context = (path: string | undefined) => (path ? { path, context: { options } } : null);
+
+  test.each(["/delete-user", "/delete-user/callback"])(
+    "runs the cleanup once for %s, auditing Better Auth's user output",
+    async (path) => {
+      await accountDeletionAfterUserDelete(row, context(path));
+
+      expect(deleteBrevoCustomerByEmail).toHaveBeenCalledOnce();
+      expect(queueAccountDeletionAuditEvent).toHaveBeenCalledOnce();
+      const { oldUser } = vi.mocked(queueAccountDeletionAuditEvent).mock.calls[0][0];
+      expect(oldUser).toMatchObject({ id: user.id, email: user.email });
+      expect(oldUser).not.toHaveProperty("isBootstrapAdmin");
+    }
+  );
+
+  test.each([
+    ["another route", "/admin/remove-user"],
+    ["no request (a background sweep)", undefined],
+  ])("does nothing for a deletion from %s", async (_, path) => {
+    await accountDeletionAfterUserDelete(row, context(path));
+
+    expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();
+    expect(queueAccountDeletionAuditEvent).not.toHaveBeenCalled();
   });
 });
 
