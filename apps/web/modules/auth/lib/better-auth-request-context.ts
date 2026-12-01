@@ -1,5 +1,6 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 import type { TOAuthStateCookieDiagnosis } from "./oauth-state-cookie-diagnosis";
 
 /**
@@ -54,4 +55,4 @@ export const getBetterAuthRequestContext = (): BetterAuthRequestContext | undefi
  * than the identical wrong-password one. A server-side `auth.api.*` call opens no store, so it stays awaited.
  */
 export const isPasswordSignInRequest = (): boolean =>
-  getBetterAuthRequestContext()?.path === "/sign-in/email";
+  getBetterAuthRequestContext()?.path === PASSWORD_SIGN_IN_PATH;
