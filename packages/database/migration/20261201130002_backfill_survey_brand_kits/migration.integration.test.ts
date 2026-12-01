@@ -331,6 +331,73 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect(await organizationDefault("org_multi")).toBeNull();
   });
 
+  test("the trigger guards apply twice", async () => {
+    const sql = await readSql("20261201150000_brand_kit_trigger_guards");
+    await client.query(sql);
+    await client.query(sql);
+  });
+
+  test("a selected workspace of another organization is refused", async () => {
+    const kit = (await kitOfWorkspace("ws_themed")).id;
+    await expect(
+      client.query(`INSERT INTO "BrandKitWorkspace" ("brandKitId", "workspaceId") VALUES ($1, 'ws_plain')`, [
+        kit,
+      ])
+    ).rejects.toThrow(/different organizations/);
+    expect(await availableIn(kit)).toEqual(["ws_themed"]);
+  });
+
+  // The default kit is read and locked before the insert, so a narrowing that removes the kit from the
+  // workspace after moving the default elsewhere can't let the survey commit with it.
+  test("a new survey waits for a narrowing of its default kit, then takes the default that replaced it", async () => {
+    const narrowed = (await kitOfWorkspace("ws_locked")).id;
+    const replacement = (await kitOfWorkspace("ws_themed")).id;
+    const narrowing = new Client(getPgConnectionConfig(databaseUrl!));
+    await narrowing.connect();
+    try {
+      await narrowing.query(`SET search_path TO "${schema}"`);
+      await narrowing.query("BEGIN");
+      await narrowing.query(`SELECT 1 FROM "BrandKit" WHERE "id" = $1 FOR UPDATE`, [narrowed]);
+      await narrowing.query(
+        `INSERT INTO "BrandKitWorkspace" ("brandKitId", "workspaceId") VALUES ($1, 'ws_locked')`,
+        [replacement]
+      );
+      await narrowing.query(`UPDATE "Workspace" SET "defaultBrandKitId" = $1 WHERE "id" = 'ws_locked'`, [
+        replacement,
+      ]);
+      await narrowing.query(`DELETE FROM "BrandKitWorkspace" WHERE "brandKitId" = $1`, [narrowed]);
+
+      const [{ pid }] = await rows<{ pid: number }>(`SELECT pg_backend_pid() AS "pid"`);
+      const insert = client.query(
+        `INSERT INTO "Survey" ("id", "workspaceId") VALUES ('s_waits', 'ws_locked')`
+      );
+      // Bounded wait for the insert to be blocked on a lock before the narrowing commits.
+      const deadline = Date.now() + 10_000;
+      for (;;) {
+        // On the narrowing's connection: the test's own one is busy with the insert.
+        const {
+          rows: [activity],
+        } = await narrowing.query<{ waiting: boolean }>(
+          `SELECT wait_event_type = 'Lock' AS "waiting" FROM pg_stat_activity WHERE pid = $1`,
+          [pid]
+        );
+        if (activity?.waiting) break;
+        if (Date.now() > deadline) throw new Error("the survey insert never waited for the kit lock");
+        await new Promise((resolve) => setTimeout(resolve, 20));
+      }
+      await narrowing.query("COMMIT");
+      await insert;
+    } finally {
+      await narrowing.query("ROLLBACK").catch(() => undefined);
+      await narrowing.end();
+    }
+
+    const [survey] = await rows<{ brandKitId: string }>(
+      `SELECT "brandKitId" FROM "Survey" WHERE "id" = 's_waits'`
+    );
+    expect(survey.brandKitId).toBe(replacement);
+  });
+
   test("a new survey starts with its workspace's default kit", async () => {
     await client.query(`INSERT INTO "Survey" ("id", "workspaceId") VALUES ('s_new', 'ws_locked')`);
     const [survey] = await rows<{ brandKitId: string }>(
