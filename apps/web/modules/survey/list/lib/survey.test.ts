@@ -19,6 +19,8 @@ import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { validateInputs } from "@/lib/utils/validate";
 import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getQuotas } from "@/modules/ee/quotas/lib/quotas";
@@ -108,6 +110,9 @@ vi.mock("@/modules/custom-css/lib/service", () => ({
 vi.mock("@/modules/brand-kits/lib/authorization", () => ({
   assertCanUseBrandKit: vi.fn(async () => undefined),
 }));
+
+// The database half of the kit check (its own suite, `kit-use.integration.test.ts`).
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn(async () => undefined) }));
 
 vi.mock("@/modules/ee/quotas/lib/quotas", () => ({
   getQuotas: vi.fn(),
@@ -632,6 +637,22 @@ describe("copySurveyToOtherWorkspace", () => {
       expect(result).toMatchObject({
         brandKitNotice: { kitName: "AEG", workspaceName: "Sweden", fallbackKitName: "Electrolux" },
       });
+    });
+
+    test("re-checks the kit it connects inside the copy's transaction, and a refusal there fails the copy", async () => {
+      mockSourceSurvey({ brandKit: { id: "kit_aeg", name: "AEG" } });
+      vi.mocked(lockBrandKitForUse).mockRejectedValueOnce(
+        new BrandKitNotUsableError("not_available", "kit_aeg")
+      );
+
+      await expect(
+        copySurveyToOtherWorkspace(sourceWorkspaceId, surveyId, targetWorkspaceId, userId)
+      ).rejects.toBeInstanceOf(BrandKitNotUsableError);
+      expect(lockBrandKitForUse).toHaveBeenCalledWith(expect.anything(), {
+        brandKitId: "kit_aeg",
+        workspaceId: targetWorkspaceId,
+      });
+      expect(prisma.survey.create).not.toHaveBeenCalled();
     });
 
     test("a failed availability check other than a refusal fails the copy", async () => {

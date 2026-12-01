@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 
 // The copy's name suffix is translated from the request's locale; there is no request here.
@@ -94,6 +95,21 @@ describe("copied surveys keep a brand kit they can use (ADR-0065)", () => {
 
     expect(copy).not.toHaveProperty("brandKitNotice");
     expect((await storedCopy(copy.id)).brandKitId).toBe(s.everywhere);
+  });
+
+  test("a copy re-checks the kit inside its transaction, so a narrowing SpiceDB hasn't seen yet refuses it", async () => {
+    const s = await seed();
+    const source = await s.survey(s.everywhere);
+    // Narrowed away from Sweden in the database; the outbox is not drained, so SpiceDB still allows it.
+    await prisma.brandKit.update({
+      where: { id: s.everywhere },
+      data: { availability: "workspaces", workspaces: { create: { workspaceId: s.germany.id } } },
+    });
+
+    await expect(
+      copySurveyToOtherWorkspace(s.germany.id, source.id, s.sweden.id, s.owner)
+    ).rejects.toBeInstanceOf(BrandKitNotUsableError);
+    expect(await prisma.survey.count({ where: { workspaceId: s.sweden.id } })).toBe(0);
   });
 
   test("a duplicate in the kit's own workspace keeps the kit", async () => {

@@ -29,6 +29,7 @@ import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/surv
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
 import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -710,6 +711,12 @@ export const copySurveyToOtherWorkspace = async (
 
     const newSurvey = await prisma.$transaction(
       async (tx) => {
+        // ADR-0066: the kit must still be available in the target when the copy lands; this serializes
+        // with a save that narrows it, which commits either before (and is refused here) or after.
+        await lockBrandKitForUse(tx, {
+          brandKitId: copiedBrandKit.brandKitId,
+          workspaceId: targetWorkspace.id,
+        });
         const createdSurvey = await tx.survey.create({
           data: surveyData,
           select: {
