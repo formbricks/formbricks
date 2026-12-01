@@ -1,7 +1,8 @@
 import type { TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
-import { getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import type { TBrandKit, TBrandKitSummary } from "../types";
+import type { TBrandKitOption } from "./kit-look";
 
 const kitsPath = (organizationId: string) =>
   `/api/internal/organizations/${encodeURIComponent(organizationId)}/brand-kits`;
@@ -67,3 +68,28 @@ export const deleteBrandKit = ({
   organizationId: string;
   brandKitId: string;
 }): Promise<void> => sendApiRequest<void>(kitPath(organizationId, brandKitId), { method: "DELETE" });
+
+const workspacePath = (workspaceId: string) => `/api/internal/workspaces/${encodeURIComponent(workspaceId)}`;
+
+/** The kits the caller may use in the workspace, for its pickers (ENG-7663). */
+export const fetchWorkspaceBrandKits = ({
+  workspaceId,
+  signal,
+}: {
+  workspaceId: string;
+  signal?: AbortSignal;
+}): Promise<TBrandKitOption[]> =>
+  getApiData<TBrandKitOption[]>(buildApiUrl(`${workspacePath(workspaceId)}/brand-kits`), { signal });
+
+/** Make the kit the workspace's Workspace default kit. */
+export const setWorkspaceDefaultBrandKit = ({
+  workspaceId,
+  brandKitId,
+}: {
+  workspaceId: string;
+  brandKitId: string;
+}): Promise<{ workspaceId: string; defaultBrandKitId: string }> =>
+  sendApiRequest(buildApiUrl(`${workspacePath(workspaceId)}/default-brand-kit`), {
+    method: "PUT",
+    body: { brandKitId },
+  });

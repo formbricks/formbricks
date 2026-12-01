@@ -1,8 +1,15 @@
 import "server-only";
 import { cache as reactCache } from "react";
+import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
-import { type TBrandKitLook, brandKitLookSelect } from "./kit-look";
+import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
+import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
+import type { TAuthorizationActor } from "@/lib/authorization";
+import { cache } from "@/lib/cache";
+import { listUsableBrandKits } from "./authorization";
+import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 
 /** The look of a survey's brand kit (ADR-0065). Throws `ResourceNotFoundError` for an unknown survey. */
 export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promise<TBrandKitLook> => {
@@ -15,3 +22,129 @@ export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promis
   }
   return survey.brandKit;
 });
+
+/**
+ * The brand kit a survey uses, as the survey editor's Styling tab starts with it (ENG-7663): its name, its
+ * look (theme values that could add CSS dropped, ENG-2950), whether it is its workspace's Workspace default
+ * kit, and its stored CSS, which the editor's Custom CSS card inherits. Server only: the CSS carries the
+ * editable source. Throws `ResourceNotFoundError` for an unknown survey.
+ */
+export const getSurveyBrandKit = reactCache(
+  async (surveyId: string): Promise<TBrandKitOption & { customCss: unknown }> => {
+    const survey = await prisma.survey.findUnique({
+      where: { id: surveyId },
+      select: {
+        workspace: { select: { defaultBrandKitId: true } },
+        brandKit: { select: { ...brandKitLookSelect, name: true, customCss: true } },
+      },
+    });
+    if (!survey) throw new ResourceNotFoundError("Survey", surveyId);
+    const { brandKit } = survey;
+    return {
+      id: brandKit.id,
+      name: brandKit.name,
+      styling: sanitizeThemeStyling(brandKit.styling as TWorkspaceStyling),
+      logo: brandKit.logo as TLogo | null,
+      isWorkspaceDefault: brandKit.id === survey.workspace.defaultBrandKitId,
+      customCss: brandKit.customCss,
+    };
+  }
+);
+
+/**
+ * The kits `actor` may use in the workspace (`listUsableBrandKits`), each with its look, for the pickers of
+ * the survey editor and the Appearance page (ENG-7663). In name order; the Workspace default kit flagged.
+ * Theme values are not validated on write (ENG-3723) and the look reaches previews, so a stored value that
+ * could add CSS (ENG-2950) is dropped. Throws `ResourceNotFoundError` for an unknown workspace.
+ */
+export const listUsableBrandKitLooks = async ({
+  actor,
+  workspaceId,
+}: Readonly<{ actor: TAuthorizationActor; workspaceId: string }>): Promise<TBrandKitOption[]> => {
+  const usable = await listUsableBrandKits({ actor, workspaceId });
+  if (usable.length === 0) return [];
+
+  const [workspace, looks] = await Promise.all([
+    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { defaultBrandKitId: true } }),
+    prisma.brandKit.findMany({
+      where: { id: { in: usable.map((kit) => kit.id) } },
+      select: brandKitLookSelect,
+    }),
+  ]);
+  if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
+
+  const lookById = new Map(looks.map((look) => [look.id, look]));
+  return usable.flatMap(({ id, name }) => {
+    const look = lookById.get(id);
+    // A kit deleted between the two reads is left out.
+    if (!look) return [];
+    return [
+      {
+        id,
+        name,
+        styling: sanitizeThemeStyling(look.styling as TWorkspaceStyling),
+        logo: look.logo as TLogo | null,
+        isWorkspaceDefault: id === workspace.defaultBrandKitId,
+      },
+    ];
+  });
+};
+
+/**
+ * Make `brandKitId` the workspace's Workspace default kit (ENG-7663): its new surveys start with it; its
+ * existing surveys keep their kit (ADR-0065). The caller checks `assertCanSetWorkspaceDefaultBrandKit`
+ * first. Returns the workspace's organization and the kit it replaced. Throws `ResourceNotFoundError` for
+ * an unknown workspace.
+ *
+ * The SDK environment state carries the default kit's theme and CSS in `workspaceSettings`, so its cache
+ * is dropped. Best-effort: a failed invalidation only delays the change by the cache TTL.
+ */
+export const setWorkspaceDefaultBrandKit = async (
+  workspaceId: string,
+  brandKitId: string
+): Promise<{ organizationId: string; previousBrandKitId: string }> => {
+  const workspace = await prisma.workspace.findUnique({
+    where: { id: workspaceId },
+    select: { organizationId: true, defaultBrandKitId: true },
+  });
+  if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
+
+  await prisma.workspace.update({
+    where: { id: workspaceId },
+    data: { defaultBrandKitId: brandKitId },
+    select: { id: true },
+  });
+
+  try {
+    const result = await cache.del([createCacheKey.workspace.state(workspaceId)]);
+    if (!result.ok)
+      logger.warn({ workspaceId }, "Could not invalidate the workspace state after a kit change");
+  } catch (error) {
+    logger.warn({ error, workspaceId }, "Could not invalidate the workspace state after a kit change");
+  }
+
+  return { organizationId: workspace.organizationId, previousBrandKitId: workspace.defaultBrandKitId };
+};
+
+/**
+ * The workspace's Workspace default kit, as the Appearance page's Brand kit card starts with it (ENG-7663):
+ * its name and look (theme values that could add CSS dropped, ENG-2950). Throws `ResourceNotFoundError` for
+ * an unknown workspace.
+ */
+export const getWorkspaceDefaultBrandKit = reactCache(
+  async (workspaceId: string): Promise<TBrandKitOption> => {
+    const workspace = await prisma.workspace.findUnique({
+      where: { id: workspaceId },
+      select: { defaultBrandKit: { select: { ...brandKitLookSelect, name: true } } },
+    });
+    if (!workspace) throw new ResourceNotFoundError("Workspace", workspaceId);
+    const { defaultBrandKit } = workspace;
+    return {
+      id: defaultBrandKit.id,
+      name: defaultBrandKit.name,
+      styling: sanitizeThemeStyling(defaultBrandKit.styling as TWorkspaceStyling),
+      logo: defaultBrandKit.logo as TLogo | null,
+      isWorkspaceDefault: true,
+    };
+  }
+);

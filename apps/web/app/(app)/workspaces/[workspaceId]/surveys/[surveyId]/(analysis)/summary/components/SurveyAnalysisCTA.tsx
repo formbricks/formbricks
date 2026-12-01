@@ -19,6 +19,7 @@ import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { EditPublicSurveyAlertDialog } from "@/modules/survey/components/edit-public-survey-alert-dialog";
 import { useSingleUseId } from "@/modules/survey/hooks/useSingleUseId";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { AiGlyph, AiStatusLine } from "@/modules/ui/components/ai";
 import { Button } from "@/modules/ui/components/button";
@@ -114,6 +115,8 @@ export const SurveyAnalysisCTA = ({
       toast.success(t("workspace.surveys.survey_duplicated_successfully"));
       const customCssNotice = getCustomCssCopyNotice(copy, t);
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
+      const brandKitNotice = getBrandKitCopyNotice(copy, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       router.push(`/workspaces/${workspace?.id}/surveys/${copy.id}/edit`);
     } catch (error) {
       toast.error(getV3ApiErrorMessage(error, t("common.something_went_wrong_please_try_again")));

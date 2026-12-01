@@ -1,7 +1,10 @@
-/** Query keys for Organization settings › Brand kits and the kit editor. */
+/** Query keys for Organization settings › Brand kits, the kit editor and the workspace kit pickers. */
 export const brandKitKeys = {
-  all: ["brand-kits"] as const,
+  all: ["brandKits"] as const,
   list: (organizationId: string) => [...brandKitKeys.all, "list", organizationId] as const,
   detail: (organizationId: string, brandKitId: string) =>
     [...brandKitKeys.all, "detail", organizationId, brandKitId] as const,
+  workspaceLists: () => [...brandKitKeys.all, "workspace"] as const,
+  /** The kits a workspace's pickers offer. */
+  workspaceList: (workspaceId: string) => [...brandKitKeys.workspaceLists(), workspaceId] as const,
 };

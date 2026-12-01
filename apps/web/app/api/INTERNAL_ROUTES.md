@@ -155,7 +155,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/workflows/{workflowId}/webhook-sample` | DELETE | session | dashboard | `/api/internal` | `app/api/internal/workflows/[workflowId]/webhook-sample/route.ts` |
 | `/api/internal/workspaces` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/route.ts` |
 | `/api/internal/workspaces/{workspaceId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/brand-kits` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/branding/route.ts` |
+| `/api/internal/workspaces/{workspaceId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/deletions` | POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/deletions/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/file-upload-limit` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/file-upload-limit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/segment-filter-surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/segment-filter-surveys/route.ts` |

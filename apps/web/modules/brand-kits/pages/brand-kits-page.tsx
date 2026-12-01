@@ -8,8 +8,8 @@ import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings
 import { getOrganizationBillingPath } from "@/modules/settings/lib/routes";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
+import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitsView } from "../components/brand-kits-view";
-import { BrandKitsQueryClientProvider } from "../components/query-client-provider";
 
 /**
  * Organization settings › Brand kits (ENG-7662). Owners and managers only (decision ENG-7131); the cards

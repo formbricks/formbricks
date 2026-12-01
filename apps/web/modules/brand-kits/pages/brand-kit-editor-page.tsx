@@ -15,8 +15,8 @@ import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
+import { BrandKitsQueryClientProvider } from "../components/brand-kits-query-client-provider";
 import { BrandKitEditor } from "../components/editor/brand-kit-editor";
-import { BrandKitsQueryClientProvider } from "../components/query-client-provider";
 import { assertCanManageBrandKit } from "../lib/authorization";
 import { getBrandKit, getBrandKitUploadWorkspaceId } from "../lib/kits";
 
