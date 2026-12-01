@@ -770,6 +770,27 @@ describe("registerSurveyTools", () => {
     });
   });
 
+  test("patch_survey sends a brandKitId to the v3 patch, which checks the kit as the caller (ENG-7674)", async () => {
+    const { tools } = createToolServer();
+    vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+      successResponse({ id: "clxx1234567890123456789012" }, { requestId: "req_tool" })
+    );
+    const description = tools.get("patch_survey")!.config.description as string;
+    expect(description).toContain("brandKitId");
+
+    await tools
+      .get("patch_survey")!
+      .handler(
+        { surveyId: "clxx1234567890123456789012", data: { brandKitId: "clkit00000000000000000001" } },
+        { http: { authInfo } }
+      );
+
+    expect(vi.mocked(patchV3SurveyResponse).mock.calls[0][0]).toMatchObject({
+      body: { brandKitId: "clkit00000000000000000001" },
+      authentication: apiKeyAuth,
+    });
+  });
+
   test("patch_survey queues a successful audit log", async () => {
     const { tools } = createToolServer();
     const auditLog = { status: "failure" as const };

@@ -15,6 +15,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import type { TBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitImagesPlanRequiredError,
@@ -26,6 +27,7 @@ import {
   BrandKitsPlanRequiredError,
 } from "@/modules/brand-kits/lib/kit-errors";
 import {
+  countBrandKitSurveysInWorkspaces,
   createBrandKit,
   deleteBrandKit,
   getBrandKit,
@@ -39,7 +41,7 @@ import {
 } from "@/modules/ee/license-check/lib/utils";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "./access";
 import type { TV3BrandKitCreateBody, TV3BrandKitPatchBody } from "./schemas";
-import { serializeV3BrandKit } from "./serializers";
+import { type TV3BrandKitResource, narrowV3BrandKitToWorkspaces, serializeV3BrandKit } from "./serializers";
 
 /**
  * v3 Brand Kits (ENG-7670): thin adapters over the kit service the kit pages use (`kits.ts`), with the
@@ -115,6 +117,25 @@ const toProblem = (error: unknown, context: TContext, operation: string, brandKi
   });
 };
 
+/**
+ * Under an MCP grant limited to selected workspaces (ENG-7674): only the kits it reaches, each showing only
+ * the workspaces and surveys of its workspaces. Anyone else gets the kits unchanged.
+ */
+const withinMcpReach = async (
+  kits: TV3BrandKitResource[],
+  reach: TBrandKitMcpReach | undefined
+): Promise<TV3BrandKitResource[]> => {
+  if (!reach) return kits;
+  const reached = kits.filter((kit) => reach.brandKitIds.has(kit.id));
+  const surveyCounts = await countBrandKitSurveysInWorkspaces(
+    reached.map((kit) => kit.id),
+    [...reach.workspaceIds]
+  );
+  return reached.map((kit) =>
+    narrowV3BrandKitToWorkspaces(kit, reach.workspaceIds, surveyCounts.get(kit.id) ?? 0)
+  );
+};
+
 /** `GET /api/v3/brand-kits?organizationId=…`: the organization's kits by name. */
 export async function listV3BrandKits({
   organizationId,
@@ -124,10 +145,10 @@ export async function listV3BrandKits({
     const access = await requireV3BrandKitsAccess({ ...context, organizationId, level: "read" });
     if (access instanceof Response) return access;
     const kits = await listBrandKitDetails(access.organizationId);
-    return successResponse(
-      kits.map((kit) => serializeV3BrandKit(kit, access.organizationId)),
-      { requestId: context.requestId }
-    );
+    const resources = kits.map((kit) => serializeV3BrandKit(kit, access.organizationId));
+    return successResponse(await withinMcpReach(resources, access.mcpReach), {
+      requestId: context.requestId,
+    });
   } catch (error) {
     return toProblem(error, context, "brandKits.list");
   }
@@ -178,9 +199,11 @@ export async function getV3BrandKit({
     if (access instanceof Response) return access;
     const kit = await getBrandKit(access.organizationId, brandKitId);
     if (!kit) return problemNotFound(context.requestId, "BrandKit", brandKitId, context.instance);
-    return successResponse(serializeV3BrandKit(kit, access.organizationId), {
-      requestId: context.requestId,
-    });
+    const [resource] = await withinMcpReach(
+      [serializeV3BrandKit(kit, access.organizationId)],
+      access.mcpReach
+    );
+    return successResponse(resource, { requestId: context.requestId });
   } catch (error) {
     return toProblem(error, context, "brandKits.get", brandKitId);
   }

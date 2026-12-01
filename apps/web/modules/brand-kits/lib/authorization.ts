@@ -2,12 +2,14 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { type TAuthorizationActor, assertCan, can } from "@/lib/authorization";
-import { recordAuthorizationCheckIssued } from "@/lib/authorization/context";
+import { getMcpGrantForActor, recordAuthorizationCheckIssued } from "@/lib/authorization/context";
+import { isMcpReachMissingFromSchema, toMcpGrantSubject } from "@/lib/authorization/mcp-reach";
 import { normalizeAuthorizationOperationalError } from "@/lib/authorization/operational-error";
 import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { assertAuthzedProjectionFreshness } from "@/lib/authzed/outbox-freshness";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
+import { MCP_REACH_PERMISSION } from "@/lib/authzed/relationship-map";
 
 /**
  * Who may manage a brand kit, and in which workspaces it can be used (ADR-0066). Every decision is
@@ -181,3 +183,98 @@ export const listUsableBrandKits = async ({
  */
 export const projectBrandKitsAfterCommit = (brandKitIds: ReadonlyArray<string>): Promise<void> =>
   runPostCommitProjection("brand_kit_write", () => reconcileBrandKitRelationships({ brandKitIds }));
+
+/**
+ * What an MCP grant limited to selected workspaces lets its client read of an organization's kits
+ * (ENG-7674, ADR-0066): the organization's workspaces it reaches, and the kits available in one of them —
+ * selected for it, or available in all workspaces. `canManage` is the user's own role
+ * (`organization#manage`: owners and managers), asked without the grant; the grant's part is the reach.
+ */
+export type TBrandKitMcpReach = Readonly<{
+  canManage: boolean;
+  workspaceIds: ReadonlySet<string>;
+  brandKitIds: ReadonlySet<string>;
+}>;
+
+const reachingNothing = (canManage: boolean): TBrandKitMcpReach => ({
+  canManage,
+  workspaceIds: new Set(),
+  brandKitIds: new Set(),
+});
+
+const lookupMcpReach = async (
+  grantId: string,
+  resourceType: "workspace" | typeof BRAND_KIT_OBJECT_TYPE
+): Promise<ReadonlyArray<string>> =>
+  (
+    await getAuthzedClient().lookupResources({
+      permission: MCP_REACH_PERMISSION,
+      resourceType,
+      subject: toMcpGrantSubject(grantId),
+    })
+  ).resourceIds;
+
+/**
+ * `null` unless the request holds `actor` to an MCP grant that reaches some workspaces of the organization
+ * but not the organization itself; `can()` decides every other caller, as everywhere else.
+ *
+ * Why not `can()`: kits are decided on their organization's node, which such a grant never reaches, and
+ * the graph has no edge from an organization to its workspaces, so `brand_kit#mcp_reach` can't say that a
+ * grant reaching one workspace reaches a kit available in all of them. So the reach is assembled here: the
+ * grant's workspaces of this organization (`workspace#mcp_reach`), the kits `brand_kit#mcp_reach` gives
+ * (selected for one of its workspaces), and, when it reaches at least one workspace here, the
+ * organization's all-workspaces kits. For reads only: a kit write still needs the organization.
+ */
+export const resolveBrandKitMcpReach = async (
+  actor: TAuthorizationActor,
+  organizationId: string
+): Promise<TBrandKitMcpReach | null> => {
+  const grant = getMcpGrantForActor(actor);
+  if (!grant) return null;
+
+  recordAuthorizationCheckIssued();
+  const organization = { objectId: organizationId, objectType: "organization" };
+  let canManage: boolean;
+  let reachedWorkspaceIds: ReadonlyArray<string>;
+  let selectedKitIds: ReadonlyArray<string>;
+  try {
+    await assertAuthzedProjectionFreshness();
+    const [decisions, workspaceIds, kitIds] = await Promise.all([
+      getAuthzedClient().checkPermissionBatch([
+        { permission: "manage", resource: organization, subject: { objectId: actor.id, objectType: "user" } },
+        { permission: MCP_REACH_PERMISSION, resource: organization, subject: toMcpGrantSubject(grant.id) },
+      ]),
+      lookupMcpReach(grant.id, "workspace"),
+      lookupMcpReach(grant.id, BRAND_KIT_OBJECT_TYPE),
+    ]);
+    if (decisions[1] === true) return null;
+    canManage = decisions[0] === true;
+    reachedWorkspaceIds = workspaceIds;
+    selectedKitIds = kitIds;
+  } catch (error) {
+    // On the previous release's schema the grant reaches nothing, as `can()` treats it.
+    if (isMcpReachMissingFromSchema(error)) return reachingNothing(false);
+    throw normalizeAuthorizationOperationalError(error, "authorization_check");
+  }
+
+  const workspaces = await prisma.workspace.findMany({
+    where: { id: { in: [...reachedWorkspaceIds] }, organizationId },
+    select: { id: true },
+  });
+  if (workspaces.length === 0) return reachingNothing(canManage);
+
+  let everywhereKitIds: ReadonlyArray<string>;
+  try {
+    everywhereKitIds = await lookupAvailableBrandKitIds({
+      objectId: organizationId,
+      objectType: "organization",
+    });
+  } catch (error) {
+    throw normalizeAuthorizationOperationalError(error, "authorization_list");
+  }
+  return {
+    canManage,
+    workspaceIds: new Set(workspaces.map(({ id }) => id)),
+    brandKitIds: new Set([...selectedKitIds, ...everywhereKitIds]),
+  };
+};

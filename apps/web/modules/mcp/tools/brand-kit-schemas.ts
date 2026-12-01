@@ -1,0 +1,47 @@
+import { z } from "zod";
+import { ZV3BrandKitCreateBody, ZV3BrandKitPatchBody } from "@/app/api/v3/brand-kits/lib/schemas";
+import { confirmArgument } from "./confirm-argument";
+
+/**
+ * Input schemas for the brand kit tools (ENG-7674). Each maps onto one v3 Brand Kits operation
+ * (`app/api/v3/brand-kits`, `PATCH /api/v3/workspaces/{workspaceId}`), which owns access and validation;
+ * these give an agent the shape and bounds and reject unknown keys.
+ */
+
+const organizationIdField = z
+  .cuid2()
+  .describe("Organization ID (organizationId from list_workspaces) whose brand kits to use.");
+
+const brandKitIdField = z.cuid2().describe("Brand kit ID (id from list_brand_kits).");
+
+export const ZMcpListBrandKitsInput = z.strictObject({ organizationId: organizationIdField });
+export type TMcpListBrandKitsInput = z.infer<typeof ZMcpListBrandKitsInput>;
+
+export const ZMcpBrandKitIdInput = z.strictObject({ brandKitId: brandKitIdField });
+export type TMcpBrandKitIdInput = z.infer<typeof ZMcpBrandKitIdInput>;
+
+export const ZMcpCreateBrandKitInput = z.strictObject({
+  organizationId: organizationIdField,
+  name: ZV3BrandKitCreateBody.shape.name.describe("Name of the new kit, unique in the organization."),
+});
+export type TMcpCreateBrandKitInput = z.infer<typeof ZMcpCreateBrandKitInput>;
+
+/** The v3 patch body as `data`, kept whole so its refinements (at least one field, styling bounds) apply. */
+export const ZMcpPatchBrandKitInput = z.strictObject({
+  brandKitId: brandKitIdField,
+  data: ZV3BrandKitPatchBody.describe(
+    "Fields to change; each one left out stays as it is. `styling` is the whole theme, its lock (`allowStyleOverwrite`) included. `logo`, `customCss` ({ light, dark } source), `faviconUrl` and `linkPreviewImageUrl` take null to remove. `availability` is { type: 'all' } or { type: 'workspaces', workspaceIds }."
+  ),
+});
+export type TMcpPatchBrandKitInput = z.infer<typeof ZMcpPatchBrandKitInput>;
+
+export const ZMcpDeleteBrandKitInput = ZMcpBrandKitIdInput.extend({ confirm: confirmArgument });
+export type TMcpDeleteBrandKitInput = z.infer<typeof ZMcpDeleteBrandKitInput>;
+
+export const ZMcpSetWorkspaceDefaultBrandKitInput = z.strictObject({
+  workspaceId: z.cuid2().describe("Workspace ID (from list_workspaces) whose default kit to set."),
+  brandKitId: brandKitIdField.describe(
+    "Brand kit to make the Workspace default kit. It must be available in the workspace."
+  ),
+});
+export type TMcpSetWorkspaceDefaultBrandKitInput = z.infer<typeof ZMcpSetWorkspaceDefaultBrandKitInput>;

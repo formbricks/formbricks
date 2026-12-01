@@ -478,6 +478,9 @@ assertions:
     - brand_kit:kit_globex#available_in@organization:acme
     - brand_kit:kit_all#available_in@organization:globex
     - brand_kit:kit_main#mcp_reach@mcp_grant:other_only
+    # ENG-7674 / ADR-0066: the graph has no organization -> workspace edge, so a workspace
+    # grant doesn't reach an all-workspaces kit here. Brand kit reads under such a grant
+    # add it in the app (resolveBrandKitMcpReach); kit writes stay organization-only.
     - brand_kit:kit_all#mcp_reach@mcp_grant:other_only
     # ENG-7153 / ADR-0042: a grant reaches nothing outside what it selects. Another
     # organization's workspace is out of an organization grant; a workspace grant

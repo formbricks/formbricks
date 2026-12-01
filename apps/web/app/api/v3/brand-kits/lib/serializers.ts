@@ -39,3 +39,25 @@ export const serializeV3BrandKit = (kit: TBrandKit, organizationId: string): TV3
   surveyCount: kit.surveyCount,
   updatedAt: kit.updatedAt,
 });
+
+/**
+ * The kit as a reader who reaches only `workspaceIds` sees it (an MCP grant limited to selected workspaces,
+ * ENG-7674): the selected workspaces and the workspaces it is the default of among them, and the surveys of
+ * those workspaces that use it (`surveyCount`, counted by the caller). Nothing names a workspace beyond them.
+ */
+export const narrowV3BrandKitToWorkspaces = (
+  kit: TV3BrandKitResource,
+  workspaceIds: ReadonlySet<string>,
+  surveyCount: number
+): TV3BrandKitResource => ({
+  ...kit,
+  availability:
+    kit.availability.type === "all"
+      ? kit.availability
+      : {
+          type: "workspaces",
+          workspaceIds: kit.availability.workspaceIds.filter((id) => workspaceIds.has(id)),
+        },
+  defaultForWorkspaces: kit.defaultForWorkspaces.filter(({ id }) => workspaceIds.has(id)),
+  surveyCount,
+});

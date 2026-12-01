@@ -114,6 +114,23 @@ export const listBrandKitDetails = async (organizationId: string): Promise<TBran
   return rows.map(toDetail);
 };
 
+/**
+ * How many surveys of `workspaceIds` use each kit, for a reader who reaches only those workspaces (an MCP
+ * grant limited to selected workspaces, ENG-7674). A kit no such survey uses is absent.
+ */
+export const countBrandKitSurveysInWorkspaces = async (
+  brandKitIds: ReadonlyArray<string>,
+  workspaceIds: ReadonlyArray<string>
+): Promise<ReadonlyMap<string, number>> => {
+  if (brandKitIds.length === 0 || workspaceIds.length === 0) return new Map();
+  const rows = await prisma.survey.groupBy({
+    by: ["brandKitId"],
+    where: { brandKitId: { in: [...brandKitIds] }, workspaceId: { in: [...workspaceIds] } },
+    _count: { _all: true },
+  });
+  return new Map(rows.map((row) => [row.brandKitId, row._count._all]));
+};
+
 /** One kit of the organization, as the editor edits it; `null` when the organization has no such kit. */
 export const getBrandKit = async (organizationId: string, brandKitId: string): Promise<TBrandKit | null> => {
   const row = await prisma.brandKit.findFirst({

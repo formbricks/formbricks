@@ -4,6 +4,8 @@ import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { problemForbidden, problemNotFound, problemUnauthorized } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { type TAuthorizationActor, can } from "@/lib/authorization";
+import { recordMcpReachConfirmed, recordMcpReachDenied } from "@/lib/authorization/context";
+import { type TBrandKitMcpReach, resolveBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import { getBrandKitOrganizationId } from "@/modules/brand-kits/lib/kits";
 
 /**
@@ -18,6 +20,10 @@ import { getBrandKitOrganizationId } from "@/modules/brand-kits/lib/kits";
  *
  * Answers: 401 unauthenticated; 403 for an organization the caller can't manage kits in; for a kit by
  * id, 404 when it is unknown or of an organization the caller is not in, else 403.
+ *
+ * An MCP grant limited to selected workspaces (ENG-7674, ADR-0066) reads the kits available in its
+ * workspaces, and of each only what those workspaces reach (`mcpReach`, which the operations apply); it
+ * changes no kit, since a kit applies across workspaces. Every other caller is decided by `can()`.
  */
 export type TV3BrandKitAccessLevel = "read" | "write";
 
@@ -26,6 +32,8 @@ export type TV3BrandKitAccess = {
   actor: TAuthorizationActor;
   /** Who the custom CSS budget charges: the user or the key. */
   principal: string;
+  /** Set for a read under an MCP grant limited to selected workspaces: what the answer may show. */
+  mcpReach?: TBrandKitMcpReach;
 };
 
 const API_KEY_ACTIONS = {
@@ -52,6 +60,28 @@ const resolveActor = (
   return { actor: { type: "apiKey", id: key.apiKeyId }, keyOrganizationId: key.organizationId };
 };
 
+/**
+ * A read under an MCP grant limited to selected workspaces, or `null` for anyone else (`can()` decides).
+ * `reached` says whether the grant reaches what was asked for; a refusal outside it is recorded as such,
+ * so the MCP layer answers not found.
+ */
+const readWithinMcpGrant = async (
+  actor: TAuthorizationActor,
+  organizationId: string,
+  level: TV3BrandKitAccessLevel,
+  reached: (reach: TBrandKitMcpReach) => boolean
+): Promise<{ reach: TBrandKitMcpReach; allowed: boolean } | null> => {
+  if (actor.type !== "user" || level !== "read") return null;
+  const reach = await resolveBrandKitMcpReach(actor, organizationId);
+  if (!reach) return null;
+  if (!reached(reach)) {
+    recordMcpReachDenied();
+    return { reach, allowed: false };
+  }
+  recordMcpReachConfirmed();
+  return { reach, allowed: reach.canManage };
+};
+
 const canApiKey = (actor: TAuthorizationActor, organizationId: string, level: TV3BrandKitAccessLevel) =>
   can(actor, API_KEY_ACTIONS[level], { type: "organization", id: organizationId });
 
@@ -65,6 +95,19 @@ export async function requireV3BrandKitsAccess({
   if (!resolved) return problemUnauthorized(requestId, "Not authenticated", instance);
   const { actor, keyOrganizationId } = resolved;
   const log = logger.withContext({ requestId, organizationId });
+
+  const withinGrant = await readWithinMcpGrant(
+    actor,
+    organizationId,
+    level,
+    (reach) => reach.workspaceIds.size > 0
+  );
+  if (withinGrant) {
+    if (withinGrant.allowed)
+      return { organizationId, actor, principal: actor.id, mcpReach: withinGrant.reach };
+    log.warn({ statusCode: 403, actorType: actor.type }, "Brand kit access refused under an MCP grant");
+    return problemForbidden(requestId, "You are not authorized to access this resource", instance);
+  }
 
   const allowed =
     actor.type === "user"
@@ -101,6 +144,17 @@ export async function requireV3BrandKitAccess({
       return forbidden();
     }
     return { organizationId, actor, principal: actor.id };
+  }
+
+  const withinGrant = await readWithinMcpGrant(actor, organizationId, level, (reach) =>
+    reach.brandKitIds.has(brandKitId)
+  );
+  if (withinGrant) {
+    if (!withinGrant.reach.brandKitIds.has(brandKitId)) return notFound();
+    if (withinGrant.allowed)
+      return { organizationId, actor, principal: actor.id, mcpReach: withinGrant.reach };
+    log.warn({ statusCode: 403 }, "User may not read this brand kit");
+    return forbidden();
   }
 
   if (await can(actor, "brandKit.manage", { type: "brandKit", id: brandKitId })) {
