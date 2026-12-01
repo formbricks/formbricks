@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Parolele nu se potrivesc",
         "success": {
           "heading": "Parola a fost resetată cu succes",
+          "other_sessions_active": "Parola ta a fost schimbată, dar nu am putut deconecta toate celelalte dispozitive ale tale. Conectează-te cu noua parolă.",
           "text": "Acum te poți autentifica cu noua ta parolă"
         }
       },

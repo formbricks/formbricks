@@ -36,6 +36,7 @@
         "passwords_do_not_match": "As senhas não coincidem",
         "success": {
           "heading": "Senha redefinida com sucesso",
+          "other_sessions_active": "Sua senha foi alterada, mas não conseguimos desconectar todos os seus outros dispositivos. Entre com a nova senha.",
           "text": "Agora você pode fazer login com sua nova senha"
         }
       },

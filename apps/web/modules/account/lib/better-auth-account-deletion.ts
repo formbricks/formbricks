@@ -13,6 +13,7 @@ import { deleteOrganization, getOrganizationsWhereUserIsSingleOwner } from "@/li
 import { capturePostHogEvent } from "@/lib/posthog";
 import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { deleteBrevoCustomerByEmail } from "@/modules/auth/lib/brevo";
+import { recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { sendAccountDeletedEmail } from "@/modules/email";
@@ -150,7 +151,10 @@ export const accountDeletionAfterUserDelete = async (
   context: { path?: string; context: { options: BetterAuthOptions } } | null
 ): Promise<void> => {
   if (!context?.path || !DELETE_USER_PATHS.has(context.path)) return;
-  await accountDeletionAfterDelete(parseUserOutput<User>(context.context.options, user as User));
+  const deleted = parseUserOutput<User>(context.context.options, user as User);
+  // Tells the auth route the user is gone, even if Better Auth then fails the request.
+  recordPostCommit({ kind: "account-deletion", userId: deleted.id });
+  await accountDeletionAfterDelete(deleted);
 };
 
 export const accountDeletionConfig = {

@@ -36,6 +36,7 @@
         "passwords_do_not_match": "密码 不匹配",
         "success": {
           "heading": "密码 成功 重置",
+          "other_sessions_active": "你的密码已修改，但我们未能让你在其他设备上退出登录。请使用新密码登录。",
           "text": "您 现在 可以 使用 您 的 新 密码 登录"
         }
       },

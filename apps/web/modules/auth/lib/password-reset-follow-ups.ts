@@ -1,6 +1,7 @@
 import "server-only";
 import type { createAuthMiddleware } from "better-auth/api";
 import { logger } from "@formbricks/logger";
+import { recordPostCommit } from "./post-commit-outcome";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
 type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
@@ -73,5 +74,7 @@ export const createPasswordResetFollowUpHook =
 
     followedUp.add(context.context);
     resetUserIds.delete(context.context);
+    // Tells the reset route the password changed, even if Better Auth then fails the request.
+    recordPostCommit({ kind: "password-reset", userId });
     await runFollowUps(userId);
   };

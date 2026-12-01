@@ -1,5 +1,10 @@
+import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { GET as authGet, POST as authPost } from "@/app/api/auth/[...all]/route";
+import { POST as passwordResetsPost } from "@/app/api/internal/password-resets/route";
+import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { ORIGIN } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
 import { queueAccountDeletionAuditEvent } from "@/modules/account/lib/account-deletion-audit";
 import { auth } from "@/modules/auth/lib/auth";
@@ -23,6 +28,8 @@ vi.mock("@/modules/auth/lib/brevo", () => ({ deleteBrevoCustomerByEmail: vi.fn(a
 vi.mock("@/modules/account/lib/account-deletion-audit", () => ({
   queueAccountDeletionAuditEvent: vi.fn(async () => {}),
 }));
+// The internal route reads the request headers through Next, which has no request scope in a test.
+vi.mock("next/headers", () => ({ headers: vi.fn(async () => new Headers()) }));
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getIsMultiOrgEnabled: vi.fn(),
@@ -41,13 +48,40 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
 const PASSWORD = "Initial-passphrase-1";
 const NEW_PASSWORD = "Fresh-unique-passphrase-2";
 
-const failCacheCleanup = () => {
+/** Fails the cleanup's marker write: every time by default, or only the first `times` writes. */
+const failCacheCleanup = (times = Infinity) => {
   const realSet = redisSecondaryStorage.set.bind(redisSecondaryStorage);
+  let failures = 0;
   return vi.spyOn(redisSecondaryStorage, "set").mockImplementation(async (key, value, ttl) => {
-    if (key.startsWith("revoked-sessions-before-")) throw new Error("Socket closed unexpectedly");
+    if (key.startsWith("revoked-sessions-before-") && failures < times) {
+      failures++;
+      throw new Error("Socket closed unexpectedly");
+    }
     return realSet(key, value, ttl);
   });
 };
+
+/** The reset form's request, through the internal route. */
+const completeReset = (token: string) =>
+  passwordResetsPost(
+    new NextRequest(`${ORIGIN}/api/internal/password-resets`, {
+      method: "POST",
+      headers: { "content-type": "application/json", ...SAME_ORIGIN_HEADERS },
+      body: JSON.stringify({ token, password: NEW_PASSWORD }),
+    }),
+    {}
+  );
+
+/** A browser request to the Better Auth catch-all, as the delete dialog or the emailed link sends it. */
+const authRequest = (method: "GET" | "POST", path: string, cookie: string, body?: unknown) =>
+  new Request(`${ORIGIN}/api/auth${path}`, {
+    method,
+    headers: { cookie, origin: ORIGIN, ...(body ? { "content-type": "application/json" } : {}) },
+    ...(body ? { body: JSON.stringify(body) } : {}),
+  });
+
+const expiresSessionCookie = (response: Response) =>
+  expect(response.headers.getSetCookie().some((c) => /session_token=;.*Max-Age=0/.test(c))).toBe(true);
 
 const createUser = async (email: string): Promise<string> => {
   await auth.api.signUpEmail({ body: { email, password: PASSWORD, name: "Follow" }, asResponse: true });
@@ -120,6 +154,30 @@ describe("password reset follow-ups", () => {
     expectFollowUpsOnce(userId);
   });
 
+  test("the reset form hears the password changed, not a 500, when the cleanup keeps failing", async () => {
+    const userId = await createUser("reset-route@example.com");
+    const token = await resetToken("reset-route@example.com");
+    failCacheCleanup();
+
+    const response = await completeReset(token);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ data: { otherSessionsSignedOut: false } });
+    expectFollowUpsOnce(userId);
+  });
+
+  test("the reset form hears a plain success when a retry of the cleanup works", async () => {
+    const userId = await createUser("reset-retry@example.com");
+    await signInCookie("reset-retry@example.com", PASSWORD);
+    const token = await resetToken("reset-retry@example.com");
+    failCacheCleanup(1);
+
+    const response = await completeReset(token);
+
+    expect(response.status).toBe(204);
+    expectFollowUpsOnce(userId);
+  });
+
   test("don't run again when the spent token is replayed after the reset", async () => {
     const userId = await createUser("reset-replay@example.com");
     const token = await resetToken("reset-replay@example.com");
@@ -189,5 +247,45 @@ describe("account deletion follow-ups", () => {
 
     expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
     expectCleanupOnce(userId, "delete-redis@example.com");
+  });
+
+  test("the delete dialog hears the account is deleted, with its cookies expired, not a 500", async () => {
+    const userId = await createUser("delete-dialog@example.com");
+    const cookie = await signInCookie("delete-dialog@example.com", PASSWORD);
+    failCacheCleanup();
+
+    const response = await authPost(authRequest("POST", "/delete-user", cookie, { password: PASSWORD }));
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, message: "User deleted" });
+    expiresSessionCookie(response);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+    expectCleanupOnce(userId, "delete-dialog@example.com");
+  });
+
+  test("the emailed link lands on the account-deleted page, signed out, not a 500", async () => {
+    const userId = await createUser("delete-link@example.com");
+    const cookie = await signInCookie("delete-link@example.com", PASSWORD);
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.createVerificationValue({
+      identifier: "delete-account-link-token",
+      value: userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    failCacheCleanup();
+
+    const response = await authGet(
+      authRequest(
+        "GET",
+        `/delete-user/callback?token=link-token&callbackURL=${encodeURIComponent("/auth/account-deleted")}`,
+        cookie
+      )
+    );
+
+    expect(response.status).toBe(302);
+    expect(response.headers.get("location")).toBe(`${ORIGIN}/auth/account-deleted`);
+    expiresSessionCookie(response);
+    expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+    expectCleanupOnce(userId, "delete-link@example.com");
   });
 });
