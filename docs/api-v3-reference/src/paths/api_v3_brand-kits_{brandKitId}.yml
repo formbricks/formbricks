@@ -1,0 +1,132 @@
+get:
+  operationId: getBrandKitV3
+  summary: Get a brand kit
+  description: |
+    One kit. Organization owners and managers, or an API key of the kit's organization with Access
+    Control read or write. An unknown kit, or one of another organization, is **404**.
+  tags:
+    - V3 Brand Kits
+  parameters:
+    - $ref: ../components/parameters/BrandKitIdPath.yml
+  responses:
+    "200":
+      description: The kit
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/BrandKitResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3BrandKitsForbidden.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: patchBrandKitV3
+  summary: Update a brand kit
+  description: |
+    Changes the kit's name, theme (with the lock, `styling.allowStyleOverwrite`), logo and its placement,
+    custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
+    at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
+
+    Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
+    its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+    `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
+    are uploaded first with the existing upload flow; a new favicon or link preview image needs a plan that
+    can remove branding (**403** `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
+    rules: constructs the processor removes come back as top-level `warnings`.
+
+    Organization owners and managers, or an API key of the kit's organization with Access Control write.
+    Audited.
+  tags:
+    - V3 Brand Kits
+  parameters:
+    - $ref: ../components/parameters/BrandKitIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/BrandKitPatchRequest.yml
+  responses:
+    "200":
+      description: The saved kit
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/BrandKitResource.yml
+              warnings:
+                $ref: ../components/schemas/CustomCssWarnings.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3BrandKitsForbidden.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
+    "409":
+      $ref: ../components/responses/V3BrandKitConflict.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: deleteBrandKitV3
+  summary: Delete a brand kit
+  description: |
+    Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
+    Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
+    is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
+    the defaults first. Same access as update. Audited.
+  tags:
+    - V3 Brand Kits
+  parameters:
+    - $ref: ../components/parameters/BrandKitIdPath.yml
+  responses:
+    "204":
+      description: The kit was deleted
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3BrandKitsForbidden.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
+    "409":
+      $ref: ../components/responses/V3BrandKitConflict.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

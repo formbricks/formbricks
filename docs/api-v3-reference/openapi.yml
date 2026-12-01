@@ -8,7 +8,9 @@ info:
   description: |
     **Surveys**: **GET /api/v3/surveys**, **POST /api/v3/surveys**, **POST /api/v3/surveys/generate**, **POST /api/v3/surveys/validate**, **GET /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}**, **PATCH /api/v3/surveys/{surveyId}/blocks**, **PUT /api/v3/surveys/{surveyId}/blocks/order**, and **DELETE /api/v3/surveys/{surveyId}**.
 
-    **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH /api/v3/surveys/{surveyId}**, workspace CSS through **GET** and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
+    **Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**, **DELETE /api/v3/brand-kits/{brandKitId}**) — theme with its lock, logo and its placement, custom CSS, favicon, link preview image, and the workspaces a kit can be picked in. A survey stores its kit (`brandKitId` on **POST /api/v3/surveys** and **GET** / **PATCH /api/v3/surveys/{surveyId}**, which must be available in the survey's workspace). A workspace's default kit is `defaultBrandKitId` on **GET** / **PATCH /api/v3/workspaces/{workspaceId}**; the organization's on **GET** / **PATCH /api/v3/organizations/{organizationId}**. Organization owners and managers, or an API key with Access Control read (reads) or write (writes); a workspace's default needs Manage access to the workspace. A kit in use is never deleted or narrowed away from where it is used (**409** with what uses it).
+
+    **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH /api/v3/surveys/{surveyId}**, a brand kit's CSS through `customCss` on **PATCH /api/v3/brand-kits/{brandKitId}**, the workspace default kit's CSS through the deprecated **GET** and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
 
     **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
@@ -8008,11 +8010,105 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
+  /api/v3/workspaces/{workspaceId}:
+    get:
+      operationId: getWorkspaceV3
+      summary: Get a workspace
+      description: |
+        The workspace's name, organization and Workspace default kit. Requires read access to the workspace.
+      tags:
+        - V3 Workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchWorkspaceV3
+      summary: Set a workspace's default brand kit
+      description: |
+        Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
+        their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
+        organization's kits available in this workspace; any other answers **422** naming
+        `defaultBrandKitId`. Audited.
+      tags:
+        - V3 Workspaces
+      parameters:
+        - $ref: '#/components/parameters/WorkspaceIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - defaultBrandKitId
+              properties:
+                defaultBrandKitId:
+                  type: string
+                  format: cuid2
+            example:
+              defaultBrandKitId: clkit000000000000000000001
+      responses:
+        '200':
+          description: The workspace
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WorkspaceResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/workspaces/{workspaceId}/custom-css:
     get:
       operationId: getWorkspaceCustomCssV3
       summary: Read workspace custom CSS
+      deprecated: true
       description: |
+        **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here reaches every workspace and survey using that kit. It keeps working until the next major release.
+
         Returns the workspace's shared survey CSS as editable **source** (light and dark), the one recoverable previous revision, whether the stored CSS is being delivered to respondents (`status`), and whether this caller may change it (`canEdit`, `planAllowed`). Compiled output is never returned here. Requires read access to the workspace. `x-api-key` or a Bearer token.
       tags:
         - V3 Workspaces
@@ -8066,7 +8162,10 @@ paths:
     patch:
       operationId: patchWorkspaceCustomCssV3
       summary: Save or clear workspace custom CSS
+      deprecated: true
       description: |
+        **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here reaches every workspace and survey using that kit. It keeps working until the next major release.
+
         Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of it. The source is processed by the same processor every save path uses: constructs it removes come back as top-level `warnings`, and CSS it rejects is a **422** that leaves the saved CSS in effect. The replaced value becomes `previous`, the one recoverable revision — restore it by sending its source back. Unchanged source writes nothing.
 
         Workspace CSS reaches every survey in the workspace, so writing it is narrower than writing a survey: **organization owners and managers** for signed-in users (session or OAuth), and a **`manage`** grant on this workspace for API keys — a Read & write grant is refused with **403**. On Formbricks Cloud, adding or editing needs the Scale plan (**403** `custom_css_plan_required`); clearing never does. Successful changes refresh the cached configuration the SDKs receive (they pick it up on their next configuration fetch). Saves that add or edit CSS count against a custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation and with survey writes that add or edit custom CSS; beyond it they return **429**. Re-saving the same CSS and clearing it are never counted.
@@ -8162,6 +8261,330 @@ paths:
                       line: 3
                       column: 1
                       reason: Unexpected end of input
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/organizations/{organizationId}:
+    get:
+      operationId: getOrganizationV3
+      summary: Get an organization
+      description: |
+        The organization's name and Organization default kit. Organization owners and managers, or an API key
+        of the organization with Access Control read or write; anyone else gets **403**.
+      tags:
+        - V3 Organizations
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdPath'
+      responses:
+        '200':
+          description: The organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchOrganizationV3
+      summary: Set the organization's default brand kit
+      description: |
+        Sets `defaultBrandKitId`, the kit new workspaces start with. It does not change where the kit is
+        available. Organization owners and managers only, or an API key of the organization with Access
+        Control write (**403** otherwise). A kit that is not the organization's answers **422** naming
+        `defaultBrandKitId`. Audited.
+      tags:
+        - V3 Organizations
+      parameters:
+        - $ref: '#/components/parameters/OrganizationIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - defaultBrandKitId
+              properties:
+                defaultBrandKitId:
+                  type: string
+                  format: cuid2
+            example:
+              defaultBrandKitId: clkit000000000000000000001
+      responses:
+        '200':
+          description: The organization
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/OrganizationResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/brand-kits:
+    get:
+      operationId: getBrandKitsV3
+      summary: List brand kits
+      description: |
+        The organization's brand kits by name, each with where it is a default and how many surveys use it.
+        Organization owners and managers, or an API key of the organization with Access Control read or
+        write. An organization the caller can't reach answers **403**.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: The organization whose kits to list. An API key only ever reaches its own.
+      responses:
+        '200':
+          description: The organization's kits
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/BrandKitResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createBrandKitV3
+      summary: Create a brand kit
+      description: |
+        Creates a kit with Formbricks' default theme, unlocked and available in all workspaces. Every plan
+        has one kit; another needs the Scale plan on Formbricks Cloud or an Enterprise licence (**403**
+        `brand_kits_plan_required`, the same answer the Brand kits page gives). Organization owners and
+        managers, or an API key of the organization with Access Control write. Audited.
+      tags:
+        - V3 Brand Kits
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandKitCreateRequest'
+      responses:
+        '201':
+          description: The created kit
+          headers:
+            Location:
+              schema:
+                type: string
+              description: The kit's URL.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/brand-kits/{brandKitId}:
+    get:
+      operationId: getBrandKitV3
+      summary: Get a brand kit
+      description: |
+        One kit. Organization owners and managers, or an API key of the kit's organization with Access
+        Control read or write. An unknown kit, or one of another organization, is **404**.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      responses:
+        '200':
+          description: The kit
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchBrandKitV3
+      summary: Update a brand kit
+      description: |
+        Changes the kit's name, theme (with the lock, `styling.allowStyleOverwrite`), logo and its placement,
+        custom CSS, favicon, link preview image or availability. Every survey using the kit shows the change
+        at once, and the cached configuration the SDKs receive is refreshed for every workspace it reaches.
+
+        Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
+        its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
+        `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
+        are uploaded first with the existing upload flow; a new favicon or link preview image needs a plan that
+        can remove branding (**403** `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
+        rules: constructs the processor removes come back as top-level `warnings`.
+
+        Organization owners and managers, or an API key of the kit's organization with Access Control write.
+        Audited.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BrandKitPatchRequest'
+      responses:
+        '200':
+          description: The saved kit
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BrandKitResource'
+                  warnings:
+                    $ref: '#/components/schemas/CustomCssWarnings'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteBrandKitV3
+      summary: Delete a brand kit
+      description: |
+        Deletes a kit nothing uses. While any survey or Workspace default kit uses it, and always for the
+        Organization default kit, it answers **409** `brand_kit_in_use` with what uses it in `details`. There
+        is no reassign option: move the surveys (`PATCH /api/v3/surveys/{surveyId}` with `brandKitId`) and
+        the defaults first. Same access as update. Audited.
+      tags:
+        - V3 Brand Kits
+      parameters:
+        - $ref: '#/components/parameters/BrandKitIdPath'
+      responses:
+        '204':
+          description: The kit was deleted
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3BrandKitsForbidden'
+        '404':
+          $ref: '#/components/responses/V3BrandKitNotFound'
+        '409':
+          $ref: '#/components/responses/V3BrandKitConflict'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -11912,6 +12335,10 @@ components:
                 - $ref: '#/components/schemas/CustomCssInput'
                 - type: 'null'
               description: 'The survey''s custom CSS **source** (ENG-3641), `null` when it has none. Compiled output and the processor version are internal and never exposed here. The full resource may be sent back with PATCH: unchanged source is not reprocessed and needs no plan.'
+            brandKitId:
+              type: string
+              format: cuid2
+              description: The survey's brand kit, its look. Sending it back with PATCH unchanged is a no-op.
         - $ref: '#/components/schemas/SurveyVisibilityFields'
     SurveyFullListItem:
       allOf:
@@ -12088,6 +12515,12 @@ components:
             - ai_smart_tools_disabled
             - bad_gateway
             - bad_request
+            - brand_kit_availability_in_use
+            - brand_kit_images_plan_required
+            - brand_kit_in_use
+            - brand_kit_name_required
+            - brand_kit_name_taken
+            - brand_kits_plan_required
             - chart_in_use
             - conflict
             - creatives_not_entitled
@@ -12417,6 +12850,10 @@ components:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
           description: Optional survey custom CSS source. Processed by the server; constructs it removes come back as top-level `warnings` on the 201. Adding CSS needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); CSS that cannot be processed is a 422 with `details.errors`. Processing counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the create is a 429 and nothing is written.
+        brandKitId:
+          type: string
+          format: cuid2
+          description: The brand kit the survey starts with. Omitted, it takes the workspace's default kit. It must be one of the organization's kits available in the workspace; any other kit is a **422** `invalid_reference` naming `brandKitId`.
       additionalProperties: false
     CustomCssWarning:
       type: object
@@ -12794,6 +13231,10 @@ components:
             - $ref: '#/components/schemas/CustomCssInput'
             - type: 'null'
           description: 'Survey custom CSS source. Omitted: unchanged. `null`: clears both fields. An object replaces both fields and needs both keys. Change is judged on normalized source, so echoing the value `GET` returned is a no-op that needs no plan. Adding or editing needs the Scale plan on Formbricks Cloud (403 `custom_css_plan_required`); clearing never does. A failed write keeps the saved CSS. Only an addition or edit is processed, so only it counts against the custom CSS budget of 60 per minute per user or API key, shared with custom CSS validation; beyond it the patch is a 429.'
+        brandKitId:
+          type: string
+          format: cuid2
+          description: Moves the survey to this brand kit. It must be one of the organization's kits available in the survey's workspace, and the caller needs write access there; any other kit is a **422** `invalid_reference` naming `brandKitId`. Sending the stored kit back is a no-op.
       additionalProperties: false
     ValidateSurveyPatchRequest:
       type: object
@@ -19659,6 +20100,33 @@ components:
           type: integer
           minimum: 0
           description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
+    WorkspaceResource:
+      type: object
+      description: A workspace, with its Workspace default kit.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - organizationId
+        - defaultBrandKitId
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        organizationId:
+          type: string
+          format: cuid2
+        defaultBrandKitId:
+          type: string
+          format: cuid2
+          description: 'The Workspace default kit: the kit the workspace''s new surveys start with. Its existing surveys keep their own kit.'
+      example:
+        id: clwsp000000000000000000001
+        name: Germany
+        organizationId: clorg000000000000000000001
+        defaultBrandKitId: clkit000000000000000000001
     WorkspaceCustomCssResource:
       type: object
       description: 'A workspace''s shared survey CSS (ENG-3641): editable source for authorized readers, never compiled output. It applies to every survey in the workspace, beneath each survey''s own CSS.'
@@ -19713,6 +20181,609 @@ components:
             - type: 'null'
           description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs the Scale plan on Formbricks Cloud; clearing either field or all CSS never does.
       additionalProperties: false
+    OrganizationResource:
+      type: object
+      description: An organization, with its Organization default kit.
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - defaultBrandKitId
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        defaultBrandKitId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: 'The Organization default kit: the kit new workspaces start with. `null` while none is set; a new workspace then gets a fresh kit of its own.'
+      example:
+        id: clorg000000000000000000001
+        name: Electrolux
+        defaultBrandKitId: clkit000000000000000000001
+    BrandKitColor:
+      type: object
+      description: A theme color for light appearance and, optionally, dark appearance.
+      required:
+        - light
+      additionalProperties: false
+      properties:
+        light:
+          type: string
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+          example: '#0f766e'
+        dark:
+          type:
+            - string
+            - 'null'
+          pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
+    BrandKitLogo:
+      type: object
+      description: 'A logo: an uploaded image''s storage path (`/storage/…`) or an http(s) URL, up to 4096 characters, and an optional background color behind it. Upload the file first with the existing upload flow.'
+      additionalProperties: false
+      properties:
+        url:
+          type: string
+          maxLength: 4096
+          example: https://cdn.example.com/aeg-logo.png
+        bgColor:
+          type: string
+          maxLength: 64
+          example: '#ffffff'
+    BrandKitStyling:
+      type: object
+      description: 'A brand kit''s theme: the same values as the Appearance page''s theme. Every key except `allowStyleOverwrite` is optional, and every optional one also takes `null`. Colors are `{ light, dark }` pairs of hex colors (`dark` is used when the survey renders dark). Sizes take a number of pixels or a CSS length string. Strings and numbers are bounded as the Appearance page''s save bounds them, and a key not listed here answers **400** `unsupported_field`, at any depth.'
+      required:
+        - allowStyleOverwrite
+      additionalProperties: false
+      properties:
+        allowStyleOverwrite:
+          type: boolean
+          description: 'The lock. `false` locks the kit: surveys using it ignore their own styling, logo and custom CSS (kept, not deleted). `true` lets a survey override the kit.'
+        brandColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        accentBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        accentBgColorSelected:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        footerLinkColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        fontFamily:
+          type:
+            - string
+            - 'null'
+        pageFont:
+          type:
+            - boolean
+            - 'null'
+          description: App surveys render in the host page's font instead of the survey font.
+        buttonBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        buttonTextColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        buttonBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        buttonPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        inputBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        inputHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        inputTextColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        inputFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        inputPlaceholderOpacity:
+          type:
+            - number
+            - 'null'
+          minimum: 0
+          maximum: 1
+        inputPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        inputPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        inputShadow:
+          type:
+            - string
+            - 'null'
+        optionBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionLabelColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        optionBorderRadius:
+          type:
+            - number
+            - string
+            - 'null'
+        optionPaddingX:
+          type:
+            - number
+            - string
+            - 'null'
+        optionPaddingY:
+          type:
+            - number
+            - string
+            - 'null'
+        optionFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        elementHeadlineColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementDescriptionFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementDescriptionFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        elementDescriptionColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementUpperLabelFontSize:
+          type:
+            - number
+            - string
+            - 'null'
+        elementUpperLabelColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        elementUpperLabelFontWeight:
+          type:
+            - number
+            - string
+            - 'null'
+        progressTrackHeight:
+          type:
+            - number
+            - string
+            - 'null'
+        progressTrackBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        progressIndicatorBgColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        cardBackgroundColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        cardBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        highlightBorderColor:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitColor'
+            - type: 'null'
+        isDarkModeEnabled:
+          type:
+            - boolean
+            - 'null'
+        roundness:
+          type:
+            - number
+            - string
+            - 'null'
+        cardArrangement:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              required:
+                - linkSurveys
+                - appSurveys
+              properties:
+                linkSurveys:
+                  type: string
+                  enum:
+                    - casual
+                    - straight
+                    - simple
+                    - cardless
+                appSurveys:
+                  type: string
+                  enum:
+                    - casual
+                    - straight
+                    - simple
+            - type: 'null'
+        linkSurveyCardWidth:
+          type:
+            - string
+            - 'null'
+          enum:
+            - narrow
+            - default
+            - wide
+            - null
+        background:
+          anyOf:
+            - type: object
+              additionalProperties: false
+              properties:
+                bg:
+                  type:
+                    - string
+                    - 'null'
+                bgType:
+                  type:
+                    - string
+                    - 'null'
+                  enum:
+                    - animation
+                    - color
+                    - image
+                    - upload
+                    - null
+                brightness:
+                  type:
+                    - number
+                    - 'null'
+            - type: 'null'
+        hideProgressBar:
+          type:
+            - boolean
+            - 'null'
+        isLogoHidden:
+          type:
+            - boolean
+            - 'null'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+          description: A logo inside the theme, kept for themes copied from workspaces; prefer the kit's own `logo`.
+    BrandKitAvailability:
+      description: 'Where the kit can be picked: every workspace of its organization, later ones included (`all`), or the selected workspaces (`workspaces`, 1 to 500 of the organization''s workspace ids, each once).'
+      oneOf:
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+          properties:
+            type:
+              type: string
+              const: all
+        - type: object
+          additionalProperties: false
+          required:
+            - type
+            - workspaceIds
+          properties:
+            type:
+              type: string
+              const: workspaces
+            workspaceIds:
+              type: array
+              minItems: 1
+              maxItems: 500
+              uniqueItems: true
+              items:
+                type: string
+                format: cuid2
+    BrandKitResource:
+      type: object
+      description: 'A brand kit: the look surveys use — theme, logo and where link surveys show it, custom CSS, favicon, link preview image — and where it can be picked. A survey stores its kit; the kit''s lock (`styling.allowStyleOverwrite: false`) makes its surveys ignore their own styling, logo and CSS.'
+      additionalProperties: false
+      required:
+        - id
+        - organizationId
+        - name
+        - styling
+        - logo
+        - logoPlacement
+        - customCss
+        - faviconUrl
+        - linkPreviewImageUrl
+        - availability
+        - isOrganizationDefault
+        - defaultForWorkspaces
+        - surveyCount
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          maxLength: 100
+          description: Unique in the organization.
+        styling:
+          $ref: '#/components/schemas/BrandKitStyling'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+        logoPlacement:
+          type: string
+          enum:
+            - topLeft
+            - topCenter
+            - topRight
+            - card
+          description: Where link surveys show the logo. `card` draws it on the survey card.
+        customCss:
+          anyOf:
+            - $ref: '#/components/schemas/CustomCssInput'
+            - type: 'null'
+          description: The kit's custom CSS **source**, `null` when it has none. Compiled output is never exposed.
+        faviconUrl:
+          type:
+            - string
+            - 'null'
+          description: The favicon of link surveys using the kit. Shown only on plans that can remove branding.
+        linkPreviewImageUrl:
+          type:
+            - string
+            - 'null'
+          description: The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on plans that can remove branding.
+        availability:
+          $ref: '#/components/schemas/BrandKitAvailability'
+        isOrganizationDefault:
+          type: boolean
+          description: The Organization default kit, the kit new workspaces start with. It can't be deleted.
+        defaultForWorkspaces:
+          type: array
+          description: The workspaces whose Workspace default kit this is, by name.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: cuid2
+              name:
+                type: string
+        surveyCount:
+          type: integer
+          minimum: 0
+          description: How many surveys use the kit.
+        updatedAt:
+          type: string
+          format: date-time
+      example:
+        id: clkit000000000000000000001
+        organizationId: clorg000000000000000000001
+        name: AEG
+        styling:
+          allowStyleOverwrite: false
+          brandColor:
+            light: '#cc0000'
+        logo:
+          url: https://cdn.example.com/aeg-logo.png
+        logoPlacement: topLeft
+        customCss: null
+        faviconUrl: null
+        linkPreviewImageUrl: null
+        availability:
+          type: workspaces
+          workspaceIds:
+            - clwsp000000000000000000001
+        isOrganizationDefault: false
+        defaultForWorkspaces:
+          - id: clwsp000000000000000000001
+            name: Germany
+        surveyCount: 40
+        updatedAt: '2026-12-01T10:00:00.000Z'
+    BrandKitCreateRequest:
+      type: object
+      description: A new kit takes a name. It starts with Formbricks' default theme, unlocked, available in all workspaces of the organization; change the rest with `PATCH /api/v3/brand-kits/{brandKitId}`.
+      additionalProperties: false
+      required:
+        - organizationId
+        - name
+      properties:
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          maxLength: 100
+          description: Trimmed; a blank name is a **422** `brand_kit_name_required`, and it must be unique in the organization (**409** `brand_kit_name_taken`).
+      example:
+        organizationId: clorg000000000000000000001
+        name: AEG
+    BrandKitUsage:
+      type: object
+      description: 'What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what the removed workspaces use.'
+      additionalProperties: false
+      required:
+        - surveys
+        - surveyCount
+        - workspaces
+        - isOrganizationDefault
+      properties:
+        surveys:
+          type: array
+          maxItems: 20
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - workspaceId
+              - workspaceName
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              workspaceId:
+                type: string
+              workspaceName:
+                type: string
+        surveyCount:
+          type: integer
+          minimum: 0
+        workspaces:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+        isOrganizationDefault:
+          type: boolean
+    BrandKitPatchRequest:
+      type: object
+      description: Each field left out stays as it is; send at least one. `styling` replaces the whole theme, its lock included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        name:
+          type: string
+          maxLength: 100
+        styling:
+          $ref: '#/components/schemas/BrandKitStyling'
+        logo:
+          anyOf:
+            - $ref: '#/components/schemas/BrandKitLogo'
+            - type: 'null'
+        logoPlacement:
+          type: string
+          enum:
+            - topLeft
+            - topCenter
+            - topRight
+            - card
+        customCss:
+          anyOf:
+            - $ref: '#/components/schemas/CustomCssInput'
+            - type: 'null'
+          description: Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403** `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**. Constructs the processor removes come back as top-level `warnings`.
+        faviconUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 4096
+          description: A storage path (`/storage/…`) or an http(s) URL. Setting a new one needs a plan that can remove branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
+        linkPreviewImageUrl:
+          type:
+            - string
+            - 'null'
+          maxLength: 4096
+          description: Same rules as `faviconUrl`.
+        availability:
+          $ref: '#/components/schemas/BrandKitAvailability'
+      example:
+        styling:
+          allowStyleOverwrite: false
+          brandColor:
+            light: '#cc0000'
+        availability:
+          type: workspaces
+          workspaceIds:
+            - clwsp000000000000000000001
     MemberAttributeKeyListItem:
       type: object
       additionalProperties: false
@@ -21079,6 +22150,73 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3BrandKitNotFound:
+      description: Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches only its own organization). Both answer the same, so kit ids can't be probed.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3BrandKitsForbidden:
+      description: 'Forbidden — the caller may not manage this organization''s brand kits (`code: forbidden`): not an organization owner or manager, or an API key without Access Control read (reads) or write (writes). Creating a second kit on a plan without more kits answers `brand_kits_plan_required`; setting a new favicon or link preview image without a plan that can remove branding answers `brand_kit_images_plan_required`; adding or editing custom CSS without the Scale plan on Formbricks Cloud answers `custom_css_plan_required`.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3BrandKitConflict:
+      description: 'Conflict — `brand_kit_name_taken` (another kit of the organization has the name), `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it). The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and nothing is reassigned: move the surveys and defaults first.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  details:
+                    $ref: '#/components/schemas/BrandKitUsage'
+          example:
+            title: Conflict
+            status: 409
+            detail: The brand kit is still in use, so it was not deleted
+            code: brand_kit_in_use
+            requestId: req_01j9zq7w3k2m4n5p6r7s8t9v0w
+            details:
+              surveys:
+                - id: clsrv000000000000000000001
+                  name: Kitchen NPS
+                  workspaceId: clwsp000000000000000000001
+                  workspaceName: Germany
+              surveyCount: 40
+              workspaces:
+                - id: clwsp000000000000000000001
+                  name: Germany
+              isOrganizationDefault: false
     V3MemberAttributesForbidden:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
@@ -21432,6 +22570,14 @@ components:
         type: string
         format: cuid2
       description: Organization identifier. An API key only ever reaches its own organization.
+    BrandKitIdPath:
+      in: path
+      name: brandKitId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Brand kit identifier.
     MemberAttributeKeyIdPath:
       in: path
       name: keyId

@@ -1,7 +1,14 @@
 get:
   operationId: getWorkspaceCustomCssV3
   summary: Read workspace custom CSS
+  deprecated: true
   description: >
+    **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the
+    workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and
+    writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here
+    reaches every workspace and survey using that kit. It keeps working until the next major release.
+
+
     Returns the workspace's shared survey CSS as editable **source** (light and dark), the one
     recoverable previous revision, whether the stored CSS is being delivered to respondents
     (`status`), and whether this caller may change it (`canEdit`, `planAllowed`). Compiled output is
@@ -58,7 +65,14 @@ get:
 patch:
   operationId: patchWorkspaceCustomCssV3
   summary: Save or clear workspace custom CSS
+  deprecated: true
   description: >
+    **Deprecated:** use `customCss` on **GET** / **PATCH /api/v3/brand-kits/{brandKitId}** with the
+    workspace's `defaultBrandKitId` (**GET /api/v3/workspaces/{workspaceId}**). This operation reads and
+    writes the CSS of the workspace's default brand kit, which other workspaces may use too: a change here
+    reaches every workspace and survey using that kit. It keeps working until the next major release.
+
+
     Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null`
     clears all of it. The source is processed by the same processor every save path uses: constructs
     it removes come back as top-level `warnings`, and CSS it rejects is a **422** that leaves the saved

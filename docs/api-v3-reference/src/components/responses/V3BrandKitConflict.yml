@@ -1,0 +1,41 @@
+description: >-
+  Conflict — `brand_kit_name_taken` (another kit of the organization has the name),
+  `brand_kit_in_use` (a delete while surveys, Workspace default kits or the Organization default kit use
+  the kit) or `brand_kit_availability_in_use` (a narrowing while workspaces it would leave still use it).
+  The in-use codes carry what uses the kit in `details` (`BrandKitUsage`); nothing was changed and
+  nothing is reassigned: move the surveys and defaults first.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      allOf:
+        - $ref: ../schemas/Problem.yml
+        - type: object
+          properties:
+            details:
+              $ref: ../schemas/BrandKitUsage.yml
+    example:
+      title: Conflict
+      status: 409
+      detail: The brand kit is still in use, so it was not deleted
+      code: brand_kit_in_use
+      requestId: req_01j9zq7w3k2m4n5p6r7s8t9v0w
+      details:
+        surveys:
+          - id: clsrv000000000000000000001
+            name: Kitchen NPS
+            workspaceId: clwsp000000000000000000001
+            workspaceName: Germany
+        surveyCount: 40
+        workspaces:
+          - id: clwsp000000000000000000001
+            name: Germany
+        isOrganizationDefault: false

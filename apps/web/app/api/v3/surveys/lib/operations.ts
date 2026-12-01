@@ -1350,6 +1350,7 @@ async function runV3SurveyDocumentMutation({
       visibleSurveyWhere: buildVisibleSurveyWhere(visibility.actorContext),
       report,
       customCssPrincipal: getV3CustomCssPrincipal(authentication),
+      actor: getV3AuthorizationActor(authentication) ?? undefined,
     });
     // Visibility is unchanged by a document write (it is never writable through one), so the
     // request's context still describes the updated survey.

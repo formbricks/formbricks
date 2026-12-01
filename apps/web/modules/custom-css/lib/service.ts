@@ -15,6 +15,7 @@ import {
 } from "@formbricks/types/custom-css";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { cache } from "@/lib/cache";
+import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
@@ -401,7 +402,7 @@ const commitWorkspaceCustomCss = async <TOutcome extends TCustomCssWriteOutcome 
   workspaceId: string,
   organizationId: string,
   decide: (current: TCustomCssStored | null) => TOutcome | Promise<TOutcome>
-): Promise<{ outcome: TOutcome; current: TCustomCssStored | null }> =>
+): Promise<{ outcome: TOutcome; current: TCustomCssStored | null; brandKitId: string }> =>
   prisma.$transaction(
     async (tx) => {
       const [row] = await tx.$queryRaw<TWorkspaceCustomCssLockRow[]>`
@@ -427,7 +428,7 @@ const commitWorkspaceCustomCss = async <TOutcome extends TCustomCssWriteOutcome 
           select: { id: true },
         });
       }
-      return { outcome, current };
+      return { outcome, current, brandKitId: row.brandKitId };
     },
     { timeout: 20_000, maxWait: 10_000 }
   );
@@ -462,12 +463,14 @@ export const updateWorkspaceCustomCss = async (args: {
   };
   const finish = async (
     outcome: TCustomCssWriteOutcome,
-    replaced: TCustomCssStored | null
+    replaced: TCustomCssStored | null,
+    brandKitId: string
   ): Promise<TWorkspaceCustomCssWriteOutcome> => {
     if (!outcome.ok || !outcome.changed) {
       return outcome;
     }
-    await invalidateCustomCssCaches(workspaceId);
+    // The CSS is the Workspace default kit's, which other workspaces may use too (ENG-7670).
+    await invalidateBrandKitCaches(brandKitId);
     return { ...outcome, replaced };
   };
 
@@ -478,8 +481,12 @@ export const updateWorkspaceCustomCss = async (args: {
     attemptsLeft: number
   ): Promise<TWorkspaceCustomCssWriteOutcome> => {
     if (attemptsLeft === 0) {
-      const { outcome, current } = await commitWorkspaceCustomCss(workspaceId, organizationId, resolve);
-      return await finish(outcome, current);
+      const { outcome, current, brandKitId } = await commitWorkspaceCustomCss(
+        workspaceId,
+        organizationId,
+        resolve
+      );
+      return await finish(outcome, current, brandKitId);
     }
 
     const resolved = await resolve(existing);
@@ -491,7 +498,7 @@ export const updateWorkspaceCustomCss = async (args: {
       isSameStoredCustomCss(current, existing) ? resolved : null
     );
     if (commit.outcome) {
-      return await finish(commit.outcome, commit.current);
+      return await finish(commit.outcome, commit.current, commit.brandKitId);
     }
     return await save(commit.current, attemptsLeft - 1);
   };

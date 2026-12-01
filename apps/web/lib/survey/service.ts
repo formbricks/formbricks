@@ -1875,6 +1875,11 @@ export type TCreateSurveyOptions = Readonly<{
    */
   customCss?: TCustomCssStored | null;
   /**
+   * ENG-7670: the brand kit the survey starts with, already checked usable in the workspace by the
+   * caller (`assertCanUseBrandKit`). Omitted, the database gives it the Workspace default kit.
+   */
+  brandKitId?: string;
+  /**
    * ENG-6845: a transaction the caller opened, for a create that must land together with the caller's
    * own writes (an import's References) or not at all. The writes, and the reads of the References the
    * caller may have created in it, go through it; the work this create runs after its commit waits for
@@ -1896,7 +1901,14 @@ const toNullableJsonColumn = <T>(value: T | null): T | typeof Prisma.DbNull => {
 export const createSurvey = async (
   workspaceId: string,
   surveyBody: TSurveyCreateInput,
-  { creationFacts, privateSegmentFilters = [], customCss, transaction, targetingActor }: TCreateSurveyOptions
+  {
+    creationFacts,
+    privateSegmentFilters = [],
+    customCss,
+    brandKitId,
+    transaction,
+    targetingActor,
+  }: TCreateSurveyOptions
 ): Promise<TSurvey> => {
   const [parsedWorkspaceId, parsedSurveyBody] = validateInputs(
     [workspaceId, ZId],
@@ -2009,6 +2021,7 @@ export const createSurvey = async (
         data: {
           ...data,
           ...(customCss ? { customCss } : {}),
+          ...(brandKitId ? { brandKit: { connect: { id: brandKitId } } } : {}),
           workspace: {
             connect: {
               id: parsedWorkspaceId,

@@ -1,11 +1,8 @@
 import "server-only";
-import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { logger } from "@formbricks/logger";
 import type { TCustomCssInput, TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
-import { cache } from "@/lib/cache";
 import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
 import {
   isSameStoredCustomCss,
@@ -22,6 +19,7 @@ import {
   type TBrandKitWorkspaceRow,
 } from "../types";
 import { projectBrandKitsAfterCommit } from "./authorization";
+import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitImagesPlanRequiredError,
@@ -106,6 +104,16 @@ export const listBrandKits = async (organizationId: string): Promise<TBrandKitSu
   return rows.map(toSummary);
 };
 
+/** The organization's kits by name, each as `getBrandKit` reads it (the v3 list, ENG-7670). */
+export const listBrandKitDetails = async (organizationId: string): Promise<TBrandKit[]> => {
+  const rows = await prisma.brandKit.findMany({
+    where: { organizationId },
+    select: detailSelect,
+    orderBy: [{ name: "asc" }, { id: "asc" }],
+  });
+  return rows.map(toDetail);
+};
+
 /** One kit of the organization, as the editor edits it; `null` when the organization has no such kit. */
 export const getBrandKit = async (organizationId: string, brandKitId: string): Promise<TBrandKit | null> => {
   const row = await prisma.brandKit.findFirst({
@@ -171,49 +179,7 @@ export const createBrandKit = async ({
   return created;
 };
 
-/**
- * The workspaces a change to the kit reaches: every workspace of the organization while the kit is
- * available in all of them, else the workspaces it is available in, whose default it is, or whose surveys
- * use it.
- */
-export const getBrandKitWorkspaceIds = async (brandKitId: string): Promise<string[]> => {
-  const kit = await prisma.brandKit.findUnique({
-    where: { id: brandKitId },
-    select: { organizationId: true, availability: true },
-  });
-  if (!kit) return [];
-  if (kit.availability === "all") {
-    const workspaces = await prisma.workspace.findMany({
-      where: { organizationId: kit.organizationId },
-      select: { id: true },
-    });
-    return workspaces.map(({ id }) => id);
-  }
-  const rows = await prisma.$queryRaw<{ id: string }[]>`
-    SELECT "workspaceId" AS "id" FROM "BrandKitWorkspace" WHERE "brandKitId" = ${brandKitId}
-    UNION SELECT "id" FROM "Workspace" WHERE "defaultBrandKitId" = ${brandKitId}
-    UNION SELECT DISTINCT "workspaceId" FROM "Survey" WHERE "brandKitId" = ${brandKitId}
-  `;
-  return rows.map(({ id }) => id);
-};
-
-/**
- * Drop the cached environment state of every workspace the kit reaches, so app surveys show a saved
- * change without waiting for the 60-second cache. Link surveys render per request and need nothing.
- * Best-effort: a failure only delays the change by the cache's TTL.
- */
-export const invalidateBrandKitCaches = async (brandKitId: string): Promise<void> => {
-  try {
-    const workspaceIds = await getBrandKitWorkspaceIds(brandKitId);
-    if (workspaceIds.length === 0) return;
-    const result = await cache.del(workspaceIds.map((id) => createCacheKey.workspace.state(id)));
-    if (!result.ok) {
-      logger.warn({ brandKitId }, "Could not invalidate the workspace states after a brand kit change");
-    }
-  } catch (error) {
-    logger.warn({ error, brandKitId }, "Could not invalidate the workspace states after a brand kit change");
-  }
-};
+export { getBrandKitWorkspaceIds, invalidateBrandKitCaches } from "./kit-cache";
 
 export type TBrandKitUpdate = {
   organizationId: string;

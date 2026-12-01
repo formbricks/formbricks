@@ -3,7 +3,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { AuthorizationError, DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { hasUnfinishedShowConditions } from "@formbricks/types/show-conditions";
 import {
   collectDeclaredFieldNames,
@@ -15,6 +15,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
+import type { TAuthorizationActor } from "@/lib/authorization";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -27,6 +28,7 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
@@ -353,6 +355,14 @@ async function resolveUpdateMiss(
   return new DatabaseError(cause.message);
 }
 
+/** ENG-7670: the survey's new kit as a relation write; nothing when the patch keeps its kit. */
+const connectBrandKit = (brandKitId: string | undefined): Pick<Prisma.SurveyUpdateInput, "brandKit"> =>
+  brandKitId ? { brandKit: { connect: { id: brandKitId } } } : {};
+
+/** Whether a patch changed what the workspace's cached environment state carries: CSS or the survey's kit. */
+const changesWorkspaceState = (customCss: unknown, brandKitId: string | undefined): boolean =>
+  customCss !== undefined || brandKitId !== undefined;
+
 export async function executeV3SurveyPatch(params: {
   currentSurvey: TSurvey;
   document: TV3SurveyDocument;
@@ -366,6 +376,8 @@ export async function executeV3SurveyPatch(params: {
    * when the CSS actually changed; absent leaves the column untouched.
    */
   customCss?: { stored: TCustomCssStored | null };
+  /** ENG-7670: the brand kit to move the survey to, already checked usable in its workspace. */
+  brandKitId?: string;
   /** Whether the request sent `distribution`, which replaces the stored one whole. */
   replacesDistribution?: boolean;
   /** The survey's organization, when the caller already has it; else it is read from the workspace. */
@@ -388,6 +400,7 @@ export async function executeV3SurveyPatch(params: {
     precondition,
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
     customCss,
+    brandKitId,
     replacesDistribution = false,
     organizationId,
     embeddedFields,
@@ -476,6 +489,7 @@ export async function executeV3SurveyPatch(params: {
     publishOn: normalizedScheduling.publishOn,
     languages: buildSurveyLanguageUpdate(currentSurvey, languages),
     ...(customCss ? { customCss: customCss.stored ?? Prisma.DbNull } : {}),
+    ...connectBrandKit(brandKitId),
   };
 
   // App-only runtime/distribution settings (display scalars, triggers); also yields the segment
@@ -611,7 +625,8 @@ export async function executeV3SurveyPatch(params: {
         persistedSurvey.blocks
       );
 
-      if (customCss) {
+      // The environment state carries each survey's CSS and its kit's look, so either change drops it.
+      if (changesWorkspaceState(customCss, brandKitId)) {
         await invalidateCustomCssCaches(currentSurvey.workspaceId);
       }
 
@@ -711,6 +726,36 @@ function toV3SurveyPreparationError(
   return new V3SurveyReferenceValidationError(invalidParams);
 }
 
+/**
+ * ENG-7670: the kit a patch moves the survey to, or `undefined` when it keeps its kit (none sent, or the
+ * stored one sent back). The new kit must be usable in the survey's workspace (`assertCanUseBrandKit`:
+ * write access there, and the kit available in it); otherwise the patch is a 422 naming `brandKitId`, as
+ * any other reference the caller can't use.
+ */
+async function resolveV3SurveyBrandKitChange(
+  currentSurvey: TSurvey,
+  requested: string | undefined,
+  actor: TAuthorizationActor | undefined
+): Promise<string | undefined> {
+  if (requested === undefined || requested === currentSurvey.brandKitId) return undefined;
+  const refuse = () =>
+    new V3SurveyReferenceValidationError([
+      {
+        name: "brandKitId",
+        reason: "Not a brand kit available in this survey's workspace",
+        code: "invalid_reference",
+      },
+    ]);
+  if (!actor) throw refuse();
+  try {
+    await assertCanUseBrandKit({ actor, brandKitId: requested, workspaceId: currentSurvey.workspaceId });
+  } catch (error) {
+    if (error instanceof AuthorizationError || error instanceof ResourceNotFoundError) throw refuse();
+    throw error;
+  }
+  return requested;
+}
+
 export interface TPatchV3SurveyOptions {
   requestId?: string;
   organizationId?: string;
@@ -723,6 +768,11 @@ export interface TPatchV3SurveyOptions {
   report?: TV3SurveyWriteReport;
   /** Who processing an added or edited `customCss` is charged to (`getV3CustomCssPrincipal`). */
   customCssPrincipal?: string | null;
+  /**
+   * ENG-7670: who is patching, for the brand kit check (ADR-0066). Without one, a patch that changes
+   * `brandKitId` is refused; one that leaves it as stored needs none.
+   */
+  actor?: TAuthorizationActor;
   /**
    * A transaction the caller opened, so the patch lands with the caller's own writes or not at all
    * (ENG-6851: an Update from a Formbricks file writes the survey's references in it). See
@@ -749,6 +799,7 @@ export async function patchV3Survey(
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
     report,
     customCssPrincipal,
+    actor,
     transaction,
     embeddedFields,
   }: TPatchV3SurveyOptions = {}
@@ -794,6 +845,7 @@ export async function patchV3Survey(
   );
 
   await assertV3SurveyTargetingWritePermission(currentSurvey, preparation.document, organizationId);
+  const brandKitId = await resolveV3SurveyBrandKitChange(currentSurvey, preparation.brandKitId, actor);
   const customCss = await resolveV3SurveyPatchCustomCss(
     currentSurvey,
     preparation.document,
@@ -809,6 +861,7 @@ export async function patchV3Survey(
     precondition: effectivePrecondition,
     visibleSurveyWhere,
     ...(customCss.changed ? { customCss: { stored: customCss.stored } } : {}),
+    ...(brandKitId ? { brandKitId } : {}),
     replacesDistribution: typeof input === "object" && input !== null && "distribution" in input,
     organizationId,
     embeddedFields,

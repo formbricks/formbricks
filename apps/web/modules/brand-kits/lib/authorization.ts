@@ -15,7 +15,8 @@ import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
  * one that doesn't exist, is not found rather than forbidden.
  *
  * - Manage (create, edit, set availability, delete, set the Organization default kit): `brandKit.manage`,
- *   the organization's owners and managers. Never an API key.
+ *   the organization's owners and managers. Never an API key: the v3 API admits keys through their
+ *   organization access instead (`app/api/v3/brand-kits/lib/access.ts`, ADR-0066).
  * - Use in a workspace (a survey's kit, a picker): `workspace.write` on that workspace, and the kit's
  *   `available_in` for that workspace, or its organization for a kit available in all workspaces.
  * - Set a Workspace default kit: use, plus `workspace.manage`.

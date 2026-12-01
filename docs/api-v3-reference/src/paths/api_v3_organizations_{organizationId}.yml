@@ -1,0 +1,93 @@
+get:
+  operationId: getOrganizationV3
+  summary: Get an organization
+  description: |
+    The organization's name and Organization default kit. Organization owners and managers, or an API key
+    of the organization with Access Control read or write; anyone else gets **403**.
+  tags:
+    - V3 Organizations
+  parameters:
+    - $ref: ../components/parameters/OrganizationIdPath.yml
+  responses:
+    "200":
+      description: The organization
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/OrganizationResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: patchOrganizationV3
+  summary: Set the organization's default brand kit
+  description: |
+    Sets `defaultBrandKitId`, the kit new workspaces start with. It does not change where the kit is
+    available. Organization owners and managers only, or an API key of the organization with Access
+    Control write (**403** otherwise). A kit that is not the organization's answers **422** naming
+    `defaultBrandKitId`. Audited.
+  tags:
+    - V3 Organizations
+  parameters:
+    - $ref: ../components/parameters/OrganizationIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - defaultBrandKitId
+          properties:
+            defaultBrandKitId:
+              type: string
+              format: cuid2
+        example:
+          defaultBrandKitId: clkit000000000000000000001
+  responses:
+    "200":
+      description: The organization
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/OrganizationResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

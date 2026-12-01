@@ -394,6 +394,7 @@ function createV3SurveyDocumentNormalizer(options: {
 const ROOT_KEYS = new Set([
   "customCss",
   "workspaceId",
+  "brandKitId",
   "name",
   "type",
   "status",
@@ -414,14 +415,16 @@ const ROOT_KEYS = new Set([
 ]);
 /**
  * The create body's root keys a survey document has as a Formbricks file carries it: without the
- * workspace, and without `metadata`, the link survey's share settings, which are the survey's own and
- * not content to carry to another one.
+ * workspace, without `metadata`, the link survey's share settings, which are the survey's own and
+ * not content to carry to another one, and without `brandKitId` (ENG-7664): a file carries no styling,
+ * and an import takes the target workspace's default kit.
  */
 const DOCUMENT_ROOT_KEYS = new Set(
-  [...ROOT_KEYS].filter((key) => key !== "workspaceId" && key !== "metadata")
+  [...ROOT_KEYS].filter((key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId")
 );
 const PATCH_ROOT_KEYS = new Set([
   "customCss",
+  "brandKitId",
   "name",
   "status",
   "metadata",
@@ -1517,6 +1520,9 @@ function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
     targeting: ZV3SurveyTargeting.optional(),
     // Omitted: unchanged. `null`: clear both fields. An object: replaces both fields.
     customCss: ZV3SurveyCustomCss.optional(),
+    // ENG-7670: the survey's brand kit. Not part of the survey document: `prepareV3SurveyPatchInput`
+    // takes it out before the merge, and the patch checks it is usable in the survey's workspace.
+    brandKitId: z.cuid2().optional(),
   };
 }
 
@@ -1562,7 +1568,9 @@ function addCreateSurveyIssues(body: z.output<typeof ZV3CreateSurveyDocumentObje
 const ZV3CreateSurveyBodyBase = z.preprocess(
   normalizeV3CreateSurveyDocument,
   z
-    .object({ workspaceId: z.cuid2(), ...V3_CREATE_SURVEY_DOCUMENT_SHAPE })
+    // ENG-7670: `brandKitId` is the create body's, not the document's (a Formbricks file has none).
+    // Omitted, the survey starts with the workspace's default kit.
+    .object({ workspaceId: z.cuid2(), brandKitId: z.cuid2().optional(), ...V3_CREATE_SURVEY_DOCUMENT_SHAPE })
     .strict()
     .superRefine(addCreateSurveyIssues)
 );

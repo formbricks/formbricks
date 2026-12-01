@@ -1,0 +1,90 @@
+get:
+  operationId: getWorkspaceV3
+  summary: Get a workspace
+  description: |
+    The workspace's name, organization and Workspace default kit. Requires read access to the workspace.
+  tags:
+    - V3 Workspaces
+  parameters:
+    - $ref: ../components/parameters/WorkspaceIdPath.yml
+  responses:
+    "200":
+      description: The workspace
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/WorkspaceResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: patchWorkspaceV3
+  summary: Set a workspace's default brand kit
+  description: |
+    Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
+    their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
+    organization's kits available in this workspace; any other answers **422** naming
+    `defaultBrandKitId`. Audited.
+  tags:
+    - V3 Workspaces
+  parameters:
+    - $ref: ../components/parameters/WorkspaceIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          type: object
+          additionalProperties: false
+          required:
+            - defaultBrandKitId
+          properties:
+            defaultBrandKitId:
+              type: string
+              format: cuid2
+        example:
+          defaultBrandKitId: clkit000000000000000000001
+  responses:
+    "200":
+      description: The workspace
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/WorkspaceResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

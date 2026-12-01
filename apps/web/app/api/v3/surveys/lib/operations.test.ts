@@ -1385,6 +1385,7 @@ describe("patchV3SurveyResponse", () => {
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
     expect(auditLog).toMatchObject({
       organizationId: "org_1",
@@ -1445,6 +1446,7 @@ describe("patchV3SurveyResponse", () => {
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
       customCssPrincipal: "api_key_1",
+      actor: { type: "apiKey", id: "api_key_1" },
     });
   });
 
@@ -2110,6 +2112,7 @@ describe("editV3SurveyBlocksResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
     expect(auditLog).toMatchObject({
@@ -2170,6 +2173,7 @@ describe("editV3SurveyBlocksResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });
@@ -2410,6 +2414,7 @@ describe("setV3SurveyBlockOrderResponse", () => {
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
         customCssPrincipal: "api_key_1",
+        actor: { type: "apiKey", id: "api_key_1" },
       }
     );
   });

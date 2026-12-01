@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
+import { AuthorizationError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSurvey, TSurveyCreateInput } from "@formbricks/types/surveys/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
@@ -11,6 +12,7 @@ import { loggableError } from "@/app/api/v3/lib/loggable-error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
+import type { TAuthorizationActor } from "@/lib/authorization";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { isDefaultEndingCardButtonLink } from "@/lib/survey/default-ending-card";
 import { addsRichTextLink } from "@/lib/survey/rich-text-links";
@@ -19,6 +21,7 @@ import { getElementsFromBlocks, transformPrismaSurvey } from "@/lib/survey/utils
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError, type TSurveyWriteTransaction } from "@/lib/survey/write-transaction";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
 import { resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { buildV3SurveyCreateInput, getV3SurveyCreateInputInvalidParams } from "./create-input";
@@ -293,6 +296,33 @@ async function toV3SurveyCreateEmbeddedFields(
   return linked.fields;
 }
 
+/**
+ * ENG-7670: a create that names its brand kit needs one usable in the workspace (`assertCanUseBrandKit`,
+ * ADR-0066); otherwise it is a 422 naming `brandKitId`. Without one, the survey takes the Workspace
+ * default kit.
+ */
+async function assertV3SurveyCreateBrandKit(
+  input: TV3CreateSurveyBody,
+  actor: TAuthorizationActor | null
+): Promise<void> {
+  if (!input.brandKitId) return;
+  const refuse = () =>
+    new V3SurveyReferenceValidationError([
+      {
+        name: "brandKitId",
+        reason: "Not a brand kit available in this workspace",
+        code: "invalid_reference",
+      },
+    ]);
+  if (!actor) throw refuse();
+  try {
+    await assertCanUseBrandKit({ actor, brandKitId: input.brandKitId, workspaceId: input.workspaceId });
+  } catch (error) {
+    if (error instanceof AuthorizationError || error instanceof ResourceNotFoundError) throw refuse();
+    throw error;
+  }
+}
+
 export async function executeV3SurveyCreate(params: {
   input: TV3CreateSurveyBody;
   authentication: TV3Authentication;
@@ -353,6 +383,7 @@ export async function executeV3SurveyCreate(params: {
     );
   }
   await assertWorkspaceSurveyLimit(input.workspaceId);
+  await assertV3SurveyCreateBrandKit(input, actor);
   const creationFacts = await resolveSurveyCreationFacts({ actor, organizationId });
 
   const embeddedFields = await toV3SurveyCreateEmbeddedFields(input, transaction);
@@ -393,6 +424,7 @@ export async function executeV3SurveyCreate(params: {
       privateSegmentFilters,
       customCss,
       targetingActor,
+      ...(input.brandKitId ? { brandKitId: input.brandKitId } : {}),
       ...(transaction ? { transaction } : {}),
     });
   } catch (error) {

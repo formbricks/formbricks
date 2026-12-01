@@ -8,6 +8,7 @@ import {
   TooManyRequestsError,
 } from "@formbricks/types/errors";
 import { cache } from "@/lib/cache";
+import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { processCustomCss } from "@/modules/custom-css/processor";
@@ -37,6 +38,7 @@ vi.mock("@formbricks/database", () => ({
 }));
 
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
+vi.mock("@/modules/brand-kits/lib/kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 // The processor is W1's module; its contract is mocked here so this suite tests the save rules only.
@@ -387,7 +389,7 @@ describe("updateWorkspaceCustomCss", () => {
       fn(tx)) as never);
   });
 
-  test("an edit moves the replaced value into customCssPrevious atomically and invalidates the workspace state", async () => {
+  test("an edit moves the replaced value into customCssPrevious atomically and invalidates every workspace its kit reaches", async () => {
     const existing = stored("old{}", null, 7);
     givenStored(existing);
 
@@ -414,7 +416,8 @@ describe("updateWorkspaceCustomCss", () => {
       },
       select: { id: true },
     });
-    expect(cache.del).toHaveBeenCalledWith(["fb:env:ws_1:state"]);
+    // ENG-7670: the Workspace default kit may be shared, so every workspace using it is refreshed.
+    expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit_1");
   });
 
   test("processes the CSS before taking the row lock", async () => {

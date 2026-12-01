@@ -1,0 +1,56 @@
+type: object
+description: >-
+  Each field left out stays as it is; send at least one. `styling` replaces the whole theme, its lock
+  included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+additionalProperties: false
+minProperties: 1
+properties:
+  name:
+    type: string
+    maxLength: 100
+  styling:
+    $ref: ./BrandKitStyling.yml
+  logo:
+    anyOf:
+      - $ref: ./BrandKitLogo.yml
+      - type: "null"
+  logoPlacement:
+    type: string
+    enum:
+      - topLeft
+      - topCenter
+      - topRight
+      - card
+  customCss:
+    anyOf:
+      - $ref: ./CustomCssInput.yml
+      - type: "null"
+    description: >-
+      Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403**
+      `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**.
+      Constructs the processor removes come back as top-level `warnings`.
+  faviconUrl:
+    type:
+      - string
+      - "null"
+    maxLength: 4096
+    description: >-
+      A storage path (`/storage/…`) or an http(s) URL. Setting a new one needs a plan that can remove
+      branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
+  linkPreviewImageUrl:
+    type:
+      - string
+      - "null"
+    maxLength: 4096
+    description: Same rules as `faviconUrl`.
+  availability:
+    $ref: ./BrandKitAvailability.yml
+example:
+  styling:
+    allowStyleOverwrite: false
+    brandColor:
+      light: "#cc0000"
+  availability:
+    type: workspaces
+    workspaceIds:
+      - clwsp000000000000000000001
