@@ -39,8 +39,15 @@ vi.mock("@/lib/authorization/resource-list", () => ({
 }));
 
 /** The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0065). */
-const asRow = ({ styling, logo, ...workspace }: { styling?: unknown; logo?: unknown }) =>
-  ({ ...workspace, defaultBrandKit: { styling, logo } }) as never;
+const asRow = ({
+  styling,
+  logo,
+  ...workspace
+}: {
+  styling?: unknown;
+  logo?: unknown;
+  [key: string]: unknown;
+}) => ({ ...workspace, defaultBrandKit: { styling, logo } }) as never;
 
 describe("Workspace Service", () => {
   afterEach(() => {
