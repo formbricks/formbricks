@@ -194,7 +194,6 @@ export {
   countBrandKitSurveysInWorkspaces,
   getBrandKitPreviewWorkspaceId,
   getBrandKitWorkspaces,
-  getFreshBrandKit,
   setOrganizationDefaultBrandKit,
 } from "./kit-usage";
 

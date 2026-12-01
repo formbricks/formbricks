@@ -27,7 +27,6 @@ const mocks = vi.hoisted(() => ({
   queueAuditEvent: vi.fn(),
   getMembershipByUserIdOrganizationId: vi.fn(),
   listDashboardViewerWorkspaces: vi.fn(),
-  getFreshBrandKit: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
@@ -56,7 +55,6 @@ vi.mock("@/modules/workspaces/settings/lib/workspace", () => ({
   updateWorkspace: vi.fn(),
   deleteWorkspaceIfNotLast: vi.fn(),
 }));
-vi.mock("@/modules/brand-kits/lib/kits", () => ({ getFreshBrandKit: mocks.getFreshBrandKit }));
 vi.mock("@/modules/workspaces/settings/general/lib/delete-workspace", () => ({
   resolvePostWorkspaceDeletionDestination: vi.fn(),
 }));
@@ -100,6 +98,7 @@ const createdWorkspace = {
   config: { channel: null, industry: null },
   languages: [{ code: "en-US" }],
   customHeadScripts: null,
+  freshBrandKit: null,
 };
 
 const BASE_URL = "http://localhost/api/internal/workspaces";
@@ -146,7 +145,6 @@ beforeEach(() => {
   mocks.getOrganization.mockResolvedValue({ id: ORG_ID, name: "Acme" });
   mocks.getOrganizationWorkspacesLimit.mockResolvedValue(3);
   mocks.getOrganizationWorkspacesCount.mockResolvedValue(1);
-  mocks.getFreshBrandKit.mockResolvedValue(null);
   mocks.getAccessControlPermission.mockResolvedValue(true);
   mocks.createWorkspace.mockResolvedValue(createdWorkspace);
   mocks.getUser.mockResolvedValue({
@@ -293,7 +291,10 @@ describe("POST /api/internal/workspaces", () => {
   });
 
   test("names the fresh brand kit a workspace got because the organization has no default kit (ENG-7666)", async () => {
-    mocks.getFreshBrandKit.mockResolvedValueOnce({ id: "clkit11111111111111111111", name: "New Workspace" });
+    mocks.createWorkspace.mockResolvedValueOnce({
+      ...createdWorkspace,
+      freshBrandKit: { id: "clkit11111111111111111111", name: "New Workspace" },
+    });
 
     const response = await create({ name: "New Workspace" });
 
@@ -303,7 +304,6 @@ describe("POST /api/internal/workspaces", () => {
       name: "New Workspace",
       freshBrandKit: { id: "clkit11111111111111111111", name: "New Workspace" },
     });
-    expect(mocks.getFreshBrandKit).toHaveBeenCalledWith(WORKSPACE_ID);
   });
 
   test("creates a workspace without teams, and asks nothing of the access-control licence", async () => {

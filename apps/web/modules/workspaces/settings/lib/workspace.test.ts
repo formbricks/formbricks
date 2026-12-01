@@ -13,6 +13,7 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { createWorkspace, deleteWorkspace, deleteWorkspaceIfNotLast, updateWorkspace } from "./workspace";
@@ -73,6 +74,8 @@ vi.mock("@formbricks/database", () => ({
       update: vi.fn(),
       findMany: vi.fn().mockResolvedValue([]),
       deleteMany: vi.fn(),
+      count: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
     },
     brandKitWorkspace: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -144,6 +147,9 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
 
 // Existing cases exercise everything but the cap; it has its own describe below (ENG-3921).
 const NEW_ORGANIZATION = { workspaceLimit: null };
+const ORGANIZATION_KIT_ID = "clorgkit1111111111111111111";
+/** What createWorkspace returns for a workspace that started with the Organization default kit. */
+const inherited = <T extends object>(workspace: T) => ({ ...workspace, freshBrandKit: null });
 
 describe("workspace lib", () => {
   beforeEach(() => {
@@ -154,6 +160,8 @@ describe("workspace lib", () => {
     vi.mocked(requestEmailAuditErasureRequired).mockResolvedValue(undefined);
     vi.mocked(prisma.feedbackDirectoryWorkspace.findMany).mockResolvedValue([]);
     vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValue([]);
+    // The organization row createWorkspace locks first: it has an Organization default kit.
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: ORGANIZATION_KIT_ID }]);
   });
 
   describe("updateWorkspace", () => {
@@ -281,7 +289,7 @@ describe("workspace lib", () => {
         NEW_ORGANIZATION
       );
 
-      expect(result).toEqual(createdWorkspace);
+      expect(result).toEqual(inherited(createdWorkspace));
       // ENG-1922: teamIds must be validated against the target org before linking.
       expect(prisma.team.findMany).toHaveBeenCalledWith(
         expect.objectContaining({ where: { id: { in: ["t1"] }, organizationId: "org1" } })
@@ -412,7 +420,7 @@ describe("workspace lib", () => {
 
       const result = await createWorkspace("org1", { name: "Workspace No Teams" }, NEW_ORGANIZATION);
 
-      expect(result).toEqual(createdWorkspace);
+      expect(result).toEqual(inherited(createdWorkspace));
       expect(prisma.workspaceTeam.createMany).not.toHaveBeenCalled();
       expectNoFrdSideEffects();
     });
@@ -480,7 +488,7 @@ describe("workspace lib", () => {
       vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await expect(createWorkspace("org1", { name: "Workspace 3" }, { workspaceLimit: 3 })).resolves.toEqual(
-        baseWorkspace
+        inherited(baseWorkspace)
       );
 
       const { sql, values } = lockQuery();
@@ -525,14 +533,46 @@ describe("workspace lib", () => {
     test.each([
       ["an unlimited plan", Infinity],
       ["a just-created organization", null],
-    ])("takes no lock for %s", async (_label, workspaceLimit) => {
+    ])("counts no workspaces for %s", async (_label, workspaceLimit) => {
       vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
 
       await createWorkspace("org1", { name: "Workspace" }, { workspaceLimit });
 
-      expect(prisma.$queryRaw).not.toHaveBeenCalled();
       expect(prisma.workspace.count).not.toHaveBeenCalled();
       expect(prisma.workspace.create).toHaveBeenCalled();
+    });
+  });
+
+  // ADR-0065: without an Organization default kit, the database gives a new workspace a fresh kit.
+  describe("createWorkspace fresh brand kit", () => {
+    beforeEach(() => {
+      vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: null }]);
+    });
+
+    test("names the fresh kit the workspace got, read in the creating transaction", async () => {
+      vi.mocked(prisma.brandKit.count).mockResolvedValueOnce(3);
+      vi.mocked(prisma.workspace.create).mockResolvedValueOnce(toRow(baseWorkspace));
+      const fresh = { id: baseWorkspace.defaultBrandKitId, name: "Workspace" };
+      vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValueOnce(fresh as never);
+
+      await expect(createWorkspace("org1", { name: "Workspace" }, NEW_ORGANIZATION)).resolves.toEqual({
+        ...baseWorkspace,
+        freshBrandKit: fresh,
+      });
+      expect(prisma.brandKit.findUniqueOrThrow).toHaveBeenCalledWith({
+        where: { id: baseWorkspace.defaultBrandKitId },
+        select: { id: true, name: true },
+      });
+    });
+
+    test("refuses the workspace at the organization's kit limit, writing nothing", async () => {
+      vi.mocked(prisma.brandKit.count).mockResolvedValueOnce(BRAND_KIT_ORGANIZATION_LIMIT);
+
+      await expect(createWorkspace("org1", { name: "Workspace" }, NEW_ORGANIZATION)).rejects.toThrow(
+        OperationNotAllowedError
+      );
+      expect(prisma.brandKit.count).toHaveBeenCalledWith({ where: { organizationId: "org1" } });
+      expect(prisma.workspace.create).not.toHaveBeenCalled();
     });
   });
 

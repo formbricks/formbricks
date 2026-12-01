@@ -21,6 +21,7 @@ import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { deleteBrandKitFilesBestEffort } from "@/modules/brand-kits/lib/kit-storage";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 
@@ -110,7 +111,9 @@ export const updateWorkspace = async (
 };
 
 /**
- * Enforces the organization's workspace cap inside the creating transaction (ENG-3921).
+ * Locks the organization for a workspace create and reads its Organization default kit, so the workspace
+ * cap (ENG-3921) and the kit limit are enforced inside the creating transaction, and whether the new
+ * workspace gets a fresh kit is decided under the lock the `brand_kit_workspace_default` trigger takes.
  *
  * A count read outside the transaction is a check-then-act race: a burst of concurrent creates all
  * read the same count before any of them commits, so every one passes and the organization lands as
@@ -126,26 +129,49 @@ export const updateWorkspace = async (
  * transaction's first lock: the caller holds nothing yet while it waits, so it cannot close a
  * deadlock cycle.
  */
-const assertWorkspaceLimitNotReached = async (
+const lockOrganizationForWorkspaceCreate = async (
   tx: Prisma.TransactionClient,
-  organizationId: string,
-  workspaceLimit: number
-): Promise<void> => {
-  const organizations = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id"
+  organizationId: string
+): Promise<{ defaultBrandKitId: string | null }> => {
+  const [organization] = await tx.$queryRaw<Array<{ id: string; defaultBrandKitId: string | null }>>`
+    SELECT "id", "defaultBrandKitId"
     FROM "Organization"
     WHERE "id" = ${organizationId}
     FOR NO KEY UPDATE
   `;
 
-  if (organizations.length === 0) {
+  if (!organization) {
     throw new ResourceNotFoundError("Organization", organizationId);
   }
+  return organization;
+};
 
+const assertWorkspaceLimitNotReached = async (
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  workspaceLimit: number
+): Promise<void> => {
   const workspaceCount = await tx.workspace.count({ where: { organizationId } });
 
   if (workspaceCount >= workspaceLimit) {
     throw new OperationNotAllowedError("Organization workspace limit reached");
+  }
+};
+
+/**
+ * Without an Organization default kit the `brand_kit_workspace_default` trigger creates a fresh kit, which
+ * counts toward `BRAND_KIT_ORGANIZATION_LIMIT` like any other (`createBrandKit`): at the limit the
+ * workspace is refused. Runs under the organization lock, which the trigger takes too.
+ */
+const assertFreshBrandKitAllowed = async (
+  tx: Prisma.TransactionClient,
+  organizationId: string
+): Promise<void> => {
+  const kitCount = await tx.brandKit.count({ where: { organizationId } });
+  if (kitCount >= BRAND_KIT_ORGANIZATION_LIMIT) {
+    throw new OperationNotAllowedError(
+      `The organization has reached its limit of ${BRAND_KIT_ORGANIZATION_LIMIT} brand kits, so a new workspace can't get its own kit. Set an Organization default kit or delete a kit first.`
+    );
   }
 };
 
@@ -162,11 +188,18 @@ export type TCreateWorkspaceOptions = {
   workspaceLimit: number | null;
 };
 
+/**
+ * A created workspace, and the fresh kit the database gave it (ENG-7666): `null` when it started with the
+ * Organization default kit. Decided in the creating transaction, under the organization lock, so an
+ * Organization default kit set right after the create doesn't make an inherited kit look fresh.
+ */
+export type TCreatedWorkspace = TWorkspace & { freshBrandKit: { id: string; name: string } | null };
+
 export const createWorkspace = async (
   organizationId: string,
   workspaceInput: TWorkspaceUpdateInput,
   { workspaceLimit }: TCreateWorkspaceOptions
-): Promise<TWorkspace> => {
+): Promise<TCreatedWorkspace> => {
   validateInputs([organizationId, ZId], [workspaceInput, ZWorkspaceUpdateInput]);
 
   if (!workspaceInput.name) {
@@ -193,7 +226,7 @@ export const createWorkspace = async (
   // Captured out here so the guard above still narrows it: inside the transaction callback below,
   // TypeScript widens workspaceInput.name back to `string | undefined`.
   const name = workspaceInput.name;
-  let workspace: TWorkspace;
+  let workspace: TCreatedWorkspace;
 
   try {
     // The cap check, the ownership check and both writes share one transaction: it keeps each check
@@ -201,9 +234,14 @@ export const createWorkspace = async (
     // organization in between), and stops a failed createMany from leaving an orphan workspace with no
     // team links.
     workspace = (await prisma.$transaction(async (tx) => {
+      const { defaultBrandKitId: organizationDefaultKitId } = await lockOrganizationForWorkspaceCreate(
+        tx,
+        organizationId
+      );
       if (workspaceLimit !== null && Number.isFinite(workspaceLimit)) {
         await assertWorkspaceLimitNotReached(tx, organizationId, workspaceLimit);
       }
+      if (organizationDefaultKitId === null) await assertFreshBrandKitAllowed(tx, organizationId);
 
       // ENG-1922: teamIds are caller-supplied. Validate that every team belongs to this
       // organization before linking it — otherwise a caller could attach another org's team
@@ -262,8 +300,15 @@ export const createWorkspace = async (
         });
       }
 
-      return withDefaultKitLook(workspace);
-    })) as TWorkspace;
+      const freshBrandKit =
+        organizationDefaultKitId === null
+          ? await tx.brandKit.findUniqueOrThrow({
+              where: { id: workspace.defaultBrandKitId },
+              select: { id: true, name: true },
+            })
+          : null;
+      return { ...withDefaultKitLook(workspace), freshBrandKit };
+    })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
       throw new InvalidInputError(WORKSPACE_NAME_TAKEN);

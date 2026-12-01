@@ -1,13 +1,14 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import { BrandKitAvailabilityInUseError, BrandKitWorkspaceNotFoundError } from "./kit-errors";
 import {
   createBrandKit,
   getBrandKit,
   getBrandKitWorkspaces,
-  getFreshBrandKit,
   setOrganizationDefaultBrandKit,
   updateBrandKit,
 } from "./kits";
@@ -146,7 +147,7 @@ describe("brand kit settings", () => {
   test("the Organization default kit keeps its availability, and new workspaces start with it", async () => {
     const germany = await newWorkspace(organizationId, "Germany");
     const fresh = await kitOf(germany.id);
-    expect(await getFreshBrandKit(germany.id)).toEqual({ id: fresh, name: "Germany" });
+    expect(germany.freshBrandKit).toEqual({ id: fresh, name: "Germany" });
 
     const { id: aeg } = await createBrandKit({ organizationId, name: "AEG", isMultipleKitsAllowed: true });
     await updateBrandKit({
@@ -164,12 +165,46 @@ describe("brand kit settings", () => {
 
     const austria = await newWorkspace(organizationId, "Austria");
     expect(await kitOf(austria.id)).toBe(aeg);
-    expect(await getFreshBrandKit(austria.id)).toBeNull();
+    expect(austria.freshBrandKit).toBeNull();
     expect([...(await getBrandKit(organizationId, aeg))!.availableWorkspaceIds].sort()).toEqual(
       [germany.id, austria.id].sort()
     );
 
     expect(await setOrganizationDefaultBrandKit(organizationId, fresh)).toEqual({ previousBrandKitId: aeg });
+  });
+
+  test("a workspace that inherited the Organization default kit reports no fresh kit, whatever changes later", async () => {
+    await newWorkspace(organizationId, "Germany");
+    const { id: aeg } = await createBrandKit({ organizationId, name: "AEG", isMultipleKitsAllowed: true });
+    const { id: pro } = await createBrandKit({ organizationId, name: "Pro", isMultipleKitsAllowed: true });
+    await setOrganizationDefaultBrandKit(organizationId, aeg);
+
+    const austria = await newWorkspace(organizationId, "Austria");
+    // The default moves on right after the create: the workspace still inherited, it got no fresh kit.
+    await setOrganizationDefaultBrandKit(organizationId, pro);
+
+    expect(austria.freshBrandKit).toBeNull();
+    expect(await kitOf(austria.id)).toBe(aeg);
+  });
+
+  test("at the kit limit, a workspace that would get a fresh kit is refused; one inheriting the default is not", async () => {
+    await prisma.brandKit.createMany({
+      data: Array.from({ length: BRAND_KIT_ORGANIZATION_LIMIT }, (_, index) => ({
+        name: `Kit ${index}`,
+        organizationId,
+        styling: {},
+      })),
+    });
+
+    await expect(newWorkspace(organizationId, "Germany")).rejects.toBeInstanceOf(OperationNotAllowedError);
+    expect(await prisma.workspace.count({ where: { organizationId } })).toBe(0);
+    expect(await prisma.brandKit.count({ where: { organizationId } })).toBe(BRAND_KIT_ORGANIZATION_LIMIT);
+
+    const kit = await prisma.brandKit.findFirstOrThrow({ where: { organizationId }, select: { id: true } });
+    await prisma.organization.update({ where: { id: organizationId }, data: { defaultBrandKitId: kit.id } });
+    const germany = await newWorkspace(organizationId, "Germany");
+    expect(germany.freshBrandKit).toBeNull();
+    expect(await kitOf(germany.id)).toBe(kit.id);
   });
 
   test("a kit of another organization can't become the Organization default kit", async () => {

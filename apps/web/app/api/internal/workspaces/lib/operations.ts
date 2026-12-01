@@ -30,7 +30,6 @@ import { getOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { getUser, updateUser } from "@/lib/user/service";
 import { getOrganizationWorkspacesCount, getWorkspace } from "@/lib/workspace/service";
-import { getFreshBrandKit } from "@/modules/brand-kits/lib/kits";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerWorkspaces } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import {
@@ -44,6 +43,7 @@ import {
   hasMatchingWorkspaceDeleteConfirmation,
 } from "@/modules/workspaces/settings/general/lib/delete-workspace-confirmation";
 import {
+  type TCreatedWorkspace,
   createWorkspace,
   deleteWorkspaceIfNotLast,
   updateWorkspace,
@@ -344,9 +344,9 @@ export async function createWorkspaceOperation({
     return problemForbidden(requestId, TEAM_ASSIGNMENT_NOT_ALLOWED, instance);
   }
 
-  let workspace: TWorkspace;
+  let created: TCreatedWorkspace;
   try {
-    workspace = await createWorkspace(
+    created = await createWorkspace(
       organizationId,
       { name: body.name, teamIds: body.teamIds },
       { workspaceLimit }
@@ -356,6 +356,7 @@ export async function createWorkspaceOperation({
     if (refusal) return refusal;
     throw error;
   }
+  const { freshBrandKit, ...workspace } = created;
 
   if (auditLog) {
     auditLog.targetId = workspace.id;
@@ -384,11 +385,8 @@ export async function createWorkspaceOperation({
 
   // ENG-7666: without an Organization default kit, the workspace got a fresh kit; the create dialog tells
   // its creator (an owner or manager, who can edit it) which one and why.
-  const created: TCreatedWorkspaceResource = {
-    ...serializeWorkspaceOption(workspace),
-    freshBrandKit: await getFreshBrandKit(workspace.id),
-  };
-  return createdResponse(created, {
+  const resource: TCreatedWorkspaceResource = { ...serializeWorkspaceOption(workspace), freshBrandKit };
+  return createdResponse(resource, {
     requestId,
     location: `${WORKSPACES_BASE_PATH}/${workspace.id}`,
   });

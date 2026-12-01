@@ -195,23 +195,6 @@ export const setOrganizationDefaultBrandKit = async (
   });
 
 /**
- * The fresh kit a new workspace got because its organization has no Organization default kit (the
- * `brand_kit_workspace_default` trigger, ENG-7660), so the create flow can tell its creator; `null` when the
- * workspace started with the Organization default kit, or is unknown.
- */
-export const getFreshBrandKit = async (workspaceId: string): Promise<{ id: string; name: string } | null> => {
-  const workspace = await prisma.workspace.findUnique({
-    where: { id: workspaceId },
-    select: {
-      organization: { select: { defaultBrandKitId: true } },
-      defaultBrandKit: { select: { id: true, name: true } },
-    },
-  });
-  if (!workspace || workspace.defaultBrandKit.id === workspace.organization.defaultBrandKitId) return null;
-  return workspace.defaultBrandKit;
-};
-
-/**
  * The workspace the kit editor previews in, validates CSS against and uploads background images to: a
  * workspace whose default the kit is, else the organization's oldest workspace; owners and managers may
  * write to every workspace of their organization. `null` for an organization without workspaces. The
