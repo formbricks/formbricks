@@ -3,7 +3,23 @@ description: >-
   Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock
   included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
 additionalProperties: false
-minProperties: 1
+anyOf:
+  - required:
+      - name
+  - required:
+      - styling
+  - required:
+      - logo
+  - required:
+      - logoPlacement
+  - required:
+      - customCss
+  - required:
+      - faviconUrl
+  - required:
+      - linkPreviewImageUrl
+  - required:
+      - availability
 properties:
   name:
     type: string

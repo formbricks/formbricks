@@ -63,7 +63,7 @@ properties:
       The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on
       plans that can remove branding.
   availability:
-    $ref: ./BrandKitAvailability.yml
+    $ref: ./BrandKitResourceAvailability.yml
   isOrganizationDefault:
     type: boolean
     description: The Organization default kit, the kit new workspaces start with. It can't be deleted.
