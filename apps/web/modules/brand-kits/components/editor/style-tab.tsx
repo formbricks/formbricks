@@ -33,6 +33,7 @@ import {
   getCustomCssSummary,
 } from "../../lib/editor-panels";
 import type { TBrandKitLogoPlacement } from "../../types";
+import { KitImagesField, type KitImagesFieldProps } from "./kit-images-field";
 import { KitLogoField } from "./kit-logo-field";
 import { KitLogoPlacementField } from "./kit-logo-placement-field";
 import { StylePanel, Swatch } from "./style-panel";
@@ -64,6 +65,8 @@ interface StyleTabProps {
   colors: string[];
   isUnsplashConfigured: boolean;
   isStorageConfigured: boolean;
+  /** The favicon and link preview image (ENG-7667). */
+  kitImages: KitImagesFieldProps;
 }
 
 /**
@@ -71,8 +74,9 @@ interface StyleTabProps {
  * Logo and images, and Colors and text, start open; Card, Background and Custom CSS start folded and show
  * their values. The Light / Dark switch at the top of Colors and text is the preview's sun/moon.
  *
- * Extension points: ENG-7667 adds the favicon and link preview image to Logo and images (beside the logo
- * placement, ENG-7668); ENG-7669 replaces the dark-only contrast warning in Colors and text with one warning
+ * Logo and images holds the logo, its placement (ENG-7668), and the favicon and link preview image
+ * (ENG-7667, `KitImagesField`). Extension point: ENG-7669 replaces the dark-only contrast warning in Colors
+ * and text with one warning
  * for Light and Dark.
  */
 export const StyleTab = ({
@@ -91,6 +95,7 @@ export const StyleTab = ({
   colors,
   isUnsplashConfigured,
   isStorageConfigured,
+  kitImages,
 }: Readonly<StyleTabProps>) => {
   const { t } = useTranslation();
   const [confirmSuggestColorsOpen, setConfirmSuggestColorsOpen] = useState(false);
@@ -140,7 +145,7 @@ export const StyleTab = ({
           isStorageConfigured={isStorageConfigured}
         />
         <KitLogoPlacementField value={logoPlacement} onChange={onLogoPlacementChange} />
-        {/* ENG-7667: favicon and link preview image. */}
+        <KitImagesField {...kitImages} />
       </StylePanel>
 
       <StylePanel

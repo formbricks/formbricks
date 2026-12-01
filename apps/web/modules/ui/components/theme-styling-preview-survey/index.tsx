@@ -31,6 +31,7 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 import { PreviewAppearanceSwitch } from "@/modules/ui/components/styling-appearance";
 import { SurveyInline } from "@/modules/ui/components/survey";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { BrowserTabTitle } from "./components/browser-tab-title";
 
 interface ThemeStylingPreviewSurveyProps {
   survey: TSurvey;
@@ -49,6 +50,11 @@ interface ThemeStylingPreviewSurveyProps {
   customCss?: TRendererCustomCss;
   /** The brand kit's logo placement (ENG-7668); the link survey preview follows it. Left out: top left. */
   logoPlacement?: TBrandKitLogoPlacement;
+  /**
+   * The browser tab a link survey shows (the brand kit editor, ENG-7667): the survey title and the kit's
+   * favicon, Formbricks' when `null`. Without it the window bar just says "Preview".
+   */
+  browserTab?: { title: string; faviconUrl: string | null };
 }
 
 const previewParentContainerVariant: Variants = {
@@ -88,6 +94,7 @@ export const ThemeStylingPreviewSurvey = ({
   onAppearanceChange,
   customCss,
   logoPlacement,
+  browserTab,
 }: Readonly<ThemeStylingPreviewSurveyProps>) => {
   const [isFullScreenPreview] = useState(false);
   const [previewPosition] = useState("relative");
@@ -304,7 +311,7 @@ export const ThemeStylingPreviewSurvey = ({
               <div className="size-3 rounded-full bg-emerald-500"></div>
             </div>
             <div className="ml-4 flex w-full justify-between font-mono text-sm text-slate-400">
-              <p>{isAppSurvey ? t("workspace.surveys.edit.your_web_app") : t("common.preview")}</p>
+              <BrowserTabTitle isAppSurvey={isAppSurvey} browserTab={browserTab} />
 
               <div className="flex items-center">
                 <ResetProgressButton onClick={resetQuestionProgress} />

@@ -27,6 +27,10 @@ export interface TSurveyLookInput<K extends TKitLookStyling, S extends TSurveyLo
     logoPlacement?: TBrandKitLogoPlacement | null;
     /** Stored kit Custom CSS. Server only: it carries the editable source. */
     customCss?: TCustomCssStored | null;
+    /** The kit's favicon for link surveys (ENG-7667). */
+    faviconUrl?: string | null;
+    /** The kit's link preview (Open Graph) image (ENG-7667). */
+    linkPreviewImageUrl?: string | null;
   };
   survey: {
     styling?: S | null;
@@ -34,7 +38,12 @@ export interface TSurveyLookInput<K extends TKitLookStyling, S extends TSurveyLo
     customCss?: TCustomCssStored | null;
     metadata?: { ogImage?: string | null } | null;
   };
-  organizationWhitelabel?: { faviconUrl?: string | null } | null;
+  /**
+   * Whether the organization's plan can remove branding (`getRemoveBrandingPermission`: `hide-branding`
+   * on Cloud, the licence self-hosted). The kit's favicon and link preview image follow it; without it
+   * their stored values are kept and ignored. Off unless the caller checked.
+   */
+  isBrandingRemovable?: boolean;
 }
 
 export interface TSurveyLook<K, S> {
@@ -48,9 +57,12 @@ export interface TSurveyLook<K, S> {
   logoPlacement: TBrandKitLogoPlacement;
   /** The Custom CSS that applies, still stored (source included); compile before sending it anywhere. */
   customCss: { kit: TCustomCssStored | null; survey: TCustomCssStored | null };
-  /** Still the organization's favicon: kits copy it, and ENG-7667 moves the read to the kit. */
+  /** The kit's favicon, when the plan can remove branding. */
   faviconUrl: string | null;
-  /** The survey's link preview (Open Graph) image. */
+  /**
+   * The link preview (Open Graph) image: the survey's own (Share › Link settings), else the kit's when the
+   * plan can remove branding. `null` means the generated card in the brand color.
+   */
   linkPreviewImage: string | null;
 }
 
@@ -63,7 +75,7 @@ export const isSurveyStylingApplied = (
 export const resolveSurveyLook = <K extends TKitLookStyling, S extends TSurveyLookStyling>({
   kit,
   survey,
-  organizationWhitelabel,
+  isBrandingRemovable = false,
 }: TSurveyLookInput<K, S>): TSurveyLook<K, S> => {
   const surveyStyling = survey.styling;
   const isApplied = isSurveyStylingApplied(kit.styling, surveyStyling);
@@ -78,7 +90,8 @@ export const resolveSurveyLook = <K extends TKitLookStyling, S extends TSurveyLo
       kit: kit.customCss ?? null,
       survey: isApplied ? (survey.customCss ?? null) : null,
     },
-    faviconUrl: organizationWhitelabel?.faviconUrl ?? null,
-    linkPreviewImage: survey.metadata?.ogImage ?? null,
+    faviconUrl: isBrandingRemovable ? (kit.faviconUrl ?? null) : null,
+    linkPreviewImage:
+      survey.metadata?.ogImage || (isBrandingRemovable ? (kit.linkPreviewImageUrl ?? null) : null) || null,
   };
 };

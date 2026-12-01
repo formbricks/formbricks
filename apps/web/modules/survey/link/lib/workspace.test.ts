@@ -136,6 +136,8 @@ describe("getWorkspaceContextForLinkSurvey", () => {
             logo: { url: "https://example.com/logo.png" },
             logoPlacement: "topCenter",
             customCss: null,
+            faviconUrl: "https://example.com/aeg.ico",
+            linkPreviewImageUrl: "https://example.com/aeg-preview.png",
           },
         ],
         billing: {
@@ -149,7 +151,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
           usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
           stripe: null,
         },
-        whitelabel: null,
       },
     };
 
@@ -177,7 +178,10 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         },
         usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
       },
-      organizationWhitelabel: null,
+      brandKitImages: {
+        faviconUrl: "https://example.com/aeg.ico",
+        linkPreviewImageUrl: "https://example.com/aeg-preview.png",
+      },
     });
 
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
@@ -193,7 +197,15 @@ describe("getWorkspaceContextForLinkSurvey", () => {
             id: true,
             brandKits: {
               where: { id: KIT_ID },
-              select: { id: true, styling: true, logo: true, logoPlacement: true, customCss: true },
+              select: {
+                id: true,
+                styling: true,
+                logo: true,
+                logoPlacement: true,
+                customCss: true,
+                faviconUrl: true,
+                linkPreviewImageUrl: true,
+              },
             },
             billing: {
               select: {
@@ -203,7 +215,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
                 stripe: true,
               },
             },
-            whitelabel: true,
           },
         },
       },
@@ -252,7 +263,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         id: "clh1a2b3c4d5e6f7g8h9y",
         brandKits: [],
         billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-        whitelabel: null,
       },
     } as never);
 
@@ -291,7 +301,16 @@ describe("getWorkspaceContextForLinkSurvey", () => {
       organizationId: "clh1a2b3c4d5e6f7g8h9u",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9u",
-        brandKits: [{ id: KIT_ID, styling: null, logo: null, customCss: null }],
+        brandKits: [
+          {
+            id: KIT_ID,
+            styling: null,
+            logo: null,
+            customCss: null,
+            faviconUrl: null,
+            linkPreviewImageUrl: null,
+          },
+        ],
         billing: {
           stripeCustomerId: null,
           limits: {
@@ -303,7 +322,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
           usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
           stripe: null,
         },
-        whitelabel: null,
       },
     };
 
@@ -330,7 +348,7 @@ describe("getWorkspaceContextForLinkSurvey", () => {
         },
         usageCycleAnchor: new Date("2026-01-01T00:00:00.000Z"),
       },
-      organizationWhitelabel: null,
+      brandKitImages: { faviconUrl: null, linkPreviewImageUrl: null },
     });
   });
   test("keeps the stored custom CSS off the workspace object that client components receive", async () => {
@@ -351,9 +369,17 @@ describe("getWorkspaceContextForLinkSurvey", () => {
       organizationId: "clh1a2b3c4d5e6f7g8h9w",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9w",
-        brandKits: [{ id: KIT_ID, styling: null, logo: null, customCss: storedCustomCss }],
+        brandKits: [
+          {
+            id: KIT_ID,
+            styling: null,
+            logo: null,
+            customCss: storedCustomCss,
+            faviconUrl: null,
+            linkPreviewImageUrl: null,
+          },
+        ],
         billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
-        whitelabel: null,
       },
     } as unknown as Awaited<ReturnType<typeof prisma.workspace.findUnique>>);
 

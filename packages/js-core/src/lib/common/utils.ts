@@ -157,16 +157,19 @@ export const getPageFont = (settings: TWorkspaceStateSettings, survey: TWorkspac
   (getStyling(settings, survey).pageFont ?? settings.styling.pageFont) === true;
 
 /**
- * The renderer's explicit `customCss` prop (ENG-3552): the workspace CSS, sent once in the workspace
- * settings, plus this survey's own. Unlike `getStyling`, nothing here picks one object over the other:
- * the server already leaves out a survey's CSS while its style overrides are off. A state cached before
- * the server sent CSS simply has neither field, and the renderer then applies none.
+ * The renderer's explicit `customCss` prop (ENG-3552): the CSS of the survey's brand kit plus this
+ * survey's own. The kit CSS is the survey's `brandKitCustomCss` when the server sends one (a kit other
+ * than the Workspace default kit, `null` when it has none, ADR-0065), else the workspace CSS sent once in
+ * the workspace settings (the default kit's, and all an older server sends). Unlike `getStyling`, nothing
+ * here picks the kit's CSS over the survey's: the server already leaves out a survey's CSS while its
+ * style overrides are off or its kit is locked. A state cached before the server sent CSS has none of
+ * these fields, and the renderer then applies none.
  */
 export const getCustomCss = (
   settings: TWorkspaceStateSettings,
   survey: TWorkspaceStateSurvey
 ): TRendererCustomCss => ({
-  workspace: settings.customCss,
+  workspace: survey.brandKitCustomCss === undefined ? settings.customCss : survey.brandKitCustomCss,
   survey: survey.customCss,
 });
 

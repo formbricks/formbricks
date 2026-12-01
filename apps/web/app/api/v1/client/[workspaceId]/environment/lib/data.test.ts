@@ -69,7 +69,7 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 
 // No custom CSS unless a test says otherwise (ENG-3552).
 vi.mock("@/modules/survey/link/lib/respondent-custom-css", () => ({
-  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map() })),
+  resolveRespondentCustomCss: vi.fn(async () => ({ surveys: new Map(), kits: new Map() })),
 }));
 
 const workspaceId = "cjld2cjxh0000qzrmn831i7rn";
@@ -807,6 +807,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
     vi.mocked(resolveRespondentCustomCss).mockResolvedValueOnce({
       workspace: { light: "@layer fb-workspace {}" },
       surveys: new Map([["styled", { dark: "@layer fb-survey-dark {}" }]]),
+      kits: new Map(),
     });
 
     const result = await getWorkspaceStateData(workspaceId);
@@ -830,6 +831,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
           allowStyleOverwrite: false,
         },
       ],
+      kits: [],
     });
     expect(result.workspace.workspaceSettings.customCss).toEqual({ light: "@layer fb-workspace {}" });
     expect(byId.styled.customCss).toEqual({ dark: "@layer fb-survey-dark {}" });
@@ -847,7 +849,7 @@ describe("custom CSS on the wire (ENG-3552)", () => {
 
   test("omits every customCss key when nothing is delivered (no CSS, withheld, or overrides off)", async () => {
     mockWorkspaceRow(workspaceWithCss);
-    vi.mocked(resolveRespondentCustomCss).mockResolvedValueOnce({ surveys: new Map() });
+    vi.mocked(resolveRespondentCustomCss).mockResolvedValueOnce({ surveys: new Map(), kits: new Map() });
 
     const result = await getWorkspaceStateData(workspaceId);
 
@@ -1297,6 +1299,7 @@ describe("creatives on the wire (ENG-3994)", () => {
       vi.mocked(resolveRespondentCustomCss).mockResolvedValue({
         workspace: { light: "#fbjs .workspace-rule{color:red!important}" },
         surveys: new Map(),
+        kits: new Map(),
       });
       mockWorkspaceRow({
         ...mockWorkspaceData,
