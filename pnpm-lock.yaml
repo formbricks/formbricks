@@ -487,6 +487,9 @@ importers:
       '@formbricks/redis-config':
         specifier: workspace:*
         version: link:../../packages/redis-config
+      '@formbricks/sdk-core':
+        specifier: workspace:*
+        version: link:../../packages/sdk-core
       '@formbricks/storage':
         specifier: workspace:*
         version: link:../../packages/storage

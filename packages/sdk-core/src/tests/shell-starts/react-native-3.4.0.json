@@ -1,0 +1,10 @@
+{
+  "type": "start",
+  "protocol": 1,
+  "features": [],
+  "platform": "react-native",
+  "sdkVersion": "3.4.0",
+  "saved": null,
+  "logLevel": "debug",
+  "debug": false
+}

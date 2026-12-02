@@ -312,10 +312,10 @@ const nextConfig = {
         ],
       },
       {
-        // Everything under /js EXCEPT the survey locale bundles and the typed-signature font, which are
-        // JSON and a font and get their own rules below. One rule has to win outright: they would
-        // otherwise set Content-Type on the same path.
-        source: "/js/((?!locales/|fonts/).*)",
+        // Everything under /js EXCEPT the survey locale bundles, the typed-signature font and the SDK
+        // Core manifest, which are JSON and a font and get their own rules below. One rule has to win
+        // outright: they would otherwise set Content-Type on the same path.
+        source: String.raw`/js/((?!locales/|fonts/|sdk/mobile\.json).*)`,
         headers: [
           { key: "Cache-Control", value: JS_ASSET_CACHE_CONTROL },
           { key: "Content-Type", value: "application/javascript; charset=UTF-8" },
@@ -329,6 +329,21 @@ const nextConfig = {
         source: "/js/locales/(.*)",
         headers: [
           { key: "Cache-Control", value: JS_ASSET_CACHE_CONTROL },
+          { key: "Content-Type", value: "application/json; charset=UTF-8" },
+          ...JS_ASSET_CORS_HEADERS,
+        ],
+      },
+      {
+        // The SDK Core manifest mobile shells read before downloading SDK Core (ADR 0066). It names the
+        // current file by its SHA-256, so it is cached for 60 s, not 30 days: a deploy reaches apps
+        // within a minute. The file it names stays under the 30-day rule above; its `?v=` content hash
+        // makes a new file a new URL.
+        source: "/js/sdk/mobile.json",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "public, max-age=60, s-maxage=60, stale-while-revalidate=60, stale-if-error=60",
+          },
           { key: "Content-Type", value: "application/json; charset=UTF-8" },
           ...JS_ASSET_CORS_HEADERS,
         ],
