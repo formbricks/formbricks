@@ -42,7 +42,15 @@ describe("setup", () => {
     await page.setup();
 
     expect(page.server.requests).toEqual([
-      expect.objectContaining({ method: "GET", url: `${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment` }),
+      // SDK Core adds `?sdk=<platform>&core=<version>` to the environment request (spec section 3, Diagnostics).
+      expect.objectContaining({
+        method: "GET",
+        url: expect.stringMatching(
+          new RegExp(
+            String.raw`^${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment\?sdk=web-shell&core=\d+\.\d+\.\d+$`
+          )
+        ),
+      }),
     ]);
     expect(page.saved()).toMatchObject({ workspaceId: WORKSPACE_ID, appUrl: APP_URL });
     expect(onSetUp).toHaveBeenCalledWith({ workspaceId: WORKSPACE_ID });
