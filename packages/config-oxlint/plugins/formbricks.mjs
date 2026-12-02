@@ -363,24 +363,35 @@ const preferReadOnlyProps = {
  * `loggableError(error)`, which keeps the name and frames and drops the message: a message can carry
  * prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).
  *
- * A logger call is `<method>(…)` with a log-level method on a receiver whose root name ends in `log` or
- * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The call is reported, once and
- * over its whole span, when it carries the caught value: as an argument, as `error.message` or
- * `error.stack` (`error["message"]` too), or anywhere inside an object, array, template literal, cast,
- * conditional, `&&`/`||`, `+`, optional chain or spread argument, or serialised by `String(…)`,
- * `JSON.stringify(…)` or `.toString()` (`{ error }`, `{ err: error }`, `error as Error`,
- * `` `failed: ${error.message}` ``, `[...error]`, `String(error)`). The caught value is the catch parameter's binding,
- * from scope analysis, so a same-named variable declared inside the catch is not it; a destructured
- * parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
+ * A logger call is `<method>(…)` with a log-level method on a receiver named `log` or `logger`, or
+ * ending in `Log`/`Logger`/`_log`/`_logger`, anywhere along its chain (`logger.error`, `log.warn`,
+ * `this.logger.error`, `logger.withContext({…}).info`); `dialog.error` is not one.
+ *
+ * The call is reported, once and over its whole span, when it carries the caught value: as an argument, as
+ * `error.message` or `error.stack` (`error["message"]` too), or anywhere inside an object, array, template
+ * literal, cast, conditional, `&&`/`||`, `+`, optional chain or spread argument, or serialised by
+ * `String(…)`, `JSON.stringify(…)` or `.toString()` (`{ error }`, `{ err: error }`, `error as Error`,
+ * `` `failed: ${error.message}` ``, `[...error]`, `String(error)`). The caught value is the catch parameter's
+ * binding, from scope analysis, so a same-named variable declared inside the catch is not it; a
+ * destructured parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
  */
 const LOG_METHODS = new Set(["trace", "debug", "info", "warn", "error", "fatal"]);
-const LOGGER_NAME = /log(ger)?$/i;
+// `log`, `logger`, or a camelCase or snake_case name ending in one (`authLogger`, `requestLog`,
+// `audit_logger`). Not a word that merely ends in "log" (`dialog`, `catalog`, `backlog`).
+const isLoggerName = (name) =>
+  /^log(ger)?$/i.test(name) || /[a-z0-9](Log|Logger)$/.test(name) || /_log(ger)?$/i.test(name);
 
-const rootName = (node) => {
-  if (node.type === "Identifier") return node.name;
-  if (node.type === "MemberExpression") return rootName(node.object);
-  if (node.type === "CallExpression") return rootName(node.callee);
-  return null;
+// Every name along a receiver chain: `this.logger` gives `logger`, `logger.withContext({…})` gives
+// `logger` and `withContext`, `ctx.log` gives `ctx` and `log`. A computed member (`this["logger"]`) adds
+// no name.
+const receiverNames = (node) => {
+  if (node.type === "Identifier") return [node.name];
+  if (node.type === "MemberExpression") {
+    const own = !node.computed && node.property.type === "Identifier" ? [node.property.name] : [];
+    return [...receiverNames(node.object), ...own];
+  }
+  if (node.type === "CallExpression") return receiverNames(node.callee);
+  return [];
 };
 
 const isLoggerCall = (node) => {
@@ -388,8 +399,7 @@ const isLoggerCall = (node) => {
   if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") {
     return false;
   }
-  const name = rootName(callee.object);
-  return LOG_METHODS.has(callee.property.name) && name !== null && LOGGER_NAME.test(name);
+  return LOG_METHODS.has(callee.property.name) && receiverNames(callee.object).some(isLoggerName);
 };
 
 const loggableError = {

@@ -41,6 +41,14 @@ const flagged: Record<string, string> = {
     'logger.error({ detail: rest?.message }, "failed");',
     "{ name, ...rest }"
   ),
+  "member-logger.ts": inCatch('const ctx = { logger };\n    ctx.logger.error({ error }, "failed");'),
+  "camel-logger.ts": inCatch('const authLogger = logger;\n    authLogger.warn({ error }, "failed");'),
+  "singleton-logger.ts": inCatch(
+    "const Logger = { getInstance: () => logger };\n    Logger.getInstance().error(`failed: ${String(error)}`);"
+  ),
+  "snake-logger.ts": inCatch('const audit_logger = logger;\n    audit_logger.warn({ error }, "failed");'),
+  "this-logger.ts":
+    'declare const logger: any;\nexport class Job {\n  private logger = logger;\n  run() {\n    try {\n      return 1;\n    } catch (error) {\n      this.logger.error({ error }, "failed");\n    }\n  }\n}\n',
   "concatenated.ts": inCatch('logger.error("failed: " + (error as Error).message);'),
   "string-call.ts": inCatch("logger.error(`failed: ${String(error)}`);"),
   "json-stringify.ts": inCatch('logger.error({ detail: JSON.stringify(error) }, "failed");'),
@@ -61,6 +69,9 @@ const allowed: Record<string, string> = {
   "string-of-name.ts": inCatch("logger.error(`failed: ${String((error as Error).name)}`);"),
   "comparisons.ts": inCatch(
     'logger.warn({ known: error instanceof TypeError, timeout: (error as Error).message === "timeout", hasCode: "code" in (error as object) });'
+  ),
+  "not-a-logger-name.ts": inCatch(
+    "const dialog = { error: (e: unknown) => e };\n    const catalog = dialog;\n    dialog.error(error);\n    catalog.error(error);"
   ),
   "count-plus.ts": inCatch('logger.error({ attempts: 1 + 1 }, "failed");'),
   "loggable-in-array.ts": inCatch('logger.error([loggableError(error)], "failed");'),
@@ -125,7 +136,7 @@ describe(RULE, () => {
     expect(hits(staged, workspace, "logged.test.ts")).toEqual([]);
   });
 
-  // The backlog (368 calls in 197 files when the rule landed) stays out of `pnpm lint` until it is fixed.
+  // The backlog (372 calls in 199 files when the rule landed) stays out of `pnpm lint` until it is fixed.
   test.each(workspaces)("%s: the whole-repo lint leaves the rule out", (workspace) => {
     for (const file of Object.keys(flagged)) {
       expect(hits(wholeRepo, workspace, file)).toEqual([]);
