@@ -1,10 +1,13 @@
 import { createId } from "@paralleldrive/cuid2";
 import { expect } from "@playwright/test";
+import { randomInt } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { type Page } from "playwright";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
+import { seedPublishedSurvey } from "./utils/seed";
 import { tableRow } from "./utils/table-toolbar";
 
 /**
@@ -20,7 +23,7 @@ import { tableRow } from "./utils/table-toolbar";
  */
 
 // Unique per run and per worker, so parallel runs never share a user or a survey name.
-const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
+const stamp = () => `${Date.now()}-${randomInt(1e6)}`;
 
 type TI18n = { default: string; [languageCode: string]: string };
 
@@ -78,29 +81,30 @@ test.describe("Survey import and export", () => {
 
     // A draft (a live survey can only be saved as new, not updated) with one question in English and
     // German. The German language does not exist in workspace B yet, so the import has to create it.
-    const survey = await prisma.survey.create({
-      data: {
-        workspaceId: sourceWorkspaceId,
-        createdBy: user.id,
-        name: surveyName,
-        status: "draft",
-        type: "link",
-        blocks: [
+    const blocks = [
+      {
+        id: createId(),
+        name: "Block 1",
+        elements: [
           {
             id: createId(),
-            name: "Block 1",
-            elements: [
-              {
-                id: createId(),
-                type: "openText",
-                headline: { default: headline, "de-DE": germanHeadline },
-                required: true,
-                inputType: "text",
-                charLimit: { enabled: false },
-              },
-            ],
+            type: "openText",
+            headline: { default: headline, "de-DE": germanHeadline },
+            required: true,
+            inputType: "text",
+            charLimit: { enabled: false },
           },
         ],
+      },
+    ];
+    const survey = await seedPublishedSurvey({
+      workspaceId: sourceWorkspaceId,
+      userId: user.id,
+      name: surveyName,
+      status: "draft",
+      elements: "none",
+      data: {
+        blocks,
         endings: [
           {
             id: createId(),
@@ -124,15 +128,18 @@ test.describe("Survey import and export", () => {
         },
       },
     });
-    const sourceHeadlines = headlinesOf(survey.blocks);
+    const sourceHeadlines = headlinesOf(blocks);
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${sourceWorkspaceId}/surveys`);
 
     const exportedFile =
       await test.step("the card menu downloads the survey as a Formbricks file", async () => {
-        await tableRow(page, "survey-list-table", surveyName).getByTestId("survey-dropdown-trigger").click();
+        // Retried: the first click on the page, and one that lands before hydration is dropped.
+        await clickUntilVisible(
+          tableRow(page, "survey-list-table", surveyName).getByTestId("survey-dropdown-trigger"),
+          page.getByTestId("survey-export-submenu")
+        );
         // By keyboard: the submenu opens to the left of the menu, and a pointer jumping straight across to
         // it can leave Radix's hover grace area and close it.
         await page.getByTestId("survey-export-submenu").focus();

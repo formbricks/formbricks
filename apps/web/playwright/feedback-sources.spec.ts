@@ -1,7 +1,8 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { createSurveyFromScratch, isBehindUpgradePrompt, publishSurvey } from "./utils/helper";
+import { gotoSurveyList } from "./lib/utils";
+import { createSurveyFromScratch, publishSurvey, requireLicensedFeature } from "./utils/helper";
 
 // The Unify feedback sources page. Reconciling a source's mapping rows when a survey is saved
 // (ENG-2064) is a database contract with no browser in it, covered by
@@ -32,7 +33,7 @@ test.describe("Feedback sources page", () => {
     const datasetId = await seedDirectory(organizationId, workspaceId);
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     const surveyId = await createSurveyFromScratch(page);
     // Only a survey past draft, and visible to the whole workspace, is suggested as a source.
     await publishSurvey(page);
@@ -47,11 +48,7 @@ test.describe("Feedback sources page", () => {
 
     await page.goto(`/workspaces/${workspaceId}/unify/sources`, { waitUntil: "domcontentloaded" });
     const suggestion = page.getByTestId("feedback-source-suggestion").filter({ hasText: survey.name });
-    // Skipped, not failed, where the licence lacks the feature: the page is an upgrade prompt there.
-    test.skip(
-      await isBehindUpgradePrompt(page, suggestion),
-      "The E2E licence does not include Unify Feedback."
-    );
+    await requireLicensedFeature(page, suggestion, "Unify Feedback");
 
     await test.step("add a source from the suggestion", async () => {
       await suggestion.getByRole("button", { name: "Import responses" }).click();

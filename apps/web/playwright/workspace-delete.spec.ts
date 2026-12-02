@@ -2,6 +2,7 @@ import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Opens the delete-workspace dialog from the workspace's general settings. The page is read before it
@@ -36,14 +37,12 @@ test("requires workspace name confirmation before deleting a workspace", async (
     select: { id: true },
   });
 
-  await prisma.survey.create({
-    data: {
-      workspaceId: remainingWorkspace.id,
-      createdBy: user.id,
-      name: "Remaining Workspace Seed Survey",
-      status: "draft",
-      type: "link",
-    },
+  await seedPublishedSurvey({
+    workspaceId: remainingWorkspace.id,
+    userId: user.id,
+    name: "Remaining Workspace Seed Survey",
+    status: "draft",
+    elements: "none",
   });
 
   await user.login();
@@ -112,15 +111,17 @@ test("stays in the same organization when deleting a workspace as a member of mu
   });
 
   // Both organizations need a survey so the onboarding redirect does not interfere.
-  await prisma.survey.createMany({
-    data: [remainingWorkspace.id, otherOrganizationWorkspaceId].map((workspaceId) => ({
-      workspaceId,
-      createdBy: user.id,
-      name: "Multi Org Seed Survey",
-      status: "draft" as const,
-      type: "link" as const,
-    })),
-  });
+  await Promise.all(
+    [remainingWorkspace.id, otherOrganizationWorkspaceId].map((workspaceId) =>
+      seedPublishedSurvey({
+        workspaceId,
+        userId: user.id,
+        name: "Multi Org Seed Survey",
+        status: "draft",
+        elements: "none",
+      })
+    )
+  );
 
   await user.login();
   await page.goto(`/workspaces/${user.workspaceId}/settings/workspace/general`, {
@@ -190,14 +191,12 @@ test("keeps the organization in account settings when the delete lands on the on
     data: { userId: user.id, organizationId: otherOrganization.id, role: "owner", accepted: true },
   });
 
-  await prisma.survey.create({
-    data: {
-      workspaceId: otherOrganization.workspaces[0].id,
-      createdBy: user.id,
-      name: "Other Organization Seed Survey",
-      status: "draft",
-      type: "link",
-    },
+  await seedPublishedSurvey({
+    workspaceId: otherOrganization.workspaces[0].id,
+    userId: user.id,
+    name: "Other Organization Seed Survey",
+    status: "draft",
+    elements: "none",
   });
 
   // Deliberately no survey, so the deletion lands on the onboarding flow rather than on a

@@ -8,6 +8,7 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import {
   type SdkHostPage,
   collectCspViolations,
+  configuredAppUrl,
   expectNoCspViolations,
   serveSdkHostPage,
 } from "./utils/sdk-host-page";
@@ -36,7 +37,7 @@ test.describe("Creatives", () => {
   test.setTimeout(3 * 60 * 1000);
   test.beforeAll(async () => {
     hostPage = await serveSdkHostPage({
-      appUrl: test.info().project.use.baseURL ?? "http://localhost:3000",
+      appUrl: configuredAppUrl(),
       getWorkspaceId: () => workspaceId,
     });
   });
