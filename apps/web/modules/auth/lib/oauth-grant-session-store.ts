@@ -1,5 +1,7 @@
 import { APIError } from "better-auth/api";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { getProxySessionFromCookieHeader } from "./proxy-session";
+import { getSessionTokenFromCookieHeader } from "./session-cookie";
 
 /**
  * The routes that turn a session into a credential or grant that outlives it: `authorize` mints an
@@ -35,15 +37,19 @@ const cookieNameOf = (pair: string): string | null => {
   return eq === -1 ? null : pair.slice(0, eq).trim();
 };
 
-const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): string =>
+/** The `Cookie` header without the segments `matches` selects by name. Keeps segments with no `=`. */
+const withoutCookies = (cookieHeader: string, matches: (name: string) => boolean): string =>
   cookieHeader
     .split(";")
     .filter((pair) => {
       const name = cookieNameOf(pair);
-      return name === null || !isCookieNamedOrChunkOf(cookieName, name);
+      return name === null || !matches(name);
     })
     .join(";")
     .trim();
+
+const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): string =>
+  withoutCookies(cookieHeader, (name) => isCookieNamedOrChunkOf(cookieName, name));
 
 /**
  * Better Auth `before` hook (GHSA-fvxx-76fc-893x): the OAuth provider resolves the browser's session with
@@ -58,23 +64,35 @@ const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): strin
  * routes keep the cache, so the cost is one store read on three routes a person reaches a handful of times
  * per authorization.
  *
+ * "The session store" is Redis first, though: Better Auth's `findSession` serves a session from Redis
+ * whenever the entry is there, and only a revoked-before marker refuses it. When a revocation's Redis step
+ * fails after the rows are gone (Better Auth 1.7.28+ throws then; earlier versions swallowed it), the
+ * cached session would still mint a grant here for up to a day (ENG-7687). So these routes also require
+ * the session's Postgres row, the check `getSession` makes on every request (`isSessionLive`): without a
+ * live row the session cookie is dropped too, and Better Auth answers as for a signed-out browser.
+ *
  * It edits `ctx.headers` in place instead of returning a context patch: Better Auth applies a patch only
  * after the whole hook has run, and our consent hooks read the session first and park it on the shared
  * context, where the endpoint would reuse the cached one. This must run before them. `ctx.headers` is the
  * request's own copy, not the caller's `Headers`.
  */
-export const oauthGrantReadsSessionStoreBeforeHandler = (ctx: AuthHookContext): void => {
+export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (!OAUTH_GRANT_PATHS.has(ctx.path)) return;
 
-  // The cookie's real name carries Better Auth's configured prefix (`__Secure-` over https).
+  // The cookies' real names carry Better Auth's configured prefix (`__Secure-` over https).
   const cacheCookieName = ctx.context.authCookies.sessionData.name;
+  const tokenCookieName = ctx.context.authCookies.sessionToken.name;
 
   if (!ctx.headers) {
     // Better Auth then reads the cookie from `ctx.request`, which this hook must not edit. Every caller in
-    // the app goes through HTTP or passes `headers`; refuse rather than let a request-only call keep the cache.
+    // the app goes through HTTP or passes `headers`; refuse rather than let a request-only call keep the
+    // cache or a session without its row.
     const requestCookie = ctx.request?.headers.get("cookie");
     if (requestCookie && withoutCookieAndChunks(requestCookie, cacheCookieName) !== requestCookie.trim()) {
       throw new APIError("BAD_REQUEST", { message: "Session cache cookie is not accepted on this route" });
+    }
+    if (requestCookie && !(await hasLiveSessionRowOrNoSession(requestCookie))) {
+      throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
     }
     return;
   }
@@ -82,6 +100,14 @@ export const oauthGrantReadsSessionStoreBeforeHandler = (ctx: AuthHookContext): 
   const cookieHeader = ctx.headers.get("cookie");
   if (!cookieHeader) return;
 
-  const stripped = withoutCookieAndChunks(cookieHeader, cacheCookieName);
+  let stripped = withoutCookieAndChunks(cookieHeader, cacheCookieName);
+  if (!(await hasLiveSessionRowOrNoSession(cookieHeader))) {
+    stripped = withoutCookies(stripped, (name) => name === tokenCookieName);
+  }
   if (stripped !== cookieHeader.trim()) ctx.headers.set("cookie", stripped);
 };
+
+/** No signed session cookie at all, or one whose Postgres row is live (present, unexpired, user active). */
+const hasLiveSessionRowOrNoSession = async (cookieHeader: string): Promise<boolean> =>
+  getSessionTokenFromCookieHeader(cookieHeader) === null ||
+  (await getProxySessionFromCookieHeader(cookieHeader)) !== null;

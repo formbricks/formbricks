@@ -562,7 +562,7 @@ export const auth = betterAuth({
       // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
       // cache, so a revoked session mints no authorization code. Ahead of the consent hooks below, which read
       // the session themselves. See oauth-grant-session-store.ts.
-      oauthGrantReadsSessionStoreBeforeHandler(ctx);
+      await oauthGrantReadsSessionStoreBeforeHandler(ctx);
       // ENG-7150: an approval carrying the consent screen's grant must carry a valid one, refused before
       // the provider writes the consent. See mcp-grant-consent.ts.
       requireValidMcpGrantOnConsentBeforeHandler(ctx);
