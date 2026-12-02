@@ -4560,7 +4560,6 @@
         "brand_kit": "Huisstijlkit",
         "brand_kit_does_not_allow_custom_styling": "{name} staat geen aangepaste opmaak toe in vragenlijsten.",
         "brand_kit_is_workspace_default": "{name}, de standaard van de workspace.",
-        "brand_kit_picker_description": "{name} is de standaard van deze workspace. Kies een andere kit voor deze vragenlijst.",
         "brand_kit_picker_description_no_default": "Kies de huisstijlkit die deze enquête gebruikt.",
         "brand_kits_could_not_be_loaded": "De andere huisstijlkits konden niet worden geladen. Laad de pagina opnieuw om het nog eens te proberen.",
         "brightness": "Helderheid",

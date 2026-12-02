@@ -4560,7 +4560,6 @@
         "brand_kit": "Brand kit",
         "brand_kit_does_not_allow_custom_styling": "{name} doesn't allow custom styling in surveys.",
         "brand_kit_is_workspace_default": "{name}, the workspace default.",
-        "brand_kit_picker_description": "{name} is this workspace's default. Pick another kit for this survey.",
         "brand_kit_picker_description_no_default": "Pick the brand kit this survey uses.",
         "brand_kits_could_not_be_loaded": "Couldn't load the other brand kits. Reload the page to try again.",
         "brightness": "Brightness",

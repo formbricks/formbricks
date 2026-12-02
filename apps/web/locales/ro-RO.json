@@ -4560,7 +4560,6 @@
         "brand_kit": "Set de brand",
         "brand_kit_does_not_allow_custom_styling": "{name} nu permite personalizarea stilului în chestionare.",
         "brand_kit_is_workspace_default": "{name}, implicit pentru spațiul de lucru.",
-        "brand_kit_picker_description": "{name} este kitul implicit al acestui spațiu de lucru. Alege alt kit pentru acest chestionar.",
         "brand_kit_picker_description_no_default": "Alege setul de brand pe care îl folosește acest chestionar.",
         "brand_kits_could_not_be_loaded": "Nu am putut încărca celelalte seturi de brand. Reîncarcă pagina pentru a încerca din nou.",
         "brightness": "Luminozitate",

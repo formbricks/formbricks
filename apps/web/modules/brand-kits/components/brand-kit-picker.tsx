@@ -1,8 +1,10 @@
 "use client";
 
 import { useId } from "react";
+import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { COLOR_DEFAULTS } from "@/lib/styling/constants";
+import { Badge } from "@/modules/ui/components/badge";
 import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
 import type { TBrandKitOption } from "../lib/kit-look";
 
@@ -13,6 +15,8 @@ interface BrandKitPickerProps {
   /** The accessible name of the group: the visible heading it sits under. */
   "aria-labelledby": string;
   disabled?: boolean;
+  /** Marks the workspace's default kit with a "Default" badge. */
+  showDefaultBadge?: boolean;
   className?: string;
 }
 
@@ -25,9 +29,11 @@ export const BrandKitPicker = ({
   value,
   onChange,
   disabled = false,
+  showDefaultBadge = false,
   className,
   "aria-labelledby": labelledBy,
 }: Readonly<BrandKitPickerProps>) => {
+  const { t } = useTranslation();
   const idPrefix = useId();
 
   return (
@@ -74,6 +80,9 @@ export const BrandKitPicker = ({
                 )}>
                 {kit.name}
               </label>
+              {showDefaultBadge && kit.isWorkspaceDefault && (
+                <Badge type="gray" size="tiny" text={t("common.default")} className="ml-auto shrink-0" />
+              )}
             </div>
           </div>
         );

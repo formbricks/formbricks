@@ -4560,7 +4560,6 @@
         "brand_kit": "Kit de marca",
         "brand_kit_does_not_allow_custom_styling": "{name} não permite estilização personalizada nas pesquisas.",
         "brand_kit_is_workspace_default": "{name}, o padrão do workspace.",
-        "brand_kit_picker_description": "{name} é o padrão deste workspace. Escolha outro kit para esta pesquisa.",
         "brand_kit_picker_description_no_default": "Escolha o kit de marca que esta pesquisa vai usar.",
         "brand_kits_could_not_be_loaded": "Não foi possível carregar os outros kits de marca. Recarregue a página para tentar novamente.",
         "brightness": "brilho",

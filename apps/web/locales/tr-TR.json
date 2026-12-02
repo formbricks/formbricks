@@ -4560,7 +4560,6 @@
         "brand_kit": "Marka kiti",
         "brand_kit_does_not_allow_custom_styling": "{name}, anketlerde özel stillendirmeye izin vermiyor.",
         "brand_kit_is_workspace_default": "{name}, çalışma alanının varsayılanı.",
-        "brand_kit_picker_description": "{name}, bu çalışma alanının varsayılanı. Bu anket için başka bir kit seç.",
         "brand_kit_picker_description_no_default": "Bu anketin kullanacağı marka kitini seç.",
         "brand_kits_could_not_be_loaded": "Diğer marka kitleri yüklenemedi. Tekrar denemek için sayfayı yenile.",
         "brightness": "Parlaklık",

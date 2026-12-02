@@ -4560,7 +4560,6 @@
         "brand_kit": "品牌套件",
         "brand_kit_does_not_allow_custom_styling": "{name} 不允許在問卷中自訂樣式。",
         "brand_kit_is_workspace_default": "{name}，工作區預設值。",
-        "brand_kit_picker_description": "{name} 是此工作區的預設值。你可以為這份問卷選擇其他品牌套件。",
         "brand_kit_picker_description_no_default": "選擇這份問卷要使用的品牌套件。",
         "brand_kits_could_not_be_loaded": "無法載入其他品牌套件。請重新載入頁面再試一次。",
         "brightness": "亮度",

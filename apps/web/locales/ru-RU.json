@@ -4560,7 +4560,6 @@
         "brand_kit": "Фирменный стиль",
         "brand_kit_does_not_allow_custom_styling": "«{name}» не позволяет настраивать оформление опросов.",
         "brand_kit_is_workspace_default": "{name} — набор по умолчанию для рабочего пространства.",
-        "brand_kit_picker_description": "«{name}» — набор по умолчанию в этом рабочем пространстве. Выбери другой набор для этого опроса.",
         "brand_kit_picker_description_no_default": "Выберите набор фирменного стиля для этого опроса.",
         "brand_kits_could_not_be_loaded": "Не удалось загрузить другие наборы фирменного стиля. Перезагрузите страницу и попробуйте снова.",
         "brightness": "Яркость",

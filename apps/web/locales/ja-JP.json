@@ -4560,7 +4560,6 @@
         "brand_kit": "ブランドキット",
         "brand_kit_does_not_allow_custom_styling": "{name}では、アンケートのカスタムスタイルは使用できません。",
         "brand_kit_is_workspace_default": "{name}(ワークスペースのデフォルト)",
-        "brand_kit_picker_description": "{name}がこのワークスペースのデフォルトです。このアンケートには別のキットを選べます。",
         "brand_kit_picker_description_no_default": "このアンケートで使用するブランドキットを選んでください。",
         "brand_kits_could_not_be_loaded": "他のブランドキットを読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
         "brightness": "明るさ",

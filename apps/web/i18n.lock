@@ -4395,7 +4395,6 @@ checksums:
     workspace/surveys/edit/brand_kit: ccc842c90acdfa013a379960e98192d4
     workspace/surveys/edit/brand_kit_does_not_allow_custom_styling: 6d0f4268866810882eca7f0a5693278b
     workspace/surveys/edit/brand_kit_is_workspace_default: 36d58996f0eb0659e3a1754999e95069
-    workspace/surveys/edit/brand_kit_picker_description: 28aef496134059145cd26c8107030e4b
     workspace/surveys/edit/brand_kit_picker_description_no_default: f74863f446e96afe3f4b8c732844fa79
     workspace/surveys/edit/brand_kits_could_not_be_loaded: 80649748c63edc96831c26e3fa915f49
     workspace/surveys/edit/brightness: 45425b6db1872225bfff71cf619d0e64

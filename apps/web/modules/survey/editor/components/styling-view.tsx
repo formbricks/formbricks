@@ -88,7 +88,6 @@ export const StylingView = ({
   // A locked kit renders its own styling whatever the survey stores (ADR-0065): the switch and the panels
   // give way to one line saying so.
   const isKitLocked = isBrandKitLocked(selectedBrandKit.styling);
-  const workspaceDefaultKit = brandKits.find((kit) => kit.isWorkspaceDefault);
 
   const savedWorkspaceStyling = workspace.styling as Partial<TWorkspaceStyling> | null;
 
@@ -222,11 +221,7 @@ export const StylingView = ({
             ) : (
               <>
                 <p className="text-sm text-slate-500">
-                  {workspaceDefaultKit
-                    ? t("workspace.surveys.edit.brand_kit_picker_description", {
-                        name: workspaceDefaultKit.name,
-                      })
-                    : t("workspace.surveys.edit.brand_kit_picker_description_no_default")}
+                  {t("workspace.surveys.edit.brand_kit_picker_description_no_default")}
                 </p>
                 <BrandKitPicker
                   className="mt-4"
@@ -234,6 +229,7 @@ export const StylingView = ({
                   kits={brandKits}
                   value={selectedBrandKit.id}
                   onChange={onBrandKitChange}
+                  showDefaultBadge
                 />
               </>
             )}

@@ -4560,7 +4560,6 @@
         "brand_kit": "Kit de marca",
         "brand_kit_does_not_allow_custom_styling": "{name} no permite aplicar estilos personalizados en las encuestas.",
         "brand_kit_is_workspace_default": "{name}, el predeterminado del espacio de trabajo.",
-        "brand_kit_picker_description": "{name} es el kit predeterminado de este espacio de trabajo. Elige otro kit para esta encuesta.",
         "brand_kit_picker_description_no_default": "Elige el kit de marca que usará esta encuesta.",
         "brand_kits_could_not_be_loaded": "No se han podido cargar los otros kits de marca. Recarga la página para volver a intentarlo.",
         "brightness": "Brillo",

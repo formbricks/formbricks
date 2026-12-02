@@ -4560,7 +4560,6 @@
         "brand_kit": "Arculati csomag",
         "brand_kit_does_not_allow_custom_styling": "A(z) {name} márkacsomag nem teszi lehetővé az egyéni stílusbeállításokat a felmérésekben.",
         "brand_kit_is_workspace_default": "{name}, a munkaterület alapértelmezett beállítása.",
-        "brand_kit_picker_description": "A(z) {name} a munkaterület alapértelmezett márkacsomagja. Kérjük, válasszon másik csomagot ehhez a felméréshez.",
         "brand_kit_picker_description_no_default": "Kérjük, válassza ki a felméréshez használni kívánt arculati csomagot.",
         "brand_kits_could_not_be_loaded": "A többi arculati csomag betöltése nem sikerült. Az újrapróbálkozáshoz kérjük, töltse újra az oldalt.",
         "brightness": "Fényerő",
