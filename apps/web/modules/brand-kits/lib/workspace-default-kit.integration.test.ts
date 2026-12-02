@@ -69,6 +69,71 @@ describe("the Workspace default kit", () => {
     ).resolves.toMatchObject({ previousBrandKitId: germany.defaultBrandKitId });
   });
 
+  /** Connections of this database that wait for a lock, as a default change blocked on the workspace does. */
+  const lockWaiters = async (): Promise<number> => {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::INT AS "waiting" FROM pg_stat_activity
+      WHERE "datname" = current_database() AND "wait_event_type" = 'Lock' AND "pid" <> pg_backend_pid()
+    `;
+    return waiting;
+  };
+
+  /** Bounded wait for `count` blocked connections, not a fixed delay. */
+  const untilWaiting = async (count: number): Promise<void> => {
+    const deadline = Date.now() + 10_000;
+    while ((await lockWaiters()) < count) {
+      if (Date.now() > deadline)
+        throw new Error(`fewer than ${String(count)} changes waited for the workspace`);
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+  };
+
+  // The audit's previous value: two changes contending on the workspace must not both report the kit
+  // that was the default before either ran.
+  test("of two concurrent changes, the second reports the kit the first installed as previous", async () => {
+    const germany = await createWorkspace(organizationId, { name: "AEG Germany" }, { workspaceLimit: null });
+    const original = germany.defaultBrandKitId!;
+    const aeg = await prisma.brandKit.create({
+      data: { organizationId, name: "AEG", styling: {}, availability: "all" },
+    });
+    const pro = await prisma.brandKit.create({
+      data: { organizationId, name: "Electrolux Professional", styling: {}, availability: "all" },
+    });
+
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => (locked = resolve));
+    let release!: () => void;
+    const released = new Promise<void>((resolve) => (release = resolve));
+    // Holds the workspace row, so both changes are in flight before either one reads it.
+    const holder = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${germany.id} FOR NO KEY UPDATE`;
+        locked();
+        await released;
+      },
+      { timeout: 20_000 }
+    );
+    await lockTaken;
+
+    let first: ReturnType<typeof setWorkspaceDefaultBrandKit> | undefined;
+    let second: ReturnType<typeof setWorkspaceDefaultBrandKit> | undefined;
+    try {
+      first = setWorkspaceDefaultBrandKit(germany.id, aeg.id);
+      await untilWaiting(1);
+      second = setWorkspaceDefaultBrandKit(germany.id, pro.id);
+      await untilWaiting(2);
+    } finally {
+      release();
+      await holder;
+    }
+
+    expect((await first).previousBrandKitId).toBe(original);
+    expect((await second).previousBrandKitId).toBe(aeg.id);
+    expect((await prisma.workspace.findUniqueOrThrow({ where: { id: germany.id } })).defaultBrandKitId).toBe(
+      pro.id
+    );
+  });
+
   test("the editor reads the survey's own kit, and whether it is the workspace's default", async () => {
     const germany = await createWorkspace(organizationId, { name: "AEG Germany" }, { workspaceLimit: null });
     const austria = await createWorkspace(organizationId, { name: "AEG Austria" }, { workspaceLimit: null });

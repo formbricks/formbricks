@@ -99,23 +99,8 @@ describe("setWorkspaceDefaultBrandKit", () => {
     expect(mocks.cacheDel).toHaveBeenCalledWith([createCacheKey.workspace.state(WORKSPACE_ID)]);
   });
 
-  test("reads the replaced kit with the workspace row locked, so a concurrent change can't make it stale", async () => {
-    vi.mocked(prisma.$queryRaw).mockResolvedValue([STORED]);
-    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 1 });
-    mocks.cacheDel.mockResolvedValue({ ok: true });
-
-    await setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID);
-
-    const [query, ...values] = vi.mocked(prisma.$queryRaw).mock.calls[0] as [
-      TemplateStringsArray,
-      ...unknown[],
-    ];
-    expect(query.join("?")).toMatch(/FROM "Workspace" WHERE "id" = \? FOR NO KEY UPDATE/);
-    expect(values).toEqual([WORKSPACE_ID]);
-    expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(prisma.workspace.updateMany).mock.invocationCallOrder[0]
-    );
-  });
+  // Two concurrent changes reporting the right replaced kit is proven against PostgreSQL in
+  // workspace-default-kit.integration.test.ts.
 
   test("throws for an unknown workspace, writing nothing", async () => {
     vi.mocked(prisma.$queryRaw).mockResolvedValue([]);
