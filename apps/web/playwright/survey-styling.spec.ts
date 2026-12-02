@@ -57,7 +57,6 @@ test.describe("Survey Styling", async () => {
   test("Brand kit styling is saved and kept after a reload", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
 
     // A new workspace starts with its own kit, the only one in the organization.
     await openBrandKitEditor(page, user.organizationId, /^Edit /);
@@ -129,8 +128,7 @@ test.describe("Survey Styling", async () => {
       await addCustomStyles.click();
     }
 
-    // Apply Overrides
-    await openAccordion(page, "Survey styling");
+    // Apply Overrides. Custom styling shows the kit editor's panels, Colors and text open.
     await openAccordion(page, "Headlines & Descriptions");
 
     // Override Headline Color (Blue)
@@ -176,7 +174,6 @@ test.describe("Survey Styling", async () => {
       },
     });
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
 
     const kitCss = [
       '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap");',
