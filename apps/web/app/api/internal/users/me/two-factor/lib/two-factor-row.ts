@@ -5,10 +5,11 @@ import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
- * Both writes below decide from two rows, the user's 2FA flag and the `TwoFactor` row, so each takes the
- * user's row `FOR UPDATE` first. A start-over and a confirmation for the same user then run one after the
- * other, and the statements after the lock read what the other committed: neither can act on a state the
- * other has just changed.
+ * The writes below are ours, not Better Auth's, and each decides from two rows, the user's 2FA flag and the
+ * `TwoFactor` row, so each takes the user's row `FOR UPDATE` first. A start-over, a confirmation and the end
+ * of a removal for the same user then run one after the other, and the statements after the lock read what
+ * the others committed. Better Auth's own writes don't take the lock; the helpers are written so that one
+ * of those landing between them still leaves the flag matching the row.
  */
 const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
@@ -64,3 +65,18 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
   });
   return false;
 };
+
+/**
+ * Ends a removal after Better Auth's disable, which turns the flag off and then deletes the row in two
+ * statements. A confirmation that lands between them sets the flag again for a row that is about to go,
+ * which would leave 2FA on with nothing to check a code against. Under the user's lock this turns the flag
+ * back off unless a verified row is there, and clears the old setup columns from before 6.3.
+ */
+export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
+  prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    await tx.user.updateMany({
+      where: { id: userId, NOT: { twoFactor: { is: { verified: true } } } },
+      data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+    });
+  });

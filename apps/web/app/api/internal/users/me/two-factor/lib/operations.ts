@@ -40,7 +40,7 @@ import { getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils"
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody, TTwoFactorRemovalBody } from "../schemas";
 import { readNewSessionToken, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange } from "./side-effects";
-import { clearInertTwoFactorRow, turnOnForSignIn } from "./two-factor-row";
+import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
 
 /** Where a user's 2FA stands, as the audit log records it. */
 type TTwoFactorState = "disabled" | "setup" | "enabled";
@@ -420,16 +420,13 @@ export async function removeTwoFactorOperation({
   }
 
   try {
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { twoFactorSecret: null, backupCodes: null },
-    });
+    await finishTwoFactorRemoval(user.id);
   } catch (error) {
-    // 2FA is off in both places sign-in reads (`twoFactorEnabled`, the row); only the stale copy is left.
-    // The fallback copies it only while `twoFactorEnabled` is set, so it stays inert.
+    // Better Auth turned 2FA off in both places sign-in reads (`twoFactorEnabled`, the row); only the stale
+    // copy is left, and the fallback copies it only while `twoFactorEnabled` is set, so it stays inert.
     logger.error(
       { ...loggableError(error), userId: user.id },
-      "Two-factor removal left the old User columns set"
+      "Two-factor removal could not finish on the User row"
     );
   }
 

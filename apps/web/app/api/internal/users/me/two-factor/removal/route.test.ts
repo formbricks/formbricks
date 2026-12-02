@@ -30,9 +30,9 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       headers: expect.any(Headers),
       returnHeaders: true,
     });
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: USER_ID },
-      data: { twoFactorSecret: null, backupCodes: null },
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: USER_ID, NOT: { twoFactor: { is: { verified: true } } } },
+      data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
     });
     expect(lastAudit()).toMatchObject({
       status: "success",
@@ -91,7 +91,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       expect(response.status).toBe(422);
       expect((await response.json()).invalid_params[0].name).toBe(field);
       expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
-      expect(prisma.user.update).not.toHaveBeenCalled();
+      expect(prisma.user.updateMany).not.toHaveBeenCalled();
       expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
       expect(lastAudit()).toMatchObject({
         status: "failure",
@@ -133,7 +133,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   });
 
   test("still answers 204 when clearing the old columns fails: 2FA is already off where sign-in reads", async () => {
-    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
 
     const response = await remove({ password: "Correct-horse-1", code: "123456" });
 

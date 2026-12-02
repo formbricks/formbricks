@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { lockUserRow, waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
-import { clearInertTwoFactorRow, turnOnForSignIn } from "./two-factor-row";
+import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
 
 /**
  * The two writes that decide from both the user's 2FA flag and the `TwoFactor` row, against real Postgres:
@@ -112,5 +112,32 @@ describe("turnOnForSignIn", () => {
 
     expect(await turnedOn).toBe(false);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: false }, row: null });
+  });
+});
+
+describe("finishTwoFactorRemoval", () => {
+  test("turns 2FA off and clears the old setup columns once the row is gone", async () => {
+    // A confirmation set the flag between Better Auth's flag write and its row delete.
+    const userId = await seed(true, null);
+    await finishTwoFactorRemoval(userId);
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+      row: null,
+    });
+  });
+
+  test("leaves 2FA on while a verified row is there", async () => {
+    const userId = await seed(true, true);
+    await finishTwoFactorRemoval(userId);
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
+  });
+
+  test("clears the columns and keeps 2FA off with a pending row", async () => {
+    const userId = await seed(false, false);
+    await finishTwoFactorRemoval(userId);
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+      row: { verified: false },
+    });
   });
 });
