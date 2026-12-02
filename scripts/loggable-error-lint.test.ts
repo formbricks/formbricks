@@ -14,8 +14,8 @@ import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/
 const RULE = "formbricks/loggable-error";
 const root = fileURLToPath(new URL("..", import.meta.url));
 
-const inCatch = (body: string) =>
-  `declare const logger: any;\ndeclare const loggableError: (e: unknown) => unknown;\nexport function run() {\n  try {\n    return 1;\n  } catch (error) {\n    ${body}\n  }\n}\n`;
+const inCatch = (body: string, param = "error") =>
+  `declare const logger: any;\ndeclare const loggableError: (e: unknown) => unknown;\nexport function run() {\n  try {\n    return 1;\n  } catch (${param}) {\n    ${body}\n  }\n}\n`;
 
 const flagged: Record<string, string> = {
   "argument.ts": inCatch("logger.error(error);"),
@@ -30,6 +30,13 @@ const flagged: Record<string, string> = {
   "logical.ts": inCatch('logger.error({ cause: error || "unknown" }, "failed");'),
   "template.ts": inCatch("logger.error(`failed: ${(error as Error).message}`);"),
   "stack.ts": inCatch('logger.error({ stack: (error as Error).stack }, "failed");'),
+  "spread-array.ts": inCatch('logger.error([...(error as unknown[])], "failed");'),
+  "spread-argument.ts": inCatch("logger.error(...(error as [unknown]));"),
+  "destructured-message.ts": inCatch('logger.error({ message }, "failed");', "{ message }"),
+  "destructured-renamed-stack.ts": inCatch('logger.error({ trace }, "failed");', "{ stack: trace }"),
+  "destructured-default.ts": inCatch('logger.error({ message }, "failed");', '{ message = "unknown" }'),
+  "destructured-string-key.ts": inCatch('logger.error({ s }, "failed");', '{ "stack": s }'),
+  "destructured-rest.ts": inCatch('logger.error({ rest }, "failed");', "{ name, ...rest }"),
   "computed-message.ts": inCatch('logger.error({ detail: (error as Error)["message"] }, "failed");'),
   // Spans lines 7-12; the caught value sits on line 9.
   "multi-line.ts": inCatch('logger.error(\n      {\n        error,\n      },\n      "failed"\n    );'),
@@ -42,6 +49,8 @@ const allowed: Record<string, string> = {
     'declare const logger: any;\nexport const run = (error: Error) => logger.error({ error }, "not caught here");\n',
   "not-a-logger.ts": inCatch("throw new Error('wrapped', { cause: error });"),
   "console.ts": inCatch("console.error(error);"),
+  "loggable-in-array.ts": inCatch('logger.error([loggableError(error)], "failed");'),
+  "destructured-name.ts": inCatch('logger.error({ name }, "failed");', "{ name }"),
   // A same-named binding inside the catch is a different variable.
   "shadowed.ts": inCatch('for (const error of ["safe"]) {\n      logger.info({ error }, "item");\n    }'),
   // A computed key held in a variable named `message` is still not `.message`.

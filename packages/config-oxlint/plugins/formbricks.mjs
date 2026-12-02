@@ -367,9 +367,10 @@ const preferReadOnlyProps = {
  * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The call is reported, once and
  * over its whole span, when it carries the caught value: as an argument, as `error.message` or
  * `error.stack` (`error["message"]` too), or anywhere inside an object, array, template literal, cast,
- * conditional or `&&`/`||` argument (`{ error }`, `{ err: error }`, `error as Error`,
- * `` `failed: ${error.message}` ``). The caught value is the catch parameter's binding, from scope
- * analysis, so a same-named variable declared inside the catch is not it.
+ * conditional, `&&`/`||` or spread argument (`{ error }`, `{ err: error }`, `error as Error`,
+ * `` `failed: ${error.message}` ``, `[...error]`). The caught value is the catch parameter's binding,
+ * from scope analysis, so a same-named variable declared inside the catch is not it; a destructured
+ * parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
  */
 const LOG_METHODS = new Set(["trace", "debug", "info", "warn", "error", "fatal"]);
 const LOGGER_NAME = /log(ger)?$/i;
@@ -418,6 +419,28 @@ const loggableError = {
       "ParenthesizedExpression",
     ]);
     const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    // The bindings of a catch parameter that hold the error or its text: the parameter itself, and from
+    // `catch ({ message, stack: s, ...rest })` the `message`, `s` and `rest` bindings (`rest` keeps the
+    // own `message` property). `{ name }` and other keys are not tracked.
+    const bindingName = (target) => {
+      const inner = target?.type === "AssignmentPattern" ? target.left : target;
+      return inner?.type === "Identifier" ? inner.name : null;
+    };
+    const keyName = (property) => {
+      if (!property.computed && property.key.type === "Identifier") return property.key.name;
+      return property.key.type === "Literal" && typeof property.key.value === "string"
+        ? property.key.value
+        : null;
+    };
+    const leakingBindingNames = (param) => {
+      if (param?.type === "Identifier") return new Set([param.name]);
+      if (param?.type !== "ObjectPattern") return new Set();
+      const names = param.properties.map((property) => {
+        if (property.type === "RestElement") return bindingName(property.argument);
+        return LEAKING_PROPERTIES.has(keyName(property)) ? bindingName(property.value) : null;
+      });
+      return new Set(names.filter(Boolean));
+    };
     const rawUses = (node) => {
       if (!node) return [];
       if (isCaught(node)) return [node];
@@ -444,6 +467,9 @@ const loggableError = {
           );
         case "ArrayExpression":
           return node.elements.flatMap(rawUses);
+        // `[...error]`, `logger.error(...args)` with a caught array: the spread value is logged.
+        case "SpreadElement":
+          return rawUses(node.argument);
         default:
           return [];
       }
@@ -452,8 +478,10 @@ const loggableError = {
     return {
       CatchClause(node) {
         openCatches += 1;
-        if (node.param?.type !== "Identifier") return;
+        const names = leakingBindingNames(node.param);
+        if (names.size === 0) return;
         for (const variable of context.sourceCode.getDeclaredVariables(node)) {
+          if (!names.has(variable.name)) continue;
           for (const reference of variable.references) caughtReads.add(reference.identifier);
         }
       },
@@ -468,7 +496,7 @@ const loggableError = {
         context.report({
           node,
           message:
-            "Log a caught error as `loggableError(error)`: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
+            "Log a caught error as `loggableError(error)`, catching it whole rather than destructured: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
         });
       },
     };
