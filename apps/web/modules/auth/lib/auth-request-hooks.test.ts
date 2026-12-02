@@ -20,6 +20,12 @@ import { refuseCodeIssuedBeforeRevocationBeforeHandler } from "./oauth-revocatio
 import { rememberPasswordResetUserBeforeHandler } from "./password-reset-follow-ups";
 import { signupPolicyBeforeHandler } from "./signup-policy";
 
+const constants = vi.hoisted(() => ({ passwordResetDisabled: false }));
+vi.mock("@/lib/constants", () => ({
+  get PASSWORD_RESET_DISABLED() {
+    return constants.passwordResetDisabled;
+  },
+}));
 vi.mock("@/modules/account/lib/better-auth-account-deletion", () => ({
   requireDeletionConfirmationBeforeHandler: vi.fn(),
 }));
@@ -87,11 +93,16 @@ describe("runBeforeAuthHooks", () => {
     expect(oauthGrantReadsSessionStoreBeforeHandler).toHaveBeenCalledWith(ctx);
   });
 
-  test("passes the operator's password-reset switch to the reset gate", async () => {
-    await runBeforeAuthHooks(ctx);
+  test.each([true, false])(
+    "passes the operator's password-reset switch (PASSWORD_RESET_DISABLED=%s) to the reset gate",
+    async (disabled) => {
+      constants.passwordResetDisabled = disabled;
 
-    expect(requirePasswordResetEnabledBeforeHandler).toHaveBeenCalledWith(ctx, expect.any(Boolean));
-  });
+      await runBeforeAuthHooks(ctx);
+
+      expect(requirePasswordResetEnabledBeforeHandler).toHaveBeenCalledWith(ctx, disabled);
+    }
+  );
 
   test("returns the trust-device refusal and runs nothing after it", async () => {
     const refusal = { context: {} };
