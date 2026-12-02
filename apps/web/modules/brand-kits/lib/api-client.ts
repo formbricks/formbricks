@@ -38,10 +38,14 @@ export type TBrandKitUploadTarget = { organizationId: string; brandKitId: string
 
 /** Upload one of the kit's images (logo, favicon, link preview image), filed under the kit. */
 export const uploadBrandKitImage = (file: File, { organizationId, brandKitId }: TBrandKitUploadTarget) =>
-  handleSignedFileUpload(file, `${kitPath(organizationId, brandKitId)}/uploads`, (fileName, fileType) => ({
-    fileName,
-    fileType,
-  }));
+  handleSignedFileUpload(
+    file,
+    `${kitPath(organizationId, brandKitId)}/image-uploads`,
+    (fileName, fileType) => ({
+      fileName,
+      fileType,
+    })
+  );
 
 /** The image types the kit uploads accept for a background (the kit's favicon may also be an .ico). */
 export const BRAND_KIT_BACKGROUND_EXTENSIONS: TAllowedFileExtension[] = ["png", "jpeg", "jpg", "webp"];

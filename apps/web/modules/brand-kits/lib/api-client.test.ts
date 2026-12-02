@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { getApiData } from "@/modules/api/lib/internal-api-client";
 import { handleSignedFileUpload } from "@/modules/storage/file-upload";
-import { BRAND_KIT_BACKGROUND_EXTENSIONS, brandKitBackgroundUpload } from "./api-client";
+import {
+  BRAND_KIT_BACKGROUND_EXTENSIONS,
+  brandKitBackgroundUpload,
+  fetchBrandKitPreviewCss,
+  fetchSurveyBrandKit,
+} from "./api-client";
 
 vi.mock("@/modules/storage/file-upload", () => ({ handleSignedFileUpload: vi.fn() }));
+vi.mock("@/modules/api/lib/internal-api-client", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/api/lib/internal-api-client")>()),
+  getApiData: vi.fn(),
+}));
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -21,7 +31,7 @@ describe("brandKitBackgroundUpload", () => {
     expect(result).toEqual({ url: "/storage/kit-1/public/bg.png" });
     const [uploaded, endpoint, toPayload] = vi.mocked(handleSignedFileUpload).mock.calls[0];
     expect(uploaded).toBe(file);
-    expect(endpoint).toBe("/api/internal/organizations/org%201/brand-kits/kit-1/uploads");
+    expect(endpoint).toBe("/api/internal/organizations/org%201/brand-kits/kit-1/image-uploads");
     // No workspace in the request: the file goes under the kit.
     expect(toPayload("bg.png", "image/png")).toEqual({ fileName: "bg.png", fileType: "image/png" });
   });
@@ -31,5 +41,27 @@ describe("brandKitBackgroundUpload", () => {
       BRAND_KIT_BACKGROUND_EXTENSIONS
     );
     expect(BRAND_KIT_BACKGROUND_EXTENSIONS).toEqual(["png", "jpeg", "jpg", "webp"]);
+  });
+});
+
+describe("survey editor reads", () => {
+  test("reads a survey's kit look by the survey, escaped", async () => {
+    const look = { id: "kit-1", styling: {}, logo: null, logoPlacement: "topLeft" };
+    vi.mocked(getApiData).mockResolvedValue(look);
+    const signal = new AbortController().signal;
+
+    expect(await fetchSurveyBrandKit({ surveyId: "survey/1", signal })).toBe(look);
+    expect(getApiData).toHaveBeenCalledWith("/api/internal/surveys/survey%2F1/brand-kit", { signal });
+  });
+
+  test("reads a picked kit's delivered CSS in the workspace", async () => {
+    vi.mocked(getApiData).mockResolvedValue({ compiled: { light: "a{}" } });
+
+    expect(await fetchBrandKitPreviewCss({ workspaceId: "ws 1", brandKitId: "kit/1" })).toEqual({
+      compiled: { light: "a{}" },
+    });
+    expect(getApiData).toHaveBeenCalledWith("/api/internal/workspaces/ws%201/brand-kits/kit%2F1/css", {
+      signal: undefined,
+    });
   });
 });
