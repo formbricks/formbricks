@@ -230,7 +230,6 @@ checksums:
     common/account_settings: df8e9882a1f5c75951f3a05ddfed72ba
     common/act: b6e0bff3738c7597f2500bc124648103
     common/action: c92af0bdf1698b0d10cf5b28d2ad4945
-    common/action_may_not_have_gone_through: d4647aec8a8e1b0a94981e7266b8565c
     common/actions: c46571856723b03262fd33f511116298
     common/actions_description: 8e35b1538d1006fa8470183310ad21ef
     common/active: 3e1ec025c4a50830bbb9ad57a176630a
@@ -267,8 +266,6 @@ checksums:
     common/api_keys: f961b547cd312cc8b9b79f0c9e0b2cc3
     common/app: 77e32ac4e5a1e01bc9a6a15fdfef9bf8
     common/app_survey: f076d131d20bfdadb35fba29c8275232
-    common/app_updated_description: b6dfb214363f2fe89848aa8662f6e28a
-    common/app_updated_title: be282622c7354e4fbcdf32fc1869a5d0
     common/appearance: cdd8c41c5fb859234e8a603544fce631
     common/archive: fa813ab3074103e5daad07462af25789
     common/archived: cf5127ecfd7e43a35466a1ba5fe16450

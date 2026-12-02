@@ -6,7 +6,6 @@ import { getServerCspNonce } from "@/lib/csp/server-nonce";
 import { SentryClientConfigScript } from "@/lib/sentry/SentryClientConfigScript";
 import { I18nProvider } from "@/lingodotdev/client";
 import { getLocale } from "@/lingodotdev/language";
-import { ServerActionNotices } from "@/modules/ui/components/server-action-notices";
 import "../modules/ui/globals.css";
 
 export const metadata: Metadata = {
@@ -27,11 +26,7 @@ const RootLayout = async ({ children }: { readonly children: React.ReactNode }) 
         <SentryClientConfigScript nonce={nonce} />
         <NoScriptWarning locale={locale} />
         <CspNonceProvider nonce={nonce}>
-          <I18nProvider language={locale}>
-            {children}
-            {/* After the page, so keyboard users reach the notices by tabbing on from its content. */}
-            <ServerActionNotices />
-          </I18nProvider>
+          <I18nProvider language={locale}>{children}</I18nProvider>
         </CspNonceProvider>
       </body>
     </html>
