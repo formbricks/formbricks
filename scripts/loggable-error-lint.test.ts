@@ -44,9 +44,9 @@ const allowed: Record<string, string> = {
   "console.ts": inCatch("console.error(error);"),
   // A same-named binding inside the catch is a different variable.
   "shadowed.ts": inCatch('for (const error of ["safe"]) {\n      logger.info({ error }, "item");\n    }'),
-  // A computed key held in a variable is not a known leaking property.
+  // A computed key held in a variable named `message` is still not `.message`.
   "computed-variable.ts": inCatch(
-    'const key = "name";\n    logger.info({ v: (error as Record<string, unknown>)[key] });'
+    'const message = "name";\n    logger.info({ v: (error as Record<string, unknown>)[message] });'
   ),
 };
 
@@ -85,7 +85,10 @@ describe(RULE, () => {
   // The hook keeps a staged-lines finding only when its span overlaps a staged line. Reporting the whole
   // call, from its first line, fails a staged `logger.error({` around an unchanged `error,` line too.
   test.each(workspaces)("%s: reports the whole logger call, from its first line", (workspace) => {
-    expect(hits(staged, workspace, "multi-line.ts")).toEqual([expect.objectContaining({ line: 7 })]);
+    // Lines 7-12 hold the call, the caught value sits on line 9: either being staged fails the commit.
+    expect(hits(staged, workspace, "multi-line.ts")).toEqual([
+      expect.objectContaining({ line: 7, endLine: 12 }),
+    ]);
   });
 
   test.each(workspaces.flatMap((workspace) => Object.keys(allowed).map((file) => [workspace, file])))(
