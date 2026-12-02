@@ -12,6 +12,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
+import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import {
   DropdownMenu,
@@ -54,7 +55,7 @@ export const BrandKitCard = ({
   const swatch = getBrandKitSwatch(kit.styling);
   const defaultFor = getDefaultForLabelParts(kit);
   const editHref = brandKitEditorPath(organizationId, kit.id);
-  // The Organization default kit wears a badge; the label names the workspaces it is the default of.
+  // The Organization default kit wears a badge; a second badge names the workspaces it is the default of.
   const defaultLabels = defaultFor.workspaceNames;
   const faviconUrl = getShownKitFavicon(kit.faviconUrl, isRemoveBrandingAllowed);
   // The preview card is small, so a large kit roundness is capped to keep its shape readable.
@@ -105,15 +106,26 @@ export const BrandKitCard = ({
               {kit.name}
             </Link>
           </h3>
-          {defaultFor.isOrganizationDefault && (
-            <p className="text-xs text-slate-500">
-              {t("workspace.settings.brand_kits.organization_default")}
-            </p>
-          )}
-          {defaultLabels.length > 0 && (
-            <p className="line-clamp-2 text-xs text-slate-500" title={defaultLabels.join(", ")}>
-              {t("workspace.settings.brand_kits.default_for", { names: defaultLabels.join(", ") })}
-            </p>
+          {(defaultFor.isOrganizationDefault || defaultLabels.length > 0) && (
+            <div className="my-1 flex min-w-0 flex-wrap gap-1">
+              {defaultFor.isOrganizationDefault && (
+                <Badge
+                  type="gray"
+                  size="tiny"
+                  text={t("workspace.settings.brand_kits.organization_default")}
+                />
+              )}
+              {defaultLabels.length > 0 && (
+                // A long list of workspace names is cut to the card's width; the title holds all of them.
+                <Badge
+                  type="gray"
+                  size="tiny"
+                  className="block max-w-full truncate"
+                  title={defaultLabels.join(", ")}
+                  text={t("workspace.settings.brand_kits.default_for", { names: defaultLabels.join(", ") })}
+                />
+              )}
+            </div>
           )}
           <p className="text-xs text-slate-500">
             {t("workspace.settings.brand_kits.survey_count", { count: kit.surveyCount })}
