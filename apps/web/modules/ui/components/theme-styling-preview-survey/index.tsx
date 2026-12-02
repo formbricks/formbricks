@@ -67,6 +67,11 @@ interface ThemeStylingPreviewSurveyProps {
    * shared link and the browser tab. `onSelect` switches the caller's `previewType` to `"linkPreview"`.
    */
   linkPreview?: { card: TLinkPreviewCard; onSelect: () => void };
+  /**
+   * Fills the container's width and height instead of the fixed 700px box at 5/6 width (the brand kit
+   * editor, whose preview pane has the whole column). The container must have a height.
+   */
+  fillContainer?: boolean;
 }
 
 const previewParentContainerVariant: Variants = {
@@ -96,6 +101,22 @@ const previewParentContainerVariant: Variants = {
   },
 };
 
+/** The preview box's size: the fixed 700px box at 5/6 width, or the whole container (`fillContainer`). */
+const getPreviewSize = (fillContainer: boolean) =>
+  fillContainer
+    ? {
+        box: "min-h-0 w-full flex-1",
+        screen: "min-h-0 w-full flex-1",
+        width: "w-full",
+        shrink: { width: ["100%"], height: ["auto"] },
+      }
+    : {
+        box: "h-[700px] w-5/6",
+        screen: "w-5/6",
+        width: "w-5/6",
+        shrink: { width: ["83.33%"], height: ["700px"] },
+      };
+
 export const ThemeStylingPreviewSurvey = ({
   survey,
   workspace,
@@ -108,6 +129,7 @@ export const ThemeStylingPreviewSurvey = ({
   logoPlacement,
   browserTab,
   linkPreview,
+  fillContainer = false,
 }: Readonly<ThemeStylingPreviewSurveyProps>) => {
   const [isFullScreenPreview] = useState(false);
   const [previewPosition] = useState("relative");
@@ -118,6 +140,7 @@ export const ThemeStylingPreviewSurvey = ({
   const isAppSurvey = previewType === "app"; // Moved up
   const isLinkPreview = previewType === "linkPreview" && linkPreview !== undefined;
 
+  const previewSize = getPreviewSize(fillContainer);
   const previewScreenVariants: Variants = {
     expanded: {
       right: "5%",
@@ -146,10 +169,7 @@ export const ThemeStylingPreviewSurvey = ({
         duration: 0.4,
       },
     },
-    shrink: {
-      width: ["83.33%"],
-      height: ["700px"],
-    },
+    shrink: previewSize.shrink,
   };
 
   const { placement: surveyPlacement } = workspaceOverwrites || {};
@@ -315,7 +335,11 @@ export const ThemeStylingPreviewSurvey = ({
         />
         {isLinkPreview ? (
           // Same box as the survey preview, so switching options doesn't move the switch below it.
-          <div className="relative z-10 flex h-[700px] w-5/6 rounded-lg border border-slate-300 bg-slate-50 shadow-xl">
+          <div
+            className={cn(
+              "relative z-10 flex rounded-lg border border-slate-300 bg-slate-50 shadow-xl",
+              previewSize.box
+            )}>
             <LinkPreview card={linkPreview.card} />
           </div>
         ) : (
@@ -324,7 +348,8 @@ export const ThemeStylingPreviewSurvey = ({
             variants={previewScreenVariants}
             animate={previewScreenState}
             className={cn(
-              "relative z-10 flex w-5/6 flex-col rounded-lg border border-slate-300 shadow-xl",
+              "relative z-10 flex flex-col rounded-lg border border-slate-300 shadow-xl",
+              previewSize.screen,
               isAppSurvey ? "bg-slate-200" : "overflow-y-auto bg-white"
             )}>
             <div className="flex h-auto w-full items-center rounded-t-lg bg-slate-100 py-2">
@@ -361,7 +386,7 @@ export const ThemeStylingPreviewSurvey = ({
         )}
 
         {/* Survey type on the left, Light / Dark on the right. */}
-        <div className="mt-2 flex w-5/6 items-center justify-between gap-2">
+        <div className={cn("mt-2 flex items-center justify-between gap-2", previewSize.width)}>
           <PreviewTypeSwitch
             selected={previewType}
             appearance={appearance}

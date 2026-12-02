@@ -332,6 +332,7 @@ export const BrandKitEditor = ({
 
           <div className="hidden min-w-0 flex-1 bg-slate-100/70 p-4 lg:block">
             <ThemeStylingPreviewSurvey
+              fillContainer
               survey={sampleSurvey}
               browserTab={{ title: linkPreview.title, faviconUrl: linkPreview.faviconUrl }}
               linkPreview={{
