@@ -97,6 +97,7 @@ one root cause instead of a wall of errors.
 | `survey page ... ending card`          | Survey bundle, client API, or database write failing.                  | Check the app logs for `/api/v1/client/.../responses`.               |
 | `SDK API ... returned HTTP 404`        | Split domain: the proxy does not forward client routes to `PUBLIC_URL`. | Forward `/api/v1/client/*` and `/js/*` on the public domain.         |
 | `File storage ... signed URL`          | Bucket endpoint not reachable from outside the app.                    | Check `S3_ENDPOINT_URL` and network access.                          |
+| `SDK Core: GET /js/sdk/... SHA-256`    | A CDN or proxy serves a stale or cut-off copy of `/js/sdk/*`.          | Purge `/js/sdk/*` at the CDN, or wait for the deploy to finish.      |
 
 ## What It Creates
 

@@ -92,6 +92,9 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     // The typed-signature font is fetched on demand too, and is a copied artifact for the same reason.
     `${PUBLIC_JS_DIR}/fonts/**`,
   ],
+  // The mobile SDK Core file and the manifest that names it by its SHA-256 (ADR 0066). File prefixes,
+  // not `sdk/**`: the web shell writes into the same directory.
+  "@formbricks/sdk-core#build": [`${PUBLIC_JS_DIR}/sdk/mobile.*`],
 };
 
 describe("turbo.json SDK bundle tasks declare the files they copy into apps/web/public/js", () => {
