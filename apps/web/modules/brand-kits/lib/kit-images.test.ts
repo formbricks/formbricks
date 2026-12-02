@@ -38,6 +38,17 @@ describe("getKitLinkPreview", () => {
     ).toMatchObject({ faviconUrl: null, imageUrl: null });
   });
 
+  test("shows a public domain that isn't a URL as it is", () => {
+    expect(
+      getKitLinkPreview({
+        images,
+        surveyTitle: "Customer survey",
+        isRemoveBrandingAllowed: true,
+        publicDomain: "surveys.electrolux.com",
+      })
+    ).toMatchObject({ domain: "surveys.electrolux.com" });
+  });
+
   test("without an image the card shows the generated image a link gets, in the kit's brand color", () => {
     expect(
       getKitLinkPreview({

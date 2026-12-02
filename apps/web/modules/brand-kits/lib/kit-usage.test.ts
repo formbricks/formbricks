@@ -1,7 +1,20 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { BrandKitNotFoundError, DefaultBrandKitOwnerChangedError } from "./kit-errors";
-import { setOrganizationDefaultBrandKit } from "./kit-usage";
+import type { Prisma } from "@formbricks/database/prisma";
+import {
+  BrandKitAvailabilityInUseError,
+  BrandKitNotFoundError,
+  BrandKitWorkspaceNotFoundError,
+  DefaultBrandKitOwnerChangedError,
+} from "./kit-errors";
+import {
+  countBrandKitSurveysInWorkspaces,
+  getBrandKitPreviewWorkspaceId,
+  getBrandKitWorkspaces,
+  readUsage,
+  setOrganizationDefaultBrandKit,
+  writeAvailability,
+} from "./kit-usage";
 
 vi.mock("server-only", () => ({}));
 
@@ -12,8 +25,21 @@ const tx = vi.hoisted(() => ({
 }));
 
 vi.mock("@formbricks/database", () => ({
-  prisma: { $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)) },
+  prisma: {
+    $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
+    brandKit: { findFirst: vi.fn() },
+    survey: { groupBy: vi.fn() },
+    workspace: { findFirst: vi.fn(), findMany: vi.fn() },
+  },
 }));
+
+/** The transaction client `readUsage` and `writeAvailability` take. */
+const usageTx = {
+  brandKitWorkspace: { createMany: vi.fn(), deleteMany: vi.fn(), findMany: vi.fn() },
+  survey: { count: vi.fn(), findMany: vi.fn() },
+  workspace: { count: vi.fn(), findMany: vi.fn() },
+};
+const asTx = usageTx as unknown as Prisma.TransactionClient;
 
 const ORG_ID = "clorg11111111111111111111";
 const KIT_ID = "clkit11111111111111111111";
@@ -70,5 +96,205 @@ describe("setOrganizationDefaultBrandKit", () => {
       BrandKitNotFoundError
     );
     expect(tx.organization.update).not.toHaveBeenCalled();
+  });
+});
+
+const WS_A = "clwsa1111111111111111111";
+const WS_B = "clwsb1111111111111111111";
+
+describe("countBrandKitSurveysInWorkspaces", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("counts each kit's surveys in the workspaces", async () => {
+    vi.mocked(prisma.survey.groupBy).mockResolvedValue([
+      { brandKitId: KIT_ID, _count: { _all: 3 } },
+    ] as never);
+
+    expect(await countBrandKitSurveysInWorkspaces([KIT_ID, PREVIOUS_ID], [WS_A])).toEqual(
+      new Map([[KIT_ID, 3]])
+    );
+  });
+
+  test("no kit or no workspace counts nothing, without asking", async () => {
+    expect(await countBrandKitSurveysInWorkspaces([], [WS_A])).toEqual(new Map());
+    expect(await countBrandKitSurveysInWorkspaces([KIT_ID], [])).toEqual(new Map());
+    expect(prisma.survey.groupBy).not.toHaveBeenCalled();
+  });
+});
+
+describe("readUsage", () => {
+  beforeEach(() => {
+    vi.resetAllMocks();
+    usageTx.survey.findMany.mockResolvedValue([
+      { id: "s1", name: "Survey", workspace: { id: WS_A, name: "Workspace A" } },
+    ]);
+    usageTx.survey.count.mockResolvedValue(25);
+    usageTx.workspace.findMany.mockResolvedValue([{ id: WS_B, name: "Workspace B" }]);
+  });
+
+  test("lists the kit's first surveys with their workspace, how many there are, and its Workspace defaults", async () => {
+    expect(await readUsage(asTx, KIT_ID, true)).toEqual({
+      surveys: [{ id: "s1", name: "Survey", workspaceId: WS_A, workspaceName: "Workspace A" }],
+      surveyCount: 25,
+      workspaces: [{ id: WS_B, name: "Workspace B" }],
+      isOrganizationDefault: true,
+    });
+  });
+
+  test("only in the given workspaces", async () => {
+    await readUsage(asTx, KIT_ID, false, [WS_A]);
+
+    expect(usageTx.survey.count).toHaveBeenCalledWith({
+      where: { brandKitId: KIT_ID, workspaceId: { in: [WS_A] } },
+    });
+    expect(usageTx.workspace.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { defaultBrandKitId: KIT_ID, id: { in: [WS_A] } } })
+    );
+  });
+});
+
+describe("writeAvailability", () => {
+  const write = (current: "all" | "workspaces", workspaceIds?: string[]) =>
+    writeAvailability(asTx, {
+      organizationId: ORG_ID,
+      brandKitId: KIT_ID,
+      current,
+      next: workspaceIds ? { type: "workspaces", workspaceIds } : { type: "all" },
+    });
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    usageTx.workspace.count.mockResolvedValue(1);
+    usageTx.brandKitWorkspace.findMany.mockResolvedValue([]);
+    usageTx.workspace.findMany.mockResolvedValue([]);
+    usageTx.survey.findMany.mockResolvedValue([]);
+    usageTx.survey.count.mockResolvedValue(0);
+  });
+
+  test("available in all workspaces drops the selected ones", async () => {
+    await write("workspaces");
+
+    expect(usageTx.brandKitWorkspace.deleteMany).toHaveBeenCalledWith({ where: { brandKitId: KIT_ID } });
+    expect(usageTx.brandKitWorkspace.createMany).not.toHaveBeenCalled();
+  });
+
+  test("a workspace of another organization is refused, writing nothing", async () => {
+    usageTx.workspace.count.mockResolvedValue(1);
+
+    await expect(write("workspaces", [WS_A, WS_B, WS_A])).rejects.toBeInstanceOf(
+      BrandKitWorkspaceNotFoundError
+    );
+    expect(usageTx.brandKitWorkspace.createMany).not.toHaveBeenCalled();
+  });
+
+  test("selects the workspaces, dropping those it leaves when nothing there uses the kit", async () => {
+    usageTx.brandKitWorkspace.findMany.mockResolvedValue([{ workspaceId: WS_B }]);
+
+    await write("workspaces", [WS_A]);
+
+    expect(usageTx.brandKitWorkspace.deleteMany).toHaveBeenCalledWith({
+      where: { brandKitId: KIT_ID, workspaceId: { notIn: [WS_A] } },
+    });
+    expect(usageTx.brandKitWorkspace.createMany).toHaveBeenCalledWith({
+      data: [{ brandKitId: KIT_ID, workspaceId: WS_A }],
+      skipDuplicates: true,
+    });
+  });
+
+  test("narrowing from all workspaces is refused while a workspace it leaves still uses the kit", async () => {
+    // The organization's other workspace (it leaves), then that workspace as a Workspace default.
+    usageTx.workspace.findMany
+      .mockResolvedValueOnce([{ id: WS_B }])
+      .mockResolvedValueOnce([{ id: WS_B, name: "Workspace B" }]);
+
+    const narrowing = write("all", [WS_A]);
+
+    await expect(narrowing).rejects.toBeInstanceOf(BrandKitAvailabilityInUseError);
+    await expect(narrowing).rejects.toMatchObject({
+      usage: {
+        surveyCount: 0,
+        workspaces: [{ id: WS_B, name: "Workspace B" }],
+        isOrganizationDefault: false,
+      },
+    });
+    expect(usageTx.brandKitWorkspace.createMany).not.toHaveBeenCalled();
+  });
+
+  test("narrowing is refused while a survey in a workspace it leaves uses the kit", async () => {
+    usageTx.brandKitWorkspace.findMany.mockResolvedValue([{ workspaceId: WS_B }]);
+    usageTx.survey.count.mockResolvedValue(1);
+
+    await expect(write("workspaces", [WS_A])).rejects.toBeInstanceOf(BrandKitAvailabilityInUseError);
+  });
+});
+
+describe("getBrandKitWorkspaces", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.workspace.findMany).mockResolvedValue([
+      { id: WS_A, name: "A", defaultBrandKit: { id: KIT_ID, name: "Kit" } },
+      { id: WS_B, name: "B", defaultBrandKit: null },
+    ] as never);
+    vi.mocked(prisma.survey.groupBy).mockResolvedValue([{ workspaceId: WS_A, _count: { _all: 2 } }] as never);
+  });
+
+  test("a kit the organization doesn't have is not found", async () => {
+    vi.mocked(prisma.brandKit.findFirst).mockResolvedValue(null);
+
+    await expect(getBrandKitWorkspaces(ORG_ID, KIT_ID)).rejects.toBeInstanceOf(BrandKitNotFoundError);
+  });
+
+  test("lists every workspace, whether the kit is available there, its default kit and surveys using the kit", async () => {
+    vi.mocked(prisma.brandKit.findFirst).mockResolvedValue({
+      availability: "workspaces",
+      workspaces: [{ workspaceId: WS_B }],
+    } as never);
+
+    expect(await getBrandKitWorkspaces(ORG_ID, KIT_ID)).toEqual([
+      {
+        id: WS_A,
+        name: "A",
+        isAvailable: false,
+        defaultBrandKit: { id: KIT_ID, name: "Kit" },
+        surveyCount: 2,
+      },
+      { id: WS_B, name: "B", isAvailable: true, defaultBrandKit: null, surveyCount: 0 },
+    ]);
+  });
+
+  test("a kit available in all workspaces is available in each", async () => {
+    vi.mocked(prisma.brandKit.findFirst).mockResolvedValue({ availability: "all", workspaces: [] } as never);
+
+    const rows = await getBrandKitWorkspaces(ORG_ID, KIT_ID);
+
+    expect(rows.map(({ isAvailable }) => isAvailable)).toEqual([true, true]);
+  });
+});
+
+describe("getBrandKitPreviewWorkspaceId", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("a workspace whose default the kit is", async () => {
+    vi.mocked(prisma.workspace.findFirst).mockResolvedValueOnce({ id: WS_B } as never);
+
+    expect(await getBrandKitPreviewWorkspaceId(ORG_ID, KIT_ID)).toBe(WS_B);
+  });
+
+  test("else the organization's oldest workspace", async () => {
+    vi.mocked(prisma.workspace.findFirst)
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ id: WS_A } as never);
+
+    expect(await getBrandKitPreviewWorkspaceId(ORG_ID, KIT_ID)).toBe(WS_A);
+  });
+
+  test("null for an organization without workspaces", async () => {
+    vi.mocked(prisma.workspace.findFirst).mockResolvedValue(null);
+
+    expect(await getBrandKitPreviewWorkspaceId(ORG_ID, KIT_ID)).toBeNull();
   });
 });

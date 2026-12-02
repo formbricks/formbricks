@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/__mocks__/database";
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { status } from "@grpc/grpc-js";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { reconcileBrandKitRelationships } from "./brand-kit";
 import { type TAuthzedRelationship, type TAuthzedRelationshipUpdate, getAuthzedClient } from "./client";
 import { isAuthzedEnabled } from "./config";
+import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 
 const clientMocks = {
   deleteRelationships: vi.fn(),
@@ -115,6 +117,84 @@ describe("reconcileBrandKitRelationships (ADR-0066)", () => {
     expect(clientMocks.deleteRelationships).toHaveBeenCalledWith({
       resourceId: "kit-gone",
       resourceType: "brand_kit",
+    });
+  });
+
+  test("projects nothing for no kits", async () => {
+    await expect(reconcileBrandKitRelationships({})).resolves.toEqual({ passes: 0, status: "projected" });
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  test("fails as unstable while the kit's row keeps moving", async () => {
+    let read = 0;
+    vi.mocked(prisma.brandKit.findMany).mockImplementation((async () => {
+      read += 1;
+      return [kitRow("kit-1", [`ws-${read}`])];
+    }) as never);
+
+    await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
+      code: "authzed_projection_unstable",
+      status: "failed",
+    });
+  });
+
+  describe("write deadline", () => {
+    const NOW = new Date("2026-12-01T12:00:00.000Z").getTime();
+    const deadlineExceeded = () =>
+      new AuthzedError({
+        attempts: 1,
+        code: AUTHZED_ERROR_CODES.TIMEOUT,
+        grpcStatus: status.DEADLINE_EXCEEDED,
+        operation: "write_relationships",
+        retryable: true,
+      });
+
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+      vi.mocked(prisma.brandKit.findMany).mockResolvedValue([kitRow("kit-1", ["ws-1"])] as never);
+    });
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("sends no write once the locks may have been released, and fails as fenced", async () => {
+      clientMocks.readRelationships.mockImplementation(async () => {
+        // A slow read: by the time the pass writes, the deadline has passed.
+        vi.setSystemTime(NOW + 26_000);
+        return { cursor: null, relationships: [], snapshot: null };
+      });
+
+      await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
+        code: "authzed_projection_fenced",
+        status: "failed",
+      });
+      expect(clientMocks.writeRelationships).not.toHaveBeenCalled();
+    });
+
+    test("a write that misses its deadline keeps the locks through the margin before failing", async () => {
+      clientMocks.writeRelationships.mockImplementation(async () => {
+        // 50 ms short of the end of the margin (deadline + 5 s - 1 s slack).
+        vi.setSystemTime(NOW + 28_950);
+        throw deadlineExceeded();
+      });
+      const startedAt = performance.now();
+
+      await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
+        status: "failed",
+      });
+      expect(performance.now() - startedAt).toBeGreaterThanOrEqual(40);
+    });
+
+    test("a write that misses its deadline after the margin fails at once", async () => {
+      clientMocks.writeRelationships.mockImplementation(async () => {
+        vi.setSystemTime(NOW + 60_000);
+        throw deadlineExceeded();
+      });
+
+      await expect(reconcileBrandKitRelationships({ brandKitIds: ["kit-1"] })).resolves.toMatchObject({
+        status: "failed",
+      });
     });
   });
 });

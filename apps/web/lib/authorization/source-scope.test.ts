@@ -3,6 +3,7 @@ import { isSurveyVisibilityReady } from "@/lib/authzed/scope-readiness";
 import {
   getApiKeyOrganizationId,
   getAuthorizationOrganizationId,
+  getBrandKitOrganizationId,
   getDashboardAuthorizationWorkspaceScope,
   getDashboardPageAuthorizationWorkspaceScope,
   getFeedbackDirectoryAssignmentAuthorizationScope,
@@ -20,6 +21,7 @@ import { resolveAuthorizationScope } from "./source-scope";
 vi.mock("./resolvers", () => ({
   getApiKeyOrganizationId: vi.fn(),
   getAuthorizationOrganizationId: vi.fn(),
+  getBrandKitOrganizationId: vi.fn(),
   getDashboardAuthorizationWorkspaceScope: vi.fn(),
   getDashboardPageAuthorizationWorkspaceScope: vi.fn(),
   getFeedbackDirectoryAssignmentAuthorizationScope: vi.fn(),
@@ -176,6 +178,23 @@ describe("resolveAuthorizationScope", () => {
           workspaceId: "workspace-1",
         }
       )
+    ).resolves.toBeNull();
+  });
+
+  // ADR-0066: a kit is decided on its organization's node, so a kit created a moment ago is manageable.
+  test("resolves a brand kit to its organization's node, and denies an unknown kit", async () => {
+    vi.mocked(getBrandKitOrganizationId).mockResolvedValueOnce("org-1");
+    await expect(
+      resolveAuthorizationScope({ type: "user", id: "user-1" }, { type: "brandKit", id: "kit-1" })
+    ).resolves.toEqual({
+      actorValid: true,
+      organizationId: "org-1",
+      permissionResource: { type: "organization", id: "org-1" },
+    });
+
+    vi.mocked(getBrandKitOrganizationId).mockResolvedValueOnce(null);
+    await expect(
+      resolveAuthorizationScope({ type: "user", id: "user-1" }, { type: "brandKit", id: "missing" })
     ).resolves.toBeNull();
   });
 

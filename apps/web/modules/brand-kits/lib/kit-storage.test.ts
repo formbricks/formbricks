@@ -1,10 +1,12 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
 import {
   brandKitImageKeys,
   deleteBrandKitFilesBestEffort,
   isBrandKitImageFile,
+  isBrandKitStorageId,
   readKitReferencedKeys,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
@@ -142,5 +144,25 @@ describe("deleteBrandKitFilesBestEffort", () => {
     vi.mocked(deleteFile).mockRejectedValue(new Error("s3 down"));
 
     await expect(deleteBrandKitFilesBestEffort(KIT, [`${WS}/public/logo.png`])).resolves.toBeUndefined();
+  });
+
+  test("logs a delete the storage refused, never throwing", async () => {
+    const error = { code: "unknown", message: "s3 refused" } as const;
+    vi.mocked(deleteFilesByPrefix).mockResolvedValue({ ok: false, error } as never);
+
+    await expect(deleteBrandKitFilesBestEffort(KIT)).resolves.toBeUndefined();
+    expect(logger.error).toHaveBeenCalledWith(
+      { error, brandKitId: KIT },
+      "Could not delete a brand kit's images"
+    );
+  });
+});
+
+describe("isBrandKitStorageId", () => {
+  test("is true only for a storage id that names a kit", async () => {
+    prisma.brandKit.count.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+
+    expect(await isBrandKitStorageId(KIT)).toBe(true);
+    expect(await isBrandKitStorageId(WS)).toBe(false);
   });
 });

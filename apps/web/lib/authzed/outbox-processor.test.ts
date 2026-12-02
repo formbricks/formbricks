@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { reconcileApiKeyRelationships } from "./api-key";
+import { reconcileBrandKitRelationships } from "./brand-kit";
 import { isAuthzedEnabled } from "./config";
 import { reconcileDashboardRelationships } from "./dashboard";
 import { readDashboardIdsSelectedByGrants } from "./dashboard-source";
@@ -40,6 +41,7 @@ vi.mock("@formbricks/database", () => ({
 }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("./api-key", () => ({ reconcileApiKeyRelationships: vi.fn() }));
+vi.mock("./brand-kit", () => ({ reconcileBrandKitRelationships: vi.fn() }));
 vi.mock("./config", () => ({ isAuthzedEnabled: vi.fn() }));
 vi.mock("./dashboard", () => ({ reconcileDashboardRelationships: vi.fn() }));
 vi.mock("./dashboard-source", () => ({ readDashboardIdsSelectedByGrants: vi.fn() }));
@@ -184,6 +186,17 @@ describe("AuthZed projection outbox processor", () => {
       pageIds: ["page"],
     });
     expect(deliveredIds()).toEqual(sorted(events.map(({ id }) => id)));
+  });
+
+  // ADR-0066: a kit row is reconciled as a whole, its organization, workspaces and all-workspaces marker.
+  test("reconciles the brand kits its events name", async () => {
+    const events = [event("brand_kit", "kit-1"), event("brand_kit", "kit-2")];
+    vi.mocked(claimAuthzedOutboxEvents).mockResolvedValue(events);
+    vi.mocked(reconcileBrandKitRelationships).mockResolvedValue(projected);
+
+    await expect(processAuthzedOutboxBatch("lease")).resolves.toMatchObject({ delivered: 2, failed: 0 });
+
+    expect(reconcileBrandKitRelationships).toHaveBeenCalledWith({ brandKitIds: ["kit-1", "kit-2"] });
   });
 
   // ADR-0060: a dashboard's `selected_by_team` edge exists only while its team holds the workspace, so a

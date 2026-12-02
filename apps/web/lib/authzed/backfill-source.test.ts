@@ -602,6 +602,31 @@ describe("dashboard sources (ADR-0060)", () => {
       { kind: "dashboardPage", pageId: "page-gone" },
     ]);
   });
+
+  // ADR-0066: a kit's organization edge names the organization that owns it, or it is reported.
+  test("reports a brand kit attached to an organization that does not own it", async () => {
+    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
+      { id: "kit-1", organizationId: ORGANIZATION_ID },
+    ] as never);
+
+    const edges = [
+      { childId: "kit-1", childType: "brand_kit", organizationId: ORGANIZATION_ID, relation: "organization" },
+      { childId: "kit-1", childType: "brand_kit", organizationId: "other-org", relation: "organization" },
+    ] as const;
+
+    await expect(findMismatchedParentEdges(edges)).resolves.toEqual([edges[1]]);
+  });
+
+  test("names brand kits PostgreSQL no longer holds", async () => {
+    vi.mocked(prisma.brandKit.findMany).mockResolvedValue([{ id: "kit-1" }] as never);
+
+    await expect(
+      findMissingSourceRefs([
+        { brandKitId: "kit-1", kind: "brandKit" },
+        { brandKitId: "kit-gone", kind: "brandKit" },
+      ])
+    ).resolves.toEqual([{ brandKitId: "kit-gone", kind: "brandKit" }]);
+  });
 });
 
 describe("findMismatchedParentEdges", () => {

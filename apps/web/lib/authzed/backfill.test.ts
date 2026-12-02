@@ -1411,3 +1411,49 @@ describe("survey scope (ENG-3282)", () => {
     expect(result.counters.failed).toBe(1);
   });
 });
+
+describe("brand kits (ADR-0066)", () => {
+  test("reconciles and observes the organization's kits", async () => {
+    vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, brandKitIds: ["kit-1"] });
+
+    const result = await runAuthzedBackfill(request(), dependencies);
+
+    expect(result.status).toBe("reconciled");
+    expect(apply.reconcileBrandKits).toHaveBeenCalledWith({ brandKitIds: ["kit-1"] });
+    expect(readRelationships.mock.calls.map(([query]) => query.filter)).toContainEqual({
+      resourceId: "kit-1",
+      resourceType: "brand_kit",
+    });
+  });
+
+  test("a dry run reports a kit the graph does not hold yet as missing", async () => {
+    vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, brandKitIds: ["kit-1"] });
+
+    const result = await runAuthzedBackfill(request({ mode: "dry_run" }), dependencies);
+
+    expect(result.counters.missing).toBe(1);
+    expect(apply.reconcileBrandKits).not.toHaveBeenCalled();
+  });
+
+  test("feeds an orphaned kit to the kit reconciler when pruning", async () => {
+    readRelationships.mockResolvedValue({
+      cursor: null,
+      relationships: [
+        {
+          relation: "organization",
+          resource: { objectId: "ghost-kit", objectType: "brand_kit" },
+          subject: { objectId: "org-1", objectType: "organization" },
+        },
+      ],
+      snapshot: { token: "revision-1" },
+    });
+    vi.mocked(source.findMissingSourceRefs).mockResolvedValue([
+      { brandKitId: "ghost-kit", kind: "brandKit" },
+    ]);
+
+    const result = await runAuthzedBackfill(request({ prune: true }), dependencies);
+
+    expect(result.counters.pruned).toBe(1);
+    expect(apply.reconcileBrandKits).toHaveBeenCalledWith({ brandKitIds: ["ghost-kit"] });
+  });
+});

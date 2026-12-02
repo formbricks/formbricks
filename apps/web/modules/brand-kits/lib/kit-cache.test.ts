@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createCacheKey } from "@formbricks/cache";
+import { logger } from "@formbricks/logger";
 import { BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE, invalidateBrandKitCaches } from "./kit-cache";
 
 const mocks = vi.hoisted(() => ({ cacheDel: vi.fn() }));
@@ -79,5 +80,20 @@ describe("invalidateBrandKitCaches", () => {
     vi.mocked(prisma.brandKit.findUnique).mockRejectedValue(new Error("db down"));
 
     await expect(invalidateBrandKitCaches("kit-1")).resolves.toBeUndefined();
+  });
+
+  test("a cache that refuses the delete is logged, never thrown", async () => {
+    vi.mocked(prisma.brandKit.findUnique).mockResolvedValue({
+      organizationId: "org-1",
+      availability: "workspaces",
+    } as never);
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "ws-a" }]);
+    mocks.cacheDel.mockResolvedValue({ ok: false, error: new Error("redis down") });
+
+    await expect(invalidateBrandKitCaches("kit-1")).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith(
+      { brandKitId: "kit-1" },
+      "Could not invalidate the workspace states after a brand kit change"
+    );
   });
 });

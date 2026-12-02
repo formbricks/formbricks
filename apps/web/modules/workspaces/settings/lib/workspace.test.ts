@@ -13,6 +13,7 @@ import { TWorkspace } from "@formbricks/types/workspace";
 import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
+import { deleteBrandKitFilesBestEffort } from "@/modules/brand-kits/lib/kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
@@ -604,6 +605,35 @@ describe("workspace lib", () => {
         baseWorkspace,
         new Set(["ws/public/kept.png"])
       );
+    });
+
+    test("deletes the kits the workspace leaves available nowhere and used by nothing, with their images", async () => {
+      vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValueOnce([
+        { brandKitId: "kit-orphaned" },
+        { brandKitId: "kit-in-use" },
+      ] as never);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
+      // The kits nothing uses any more, as the query's filter selects them.
+      vi.mocked(prisma.brandKit.findMany).mockResolvedValueOnce([{ id: "kit-orphaned" }] as never);
+
+      await deleteWorkspace("p1");
+
+      expect(prisma.brandKit.deleteMany).toHaveBeenCalledWith({ where: { id: { in: ["kit-orphaned"] } } });
+      expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-orphaned");
+      expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalledWith("kit-in-use");
+    });
+
+    test("deletes no kit when every kit selected for the workspace is still used", async () => {
+      vi.mocked(prisma.brandKitWorkspace.findMany).mockResolvedValueOnce([
+        { brandKitId: "kit-in-use" },
+      ] as never);
+      vi.mocked(prisma.workspace.delete).mockResolvedValueOnce(toRow(baseWorkspace));
+      vi.mocked(prisma.brandKit.findMany).mockResolvedValueOnce([]);
+
+      await deleteWorkspace("p1");
+
+      expect(prisma.brandKit.deleteMany).not.toHaveBeenCalled();
+      expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
     });
 
     test("keeps the workspace when email erasure cannot be requested", async () => {
