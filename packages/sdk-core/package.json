@@ -19,10 +19,11 @@
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },
-    "./mobile": "./dist/mobile.umd.cjs"
+    "./mobile": "./dist/mobile.umd.cjs",
+    "./conformance": "./dist/conformance.umd.cjs"
   },
   "scripts": {
-    "build": "vite build --mode mobile && vite build --mode web",
+    "build": "vite build --mode mobile && vite build --mode web && vite build --mode conformance",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo node_modules dist coverage",
     "test": "vitest run",
