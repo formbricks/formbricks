@@ -43,6 +43,17 @@ describe("expiredSessionCookies", () => {
       expect(cookie).toMatch(/=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/);
   });
 
+  test("carries SameSite=Strict for `sameSite: true` and Partitioned, as Better Auth sets them", () => {
+    const strict = { httpOnly: true, sameSite: true, secure: true, partitioned: true };
+    const expired = expiredSessionCookies(request("https://app.test/api/auth/delete-user"), {
+      sessionToken: { name: "t", attributes: strict },
+      sessionData: { name: "d", attributes: strict },
+      dontRememberToken: { name: "r", attributes: strict },
+    });
+
+    expect(expired[0]).toBe("t=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict; Secure; Partitioned");
+  });
+
   test("always expires the token and the cache cookie, with the attributes Better Auth set them with", () => {
     const plain = { httpOnly: true, sameSite: "lax", secure: false };
     const scoped = { path: "/app", domain: "example.test", httpOnly: true, sameSite: "none", secure: true };
@@ -91,6 +102,29 @@ describe("deletedAccountResponse", () => {
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(location);
     expect(response.headers.getSetCookie().length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe("deletedAccountResponse behind a proxy", () => {
+  // The standalone image sees its own origin (`0.0.0.0:3000`), not the host the browser used.
+  const internal = (callbackURL: string) =>
+    request(
+      `http://0.0.0.0:3000/api/auth/delete-user/callback?token=t&callbackURL=${encodeURIComponent(callbackURL)}`
+    );
+
+  test.each(["//0.0.0.0:3000/x", "http://0.0.0.0:3000/x", "///0.0.0.0:3000/x", "//user@0.0.0.0:3000/x"])(
+    "never sends the browser to the server's internal origin for %j",
+    (callbackURL) => {
+      const response = deletedAccountResponse(internal(callbackURL), "/delete-user/callback", cookies);
+
+      expect(response.headers.get("location")).toBe("/auth/account-deleted");
+    }
+  );
+
+  test("sends a non-ASCII path percent-encoded, so the header can carry it", () => {
+    const response = deletedAccountResponse(internal("/日本?q=€"), "/delete-user/callback", cookies);
+
+    expect(response.headers.get("location")).toBe("/%E6%97%A5%E6%9C%AC?q=%E2%82%AC");
   });
 });
 

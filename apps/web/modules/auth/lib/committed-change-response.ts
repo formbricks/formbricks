@@ -13,6 +13,7 @@ export interface TCookieAttributes {
   secure?: boolean;
   httpOnly?: boolean;
   sameSite?: string | boolean;
+  partitioned?: boolean;
 }
 
 /** A Better Auth cookie: its real name (prefix included) and its attributes, from Better Auth's context. */
@@ -34,6 +35,13 @@ const cookieNameOf = (pair: string): string | null => {
   return eq === -1 ? null : pair.slice(0, eq).trim();
 };
 
+/** `SameSite=…` as Better Auth writes it: `true` means `Strict`, a string is capitalized, `false` omits it. */
+const sameSiteAttribute = (sameSite: string | boolean | undefined): string | null => {
+  if (sameSite === true) return "SameSite=Strict";
+  if (typeof sameSite !== "string" || !sameSite) return null;
+  return `SameSite=${sameSite[0].toUpperCase()}${sameSite.slice(1)}`;
+};
+
 /** The `Set-Cookie` value that expires `name`, with the attributes it was set with. */
 const expiryOf = (name: string, attributes: TCookieAttributes): string =>
   [
@@ -42,10 +50,9 @@ const expiryOf = (name: string, attributes: TCookieAttributes): string =>
     `Path=${attributes.path ?? "/"}`,
     attributes.domain ? `Domain=${attributes.domain}` : null,
     attributes.httpOnly === false ? null : "HttpOnly",
-    typeof attributes.sameSite === "string"
-      ? `SameSite=${attributes.sameSite[0].toUpperCase()}${attributes.sameSite.slice(1)}`
-      : null,
+    sameSiteAttribute(attributes.sameSite),
     attributes.secure ? "Secure" : null,
+    attributes.partitioned ? "Partitioned" : null,
   ]
     .filter(Boolean)
     .join("; ");
@@ -77,22 +84,23 @@ export const expiredSessionCookies = (request: Request, cookies: TSessionCookies
 // oxlint-disable-next-line no-control-regex -- control characters are exactly what this matches
 const UNSAFE_PATH_CHARACTER = /[\\\u0000-\u001f\u007f]/;
 
+/** A fixed origin to resolve against, so the check never depends on the host the request reached us on. */
+const PLACEHOLDER_ORIGIN = "http://placeholder.invalid";
+
 /**
- * The `callbackURL` to send the browser to, if it is a path on this site; `null` otherwise. The value is
- * sent as given, after checking it the way the browser will read it: a path-absolute reference with no
- * control character or backslash, that stays on this origin and whose resolved path doesn't start with
- * `//` (dot segments like `/.//evil.test` collapse to that). Better Auth's `originCheck` on the route
- * refuses most such values first; this doesn't depend on it.
- *
- * `request.url` carries the server's own origin (`0.0.0.0:3000` in the standalone image), so an absolute
- * callback, even to our public URL, falls back to the account-deleted page. The emailed link uses a path.
+ * The `callbackURL` as a path on this site to send the browser to, or `null` when it would leave it. Only a
+ * path-absolute value (`/…`, not `//…`) with no control character or backslash is considered; it is
+ * resolved against a fixed placeholder origin, must stay there, and must not normalize to a `//` path
+ * (dot segments like `/.//evil.test` do). What is sent is the normalized, percent-encoded
+ * `pathname + search + hash`, so it is ASCII-safe for the header and needs no further normalizing by the
+ * browser. Better Auth's `originCheck` on the route refuses most bad values first; this doesn't depend on it.
  */
-const sameSitePath = (value: string | null, requestUrl: string): string | null => {
-  if (!value?.startsWith("/") || UNSAFE_PATH_CHARACTER.test(value)) return null;
+const sameSitePath = (value: string | null): string | null => {
+  if (!value?.startsWith("/") || value.startsWith("//") || UNSAFE_PATH_CHARACTER.test(value)) return null;
   try {
-    const base = new URL(requestUrl);
-    const target = new URL(value, base);
-    return target.origin === base.origin && !target.pathname.startsWith("//") ? value : null;
+    const target = new URL(value, PLACEHOLDER_ORIGIN);
+    if (target.origin !== PLACEHOLDER_ORIGIN || target.pathname.startsWith("//")) return null;
+    return `${target.pathname}${target.search}${target.hash}`;
   } catch {
     return null;
   }
@@ -117,7 +125,7 @@ export const deletedAccountResponse = (
   for (const cookie of expiredSessionCookies(request, cookies)) headers.append("Set-Cookie", cookie);
 
   if (path === "/delete-user/callback") {
-    const callback = sameSitePath(new URL(request.url).searchParams.get("callbackURL"), request.url);
+    const callback = sameSitePath(new URL(request.url).searchParams.get("callbackURL"));
     headers.set("Location", callback ?? ACCOUNT_DELETED_PATH);
     return new Response(null, { status: 302, headers });
   }
