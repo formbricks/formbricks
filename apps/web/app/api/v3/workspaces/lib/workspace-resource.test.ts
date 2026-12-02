@@ -164,3 +164,19 @@ describe("workspace resource", () => {
     });
   });
 });
+
+describe("unexpected errors", () => {
+  test("a failed read answers 500", async () => {
+    vi.mocked(prisma.workspace.findUnique).mockRejectedValue(new Error("connection lost"));
+
+    expect((await getV3Workspace(base)).status).toBe(500);
+  });
+
+  test("a failed write that is neither a kit nor a precondition problem answers 500", async () => {
+    vi.mocked(setWorkspaceDefaultBrandKit).mockRejectedValue(new Error("connection lost"));
+
+    const response = await patchV3Workspace({ ...base, body: { defaultBrandKitId: brandKitId } });
+
+    expect(response.status).toBe(500);
+  });
+});

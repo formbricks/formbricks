@@ -23,6 +23,7 @@ import type { TWorkflowDefinition } from "@formbricks/workflows";
 import { PrismaClient } from "../prisma";
 import { createPrismaPgAdapter } from "../prisma-adapter";
 import { SEED_CREDENTIALS, SEED_IDS } from "../seed/constants";
+import { getWorkspaceDefaultBrandKitId, seedContractBrandKits } from "./contract-brand-kits";
 import { seedContractFeedbackRecords } from "./contract-feedback-records";
 
 const prisma = new PrismaClient({ adapter: createPrismaPgAdapter().adapter });
@@ -395,12 +396,8 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
     data: { customCss: CONTRACT_CUSTOM_CSS, updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
   });
   // The workspace CSS is its Workspace default kit's (ADR-0065).
-  const { defaultBrandKitId } = await prisma.workspace.findUniqueOrThrow({
-    where: { id: SEED_IDS.WORKSPACE },
-    select: { defaultBrandKitId: true },
-  });
   await prisma.brandKit.update({
-    where: { id: defaultBrandKitId },
+    where: { id: await getWorkspaceDefaultBrandKitId(prisma, SEED_IDS.WORKSPACE) },
     data: {
       customCss: {
         ...CONTRACT_CUSTOM_CSS,
@@ -413,32 +410,6 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
       customCssPrevious: { light: null, dark: CONTRACT_CUSTOM_CSS.dark, processorVersion: 0 },
     },
   });
-}
-
-/**
- * Brand kits (ENG-7670): one disposable kit each for `PATCH` and `DELETE /api/v3/brand-kits/{brandKitId}`,
- * neither used by a survey or as a default, so a key that may manage kits gets their 200 and 204. The read
- * kit is the seed workspace's own default kit (`read.brandKitId` and `read.defaultBrandKitId`), so
- * setting it as the workspace's default, or as a survey's kit, is a no-op that answers 200. The seed key
- * has no Access Control grant, so the kit operations themselves answer their documented 403 on real kits.
- * Kits reach SpiceDB through the outbox triggers, which the job drains.
- */
-async function seedBrandKits(organizationId: string): Promise<string> {
-  for (const [id, name] of [
-    [CONTRACT_IDS.BRAND_KIT_PATCH, "Contract fixture — brand kit patch"],
-    [CONTRACT_IDS.BRAND_KIT_DELETE, "Contract fixture — brand kit delete"],
-  ] as const) {
-    await prisma.brandKit.upsert({
-      where: { id },
-      update: {},
-      create: { id, name, organizationId, styling: { allowStyleOverwrite: true } },
-    });
-  }
-  const { defaultBrandKitId } = await prisma.workspace.findUniqueOrThrow({
-    where: { id: SEED_IDS.WORKSPACE },
-    select: { defaultBrandKitId: true },
-  });
-  return defaultBrandKitId;
 }
 
 /**
@@ -914,7 +885,16 @@ async function main(): Promise<void> {
 
   await seedContactsAndSegment();
   await seedDashboards(workspace.organizationId);
-  const readBrandKitId = await seedBrandKits(workspace.organizationId);
+  // The read kit is the seed workspace's default kit (`read.brandKitId`); the seed key has no Access
+  // Control grant, so the kit operations answer their documented 403 on real kits.
+  const readBrandKitId = await seedContractBrandKits(prisma, {
+    organizationId: workspace.organizationId,
+    workspaceId: SEED_IDS.WORKSPACE,
+    kits: [
+      { id: CONTRACT_IDS.BRAND_KIT_PATCH, name: "Contract fixture — brand kit patch" },
+      { id: CONTRACT_IDS.BRAND_KIT_DELETE, name: "Contract fixture — brand kit delete" },
+    ],
+  });
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
 
   // After the read survey's languages, which seed the workspace's en-US and de-DE. The read creative opens

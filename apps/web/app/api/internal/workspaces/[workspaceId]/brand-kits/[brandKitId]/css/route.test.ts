@@ -68,4 +68,17 @@ describe("GET /api/internal/workspaces/{workspaceId}/brand-kits/{brandKitId}/css
     expect((await get()).status).toBe(status);
     expect(mocks.getBrandKitDeliveredCss).not.toHaveBeenCalled();
   });
+
+  test("a check that fails for another reason (SpiceDB unreachable) is a 500, not a refusal", async () => {
+    mocks.assertCanUseBrandKit.mockRejectedValue(new Error("SpiceDB unreachable"));
+
+    expect((await get()).status).toBe(500);
+    expect(mocks.getBrandKitDeliveredCss).not.toHaveBeenCalled();
+  });
+
+  test("a kit without CSS answers null", async () => {
+    mocks.getBrandKitDeliveredCss.mockResolvedValue(undefined);
+
+    expect((await (await get()).json()).data).toEqual({ compiled: null });
+  });
 });

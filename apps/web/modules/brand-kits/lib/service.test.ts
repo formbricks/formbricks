@@ -1,8 +1,18 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { CUSTOM_CSS_PROCESSOR_VERSION } from "@/modules/custom-css/processor";
 import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
-import { listUsableBrandKitLooks, setWorkspaceDefaultBrandKit } from "./service";
+import {
+  getBrandKitDeliveredCss,
+  getSurveyBrandKit,
+  getSurveyBrandKitLook,
+  getWorkspaceDefaultBrandKit,
+  listUsableBrandKitLooks,
+  setWorkspaceDefaultBrandKit,
+} from "./service";
 
 const mocks = vi.hoisted(() => ({ listUsableBrandKits: vi.fn(), cacheDel: vi.fn() }));
 
@@ -17,7 +27,8 @@ vi.mock("@formbricks/database", () => ({
     $transaction: vi.fn(),
     $queryRaw: vi.fn(),
     workspace: { findUnique: vi.fn(), updateMany: vi.fn() },
-    brandKit: { findMany: vi.fn() },
+    survey: { findUnique: vi.fn() },
+    brandKit: { findMany: vi.fn(), findUnique: vi.fn() },
   },
 }));
 
@@ -147,5 +158,137 @@ describe("setWorkspaceDefaultBrandKit", () => {
       });
       expect(mocks.cacheDel).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("setWorkspaceDefaultBrandKit cache invalidation", () => {
+  beforeEach(() => {
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([STORED]);
+    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 1 });
+  });
+
+  test.each([
+    { name: "a failed invalidation", del: () => mocks.cacheDel.mockResolvedValue({ ok: false }) },
+    { name: "a throwing invalidation", del: () => mocks.cacheDel.mockRejectedValue(new Error("down")) },
+  ])("$name only warns: the change is saved", async ({ del }) => {
+    del();
+
+    expect(await setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID)).toEqual({
+      organizationId: STORED.organizationId,
+      previousBrandKitId: AEG_ID,
+    });
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ workspaceId: WORKSPACE_ID }),
+      "Could not invalidate the workspace state after a kit change"
+    );
+  });
+
+  test("an unknown workspace at the write throws, though it was read under the lock", async () => {
+    vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 0 });
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValueOnce(null);
+
+    await expect(setWorkspaceDefaultBrandKit(WORKSPACE_ID, PRO_ID)).rejects.toBeInstanceOf(
+      ResourceNotFoundError
+    );
+  });
+});
+
+const KIT_ROW = {
+  id: AEG_ID,
+  name: "AEG",
+  styling: {
+    allowStyleOverwrite: true,
+    roundness: "8px; } body { display: none",
+    brandColor: { light: "#000" },
+  },
+  logo: { url: "https://cdn.example.com/aeg.png" },
+  logoPlacement: "topLeft",
+};
+
+describe("a survey's kit", () => {
+  test("the look is the survey's kit as stored", async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue({ brandKit: KIT_ROW } as never);
+
+    expect(await getSurveyBrandKitLook("survey-1")).toBe(KIT_ROW);
+  });
+
+  test.each([
+    { name: "getSurveyBrandKitLook", read: getSurveyBrandKitLook },
+    { name: "getSurveyBrandKit", read: getSurveyBrandKit },
+  ])("$name throws for an unknown survey", async ({ read }) => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue(null);
+
+    await expect(read("survey-1")).rejects.toBeInstanceOf(ResourceNotFoundError);
+  });
+
+  test("the editor's kit drops unsafe theme values, keeps its CSS, and flags the Workspace default kit", async () => {
+    const customCss = { light: { source: "a{}", compiled: "a{}" } };
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+      workspace: { defaultBrandKitId: AEG_ID },
+      brandKit: { ...KIT_ROW, customCss },
+    } as never);
+
+    expect(await getSurveyBrandKit("survey-1")).toEqual({
+      id: AEG_ID,
+      name: "AEG",
+      styling: { allowStyleOverwrite: true, roundness: undefined, brandColor: { light: "#000" } },
+      logo: KIT_ROW.logo,
+      logoPlacement: "topLeft",
+      isWorkspaceDefault: true,
+      customCss,
+    });
+  });
+
+  test("a survey's kit that is not the workspace's default is not flagged", async () => {
+    vi.mocked(prisma.survey.findUnique).mockResolvedValue({
+      workspace: { defaultBrandKitId: PRO_ID },
+      brandKit: { ...KIT_ROW, customCss: null },
+    } as never);
+
+    expect((await getSurveyBrandKit("survey-1")).isWorkspaceDefault).toBe(false);
+  });
+});
+
+describe("getWorkspaceDefaultBrandKit", () => {
+  test("answers the workspace's default kit, flagged, without unsafe theme values", async () => {
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValue({ defaultBrandKit: KIT_ROW } as never);
+
+    expect(await getWorkspaceDefaultBrandKit(WORKSPACE_ID)).toEqual({
+      id: AEG_ID,
+      name: "AEG",
+      styling: { allowStyleOverwrite: true, roundness: undefined, brandColor: { light: "#000" } },
+      logo: KIT_ROW.logo,
+      logoPlacement: "topLeft",
+      isWorkspaceDefault: true,
+    });
+  });
+
+  test("throws for an unknown workspace", async () => {
+    vi.mocked(prisma.workspace.findUnique).mockResolvedValue(null);
+
+    await expect(getWorkspaceDefaultBrandKit(WORKSPACE_ID)).rejects.toBeInstanceOf(ResourceNotFoundError);
+  });
+});
+
+describe("getBrandKitDeliveredCss", () => {
+  test("delivers the kit's compiled CSS, never its source", async () => {
+    vi.mocked(prisma.brandKit.findUnique).mockResolvedValue({
+      customCss: {
+        light: { source: "/* source */ a{}", compiled: "a{}" },
+        dark: null,
+        processorVersion: CUSTOM_CSS_PROCESSOR_VERSION,
+      },
+    } as never);
+
+    expect(await getBrandKitDeliveredCss(AEG_ID)).toEqual({ light: "a{}" });
+  });
+
+  test.each([
+    { name: "an unknown kit", row: null },
+    { name: "a kit without CSS", row: { customCss: null } },
+  ])("$name delivers nothing", async ({ row }) => {
+    vi.mocked(prisma.brandKit.findUnique).mockResolvedValue(row as never);
+
+    expect(await getBrandKitDeliveredCss(AEG_ID)).toBeUndefined();
   });
 });

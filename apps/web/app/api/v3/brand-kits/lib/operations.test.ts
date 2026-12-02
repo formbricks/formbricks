@@ -2,13 +2,18 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { can } from "@/lib/authorization";
+import { resolveBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import {
   BrandKitAvailabilityInUseError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
+  BrandKitLimitReachedError,
+  BrandKitNameRequiredError,
+  BrandKitNotFoundError,
   BrandKitsPlanRequiredError,
 } from "@/modules/brand-kits/lib/kit-errors";
 import {
+  countBrandKitSurveysInWorkspaces,
   createBrandKit,
   deleteBrandKit,
   getBrandKit,
@@ -31,7 +36,13 @@ import {
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/authorization", () => ({ can: vi.fn() }));
+vi.mock("@/lib/authorization/context", () => ({
+  recordMcpReachConfirmed: vi.fn(),
+  recordMcpReachDenied: vi.fn(),
+}));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({ resolveBrandKitMcpReach: vi.fn() }));
 vi.mock("@/modules/brand-kits/lib/kits", () => ({
+  countBrandKitSurveysInWorkspaces: vi.fn(),
   createBrandKit: vi.fn(),
   deleteBrandKit: vi.fn(),
   getBrandKit: vi.fn(),
@@ -404,5 +415,148 @@ describe("delete", () => {
     const body = await json(response);
     expect(body.code).toBe("brand_kit_in_use");
     expect(body.details).toMatchObject({ isOrganizationDefault: true, surveyCount: 1 });
+  });
+});
+
+describe("errors", () => {
+  test("a kit deleted between the access check and the read is 404", async () => {
+    vi.mocked(getBrandKit).mockRejectedValue(new BrandKitNotFoundError());
+
+    const response = await getV3BrandKit({ ...base, authentication: session, brandKitId });
+
+    expect(response.status).toBe(404);
+  });
+
+  test("a kit gone by the time the read runs is 404", async () => {
+    vi.mocked(getBrandKit).mockResolvedValue(null);
+
+    expect((await getV3BrandKit({ ...base, authentication: session, brandKitId })).status).toBe(404);
+  });
+
+  test("an unexpected error in a list answers 500, not the kit error mapping", async () => {
+    vi.mocked(listBrandKitDetails).mockRejectedValue(new Error("connection lost"));
+
+    const response = await listV3BrandKits({ ...base, authentication: session, organizationId, limit: 10 });
+
+    expect(response.status).toBe(500);
+  });
+
+  test("a blank name on create answers 422 brand_kit_name_required", async () => {
+    vi.mocked(createBrandKit).mockRejectedValue(new BrandKitNameRequiredError());
+
+    const response = await createV3BrandKit({
+      ...base,
+      authentication: session,
+      body: { organizationId, name: " " },
+    });
+
+    expect(response.status).toBe(422);
+    const body = await json(response);
+    expect(body.code).toBe("brand_kit_name_required");
+    expect(body.invalid_params?.[0]).toMatchObject({ name: "name", code: "missing_required_field" });
+  });
+
+  test("an organization at the kit limit answers 422 with the count and the limit", async () => {
+    vi.mocked(createBrandKit).mockRejectedValue(new BrandKitLimitReachedError(100, 100));
+
+    const response = await createV3BrandKit({
+      ...base,
+      authentication: session,
+      body: { organizationId, name: "AEG" },
+    });
+
+    expect(response.status).toBe(422);
+    const body = await json(response);
+    expect(body.code).toBe("brand_kit_limit_reached");
+    expect(body.details).toEqual({ count: 100, limit: 100 });
+  });
+
+  test("a created kit gone before it is read back answers 404", async () => {
+    vi.mocked(createBrandKit).mockResolvedValue({ id: brandKitId });
+    vi.mocked(getBrandKit).mockResolvedValue(null);
+
+    const response = await createV3BrandKit({
+      ...base,
+      authentication: session,
+      body: { organizationId, name: "AEG" },
+    });
+
+    expect(response.status).toBe(404);
+  });
+});
+
+describe("patch audit", () => {
+  test("audits the kit before the save and the saved fields, without its usage", async () => {
+    const previous = { name: "Old" } as never;
+    vi.mocked(updateBrandKit).mockResolvedValue({ kit, customCssWarnings: [], previous });
+    const log = {} as Record<string, unknown>;
+
+    const response = await patchV3BrandKit({
+      ...base,
+      authentication: session,
+      brandKitId,
+      body: { name: "AEG" },
+      auditLog: log as never,
+    });
+
+    expect(response.status).toBe(200);
+    expect(log.targetId).toBe(brandKitId);
+    expect(log.organizationId).toBe(organizationId);
+    expect(log.oldObject).toBe(previous);
+    expect(log.newObject).toMatchObject({ id: brandKitId, name: "AEG" });
+    expect(log.newObject).not.toHaveProperty("surveyCount");
+    expect(log.newObject).not.toHaveProperty("defaultForWorkspaces");
+  });
+});
+
+describe("under an MCP grant limited to selected workspaces", () => {
+  const reachedWorkspaceId = "clwsp00000000000000000002";
+  const reach = {
+    canManage: true,
+    workspaceIds: new Set([reachedWorkspaceId]),
+    brandKitIds: new Set([brandKitId]),
+  };
+  const twoWorkspaceKit: TBrandKit = {
+    ...kit,
+    availableWorkspaceIds: [workspaceId, reachedWorkspaceId],
+    defaultForWorkspaces: [
+      { id: workspaceId, name: "Germany" },
+      { id: reachedWorkspaceId, name: "Norway" },
+    ],
+  };
+
+  beforeEach(() => {
+    vi.mocked(resolveBrandKitMcpReach).mockResolvedValue(reach);
+    vi.mocked(countBrandKitSurveysInWorkspaces).mockResolvedValue(new Map([[brandKitId, 1]]));
+  });
+
+  test("a kit shows only the reached workspaces and the surveys counted in them", async () => {
+    vi.mocked(getBrandKit).mockResolvedValue(twoWorkspaceKit);
+
+    const response = await getV3BrandKit({ ...base, authentication: session, brandKitId });
+
+    expect(response.status).toBe(200);
+    expect((await json(response)).data).toMatchObject({
+      availability: { type: "workspaces", workspaceIds: [reachedWorkspaceId] },
+      defaultForWorkspaces: [{ id: reachedWorkspaceId, name: "Norway" }],
+      surveyCount: 1,
+    });
+    expect(countBrandKitSurveysInWorkspaces).toHaveBeenCalledWith([brandKitId], [reachedWorkspaceId]);
+  });
+
+  test("a list leaves out the kits the grant does not reach, and counts none for a kit without surveys", async () => {
+    const otherKit: TBrandKit = { ...kit, id: "clkit00000000000000000002", name: "Zanussi" };
+    vi.mocked(listBrandKitDetails).mockResolvedValue({
+      kits: [{ ...twoWorkspaceKit, availability: "all", availableWorkspaceIds: [] }, otherKit],
+      hasMore: false,
+    });
+    vi.mocked(countBrandKitSurveysInWorkspaces).mockResolvedValue(new Map());
+
+    const response = await listV3BrandKits({ ...base, authentication: session, organizationId, limit: 10 });
+
+    expect(response.status).toBe(200);
+    const data = (await response.json()).data as Record<string, unknown>[];
+    expect(data).toHaveLength(1);
+    expect(data[0]).toMatchObject({ id: brandKitId, availability: { type: "all" }, surveyCount: 0 });
   });
 });
