@@ -153,7 +153,12 @@ export const createHarness = async ({
       for (let elapsed = 0; elapsed <= maxMs; elapsed += 50) {
         await advance(0);
         const result = resultOf(id);
-        if (result) return result;
+        if (result) {
+          // Whatever the command scheduled for now (a survey with no delay) runs before the test looks.
+          // The fake clock runs a zero timeout set during a tick 1 ms later.
+          await advance(1);
+          return result;
+        }
         await advance(50);
       }
       throw new Error(`No answer to "${name}" within ${maxMs.toString()} ms`);
