@@ -52,10 +52,13 @@ describe("copyUserLegacyTwoFactor", () => {
     await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
     await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
 
-    const ids = prisma.$executeRaw.mock.calls.map(([, id]) => id);
-    expect(ids).toHaveLength(2);
-    expect(ids[0]).toEqual(expect.any(String));
-    expect(ids[0]).not.toBe(ids[1]);
+    // Whatever its position, the id is the one bound value that isn't the user's data.
+    const known = new Set(["ba-secret", "ba-codes", "user_1", "enc-secret", "enc-codes"]);
+    const ids = prisma.$executeRaw.mock.calls.map(([, ...values]) =>
+      values.filter((value) => !known.has(value as string))
+    );
+    expect(ids).toEqual([[expect.any(String)], [expect.any(String)]]);
+    expect(ids[0][0]).not.toBe(ids[1][0]);
   });
 
   test("copies a setup with no stored backup codes, guarding on the column being null", async () => {

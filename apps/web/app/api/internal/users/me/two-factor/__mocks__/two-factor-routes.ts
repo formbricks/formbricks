@@ -149,6 +149,8 @@ beforeEach(() => {
   mockUserRow(user());
   prisma.user.update.mockResolvedValue({} as never);
   prisma.user.updateMany.mockResolvedValue({ count: 1 });
+  // The row writes run in an interactive transaction; here it runs on the same mock.
+  prisma.$transaction.mockImplementation(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
   mocks.verifyUserPassword.mockResolvedValue(true);
   mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);

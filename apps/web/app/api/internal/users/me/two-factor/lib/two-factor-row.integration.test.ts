@@ -1,0 +1,116 @@
+import { beforeEach, describe, expect, test } from "vitest";
+import { prisma } from "@formbricks/database";
+import { lockUserRow, waitForBlockOn } from "@/integration/postgres-locks";
+import { resetDb } from "@/integration/reset-db";
+import { clearInertTwoFactorRow, turnOnForSignIn } from "./two-factor-row";
+
+/**
+ * The two writes that decide from both the user's 2FA flag and the `TwoFactor` row, against real Postgres:
+ * a start-over (clear a verified row while 2FA is off) and a confirmation (set the flag while the verified
+ * row exists). Each takes the user's row first, so neither acts on a state the other has just changed:
+ * 2FA never ends up on with no verified row behind it.
+ */
+const seed = async (twoFactorEnabled: boolean, verified: boolean | null) => {
+  const user = await prisma.user.create({
+    data: {
+      email: `row-${Math.random().toString(36).slice(2)}@example.com`,
+      name: "Row",
+      emailVerified: true,
+      twoFactorEnabled,
+      twoFactorSecret: "legacy-secret",
+      backupCodes: "legacy-codes",
+    },
+  });
+  if (verified !== null) {
+    await prisma.twoFactor.create({
+      data: { userId: user.id, secret: "s", backupCodes: "b", verified, lastAcceptedStep: 1 },
+    });
+  }
+  return user.id;
+};
+
+const state = async (userId: string) => ({
+  user: await prisma.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { twoFactorEnabled: true, twoFactorSecret: true, backupCodes: true },
+  }),
+  row: await prisma.twoFactor.findUnique({ where: { userId }, select: { verified: true } }),
+});
+
+beforeEach(async () => {
+  await resetDb();
+});
+
+describe("clearInertTwoFactorRow", () => {
+  test("clears a verified row while 2FA is off, even one that accepted a code", async () => {
+    const userId = await seed(false, true);
+    expect(await clearInertTwoFactorRow(userId)).toBe(true);
+    expect((await state(userId)).row).toBeNull();
+  });
+
+  test.each([
+    ["2FA is on", true, true],
+    ["the row is pending", false, false],
+  ])("keeps the row when %s", async (_name, enabled, verified) => {
+    const userId = await seed(enabled, verified);
+    expect(await clearInertTwoFactorRow(userId)).toBe(false);
+    expect((await state(userId)).row).toEqual({ verified });
+  });
+
+  test("waits for a confirmation that holds the user, then keeps the row it turned on", async () => {
+    const userId = await seed(false, true);
+    let cleared: Promise<boolean> | undefined;
+
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUserRow(tx, userId);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+        cleared = clearInertTwoFactorRow(userId);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 15_000 }
+    );
+
+    expect(await cleared).toBe(false);
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
+  });
+});
+
+describe("turnOnForSignIn", () => {
+  test("sets the flag and clears the old setup columns while the verified row exists", async () => {
+    const userId = await seed(false, true);
+    expect(await turnOnForSignIn(userId)).toBe(true);
+    expect((await state(userId)).user).toEqual({
+      twoFactorEnabled: true,
+      twoFactorSecret: null,
+      backupCodes: null,
+    });
+  });
+
+  test.each([
+    ["no row", null],
+    ["a pending row", false],
+  ])("leaves the flag off with %s", async (_name, verified) => {
+    const userId = await seed(false, verified);
+    expect(await turnOnForSignIn(userId)).toBe(false);
+    expect((await state(userId)).user.twoFactorEnabled).toBe(false);
+  });
+
+  test("waits for a start-over that holds the user, then leaves 2FA off once the row is gone", async () => {
+    const userId = await seed(false, true);
+    let turnedOn: Promise<boolean> | undefined;
+
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUserRow(tx, userId);
+        await tx.twoFactor.deleteMany({ where: { userId } });
+        turnedOn = turnOnForSignIn(userId);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 15_000 }
+    );
+
+    expect(await turnedOn).toBe(false);
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: false }, row: null });
+  });
+});

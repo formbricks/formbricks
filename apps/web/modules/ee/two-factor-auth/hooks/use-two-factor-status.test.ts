@@ -43,4 +43,21 @@ describe("useTwoFactorStatus", () => {
     expect(result.current).toEqual({ enabled: true, hasPendingSetup: false });
     expect(fetch).not.toHaveBeenCalled();
   });
+
+  test("takes a new status the page renders with, after a mutation wrote another", async () => {
+    const { queryClient, wrapper } = createQueryWrapper();
+    const { result, rerender } = renderHook(
+      ({ status }: { status: { enabled: boolean; hasPendingSetup: boolean } }) => useTwoFactorStatus(status),
+      { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false } } }
+    );
+
+    act(() => updateTwoFactorStatus(queryClient, { hasPendingSetup: true }));
+    await waitFor(() => expect(result.current).toEqual({ enabled: false, hasPendingSetup: true }));
+
+    // Turned on in another tab, then the page refreshed.
+    rerender({ status: { enabled: true, hasPendingSetup: false } });
+
+    await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
+    expect(fetch).not.toHaveBeenCalled();
+  });
 });
