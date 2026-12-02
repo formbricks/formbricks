@@ -264,6 +264,8 @@ export const ThemeStylingPreviewSurvey = ({
               workspaceId={workspace.id}
               previewSurvey
               disableLinks
+              // In flow, so the button takes the logo's width and center or end alignment lands right.
+              position="inline"
             />
           </button>
         )}
