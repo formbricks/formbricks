@@ -8,6 +8,9 @@ import { POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
   convert: vi.fn(),
+  inspectImages: vi.fn(),
+  decodeImage: vi.fn(),
+  disposeImages: vi.fn(),
   can: vi.fn(),
   assertCan: vi.fn(),
   getSession: vi.fn(),
@@ -16,6 +19,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("heic-convert", () => ({ default: mocks.convert }));
+vi.mock("heic-decode", () => ({ default: { all: mocks.inspectImages } }));
 vi.mock("@/lib/authorization", () => ({ can: mocks.can, assertCan: mocks.assertCan }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -52,12 +56,103 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mocks.applyRateLimit.mockResolvedValue(undefined);
+  mocks.inspectImages.mockResolvedValue(
+    Object.assign([{ width: 4000, height: 3000, decode: mocks.decodeImage }], {
+      dispose: mocks.disposeImages,
+    })
+  );
   mocks.convert.mockResolvedValue(
     JPEG_BYTES.buffer.slice(JPEG_BYTES.byteOffset, JPEG_BYTES.byteOffset + JPEG_BYTES.length)
   );
 });
 
 describe("POST /api/internal/heic-conversions", () => {
+  test.each([
+    [9999, 10000, 200],
+    [10000, 10000, 200],
+    [10001, 10000, 422],
+  ])("checks %i × %i pixels before conversion (HTTP %i)", async (width, height, status) => {
+    mocks.inspectImages.mockResolvedValueOnce(
+      Object.assign([{ width, height, decode: mocks.decodeImage }], { dispose: mocks.disposeImages })
+    );
+
+    const response = await convertImage();
+
+    expect(response.status).toBe(status);
+    expect(mocks.decodeImage).not.toHaveBeenCalled();
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
+    if (status === 422) {
+      expect(mocks.convert).not.toHaveBeenCalled();
+      expect((await response.json()).detail).toBe("The image exceeds the 100 megapixel conversion limit.");
+    } else {
+      expect(mocks.convert).toHaveBeenCalledOnce();
+      expect(mocks.disposeImages.mock.invocationCallOrder[0]).toBeLessThan(
+        mocks.convert.mock.invocationCallOrder[0]
+      );
+      expect(mocks.inspectImages.mock.calls[0][0].buffer).toBe(mocks.convert.mock.calls[0][0].buffer);
+    }
+  });
+
+  test.each([
+    [0, 100],
+    [-1, 100],
+    [100, 0],
+    [100, -1],
+    [1.5, 100],
+    [100, 1.5],
+    [Number.NaN, 100],
+    [100, Number.POSITIVE_INFINITY],
+    [Number.MAX_SAFE_INTEGER + 1, 1],
+    [1, Number.MAX_SAFE_INTEGER + 1],
+  ])("refuses invalid dimensions %s × %s without conversion", async (width, height) => {
+    mocks.inspectImages.mockResolvedValueOnce(
+      Object.assign([{ width, height, decode: mocks.decodeImage }], { dispose: mocks.disposeImages })
+    );
+
+    const response = await convertImage();
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).detail).toBe("The image is not a HEIC image that can be converted.");
+    expect(mocks.convert).not.toHaveBeenCalled();
+    expect(mocks.decodeImage).not.toHaveBeenCalled();
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
+  });
+
+  test("refuses an empty image list and disposes its resources", async () => {
+    mocks.inspectImages.mockResolvedValueOnce(Object.assign([], { dispose: mocks.disposeImages }));
+
+    expect((await convertImage()).status).toBe(422);
+    expect(mocks.convert).not.toHaveBeenCalled();
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
+  });
+
+  test("returns a fixed 422 when metadata cannot be read", async () => {
+    mocks.inspectImages.mockRejectedValueOnce(new Error("attacker-controlled metadata"));
+
+    const response = await convertImage();
+
+    expect(response.status).toBe(422);
+    expect((await response.json()).detail).toBe("The image is not a HEIC image that can be converted.");
+    expect(mocks.convert).not.toHaveBeenCalled();
+  });
+
+  test("checks the first image, which is the one the converter uses", async () => {
+    mocks.inspectImages.mockResolvedValueOnce(
+      Object.assign(
+        [
+          { width: 4000, height: 3000, decode: mocks.decodeImage },
+          { width: 32768, height: 32768, decode: mocks.decodeImage },
+        ],
+        { dispose: mocks.disposeImages }
+      )
+    );
+
+    expect((await convertImage()).status).toBe(200);
+    expect(mocks.convert).toHaveBeenCalledOnce();
+    expect(mocks.decodeImage).not.toHaveBeenCalled();
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
+  });
+
   test("converts a HEIC image to a JPEG at quality 0.9 and returns it base64-encoded", async () => {
     const response = await convertImage();
 
@@ -116,6 +211,7 @@ describe("POST /api/internal/heic-conversions", () => {
 
     expect(response.status).toBe(422);
     expect((await response.json()).detail).toBe("The image is not a HEIC image that can be converted.");
+    expect(mocks.disposeImages).toHaveBeenCalledOnce();
   });
 
   test("converts an image of 2 MiB, the most the server action accepted, and refuses a byte more", async () => {

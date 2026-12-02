@@ -658,7 +658,13 @@ describe("count_feedback_records", () => {
   test("passes the filters through and returns the count", async () => {
     vi.mocked(countV3FeedbackRecords).mockResolvedValue(
       successResponse(
-        { count: 7, dataset_id: directoryId, dataset_name: "Support" },
+        {
+          count: 7,
+          datasetId: directoryId,
+          datasetName: "Support",
+          dataset_id: directoryId,
+          dataset_name: "Support",
+        },
         { requestId: "req_tool" }
       )
     );
@@ -672,6 +678,12 @@ describe("count_feedback_records", () => {
       expect.objectContaining({ workspaceId, user_id: "user-1", field_type: "text", instance: "/api/mcp" })
     );
     expect(result.structuredContent.data).toHaveProperty("count", 7);
+    expect(result.structuredContent.data).toMatchObject({
+      datasetId: directoryId,
+      datasetName: "Support",
+      dataset_id: directoryId,
+      dataset_name: "Support",
+    });
   });
 
   test("requires the read scope", async () => {
