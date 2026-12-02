@@ -65,14 +65,14 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   test("sets User.twoFactorEnabled itself and clears the old setup columns", async () => {
     await confirm({ code: "123456" });
 
-    expect(prisma.user.update).toHaveBeenCalledWith({
-      where: { id: USER_ID },
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: USER_ID, twoFactor: { is: { verified: true } } },
       data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
     });
   });
 
   test("carries on when setting the flag fails but Better Auth already set it", async () => {
-    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
     mockUserRow(user({ twoFactorEnabled: true }));
     // The route's own read comes first; the re-check after the failed write sees the flag on.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
@@ -85,8 +85,18 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
   });
 
+  test("doesn't turn 2FA on when the verified row is gone by the time the flag is set", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+  });
+
   test("when the flag can't be set, puts the setup back to pending and answers a coded 500, keeping the new session", async () => {
-    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
 
     const response = await confirm({ code: "123456" });
 

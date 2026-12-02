@@ -148,7 +148,7 @@ beforeEach(() => {
   mocks.getSession.mockResolvedValue({ user: { id: USER_ID } });
   mockUserRow(user());
   prisma.user.update.mockResolvedValue({} as never);
-  prisma.user.updateMany.mockResolvedValue({ count: 0 });
+  prisma.user.updateMany.mockResolvedValue({ count: 1 });
   mocks.verifyUserPassword.mockResolvedValue(true);
   mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);

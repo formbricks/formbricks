@@ -158,16 +158,16 @@ const lockedOut = async (userId: string, { requestId, instance }: TRequestContex
 };
 
 /**
- * Deletes a verified row while 2FA is off, and says whether there was one: left by a turn-off that cleared
- * only the `User` columns (5.2 kept the row). Sign-in ignores it, since it reads `User.twoFactorEnabled`,
- * but Better Auth's enable refuses to replace a verified row, so the user could never set 2FA up again and
- * would be told it is already on. One statement, and only while 2FA is still off and the row has never
- * accepted a code: every setup confirmed since 6.3 claims a step, so a row confirmed a moment ago, whose
- * `User` flag a stale session snapshot left for the route to set, is never taken for a leftover.
+ * Deletes a verified row while 2FA is off, and says whether there was one. Sign-in ignores such a row,
+ * since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to replace it, so the user could
+ * never set 2FA up again and would be told it is already on. It is left by a 5.2 turn-off that cleared only
+ * the `User` columns, or by a confirmation whose flag write failed. One statement, and only while 2FA is
+ * still off: a confirmation racing it sets the flag only while its verified row exists
+ * (`turnOnForSignIn`), so 2FA never comes on without a row behind it.
  */
 const clearInertTwoFactorRow = async (userId: string): Promise<boolean> => {
   const { count } = await prisma.twoFactor.deleteMany({
-    where: { userId, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
+    where: { userId, verified: true, user: { twoFactorEnabled: false } },
   });
   return count > 0;
 };
@@ -291,16 +291,18 @@ const readBackupCodesOnce = async (userId: string): Promise<string[] | null> => 
  * while sign-in still skipped the second factor. Old setup columns from before 6.3 are cleared in the same
  * write, so the verify-hook fallback can never copy an abandoned secret back.
  *
- * When the write fails and the flag is still off, the row goes back to pending, so the user isn't stuck
- * with a verified row that turning on and turning off both refuse: the next code confirms it again.
+ * The flag is set only while the verified row exists, so a "start over" racing this confirmation can't
+ * leave 2FA on with nothing to check a code against. When the write fails and the flag is still off, the
+ * row goes back to pending and the next code confirms it again. If that fails too, the verified row stays
+ * with 2FA off, and starting over clears it (`clearInertTwoFactorRow`).
  */
 const turnOnForSignIn = async (userId: string): Promise<boolean> => {
   try {
-    await prisma.user.update({
-      where: { id: userId },
+    const { count } = await prisma.user.updateMany({
+      where: { id: userId, twoFactor: { is: { verified: true } } },
       data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
     });
-    return true;
+    return count > 0;
   } catch (error) {
     logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");
   }

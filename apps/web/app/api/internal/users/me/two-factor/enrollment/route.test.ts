@@ -62,7 +62,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
 
     expect(response.status).toBe(201);
     expect(prisma.twoFactor.deleteMany).toHaveBeenCalledWith({
-      where: { userId: USER_ID, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
+      where: { userId: USER_ID, verified: true, user: { twoFactorEnabled: false } },
     });
     expect(mocks.enableTwoFactor).toHaveBeenCalledTimes(2);
   });
@@ -76,7 +76,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
   });
 
   test.each([
-    ["a row that accepted a code", 0, 1],
+    ["a row 2FA is on for", 0, 1],
     ["a row still refused after it was cleared", 1, 2],
   ])("answers 409 for %s", async (_name, cleared, enableCalls) => {
     mockUserRow(user({ twoFactor: { verified: true } }));
