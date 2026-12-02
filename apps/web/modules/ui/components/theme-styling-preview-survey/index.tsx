@@ -386,8 +386,8 @@ export const ThemeStylingPreviewSurvey = ({
           />
         )}
 
-        {/* Survey type on the left, Light / Dark on the right. */}
-        <div className={cn("mt-2 flex items-center justify-between gap-2", previewSize.width)}>
+        {/* Survey type on the left, Light / Dark on the right; it wraps below when the pane is narrow. */}
+        <div className={cn("mt-2 flex flex-wrap items-center justify-between gap-2", previewSize.width)}>
           <PreviewTypeSwitch
             selected={previewType}
             appearance={appearance}
