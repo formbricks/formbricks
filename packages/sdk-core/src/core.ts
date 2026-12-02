@@ -12,6 +12,7 @@ import { cancelAllTimers } from "@/bridge/timers";
 import { PROTOCOL, type THost, type TLogLevel, type TPlatform, type TSdkCore } from "@/bridge/types";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { adoptOldSdkData } from "@/lib/common/old-sdk-data";
 import { closeOpenShows, receiveSurveyCallback, receiveSurveyEnd } from "@/lib/survey/widget";
 
 /** SDK Core's own semver, from `package.json`; a major is a protocol bump. */
@@ -39,7 +40,13 @@ const start = (message: Record<string, unknown>): void => {
     preferredLanguages: toStringList(message.preferredLanguages),
   });
   Logger.getInstance().configure({ logLevel });
-  Config.getInstance().loadSaved(typeof message.saved === "string" ? message.saved : null);
+  const config = Config.getInstance();
+  config.loadSaved(typeof message.saved === "string" ? message.saved : null);
+  // The shell hands Old SDK data over only when its own key is empty (spec section 4); saved data wins.
+  if (message.oldSdkData !== undefined) {
+    const oldSdkUser = adoptOldSdkData(message.oldSdkData);
+    if (oldSdkUser) config.loadOldSdkUser(oldSdkUser);
+  }
 
   sendToShell({ type: "ready", protocol: PROTOCOL, coreVersion: __SDK_CORE_VERSION__ });
 };

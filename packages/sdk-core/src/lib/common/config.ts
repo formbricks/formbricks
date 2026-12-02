@@ -1,5 +1,6 @@
 import { sendToShell } from "@/bridge/host";
-import type { TConfig, TConfigUpdateInput } from "@/types/config";
+import { keepUnknownFields } from "@/lib/common/saved-data";
+import type { TConfig, TConfigUpdateInput, TUserState } from "@/types/config";
 
 /**
  * The saved data. The shell owns the storage key and hands its value over once, as `start.saved`; after
@@ -9,6 +10,8 @@ import type { TConfig, TConfigUpdateInput } from "@/types/config";
 export class Config {
   private static instance: Config | null = null;
   private config: TConfig | null = null;
+  /** The value last loaded or saved, with the fields a newer SDK Core wrote that this one doesn't know. */
+  private saved: unknown = null;
 
   private constructor() {}
 
@@ -24,10 +27,23 @@ export class Config {
   public loadSaved(saved: string | null): void {
     if (!saved) return;
     try {
-      this.config = JSON.parse(saved) as TConfig;
+      this.saved = JSON.parse(saved);
+      this.config = this.saved as TConfig;
     } catch {
       this.config = null;
     }
+  }
+
+  /**
+   * Adopts the user part of the Old SDK data (spec section 4) when nothing was saved. Held in memory only:
+   * the first setup saves it with its workspace, and the shell writes its migration marker on that first
+   * `storage.save`. If the app stops before then, the next start hands the Old SDK data over again.
+   */
+  public loadOldSdkUser(user: TUserState): void {
+    if (this.config) return;
+    // Like a saved error state, this holds part of the saved data only; setup completes it.
+    const partial: Partial<TConfig> = { user, status: { value: "success", expiresAt: null } };
+    this.config = partial as TConfig;
   }
 
   public update(newConfig: TConfigUpdateInput): void {
@@ -56,11 +72,14 @@ export class Config {
   }
 
   private saveToStorage(): void {
-    sendToShell({ type: "storage.save", value: JSON.stringify(this.config) });
+    // Saved data only gains fields: what this copy doesn't know goes back out unchanged.
+    this.saved = keepUnknownFields(this.saved, this.config);
+    sendToShell({ type: "storage.save", value: JSON.stringify(this.saved) });
   }
 
   public resetConfig(): void {
     this.config = null;
+    this.saved = null;
     sendToShell({ type: "storage.remove" });
   }
 }
