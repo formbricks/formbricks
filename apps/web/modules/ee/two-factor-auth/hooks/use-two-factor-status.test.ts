@@ -19,6 +19,7 @@ describe("useTwoFactorStatus", () => {
   });
 
   test("starts from the page's status and never fetches it", () => {
+    const consoleError = vi.spyOn(console, "error");
     const { wrapper } = createQueryWrapper();
 
     const { result } = renderHook(() => useTwoFactorStatus({ enabled: true, hasPendingSetup: false }), {
@@ -27,6 +28,9 @@ describe("useTwoFactorStatus", () => {
 
     expect(result.current).toEqual({ enabled: true, hasPendingSetup: false });
     expect(fetch).not.toHaveBeenCalled();
+    // TanStack Query reports a query with no `queryFn` as a configuration error on every render.
+    expect(consoleError).not.toHaveBeenCalled();
+    consoleError.mockRestore();
   });
 
   test("follows a write to the cache, and a re-render with the page's old status doesn't undo it", async () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { type TTwoFactorStatus, twoFactorKeys } from "@/modules/ee/two-factor-auth/lib/query";
 
@@ -9,7 +9,7 @@ const sameStatus = (a: TTwoFactorStatus, b: TTwoFactorStatus) =>
 
 /**
  * The user's 2FA setting. No route reads it, so the server-rendered page seeds it and it is never fetched
- * (no `queryFn`, disabled): the 2FA mutations write each response into it (`updateTwoFactorStatus`).
+ * (`skipToken` as its `queryFn`): the 2FA mutations write each response into it (`updateTwoFactorStatus`).
  *
  * When the page renders again with a different status (a refresh after a change made elsewhere), that
  * status replaces the cached one: the page read it after the change. A re-render with the same props
@@ -25,10 +25,12 @@ export const useTwoFactorStatus = (pageStatus: TTwoFactorStatus): TTwoFactorStat
     queryClient.setQueryData(twoFactorKeys.status(), pageStatus);
   }, [pageStatus, queryClient]);
 
-  return useQuery({
+  const { data } = useQuery({
     queryKey: twoFactorKeys.status(),
     initialData: pageStatus,
+    queryFn: skipToken,
     staleTime: Infinity,
-    enabled: false,
-  }).data;
+  });
+  // Always set (`initialData`); with `skipToken` the types just don't carry that over.
+  return data ?? pageStatus;
 };
