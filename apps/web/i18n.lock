@@ -3111,6 +3111,7 @@ checksums:
     workspace/languages/remove_language_from_surveys_to_remove_it_from_workspace: 61bc96f9db31a29a649cc9ecd684bc39
     workspace/languages/search_items: b54b751c8b075200be579d6c8e58096b
     workspace/look/add_background_color: 9be512ee1246e32d3958c56097d202d9
+    workspace/look/add_background_color_description: adb6fcb392862b3d0e9420d9b5405ddb
     workspace/look/advanced_styling_field_border_radius: 63b8f3541a9792d705e67d5aca7b6451
     workspace/look/advanced_styling_field_button_bg: fc103ab926721e6213d39cc1f913c018
     workspace/look/advanced_styling_field_button_bg_description: b8195c91717d8ba6e14cd83396caebe5

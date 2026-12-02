@@ -10,13 +10,13 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { getDarkDisplayColor } from "@/lib/styling/dark-mode";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { CardArrangementTabs } from "@/modules/ui/components/card-arrangement-tabs";
 import { CardWidthTabs } from "@/modules/ui/components/card-width-tabs";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
+import { FormControl, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { useStylingAppearance } from "@/modules/ui/components/styling-appearance";
 import { ColorField, DimensionInput } from "@/modules/ui/components/styling-fields";
-import { Switch } from "@/modules/ui/components/switch";
 
 type CardStylingSettingsProps = {
   readonly open: boolean;
@@ -183,31 +183,22 @@ export const CardStylingSettings = ({
               name="highlightBorderColor"
               render={({ field }) => (
                 <FormItem className="flex w-full flex-col gap-4 gap-y-0">
-                  <div className="flex items-center gap-2">
-                    <FormControl>
-                      <Switch
-                        id="highlightBorderColor"
-                        checked={!!field.value}
-                        onCheckedChange={(checked) => {
-                          if (!checked) {
-                            field.onChange(null);
-                            return;
-                          }
-                          field.onChange({
-                            light: STYLE_DEFAULTS.highlightBorderColor?.light,
-                          });
-                        }}
-                      />
-                    </FormControl>
-                    <div>
-                      <FormLabel className="text-sm font-normal">
-                        {t("workspace.surveys.edit.add_highlight_border")}
-                      </FormLabel>
-                      <FormDescription className="text-xs">
-                        {t("workspace.surveys.edit.add_highlight_border_description")}
-                      </FormDescription>
-                    </div>
-                  </div>
+                  <AdvancedOptionToggle
+                    htmlId="highlightBorderColor"
+                    isChecked={!!field.value}
+                    onToggle={(checked) => {
+                      if (!checked) {
+                        field.onChange(null);
+                        return;
+                      }
+                      field.onChange({
+                        light: STYLE_DEFAULTS.highlightBorderColor?.light,
+                      });
+                    }}
+                    title={t("workspace.surveys.edit.add_highlight_border")}
+                    description={t("workspace.surveys.edit.add_highlight_border_description")}
+                    customContainerClass="p-0"
+                  />
 
                   {!!field.value && (
                     <FormControl>
@@ -258,24 +249,14 @@ export const CardStylingSettings = ({
                 control={form.control}
                 name="hideProgressBar"
                 render={({ field }) => (
-                  <FormItem className="flex w-full items-center gap-2 gap-y-0">
-                    <FormControl>
-                      <Switch
-                        id="hideProgressBar"
-                        checked={!!field.value}
-                        onCheckedChange={(checked) => field.onChange(checked)}
-                      />
-                    </FormControl>
-
-                    <div>
-                      <FormLabel className="text-sm font-normal">
-                        {t("workspace.surveys.edit.hide_progress_bar")}
-                      </FormLabel>
-                      <FormDescription className="text-xs">
-                        {t("workspace.surveys.edit.disable_the_visibility_of_survey_progress")}
-                      </FormDescription>
-                    </div>
-                  </FormItem>
+                  <AdvancedOptionToggle
+                    htmlId="hideProgressBar"
+                    isChecked={!!field.value}
+                    onToggle={(checked) => field.onChange(checked)}
+                    title={t("workspace.surveys.edit.hide_progress_bar")}
+                    description={t("workspace.surveys.edit.disable_the_visibility_of_survey_progress")}
+                    customContainerClass="p-0"
+                  />
                 )}
               />
             </div>

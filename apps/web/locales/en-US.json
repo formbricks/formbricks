@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "Add background color",
+      "add_background_color_description": "Add a background color to the logo container.",
       "advanced_styling_field_border_radius": "Border Radius",
       "advanced_styling_field_button_bg": "Button Background",
       "advanced_styling_field_button_bg_description": "Fills the “Next” / “Submit” button.",

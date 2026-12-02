@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "Lägg till bakgrundsfärg",
+      "add_background_color_description": "Lägg till en bakgrundsfärg i logotypbehållaren.",
       "advanced_styling_field_border_radius": "Hörnradie",
       "advanced_styling_field_button_bg": "Knappens bakgrund",
       "advanced_styling_field_button_bg_description": "Fyller knappen ”Nästa” / ”Skicka”.",

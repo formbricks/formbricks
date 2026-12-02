@@ -23,17 +23,10 @@ import { brandKitEditorPath, brandKitsSettingsPath } from "@/modules/brand-kits/
 import { type TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
-import {
-  FormControl,
-  FormDescription,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormProvider,
-} from "@/modules/ui/components/form";
-import { Switch } from "@/modules/ui/components/switch";
+import { FormProvider } from "@/modules/ui/components/form";
 
 interface StylingViewProps {
   readonly workspaceId: string;
@@ -266,36 +259,16 @@ export const StylingView = ({
               )}
             </p>
           ) : (
-            <div className="flex items-center gap-4 rounded-lg border border-slate-300 bg-white p-4">
-              <FormField
-                control={form.control}
-                name="overwriteThemeStyling"
-                render={({ field }) => (
-                  <FormItem className="flex items-center gap-4 gap-y-0">
-                    <FormControl>
-                      <Switch
-                        id="overwrite-theme-styling"
-                        checked={!!field.value}
-                        onCheckedChange={handleOverwriteToggle}
-                      />
-                    </FormControl>
-
-                    <div>
-                      <FormLabel
-                        htmlFor="overwrite-theme-styling"
-                        className="text-base font-semibold text-slate-900">
-                        {t("workspace.surveys.edit.use_custom_styling_for_this_survey")}
-                      </FormLabel>
-                      <FormDescription className="text-sm text-slate-500">
-                        {t(
-                          "workspace.surveys.edit.override_brand_kit_with_individual_styles_for_this_survey"
-                        )}
-                      </FormDescription>
-                    </div>
-                  </FormItem>
-                )}
-              />
-            </div>
+            <AdvancedOptionToggle
+              htmlId="overwrite-theme-styling"
+              isChecked={!!overwriteThemeStyling}
+              onToggle={handleOverwriteToggle}
+              title={t("workspace.surveys.edit.use_custom_styling_for_this_survey")}
+              description={t(
+                "workspace.surveys.edit.override_brand_kit_with_individual_styles_for_this_survey"
+              )}
+              customContainerClass="rounded-lg border border-slate-300 bg-white p-4"
+            />
           )}
 
           {/* The kit editor's panels show only while the survey uses its own styling (ENG-7663). */}

@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "Arka plan rengi ekle",
+      "add_background_color_description": "Logo kapsayıcısına bir arka plan rengi ekle.",
       "advanced_styling_field_border_radius": "Kenar Yuvarlaklığı",
       "advanced_styling_field_button_bg": "Düğme Arka Planı",
       "advanced_styling_field_button_bg_description": "\"İleri\" / \"Gönder\" düğmesini doldurur.",

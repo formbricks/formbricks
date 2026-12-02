@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "背景色を追加",
+      "add_background_color_description": "ロゴコンテナに背景色を追加します。",
       "advanced_styling_field_border_radius": "境界線の丸み",
       "advanced_styling_field_button_bg": "ボタンの背景",
       "advanced_styling_field_button_bg_description": "“次へ” / “送信”ボタンを塗りつぶします。",

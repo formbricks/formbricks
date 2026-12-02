@@ -6,8 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { TSurveyStyling } from "@formbricks/types/surveys/types";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { handleFileUpload } from "@/modules/storage/file-upload";
-import { Label } from "@/modules/ui/components/label";
-import { Switch } from "@/modules/ui/components/switch";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { KitLogoField } from "./kit-logo-field";
 
 interface SurveyLogoFieldProps {
@@ -40,19 +39,14 @@ export const SurveyLogoField = ({
 
   return (
     <>
-      <div className="flex items-start gap-3">
-        <Switch
-          id={hideSwitchId}
-          checked={isLogoHidden}
-          onCheckedChange={(checked) => form.setValue("isLogoHidden", checked, { shouldDirty: true })}
-        />
-        <div>
-          <Label htmlFor={hideSwitchId} className="text-sm font-medium text-slate-700">
-            {t("workspace.surveys.edit.hide_logo")}
-          </Label>
-          <p className="text-xs text-slate-500">{t("workspace.surveys.edit.hide_logo_from_survey")}</p>
-        </div>
-      </div>
+      <AdvancedOptionToggle
+        htmlId={hideSwitchId}
+        isChecked={isLogoHidden}
+        onToggle={(checked) => form.setValue("isLogoHidden", checked, { shouldDirty: true })}
+        title={t("workspace.surveys.edit.hide_logo")}
+        description={t("workspace.surveys.edit.hide_logo_from_survey")}
+        customContainerClass="p-0"
+      />
       {!isLogoHidden && (
         <KitLogoField
           logo={logo}

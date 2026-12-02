@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "新增背景顏色",
+      "add_background_color_description": "為標誌容器加上背景顏色。",
       "advanced_styling_field_border_radius": "邊框圓角",
       "advanced_styling_field_button_bg": "按鈕背景",
       "advanced_styling_field_button_bg_description": "填滿「Next」／「Submit」按鈕。",

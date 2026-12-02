@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "添加背景色",
+      "add_background_color_description": "为 Logo 容器添加背景色。",
       "advanced_styling_field_border_radius": "边框圆角",
       "advanced_styling_field_button_bg": "按钮背景",
       "advanced_styling_field_button_bg_description": "填充“下一步”/“提交”按钮。",

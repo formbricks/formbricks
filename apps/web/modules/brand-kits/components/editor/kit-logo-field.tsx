@@ -6,9 +6,8 @@ import { useTranslation } from "react-i18next";
 import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import type { TLogo } from "@formbricks/types/workspace";
 import { isExternalImageSrc } from "@/lib/image-hosts";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
-import { Label } from "@/modules/ui/components/label";
-import { Switch } from "@/modules/ui/components/switch";
 import {
   KitFieldLabel,
   KitImageSlot,
@@ -76,21 +75,21 @@ export const KitLogoField = ({
           onRemove={() => onChange(null)}
         />
         {logo?.url && (
-          <div className="flex flex-wrap items-center gap-2">
-            <Switch
-              id={bgSwitchId}
-              checked={Boolean(logo.bgColor)}
-              onCheckedChange={(checked) =>
-                onChange({ ...logo, bgColor: checked ? DEFAULT_LOGO_BG_COLOR : undefined })
-              }
+          <AdvancedOptionToggle
+            htmlId={bgSwitchId}
+            isChecked={Boolean(logo.bgColor)}
+            onToggle={(checked) =>
+              onChange({ ...logo, bgColor: checked ? DEFAULT_LOGO_BG_COLOR : undefined })
+            }
+            title={t("workspace.look.add_background_color")}
+            description={t("workspace.look.add_background_color_description")}
+            customContainerClass="p-0"
+            childrenContainerClass="overflow-visible bg-transparent">
+            <ColorPicker
+              color={logo.bgColor ?? DEFAULT_LOGO_BG_COLOR}
+              onChange={(bgColor) => onChange({ ...logo, bgColor })}
             />
-            <Label htmlFor={bgSwitchId} className="font-normal text-slate-700">
-              {t("workspace.look.add_background_color")}
-            </Label>
-            {logo.bgColor && (
-              <ColorPicker color={logo.bgColor} onChange={(bgColor) => onChange({ ...logo, bgColor })} />
-            )}
-          </div>
+          </AdvancedOptionToggle>
         )}
       </div>
     </fieldset>

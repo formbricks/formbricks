@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "Добавить цвет фона",
+      "add_background_color_description": "Добавьте цвет фона для контейнера логотипа.",
       "advanced_styling_field_border_radius": "Радиус скругления",
       "advanced_styling_field_button_bg": "Фон кнопки",
       "advanced_styling_field_button_bg_description": "Заполняет кнопку «Далее» / «Отправить».",

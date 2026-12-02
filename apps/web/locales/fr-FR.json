@@ -3235,6 +3235,7 @@
     },
     "look": {
       "add_background_color": "Ajouter une couleur d'arrière-plan",
+      "add_background_color_description": "Ajoute une couleur d'arrière-plan au conteneur du logo.",
       "advanced_styling_field_border_radius": "Rayon de bordure",
       "advanced_styling_field_button_bg": "Arrière-plan du bouton",
       "advanced_styling_field_button_bg_description": "Remplit le bouton “Suivant” / “Envoyer”.",
