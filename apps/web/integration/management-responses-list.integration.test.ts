@@ -112,6 +112,7 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
       },
       select: {
         id: true,
+        visibility: true,
         visibilityPending: true,
         visibilityVersion: true,
         visibilityProjectedVersion: true,
@@ -134,8 +135,12 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
     });
     // These two are excluded by one rule each (visibility, tenant). Each must otherwise be visible, or
     // its response stays out of the count whatever that rule does, and dropping the rule fails nothing.
-    for (const id of [restrictedSurveyId, otherSurveyId]) {
+    for (const [id, visibility] of [
+      [restrictedSurveyId, "restricted"],
+      [otherSurveyId, "workspace"],
+    ] as const) {
       expect(stateOf(id)).toMatchObject({
+        visibility,
         visibilityPending: true,
         visibilityVersion: 0,
         visibilityProjectedVersion: -1,
