@@ -61,6 +61,21 @@ const failCacheCleanup = (times = Infinity) => {
   });
 };
 
+/**
+ * Fails Better Auth's read of the user's active-session index once the user row is gone: in 1.7.29
+ * `deleteUser` makes that read after deleting the row and before queueing `user.delete.after`, so the hook
+ * never runs (review of #10308).
+ */
+const failActiveSessionsReadAfterDeletion = (userId: string) => {
+  const realGet = redisSecondaryStorage.get.bind(redisSecondaryStorage);
+  return vi.spyOn(redisSecondaryStorage, "get").mockImplementation(async (key) => {
+    if (key === `active-sessions-${userId}` && !(await prisma.user.findUnique({ where: { id: userId } }))) {
+      throw new Error("Socket closed unexpectedly");
+    }
+    return realGet(key);
+  });
+};
+
 /** The reset form's request, through the internal route. */
 const completeReset = (token: string) =>
   passwordResetsPost(
@@ -306,5 +321,48 @@ describe("account deletion follow-ups", () => {
     expiresSessionCookie(response);
     expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
     expectCleanupOnce(userId, "delete-link@example.com");
+  });
+
+  describe("when Better Auth fails after deleting the user but before its after-delete hook", () => {
+    test("the delete dialog still hears the account is deleted, and the follow-ups run once", async () => {
+      const userId = await createUser("delete-nohook@example.com");
+      const cookie = await signInCookie("delete-nohook@example.com", PASSWORD);
+      const read = failActiveSessionsReadAfterDeletion(userId);
+
+      const response = await authPost(authRequest("POST", "/delete-user", cookie, { password: PASSWORD }));
+
+      expect(read).toHaveBeenCalled();
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ success: true, message: "User deleted" });
+      expiresSessionCookie(response);
+      expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+      expectCleanupOnce(userId, "delete-nohook@example.com");
+    });
+
+    test("the emailed link still lands on the account-deleted page, and the follow-ups run once", async () => {
+      const userId = await createUser("delete-nohook-link@example.com");
+      const cookie = await signInCookie("delete-nohook-link@example.com", PASSWORD);
+      const ctx = await auth.$context;
+      await ctx.internalAdapter.createVerificationValue({
+        identifier: "delete-account-nohook-token",
+        value: userId,
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+      failActiveSessionsReadAfterDeletion(userId);
+
+      const response = await authGet(
+        authRequest(
+          "GET",
+          `/delete-user/callback?token=nohook-token&callbackURL=${encodeURIComponent("/auth/account-deleted")}`,
+          cookie
+        )
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/auth/account-deleted");
+      expiresSessionCookie(response);
+      expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+      expectCleanupOnce(userId, "delete-nohook-link@example.com");
+    });
   });
 });
