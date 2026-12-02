@@ -2447,15 +2447,15 @@ model OnlineUpgradeState {
 /// survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
 /// Organization default kit.
 model BrandKit {
-  id                     String                @id @default(cuid())
-  createdAt              DateTime              @default(now()) @map(name: "created_at")
-  updatedAt              DateTime              @updatedAt @map(name: "updated_at")
+  id                     String                 @id @default(cuid())
+  createdAt              DateTime               @default(now()) @map(name: "created_at")
+  updatedAt              DateTime               @updatedAt @map(name: "updated_at")
   name                   String
   organizationId         String
-  organization           Organization          @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization           Organization           @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   /// [Styling] The theme, in the workspace styling shape. `allowStyleOverwrite` is the kit's
   /// "Allow survey-level styling" lock: false locks the kit, which then ignores Survey-level styling.
-  styling                Json                  @default("{\"allowStyleOverwrite\":true}")
+  styling                Json                   @default("{\"allowStyleOverwrite\":true}")
   /// [Logo] The kit's logo. null = none.
   logo                   Json?
   /// [CustomCssStored] The kit's custom CSS, light and dark, written only by the shared save service.
@@ -2467,13 +2467,14 @@ model BrandKit {
   /// Link preview (Open Graph) image URL (ENG-7667). A survey's own preview image wins over it.
   linkPreviewImageUrl    String?
   /// Where link surveys show the logo (ENG-7668). Upgraded kits keep today's position, top left.
-  logoPlacement          BrandKitLogoPlacement @default(topLeft)
+  logoPlacement          BrandKitLogoPlacement  @default(topLeft)
   /// All workspaces, or only the workspaces in `workspaces` (the `McpGrant` pattern).
-  availability           BrandKitAvailability  @default(all)
+  availability           BrandKitAvailability   @default(all)
   workspaces             BrandKitWorkspace[]
   surveys                Survey[]
-  defaultForWorkspaces   Workspace[]           @relation("WorkspaceDefaultBrandKit")
-  defaultForOrganization Organization?         @relation("OrganizationDefaultBrandKit")
+  defaultForWorkspaces   Workspace[]            @relation("WorkspaceDefaultBrandKit")
+  defaultForOrganization Organization?          @relation("OrganizationDefaultBrandKit")
+  retainedFiles          BrandKitRetainedFile[]
 
   @@unique([organizationId, name])
 }
@@ -2499,4 +2500,16 @@ model BrandKitWorkspace {
 
   @@id([brandKitId, workspaceId])
   @@index([workspaceId])
+}
+
+/// A public file a deleted workspace left in storage because a kit still showed it. The storage route
+/// serves it for the kit by this key, so it never scans kits per request.
+model BrandKitRetainedFile {
+  /// The object key as the storage route reads it: `{workspace or environment id}/public/{file name}`.
+  storageKey String
+  brandKitId String
+  brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: Cascade)
+
+  @@id([storageKey, brandKitId])
+  @@index([brandKitId])
 }

@@ -194,6 +194,7 @@ describe("brand kits CRUD", () => {
 
   test("deleting an upgraded kit deletes its workspace-filed images only where nothing else shows them", async () => {
     const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
     const file = (name: string) => `/storage/${germany.id}/public/${name}`;
     const { id: upgraded } = await createBrandKit({
       organizationId,
@@ -206,7 +207,7 @@ describe("brand kits CRUD", () => {
         logo: { url: file("logo.png") },
         faviconUrl: file("shared.ico"),
         linkPreviewImageUrl: file("survey-bg.jpg"),
-        styling: { background: { bg: file("workspace-logo.png") } },
+        styling: { background: { bg: file("workspace-logo.png"), image: file("copied-bg.jpg") } },
       },
     });
     // Another kit shows one file, a survey of the workspace another, the workspace's legacy logo a third.
@@ -224,6 +225,14 @@ describe("brand kits CRUD", () => {
       },
     });
     await prisma.$executeRaw`UPDATE "Workspace" SET "logo" = ${JSON.stringify({ url: file("workspace-logo.png") })}::JSONB WHERE "id" = ${germany.id}`;
+    // A survey copied into Austria kept its styling, background included (CodeRabbit 4765585411).
+    await prisma.survey.create({
+      data: {
+        name: "Copied",
+        workspaceId: austria.id,
+        styling: { background: { bg: file("copied-bg.jpg") } },
+      },
+    });
 
     await deleteBrandKit(organizationId, upgraded);
 

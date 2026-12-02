@@ -9,6 +9,7 @@ import {
   isBrandKitImageFile,
   isBrandKitStorageId,
   readKitReferencedKeys,
+  retainKitReferencedFiles,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
 
@@ -124,8 +125,37 @@ describe("readKitReferencedKeys", () => {
   });
 
   test("asks nothing for no storage folder", async () => {
-    expect(await readKitReferencedKeys(prisma, { storageIds: [] })).toEqual(new Set());
+    expect(await readKitReferencedKeys(prisma, { storageIds: [], organizationId: "org" })).toEqual(new Set());
     expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("retainKitReferencedFiles", () => {
+  test("records each kept file for every kit that shows it, and answers the kept keys", async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { id: KIT, ...kit({ logo: { url: `/storage/${WS}/public/logo.png` } }) },
+      { id: "clkit22222222222222222222", ...kit({ faviconUrl: `/storage/${WS}/public/logo.png` }) },
+    ]);
+
+    expect(await retainKitReferencedFiles(prisma, { storageIds: [WS], organizationId: "org" })).toEqual(
+      new Set([`${WS}/public/logo.png`])
+    );
+    expect(prisma.brandKitRetainedFile.createMany).toHaveBeenCalledWith({
+      data: [
+        { storageKey: `${WS}/public/logo.png`, brandKitId: KIT },
+        { storageKey: `${WS}/public/logo.png`, brandKitId: "clkit22222222222222222222" },
+      ],
+      skipDuplicates: true,
+    });
+  });
+
+  test("writes nothing when no kit shows a file of the workspace", async () => {
+    prisma.$queryRaw.mockResolvedValue([]);
+
+    expect(await retainKitReferencedFiles(prisma, { storageIds: [WS], organizationId: "org" })).toEqual(
+      new Set()
+    );
+    expect(prisma.brandKitRetainedFile.createMany).not.toHaveBeenCalled();
   });
 });
 
@@ -144,6 +174,25 @@ describe("selectUnreferencedLegacyKitKeys", () => {
     expect(
       await selectUnreferencedLegacyKitKeys(prisma, { organizationId: "org", brandKitId: KIT, kit: deleted })
     ).toEqual([`${WS}/public/logo.png`, `${WS}/public/bg.png`]);
+  });
+
+  // CodeRabbit 4765585411: a survey copied into another workspace keeps its styling unchanged, so its
+  // background can still name the source workspace's file; the second query reads the organization's
+  // surveys, not only the storage workspace's.
+  test("keeps an image a survey anywhere in the organization still shows, in one organization-scoped read", async () => {
+    prisma.$queryRaw
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ value: { background: { bg: `/storage/${WS}/public/bg.png` } } }]);
+
+    expect(
+      await selectUnreferencedLegacyKitKeys(prisma, { organizationId: "org", brandKitId: KIT, kit: deleted })
+    ).toEqual([`${WS}/public/logo.png`]);
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(2);
+    const [, [strings, ...values]] = prisma.$queryRaw.mock.calls;
+    const surveyPart = (strings as unknown as string[]).join("?").split("UNION ALL")[1];
+    expect(surveyPart).toContain('w."organizationId" = ?');
+    expect(surveyPart).not.toContain('w."id" = ?');
+    expect(values).toContain("org");
   });
 
   test("keeps an image another kit or the workspace itself still shows", async () => {
@@ -169,11 +218,26 @@ describe("selectUnreferencedLegacyKitKeys", () => {
 });
 
 describe("isBrandKitImageFile", () => {
-  test("is true only for the exact file a kit shows", async () => {
-    prisma.$queryRaw.mockResolvedValue([kit({ logo: { url: `/storage/${WS}/public/logo.png` } })]);
+  // CodeRabbit 4765585404: a lookup by the retained file's key (its primary key), not a scan of every kit.
+  test("is true only for a retained file one of its kits still shows, read by key", async () => {
+    prisma.brandKitRetainedFile.findMany.mockResolvedValue([
+      { brandKit: kit({ logo: { url: `/storage/${WS}/public/old.png` } }) },
+      { brandKit: kit({ logo: { url: `/storage/${WS}/public/logo.png` } }) },
+    ] as never);
 
     expect(await isBrandKitImageFile(WS, "logo.png")).toBe(true);
+    expect(prisma.brandKitRetainedFile.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { storageKey: `${WS}/public/logo.png` } })
+    );
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  test("is false for a file no kit retains, or one its kits no longer show", async () => {
+    prisma.brandKitRetainedFile.findMany.mockResolvedValueOnce([]);
     expect(await isBrandKitImageFile(WS, "other.png")).toBe(false);
+
+    prisma.brandKitRetainedFile.findMany.mockResolvedValueOnce([{ brandKit: kit() }] as never);
+    expect(await isBrandKitImageFile(WS, "logo.png")).toBe(false);
   });
 });
 

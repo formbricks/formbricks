@@ -362,6 +362,24 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect(triggers.rows).toEqual([{ tgname: "brand_kit_workspace_same_organization" }]);
   });
 
+  test("the retained files table applies twice and refuses a file of an unknown kit", async () => {
+    const sql = await readSql("20261201160000_brand_kit_retained_files");
+    await client.query(sql);
+    await client.query(sql);
+
+    const kit = (await kitOfWorkspace("ws_themed")).id;
+    await client.query(
+      `INSERT INTO "BrandKitRetainedFile" ("storageKey", "brandKitId") VALUES ('ws_gone/public/logo.png', $1)`,
+      [kit]
+    );
+    await expect(
+      client.query(
+        `INSERT INTO "BrandKitRetainedFile" ("storageKey", "brandKitId") VALUES ('ws_gone/public/logo.png', 'missing')`
+      )
+    ).rejects.toThrow(/foreign key/);
+    await client.query(`DELETE FROM "BrandKitRetainedFile" WHERE "brandKitId" = $1`, [kit]);
+  });
+
   test("a selected workspace of another organization is refused", async () => {
     const kit = (await kitOfWorkspace("ws_themed")).id;
     await expect(

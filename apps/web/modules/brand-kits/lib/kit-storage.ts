@@ -4,6 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import type { TBrandKitImageField } from "./kit-errors";
 
 /**
@@ -11,8 +12,9 @@ import type { TBrandKitImageField } from "./kit-errors";
  * `{brandKitId}/public/…` (Decision 4: "their images go with the kit"), not under a workspace: deleting a
  * workspace leaves them, deleting the kit removes them. Kits upgraded from a workspace keep their logo
  * where it was uploaded, under that workspace (or the environment it was migrated from). Those files are
- * kept when the workspace is deleted while a kit still shows them, served to that kit, and deleted with
- * the kit once nothing else shows them.
+ * kept when the workspace is deleted while a kit still shows them (recorded in `BrandKitRetainedFile`),
+ * served to that kit, and deleted with the kit once nothing else shows them. A save never adds such a
+ * reference (`findForeignKitImageField`).
  */
 
 type TDb = Prisma.TransactionClient | typeof prisma;
@@ -102,49 +104,79 @@ const storageIdOf = (key: string): string => key.slice(0, key.indexOf("/"));
 const storagePatterns = (storageIds: ReadonlyArray<string>): string[] =>
   storageIds.map((id) => `%/storage/${id}/public/%`);
 
+type TStorageScope = { storageIds: ReadonlyArray<string>; organizationId: string };
+
 /**
- * The keys under `storageIds` that kits still show, read from the kits whose image fields mention one of
- * those storage folders. Scoped to `organizationId` when given (kits never show another organization's
- * files), and leaving out `exceptBrandKitId`.
+ * The keys under `storageIds` that the organization's kits still show, each with the kits that show it,
+ * read from the kits whose image fields mention one of those storage folders (kits never show another
+ * organization's files), leaving out `exceptBrandKitId`. Bounded by the organization's kits
+ * (`BRAND_KIT_ORGANIZATION_LIMIT`), read through its `organizationId` index.
  */
-export const readKitReferencedKeys = async (
+const readKitReferences = async (
   db: TDb,
-  {
-    storageIds,
-    organizationId,
-    exceptBrandKitId,
-  }: { storageIds: ReadonlyArray<string>; organizationId?: string; exceptBrandKitId?: string }
-): Promise<Set<string>> => {
-  if (storageIds.length === 0) return new Set();
-  const kits = await db.$queryRaw<TBrandKitImageFields[]>`
-    SELECT "logo", "faviconUrl", "linkPreviewImageUrl", "styling" FROM "BrandKit"
-    WHERE (${organizationId ?? null}::TEXT IS NULL OR "organizationId" = ${organizationId ?? null})
+  { storageIds, organizationId, exceptBrandKitId }: TStorageScope & { exceptBrandKitId?: string }
+): Promise<Map<string, string[]>> => {
+  const references = new Map<string, string[]>();
+  if (storageIds.length === 0) return references;
+  const kits = await db.$queryRaw<(TBrandKitImageFields & { id: string })[]>`
+    SELECT "id", "logo", "faviconUrl", "linkPreviewImageUrl", "styling" FROM "BrandKit"
+    WHERE "organizationId" = ${organizationId}
       AND "id" <> ${exceptBrandKitId ?? ""}
       AND concat_ws(' ', "logo"::TEXT, "faviconUrl", "linkPreviewImageUrl", "styling"::TEXT)
         LIKE ANY(${storagePatterns(storageIds)}::TEXT[])
   `;
   const wanted = new Set(storageIds);
-  const keys = new Set<string>();
   for (const kit of kits) {
-    for (const key of brandKitImageKeys(kit)) if (wanted.has(storageIdOf(key))) keys.add(key);
+    for (const key of brandKitImageKeys(kit)) {
+      if (wanted.has(storageIdOf(key))) references.set(key, [...(references.get(key) ?? []), kit.id]);
+    }
   }
-  return keys;
+  return references;
+};
+
+/** The keys under `storageIds` that the organization's kits still show (`readKitReferences`). */
+export const readKitReferencedKeys = async (
+  db: TDb,
+  scope: TStorageScope & { exceptBrandKitId?: string }
+): Promise<Set<string>> => new Set((await readKitReferences(db, scope)).keys());
+
+/**
+ * The files under a deleted workspace's storage folders (`storageIds`: its id and the environment id it
+ * was migrated from) that the organization's kits still show, so the deletion keeps them. Each is
+ * recorded with the kits that show it (`BrandKitRetainedFile`), in the deletion's transaction, so the
+ * storage route serves it by key once no workspace answers for the folder (`isBrandKitImageFile`).
+ */
+export const retainKitReferencedFiles = async (
+  db: Prisma.TransactionClient,
+  scope: TStorageScope
+): Promise<Set<string>> => {
+  const references = await readKitReferences(db, scope);
+  const data = [...references].flatMap(([storageKey, brandKitIds]) =>
+    brandKitIds.map((brandKitId) => ({ storageKey, brandKitId }))
+  );
+  if (data.length > 0) await db.brandKitRetainedFile.createMany({ data, skipDuplicates: true });
+  return new Set(references.keys());
 };
 
 /**
- * The keys under a workspace's storage folder (its id, or the environment id it was migrated from) that
- * the workspace itself still shows: its legacy logo and theme columns, which the previous release still
- * reads, and its surveys' styling.
+ * The keys under the storage folders `storageIds` (a workspace's id, or the environment id it was
+ * migrated from) that the organization's workspaces and surveys still show: the legacy logo and theme
+ * columns of the workspace filed there, which the previous release still reads, and the styling of every
+ * survey of the organization. A survey copied into another workspace keeps its styling unchanged, so its
+ * background can name the source workspace's file. One organization-scoped read: the organization's
+ * workspaces by their `organizationId` index, their surveys by the `workspaceId` index.
  */
-const readWorkspaceReferencedKeys = async (db: TDb, storageId: string): Promise<Set<string>> => {
-  const [pattern] = storagePatterns([storageId]);
+const readWorkspaceReferencedKeys = async (db: TDb, scope: TStorageScope): Promise<Set<string>> => {
+  const { storageIds, organizationId } = scope;
   const rows = await db.$queryRaw<{ value: unknown }[]>`
     SELECT jsonb_build_array(w."logo", w."styling") AS "value" FROM "Workspace" w
-    WHERE w."id" = ${storageId} OR w."legacyEnvironmentId" = ${storageId}
+    WHERE w."organizationId" = ${organizationId}
+      AND (w."id" = ANY(${storageIds}::TEXT[]) OR w."legacyEnvironmentId" = ANY(${storageIds}::TEXT[]))
     UNION ALL
     SELECT s."styling" AS "value" FROM "Survey" s
     JOIN "Workspace" w ON w."id" = s."workspaceId"
-    WHERE (w."id" = ${storageId} OR w."legacyEnvironmentId" = ${storageId}) AND s."styling"::TEXT LIKE ${pattern}
+    WHERE w."organizationId" = ${organizationId}
+      AND s."styling"::TEXT LIKE ANY(${storagePatterns(storageIds)}::TEXT[])
   `;
   const keys = new Set<string>();
   for (const { value } of rows) for (const key of publicStorageKeysIn(value)) keys.add(key);
@@ -153,8 +185,9 @@ const readWorkspaceReferencedKeys = async (db: TDb, storageId: string): Promise<
 
 /**
  * Of a kit being deleted, the images filed outside the kit (an upgraded kit's logo under its workspace)
- * that nothing else shows any more: no other kit of the organization, and not the workspace they are filed
- * under. Read in the delete's transaction; the files go after it commits (`deleteBrandKitFilesBestEffort`).
+ * that nothing else shows any more: no other kit of the organization, not the workspace they are filed
+ * under, and no survey of the organization. Read in the delete's transaction; the files go after it
+ * commits (`deleteBrandKitFilesBestEffort`).
  */
 export const selectUnreferencedLegacyKitKeys = async (
   db: TDb,
@@ -166,16 +199,10 @@ export const selectUnreferencedLegacyKitKeys = async (
 ): Promise<string[]> => {
   const legacy = [...brandKitImageKeys(kit)].filter((key) => storageIdOf(key) !== brandKitId);
   if (legacy.length === 0) return [];
-  const storageIds = [...new Set(legacy.map(storageIdOf))];
-  const referenced = await readKitReferencedKeys(db, {
-    storageIds,
-    organizationId,
-    exceptBrandKitId: brandKitId,
-  });
+  const scope = { storageIds: [...new Set(legacy.map(storageIdOf))], organizationId };
   // Sequential: inside the delete's transaction one query runs at a time.
-  for (const storageId of storageIds) {
-    for (const key of await readWorkspaceReferencedKeys(db, storageId)) referenced.add(key);
-  }
+  const referenced = await readKitReferencedKeys(db, { ...scope, exceptBrandKitId: brandKitId });
+  for (const key of await readWorkspaceReferencedKeys(db, scope)) referenced.add(key);
   return legacy.filter((key) => !referenced.has(key));
 };
 
@@ -185,10 +212,22 @@ export const isBrandKitStorageId = async (storageId: string): Promise<boolean> =
 
 /**
  * Whether a kit shows the public file `{storageId}/public/{fileName}`, for a storage id that no longer
- * names a workspace: the file was kept for the kit when its workspace was deleted.
+ * names a workspace: the file was kept for the kit when its workspace was deleted
+ * (`retainKitReferencedFiles`). Read by the file's key (the primary key's prefix), then checked against
+ * the image fields of the kits it was kept for, which a later save may have changed. At most one
+ * organization's kits keep a file.
  */
-export const isBrandKitImageFile = async (storageId: string, fileName: string): Promise<boolean> =>
-  (await readKitReferencedKeys(prisma, { storageIds: [storageId] })).has(`${storageId}/public/${fileName}`);
+export const isBrandKitImageFile = async (storageId: string, fileName: string): Promise<boolean> => {
+  const storageKey = `${storageId}/public/${fileName}`;
+  const retained = await prisma.brandKitRetainedFile.findMany({
+    where: { storageKey },
+    select: {
+      brandKit: { select: { logo: true, faviconUrl: true, linkPreviewImageUrl: true, styling: true } },
+    },
+    take: BRAND_KIT_ORGANIZATION_LIMIT,
+  });
+  return retained.some(({ brandKit }) => brandKitImageKeys(brandKit).has(storageKey));
+};
 
 /**
  * Remove a deleted kit's images: everything under the kit, and the `legacyKeys` filed elsewhere that

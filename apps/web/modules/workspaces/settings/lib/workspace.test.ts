@@ -115,7 +115,7 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 // modules/brand-kits/lib/workspace-deletion.integration.test.ts.
 vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
   deleteBrandKitFilesBestEffort: vi.fn(),
-  readKitReferencedKeys: vi.fn(async () => new Set(["ws/public/kept.png"])),
+  retainKitReferencedFiles: vi.fn(async () => new Set(["ws/public/kept.png"])),
 }));
 vi.mock("@/lib/authzed/brand-kit", () => ({
   reconcileBrandKitRelationships: vi.fn(),
@@ -600,7 +600,7 @@ describe("workspace lib", () => {
       expect(reconcileFeedbackDirectoryRelationships).toHaveBeenCalledWith({
         assignments: [feedbackDirectoryAssignment],
       });
-      // A surviving kit's file under the workspace stays (`readKitReferencedKeys`).
+      // A surviving kit's file under the workspace stays, recorded for the storage route (`retainKitReferencedFiles`).
       expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(
         baseWorkspace,
         new Set(["ws/public/kept.png"])

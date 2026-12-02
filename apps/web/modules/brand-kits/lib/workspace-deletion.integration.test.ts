@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { resetDb } from "@/integration/reset-db";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { createWorkspace, deleteWorkspace } from "@/modules/workspaces/settings/lib/workspace";
@@ -103,5 +104,22 @@ describe("deleting a workspace", () => {
     );
     expect(await isBrandKitImageFile(germany.id, "logo--fid--1.png")).toBe(true);
     expect(await isBrandKitImageFile(germany.id, "favicon--fid--3.ico")).toBe(false);
+    // Served by key from the files the deletion recorded, never by scanning kits (CodeRabbit 4765585404).
+    expect(
+      await prisma.brandKitRetainedFile.findMany({
+        select: { storageKey: true, brandKitId: true },
+        orderBy: { storageKey: "asc" },
+      })
+    ).toEqual([
+      { storageKey: `${germany.id}/public/bg--fid--2.jpg`, brandKitId: upgraded.id },
+      { storageKey: `${germany.id}/public/logo--fid--1.png`, brandKitId: upgraded.id },
+    ]);
+
+    // Once the kit no longer shows a kept file, it is no longer served; deleting the kit drops its records.
+    await prisma.brandKit.update({ where: { id: upgraded.id }, data: { logo: Prisma.DbNull } });
+    expect(await isBrandKitImageFile(germany.id, "logo--fid--1.png")).toBe(false);
+    expect(await isBrandKitImageFile(germany.id, "bg--fid--2.jpg")).toBe(true);
+    await prisma.brandKit.delete({ where: { id: upgraded.id } });
+    expect(await prisma.brandKitRetainedFile.count()).toBe(0);
   });
 });
