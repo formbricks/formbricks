@@ -112,8 +112,8 @@ const getPreviewSize = (fillContainer: boolean) =>
         shrink: { width: ["100%"], height: ["auto"] },
       }
     : {
-        box: "h-[700px] w-5/6",
-        screen: "w-5/6",
+        box: "h-[700px] w-5/6 shadow-xl",
+        screen: "w-5/6 shadow-xl",
         width: "w-5/6",
         shrink: { width: ["83.33%"], height: ["700px"] },
       };
@@ -338,7 +338,7 @@ export const ThemeStylingPreviewSurvey = ({
           // Same box as the survey preview, so switching options doesn't move the switch below it.
           <div
             className={cn(
-              "relative z-10 flex rounded-lg border border-slate-300 bg-slate-50 shadow-xl",
+              "relative z-10 flex rounded-lg border border-slate-300 bg-slate-50",
               previewSize.box
             )}>
             <LinkPreview card={linkPreview.card} />
@@ -349,7 +349,7 @@ export const ThemeStylingPreviewSurvey = ({
             variants={previewScreenVariants}
             animate={previewScreenState}
             className={cn(
-              "relative z-10 flex flex-col rounded-lg border border-slate-300 shadow-xl",
+              "relative z-10 flex flex-col rounded-lg border border-slate-300",
               previewSize.screen,
               isAppSurvey ? "bg-slate-200" : "overflow-y-auto bg-white"
             )}>
