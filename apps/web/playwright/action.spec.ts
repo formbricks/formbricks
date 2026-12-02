@@ -1,6 +1,7 @@
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 
 /**
  * The user actions settings page end to end: create one action of each kind the form builds differently
@@ -18,8 +19,10 @@ const stamp = () => `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
 const actionTitle = (page: Page, name: string) => page.getByTitle(name, { exact: true });
 
 const startNewAction = async (page: Page, name: string, description: string) => {
-  await page.getByRole("button", { name: "Add Action" }).click();
-  await page.getByLabel("What did your user do?").fill(name);
+  // Retried: on a freshly loaded page a click that lands before hydration is dropped.
+  const nameInput = page.getByLabel("What did your user do?");
+  await clickUntilVisible(page.getByRole("button", { name: "Add Action" }), nameInput);
+  await nameInput.fill(name);
   await page.getByLabel("Description").fill(description);
 };
 
@@ -46,7 +49,6 @@ test.describe("User actions settings", () => {
     const renamedClick = `Clicked upgrade, renamed ${run}`;
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/user-actions`, { waitUntil: "load" });
 
     await test.step("create a click action on a CSS selector", async () => {

@@ -1,10 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Locator, type Page, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Per-step document titles on a public link survey (ENG-2334, WCAG 2.4.2).
@@ -37,12 +34,7 @@ const TOTAL_PAGES = HEADLINES.length + 1;
 const CARD_TIMEOUT = 15_000;
 const ACTION_TIMEOUT = 8_000;
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue("Thanks!") },
-  ] as unknown as TSurveyEnding[];
   const questions = HEADLINES.map((headline) => ({
     id: createId(),
     type: "openText",
@@ -54,21 +46,12 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     charLimit: { enabled: false },
   }));
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: SURVEY_NAME,
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false } as unknown as Prisma.InputJsonValue,
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  // One ending card (the preset's), no welcome card: the column default is disabled.
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: SURVEY_NAME,
+    elements: questions as unknown as TLegacyQuestions,
   });
   return survey.id;
 };
@@ -117,7 +100,7 @@ test.describe("Public survey page titles", () => {
     // The ending card is the last page, so the count must land exactly on the total rather than
     // overshooting it.
     await advanceButton(page).click({ timeout: ACTION_TIMEOUT });
-    await expect(page.getByText("Thanks!")).toBeVisible({ timeout: CARD_TIMEOUT });
+    await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: CARD_TIMEOUT });
     await expect(page).toHaveTitle(new RegExp(`Page ${TOTAL_PAGES.toString()} of ${TOTAL_PAGES.toString()}`));
   });
 });

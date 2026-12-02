@@ -556,7 +556,7 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or workspace does not exist (404 not used; avoids existence leak). Survey custom CSS on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403. A create asking for `visibility: restricted` while survey visibility is not enabled for the organization (or the deployment''s readiness marker is unset) is refused with `code: visibility_not_enabled`; nothing is written, and the survey is never silently created as `workspace` instead.'
           content:
             application/problem+json:
               schema:
@@ -568,6 +568,7 @@ paths:
             Unprocessable Content — the document passed schema validation but failed a cross-reference check that requires stored state to detect: duplicate stable ids, dangling logic/jump references, undeclared locale keys used in content, invalid media URLs, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, an unknown device value, or a nested segment that is another survey's own (private) targeting segment. Also returned when the document passes this endpoint's request schema but is rejected by the stricter validation the survey service applies on write — for example a CTA `buttonUrl` whose scheme the service does not accept. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`).
             Also returned when `customCss` cannot be processed (a syntax error, the 20 000-byte survey budget, a complexity limit): `invalid_params` names `customCss.light` / `customCss.dark` and `details.errors` carries the processor's located errors. Nothing is created.
             Also returned with `code: workspace_survey_limit_reached` when the workspace already holds the maximum number of surveys. That problem carries no `invalid_params`; instead `details` is `{ count, limit }` — the workspace's current survey count and the limit it has reached — so a client can tell the user how many surveys to archive or delete before retrying.
+            Also returned with `code: visibility_change_not_allowed` when the create asks for `visibility: restricted` from an API key (or any caller that can own no survey): a survey without an author cannot be restricted, and nothing is written. Send `visibility: workspace`, or create the survey from the app as a signed-in user.
           content:
             application/problem+json:
               schema:
@@ -837,6 +838,8 @@ paths:
 
         Use `400` only for malformed validation envelopes, unsupported operations, invalid `surveyId`,
         or unsupported query parameters.
+
+        `data.valid: true` checks the document and its references, not permissions, entitlements, workspace limits, targeting resolution or feature gates: a create payload with `visibility: restricted` can validate and still be refused by `POST /api/v3/surveys` with 403 `visibility_not_enabled` or 422 `visibility_change_not_allowed`.
 
         **Custom CSS.** A create or patch payload that carries `customCss` is also run through the custom CSS processor; the result adds the compiled `customCss` and `warnings`, or `errors` and `valid=false`. `operation: customCss` validates CSS alone for a live preview — with `scope: workspace | survey` and, optionally, an existing `surveyId` in `workspaceId`, or a `creativeType` for a creative's own CSS — and returns the compiled CSS and warnings. Validation never saves, versions, touches timestamps or invalidates caches, needs only read access, and grants nothing: the write itself checks permissions and the plan again. Requests that process custom CSS also count against a separate budget of 60 per minute per user or API key, shared with the workspace custom CSS endpoint, with survey creates and updates that add or edit custom CSS, and with the MCP tools; beyond it they return **429**.
       tags:
@@ -3692,6 +3695,8 @@ paths:
         `enabled` workflow is an immutable snapshot, so definition changes require disabling (or
         moving to draft) first and re-enabling afterwards. Violations return **422** with code
         `invalid_workflow_state`. A structurally invalid definition returns **400** with structured `invalid_params`, and so does a secret header value for an HTTP request step without a valid URL (a stored value is bound to its step's URL); the referenced survey and ending cards are not verified here — that existence check runs when the workflow is enabled.
+
+        The workflow `GET` returns is a valid body: its server-owned fields are verified, not written, and a changed one returns **422** with `read_only_field` in `invalid_params`. Its `definition` sent back unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` is an optimistic-concurrency precondition: if the workflow changed since that read, none of the request's fields are written and the response is **409**. A new secret header value it sent can already be stored only when another write lands after this request has begun writing (between its guarded claim of the workflow and its content write).
       tags:
         - V3 Workflows
       parameters:
@@ -3729,6 +3734,27 @@ paths:
           $ref: '#/components/responses/V3Unauthorized'
         '403':
           $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since your read. None of the request's fields were written. A new secret header value it sent can already be stored only when another write landed after this request had begun writing (between its guarded claim of the workflow and its content write). Re-read the workflow and retry.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The workflow was modified since it was last read; updatedAt is now 2026-04-21T11:30:00.000Z. Re-read the workflow and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
         '422':
           $ref: '#/components/responses/V3UnprocessableContent'
         '429':
@@ -9366,37 +9392,37 @@ paths:
           schema:
             type: string
             format: date-time
-          description: '`collected_at >= since` (ISO 8601, inclusive). Must be between 1970-01-01 and 2080-12-31.'
+          description: '`collected_at >= since` (RFC 3339 date-time such as `2026-10-05T00:00:00Z`, inclusive; a date alone is refused). Must be between 1970-01-01 and 2080-12-31.'
         - in: query
           name: until
           schema:
             type: string
             format: date-time
-          description: '`collected_at <= until` (ISO 8601, inclusive).'
+          description: '`collected_at <= until` (RFC 3339 date-time, inclusive).'
         - in: query
           name: created_since
           schema:
             type: string
             format: date-time
-          description: '`created_at >= created_since` (ISO 8601, inclusive). `created_at` is when the record was stored; `collected_at` (see `since`) is when the feedback was given. They diverge on a historical re-import, so this is the filter for "what did this import bring in".'
+          description: '`created_at >= created_since` (RFC 3339 date-time, inclusive). `created_at` is when the record was stored; `collected_at` (see `since`) is when the feedback was given. They diverge on a historical re-import, so this is the filter for "what did this import bring in".'
         - in: query
           name: created_until
           schema:
             type: string
             format: date-time
-          description: '`created_at <= created_until` (ISO 8601, inclusive).'
+          description: '`created_at <= created_until` (RFC 3339 date-time, inclusive).'
         - in: query
           name: updated_since
           schema:
             type: string
             format: date-time
-          description: '`updated_at >= updated_since` (ISO 8601, inclusive). `updated_at` is stamped when a record is created, corrected, or enriched (translation, sentiment, emotions), so this selects records created **or changed** since a point — the filter for incremental extraction. Deleted records are never returned; see "Incremental extraction" above for choosing the next value and for detecting deletions.'
+          description: '`updated_at >= updated_since` (RFC 3339 date-time, inclusive). `updated_at` is stamped when a record is created, corrected, or enriched (translation, sentiment, emotions), so this selects records created **or changed** since a point — the filter for incremental extraction. Deleted records are never returned; see "Incremental extraction" above for choosing the next value and for detecting deletions.'
         - in: query
           name: updated_until
           schema:
             type: string
             format: date-time
-          description: '`updated_at <= updated_until` (ISO 8601, inclusive).'
+          description: '`updated_at <= updated_until` (RFC 3339 date-time, inclusive).'
         - in: query
           name: value_number_min
           schema:
@@ -12820,6 +12846,10 @@ components:
             - paused
             - completed
           default: draft
+        visibility:
+          allOf:
+            - $ref: '#/components/schemas/SurveyVisibility'
+          description: 'Initial visibility, create only. Omitted: a signed-in creator''s survey is `restricted` when survey visibility is enabled for the organization and `workspace` otherwise; a survey created with an API key is always `workspace`. `restricted` needs a signed-in user and the feature — otherwise nothing is written and the create is refused with 403 `visibility_not_enabled`, or with 422 `visibility_change_not_allowed` for an API key, which owns no survey. Not accepted by `PATCH /api/v3/surveys/{surveyId}`; change it afterwards with `POST /api/v3/surveys/{surveyId}/visibility`.'
         metadata:
           allOf:
             - $ref: '#/components/schemas/SurveyMetadata'
@@ -16761,10 +16791,18 @@ components:
     PatchWorkflowRequest:
       type: object
       description: |
-        Partial workflow update. `name` and `description` are accepted in any state except
-        `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`.
-        `status` is intentionally not patchable — use the lifecycle endpoints.
+        Partial workflow update. `name` and `description` are accepted in any state except `archived`; `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the three must be sent.
+
+        The workflow `GET` returns can be sent straight back with only the fields to change edited. Its server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`, `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId` (derived from `definition.trigger`) must match the stored value or the one the submitted `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+        `status` is never changed here — use the lifecycle endpoints.
       minProperties: 1
+      anyOf:
+        - required:
+            - name
+        - required:
+            - description
+        - required:
+            - definition
       properties:
         name:
           type: string
@@ -16777,6 +16815,53 @@ components:
           maxLength: 500
         definition:
           $ref: '#/components/schemas/WorkflowDefinition'
+        id:
+          type: string
+          format: cuid2
+          description: Read-only echo. Must match the workflow being patched.
+        workspaceId:
+          type: string
+          format: cuid2
+          description: Read-only echo. A workflow cannot be moved between workspaces.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/WorkflowStatus'
+          description: Read-only echo. Change it with `enable`, `disable`, `archive` and `unarchive`.
+        triggerType:
+          type:
+            - string
+            - 'null'
+          enum:
+            - response.completed
+            - webhook
+            - null
+          description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
+        surveyId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
+        createdBy:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: Read-only echo of the creating user's id.
+        createdAt:
+          type: string
+          format: date-time
+          description: Read-only echo of the creation timestamp.
+        updatedAt:
+          type: string
+          format: date-time
+          description: 'Read-only echo, and an optimistic-concurrency precondition: the write is applied only if the workflow has not changed since the read this value came from, and is otherwise a **409**. Omit it to write unconditionally.'
+        creator:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        lastRun:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        runCount:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
       additionalProperties: false
     DuplicateWorkflowRequest:
       type: object

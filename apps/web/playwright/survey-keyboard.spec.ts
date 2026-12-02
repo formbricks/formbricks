@@ -1,10 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Keyboard / assistive-technology gate for the rendered link survey.
@@ -82,8 +79,6 @@ const buildQuestions = () => [
   },
 ];
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
 const seedKeyboardSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
   const endings = [
     {
@@ -92,22 +87,18 @@ const seedKeyboardSurvey = async (workspaceId: string, createdBy: string): Promi
       headline: i18nValue(ENDING_HEADLINE),
       subheader: i18nValue("We appreciate your feedback."),
     },
-  ] as unknown as TSurveyEnding[];
-  const blocks = transformQuestionsToBlocks(buildQuestions() as unknown as TLegacyQuestions, endings);
+  ];
 
-  const survey = await prisma.survey.create({
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Keyboard interaction survey",
+    elements: buildQuestions() as unknown as TLegacyQuestions,
+    endings,
     data: {
-      workspaceId,
-      createdBy,
-      name: "Keyboard interaction survey",
-      type: "link",
-      status: "inProgress",
       isAutoProgressingEnabled: true,
       welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: blocks as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
     },
-    select: { id: true },
   });
   return survey.id;
 };
@@ -307,7 +298,7 @@ const seedValidationSurvey = async (
       headline: i18nValue(ENDING_HEADLINE),
       subheader: i18nValue("We appreciate your feedback."),
     },
-  ] as unknown as TSurveyEnding[];
+  ];
 
   const questions = [
     {
@@ -339,23 +330,17 @@ const seedValidationSurvey = async (
     },
   ];
 
-  const survey = await prisma.survey.create({
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Validation announcement survey",
+    elements: questions as unknown as TLegacyQuestions,
+    endings,
     data: {
-      workspaceId,
-      createdBy,
-      name: "Validation announcement survey",
       // Off, so picking an option never submits the card before the test can.
       isAutoProgressingEnabled: false,
-      type: "link",
-      status: "inProgress",
       welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
     },
-    select: { id: true },
   });
 
   return { url: `/s/${survey.id}`, openTextId };

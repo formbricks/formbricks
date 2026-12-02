@@ -15,6 +15,7 @@ import {
   ZSurveyStatus,
   ZSurveyType,
   ZSurveyVariables,
+  ZSurveyVisibility,
   ZSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
@@ -395,6 +396,7 @@ const ROOT_KEYS = new Set([
   "customCss",
   "workspaceId",
   "brandKitId",
+  "visibility",
   "name",
   "type",
   "status",
@@ -415,12 +417,15 @@ const ROOT_KEYS = new Set([
 ]);
 /**
  * The create body's root keys a survey document has as a Formbricks file carries it: without the
- * workspace, without `metadata`, the link survey's share settings, which are the survey's own and
- * not content to carry to another one, and without `brandKitId` (ENG-7664): a file carries no styling,
- * and an import takes the target workspace's default kit.
+ * workspace; without `metadata`, the link survey's share settings, which are the survey's own and not
+ * content to carry to another one; without `brandKitId` (ENG-7664): a file carries no styling, and an
+ * import takes the target workspace's default kit; and without `visibility`, an authorization fact of
+ * this workspace rather than survey content — a file must not be able to import a survey as restricted.
  */
 const DOCUMENT_ROOT_KEYS = new Set(
-  [...ROOT_KEYS].filter((key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId")
+  [...ROOT_KEYS].filter(
+    (key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId" && key !== "visibility"
+  )
 );
 const PATCH_ROOT_KEYS = new Set([
   "customCss",
@@ -1568,9 +1573,19 @@ function addCreateSurveyIssues(body: z.output<typeof ZV3CreateSurveyDocumentObje
 const ZV3CreateSurveyBodyBase = z.preprocess(
   normalizeV3CreateSurveyDocument,
   z
-    // ENG-7670: `brandKitId` is the create body's, not the document's (a Formbricks file has none).
-    // Omitted, the survey starts with the workspace's default kit.
-    .object({ workspaceId: z.cuid2(), brandKitId: z.cuid2().optional(), ...V3_CREATE_SURVEY_DOCUMENT_SHAPE })
+    .object({
+      workspaceId: z.cuid2(),
+      // ENG-7670: `brandKitId` is the create body's, not the document's (a Formbricks file has none).
+      // Omitted, the survey starts with the workspace's default kit.
+      brandKitId: z.cuid2().optional(),
+      // ENG-7508: the create-only initial visibility. Omitted, the rule is unchanged: a signed-in
+      // creator gets `restricted` when the gates are on, everyone else `workspace`. A requested
+      // `restricted` is honoured or refused — never downgraded. PATCH does not accept it.
+      visibility: ZSurveyVisibility.optional().describe(
+        "Initial visibility, create only. Omitted: a signed-in creator gets `restricted` when survey visibility is enabled for the organization, `workspace` otherwise. `workspace`: readable by everyone with workspace access. `restricted`: owner and organization owners/managers only; needs a signed-in user and the feature, refused 403 `visibility_not_enabled` or 422 `visibility_change_not_allowed` otherwise."
+      ),
+      ...V3_CREATE_SURVEY_DOCUMENT_SHAPE,
+    })
     .strict()
     .superRefine(addCreateSurveyIssues)
 );
@@ -1601,14 +1616,26 @@ export const ZV3CreateSurveyDocumentInput = z
   })
   .pipe(ZV3CreateSurveyDocument);
 
-export const ZV3CreateSurveyBody = z
-  .unknown()
-  .superRefine((value, ctx) => {
-    for (const issue of getUnsupportedV3SurveyDocumentFields(value, ROOT_KEYS)) {
-      addInvalidParamZodIssue(ctx, issue);
-    }
-  })
-  .pipe(boundedSchema(ZV3CreateSurveyBodyBase));
+const createV3SurveyBodySchema = (rootKeys: Set<string>) =>
+  z
+    .unknown()
+    .superRefine((value, ctx) => {
+      for (const issue of getUnsupportedV3SurveyDocumentFields(value, rootKeys)) {
+        addInvalidParamZodIssue(ctx, issue);
+      }
+    })
+    .pipe(boundedSchema(ZV3CreateSurveyBodyBase));
+
+export const ZV3CreateSurveyBody = createV3SurveyBodySchema(ROOT_KEYS);
+
+/**
+ * The create body for a reviewed import draft (`POST /api/internal/surveys/imports`): the client sends the
+ * draft back, so like a Formbricks file it cannot choose `visibility` (ENG-7508) — the survey gets the
+ * creator's default, and a draft naming one is refused as an `unsupported_field`.
+ */
+export const ZV3CreateSurveyImportDraftBody = createV3SurveyBodySchema(
+  new Set([...ROOT_KEYS].filter((key) => key !== "visibility"))
+);
 
 /**
  * Where a created survey came from, for the `survey_created` analytics event and, through the request

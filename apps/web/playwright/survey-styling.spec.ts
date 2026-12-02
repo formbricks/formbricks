@@ -1,6 +1,7 @@
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntil, clickUntilExpanded, clickUntilURL } from "./utils/click-until";
 import { createSurveyFromScratch, publishSurvey } from "./utils/helper";
 
@@ -91,16 +92,16 @@ test.describe("Survey Styling", async () => {
   test("Survey Specific Styling (Survey Editor Override)", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     await createSurveyFromScratch(page);
 
     // Ensure Welcome Card is active so we can see it
     await page.locator("p", { hasText: "Welcome card" }).first().click({ force: true });
-    await page.waitForTimeout(1000);
 
-    // Check toggle state for Welcome Card
+    // Check toggle state for Welcome Card, once the opened card has rendered it
     const welcomeToggle = page.locator("#welcome-toggle");
+    await expect(welcomeToggle).toBeVisible();
     if ((await welcomeToggle.getAttribute("data-state")) === "unchecked") {
       await welcomeToggle.click();
     }
@@ -136,14 +137,10 @@ test.describe("Survey Styling", async () => {
     await setColor(page, "Headline Color", "0000ff");
     await setDimension(page, "Headline Font Size", "30");
 
-    // Wait for Preview Update
-    await page.waitForTimeout(2000);
-
     // Click Restart to be sure we are on welcome card
     await page.getByRole("button", { name: "Restart" }).click();
-    await page.waitForTimeout(1000);
 
-    // Check Preview Computed Styles
+    // Check Preview Computed Styles. The preview re-renders after the override; the assertions retry until it has.
     const headlinePreview = page.locator("#fbjs .label-headline").first();
     await expect(headlinePreview).toBeVisible();
     await expect(headlinePreview).toHaveText("My Custom Headline");

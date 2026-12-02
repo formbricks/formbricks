@@ -1,5 +1,6 @@
 import { type Page, expect } from "@playwright/test";
 import { type Fixtures, test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { createSurveyFromScratch } from "./utils/helper";
 
 /**
@@ -51,7 +52,7 @@ const editorField = (page: Page, labelText: string) => {
 const gotoFreshSurveyEditorWelcomeCard = async (page: Page, users: Fixtures["users"]): Promise<void> => {
   const user = await users.create();
   await user.login();
-  await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+  await gotoSurveyList(page, user.workspaceId);
   await createSurveyFromScratch(page);
   await openWelcomeCardPanel(page);
 };

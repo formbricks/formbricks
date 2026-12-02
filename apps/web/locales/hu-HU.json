@@ -976,6 +976,7 @@
     "scheduled": "Ez a felmérés hamarosan megnyílik.",
     "survey_already_answered_heading": "A kérdőív már meg lett válaszolva.",
     "survey_already_answered_subheading": "Ezt a hivatkozást csak egyszer használhatja.",
+    "survey_could_not_load": "Ezt a felmérést sajnos nem sikerült betölteni.",
     "survey_not_found": "A felmérés nem található.",
     "survey_not_found_description": "Ezzel az azonosítóval nem létezik felmérés.",
     "survey_sent_to": "A kérdőív elküldve a(z) {email} e-mail-címre",
