@@ -84,7 +84,7 @@ export const kitImageStorageIds = (brandKitId: string, update: Partial<TBrandKit
       if (storageId && storageId !== brandKitId) ids.add(storageId);
     }
   }
-  return [...ids].sort();
+  return [...ids].sort((a, b) => a.localeCompare(b));
 };
 
 /**
