@@ -17,7 +17,9 @@ interface AuthenticatorCodeFieldProps {
 
 /**
  * The six-digit authenticator code, as one fieldset of digit boxes. The boxes carry their own
- * "digit n of 6" names; the legend names the group and the hint and error describe it.
+ * "digit n of 6" names and the legend names the group. The hint and error describe each box, and an error
+ * marks each box invalid: screen readers announce a fieldset's description and state inconsistently, a
+ * focused input's reliably (WCAG 3.3.1, 4.1.2).
  */
 export const AuthenticatorCodeField = ({
   label,
@@ -37,7 +39,7 @@ export const AuthenticatorCodeField = ({
   const describedBy = [hint && `${id}-hint`, error && `${id}-error`].filter(Boolean).join(" ") || undefined;
 
   return (
-    <fieldset ref={fieldsetRef} className="flex flex-col gap-2" aria-describedby={describedBy}>
+    <fieldset ref={fieldsetRef} className="flex flex-col gap-2">
       <legend className="mb-2 text-sm font-medium text-slate-800">{label}</legend>
       {hint && (
         <p id={`${id}-hint`} className="text-xs text-slate-500">
@@ -49,6 +51,8 @@ export const AuthenticatorCodeField = ({
         valueLength={AUTHENTICATOR_CODE_LENGTH}
         onChange={onChange}
         disabled={disabled}
+        aria-invalid={Boolean(error)}
+        aria-describedby={describedBy}
         containerClassName="justify-start"
       />
       {error && (
