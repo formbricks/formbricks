@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { oauthGrantReadsSessionStoreBeforeHandler } from "./oauth-grant-session-store";
-import { getProxySessionFromCookieHeader } from "./proxy-session";
-import { getSessionTokenFromCookieHeader } from "./session-cookie";
+import { getActiveSessionByToken } from "./proxy-session";
 
-vi.mock("./proxy-session", () => ({ getProxySessionFromCookieHeader: vi.fn() }));
-vi.mock("./session-cookie", () => ({ getSessionTokenFromCookieHeader: vi.fn() }));
+vi.mock("./proxy-session", () => ({ getActiveSessionByToken: vi.fn() }));
+
+/** Better Auth's own signed-cookie read, as the hook sees it: the token it will use, or null/false. */
+const signedToken = vi.fn<() => Promise<string | null | false>>();
 
 const CACHE_COOKIE = "better-auth.session_data";
 const TOKEN_NAME = "better-auth.session_token";
@@ -26,7 +27,8 @@ const contextFor = (
   const ctx = {
     path,
     headers,
-    context: { authCookies: authCookies(cacheCookieName, tokenName) },
+    getSignedCookie: signedToken,
+    context: { authCookies: authCookies(cacheCookieName, tokenName), secret: "s" },
   } as unknown as AuthHookContext;
   return { ctx, headers };
 };
@@ -36,15 +38,16 @@ const requestOnly = (cookie: string) =>
     path: "/oauth2/authorize",
     headers: undefined,
     request: new Request("http://localhost:3000/api/auth/oauth2/authorize", { headers: { cookie } }),
-    context: { authCookies: authCookies() },
+    getSignedCookie: signedToken,
+    context: { authCookies: authCookies(), secret: "s" },
   }) as unknown as AuthHookContext;
 
 describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     // A signed session cookie whose Postgres row is live: the ordinary signed-in browser.
-    vi.mocked(getSessionTokenFromCookieHeader).mockReturnValue("abc");
-    vi.mocked(getProxySessionFromCookieHeader).mockResolvedValue({
+    signedToken.mockResolvedValue("abc");
+    vi.mocked(getActiveSessionByToken).mockResolvedValue({
       userId: "user_1",
       expires: new Date(Date.now() + 60_000),
       user: { isActive: true },
@@ -65,7 +68,7 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   test.each(["/oauth2/authorize", "/oauth2/consent", "/oauth2/continue", "/oauth2/update-consent"])(
     "drops the session token too on %s when its Postgres row is gone (ENG-7687)",
     async (path) => {
-      vi.mocked(getProxySessionFromCookieHeader).mockResolvedValue(null);
+      vi.mocked(getActiveSessionByToken).mockResolvedValue(null);
       const { ctx, headers } = contextFor(path, `${TOKEN_COOKIE}; ${CACHE_COOKIE}=eyJ.payload; theme=dark`);
 
       await oauthGrantReadsSessionStoreBeforeHandler(ctx);
@@ -75,7 +78,7 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   );
 
   test("drops a session token written with whitespace before the = when its row is gone", async () => {
-    vi.mocked(getProxySessionFromCookieHeader).mockResolvedValue(null);
+    vi.mocked(getActiveSessionByToken).mockResolvedValue(null);
     const { ctx, headers } = contextFor("/oauth2/consent", `${TOKEN_NAME} =abc.sig; theme=dark`);
 
     await oauthGrantReadsSessionStoreBeforeHandler(ctx);
@@ -83,15 +86,18 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
     expect(headers.get("cookie")).toBe("theme=dark");
   });
 
-  test("checks no row for a browser with no signed session cookie", async () => {
-    vi.mocked(getSessionTokenFromCookieHeader).mockReturnValue(null);
-    const { ctx, headers } = contextFor("/oauth2/authorize", "theme=dark");
+  test.each([null, false] as const)(
+    "checks no row when Better Auth reads no valid token (%s)",
+    async (read) => {
+      signedToken.mockResolvedValue(read);
+      const { ctx, headers } = contextFor("/oauth2/authorize", "theme=dark");
 
-    await oauthGrantReadsSessionStoreBeforeHandler(ctx);
+      await oauthGrantReadsSessionStoreBeforeHandler(ctx);
 
-    expect(getProxySessionFromCookieHeader).not.toHaveBeenCalled();
-    expect(headers.get("cookie")).toBe("theme=dark");
-  });
+      expect(getActiveSessionByToken).not.toHaveBeenCalled();
+      expect(headers.get("cookie")).toBe("theme=dark");
+    }
+  );
 
   test("drops every chunk of a split cache cookie, and nothing that only shares its prefix", async () => {
     const { ctx, headers } = contextFor(
@@ -131,7 +137,7 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
     await oauthGrantReadsSessionStoreBeforeHandler(ctx);
 
     expect(headers.get("cookie")).toBe(cookie);
-    expect(getProxySessionFromCookieHeader).not.toHaveBeenCalled();
+    expect(getActiveSessionByToken).not.toHaveBeenCalled();
   });
 
   test("does nothing without a cookie header, and keeps a live session without a cache cookie", async () => {
@@ -147,7 +153,7 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   test.each([
     ["a space before the =", `${CACHE_COOKIE} =jwt`],
     ["a tab before the =", `${CACHE_COOKIE}\t=jwt`],
-    ["a non-breaking space before the =", `${CACHE_COOKIE} =jwt`],
+    ["a non-breaking space before the =", `${CACHE_COOKIE}\u00a0=jwt`],
     ["a chunk with a space before the =", `${CACHE_COOKIE}.0 =jwt`],
     ["no space after the ;", `theme=dark;${CACHE_COOKIE}=jwt`],
   ])("drops the cache cookie with %s, as the readers would parse it", async (_label, cacheCookie) => {
@@ -166,11 +172,35 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
   });
 
   test("refuses a request-only call whose session has no live row", async () => {
-    vi.mocked(getProxySessionFromCookieHeader).mockResolvedValue(null);
+    vi.mocked(getActiveSessionByToken).mockResolvedValue(null);
 
     await expect(oauthGrantReadsSessionStoreBeforeHandler(requestOnly(TOKEN_COOKIE))).rejects.toMatchObject({
       statusCode: 401,
     });
+  });
+
+  test("refuses a session already resolved on the context when its row is gone", async () => {
+    vi.mocked(getActiveSessionByToken).mockImplementation(async (token) =>
+      token === "context-token"
+        ? null
+        : { userId: "u", expires: new Date(Date.now() + 60_000), user: { isActive: true } }
+    );
+    const { ctx } = contextFor("/oauth2/authorize", TOKEN_COOKIE);
+    (ctx.context as { session?: unknown }).session = { session: { token: "context-token" } };
+
+    await expect(oauthGrantReadsSessionStoreBeforeHandler(ctx)).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  test("drops every token segment Better Auth could read when the token it reads has no row", async () => {
+    vi.mocked(getActiveSessionByToken).mockResolvedValue(null);
+    const { ctx, headers } = contextFor(
+      "/oauth2/authorize",
+      `${TOKEN_NAME} =revoked.sig; ${TOKEN_NAME}=own.sig; theme=dark`
+    );
+
+    await oauthGrantReadsSessionStoreBeforeHandler(ctx);
+
+    expect(headers.get("cookie")).toBe("theme=dark");
   });
 
   test("lets a request-only call with a live session and no cache cookie through", async () => {

@@ -1,7 +1,6 @@
 import { APIError } from "better-auth/api";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
-import { getProxySessionFromCookieHeader } from "./proxy-session";
-import { getSessionTokenFromCookieHeader } from "./session-cookie";
+import { getActiveSessionByToken } from "./proxy-session";
 
 /**
  * The routes that turn a session into a credential or grant that outlives it: `authorize` mints an
@@ -69,7 +68,9 @@ const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): strin
  * fails after the rows are gone (Better Auth 1.7.28+ throws then; earlier versions swallowed it), the
  * cached session would still mint a grant here for up to a day (ENG-7687). So these routes also require
  * the session's Postgres row, the check `getSession` makes on every request (`isSessionLive`): without a
- * live row the session cookie is dropped too, and Better Auth answers as for a signed-out browser.
+ * live row the session cookie is dropped too, and Better Auth answers as for a signed-out browser. The
+ * token is read with Better Auth's own `getSignedCookie`, so a header written by hand (whitespace around
+ * the name, a quoted value, a duplicate) can't show this hook one token and Better Auth another.
  *
  * It edits `ctx.headers` in place instead of returning a context patch: Better Auth applies a patch only
  * after the whole hook has run, and our consent hooks read the session first and park it on the shared
@@ -83,6 +84,15 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
   const cacheCookieName = ctx.context.authCookies.sessionData.name;
   const tokenCookieName = ctx.context.authCookies.sessionToken.name;
 
+  // A session an earlier step already resolved is what Better Auth would use; it needs a live row too.
+  const contextToken = ctx.context.session?.session?.token;
+  if (contextToken && !(await hasLiveRow(contextToken))) {
+    throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
+  }
+  // The token exactly as Better Auth will read it, from `ctx.headers` or, without them, `ctx.request`.
+  const token = await ctx.getSignedCookie(tokenCookieName, ctx.context.secret);
+  const tokenWithoutRow = typeof token === "string" && token !== "" && !(await hasLiveRow(token));
+
   if (!ctx.headers) {
     // Better Auth then reads the cookie from `ctx.request`, which this hook must not edit. Every caller in
     // the app goes through HTTP or passes `headers`; refuse rather than let a request-only call keep the
@@ -91,9 +101,7 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
     if (requestCookie && withoutCookieAndChunks(requestCookie, cacheCookieName) !== requestCookie.trim()) {
       throw new APIError("BAD_REQUEST", { message: "Session cache cookie is not accepted on this route" });
     }
-    if (requestCookie && !(await hasLiveSessionRowOrNoSession(requestCookie))) {
-      throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
-    }
+    if (tokenWithoutRow) throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
     return;
   }
 
@@ -101,13 +109,10 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
   if (!cookieHeader) return;
 
   let stripped = withoutCookieAndChunks(cookieHeader, cacheCookieName);
-  if (!(await hasLiveSessionRowOrNoSession(cookieHeader))) {
-    stripped = withoutCookies(stripped, (name) => name === tokenCookieName);
-  }
+  // Every segment Better Auth would read as the token, whatever the spacing, goes.
+  if (tokenWithoutRow) stripped = withoutCookies(stripped, (name) => name === tokenCookieName);
   if (stripped !== cookieHeader.trim()) ctx.headers.set("cookie", stripped);
 };
 
-/** No signed session cookie at all, or one whose Postgres row is live (present, unexpired, user active). */
-const hasLiveSessionRowOrNoSession = async (cookieHeader: string): Promise<boolean> =>
-  getSessionTokenFromCookieHeader(cookieHeader) === null ||
-  (await getProxySessionFromCookieHeader(cookieHeader)) !== null;
+/** Whether the session's Postgres row is live: present, unexpired, and its user active. */
+const hasLiveRow = async (token: string): Promise<boolean> => (await getActiveSessionByToken(token)) !== null;

@@ -42,6 +42,18 @@ const sameSiteAttribute = (sameSite: string | boolean | undefined): string | nul
   return `SameSite=${sameSite[0].toUpperCase()}${sameSite.slice(1)}`;
 };
 
+/**
+ * Whether the expiry needs `Secure`: when the cookie had it, and wherever better-call's `resolveCookie`
+ * forces it (a partitioned cookie, `SameSite=None`, a `__Secure-`/`__Host-` name). A browser ignores an
+ * expiry for such a cookie without it.
+ */
+const requiresSecure = (name: string, attributes: TCookieAttributes): boolean =>
+  attributes.secure === true ||
+  attributes.partitioned === true ||
+  (typeof attributes.sameSite === "string" && attributes.sameSite.toLowerCase() === "none") ||
+  name.startsWith("__Secure-") ||
+  name.startsWith("__Host-");
+
 /** The `Set-Cookie` value that expires `name`, with the attributes it was set with. */
 const expiryOf = (name: string, attributes: TCookieAttributes): string =>
   [
@@ -51,7 +63,7 @@ const expiryOf = (name: string, attributes: TCookieAttributes): string =>
     attributes.domain ? `Domain=${attributes.domain}` : null,
     attributes.httpOnly === false ? null : "HttpOnly",
     sameSiteAttribute(attributes.sameSite),
-    attributes.secure ? "Secure" : null,
+    requiresSecure(name, attributes) ? "Secure" : null,
     attributes.partitioned ? "Partitioned" : null,
   ]
     .filter(Boolean)

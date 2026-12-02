@@ -216,6 +216,37 @@ describe("OAuth authorization with a session whose row is gone but whose Redis e
     expect(await prisma.oauthConsent.count({ where: { clientId: freshClientId } })).toBe(0);
   });
 
+  test.each([
+    ["whitespace before the =", (cookie: string) => cookie.replace(/(session_token)=/, "$1 =")],
+    ["a quoted value", (cookie: string) => cookie.replace(/(session_token)=([^;]+)/, '$1="$2"')],
+  ])("/oauth2/authorize refuses it when the header is written by hand with %s", async (_, rewrite) => {
+    const { cookie, userId, clientId } = await signedInConsentedUser();
+    await strandInRedis(userId, cookie);
+    const handWritten = rewrite(cookie);
+    expect(handWritten).not.toBe(cookie);
+
+    const { target } = await authorize(handWritten, clientId, SCOPE);
+
+    expect(target.searchParams.get("code")).toBeNull();
+  });
+
+  test("/oauth2/update-consent does not widen a stored consent for it", async () => {
+    const { cookie, userId } = await signedInConsentedUser();
+    const stored = await prisma.oauthConsent.findFirstOrThrow({ where: { userId } });
+    await strandInRedis(userId, cookie);
+
+    const response = await handle("/oauth2/update-consent", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", cookie, origin: ORIGIN },
+      body: JSON.stringify({ id: stored.id, update: { scopes: ["surveys:read", "surveys:write"] } }),
+    });
+
+    expect(response.status).toBe(401);
+    expect((await prisma.oauthConsent.findUniqueOrThrow({ where: { id: stored.id } })).scopes).toEqual(
+      stored.scopes
+    );
+  });
+
   test("after a password reset whose cache cleanup failed, the old session mints no code", async () => {
     const { cookie, userId, clientId } = await signedInConsentedUser();
     vi.mocked(sendPasswordResetLinkEmail).mockClear();

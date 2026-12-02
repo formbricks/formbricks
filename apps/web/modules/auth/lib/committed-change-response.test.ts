@@ -43,8 +43,8 @@ describe("expiredSessionCookies", () => {
       expect(cookie).toMatch(/=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/);
   });
 
-  test("carries SameSite=Strict for `sameSite: true` and Partitioned, as Better Auth sets them", () => {
-    const strict = { httpOnly: true, sameSite: true, secure: true, partitioned: true };
+  test("carries SameSite=Strict for `sameSite: true`, and Partitioned with the Secure it requires", () => {
+    const strict = { httpOnly: true, sameSite: true, secure: false, partitioned: true };
     const expired = expiredSessionCookies(request("https://app.test/api/auth/delete-user"), {
       sessionToken: { name: "t", attributes: strict },
       sessionData: { name: "d", attributes: strict },
