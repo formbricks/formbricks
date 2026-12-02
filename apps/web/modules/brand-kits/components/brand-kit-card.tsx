@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  CopyIcon,
-  MoreVerticalIcon,
-  PencilIcon,
-  StarIcon,
-  TextCursorInputIcon,
-  TrashIcon,
-} from "lucide-react";
+import { CopyIcon, MoreVerticalIcon, PencilIcon, StarIcon, TrashIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,7 +21,6 @@ import type { TBrandKitSummary } from "../types";
 interface BrandKitCardProps {
   organizationId: string;
   kit: TBrandKitSummary;
-  onRename: (kit: TBrandKitSummary) => void;
   onDuplicate: (kit: TBrandKitSummary) => void;
   onDelete: (kit: TBrandKitSummary) => void;
   onMakeOrganizationDefault: (kit: TBrandKitSummary) => void;
@@ -44,7 +36,6 @@ interface BrandKitCardProps {
 export const BrandKitCard = ({
   organizationId,
   kit,
-  onRename,
   onDuplicate,
   onDelete,
   onMakeOrganizationDefault,
@@ -144,11 +135,6 @@ export const BrandKitCard = ({
           <DropdownMenuContent align="end">
             <DropdownMenuItem icon={<PencilIcon className="size-4" />} onSelect={() => router.push(editHref)}>
               {t("common.edit")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              icon={<TextCursorInputIcon className="size-4" />}
-              onSelect={() => onRename(kit)}>
-              {t("common.rename")}
             </DropdownMenuItem>
             <DropdownMenuItem icon={<CopyIcon className="size-4" />} onSelect={() => onDuplicate(kit)}>
               {t("common.duplicate")}

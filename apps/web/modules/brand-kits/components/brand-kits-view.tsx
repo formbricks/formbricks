@@ -17,7 +17,6 @@ import {
   useCreateBrandKit,
   useDuplicateBrandKit,
   useSetOrganizationDefaultBrandKit,
-  useUpdateBrandKit,
 } from "../hooks/use-brand-kits";
 import { brandKitEditorPath } from "../lib/routes";
 import { needsOrganizationDefault } from "../lib/settings";
@@ -40,7 +39,6 @@ interface BrandKitsViewProps {
 type TOpenDialog =
   | { kind: "create" }
   | { kind: "upgrade" }
-  | { kind: "rename"; kit: TBrandKitSummary }
   | { kind: "delete"; kit: TBrandKitSummary }
   | null;
 
@@ -55,7 +53,6 @@ export const BrandKitsView = ({
   const router = useRouter();
   const { data: kits, error, isError, isLoading, refetch } = useBrandKits({ organizationId });
   const create = useCreateBrandKit({ organizationId });
-  const update = useUpdateBrandKit({ organizationId });
   const duplicate = useDuplicateBrandKit({ organizationId });
   const makeOrganizationDefault = useSetOrganizationDefaultBrandKit({ organizationId });
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
@@ -79,16 +76,6 @@ export const BrandKitsView = ({
       }
       toast.error(getV3ApiErrorMessage(createError, t("workspace.settings.brand_kits.create_failed")));
       throw createError;
-    }
-  };
-
-  const handleRename = async (kit: TBrandKitSummary, name: string) => {
-    try {
-      await update.mutateAsync({ brandKitId: kit.id, input: { name } });
-      toast.success(t("workspace.settings.brand_kits.renamed"));
-    } catch (renameError) {
-      toast.error(getV3ApiErrorMessage(renameError, t("workspace.settings.brand_kits.rename_failed")));
-      throw renameError;
     }
   };
 
@@ -167,7 +154,6 @@ export const BrandKitsView = ({
               <BrandKitCard
                 organizationId={organizationId}
                 kit={kit}
-                onRename={(target) => setOpenDialog({ kind: "rename", kit: target })}
                 onDuplicate={(target) => void handleDuplicate(target)}
                 onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
                 onMakeOrganizationDefault={(target) => void handleMakeOrganizationDefault(target)}
@@ -185,16 +171,6 @@ export const BrandKitsView = ({
           submitLabel={t("common.create")}
           onClose={() => setOpenDialog(null)}
           onSubmit={handleCreate}
-        />
-      )}
-      {openDialog?.kind === "rename" && (
-        <BrandKitNameDialog
-          title={t("workspace.settings.brand_kits.rename_kit")}
-          description={t("workspace.settings.brand_kits.rename_kit_description")}
-          submitLabel={t("common.save")}
-          initialName={openDialog.kit.name}
-          onClose={() => setOpenDialog(null)}
-          onSubmit={(name) => handleRename(openDialog.kit, name)}
         />
       )}
       {openDialog?.kind === "delete" && (
