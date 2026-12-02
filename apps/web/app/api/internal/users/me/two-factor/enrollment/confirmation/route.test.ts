@@ -62,21 +62,45 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
   // A session snapshot from before the legacy turn-off action still says 2FA is on, so Better Auth
   // verifies the row but leaves the flag off; sign-in would then skip the second factor.
-  test("sets User.twoFactorEnabled itself, in case Better Auth's session snapshot was stale", async () => {
+  test("sets User.twoFactorEnabled itself and clears the old setup columns", async () => {
     await confirm({ code: "123456" });
 
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: USER_ID, twoFactorEnabled: false },
-      data: { twoFactorEnabled: true },
+    expect(prisma.user.update).toHaveBeenCalledWith({
+      where: { id: USER_ID },
+      data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
     });
   });
 
-  test("still signs others out and mails when setting the flag itself fails", async () => {
-    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
+  test("carries on when setting the flag fails but Better Auth already set it", async () => {
+    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+    mockUserRow(user({ twoFactorEnabled: true }));
+    // The route's own read comes first; the re-check after the failed write sees the flag on.
+    prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
 
     expect((await confirm({ code: "123456" })).status).toBe(200);
+    expect(prisma.twoFactor.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { verified: false, lastAcceptedStep: null } })
+    );
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalled();
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
+  });
+
+  test("when the flag can't be set, puts the setup back to pending and answers a coded 500, keeping the new session", async () => {
+    prisma.user.update.mockRejectedValue(new Error("connection reset"));
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(500);
+    expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
+    expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith({
+      where: { userId: USER_ID, verified: true },
+      data: { verified: false, lastAcceptedStep: null },
+    });
+    expect(response.headers.getSetCookie().join(";")).toContain(NEW_TOKEN);
+    expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
   test("when the backup codes can't be read, still signs others out, audits, mails, and answers a coded 500", async () => {

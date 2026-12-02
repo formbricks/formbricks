@@ -158,18 +158,18 @@ const lockedOut = async (userId: string, { requestId, instance }: TRequestContex
 };
 
 /**
- * A verified row while 2FA is off: left by a turn-off that cleared only the `User` columns (5.2 kept the
- * row). Sign-in ignores it, since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to
- * replace a verified row, so the user could never set 2FA up again and would be told it is already on.
- * Deleted in one statement, and only while 2FA is still off and the row has never accepted a code: every
- * setup confirmed since 6.3 claims a step, so a row confirmed a moment ago, whose `User` flag a stale
- * session snapshot left for the route to set, is never taken for a leftover.
+ * Deletes a verified row while 2FA is off, and says whether there was one: left by a turn-off that cleared
+ * only the `User` columns (5.2 kept the row). Sign-in ignores it, since it reads `User.twoFactorEnabled`,
+ * but Better Auth's enable refuses to replace a verified row, so the user could never set 2FA up again and
+ * would be told it is already on. One statement, and only while 2FA is still off and the row has never
+ * accepted a code: every setup confirmed since 6.3 claims a step, so a row confirmed a moment ago, whose
+ * `User` flag a stale session snapshot left for the route to set, is never taken for a leftover.
  */
-const clearInertTwoFactorRow = async (user: TTwoFactorAccount): Promise<void> => {
-  if (!user.twoFactor?.verified) return;
-  await prisma.twoFactor.deleteMany({
-    where: { userId: user.id, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
+const clearInertTwoFactorRow = async (userId: string): Promise<boolean> => {
+  const { count } = await prisma.twoFactor.deleteMany({
+    where: { userId, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
   });
+  return count > 0;
 };
 
 /** The base32 key an authenticator app shows for typing in by hand, read from the URI Better Auth built. */
@@ -177,6 +177,32 @@ const manualEntryKeyOf = (totpUri: string): string => {
   const secret = new URL(totpUri).searchParams.get("secret");
   if (!secret) throw new Error("Better Auth returned a TOTP URI without a secret");
   return secret;
+};
+
+/**
+ * Starts a setup with Better Auth: the TOTP URI, or the response to answer with. Better Auth checks the
+ * password before it refuses an existing verified row, so only the account's owner gets an inert row
+ * cleared, and the setup is started once more without it.
+ */
+const startSetup = async (
+  userId: string,
+  password: string,
+  context: TRequestContext,
+  retried = false
+): Promise<string | Response> => {
+  try {
+    const result = await auth.api.enableTwoFactor({ body: { password }, headers: await headers() });
+    if (!("totpURI" in result) || !result.totpURI) {
+      throw new Error("Better Auth started a two-factor setup without a TOTP URI");
+    }
+    return result.totpURI;
+  } catch (error) {
+    const code = betterAuthErrorCode(error);
+    if (code === BASE_ERROR_CODES.INVALID_PASSWORD.code) return wrongField(context, "password");
+    if (code !== TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED.code) throw error;
+    if (retried || !(await clearInertTwoFactorRow(userId))) return alreadyEnabled(context);
+    return startSetup(userId, password, context, true);
+  }
 };
 
 /**
@@ -198,24 +224,9 @@ export async function startTwoFactorEnrollmentOperation({
   // Checked on the `User` flag, not only on Better Auth's row, so an account with only old data can't be
   // set up again over its active factor.
   if (user.twoFactorEnabled) return alreadyEnabled(context);
-  await clearInertTwoFactorRow(user);
 
-  let totpUri: string;
-  try {
-    const result = await auth.api.enableTwoFactor({
-      body: { password: body.password },
-      headers: await headers(),
-    });
-    if (!("totpURI" in result) || !result.totpURI) {
-      throw new Error("Better Auth started a two-factor setup without a TOTP URI");
-    }
-    totpUri = result.totpURI;
-  } catch (error) {
-    const code = betterAuthErrorCode(error);
-    if (code === BASE_ERROR_CODES.INVALID_PASSWORD.code) return wrongField(context, "password");
-    if (code === TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED.code) return alreadyEnabled(context);
-    throw error;
-  }
+  const totpUri = await startSetup(user.id, body.password, context);
+  if (totpUri instanceof Response) return totpUri;
 
   // Better Auth replaces a pending row in place with the new secret, keeping our column: a step claimed on
   // the old secret would refuse a valid code on the new one for up to a minute.
@@ -274,6 +285,43 @@ const readBackupCodesOnce = async (userId: string): Promise<string[] | null> => 
 };
 
 /**
+ * Sets `User.twoFactorEnabled` once Better Auth has verified the row, and says whether sign-in now asks for
+ * the second factor. Better Auth sets the flag only when the session's snapshot of the user says it is
+ * off; a snapshot older than a change made outside Better Auth says on, and the row would be verified
+ * while sign-in still skipped the second factor. Old setup columns from before 6.3 are cleared in the same
+ * write, so the verify-hook fallback can never copy an abandoned secret back.
+ *
+ * When the write fails and the flag is still off, the row goes back to pending, so the user isn't stuck
+ * with a verified row that turning on and turning off both refuse: the next code confirms it again.
+ */
+const turnOnForSignIn = async (userId: string): Promise<boolean> => {
+  try {
+    await prisma.user.update({
+      where: { id: userId },
+      data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
+    });
+    return true;
+  } catch (error) {
+    logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");
+  }
+  const user = await prisma.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
+  if (user?.twoFactorEnabled) return true;
+  await prisma.twoFactor.updateMany({
+    where: { userId, verified: true },
+    data: { verified: false, lastAcceptedStep: null },
+  });
+  return false;
+};
+
+const confirmationIncomplete = ({ requestId, instance }: TRequestContext): Response =>
+  problemInternalError(
+    requestId,
+    "Two-factor authentication couldn't be turned on. Enter the next code to try again.",
+    instance,
+    "two_factor_confirmation_incomplete"
+  );
+
+/**
  * `POST /api/internal/users/me/two-factor/enrollment/confirmation`: confirm the pending setup with an
  * authenticator code. Better Auth marks the row verified, turns 2FA on and replaces the session; its
  * `Set-Cookie` is passed through. The backup codes are then read once, with `viewBackupCodes`, the only
@@ -298,20 +346,8 @@ export async function confirmTwoFactorEnrollmentOperation({
   if (verified instanceof Response) return verified;
   const setCookies = verified;
 
-  // Better Auth sets `User.twoFactorEnabled` only when the session's snapshot of the user says it is off.
-  // A snapshot older than a change made outside Better Auth (the legacy turn-off action) says on, and
-  // the row would be verified while sign-in still skipped the second factor. So it is set here too.
-  // Better Auth has committed by now, so a failure here is logged rather than skipping what follows.
-  try {
-    await prisma.user.updateMany({
-      where: { id: user.id, twoFactorEnabled: false },
-      data: { twoFactorEnabled: true },
-    });
-  } catch (error) {
-    logger.error(
-      { ...loggableError(error), userId: user.id },
-      "2FA confirmed but User.twoFactorEnabled not set"
-    );
+  if (!(await turnOnForSignIn(user.id))) {
+    return withSetCookies(confirmationIncomplete(context), setCookies);
   }
 
   // From here 2FA is on: nothing below may skip the sign-out, the audit or the mail.

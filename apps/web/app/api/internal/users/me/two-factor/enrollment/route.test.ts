@@ -53,8 +53,10 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
   });
 
-  test("clears a verified row left over while 2FA is off, so Better Auth can start a setup", async () => {
+  test("clears a verified row left over while 2FA is off once Better Auth checked the password, then starts the setup", async () => {
     mockUserRow(user({ twoFactor: { verified: true } }));
+    mocks.enableTwoFactor.mockRejectedValueOnce(betterAuthError("BAD_REQUEST", "TOTP_ALREADY_ENABLED"));
+    prisma.twoFactor.deleteMany.mockResolvedValue({ count: 1 });
 
     const response = await enroll({ password: "Correct-horse-1" });
 
@@ -62,9 +64,30 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     expect(prisma.twoFactor.deleteMany).toHaveBeenCalledWith({
       where: { userId: USER_ID, verified: true, lastAcceptedStep: null, user: { twoFactorEnabled: false } },
     });
-    expect(prisma.twoFactor.deleteMany.mock.invocationCallOrder[0]).toBeLessThan(
-      mocks.enableTwoFactor.mock.invocationCallOrder[0]
-    );
+    expect(mocks.enableTwoFactor).toHaveBeenCalledTimes(2);
+  });
+
+  test("clears nothing when the password is wrong", async () => {
+    mockUserRow(user({ twoFactor: { verified: true } }));
+    mocks.enableTwoFactor.mockRejectedValue(betterAuthError("BAD_REQUEST", "INVALID_PASSWORD"));
+
+    expect((await enroll({ password: "Wrong-horse-1" })).status).toBe(422);
+    expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["a row that accepted a code", 0, 1],
+    ["a row still refused after it was cleared", 1, 2],
+  ])("answers 409 for %s", async (_name, cleared, enableCalls) => {
+    mockUserRow(user({ twoFactor: { verified: true } }));
+    mocks.enableTwoFactor.mockRejectedValue(betterAuthError("BAD_REQUEST", "TOTP_ALREADY_ENABLED"));
+    prisma.twoFactor.deleteMany.mockResolvedValue({ count: cleared });
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_already_enabled");
+    expect(mocks.enableTwoFactor).toHaveBeenCalledTimes(enableCalls);
   });
 
   // An account with only old data has no verified row but its factor is active.
