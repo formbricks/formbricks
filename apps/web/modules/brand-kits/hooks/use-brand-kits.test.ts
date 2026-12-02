@@ -13,7 +13,6 @@ import {
   useBrandKits,
   useCreateBrandKit,
   useDeleteBrandKit,
-  useSetBrandKitWorkspaceDefault,
   useSetOrganizationDefaultBrandKit,
   useUpdateBrandKit,
 } from "./use-brand-kits";
@@ -201,34 +200,6 @@ describe("brand kit hooks", () => {
     });
     await waitFor(() => expect(rows.result.current.data?.[0].isAvailable).toBe(true));
     expect(queryClient.getQueryState(brandKitKeys.workspaceList(WS_ID))?.isInvalidated).toBe(true);
-  });
-
-  test("the Default switch makes the kit the workspace's default and refetches the rows and the cards", async () => {
-    const url = `/api/internal/workspaces/${WS_ID}/default-brand-kit`;
-    routeFetch({
-      [`GET ${ROWS_URL}`]: [
-        json({ data: [ROW] }),
-        json({ data: [{ ...ROW, defaultBrandKit: { id: KIT_ID, name: "AEG" } }] }),
-      ],
-      [`GET ${LIST_URL}`]: [json({ data: [KIT] }), json({ data: [{ ...KIT, surveyCount: 4 }] })],
-      [`PUT ${url}`]: [json({ data: { workspaceId: WS_ID, defaultBrandKitId: KIT_ID } })],
-    });
-    const wrapper = wrapperFor(newClient());
-    const rows = renderHook(() => useBrandKitWorkspaces({ organizationId: ORG_ID, brandKitId: KIT_ID }), {
-      wrapper,
-    });
-    const list = renderHook(() => useBrandKits({ organizationId: ORG_ID }), { wrapper });
-    await waitFor(() => expect(rows.result.current.data).toEqual([ROW]));
-    await waitFor(() => expect(list.result.current.data).toEqual([KIT]));
-    const setDefault = renderHook(() => useSetBrandKitWorkspaceDefault(), { wrapper });
-
-    await act(async () => {
-      await setDefault.result.current.mutateAsync({ brandKitId: KIT_ID, workspaceId: WS_ID });
-    });
-
-    expect(JSON.parse(requests("PUT", url)[0][1]?.body as string)).toEqual({ brandKitId: KIT_ID });
-    await waitFor(() => expect(rows.result.current.data?.[0].defaultBrandKit.id).toBe(KIT_ID));
-    await waitFor(() => expect(list.result.current.data?.[0].surveyCount).toBe(4));
   });
 
   test("Make organization default puts the kit and refetches the cards", async () => {

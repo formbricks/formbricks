@@ -11,7 +11,6 @@ import {
   fetchBrandKitWorkspaces,
   fetchBrandKits,
   setOrganizationDefaultBrandKit,
-  setWorkspaceDefaultBrandKit,
   updateBrandKit,
 } from "../lib/api-client";
 import { brandKitKeys } from "../lib/query";
@@ -100,19 +99,6 @@ export const useBrandKitWorkspaces = ({
     retry: retryUnlessClientError(3),
     retryDelay: v3RetryDelay,
   });
-
-/**
- * The Settings tab's Default switch: make the kit a workspace's Workspace default kit (the Appearance
- * page's endpoint). Rows, cards and pickers all show defaults, so every brand kit query is refetched.
- */
-export const useSetBrandKitWorkspaceDefault = () => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ brandKitId, workspaceId }: { brandKitId: string; workspaceId: string }) =>
-      setWorkspaceDefaultBrandKit({ workspaceId, brandKitId }),
-    onSettled: () => queryClient.invalidateQueries({ queryKey: brandKitKeys.all }),
-  });
-};
 
 /** The kit card's "Make organization default". The cards' badges and the banner come from the list. */
 export const useSetOrganizationDefaultBrandKit = ({ organizationId }: TOrganizationScope) => {

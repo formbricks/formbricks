@@ -1,23 +1,22 @@
 "use client";
 
 import { LayoutGridIcon, LockIcon, LockOpenIcon } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
-import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
-import { useBrandKitWorkspaces, useSetBrandKitWorkspaceDefault } from "../../hooks/use-brand-kits";
+import { useBrandKitWorkspaces } from "../../hooks/use-brand-kits";
 import { getInUseLines } from "../../lib/display";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
-import { getDefaultSwitch, getVisibleWorkspaceRows } from "../../lib/settings";
 import type { TBrandKit, TBrandKitAvailabilityInput, TBrandKitWorkspaceRow } from "../../types";
 import { StylePanel } from "./style-panel";
 
@@ -34,8 +33,8 @@ interface SettingsTabProps {
 
 /**
  * The kit editor's Settings tab (ENG-7666): Workspaces — where the kit is available, saved with the
- * header's Save, and a Default switch per workspace, which applies at once — and Survey overrides, the
- * "Allow survey-level styling" lock.
+ * header's Save, and which workspaces it is the default of — and Survey overrides, the "Allow
+ * survey-level styling" lock.
  */
 export const SettingsTab = ({
   organizationId,
@@ -129,8 +128,6 @@ const WorkspacesPanel = ({
   availabilityInUse,
 }: Readonly<WorkspacesPanelProps>) => {
   const { t } = useTranslation();
-  const setDefault = useSetBrandKitWorkspaceDefault();
-  const visibleRows = getVisibleWorkspaceRows(rows, availability);
   const selectedIds = availability.type === "workspaces" ? availability.workspaceIds : [];
 
   const handleTypeChange = (type: TBrandKitAvailabilityInput["type"]) => {
@@ -143,17 +140,6 @@ const WorkspacesPanel = ({
       .filter((row) => row.isAvailable && (row.surveyCount > 0 || row.defaultBrandKit.id === kit.id))
       .map(({ id }) => id);
     onAvailabilityChange({ type: "workspaces", workspaceIds: inUse });
-  };
-
-  const handleDefaultChange = async (row: TBrandKitWorkspaceRow) => {
-    try {
-      await setDefault.mutateAsync({ brandKitId: kit.id, workspaceId: row.id });
-      toast.success(
-        t("workspace.settings.brand_kits.editor.default_set", { kit: kit.name, workspace: row.name })
-      );
-    } catch (error) {
-      toast.error(getV3ApiErrorMessage(error, t("workspace.settings.brand_kits.editor.default_set_failed")));
-    }
   };
 
   return (
@@ -194,60 +180,41 @@ const WorkspacesPanel = ({
 
       {availabilityInUse && <AvailabilityInUseAlert usage={availabilityInUse} />}
 
-      <div className="space-y-2">
-        <SectionHeading
-          title={t("workspace.settings.brand_kits.editor.default_kit")}
-          description={t("workspace.settings.brand_kits.editor.default_kit_help")}
-        />
-        <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
-          {visibleRows.map((row) => {
-            const state = getDefaultSwitch(row, kit.id);
-            const hint = [
-              t("workspace.settings.brand_kits.survey_count", { count: row.surveyCount }),
-              state.checked
-                ? null
-                : t("workspace.settings.brand_kits.editor.default_kit_of", {
-                    name: row.defaultBrandKit.name,
-                  }),
-              state.disabledReason === "not_saved"
-                ? t("workspace.settings.brand_kits.editor.save_before_default")
-                : null,
-            ]
-              .filter(Boolean)
-              .join(" · ");
-            return (
-              <li key={row.id}>
-                <TooltipRenderer
-                  shouldRender={state.disabledReason !== null}
-                  tooltipContent={
-                    state.disabledReason === "is_default"
-                      ? t("workspace.settings.brand_kits.editor.is_default_hint", {
-                          kit: kit.name,
-                          workspace: row.name,
-                        })
-                      : t("workspace.settings.brand_kits.editor.not_saved_hint", {
-                          kit: kit.name,
-                          workspace: row.name,
-                        })
-                  }
-                  triggerClass="block"
-                  className="max-w-xs">
-                  <AdvancedOptionToggle
-                    htmlId={`brand-kit-default-${row.id}`}
-                    isChecked={state.checked}
-                    disabled={state.disabledReason !== null || setDefault.isPending}
-                    onToggle={(checked) => checked && void handleDefaultChange(row)}
-                    title={row.name}
-                    description={hint}
-                    customContainerClass="px-3 py-2.5"
-                  />
-                </TooltipRenderer>
-              </li>
-            );
-          })}
-        </ul>
-      </div>
+      <DefaultKitAlert kit={kit} rows={rows} />
     </div>
+  );
+};
+
+/**
+ * Where the kit is the Workspace default kit, as saved. The default is picked on each workspace's
+ * Appearance page, so this only says where it is and links there.
+ */
+const DefaultKitAlert = ({ kit, rows }: Readonly<{ kit: TBrandKit; rows: TBrandKitWorkspaceRow[] }>) => {
+  const { t } = useTranslation();
+  const defaultIn = rows.filter((row) => row.defaultBrandKit.id === kit.id);
+  return (
+    <Alert variant="info" size="small" alertRole="note">
+      <AlertDescription className="space-y-1">
+        {defaultIn.length > 0 ? (
+          <p>
+            {t("workspace.settings.brand_kits.editor.default_kit_of_workspaces")}{" "}
+            {defaultIn.map((row, index) => (
+              <span key={row.id}>
+                {index > 0 && ", "}
+                <Link
+                  href={workspaceSettingsPath(row.id, "look")}
+                  className="font-medium underline underline-offset-2">
+                  {row.name}
+                </Link>
+              </span>
+            ))}
+          </p>
+        ) : (
+          <p>{t("workspace.settings.brand_kits.editor.default_kit_of_none")}</p>
+        )}
+        <p>{t("workspace.settings.brand_kits.editor.default_kit_change_hint")}</p>
+      </AlertDescription>
+    </Alert>
   );
 };
 
