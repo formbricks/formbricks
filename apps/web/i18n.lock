@@ -3541,12 +3541,14 @@ checksums:
     workspace/settings/brand_kits/cannot_delete_description: 1696b24cf058579e9d81f772014ef0af
     workspace/settings/brand_kits/cannot_delete_title: 88f2f4e10858cd0f8817f64614bc59a2
     workspace/settings/brand_kits/create_failed: 7b3c2cac6981bcddfa8c208d198619a5
-    workspace/settings/brand_kits/default_for: db6969f5f9d68d7112ed8a609508a49e
+    workspace/settings/brand_kits/default_for: f1542e4edb13912b99e8adef16b1b2e9
     workspace/settings/brand_kits/default_of_workspaces: ae3ef9b63dc81541f5ff152e2e5450c0
     workspace/settings/brand_kits/delete_confirmation: 64693c8b335cdd46188126eca3931b32
     workspace/settings/brand_kits/delete_failed: 35295055e36478aa36c706452bd229dd
     workspace/settings/brand_kits/deleted: 2e5a32deb0674c68be32b242d609f9ee
-    workspace/settings/brand_kits/description: 26af09b501e3bc0fe986adddbb983b3b
+    workspace/settings/brand_kits/description: 0a0ebc293a638fa2fdc1a47b68751a90
+    workspace/settings/brand_kits/duplicate_failed: 28d09a245df86c7156968c5fac0e33d7
+    workspace/settings/brand_kits/duplicated: f3a560c0513872373997e6cce7db5c16
     workspace/settings/brand_kits/edit_kit: 88f99a4ec2cab4b5217f7cf9b8984f34
     workspace/settings/brand_kits/editor/all_workspaces: f13df623a271b38a4652d538c186a7f5
     workspace/settings/brand_kits/editor/availability_in_use_description: e10320c841238398bb195fe8e8c825ac
@@ -3577,8 +3579,10 @@ checksums:
     workspace/settings/brand_kits/editor/default_kit_of: 08d3537e8b5d88f15d4a5d475cd68cfe
     workspace/settings/brand_kits/editor/default_set: b4c5696b452a592f9a08faf1d70602aa
     workspace/settings/brand_kits/editor/default_set_failed: e1415acaca89d69175191020ff4838c1
+    workspace/settings/brand_kits/editor/drop_zone_primary: 884da2669dec7f70b0d08b174f8841b7
     workspace/settings/brand_kits/editor/favicon: 5c975be07a2a8e319c2c58c7d8c0c78f
-    workspace/settings/brand_kits/editor/favicon_hint: 5a64c5eb90e532aad84668c4a6f9e9b0
+    workspace/settings/brand_kits/editor/favicon_hint: 7bb3a8855520aba28407a48826cb8a78
+    workspace/settings/brand_kits/editor/favicon_spec: 756586c09975548dfb695b3ec5bc2e5d
     workspace/settings/brand_kits/editor/favicon_too_large: 8fbbc145f95b5d7f5df4cd07ca6a5b2c
     workspace/settings/brand_kits/editor/image_upload_failed: 99aaf4510394af3563d5b608261d5fd1
     workspace/settings/brand_kits/editor/images_kept_ignored: 4f80b883660de86a6792431689fe4344
@@ -3586,18 +3590,17 @@ checksums:
     workspace/settings/brand_kits/editor/images_upgrade_title: d5c9229a772a4a4adf0e41aec03c8f51
     workspace/settings/brand_kits/editor/is_default_hint: 307bfc886619c519055c7f4377a6fdec
     workspace/settings/brand_kits/editor/link_preview_image: 7336500acb121dcf7940cf1fac487c59
-    workspace/settings/brand_kits/editor/link_preview_image_hint: 00bd39cf9858a5d6e9d45332bd3e4abc
+    workspace/settings/brand_kits/editor/link_preview_image_hint: e3a003d6950b8e0fb0c27ff38e2656cf
+    workspace/settings/brand_kits/editor/link_preview_image_spec: 653c4cdac0e80eb6c64767bfdf87a3d0
     workspace/settings/brand_kits/editor/link_preview_sample_description: 67efe1546644cb99ac8494fb7948e5fd
     workspace/settings/brand_kits/editor/logo_and_images: 9f070b02eaf1db363497ba4c4c749a9d
-    workspace/settings/brand_kits/editor/logo_placement: 44d011384add0bdd44370cebd369b6fd
+    workspace/settings/brand_kits/editor/logo_placement: e80c73e5ecef8ec5a7d0a1a4115b8997
     workspace/settings/brand_kits/editor/logo_placement_card: 9b2224f51624cd4bd869c10105a34f0c
     workspace/settings/brand_kits/editor/logo_placement_top_center: d8a6e34769b45fdeca5aac41f7481420
     workspace/settings/brand_kits/editor/logo_placement_top_left: 8ab3c5330351835a0abfe15887ed6a4a
     workspace/settings/brand_kits/editor/logo_placement_top_right: df66e938c2e5eb75df3d984aec563ef0
+    workspace/settings/brand_kits/editor/logo_spec: 93f946719be6ea36957f360d850769d8
     workspace/settings/brand_kits/editor/name_label: 894c682b4749be2ee173929f193cc103
-    workspace/settings/brand_kits/editor/no_favicon: e379beb2ee463d903f41e694f2ad044d
-    workspace/settings/brand_kits/editor/no_link_preview_image: 06c905ed49e0b862a8965505db438aa6
-    workspace/settings/brand_kits/editor/no_logo: 1aea62028d50fdcf3f0495aa68d7a331
     workspace/settings/brand_kits/editor/no_workspace: af935ed91a6d011ba3d3b14c6661035c
     workspace/settings/brand_kits/editor/pick_a_workspace: 330637acea216cc57815ba3adcc8dd9e
     workspace/settings/brand_kits/editor/roundness_summary: 41dd737505863ce07aebdc5f0724f6be

@@ -272,7 +272,7 @@ export const BrandKitEditor = ({
         </header>
 
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-[30rem] xl:w-[34rem]">
+          <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-2/3">
             <nav
               className="flex h-12 shrink-0 items-stretch gap-1 border-b border-slate-200 px-3"
               aria-label={t("workspace.settings.brand_kits.editor.sections")}>

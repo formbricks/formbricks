@@ -15,6 +15,7 @@ import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 import {
   useBrandKits,
   useCreateBrandKit,
+  useDuplicateBrandKit,
   useSetOrganizationDefaultBrandKit,
   useUpdateBrandKit,
 } from "../hooks/use-brand-kits";
@@ -55,6 +56,7 @@ export const BrandKitsView = ({
   const { data: kits, error, isError, isLoading, refetch } = useBrandKits({ organizationId });
   const create = useCreateBrandKit({ organizationId });
   const update = useUpdateBrandKit({ organizationId });
+  const duplicate = useDuplicateBrandKit({ organizationId });
   const makeOrganizationDefault = useSetOrganizationDefaultBrandKit({ organizationId });
   const [openDialog, setOpenDialog] = useState<TOpenDialog>(null);
 
@@ -90,6 +92,23 @@ export const BrandKitsView = ({
     }
   };
 
+  const handleDuplicate = async (kit: TBrandKitSummary) => {
+    if (!isMultipleKitsAllowed) {
+      showUpgrade();
+      return;
+    }
+    try {
+      const copy = await duplicate.mutateAsync({ brandKitId: kit.id });
+      toast.success(t("workspace.settings.brand_kits.duplicated", { name: copy.name }));
+    } catch (duplicateError) {
+      if (duplicateError instanceof V3ApiError && duplicateError.code === "brand_kits_plan_required") {
+        showUpgrade();
+        return;
+      }
+      toast.error(getV3ApiErrorMessage(duplicateError, t("workspace.settings.brand_kits.duplicate_failed")));
+    }
+  };
+
   const handleMakeOrganizationDefault = async (kit: TBrandKitSummary) => {
     try {
       await makeOrganizationDefault.mutateAsync({ brandKitId: kit.id });
@@ -104,14 +123,13 @@ export const BrandKitsView = ({
   return (
     <SettingsCard
       title={t("workspace.settings.brand_kits.title")}
-      description={t("workspace.settings.brand_kits.description")}>
-      <div className="mb-4 flex justify-end">
-        <Button size="sm" disabled={!kits} onClick={handleNewKit}>
+      description={t("workspace.settings.brand_kits.description")}
+      cta={
+        <Button size="sm" className="shrink-0" disabled={!kits} onClick={handleNewKit}>
           <PlusIcon aria-hidden="true" />
           {t("workspace.settings.brand_kits.new_kit")}
         </Button>
-      </div>
-
+      }>
       {kits && needsOrganizationDefault(kits) && (
         <Alert variant="warning" className="mb-4">
           <AlertTitle>{t("workspace.settings.brand_kits.no_organization_default_title")}</AlertTitle>
@@ -131,9 +149,9 @@ export const BrandKitsView = ({
         </Alert>
       )}
       {isLoading && (
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <div className="grid gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
           {[0, 1, 2].map((index) => (
-            <Skeleton key={index} className="h-52 rounded-xl" />
+            <Skeleton key={index} className="h-48 rounded-xl" />
           ))}
         </div>
       )}
@@ -143,13 +161,14 @@ export const BrandKitsView = ({
         </p>
       )}
       {kits && kits.length > 0 && (
-        <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid gap-4 pb-4 sm:grid-cols-2 lg:grid-cols-3">
           {kits.map((kit) => (
             <li key={kit.id}>
               <BrandKitCard
                 organizationId={organizationId}
                 kit={kit}
                 onRename={(target) => setOpenDialog({ kind: "rename", kit: target })}
+                onDuplicate={(target) => void handleDuplicate(target)}
                 onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
                 onMakeOrganizationDefault={(target) => void handleMakeOrganizationDefault(target)}
                 isRemoveBrandingAllowed={isRemoveBrandingAllowed}

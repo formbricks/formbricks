@@ -8,6 +8,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import { duplicateBrandKit } from "@/modules/brand-kits/lib/kit-duplicate";
 import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
 import {
   createBrandKit,
@@ -91,6 +92,42 @@ export async function createBrandKitOperation({
     auditLog.newObject = { name: kit?.name ?? body.name };
   }
   // Deleted again before it could be read back: the same 403 as any kit the caller can't reach.
+  if (!kit) return problemForbidden(context.requestId, undefined, context.instance);
+  return createdResponse(serializeBrandKit(kit), {
+    location: `${basePath(access.organizationId)}/${created.id}`,
+    requestId: context.requestId,
+  });
+}
+
+/**
+ * A copy of a kit, named "Name (copy)", with its look, images and availability; default nowhere. The same
+ * plan and limit rules as a new kit.
+ */
+export async function duplicateBrandKitOperation({
+  brandKitId,
+  auditLog,
+  ...context
+}: TRequestContext & { brandKitId: string }): Promise<Response> {
+  const access = await requireBrandKitAccess({ ...context, brandKitId });
+  if (access instanceof Response) return access;
+  if (auditLog) auditLog.organizationId = access.organizationId;
+
+  let created: { id: string };
+  try {
+    created = await duplicateBrandKit({
+      organizationId: access.organizationId,
+      brandKitId,
+      isMultipleKitsAllowed: await getMultipleBrandKitsPermission(access.organizationId),
+    });
+  } catch (error) {
+    return toProblem(error, context.requestId, context.instance);
+  }
+
+  const kit = await getBrandKit(access.organizationId, created.id);
+  if (auditLog) {
+    auditLog.targetId = created.id;
+    auditLog.newObject = { name: kit?.name, duplicatedFrom: brandKitId };
+  }
   if (!kit) return problemForbidden(context.requestId, undefined, context.instance);
   return createdResponse(serializeBrandKit(kit), {
     location: `${basePath(access.organizationId)}/${created.id}`,

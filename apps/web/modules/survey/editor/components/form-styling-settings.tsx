@@ -63,6 +63,7 @@ export const FormStylingSettings = ({
   embedded = false,
 }: Readonly<FormStylingSettingsProps>) => {
   const { t } = useTranslation();
+  const fieldGridCols = embedded ? "grid-cols-3" : "grid-cols-2";
   // In Dark the brand color field shows an "Automatic" hint under the input; the button keeps the
   // same bottom offset so it stays level with the input instead of the hint.
   const appearance = useStylingAppearance();
@@ -169,7 +170,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_headlines")}
             open={headlinesOpen}
             setOpen={setHeadlinesOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn("grid gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="elementHeadlineColor.light"
@@ -212,27 +213,33 @@ export const FormStylingSettings = ({
                 min={100}
                 max={900}
               />
-              <ColorField
-                form={form}
-                name="elementUpperLabelColor.light"
-                label={t("workspace.look.advanced_styling_field_upper_label_color")}
-                description={t("workspace.look.advanced_styling_field_upper_label_color_description")}
-              />
-              <DimensionInput
-                form={form}
-                name="elementUpperLabelFontSize"
-                label={t("workspace.look.advanced_styling_field_upper_label_size")}
-                description={t("workspace.look.advanced_styling_field_upper_label_size_description")}
-              />
-              <NumberField
-                form={form}
-                name="elementUpperLabelFontWeight"
-                label={t("workspace.look.advanced_styling_field_upper_label_weight")}
-                description={t("workspace.look.advanced_styling_field_upper_label_weight_description")}
-                step={100}
-                min={100}
-                max={900}
-              />
+              <div className={cn(embedded && "col-start-3 row-start-1")}>
+                <ColorField
+                  form={form}
+                  name="elementUpperLabelColor.light"
+                  label={t("workspace.look.advanced_styling_field_upper_label_color")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_color_description")}
+                />
+              </div>
+              <div className={cn(embedded && "col-start-3 row-start-2")}>
+                <DimensionInput
+                  form={form}
+                  name="elementUpperLabelFontSize"
+                  label={t("workspace.look.advanced_styling_field_upper_label_size")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_size_description")}
+                />
+              </div>
+              <div className={cn(embedded && "col-start-3 row-start-3")}>
+                <NumberField
+                  form={form}
+                  name="elementUpperLabelFontWeight"
+                  label={t("workspace.look.advanced_styling_field_upper_label_weight")}
+                  description={t("workspace.look.advanced_styling_field_upper_label_weight_description")}
+                  step={100}
+                  min={100}
+                  max={900}
+                />
+              </div>
             </div>
           </StylingSection>
 
@@ -241,7 +248,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_inputs")}
             open={inputsOpen}
             setOpen={setInputsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn("grid gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="inputBgColor.light"
@@ -313,7 +320,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_buttons")}
             open={buttonsOpen}
             setOpen={setButtonsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn("grid gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="buttonBgColor.light"
@@ -373,7 +380,7 @@ export const FormStylingSettings = ({
             title={t("workspace.look.advanced_styling_section_options")}
             open={optionsOpen}
             setOpen={setOptionsOpen}>
-            <div className="grid grid-cols-2 gap-4">
+            <div className={cn("grid gap-4", fieldGridCols)}>
               <ColorField
                 form={form}
                 name="optionBgColor.light"

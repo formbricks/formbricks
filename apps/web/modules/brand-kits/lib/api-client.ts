@@ -88,6 +88,16 @@ export const createBrandKit = ({
 }): Promise<TBrandKit> =>
   sendApiRequest<TBrandKit>(kitsPath(organizationId), { method: "POST", body: { name } });
 
+/** A copy of the kit, named "Name (copy)"; the server picks the name. */
+export const duplicateBrandKit = ({
+  organizationId,
+  brandKitId,
+}: {
+  organizationId: string;
+  brandKitId: string;
+}): Promise<TBrandKit> =>
+  sendApiRequest<TBrandKit>(`${kitPath(organizationId, brandKitId)}/copies`, { method: "POST" });
+
 export const updateBrandKit = ({
   organizationId,
   brandKitId,

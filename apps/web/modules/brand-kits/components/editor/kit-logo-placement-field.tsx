@@ -46,8 +46,10 @@ export const KitLogoPlacementField = ({ value, onChange }: Readonly<KitLogoPlace
   );
 
   return (
-    <div className="space-y-2">
-      <Label id={labelId}>{t("workspace.settings.brand_kits.editor.logo_placement")}</Label>
+    <div className="space-y-3">
+      <p id={labelId} className="text-sm font-medium text-slate-800">
+        {t("workspace.settings.brand_kits.editor.logo_placement")}
+      </p>
       <div className="flex gap-4">
         <RadioGroup
           aria-labelledby={labelId}

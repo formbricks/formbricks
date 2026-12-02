@@ -6,6 +6,7 @@ import {
   type TBrandKitUpdateInput,
   createBrandKit,
   deleteBrandKit,
+  duplicateBrandKit,
   fetchBrandKit,
   fetchBrandKitWorkspaces,
   fetchBrandKits,
@@ -48,6 +49,15 @@ export const useCreateBrandKit = ({ organizationId }: TOrganizationScope) => {
   const invalidateList = useInvalidateList(organizationId);
   return useMutation({
     mutationFn: ({ name }: { name: string }) => createBrandKit({ organizationId, name }),
+    onSettled: invalidateList,
+  });
+};
+
+/** The kit card's Duplicate: the copy joins the list. */
+export const useDuplicateBrandKit = ({ organizationId }: TOrganizationScope) => {
+  const invalidateList = useInvalidateList(organizationId);
+  return useMutation({
+    mutationFn: ({ brandKitId }: { brandKitId: string }) => duplicateBrandKit({ organizationId, brandKitId }),
     onSettled: invalidateList,
   });
 };

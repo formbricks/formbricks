@@ -1,11 +1,17 @@
 "use client";
 
-import { MoreVerticalIcon, PencilIcon, StarIcon, TextCursorInputIcon, TrashIcon } from "lucide-react";
+import {
+  CopyIcon,
+  MoreVerticalIcon,
+  PencilIcon,
+  StarIcon,
+  TextCursorInputIcon,
+  TrashIcon,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
 import {
   DropdownMenu,
@@ -22,6 +28,7 @@ interface BrandKitCardProps {
   organizationId: string;
   kit: TBrandKitSummary;
   onRename: (kit: TBrandKitSummary) => void;
+  onDuplicate: (kit: TBrandKitSummary) => void;
   onDelete: (kit: TBrandKitSummary) => void;
   onMakeOrganizationDefault: (kit: TBrandKitSummary) => void;
   /** `getRemoveBrandingPermission`: link surveys show the favicon only then, so the card does too. */
@@ -29,7 +36,7 @@ interface BrandKitCardProps {
 }
 
 /**
- * One kit: a small survey in the kit's colors with its favicon in the corner, the logo and the name, where
+ * One kit: a small survey in the kit's colors with its favicon in the corner, the name, where
  * it is the default and how many surveys use it. Kits of one company often look alike; the favicon tells
  * them apart.
  */
@@ -37,6 +44,7 @@ export const BrandKitCard = ({
   organizationId,
   kit,
   onRename,
+  onDuplicate,
   onDelete,
   onMakeOrganizationDefault,
   isRemoveBrandingAllowed,
@@ -49,74 +57,61 @@ export const BrandKitCard = ({
   // The Organization default kit wears a badge; the label names the workspaces it is the default of.
   const defaultLabels = defaultFor.workspaceNames;
   const faviconUrl = getShownKitFavicon(kit.faviconUrl, isRemoveBrandingAllowed);
+  // The preview card is small, so a large kit roundness is capped to keep its shape readable.
+  const cardRadius = typeof swatch.roundness === "number" ? Math.min(swatch.roundness, 6) : swatch.roundness;
 
   return (
-    <article className="flex flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+    <article className="relative flex h-full flex-col rounded-xl border border-slate-200 bg-white shadow-xs">
       <Link
         href={editHref}
-        className="relative flex h-32 items-center justify-center focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden"
-        style={{ backgroundColor: swatch.pageColor }}
+        className="relative flex h-28 items-center justify-center rounded-t-xl border-b border-slate-200 bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden"
         aria-label={t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}>
         {faviconUrl && (
           <Image
             src={faviconUrl}
             alt=""
-            width={16}
-            height={16}
-            className="absolute top-2 right-2 size-4 rounded-sm object-contain"
+            width={20}
+            height={20}
+            className="absolute top-2.5 left-2.5 size-5 rounded-sm object-contain"
           />
         )}
         <div
           aria-hidden="true"
-          className="flex w-3/5 flex-col gap-2 border p-3"
+          className="w-40 border p-2 shadow-xs"
           style={{
             backgroundColor: swatch.cardColor,
             borderColor: swatch.cardBorderColor,
-            borderRadius: swatch.roundness,
+            borderRadius: cardRadius,
           }}>
-          <span className="h-2 w-4/5 rounded-full" style={{ backgroundColor: swatch.headlineColor }} />
-          <span
-            className="h-2 w-3/5 rounded-full opacity-40"
-            style={{ backgroundColor: swatch.headlineColor }}
+          <div className="mb-1.5 h-1.5 w-20 rounded-full" style={{ backgroundColor: swatch.headlineColor }} />
+          <div
+            className="mb-1 h-3 w-full rounded-sm border"
+            style={{ borderColor: swatch.cardBorderColor }}
           />
-          <span
-            className="mt-1 h-4 w-12 self-end"
-            style={{
-              backgroundColor: swatch.buttonColor,
-              borderRadius:
-                typeof swatch.roundness === "number" ? Math.min(swatch.roundness, 8) : swatch.roundness,
-            }}
+          <div
+            className="mb-2 h-3 w-full rounded-sm border"
+            style={{ borderColor: swatch.cardBorderColor }}
+          />
+          <div
+            className="ml-auto h-3.5 w-10"
+            style={{ backgroundColor: swatch.buttonColor, borderRadius: cardRadius }}
           />
         </div>
       </Link>
-      <div className="flex items-start gap-3 border-t border-slate-200 p-4">
-        {kit.logo?.url ? (
-          <Image
-            src={kit.logo.url}
-            alt=""
-            width={40}
-            height={40}
-            className="size-10 shrink-0 rounded-md border border-slate-200 object-contain p-0.5"
-            style={kit.logo.bgColor ? { backgroundColor: kit.logo.bgColor } : undefined}
-          />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="size-10 shrink-0 rounded-md border border-slate-200"
-            style={{ backgroundColor: swatch.buttonColor }}
-          />
-        )}
-        <div className="min-w-0 flex-1 space-y-1">
-          <h3 className="truncate text-sm font-semibold text-slate-900">
+      <div className="flex items-start justify-between gap-2 p-4">
+        <div className="min-w-0">
+          <h3 className="truncate text-sm font-medium text-slate-900">
             <Link href={editHref} className="hover:underline">
               {kit.name}
             </Link>
           </h3>
           {defaultFor.isOrganizationDefault && (
-            <Badge text={t("workspace.settings.brand_kits.organization_default")} type="info" size="tiny" />
+            <p className="text-xs text-slate-500">
+              {t("workspace.settings.brand_kits.organization_default")}
+            </p>
           )}
           {defaultLabels.length > 0 && (
-            <p className="truncate text-xs text-slate-500">
+            <p className="line-clamp-2 text-xs text-slate-500" title={defaultLabels.join(", ")}>
               {t("workspace.settings.brand_kits.default_for", { names: defaultLabels.join(", ") })}
             </p>
           )}
@@ -129,6 +124,7 @@ export const BrandKitCard = ({
             <Button
               variant="ghost"
               size="icon"
+              className="size-9 shrink-0"
               aria-label={t("workspace.settings.brand_kits.kit_actions", { name: kit.name })}>
               <MoreVerticalIcon className="size-4" />
             </Button>
@@ -141,6 +137,9 @@ export const BrandKitCard = ({
               icon={<TextCursorInputIcon className="size-4" />}
               onSelect={() => onRename(kit)}>
               {t("common.rename")}
+            </DropdownMenuItem>
+            <DropdownMenuItem icon={<CopyIcon className="size-4" />} onSelect={() => onDuplicate(kit)}>
+              {t("common.duplicate")}
             </DropdownMenuItem>
             {!kit.isOrganizationDefault && (
               <DropdownMenuItem

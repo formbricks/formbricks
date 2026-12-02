@@ -180,14 +180,16 @@ export const StyleTab = ({
         title={t("workspace.settings.brand_kits.editor.logo_and_images")}
         icon={ImageIcon}
         {...panel("logoAndImages")}>
-        <KitLogoField
-          logo={logo}
-          onChange={onLogoChange}
-          uploadTarget={kitImages.uploadTarget}
-          isStorageConfigured={isStorageConfigured}
-        />
-        <KitLogoPlacementField value={logoPlacement} onChange={onLogoPlacementChange} />
-        <KitImagesField {...kitImages} />
+        <div className="divide-y divide-slate-100 [&>*]:py-5 [&>*:first-child]:pt-1 [&>*:last-child]:pb-0">
+          <KitLogoField
+            logo={logo}
+            onChange={onLogoChange}
+            uploadTarget={kitImages.uploadTarget}
+            isStorageConfigured={isStorageConfigured}
+          />
+          <KitLogoPlacementField value={logoPlacement} onChange={onLogoPlacementChange} />
+          <KitImagesField {...kitImages} />
+        </div>
       </StylePanel>
 
       <StylePanel

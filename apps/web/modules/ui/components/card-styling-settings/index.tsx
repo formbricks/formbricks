@@ -91,7 +91,7 @@ export const CardStylingSettings = ({
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
         <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
 
-        <div className="grid grid-cols-2 gap-4 p-6 pt-2">
+        <div className={cn("grid gap-4 p-6 pt-2", embedded ? "grid-cols-3" : "grid-cols-2")}>
           {/* Roundness */}
           <DimensionInput
             form={form}
@@ -106,7 +106,7 @@ export const CardStylingSettings = ({
             label={t("workspace.surveys.edit.card_background_color")}
             description={t("workspace.surveys.edit.card_background_color_description")}
             fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light || "#ffffff"}
-            containerClass="max-w-xs"
+            containerClass={embedded ? undefined : "max-w-xs"}
           />
 
           <ColorField
@@ -115,14 +115,14 @@ export const CardStylingSettings = ({
             label={t("workspace.surveys.edit.card_border_color")}
             description={t("workspace.surveys.edit.card_border_color_description")}
             fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light || "#f8fafc"}
-            containerClass="max-w-xs"
+            containerClass={embedded ? undefined : "max-w-xs"}
           />
 
           <FormField
             control={form.control}
             name={"cardArrangement"}
             render={() => (
-              <FormItem className="col-span-2">
+              <FormItem className="col-span-full">
                 <div>
                   <FormLabel>
                     {t("workspace.surveys.edit.card_arrangement_for_survey_type_derived", {
@@ -156,7 +156,7 @@ export const CardStylingSettings = ({
               control={form.control}
               name="linkSurveyCardWidth"
               render={() => (
-                <FormItem className="col-span-2">
+                <FormItem className="col-span-full">
                   <div>
                     <FormLabel>{t("workspace.surveys.edit.card_width_for_link_surveys")}</FormLabel>
                   </div>
@@ -280,7 +280,7 @@ export const CardStylingSettings = ({
               />
             </div>
             {!hideProgressBar && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className={cn("grid gap-4", embedded ? "grid-cols-3" : "grid-cols-2")}>
                 <ColorField
                   form={form}
                   name="progressTrackBgColor.light"

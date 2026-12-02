@@ -1,20 +1,18 @@
 "use client";
 
-import { ImageUpIcon, TrashIcon } from "lucide-react";
 import Image from "next/image";
-import { type ChangeEvent, type Dispatch, type SetStateAction, useId, useRef, useState } from "react";
-import toast from "react-hot-toast";
+import { type Dispatch, type SetStateAction, useId } from "react";
 import { useTranslation } from "react-i18next";
+import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import type { TLogo } from "@formbricks/types/workspace";
-import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
-import { Button } from "@/modules/ui/components/button";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { Label } from "@/modules/ui/components/label";
-import { showStorageNotConfiguredToast } from "@/modules/ui/components/storage-not-configured-toast/lib/utils";
 import { Switch } from "@/modules/ui/components/switch";
-import { type TBrandKitUploadTarget, uploadBrandKitImage } from "../../lib/api-client";
+import type { TBrandKitUploadTarget } from "../../lib/api-client";
+import { KitFieldLabel, KitImageSlot, getKitImageAccept, useKitImageUpload } from "./kit-image-input";
 
 const DEFAULT_LOGO_BG_COLOR = "#f8f8f8";
+const LOGO_EXTENSIONS: TAllowedFileExtension[] = ["png", "jpeg", "jpg", "webp"];
 
 interface KitLogoFieldProps {
   logo: TLogo | null;
@@ -33,90 +31,58 @@ export const KitLogoField = ({
   isStorageConfigured,
 }: Readonly<KitLogoFieldProps>) => {
   const { t } = useTranslation();
-  const inputRef = useRef<HTMLInputElement>(null);
+  const labelId = useId();
   const bgSwitchId = useId();
-  const [isUploading, setIsUploading] = useState(false);
-
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    if (!isStorageConfigured) {
-      showStorageNotConfiguredToast();
-      return;
-    }
-    setIsUploading(true);
-    try {
-      const result = await uploadBrandKitImage(file, uploadTarget);
-      if (result.error) {
-        showFileUploadErrorToast(result.error, t);
-        return;
-      }
-      // The current logo, not the one captured at upload start: a background picked meanwhile stays.
-      onChange((current) => ({ ...current, url: result.url }));
-    } catch {
-      toast.error(t("workspace.look.logo_upload_failed"));
-    } finally {
-      setIsUploading(false);
-    }
-  };
+  const { upload, isUploading } = useKitImageUpload({
+    allowedFileExtensions: LOGO_EXTENSIONS,
+    uploadFailedMessage: t("workspace.look.logo_upload_failed"),
+    uploadTarget,
+    isStorageConfigured,
+    // The current logo, not the one captured at upload start: a background picked meanwhile stays.
+    onUploaded: (url) => onChange((current) => ({ ...current, url })),
+  });
 
   return (
-    <div className="space-y-3">
-      <p className="text-sm font-medium text-slate-700">{t("common.logo")}</p>
-      <div className="flex items-center gap-3">
-        {logo?.url ? (
-          <Image
-            src={logo.url}
-            alt={t("workspace.surveys.edit.company_logo")}
-            width={160}
-            height={48}
-            className="h-12 w-auto max-w-40 rounded-md border border-slate-200 object-contain p-1"
-            style={logo.bgColor ? { backgroundColor: logo.bgColor } : undefined}
-          />
-        ) : (
-          <span className="text-sm text-slate-500">{t("workspace.settings.brand_kits.editor.no_logo")}</span>
-        )}
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/png,image/jpeg,image/webp"
-          className="hidden"
-          onChange={(event) => void handleFileChange(event)}
+    <fieldset aria-labelledby={labelId} className="space-y-1.5">
+      <KitFieldLabel id={labelId} label={t("common.logo")} />
+      <div className="space-y-3">
+        <KitImageSlot
+          image={
+            logo?.url ? (
+              <Image
+                src={logo.url}
+                alt={t("workspace.surveys.edit.company_logo")}
+                width={224}
+                height={64}
+                className="h-16 w-auto max-w-56 rounded-lg border object-contain p-1"
+                style={logo.bgColor ? { backgroundColor: logo.bgColor } : undefined}
+              />
+            ) : null
+          }
+          accept={getKitImageAccept(LOGO_EXTENSIONS)}
+          specText={t("workspace.settings.brand_kits.editor.logo_spec")}
+          upload={upload}
+          isUploading={isUploading}
+          onRemove={() => onChange(null)}
         />
-        <Button
-          type="button"
-          size="sm"
-          variant="secondary"
-          loading={isUploading}
-          onClick={() => inputRef.current?.click()}>
-          <ImageUpIcon aria-hidden="true" />
-          {logo?.url ? t("common.replace") : t("common.upload")}
-        </Button>
         {logo?.url && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => onChange(null)}>
-            <TrashIcon aria-hidden="true" />
-            {t("common.remove")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Switch
+              id={bgSwitchId}
+              checked={Boolean(logo.bgColor)}
+              onCheckedChange={(checked) =>
+                onChange({ ...logo, bgColor: checked ? DEFAULT_LOGO_BG_COLOR : undefined })
+              }
+            />
+            <Label htmlFor={bgSwitchId} className="font-normal text-slate-700">
+              {t("workspace.look.add_background_color")}
+            </Label>
+            {logo.bgColor && (
+              <ColorPicker color={logo.bgColor} onChange={(bgColor) => onChange({ ...logo, bgColor })} />
+            )}
+          </div>
         )}
       </div>
-      {logo?.url && (
-        <div className="flex flex-wrap items-center gap-3">
-          <Switch
-            id={bgSwitchId}
-            checked={Boolean(logo.bgColor)}
-            onCheckedChange={(checked) =>
-              onChange({ ...logo, bgColor: checked ? DEFAULT_LOGO_BG_COLOR : undefined })
-            }
-          />
-          <Label htmlFor={bgSwitchId} className="font-normal">
-            {t("workspace.look.add_background_color")}
-          </Label>
-          {logo.bgColor && (
-            <ColorPicker color={logo.bgColor} onChange={(bgColor) => onChange({ ...logo, bgColor })} />
-          )}
-        </div>
-      )}
-    </div>
+    </fieldset>
   );
 };

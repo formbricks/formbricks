@@ -24,7 +24,8 @@ export interface KitImagesFieldProps {
 /**
  * The kit's favicon and link preview image (ENG-7667), in the Logo and images panel. Both follow
  * remove-branding: without it the fields are locked behind an upgrade prompt, and a stored image is kept
- * (and can be removed) but link surveys don't show it.
+ * (and can be removed) but link surveys don't show it. Renders one section per field (and the upgrade
+ * prompt), for the panel's divided list.
  */
 export const KitImagesField = ({
   images,
@@ -49,7 +50,7 @@ export const KitImagesField = ({
         {...shared}
         label={t("workspace.settings.brand_kits.editor.favicon")}
         hint={t("workspace.settings.brand_kits.editor.favicon_hint")}
-        emptyText={t("workspace.settings.brand_kits.editor.no_favicon")}
+        specText={t("workspace.settings.brand_kits.editor.favicon_spec")}
         imageAlt={t("workspace.settings.brand_kits.editor.favicon")}
         url={images.faviconUrl}
         onChange={(faviconUrl) => onChange({ faviconUrl })}
@@ -62,7 +63,7 @@ export const KitImagesField = ({
         {...shared}
         label={t("workspace.settings.brand_kits.editor.link_preview_image")}
         hint={t("workspace.settings.brand_kits.editor.link_preview_image_hint")}
-        emptyText={t("workspace.settings.brand_kits.editor.no_link_preview_image")}
+        specText={t("workspace.settings.brand_kits.editor.link_preview_image_spec")}
         imageAlt={t("workspace.settings.brand_kits.editor.link_preview_image")}
         url={images.linkPreviewImageUrl}
         onChange={(linkPreviewImageUrl) => onChange({ linkPreviewImageUrl })}
@@ -72,33 +73,32 @@ export const KitImagesField = ({
     </>
   );
 
-  if (isRemoveBrandingAllowed)
-    return <div className="space-y-4 border-t border-slate-100 pt-4">{fields}</div>;
+  if (isRemoveBrandingAllowed) return fields;
 
   return (
-    <div className="space-y-4 border-t border-slate-100 pt-4">
-      <UpgradePrompt
-        title={t("workspace.settings.brand_kits.editor.images_upgrade_title")}
-        description={t("workspace.settings.brand_kits.editor.images_upgrade_description")}
-        feature="brand_kit_images"
-        buttons={[
-          {
-            text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
-            href: upgradeHref,
-          },
-          { text: t("common.learn_more"), href: upgradeHref },
-        ]}
-      />
-      {hasStoredImage && (
-        <>
+    <>
+      <div className="space-y-4">
+        <UpgradePrompt
+          title={t("workspace.settings.brand_kits.editor.images_upgrade_title")}
+          description={t("workspace.settings.brand_kits.editor.images_upgrade_description")}
+          feature="brand_kit_images"
+          buttons={[
+            {
+              text: isFormbricksCloud ? t("common.upgrade_plan") : t("common.request_trial_license"),
+              href: upgradeHref,
+            },
+            { text: t("common.learn_more"), href: upgradeHref },
+          ]}
+        />
+        {hasStoredImage && (
           <Alert variant="info" alertRole="status">
             <AlertDescription>
               {t("workspace.settings.brand_kits.editor.images_kept_ignored")}
             </AlertDescription>
           </Alert>
-          {fields}
-        </>
-      )}
-    </div>
+        )}
+      </div>
+      {hasStoredImage && fields}
+    </>
   );
 };
