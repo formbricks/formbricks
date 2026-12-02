@@ -13,8 +13,9 @@ import type { TBrandKitImageField } from "./kit-errors";
  * workspace leaves them, deleting the kit removes them. Kits upgraded from a workspace keep their logo
  * where it was uploaded, under that workspace (or the environment it was migrated from). Those files are
  * kept when the workspace is deleted while a kit still shows them (recorded in `BrandKitRetainedFile`),
- * served to that kit, and deleted with the kit once nothing else shows them. A save never adds such a
- * reference (`findForeignKitImageField`).
+ * served to that kit, and deleted with the kit once nothing else shows them. A save that adds such a
+ * reference locks the workspace's row first (`lockKitImageWorkspaces`), so it serializes with the
+ * workspace's deletion.
  */
 
 type TDb = Prisma.TransactionClient | typeof prisma;
@@ -71,27 +72,71 @@ const IMAGE_FIELDS: ReadonlyArray<TBrandKitImageField> = [
 ];
 
 /**
- * The first image field of a save that names a stored file the kit can't keep: one outside the kit's own
- * public folder (`/storage/{brandKitId}/public/…`) that the kit does not already show. `null` when the
- * save is fine: the kit's own uploads, http(s) URLs, removals, and images it already shows (an upgraded
- * kit's logo under its workspace). Workspace deletion keeps only the files kits show when it reads them,
- * so a save adding a reference to a workspace's file could race it; refusing new ones closes that race.
+ * The storage folders other than the kit's own that the image fields of a save name, sorted: the
+ * workspaces (or environments they were migrated from) whose rows the save locks before it writes
+ * (`lockKitImageWorkspaces`).
  */
-export const findForeignKitImageField = (
+export const kitImageStorageIds = (brandKitId: string, update: Partial<TBrandKitImageFields>): string[] => {
+  const ids = new Set<string>();
+  for (const field of IMAGE_FIELDS) {
+    for (const url of stringsIn(update[field])) {
+      const storageId = parseStorageFileUrl(url)?.storageId;
+      if (storageId && storageId !== brandKitId) ids.add(storageId);
+    }
+  }
+  return [...ids].sort();
+};
+
+/**
+ * Locks the rows of the organization's workspaces filed under `storageIds` (by id, or the environment id
+ * a workspace was migrated from) FOR KEY SHARE, in id order, and answers the storage ids that name one.
+ * Workspace deletion locks its row FOR UPDATE before it reads which files kits show, so a save holding
+ * this lock commits first (and its file is kept), or waits and then finds the workspace gone. Taken before
+ * the kit row, in the order workspace deletion takes them.
+ */
+export const lockKitImageWorkspaces = async (
+  db: Prisma.TransactionClient,
+  organizationId: string,
+  storageIds: ReadonlyArray<string>
+): Promise<Set<string>> => {
+  if (storageIds.length === 0) return new Set();
+  const rows = await db.$queryRaw<{ id: string; legacyEnvironmentId: string | null }[]>`
+    SELECT "id", "legacyEnvironmentId" FROM "Workspace"
+    WHERE "organizationId" = ${organizationId}
+      AND ("id" = ANY(${storageIds}::TEXT[]) OR "legacyEnvironmentId" = ANY(${storageIds}::TEXT[]))
+    ORDER BY "id"
+    FOR KEY SHARE
+  `;
+  return new Set(
+    rows.flatMap(({ id, legacyEnvironmentId }) => [id, ...(legacyEnvironmentId ? [legacyEnvironmentId] : [])])
+  );
+};
+
+/**
+ * The first image field of a save that names a stored file the kit can't show: a private file, or a
+ * public one outside the kit's own folder (`/storage/{brandKitId}/public/…`) and outside the
+ * organization's workspaces the save locked (`lockedStorageIds`), that the kit does not already show.
+ * `null` when the save is fine: http(s) URLs, removals, the kit's own uploads, files of a locked workspace
+ * of its organization, and images it already shows (an upgraded kit's logo under a deleted workspace).
+ */
+export const findUnplaceableKitImageField = (
   brandKitId: string,
   stored: TBrandKitImageFields,
-  update: Partial<TBrandKitImageFields>
+  update: Partial<TBrandKitImageFields>,
+  lockedStorageIds: ReadonlySet<string>
 ): TBrandKitImageField | null => {
   const shown = brandKitImageKeys(stored);
-  const isKept = (url: string): boolean => {
+  const isPlaceable = (url: string): boolean => {
     const parsed = parseStorageFileUrl(url);
     if (!parsed) return true;
     const key = publicStorageKeyOf(url);
-    return key !== null && (parsed.storageId === brandKitId || shown.has(key));
+    if (key === null) return false;
+    return parsed.storageId === brandKitId || lockedStorageIds.has(parsed.storageId) || shown.has(key);
   };
   return (
-    IMAGE_FIELDS.find((field) => update[field] !== undefined && !stringsIn(update[field]).every(isKept)) ??
-    null
+    IMAGE_FIELDS.find(
+      (field) => update[field] !== undefined && !stringsIn(update[field]).every(isPlaceable)
+    ) ?? null
   );
 };
 

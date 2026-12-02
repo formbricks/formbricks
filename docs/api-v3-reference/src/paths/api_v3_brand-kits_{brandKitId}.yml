@@ -47,10 +47,10 @@ patch:
     Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
     its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
     `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
-    are http(s) URLs or files uploaded to the kit (`/storage/{brandKitId}/public/…`): a new image stored
-    under another folder (the logo, favicon, link preview image or styling background) is a **422**
-    `brand_kit_image_location` naming the field, while an image the kit already has stays valid. A new
-    favicon or link preview image needs a plan that can remove branding (**403**
+    are uploaded first with the existing upload flow, to a workspace of the kit's organization: a new
+    image stored under another organization's workspace (the logo, favicon, link preview image or styling
+    background) is a **422** `brand_kit_image_location` naming the field. A new favicon or link preview
+    image needs a plan that can remove branding (**403**
     `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
     rules: constructs the processor removes come back as top-level `warnings`.
 

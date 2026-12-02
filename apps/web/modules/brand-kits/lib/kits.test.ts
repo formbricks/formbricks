@@ -45,7 +45,7 @@ vi.mock("@/modules/custom-css/lib/access", async (importOriginal) => ({
 vi.mock("./authorization", () => ({ projectBrandKitsAfterCommit: vi.fn() }));
 vi.mock("./kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
 vi.mock("./kit-storage", async (importOriginal) => ({
-  findForeignKitImageField: (await importOriginal<typeof import("./kit-storage")>()).findForeignKitImageField,
+  ...(await importOriginal<typeof import("./kit-storage")>()),
   deleteBrandKitFilesBestEffort: vi.fn(),
   selectUnreferencedLegacyKitKeys: vi.fn(),
 }));
@@ -389,17 +389,45 @@ describe("updateBrandKit", () => {
     });
   });
 
-  // CodeRabbit 4765585426: a new image filed under a workspace could be deleted with that workspace while
-  // the save commits, so new images must be the kit's own uploads.
-  test("a new image filed outside the kit is refused naming the field; the kit's own uploads are saved", async () => {
+  // CodeRabbit 4765585426: a save naming a workspace's file locks that workspace's row before the kit, so
+  // it serializes with the workspace's deletion; a file of no workspace of the organization is refused.
+  test("a new image of no workspace of the organization is refused naming the field", async () => {
     const update = { organizationId: "org-1", brandKitId: "kit-1", isRemoveBrandingAllowed: true };
+    prisma.$queryRaw.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: "kit-1" }]);
 
     await expect(
-      updateBrandKit({ ...update, linkPreviewImageUrl: "/storage/ws-1/public/preview.png" })
+      updateBrandKit({ ...update, linkPreviewImageUrl: "/storage/ws-other/public/preview.png" })
     ).rejects.toEqual(new BrandKitImageLocationError("linkPreviewImageUrl"));
     expect(prisma.brandKit.update).not.toHaveBeenCalled();
+  });
+
+  test("a file of a workspace of the organization is saved, its row locked before the kit's", async () => {
+    prisma.$queryRaw
+      .mockResolvedValueOnce([{ id: "ws-1", legacyEnvironmentId: null }])
+      .mockResolvedValueOnce([{ id: "kit-1" }]);
+
+    await updateBrandKit({
+      organizationId: "org-1",
+      brandKitId: "kit-1",
+      isRemoveBrandingAllowed: true,
+      faviconUrl: "/storage/ws-1/public/favicon.ico",
+    });
+
+    const [workspaceLock, kitLock] = prisma.$queryRaw.mock.calls.map(([strings]) =>
+      (strings as unknown as string[]).join("?")
+    );
+    expect(workspaceLock).toContain('FROM "Workspace"');
+    expect(kitLock).toContain('FROM "BrandKit"');
+    expect(vi.mocked(prisma.brandKit.update).mock.calls[0][0].data).toEqual({
+      faviconUrl: "/storage/ws-1/public/favicon.ico",
+    });
+  });
+
+  test("the kit's own uploads are saved without locking a workspace", async () => {
+    const update = { organizationId: "org-1", brandKitId: "kit-1", isRemoveBrandingAllowed: true };
 
     await updateBrandKit({ ...update, linkPreviewImageUrl: "/storage/kit-1/public/preview.png" });
+    expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect(vi.mocked(prisma.brandKit.update).mock.calls[0][0].data).toEqual({
       linkPreviewImageUrl: "/storage/kit-1/public/preview.png",
     });

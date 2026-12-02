@@ -600,6 +600,11 @@ describe("workspace lib", () => {
       expect(reconcileFeedbackDirectoryRelationships).toHaveBeenCalledWith({
         assignments: [feedbackDirectoryAssignment],
       });
+      // The workspace row is locked first, so a kit save naming its files serializes with the deletion.
+      const [firstQuery] = vi.mocked(prisma.$queryRaw).mock.calls[0];
+      expect((firstQuery as unknown as string[]).join("?")).toContain(
+        'FROM "Workspace" WHERE "id" = ? FOR UPDATE'
+      );
       // A surviving kit's file under the workspace stays, recorded for the storage route (`retainKitReferencedFiles`).
       expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(
         baseWorkspace,

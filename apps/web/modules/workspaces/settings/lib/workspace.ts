@@ -347,6 +347,8 @@ export const createWorkspace = async (
 type TWorkspaceDeletionDbClient = Prisma.TransactionClient;
 
 const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId: string) => {
+  // The row lock first: a kit save naming this workspace's files waits for it, or this waits for that save.
+  await db.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
   const feedbackDirectoryAssignments = await db.feedbackDirectoryWorkspace.findMany({
     where: { workspaceId },
     select: { feedbackDirectoryId: true, workspaceId: true },
@@ -371,8 +373,9 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
 
   // An upgraded kit's logo is filed under the workspace it came from; a kit that survives the workspace
   // keeps showing it, so those files stay when the workspace's files go, recorded for the storage route.
-  // A kit save never adds a new reference to them (`findForeignKitImageField`), so none can land after
-  // this read.
+  // A kit save that adds a reference to them holds the workspace row FOR KEY SHARE
+  // (`lockKitImageWorkspaces`); the row lock taken first in this transaction makes it commit before this
+  // read or wait and find the workspace gone.
   const keptFileKeys = await retainKitReferencedFiles(db, {
     organizationId: workspace.organizationId,
     storageIds: [workspace.id, ...(workspace.legacyEnvironmentId ? [workspace.legacyEnvironmentId] : [])],

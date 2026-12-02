@@ -34,7 +34,9 @@ import {
 import { needsRemoveBrandingForImages } from "./kit-images";
 import {
   deleteBrandKitFilesBestEffort,
-  findForeignKitImageField,
+  findUnplaceableKitImageField,
+  kitImageStorageIds,
+  lockKitImageWorkspaces,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
 import { readUsage, writeAvailability } from "./kit-usage";
@@ -256,7 +258,8 @@ const toJsonColumn = (value: TCustomCssStored | null) => value ?? Prisma.DbNull;
 
 /**
  * Refuses a save under the kit's lock: the kit changed since the caller's read (`BrandKitChangedError`),
- * a new image filed outside the kit (`BrandKitImageLocationError`), or a new favicon or link preview
+ * a new image stored outside the kit and its organization's workspaces (`BrandKitImageLocationError`),
+ * or a new favicon or link preview
  * image without remove-branding (`BrandKitImagesPlanRequiredError`).
  */
 const assertKitSavable = (
@@ -270,19 +273,20 @@ const assertKitSavable = (
     | "faviconUrl"
     | "linkPreviewImageUrl"
     | "isRemoveBrandingAllowed"
-  >
+  >,
+  lockedStorageIds: ReadonlySet<string>
 ): void => {
   const { brandKitId, expectedUpdatedAt, logo, styling, faviconUrl, linkPreviewImageUrl } = update;
   if (expectedUpdatedAt && before.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
     throw new BrandKitChangedError(expectedUpdatedAt, before.updatedAt);
   }
-  const foreignField = findForeignKitImageField(brandKitId, before, {
-    logo,
-    styling,
-    faviconUrl,
-    linkPreviewImageUrl,
-  });
-  if (foreignField) throw new BrandKitImageLocationError(foreignField);
+  const unplaceable = findUnplaceableKitImageField(
+    brandKitId,
+    before,
+    { logo, styling, faviconUrl, linkPreviewImageUrl },
+    lockedStorageIds
+  );
+  if (unplaceable) throw new BrandKitImageLocationError(unplaceable);
   if (
     !update.isRemoveBrandingAllowed &&
     needsRemoveBrandingForImages(before, { faviconUrl, linkPreviewImageUrl })
@@ -314,7 +318,8 @@ const toKitFieldsData = (
  * processor is CPU-bound) and re-resolved under it only when another save changed it in between; a real
  * change keeps the replaced CSS as `customCssPrevious`. Throws `BrandKitChangedError` when the kit changed
  * since `expectedUpdatedAt`, `CustomCssPlanRequiredError` / `CustomCssInvalidError` for CSS it can't
- * store, `BrandKitImageLocationError` for a new image filed outside the kit, and
+ * store, `BrandKitImageLocationError` for a new image stored outside the kit and its organization's
+ * workspaces, and
  * `BrandKitImagesPlanRequiredError` for a new favicon or link preview image without
  * remove-branding.
  */
@@ -365,6 +370,14 @@ export const updateBrandKit = async ({
   let result: { before: TDetailRow; row: TDetailRow };
   try {
     result = await prisma.$transaction(async (tx) => {
+      // The workspaces whose files the save names are locked before the kit, as workspace deletion takes
+      // them: a deletion either commits first (the save then refuses the file) or waits for the save
+      // (and then keeps the file for the kit).
+      const lockedStorageIds = await lockKitImageWorkspaces(
+        tx,
+        organizationId,
+        kitImageStorageIds(brandKitId, { logo, styling, faviconUrl, linkPreviewImageUrl })
+      );
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "BrandKit"
         WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
@@ -372,15 +385,19 @@ export const updateBrandKit = async ({
       `;
       if (!locked) throw new BrandKitNotFoundError();
       const before = await tx.brandKit.findUniqueOrThrow({ where: { id: brandKitId }, select: detailSelect });
-      assertKitSavable(before, {
-        brandKitId,
-        expectedUpdatedAt,
-        logo,
-        styling,
-        faviconUrl,
-        linkPreviewImageUrl,
-        isRemoveBrandingAllowed,
-      });
+      assertKitSavable(
+        before,
+        {
+          brandKitId,
+          expectedUpdatedAt,
+          logo,
+          styling,
+          faviconUrl,
+          linkPreviewImageUrl,
+          isRemoveBrandingAllowed,
+        },
+        lockedStorageIds
+      );
       if (availability) {
         await writeAvailability(tx, {
           organizationId,

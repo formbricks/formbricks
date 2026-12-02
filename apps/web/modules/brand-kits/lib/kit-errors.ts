@@ -60,14 +60,15 @@ export class BrandKitImagesPlanRequiredError extends Error {
 export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling";
 
 /**
- * A save sets a new image filed outside the kit's own storage folder (`/storage/{brandKitId}/public/…`):
- * a file under a workspace could be deleted with that workspace while the save commits (ADR-0065). An
- * image the kit already shows, such as an upgraded kit's logo under its workspace, stays valid (422).
+ * A save sets a new stored image outside the kit's own folder (`/storage/{brandKitId}/public/…`) and
+ * outside every existing workspace of the kit's organization: another organization's file, a private
+ * one, or one of a workspace deleted while the save waited (ADR-0065). An image the kit already shows,
+ * such as an upgraded kit's logo kept after its workspace was deleted, stays valid (422).
  */
 export class BrandKitImageLocationError extends Error {
   constructor(readonly field: TBrandKitImageField) {
     super(
-      `${field} names a stored file outside this brand kit. Upload the image to the brand kit, or use an http(s) URL.`
+      `${field} names a stored file outside this brand kit's organization. Upload the image to a workspace of the organization or to the brand kit, or use an http(s) URL.`
     );
     this.name = "BrandKitImageLocationError";
   }

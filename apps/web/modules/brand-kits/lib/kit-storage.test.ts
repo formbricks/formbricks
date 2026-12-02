@@ -5,9 +5,11 @@ import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
 import {
   brandKitImageKeys,
   deleteBrandKitFilesBestEffort,
-  findForeignKitImageField,
+  findUnplaceableKitImageField,
   isBrandKitImageFile,
   isBrandKitStorageId,
+  kitImageStorageIds,
+  lockKitImageWorkspaces,
   readKitReferencedKeys,
   retainKitReferencedFiles,
   selectUnreferencedLegacyKitKeys,
@@ -69,46 +71,98 @@ describe("brandKitImageKeys", () => {
   });
 });
 
-describe("findForeignKitImageField", () => {
+describe("kitImageStorageIds", () => {
+  test("names the storage folders a save's images use other than the kit's own, sorted and once", () => {
+    expect(
+      kitImageStorageIds(KIT, {
+        logo: { url: `https://app.example.com/storage/${WS}/public/logo.png` },
+        faviconUrl: `/storage/${KIT}/public/favicon.ico`,
+        linkPreviewImageUrl: "https://cdn.example.com/preview.png",
+        styling: {
+          background: { bg: `/storage/${ENV}/private/bg.jpg` },
+          other: `/storage/${WS}/public/x.png`,
+        },
+      })
+    ).toEqual([ENV, WS].sort());
+    expect(kitImageStorageIds(KIT, {})).toEqual([]);
+  });
+});
+
+describe("lockKitImageWorkspaces", () => {
+  test("locks the organization's workspaces filed under the folders and answers their ids and environment ids", async () => {
+    prisma.$queryRaw.mockResolvedValue([
+      { id: WS, legacyEnvironmentId: ENV },
+      { id: "clws222222222222222222222", legacyEnvironmentId: null },
+    ]);
+
+    expect(await lockKitImageWorkspaces(prisma, "org", [ENV, "clws222222222222222222222"])).toEqual(
+      new Set([WS, ENV, "clws222222222222222222222"])
+    );
+    const [strings, ...values] = prisma.$queryRaw.mock.calls[0];
+    expect((strings as unknown as string[]).join("?")).toContain("FOR KEY SHARE");
+    expect(values).toContain("org");
+  });
+
+  test("locks nothing for a save naming no other folder", async () => {
+    expect(await lockKitImageWorkspaces(prisma, "org", [])).toEqual(new Set());
+    expect(prisma.$queryRaw).not.toHaveBeenCalled();
+  });
+});
+
+describe("findUnplaceableKitImageField", () => {
   const stored = kit({
     logo: { url: `/storage/${WS}/public/logo.png` },
     styling: { background: { bg: `/storage/${ENV}/public/bg.jpg`, bgType: "upload" } },
   });
+  const LOCKED = new Set(["clws222222222222222222222"]);
 
-  test("allows the kit's own uploads, http(s) URLs, removals and images the kit already shows", () => {
+  test("allows http(s) URLs, removals, the kit's own uploads, locked workspaces' files and images the kit shows", () => {
     expect(
-      findForeignKitImageField(KIT, stored, {
-        logo: { url: `https://app.example.com/storage/${KIT}/public/new.png` },
-        faviconUrl: "https://cdn.example.com/favicon.ico",
-        linkPreviewImageUrl: null,
-        styling: { background: { bg: `/storage/${ENV}/public/bg.jpg`, bgType: "upload" } },
-      })
+      findUnplaceableKitImageField(
+        KIT,
+        stored,
+        {
+          logo: { url: `https://app.example.com/storage/${KIT}/public/new.png` },
+          faviconUrl: "https://cdn.example.com/favicon.ico",
+          linkPreviewImageUrl: `/storage/clws222222222222222222222/public/preview.png`,
+          styling: { background: { bg: `/storage/${ENV}/public/bg.jpg`, bgType: "upload" } },
+        },
+        LOCKED
+      )
     ).toBeNull();
     expect(
-      findForeignKitImageField(KIT, stored, { logo: { url: `/storage/${WS}/public/logo.png` } })
+      findUnplaceableKitImageField(
+        KIT,
+        stored,
+        { logo: { url: `/storage/${WS}/public/logo.png` } },
+        new Set()
+      )
     ).toBeNull();
-    expect(findForeignKitImageField(KIT, stored, {})).toBeNull();
+    expect(findUnplaceableKitImageField(KIT, stored, { faviconUrl: null }, new Set())).toBeNull();
   });
 
-  test("names the first field with a new file under another storage folder, or a private one", () => {
-    expect(findForeignKitImageField(KIT, stored, { faviconUrl: `/storage/${WS}/public/favicon.ico` })).toBe(
-      "faviconUrl"
-    );
+  test("names the first field with a new file of no locked workspace, a private file, or a name that does not decode", () => {
     expect(
-      findForeignKitImageField(KIT, stored, {
-        styling: { background: { bg: `/storage/${WS}/public/logo.png`, bgType: "upload" } },
-      })
-    ).toBeNull();
+      findUnplaceableKitImageField(KIT, stored, { faviconUrl: `/storage/${WS}/public/favicon.ico` }, LOCKED)
+    ).toBe("faviconUrl");
     expect(
-      findForeignKitImageField(KIT, stored, {
-        styling: { background: { bg: `/storage/${WS}/public/other.jpg`, bgType: "upload" } },
-      })
+      findUnplaceableKitImageField(
+        KIT,
+        stored,
+        { styling: { background: { bg: `/storage/${WS}/public/other.jpg`, bgType: "upload" } } },
+        LOCKED
+      )
     ).toBe("styling");
-    expect(findForeignKitImageField(KIT, stored, { logo: { url: `/storage/${KIT}/private/x.png` } })).toBe(
-      "logo"
-    );
     expect(
-      findForeignKitImageField(KIT, stored, { linkPreviewImageUrl: `/storage/${WS}/public/bad%E0.png` })
+      findUnplaceableKitImageField(KIT, stored, { logo: { url: `/storage/${KIT}/private/x.png` } }, LOCKED)
+    ).toBe("logo");
+    expect(
+      findUnplaceableKitImageField(
+        KIT,
+        stored,
+        { linkPreviewImageUrl: `/storage/clws222222222222222222222/public/bad%E0.png` },
+        LOCKED
+      )
     ).toBe("linkPreviewImageUrl");
   });
 });
