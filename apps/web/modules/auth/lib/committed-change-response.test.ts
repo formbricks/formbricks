@@ -107,6 +107,7 @@ describe("deletedAccountResponse", () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ success: true, message: "User deleted" });
     expect(response.headers.getSetCookie().length).toBeGreaterThanOrEqual(2);
+    expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
   test.each([
@@ -127,6 +128,7 @@ describe("deletedAccountResponse", () => {
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(location);
+    expect(response.headers.get("cache-control")).toBe("no-store");
     expect(response.headers.getSetCookie().length).toBeGreaterThanOrEqual(2);
   });
 });
@@ -169,6 +171,7 @@ describe("isCommittedChangeOn", () => {
 
 describe("resetPasswordResponse", () => {
   test("is Better Auth's success body, saying when other devices aren't all signed out", async () => {
+    expect(resetPasswordResponse(false).headers.get("cache-control")).toBe("no-store");
     expect(await resetPasswordResponse(true).json()).toEqual({ status: true });
     expect(await resetPasswordResponse(false).json()).toEqual({
       status: true,

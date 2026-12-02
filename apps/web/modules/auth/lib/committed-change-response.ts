@@ -133,7 +133,8 @@ export const deletedAccountResponse = (
   path: string,
   cookies: TSessionCookies
 ): Response => {
-  const headers = new Headers();
+  // It sets or expires cookies, so nothing may cache it.
+  const headers = new Headers({ "Cache-Control": "no-store" });
   for (const cookie of expiredSessionCookies(request, cookies)) headers.append("Set-Cookie", cookie);
 
   if (path === "/delete-user/callback") {
@@ -159,4 +160,6 @@ export const isCommittedChangeOn = (
  * request. Better Auth's success body, plus whether every other device is signed out.
  */
 export const resetPasswordResponse = (otherSessionsSignedOut: boolean): Response =>
-  Response.json(otherSessionsSignedOut ? { status: true } : { status: true, otherSessionsSignedOut: false });
+  Response.json(otherSessionsSignedOut ? { status: true } : { status: true, otherSessionsSignedOut: false }, {
+    headers: { "Cache-Control": "no-store" },
+  });
