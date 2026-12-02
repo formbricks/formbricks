@@ -1,0 +1,64 @@
+# @formbricks/sdk-core
+
+SDK Core: the targeting logic every Formbricks SDK runs (which survey to show and when, setup, sync, the
+update queue and the saved data). It was split from the old JS Core (`packages/js-core`), which stays as it
+is until 7.0. Terms are in `GLOSSARY.md` under "SDKs".
+
+## Two builds
+
+`pnpm build` builds both from one code base:
+
+| File                   | For                                                        | Holds                                                    |
+| ---------------------- | ---------------------------------------------------------- | -------------------------------------------------------- |
+| `dist/mobile.umd.cjs`  | mobile shells (downloaded, and bundled in each SDK)        | the shared logic only; the global is `formbricksSdkCore` |
+| `dist/web.js` (+ d.ts) | the web shell, which bundles it into `/js/sdk/web.umd.cjs` | the shared logic plus the web-only rules from `src/web/` |
+
+Web-only rules (show conditions, no-code actions, visit rules, creatives) plug into shared code through the
+hooks in `src/lib/common/extensions.ts`. Only `src/web.ts` registers them, so the mobile file never contains
+them. Shared code never imports from `src/web/`.
+
+## The bridge
+
+A shell talks to SDK Core only through JSON strings. The types are in `src/bridge/types.ts`; the rules are
+ADR 0065 (add-only, gated by features).
+
+```js
+const core = formbricksSdkCore.createSdkCore({ send: (json) => shell.handle(JSON.parse(json)) });
+core.receive(
+  JSON.stringify({
+    type: "start",
+    protocol: 1,
+    features: [],
+    platform: "ios",
+    sdkVersion: "2.4.0",
+    saved: storage.read(),
+    logLevel: "info",
+    debug: false,
+  })
+);
+// → { type: "ready", protocol: 1, coreVersion: "1.0.0" }
+core.receive(JSON.stringify({ type: "command", id: "1", name: "setup", args: { workspaceId, appUrl } }));
+// → http.request, storage.save, …, then { type: "command.result", id: "1", ok: true }
+```
+
+A shell calls `receive` from one serial thread and answers on a later turn, never from inside `send`.
+It provides only `setTimeout` and `clearTimeout`; SDK Core assumes nothing else past the JS language
+(the runtime baseline). One SDK Core per JS realm.
+
+## Rules the checks hold
+
+- **Runtime baseline.** `no-restricted-globals` in `oxlint.config.ts` flags `window`, `URL`, `fetch`,
+  `console`, `setInterval`, `crypto`, `eval` and the rest in `src/`. `src/mobile.boundary.test.ts` runs the
+  built mobile file in a bare `vm` context through `start → ready → setup → track`, fails if a web-only part
+  is in its bundle, and fails if either file contains `eval(` or `new Function(`.
+- **Versions.** The package's `version` is SDK Core's own semver: patch = a fix, minor = a new optional
+  message or feature, major = a protocol bump. `mobile-build.json` records the mobile file's
+  `{ version, sha256 }`, and the boundary test fails when the file changes without it. After a change, bump
+  the version, then record the new file (the script refuses a new hash under the recorded version):
+
+  ```sh
+  pnpm --filter @formbricks/sdk-core build && pnpm --filter @formbricks/sdk-core record-mobile-build
+  ```
+
+- **Tests drive the bridge only.** Every test goes through `src/tests/harness.ts`, a fake shell: messages
+  in through `receive`, messages out through `send`, never SDK Core's internals.

@@ -63,6 +63,52 @@ programming or UI concepts, and no implementation details.
 
 **Expression** — A formula a Set value computes from answers, Embedded Data fields and fixed values, using arithmetic and a fixed list of functions. A rule's conditions never contain one. _Avoid_: formula, script.
 
+## SDKs
+
+**SDK** — What a customer installs to show surveys in their site or app: Web, iOS, Android, React Native or Flutter. Each one is a shell with SDK Core inside.
+
+**SDK Core** — The one TypeScript package with all the business logic, built twice from one code base: a web build and a mobile build. It has its own version. _Avoid_: brain, mobile core.
+
+**Business logic** — The rules SDK Core owns: which survey to show and when, setup, sync, the update queue and the saved data.
+
+**Shell** — The platform part of an SDK. It runs SDK Core and does what SDK Core asks: storage, network calls, showing the survey and logging.
+
+**Web shell** — The browser shell, served by the Formbricks server as one file with SDK Core inside.
+
+**Old JS Core** — `packages/js-core`, the web SDK from before SDK Core. Deprecated, and deleted at 7.0.
+
+**Old SDK** — Any SDK version from before SDK Core. Its requests carry no `sdk` parameter. _Avoid_: legacy SDK, old shell.
+
+**Renderer** — `packages/surveys`, which draws the survey a shell shows.
+
+**Bridge contract** — The fixed set of JSON messages and data shapes between SDK Core and a shell. It only grows by adding (ADR 0065).
+
+**Runtime baseline** — What SDK Core may assume from any JS engine: the JS language (`Promise`, `JSON`, `Date`, `Math`, `Intl`) plus `setTimeout` and `clearTimeout`. Everything else goes through the bridge.
+
+**Feature** — An optional bridge message a shell says it understands when it starts SDK Core. SDK Core never sends one the shell didn't list.
+
+**Protocol** — SDK Core's major version, as the bridge states it. A shell runs only copies of its own protocol.
+
+**Set up** — The state of an SDK that has workspace data it can target with, either just fetched or saved and still valid.
+
+**Storage shape** — The one JSON shape every SDK saves, the one the web saved before SDK Core.
+
+**Old SDK data** — The values an Old SDK saved on the device, handed to SDK Core once, at the first start after the update.
+
+**Migration marker** — The flag a shell saves once it has handed Old SDK data over, so the migration never runs twice.
+
+**Bundled copy** — The SDK Core file shipped inside an SDK release, which a mobile shell falls back to.
+
+**Stored copy** — The last downloaded SDK Core file that passed the hash check, kept on the device.
+
+**Manifest** — The server's list of SDK Core copies, each with its protocol, version and SHA-256.
+
+**Loader** — The part of a mobile shell that picks, downloads and checks SDK Core copies.
+
+**JS loader** — The `@formbricks/js` package, which only fetches the web shell. _Avoid_: loader (that is the mobile shell's part).
+
+**Conformance script** — The fake SDK Core every shell runs in its real engine to prove it follows the bridge contract.
+
 ## Dashboards
 
 **Feedback Record** — One piece of feedback in the normalized store behind Unify Feedback, whatever source it came from.
