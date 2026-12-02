@@ -43,10 +43,11 @@ beforeEach(() => {
   tx.brandKit.count.mockResolvedValue(1);
   tx.brandKit.findMany.mockResolvedValue([{ name: "Acme (copy)" }]);
   tx.brandKit.create.mockResolvedValue({ id: COPY });
-  vi.mocked(getFileStream).mockResolvedValue({
+  // A fresh stream per read: a stream can only be consumed once.
+  vi.mocked(getFileStream).mockImplementation(async () => ({
     ok: true,
     data: { body: new Blob(["x"]).stream(), contentType: "image/png", contentLength: 1 },
-  });
+  }));
   vi.mocked(uploadFileStream).mockResolvedValue({ ok: true, data: undefined });
   vi.mocked(deleteFilesByPrefix).mockResolvedValue({ ok: true, data: undefined });
 });
