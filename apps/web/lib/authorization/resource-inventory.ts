@@ -31,6 +31,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // Projected into SpiceDB as `brand_kit` (ADR-0066): managed by the organisation's owners and managers,
   // used in the workspaces it is available in. `BrandKitWorkspace` sources its `workspace` edges.
   BrandKit: "direct_authorization_resource",
+  // Files a kit keeps after their workspace is deleted; read only through the kit (ENG-7667).
+  BrandKitRetainedFile: "parent_derived_or_data_integrity",
   BrandKitWorkspace: "relationship_or_grant_source",
   Chart: "workspace_inherited_resource",
   Contact: "workspace_inherited_resource",
