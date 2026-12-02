@@ -193,27 +193,25 @@ const DefaultKitAlert = ({ kit, rows }: Readonly<{ kit: TBrandKit; rows: TBrandK
   const { t } = useTranslation();
   const defaultIn = rows.filter((row) => row.defaultBrandKit.id === kit.id);
   return (
-    <Alert variant="info" size="small" alertRole="note">
-      <AlertDescription className="space-y-1">
+    <Alert variant="info" alertRole="note">
+      <AlertTitle>
         {defaultIn.length > 0 ? (
-          <p>
+          <>
             {t("workspace.settings.brand_kits.editor.default_kit_of_workspaces")}{" "}
             {defaultIn.map((row, index) => (
               <span key={row.id}>
                 {index > 0 && ", "}
-                <Link
-                  href={workspaceSettingsPath(row.id, "look")}
-                  className="font-medium underline underline-offset-2">
+                <Link href={workspaceSettingsPath(row.id, "look")} className="underline underline-offset-2">
                   {row.name}
                 </Link>
               </span>
             ))}
-          </p>
+          </>
         ) : (
-          <p>{t("workspace.settings.brand_kits.editor.default_kit_of_none")}</p>
+          t("workspace.settings.brand_kits.editor.default_kit_of_none")
         )}
-        <p>{t("workspace.settings.brand_kits.editor.default_kit_change_hint")}</p>
-      </AlertDescription>
+      </AlertTitle>
+      <AlertDescription>{t("workspace.settings.brand_kits.editor.default_kit_change_hint")}</AlertDescription>
     </Alert>
   );
 };
@@ -237,7 +235,7 @@ const AvailabilityInUseAlert = ({ usage }: Readonly<{ usage: TBrandKitUsage }>) 
   const { t } = useTranslation();
   const lines = getInUseLines(usage);
   return (
-    <Alert variant="error" size="small">
+    <Alert variant="error">
       <AlertTitle>{t("workspace.settings.brand_kits.editor.availability_in_use_title")}</AlertTitle>
       <AlertDescription className="space-y-2">
         {lines.surveys.length > 0 && (
