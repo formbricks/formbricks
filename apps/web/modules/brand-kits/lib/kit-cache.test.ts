@@ -20,36 +20,38 @@ beforeEach(() => {
 describe("invalidateBrandKitCaches", () => {
   test("a kit available in all workspaces invalidates every workspace of its organization, page by page", async () => {
     const all = ids(BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE + 3);
+    const workspaces = [
+      ...all.map((id) => ({ id, organizationId: "org-1" })),
+      { id: "ws-other-org", organizationId: "org-2" },
+    ];
     vi.mocked(prisma.brandKit.findUnique).mockResolvedValue({
       organizationId: "org-1",
       availability: "all",
     } as never);
+    // Answers like Prisma: filters by organization, orders by id, starts at the cursor (inclusive), then
+    // applies skip and take.
     vi.mocked(prisma.workspace.findMany).mockImplementation((async (args: {
+      where: { organizationId: string };
       cursor?: { id: string };
-      take: number;
+      skip?: number;
+      take?: number;
     }) => {
-      const start = args.cursor ? all.indexOf(args.cursor.id) + 1 : 0;
-      return all.slice(start, start + args.take).map((id) => ({ id }));
+      const rows = workspaces
+        .filter(({ organizationId }) => organizationId === args.where.organizationId)
+        .sort((a, b) => a.id.localeCompare(b.id));
+      const from = (args.cursor ? rows.findIndex(({ id }) => id === args.cursor?.id) : 0) + (args.skip ?? 0);
+      const to = args.take === undefined ? undefined : from + args.take;
+      return rows.slice(from, to).map(({ id }) => ({ id }));
     }) as never);
 
     await invalidateBrandKitCaches("kit-1");
 
-    expect(prisma.workspace.findMany).toHaveBeenNthCalledWith(1, {
-      where: { organizationId: "org-1" },
-      select: { id: true },
-      orderBy: { id: "asc" },
-      take: BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE,
-    });
-    expect(prisma.workspace.findMany).toHaveBeenNthCalledWith(2, {
-      where: { organizationId: "org-1" },
-      select: { id: true },
-      orderBy: { id: "asc" },
-      take: BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE,
-      cursor: { id: all[BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE - 1] },
-      skip: 1,
-    });
-    expect(mocks.cacheDel).toHaveBeenCalledTimes(2);
-    expect(mocks.cacheDel.mock.calls.flatMap(([keys]) => keys)).toEqual(all.map(stateKey));
+    const invalidated = mocks.cacheDel.mock.calls.flatMap(([keys]) => keys as string[]);
+    expect(invalidated).toHaveLength(all.length);
+    expect(new Set(invalidated)).toEqual(new Set(all.map(stateKey)));
+    for (const [keys] of mocks.cacheDel.mock.calls) {
+      expect((keys as string[]).length).toBeLessThanOrEqual(BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE);
+    }
   });
 
   test("a kit limited to selected workspaces invalidates those that select it, default to it or use it", async () => {
