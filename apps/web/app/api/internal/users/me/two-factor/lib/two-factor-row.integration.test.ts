@@ -15,8 +15,9 @@ import {
  * a start-over (clear a verified row while 2FA is off), a confirmation (set the flag while the verified row
  * exists) and the end of a removal (turn the flag off unless a verified row is there). Each takes the user's
  * row first, so none acts on a state another has just changed: 2FA never ends up on with no verified row.
- * The side that holds the lock takes the helpers' own `lockUser`, so weakening it to a mode that doesn't
- * conflict with itself fails the waits.
+ * The side that holds the lock takes the helpers' own `lockUser` and starts the helper before its own
+ * writes, so the only thing the helper can wait on is that lock: weakening it to a mode that doesn't
+ * conflict with itself (`FOR SHARE`, `FOR KEY SHARE`) fails the waits.
  */
 const seed = async (twoFactorEnabled: boolean, verified: boolean | null) => {
   const user = await prisma.user.create({
@@ -72,9 +73,9 @@ describe("clearInertTwoFactorRow", () => {
     await prisma.$transaction(
       async (tx) => {
         await lockUser(tx, userId);
-        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
         cleared = clearInertTwoFactorRow(userId);
         await waitForBlockOn(tx);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
       },
       { timeout: 15_000 }
     );
@@ -149,10 +150,10 @@ describe("finishTwoFactorRemoval", () => {
     await prisma.$transaction(
       async (tx) => {
         await lockUser(tx, userId);
-        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
-        await tx.twoFactor.deleteMany({ where: { userId } });
         finished = finishTwoFactorRemoval(userId);
         await waitForBlockOn(tx);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+        await tx.twoFactor.deleteMany({ where: { userId } });
       },
       { timeout: 15_000 }
     );
@@ -188,9 +189,9 @@ describe("settleFailedTurnOn", () => {
     await prisma.$transaction(
       async (tx) => {
         await lockUser(tx, userId);
-        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
         settled = settleFailedTurnOn(userId);
         await waitForBlockOn(tx);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
       },
       { timeout: 15_000 }
     );

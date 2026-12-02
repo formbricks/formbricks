@@ -15,8 +15,9 @@ import { loggableError } from "@/lib/utils/loggable-error";
  * The helpers repair the orderings of one confirmation and one removal; two confirmations racing a removal
  * within milliseconds can still leave the flag on with no row, which only the account owner can trigger and
  * which then needs the flag cleared in the database.
+ *
+ * `lockUser` is exported so the integration tests hold the same lock as a competing helper.
  */
-/** Exported so the integration tests hold the same lock as a competing helper. */
 export const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 
