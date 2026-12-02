@@ -107,7 +107,9 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
     // The states come from the `survey_visibility_pending` trigger and the fixture sync, not from the
     // data written above, so pin them: a survey that lands in another state leaves a branch uncompared.
     const states = await prisma.survey.findMany({
-      where: { id: { in: [settledSurveyId, initialSurveyId, pendingSurveyId] } },
+      where: {
+        id: { in: [settledSurveyId, initialSurveyId, pendingSurveyId, restrictedSurveyId, otherSurveyId] },
+      },
       select: {
         id: true,
         visibilityPending: true,
@@ -130,6 +132,15 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
       visibilityVersion: 2,
       visibilityProjectedVersion: 1,
     });
+    // These two are excluded by one rule each (visibility, tenant). Each must otherwise be visible, or
+    // its response stays out of the count whatever that rule does, and dropping the rule fails nothing.
+    for (const id of [restrictedSurveyId, otherSurveyId]) {
+      expect(stateOf(id)).toMatchObject({
+        visibilityPending: true,
+        visibilityVersion: 0,
+        visibilityProjectedVersion: -1,
+      });
+    }
 
     // Every hidden survey has a response each filter would count if the predicate let it through.
     await prisma.response.createMany({
