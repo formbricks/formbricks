@@ -107,7 +107,8 @@ const getPreviewSize = (fillContainer: boolean) =>
     ? {
         box: "min-h-0 w-full flex-1",
         screen: "min-h-0 w-full flex-1",
-        width: "w-full",
+        // Ends 4rem early so the Light / Dark switch clears the support chat launcher in the corner.
+        width: "w-full pr-16",
         shrink: { width: ["100%"], height: ["auto"] },
       }
     : {
