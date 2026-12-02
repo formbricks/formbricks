@@ -364,10 +364,12 @@ const preferReadOnlyProps = {
  * prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).
  *
  * A logger call is `<method>(…)` with a log-level method on a receiver whose root name ends in `log` or
- * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The caught value is reported
- * when it is an argument, `error.message` or `error.stack`, or a value anywhere inside an object, array,
- * template literal, cast, conditional or `&&`/`||` argument (`{ error }`, `{ err: error }`,
- * `error as Error`, `` `failed: ${error.message}` ``).
+ * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The call is reported, once and
+ * over its whole span, when it carries the caught value: as an argument, as `error.message` or
+ * `error.stack` (`error["message"]` too), or anywhere inside an object, array, template literal, cast,
+ * conditional or `&&`/`||` argument (`{ error }`, `{ err: error }`, `error as Error`,
+ * `` `failed: ${error.message}` ``). The caught value is the catch parameter's binding, from scope
+ * analysis, so a same-named variable declared inside the catch is not it.
  */
 const LOG_METHODS = new Set(["trace", "debug", "info", "warn", "error", "fatal"]);
 const LOGGER_NAME = /log(ger)?$/i;
@@ -395,8 +397,17 @@ const loggableError = {
     schema: [],
   },
   create(context) {
-    const caught = [];
-    const isCaught = (node) => node.type === "Identifier" && caught.includes(node.name);
+    // The identifier nodes that read an enclosing catch parameter, from scope analysis: a same-named
+    // binding inside the catch (`for (const error of …)`) is a different variable and is not here.
+    const caughtReads = new Set();
+    let openCatches = 0;
+    const isCaught = (node) => node.type === "Identifier" && caughtReads.has(node);
+    const propertyName = (node) => {
+      if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
+      return node.property.type === "Literal" && typeof node.property.value === "string"
+        ? node.property.value
+        : null;
+    };
     // `.stack` starts with the message, so it leaks the same text.
     const LEAKING_PROPERTIES = new Set(["message", "stack"]);
     const WRAPPERS = new Set([
@@ -412,11 +423,7 @@ const loggableError = {
       if (isCaught(node)) return [node];
       switch (node.type) {
         case "MemberExpression":
-          return isCaught(unwrap(node.object)) &&
-            node.property.type === "Identifier" &&
-            LEAKING_PROPERTIES.has(node.property.name)
-            ? [node]
-            : [];
+          return isCaught(unwrap(node.object)) && LEAKING_PROPERTIES.has(propertyName(node)) ? [node] : [];
         // `error as Error`, `error!`, `error satisfies Error`, `(error)`: still the caught value.
         case "TSAsExpression":
         case "TSNonNullExpression":
@@ -444,20 +451,25 @@ const loggableError = {
 
     return {
       CatchClause(node) {
-        caught.push(node.param?.type === "Identifier" ? node.param.name : null);
+        openCatches += 1;
+        if (node.param?.type !== "Identifier") return;
+        for (const variable of context.sourceCode.getDeclaredVariables(node)) {
+          for (const reference of variable.references) caughtReads.add(reference.identifier);
+        }
       },
       "CatchClause:exit"() {
-        caught.pop();
+        openCatches -= 1;
       },
       CallExpression(node) {
-        if (caught.length === 0 || !isLoggerCall(node)) return;
-        for (const use of node.arguments.flatMap(rawUses)) {
-          context.report({
-            node: use,
-            message:
-              "Log a caught error as `loggableError(error)`: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
-          });
-        }
+        if (openCatches === 0 || !isLoggerCall(node)) return;
+        if (node.arguments.flatMap(rawUses).length === 0) return;
+        // Reported on the whole call, so the pre-commit hook fails a staged call around an unchanged
+        // `error,` line as well as a staged `error` inside an unchanged call.
+        context.report({
+          node,
+          message:
+            "Log a caught error as `loggableError(error)`: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
+        });
       },
     };
   },

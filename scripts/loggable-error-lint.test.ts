@@ -30,6 +30,9 @@ const flagged: Record<string, string> = {
   "logical.ts": inCatch('logger.error({ cause: error || "unknown" }, "failed");'),
   "template.ts": inCatch("logger.error(`failed: ${(error as Error).message}`);"),
   "stack.ts": inCatch('logger.error({ stack: (error as Error).stack }, "failed");'),
+  "computed-message.ts": inCatch('logger.error({ detail: (error as Error)["message"] }, "failed");'),
+  // Spans lines 7-12; the caught value sits on line 9.
+  "multi-line.ts": inCatch('logger.error(\n      {\n        error,\n      },\n      "failed"\n    );'),
 };
 
 const allowed: Record<string, string> = {
@@ -39,6 +42,12 @@ const allowed: Record<string, string> = {
     'declare const logger: any;\nexport const run = (error: Error) => logger.error({ error }, "not caught here");\n',
   "not-a-logger.ts": inCatch("throw new Error('wrapped', { cause: error });"),
   "console.ts": inCatch("console.error(error);"),
+  // A same-named binding inside the catch is a different variable.
+  "shadowed.ts": inCatch('for (const error of ["safe"]) {\n      logger.info({ error }, "item");\n    }'),
+  // A computed key held in a variable is not a known leaking property.
+  "computed-variable.ts": inCatch(
+    'const key = "name";\n    logger.info({ v: (error as Record<string, unknown>)[key] });'
+  ),
 };
 
 // One workspace per tier family: library (packages/types) and next (apps/web).
@@ -73,6 +82,12 @@ describe(RULE, () => {
     }
   );
 
+  // The hook keeps a staged-lines finding only when its span overlaps a staged line. Reporting the whole
+  // call, from its first line, fails a staged `logger.error({` around an unchanged `error,` line too.
+  test.each(workspaces)("%s: reports the whole logger call, from its first line", (workspace) => {
+    expect(hits(staged, workspace, "multi-line.ts")).toEqual([expect.objectContaining({ line: 7 })]);
+  });
+
   test.each(workspaces.flatMap((workspace) => Object.keys(allowed).map((file) => [workspace, file])))(
     "%s: allows %s",
     (workspace, file) => {
@@ -84,7 +99,7 @@ describe(RULE, () => {
     expect(hits(staged, workspace, "logged.test.ts")).toEqual([]);
   });
 
-  // The backlog (362 calls in 190 files when the rule landed) stays out of `pnpm lint` until it is fixed.
+  // The backlog (360 calls in 190 files when the rule landed) stays out of `pnpm lint` until it is fixed.
   test.each(workspaces)("%s: the whole-repo lint leaves the rule out", (workspace) => {
     for (const file of Object.keys(flagged)) {
       expect(hits(wholeRepo, workspace, file)).toEqual([]);
