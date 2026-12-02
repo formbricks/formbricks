@@ -425,7 +425,8 @@ export async function removeTwoFactorOperation({
   } catch (error) {
     // Better Auth has turned the flag off and deleted the row, so 2FA is off unless a confirmation raced it
     // (then the flag is on with no row, and only this write would have repaired it). The old columns stay
-    // set, but the fallback copies them only while `twoFactorEnabled` is set. The removal itself stands.
+    // set; the verify-hook fallback copies them only while `twoFactorEnabled` is set, so in that race an
+    // abandoned pre-6.3 secret could come back. The removal itself stands.
     logger.error(
       { ...loggableError(error), userId: user.id },
       "Two-factor removal could not finish on the User row"

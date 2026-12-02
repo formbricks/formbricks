@@ -11,11 +11,13 @@ import { loggableError } from "@/lib/utils/loggable-error";
  * committed. `FOR NO KEY UPDATE` is enough for that (none of them changes the key) and, unlike `FOR UPDATE`,
  * doesn't block a session insert's `FOR KEY SHARE` on the same row.
  *
- * Better Auth's own writes don't take the lock. The helpers repair the orderings of one confirmation and one
- * removal; two confirmations racing a removal within milliseconds can still leave the flag on with no row,
- * which only the account owner can set off and which then needs the flag cleared in the database.
+ * Better Auth's own writes don't take the lock, but its `User` updates wait while one of these holds it.
+ * The helpers repair the orderings of one confirmation and one removal; two confirmations racing a removal
+ * within milliseconds can still leave the flag on with no row, which only the account owner can trigger and
+ * which then needs the flag cleared in the database.
  */
-const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
+/** Exported so the integration tests hold the same lock as a competing helper. */
+export const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 
 /**
@@ -61,14 +63,26 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
   } catch (error) {
     logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");
   }
-  const user = await prisma.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
-  if (user?.twoFactorEnabled) return true;
-  await prisma.twoFactor.updateMany({
-    where: { userId, verified: true },
-    data: { verified: false, lastAcceptedStep: null },
-  });
-  return false;
+  return settleFailedTurnOn(userId);
 };
+
+/**
+ * After `turnOnForSignIn`'s write failed: says whether 2FA is on anyway (Better Auth or another confirmation
+ * set the flag), and otherwise puts the verified row back to pending. Both under the user's lock: a flag
+ * write, Better Auth's included, waits on it, so the row is never reset under a flag that just turned on.
+ * Exported for its integration test.
+ */
+export const settleFailedTurnOn = (userId: string): Promise<boolean> =>
+  prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
+    if (user?.twoFactorEnabled) return true;
+    await tx.twoFactor.updateMany({
+      where: { userId, verified: true },
+      data: { verified: false, lastAcceptedStep: null },
+    });
+    return false;
+  });
 
 /**
  * Ends a removal after Better Auth's disable, which turns the flag off and then deletes the row in two

@@ -16,6 +16,7 @@ describe("useTwoFactorStatus", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   test("starts from the page's status and never fetches it", () => {
@@ -30,7 +31,6 @@ describe("useTwoFactorStatus", () => {
     expect(fetch).not.toHaveBeenCalled();
     // TanStack Query reports a query with no `queryFn` as a configuration error on every render.
     expect(consoleError).not.toHaveBeenCalled();
-    consoleError.mockRestore();
   });
 
   test("follows a write to the cache, and a re-render with the page's old status doesn't undo it", async () => {

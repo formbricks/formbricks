@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import { lockUserRow, waitForBlockOn } from "@/integration/postgres-locks";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
-import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
+import {
+  clearInertTwoFactorRow,
+  finishTwoFactorRemoval,
+  lockUser,
+  settleFailedTurnOn,
+  turnOnForSignIn,
+} from "./two-factor-row";
 
 /**
  * The three writes that decide from both the user's 2FA flag and the `TwoFactor` row, against real Postgres:
  * a start-over (clear a verified row while 2FA is off), a confirmation (set the flag while the verified row
  * exists) and the end of a removal (turn the flag off unless a verified row is there). Each takes the user's
  * row first, so none acts on a state another has just changed: 2FA never ends up on with no verified row.
+ * The side that holds the lock takes the helpers' own `lockUser`, so weakening it to a mode that doesn't
+ * conflict with itself fails the waits.
  */
 const seed = async (twoFactorEnabled: boolean, verified: boolean | null) => {
   const user = await prisma.user.create({
@@ -63,7 +71,7 @@ describe("clearInertTwoFactorRow", () => {
 
     await prisma.$transaction(
       async (tx) => {
-        await lockUserRow(tx, userId);
+        await lockUser(tx, userId);
         await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
         cleared = clearInertTwoFactorRow(userId);
         await waitForBlockOn(tx);
@@ -102,7 +110,7 @@ describe("turnOnForSignIn", () => {
 
     await prisma.$transaction(
       async (tx) => {
-        await lockUserRow(tx, userId);
+        await lockUser(tx, userId);
         await tx.twoFactor.deleteMany({ where: { userId } });
         turnedOn = turnOnForSignIn(userId);
         await waitForBlockOn(tx);
@@ -136,10 +144,11 @@ describe("finishTwoFactorRemoval", () => {
     const userId = await seed(false, true);
     let finished: Promise<void> | undefined;
 
-    // A confirmation sets the flag while Better Auth's disable deletes the row, both under the user's lock.
+    // A confirmation sets the flag (under the lock) and Better Auth's disable deletes the row (without it),
+    // folded into one transaction.
     await prisma.$transaction(
       async (tx) => {
-        await lockUserRow(tx, userId);
+        await lockUser(tx, userId);
         await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
         await tx.twoFactor.deleteMany({ where: { userId } });
         finished = finishTwoFactorRemoval(userId);
@@ -162,5 +171,31 @@ describe("finishTwoFactorRemoval", () => {
       user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
       row: { verified: false },
     });
+  });
+});
+
+describe("settleFailedTurnOn", () => {
+  test("puts the verified row back to pending while 2FA is off", async () => {
+    const userId = await seed(false, true);
+    expect(await settleFailedTurnOn(userId)).toBe(false);
+    expect((await state(userId)).row).toEqual({ verified: false });
+  });
+
+  test("waits for a confirmation that holds the user and turns 2FA on, then keeps its verified row", async () => {
+    const userId = await seed(false, true);
+    let settled: Promise<boolean> | undefined;
+
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUser(tx, userId);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+        settled = settleFailedTurnOn(userId);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 15_000 }
+    );
+
+    expect(await settled).toBe(true);
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
   });
 });
