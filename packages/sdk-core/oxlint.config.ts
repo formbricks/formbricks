@@ -37,7 +37,7 @@ export default defineConfig(
       overrides: [
         {
           files: ["src/**/*.ts"],
-          excludeFiles: ["**/*.test.ts", "src/tests/**"],
+          excludeFiles: ["**/*.test.ts", "src/tests/**", "src/**/tests/**"],
           rules: {
             "no-restricted-globals": ["error", ...outsideTheBaseline],
             "no-eval": "error",

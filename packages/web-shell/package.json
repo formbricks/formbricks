@@ -15,8 +15,8 @@
     "dist"
   ],
   "scripts": {
-    "build": "vite build",
-    "build:dev": "vite build --mode dev",
+    "build": "vite build && vite build --mode debug-panel",
+    "build:dev": "vite build --mode dev && vite build --mode debug-panel",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo node_modules dist coverage",
     "test": "vitest run",
@@ -26,7 +26,9 @@
   "devDependencies": {
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
+    "@formbricks/creatives": "workspace:*",
     "@formbricks/sdk-core": "workspace:*",
+    "@formbricks/types": "workspace:*",
     "@formbricks/vite-plugins": "workspace:*",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",

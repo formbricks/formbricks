@@ -6,16 +6,33 @@ import {
   type TFormbricksEventPayloads,
   type THost,
   type TSdkCore,
+  type TToCore,
   type TToShell,
+  type TVisitEvent,
   type TWebCommandName,
+  type TWebToCore,
+  type TWebToShell,
 } from "@formbricks/sdk-core/web";
+import {
+  openCreativeTab,
+  redrawCreatives,
+  sendCreativeEvents,
+  setCreativeAppearance,
+  setCreativeHandlers,
+  showCreatives,
+} from "@/lib/creatives";
+import { loadDebugPanel } from "@/lib/debug-panel";
 import { dispatchCoreEvent, offFormbricksEvent, onFormbricksEvent } from "@/lib/events";
 import { sendHttpRequest } from "@/lib/http";
 import { log, setLogLevel } from "@/lib/logger";
-import { addPageChangeListeners, getIsDebug, getPreferredLanguages } from "@/lib/page";
+import { setClickActions } from "@/lib/no-code";
+import { getDevice, getIsDebug, getPageFacts, getPreferredLanguages } from "@/lib/page";
+import { addPageListeners } from "@/lib/page-listeners";
 import { addLiveRegion, prefetchRenderer, setRendererNonce } from "@/lib/renderer";
 import { readSaved, removeSaved, writeSaved } from "@/lib/storage";
 import { type TSurveyAnswer, createSurveyDisplay } from "@/lib/survey-display";
+import { addVisitListeners } from "@/lib/visit";
+import { readStoredVisit, readWebStorage, writeWebStorage } from "@/lib/web-storage";
 
 type TCommandResult = Extract<TToShell, { type: "command.result" }>;
 
@@ -74,7 +91,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       json = inbox.shift();
     }
   };
-  const toCore = (message: object): void => {
+  const toCore = (message: TToCore | TWebToCore | TSurveyAnswer): void => {
     inbox.push(JSON.stringify(message));
     if (isDrainScheduled) return;
     isDrainScheduled = true;
@@ -85,7 +102,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     toCore(answer);
   });
 
-  const handleMessage = (message: TToShell): void => {
+  const handleMessage = (message: TToShell | TWebToShell): void => {
     switch (message.type) {
       case "ready":
         log("info", `SDK Core ${message.coreVersion} (bundled), protocol ${message.protocol.toString()}`);
@@ -120,6 +137,22 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "event":
         dispatchCoreEvent(message.name, message.payload);
         return;
+      // The web build's own messages (`@formbricks/sdk-core` `web/messages.ts`).
+      case "web.storage.save":
+        writeWebStorage(message.area, message.key, message.value);
+        return;
+      case "noCode.clickActions":
+        setClickActions(message.actions);
+        return;
+      case "creatives.show":
+        showCreatives(message.views);
+        return;
+      case "creatives.events":
+        sendCreativeEvents(message.url, message.body);
+        return;
+      case "creative.openTab":
+        openCreativeTab(message.url);
+        return;
       default:
       // A message this shell doesn't know: ignored (ADR 0065).
     }
@@ -127,7 +160,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
 
   const core = createSdkCore({
     send: (json: string) => {
-      handleMessage(JSON.parse(json) as TToShell);
+      handleMessage(JSON.parse(json) as TToShell | TWebToShell);
     },
   });
 
@@ -145,6 +178,34 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     debug: isDebug,
     preferredLanguages: getPreferredLanguages(),
   });
+  let lastPageFacts = JSON.stringify(getPageFacts());
+  toCore({ type: "web.start", device: getDevice(), page: getPageFacts(), stored: readWebStorage() });
+
+  /** The page as SDK Core last heard of it, sent again only when it changed. */
+  const syncPageFacts = (): void => {
+    const page = getPageFacts();
+    const json = JSON.stringify(page);
+    if (json === lastPageFacts) return;
+    lastPageFacts = json;
+    toCore({ type: "page.facts", page });
+  };
+
+  const sendVisitEvent = (event: TVisitEvent): void => {
+    const page = getPageFacts();
+    lastPageFacts = JSON.stringify(page);
+    toCore({ type: "visit", event, page, stored: readStoredVisit() });
+  };
+  addVisitListeners(sendVisitEvent);
+  // A phone that rotates changes the width the device conditions read.
+  window.addEventListener("resize", syncPageFacts, { passive: true });
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") toCore({ type: "page.hidden" });
+  });
+
+  setCreativeHandlers({
+    onClick: (id) => toCore({ type: "creative.click", id }),
+    onDismiss: (id) => toCore({ type: "creative.dismiss", id }),
+  });
 
   const run = (name: TCommandName | TWebCommandName, args: object = {}): Promise<TCommandResult> =>
     new Promise((resolve) => {
@@ -154,6 +215,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
         if ("error" in result) log("debug", `${name}: ${result.error.code} - ${result.error.message}`);
         resolve(result);
       });
+      // Rules that read the page (show conditions, URL filters, the visit) see it as it is now.
+      syncPageFacts();
       toCore({ type: "command", id, name, args });
     });
 
@@ -164,13 +227,19 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   const checkPageUrl = (): Promise<void> => runAndForget("checkPageUrl", { url: window.location.href });
 
   const setup = async (config: TSetupConfig): Promise<void> => {
+    if (config.appearance !== undefined) setCreativeAppearance(config.appearance);
     const result = await run("setup", config);
+    const appUrl = config.appUrl ?? config.apiHost;
+    // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
+    if (isDebug && appUrl) loadDebugPanel(appUrl);
     if (!("ok" in result)) return;
 
     addLiveRegion();
-    const appUrl = config.appUrl ?? config.apiHost;
     if (config.prefetch !== false && appUrl) prefetchRenderer(appUrl);
-    addPageChangeListeners(() => void checkPageUrl());
+    addPageListeners({
+      onPageChange: () => void checkPageUrl(),
+      onNoCodeEvent: (event) => void runAndForget("noCodeAction", event),
+    });
     // A turn later, so a method called right after `setup()` (a `setUserId`) is queued before the page's
     // first view is tracked.
     setTimeout(() => void checkPageUrl(), 0);
@@ -183,14 +252,25 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     setEmail: (email) => runAndForget("setAttributes", { attributes: { email } }),
     setAttribute: (key, value) => runAndForget("setAttributes", { attributes: { [key]: value } }),
     setAttributes: (attributes) => runAndForget("setAttributes", { attributes }),
-    setLanguage: (language) => runAndForget("setLanguage", { language }),
+    // Creatives pick their text from the language the site set.
+    setLanguage: async (language) => {
+      await runAndForget("setLanguage", { language });
+      await runAndForget("redrawCreatives");
+    },
     setUserId: (userId) => runAndForget("setUserId", { userId }),
     track: (code, properties) => runAndForget("track", { code, properties }),
     logout: () => runAndForget("logout"),
     registerRouteChange: checkPageUrl,
-    setNonce: setRendererNonce,
-    // Not queued behind setup: it works before setup, and an open survey switches in place.
-    setAppearance: (appearance) => void runAndForget("setAppearance", { appearance }),
+    setNonce: (nonce) => {
+      setRendererNonce(nonce);
+      // Creatives already on the page redraw with it: a style element without the nonce stays blocked.
+      redrawCreatives();
+    },
+    // Not queued behind setup: it works before setup, and an open survey or a shown creative switches in place.
+    setAppearance: (appearance) => {
+      setCreativeAppearance(appearance);
+      void runAndForget("setAppearance", { appearance });
+    },
     // Network-free and not queued behind setup, so it is free to call on every route change (ENG-1844).
     setEmbeddedData: (data) => void runAndForget("setEmbeddedData", { data }),
     // Only a call with no argument clears everything: `clearEmbeddedData(dataLayer.missingKey)` must not.

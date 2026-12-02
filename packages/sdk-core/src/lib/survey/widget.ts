@@ -29,8 +29,17 @@ interface TOpenShow {
   onDisplayCreated: () => void;
   onResponseCreated: (responseId?: string) => void;
   onFinished: (responseId?: string) => void;
+  /** Set once `survey.finished` arrived, so a show finishes at most once. */
+  isFinished?: boolean;
 }
 const openShows = new Map<string, TOpenShow>();
+/**
+ * Shows the shell ended with `survey.closed`, most recent last. `survey.finished` is a callback, not an
+ * end: the renderer reports a finished response once it has been sent, which can be after the respondent
+ * (or the ending card) closed the survey. A late `finished` for one of these still counts, once.
+ */
+const closedShows = new Map<string, TOpenShow>();
+const MAX_CLOSED_SHOWS = 10;
 let nextShowId = 0;
 
 export const setIsSurveyRunning = (value: boolean): void => {
@@ -190,7 +199,7 @@ const scheduleSurvey = (
     // entry must stop looking like a cancellable schedule (ENG-2849).
     timeoutStack.markFired(timeoutId);
 
-    const props: TSurveyProps = {
+    const sharedProps: TSurveyProps = {
       appearance: getAppearance(),
       appUrl: config.get().appUrl,
       workspaceId: config.get().workspaceId,
@@ -208,6 +217,8 @@ const scheduleSurvey = (
       // values, snapshotted here at the moment the survey shows.
       hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
     };
+    // Web build: the props only the web renderer takes (the action, the visit, reCAPTCHA, page font).
+    const props = getExtensions().extendSurveyProps?.(sharedProps, survey, action) ?? sharedProps;
 
     // After the props are built, so a survey whose props can't be built reports neither event.
     openSurveyIds.add(survey.id);
@@ -319,18 +330,38 @@ const showSurvey = (props: TSurveyProps, show: TOpenShow): void => {
   throw new Error("the shell did not take survey.show");
 };
 
-/** `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show. */
+/**
+ * `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show, and a late
+ * `survey.finished` for a show that just closed.
+ */
 export const receiveSurveyCallback = (message: {
   type: "survey.displayCreated" | "survey.responseCreated" | "survey.finished";
   id: string;
   responseId?: unknown;
 }): void => {
-  const show = openShows.get(message.id);
-  if (!show) return;
   const responseId = typeof message.responseId === "string" ? message.responseId : undefined;
+  const show = openShows.get(message.id);
+  if (!show) {
+    const closedShow = message.type === "survey.finished" ? closedShows.get(message.id) : undefined;
+    if (!closedShow) return;
+    closedShows.delete(message.id);
+    closedShow.onFinished(responseId);
+    return;
+  }
   if (message.type === "survey.displayCreated") show.onDisplayCreated();
   else if (message.type === "survey.responseCreated") show.onResponseCreated(responseId);
-  else show.onFinished(responseId);
+  else if (!show.isFinished) {
+    show.isFinished = true;
+    show.onFinished(responseId);
+  }
+};
+
+const rememberClosedShow = (id: string, show: TOpenShow): void => {
+  closedShows.set(id, show);
+  if (closedShows.size > MAX_CLOSED_SHOWS) {
+    const [oldestId] = closedShows.keys();
+    closedShows.delete(oldestId);
+  }
 };
 
 /**
@@ -345,6 +376,8 @@ export const receiveSurveyEnd = (message: {
   const show = openShows.get(message.id);
   if (!show) return;
   openShows.delete(message.id);
+  // A failed show never reached the respondent, so nothing can finish on it.
+  if (message.type === "survey.closed" && !show.isFinished) rememberClosedShow(message.id, show);
   if (message.type === "survey.failed") {
     Logger.getInstance().warn(
       `Survey "${show.surveyId}" could not be shown: ${typeof message.reason === "string" ? message.reason : "unknown reason"}`

@@ -1,0 +1,95 @@
+import { CREATIVE_SHARE_STORAGE_KEY, type TCreativeView } from "@formbricks/creatives";
+
+/**
+ * The messages only the web shell and SDK Core's web build exchange, next to the bridge contract. Both
+ * ship in the same file (`/js/sdk/web.umd.cjs`), so these may change in any PR (ADR 0065); a mobile shell
+ * never sends or gets them. The browser parts stay in the web shell and the rules about them here
+ * (spec section 6).
+ */
+
+/** The parts of `navigator` the device rules read. */
+export interface TWebDevice {
+  userAgent: string;
+  maxTouchPoints: number;
+  /** Chromium only (User-Agent Client Hints); absent in Safari and Firefox. */
+  userAgentData?: { mobile: boolean; platform: string };
+}
+
+/** What the page looks like now. The shell sends it before every command and on every page change. */
+export interface TPageFacts {
+  url: string;
+  /** `location.pathname` and `location.search`, for the visit rules. */
+  path: string;
+  search: string;
+  referrer: string;
+  /** `window.innerWidth`: it changes when a phone rotates, so it is sent again. */
+  screenWidth: number;
+}
+
+export type TWebStorageArea = "session" | "local";
+
+/** A click on the page that matched these click actions' element selectors (the shell checks the DOM). */
+export interface TClickAction {
+  name: string;
+  cssSelector?: string;
+  innerHtml?: string;
+}
+
+export type TVisitEvent =
+  /** `pushState` or `popstate`. */
+  | "navigation"
+  /** `replaceState`: corrects the current page's path. */
+  | "replace"
+  /** A page restored from the back/forward cache (`pageshow` with `persisted`). */
+  | "restore"
+  /** `pagehide`: the page's time is banked and the waiting creative events go out. */
+  | "hide";
+
+/** Shell → web build. Each is answered only if it is a command. */
+export type TWebToCore =
+  | {
+      type: "web.start";
+      device: TWebDevice;
+      page: TPageFacts;
+      /** The web build's own storage keys as the shell read them. A key that is missing could not be read. */
+      stored: Partial<Record<string, string | null>>;
+    }
+  | { type: "page.facts"; page: TPageFacts }
+  /** `stored` is the visit key as read now, so a visit the site cleared starts over; missing when blocked. */
+  | { type: "visit"; event: TVisitEvent; page: TPageFacts; stored?: string | null }
+  /** The page is hidden (`visibilitychange`): the waiting creative events go out. */
+  | { type: "page.hidden" }
+  | { type: "creative.click"; id: string }
+  | { type: "creative.dismiss"; id: string };
+
+/** Web build → shell. None needs an answer. */
+export type TWebToShell =
+  | { type: "web.storage.save"; area: TWebStorageArea; key: string; value: string }
+  /** The click actions' element selectors, sent whenever the workspace state changes. */
+  | { type: "noCode.clickActions"; actions: TClickAction[] }
+  /** What the page shows, newest first; an empty list takes every creative off the page. */
+  | { type: "creatives.show"; views: TCreativeView[] }
+  /** One batch of creative Impressions and Clicks, sent with `keepalive` so it outlives the page. */
+  | { type: "creatives.events"; url: string; body: string }
+  /** A creative's Destination is a link: the shell opens it in a new tab. */
+  | { type: "creative.openTab"; url: string };
+
+/** The web-only commands. They are queued and answered like the shared ones. */
+export interface TWebCommandArgs {
+  /** The page URL, after setup, on `registerRouteChange()` and on every SPA navigation. */
+  checkPageUrl: { url: string };
+  /** A click (with the click actions whose selectors matched), an exit intent or a 50 % scroll. */
+  noCodeAction:
+    | { kind: "click"; actionNames: string[] }
+    | { kind: "exitIntent" }
+    | { kind: "fiftyPercentScroll" };
+  /** `setLanguage()` changed which language creatives show in. */
+  redrawCreatives: Record<string, never>;
+}
+
+/** The storage keys the web build owns, read by the shell for `web.start`. */
+export const WEB_STORAGE_KEYS = {
+  visit: { area: "session", key: "formbricks-visit" },
+  dismissedCreatives: { area: "session", key: "formbricks-dismissed-creatives" },
+  creativeShare: { area: "local", key: CREATIVE_SHARE_STORAGE_KEY },
+} as const satisfies Record<string, { area: TWebStorageArea; key: string }>;

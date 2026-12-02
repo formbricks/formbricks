@@ -41,10 +41,40 @@ const computeSurveyRendererHash = (): string => {
 };
 
 /**
+ * The debug panel is its own file, built in a second pass (`vite build --mode debug-panel`), so the SDK
+ * every visitor downloads carries none of it; the shell loads it only under `?formbricksDebug=true`. The
+ * copy plugin renames `index-debug.js` to `apps/web/public/js/sdk/web-debug.js`.
+ */
+const DEBUG_PANEL_MODE = "debug-panel";
+
+const debugPanelBuild = {
+  emptyOutDir: false,
+  lib: {
+    entry: resolve(__dirname, "src/debug-panel/index.ts"),
+    name: "formbricksDebugPanel",
+    formats: ["iife" as const],
+    fileName: () => "index-debug.js",
+  },
+};
+
+const webShellBuild = {
+  emptyOutDir: false,
+  rollupOptions: {
+    output: { inlineDynamicImports: true, ...UMD_WITHOUT_AMD_OUTPUT },
+  },
+  lib: {
+    entry: resolve(__dirname, "src/index.ts"),
+    name: "formbricks",
+    formats: ["umd" as const],
+    fileName: "index",
+  },
+};
+
+/**
  * One file, `dist/index.umd.cjs`, with SDK Core's web build inside, copied to
- * `apps/web/public/js/sdk/web.umd.cjs`. The UMD wrapper assigns the global `formbricks` like the old JS
- * Core's file does; the shell has already claimed it by then (`src/lib/global.ts`), and the same value
- * written again is ignored quietly.
+ * `apps/web/public/js/sdk/web.umd.cjs`, and the debug panel beside it (`web-debug.js`). The UMD wrapper
+ * assigns the global `formbricks` like the old JS Core's file does; the shell has already claimed it by
+ * then (`src/lib/global.ts`), and the same value written again is ignored quietly.
  */
 export default defineConfig(({ command, mode }) => ({
   define: {
@@ -59,18 +89,7 @@ export default defineConfig(({ command, mode }) => ({
       "@": resolve(__dirname, "src"),
     },
   },
-  build: {
-    emptyOutDir: false,
-    rollupOptions: {
-      output: { inlineDynamicImports: true, ...UMD_WITHOUT_AMD_OUTPUT },
-    },
-    lib: {
-      entry: resolve(__dirname, "src/index.ts"),
-      name: "formbricks",
-      formats: ["umd" as const],
-      fileName: "index",
-    },
-  },
+  build: mode === DEBUG_PANEL_MODE ? debugPanelBuild : webShellBuild,
   plugins: [
     copyCompiledAssetsPlugin({
       filename: "web",
@@ -89,7 +108,7 @@ export default defineConfig(({ command, mode }) => ({
       reporter: ["text", "json", "html", "lcov"],
       reportsDirectory: "./coverage",
       include: ["src/**/*.ts"],
-      exclude: ["src/tests/**", "**/*.test.*", "src/index.ts"],
+      exclude: ["src/tests/**", "**/*.test.*", "src/index.ts", "src/debug-panel/index.ts"],
     },
   },
 }));

@@ -1,9 +1,27 @@
+import type { TPageFacts, TWebDevice } from "@formbricks/sdk-core/web";
 import { DEBUG_SESSION_STORAGE_KEY } from "@/lib/constants";
 
-/**
- * Page facts SDK Core cannot read itself. The rest of them (referrer, device, visit, clicks, exit intent,
- * scroll) come with the web-only features (ENG-7734).
- */
+/** Page facts SDK Core cannot read itself, and the page's navigations. */
+
+export const getPageFacts = (): TPageFacts => ({
+  url: window.location.href,
+  path: window.location.pathname,
+  search: window.location.search,
+  referrer: document.referrer,
+  screenWidth: window.innerWidth,
+});
+
+/** What the device rules read; SDK Core works the device type and browser out once, at start. */
+export const getDevice = (): TWebDevice => {
+  const { userAgentData } = navigator as Navigator & Partial<Pick<TWebDevice, "userAgentData">>;
+  return {
+    userAgent: navigator.userAgent,
+    maxTouchPoints: navigator.maxTouchPoints,
+    ...(userAgentData
+      ? { userAgentData: { mobile: userAgentData.mobile, platform: userAgentData.platform } }
+      : {}),
+  };
+};
 
 /**
  * Debug mode starts with `?formbricksDebug=true` and stays on for the rest of the tab, so a multi-page site
@@ -47,8 +65,12 @@ export const getPreferredLanguages = (): string[] => {
 const PAGE_EVENTS = ["hashchange", "popstate", "pushstate", "replacestate", "load"];
 
 let arePageChangeListenersAdded = false;
+let isHistoryPatched = false;
+let pageChangeListener: (() => void) | null = null;
 
 const patchHistory = (): void => {
+  if (isHistoryPatched) return;
+  isHistoryPatched = true;
   // oxlint-disable-next-line typescript/unbound-method -- a deliberate patch; the original runs through .apply(this, args)
   const originalPushState = history.pushState;
   history.pushState = function (...args) {
@@ -68,5 +90,14 @@ export const addPageChangeListeners = (onPageChange: () => void): void => {
   if (arePageChangeListenersAdded) return;
   patchHistory();
   arePageChangeListenersAdded = true;
+  pageChangeListener = onPageChange;
   for (const event of PAGE_EVENTS) window.addEventListener(event, onPageChange);
+};
+
+/** The history patch stays: other code may have wrapped it since, and it only dispatches events. */
+export const removePageChangeListeners = (): void => {
+  if (!pageChangeListener) return;
+  for (const event of PAGE_EVENTS) window.removeEventListener(event, pageChangeListener);
+  pageChangeListener = null;
+  arePageChangeListenersAdded = false;
 };

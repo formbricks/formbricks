@@ -85,6 +85,18 @@ export interface TSurveyProps {
   appearance: "light" | "dark" | "system";
   customCss: unknown;
   hiddenFieldsRecord: Record<string, unknown>;
+  // Added by the web build only (spec section 3: a shell may add fields, never change one). Mobile shells
+  // never get them.
+  /** The action that fired the survey; the renderer sends it as the response's `meta.action`. */
+  action?: string;
+  /** The creative whose click opened the survey (ENG-4001). */
+  creativeId?: string;
+  /** The visit when the survey shows (ENG-3876), saved as the response's visit fields. */
+  visit?: unknown;
+  /** Whether the survey renders in the page's font (ENG-3864). */
+  pageFont?: boolean;
+  recaptchaSiteKey?: string;
+  isSpamProtectionEnabled?: boolean;
 }
 
 // Shell → SDK Core (`sdkCore.receive`).

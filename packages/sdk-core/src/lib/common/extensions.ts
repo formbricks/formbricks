@@ -1,3 +1,4 @@
+import type { TSurveyProps } from "@/bridge/types";
 import type { TWorkspaceState, TWorkspaceStateSurvey } from "@/types/config";
 
 /**
@@ -31,6 +32,15 @@ export interface TWebExtensions {
     action: string | undefined,
     stage: "trigger" | "beforeShow"
   ) => boolean;
+  /**
+   * The props only the web renderer takes, added to `survey.show` (a shell may add fields, never change
+   * one): the action that fired, the visit, reCAPTCHA, page font, the creative that opened the survey.
+   */
+  extendSurveyProps?: (
+    props: TSurveyProps,
+    survey: TWorkspaceStateSurvey,
+    action: string | undefined
+  ) => TSurveyProps;
 }
 
 let extensions: TWebExtensions = {};

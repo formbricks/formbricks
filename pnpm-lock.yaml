@@ -1896,9 +1896,15 @@ importers:
       '@formbricks/config-typescript':
         specifier: workspace:*
         version: link:../config-typescript
+      '@formbricks/creatives':
+        specifier: workspace:*
+        version: link:../creatives
       '@formbricks/sdk-core':
         specifier: workspace:*
         version: link:../sdk-core
+      '@formbricks/types':
+        specifier: workspace:*
+        version: link:../types
       '@formbricks/vite-plugins':
         specifier: workspace:*
         version: link:../vite-plugins

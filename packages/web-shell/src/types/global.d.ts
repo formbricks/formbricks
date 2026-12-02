@@ -15,6 +15,11 @@ declare global {
     /** The CSP nonce from `formbricks.setNonce()`, also read by the debug panel. */
     __formbricksNonce?: string;
     formbricksSurveys?: TSurveyRenderer;
+    /** Google reCAPTCHA v3, once its script has loaded. */
+    grecaptcha?: {
+      ready: (callback: () => void) => void;
+      execute: (siteKey: string, options: { action: string }) => Promise<string>;
+    };
   }
 
   /** The web shell's own version, from `package.json`. */

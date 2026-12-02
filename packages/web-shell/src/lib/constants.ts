@@ -6,3 +6,5 @@ export const DEBUG_SESSION_STORAGE_KEY = "formbricks-debug";
 export const CONTAINER_ID = "formbricks-modal-container";
 // Shipped id contract with the renderer (packages/surveys/src/lib/live-region.ts); never change it.
 export const LIVE_REGION_ID = "formbricks-live-region";
+export const RECAPTCHA_SCRIPT_ID = "formbricks-recaptcha-script";
+export const DEBUG_PANEL_SCRIPT_ID = "formbricks-debug-panel-script";

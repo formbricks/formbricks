@@ -297,6 +297,64 @@ describe("lifecycle events for the host app", () => {
 
     expect(harness.events("formbricks_survey_closed")).toEqual([]);
   });
+
+  // ENG-7623 #8: exactly one closed/failed ends a show, but `finished` is a callback, not an end. The
+  // renderer reports a finished response once it has been sent, which can be after the ending card closed.
+  test("a survey.finished that arrives after survey.closed still reports the finished response, once", async () => {
+    const harness = await setUp([makeSurvey()]);
+    await track(harness);
+    const id = harness.showIdOf("survey-1");
+
+    harness.receive({ type: "survey.responseCreated", id, responseId: "response-1" });
+    harness.receive({ type: "survey.closed", id });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: false },
+      { surveyId: "survey-1", responseId: "response-1", finished: true },
+    ]);
+    expect(harness.events("formbricks_survey_closed")).toEqual([{ surveyId: "survey-1" }]);
+  });
+
+  test("a survey.finished before the close is reported once, not again after it", async () => {
+    const harness = await setUp([makeSurvey()]);
+    await track(harness);
+    const id = harness.showIdOf("survey-1");
+
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    harness.receive({ type: "survey.closed", id });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(harness.events("formbricks_response_submitted")).toEqual([
+      { surveyId: "survey-1", responseId: "response-1", finished: true },
+    ]);
+  });
+
+  test("a show that failed never finishes", async () => {
+    const harness = await setUp([makeSurvey()]);
+    await track(harness);
+    const id = harness.showIdOf("survey-1");
+
+    harness.receive({ type: "survey.failed", id, reason: "load error" });
+    harness.receive({ type: "survey.finished", id, responseId: "response-1" });
+    await harness.settle();
+
+    expect(harness.events("formbricks_response_submitted")).toEqual([]);
+  });
+
+  test("the mobile build adds none of the web renderer's props", async () => {
+    const harness = await setUp([makeSurvey()]);
+
+    await track(harness);
+
+    const [show] = harness.messages("survey.show");
+    for (const webOnly of ["action", "creativeId", "visit", "pageFont", "recaptchaSiteKey"]) {
+      expect(show.props).not.toHaveProperty(webOnly);
+    }
+  });
 });
 
 describe("the segment refresh after an interaction", () => {

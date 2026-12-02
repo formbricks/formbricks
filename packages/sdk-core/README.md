@@ -17,9 +17,11 @@ is until 7.0. Terms are in `GLOSSARY.md` under "SDKs".
 mobile shell runs in its tests, with the same global and baseline as the mobile file. How a shell's test
 harness drives it is in `src/conformance/README.md`.
 
-Web-only rules (show conditions, no-code actions, visit rules, creatives) plug into shared code through the
-hooks in `src/lib/common/extensions.ts`. Only `src/web.ts` registers them, so the mobile file never contains
-them. Shared code never imports from `src/web/`.
+Web-only rules (show conditions, no-code actions, visit rules, creatives, the web renderer's extra props)
+plug into shared code through the hooks in `src/lib/common/extensions.ts`. Only `src/web.ts` registers
+them, so the mobile file never contains them. Shared code never imports from `src/web/`. The messages only
+the web shell and the web build exchange (page facts, the visit, creatives, the web storage keys) are in
+`src/web/messages.ts`; they may change in any PR, since both ship in one file.
 
 ## The bridge
 

@@ -32,6 +32,15 @@ export const pageViewAction = (
   noCodeConfig: { type: "pageView", urlFilters },
 });
 
+/** A no-code action of any kind, with the config the server sends (`noCodeConfig`). */
+export const noCodeAction = (name: string, noCodeConfig: Record<string, unknown>): TActionClass => ({
+  id: `action-${name}`,
+  key: null,
+  type: "noCode",
+  name,
+  noCodeConfig: { urlFilters: [], ...noCodeConfig },
+});
+
 export const makeSurvey = (
   id: string,
   actionClass: TActionClass,
@@ -63,7 +72,12 @@ export const makeSurvey = (
 
 export type TSurvey = ReturnType<typeof makeSurvey>;
 
-export const makeWorkspaceState = (surveys: TSurvey[], expiresAt = inMinutes(60)) => {
+/** `data` holds what else the workspace sends (`creatives`, `recaptchaSiteKey`). */
+export const makeWorkspaceState = (
+  surveys: TSurvey[],
+  expiresAt = inMinutes(60),
+  data: Record<string, unknown> = {}
+) => {
   const actionClasses = new Map<string, TActionClass>();
   for (const survey of surveys) {
     for (const { actionClass } of survey.triggers) actionClasses.set(actionClass.name, actionClass);
@@ -81,6 +95,7 @@ export const makeWorkspaceState = (surveys: TSurvey[], expiresAt = inMinutes(60)
         inAppSurveyBranding: true,
         styling: { allowStyleOverwrite: false },
       },
+      ...data,
     },
   };
 };

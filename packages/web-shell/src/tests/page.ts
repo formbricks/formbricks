@@ -41,25 +41,30 @@ export const lastRender = (renderer: TFakeRenderer) => {
   };
 };
 
-// Each test's shell patches `history` and adds window listeners; a fresh page must drop them, or an earlier
-// shell still answers this test's navigations.
+// Each test's shell patches `history` and adds listeners to the window, the document and the body; a fresh
+// page must drop them, or an earlier shell still answers this test's navigations, clicks and scrolls.
 // oxlint-disable-next-line typescript/unbound-method -- restored as they were, never called unbound
 const { pushState, replaceState } = window.history;
-const addedListeners: [string, EventListenerOrEventListenerObject][] = [];
-const originalAddEventListener = window.addEventListener.bind(window);
-window.addEventListener = (
-  type: string,
-  listener: EventListenerOrEventListenerObject | null,
-  options?: boolean | AddEventListenerOptions
-): void => {
-  // A null listener does nothing in the DOM either.
-  if (!listener) return;
-  addedListeners.push([type, listener]);
-  originalAddEventListener(type, listener, options);
+const addedListeners: [EventTarget, string, EventListenerOrEventListenerObject][] = [];
+const trackListeners = (target: EventTarget): void => {
+  const originalAddEventListener = target.addEventListener.bind(target);
+  target.addEventListener = (
+    type: string,
+    listener: EventListenerOrEventListenerObject | null,
+    options?: boolean | AddEventListenerOptions
+  ): void => {
+    // A null listener does nothing in the DOM either.
+    if (!listener) return;
+    addedListeners.push([target, type, listener]);
+    originalAddEventListener(type, listener, options);
+  };
 };
+trackListeners(window);
+trackListeners(document);
+trackListeners(document.body);
 
 export const resetPage = (): void => {
-  for (const [type, listener] of addedListeners.splice(0)) window.removeEventListener(type, listener);
+  for (const [target, type, listener] of addedListeners.splice(0)) target.removeEventListener(type, listener);
   window.history.pushState = pushState;
   window.history.replaceState = replaceState;
   vi.resetModules();

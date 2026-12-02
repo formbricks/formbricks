@@ -1,5 +1,6 @@
 import type { TSurveyProps } from "@formbricks/sdk-core/web";
 import { log } from "@/lib/logger";
+import { executeRecaptcha, loadRecaptchaScript } from "@/lib/recaptcha";
 import { loadRenderer, removeSurveyFromPage, setRendererAppearance } from "@/lib/renderer";
 
 /**
@@ -41,6 +42,16 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
       end(id, { type: "survey.failed", id, reason: `load error: ${String(error)}` });
       return;
     }
+    // A spam-protected survey needs reCAPTCHA before it shows: without it no response could be saved.
+    if (props.isSpamProtectionEnabled) {
+      try {
+        await loadRecaptchaScript(props.recaptchaSiteKey);
+      } catch (error) {
+        log("error", `Failed to load reCAPTCHA: ${String(error)}`);
+        end(id, { type: "survey.failed", id, reason: `reCAPTCHA load error: ${String(error)}` });
+        return;
+      }
+    }
     // SDK Core closed it (logout) while the renderer loaded: it expects no answer for it any more.
     if (activeShowId !== id) return;
 
@@ -64,6 +75,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
           end(id, { type: "survey.closed", id });
         },
         getSetIsResponseSendingFinished: () => undefined,
+        getRecaptchaToken: () => executeRecaptcha(props.recaptchaSiteKey),
       });
     } catch (error) {
       log("error", `The Formbricks survey renderer failed: ${String(error)}`);

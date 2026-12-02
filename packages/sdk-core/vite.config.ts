@@ -79,7 +79,7 @@ export default defineConfig(({ mode }) => {
             dts({
               rollupTypes: false,
               include: ["src/**/*.ts"],
-              exclude: ["src/**/*.test.ts", "src/tests/**", "src/publish/**"],
+              exclude: ["src/**/*.test.ts", "src/tests/**", "src/**/tests/**", "src/publish/**"],
               beforeWriteFile: rewriteNodeNextDtsSpecifiers,
             }) as VitestPluginOption,
           ]
@@ -99,6 +99,7 @@ export default defineConfig(({ mode }) => {
         include: ["src/**/*.ts"],
         exclude: [
           "src/tests/**",
+          "src/**/tests/**",
           "**/*.test.*",
           "src/types/**",
           "src/mobile.ts",
