@@ -977,6 +977,7 @@
     "scheduled": "此问卷即将开放。",
     "survey_already_answered_heading": "调查 已经 被 回答",
     "survey_already_answered_subheading": "此 链接 只能 使用 一次。",
+    "survey_could_not_load": "此调查问卷无法加载。",
     "survey_not_found": "未找到问卷。",
     "survey_not_found_description": "没有找到此 ID 对应的问卷。",
     "survey_sent_to": "问卷 已发送至 {email}",

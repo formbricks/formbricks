@@ -977,6 +977,7 @@
     "scheduled": "Esta encuesta se abrirá pronto.",
     "survey_already_answered_heading": "La encuesta ya ha sido respondida.",
     "survey_already_answered_subheading": "Solo puedes usar este enlace una vez.",
+    "survey_could_not_load": "No se ha podido cargar esta encuesta.",
     "survey_not_found": "Encuesta no encontrada.",
     "survey_not_found_description": "No existe ninguna encuesta con este ID.",
     "survey_sent_to": "Encuesta enviada a {email}",

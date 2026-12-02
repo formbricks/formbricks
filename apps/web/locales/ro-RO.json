@@ -977,6 +977,7 @@
     "scheduled": "Acest sondaj se deschide în curând.",
     "survey_already_answered_heading": "Sondajul a fost deja completat.",
     "survey_already_answered_subheading": "Puteți folosi acest link doar o dată.",
+    "survey_could_not_load": "Acest sondaj nu a putut fi încărcat.",
     "survey_not_found": "Chestionarul nu a fost găsit.",
     "survey_not_found_description": "Nu există niciun chestionar cu acest ID.",
     "survey_sent_to": "Chestionar trimis către {email}",
