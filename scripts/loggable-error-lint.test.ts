@@ -41,6 +41,10 @@ const flagged: Record<string, string> = {
     'logger.error({ detail: rest?.message }, "failed");',
     "{ name, ...rest }"
   ),
+  "concatenated.ts": inCatch('logger.error("failed: " + (error as Error).message);'),
+  "string-call.ts": inCatch("logger.error(`failed: ${String(error)}`);"),
+  "json-stringify.ts": inCatch('logger.error({ detail: JSON.stringify(error) }, "failed");'),
+  "to-string.ts": inCatch('logger.error({ detail: (error as Error).toString() }, "failed");'),
   "destructured-rest.ts": inCatch('logger.error({ rest }, "failed");', "{ name, ...rest }"),
   "computed-message.ts": inCatch('logger.error({ detail: (error as Error)["message"] }, "failed");'),
   // Spans lines 7-12; the caught value sits on line 9.
@@ -54,6 +58,8 @@ const allowed: Record<string, string> = {
     'declare const logger: any;\nexport const run = (error: Error) => logger.error({ error }, "not caught here");\n',
   "not-a-logger.ts": inCatch("throw new Error('wrapped', { cause: error });"),
   "console.ts": inCatch("console.error(error);"),
+  "string-of-name.ts": inCatch("logger.error(`failed: ${String((error as Error).name)}`);"),
+  "count-plus.ts": inCatch('logger.error({ attempts: 1 + 1 }, "failed");'),
   "loggable-in-array.ts": inCatch('logger.error([loggableError(error)], "failed");'),
   "destructured-name.ts": inCatch('logger.error({ name }, "failed");', "{ name }"),
   // A same-named binding inside the catch is a different variable.
@@ -116,7 +122,7 @@ describe(RULE, () => {
     expect(hits(staged, workspace, "logged.test.ts")).toEqual([]);
   });
 
-  // The backlog (360 calls in 190 files when the rule landed) stays out of `pnpm lint` until it is fixed.
+  // The backlog (368 calls in 197 files when the rule landed) stays out of `pnpm lint` until it is fixed.
   test.each(workspaces)("%s: the whole-repo lint leaves the rule out", (workspace) => {
     for (const file of Object.keys(flagged)) {
       expect(hits(wholeRepo, workspace, file)).toEqual([]);

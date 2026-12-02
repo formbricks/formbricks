@@ -367,8 +367,9 @@ const preferReadOnlyProps = {
  * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The call is reported, once and
  * over its whole span, when it carries the caught value: as an argument, as `error.message` or
  * `error.stack` (`error["message"]` too), or anywhere inside an object, array, template literal, cast,
- * conditional, `&&`/`||`, optional chain or spread argument (`{ error }`, `{ err: error }`, `error as Error`,
- * `` `failed: ${error.message}` ``, `[...error]`). The caught value is the catch parameter's binding,
+ * conditional, `&&`/`||`, `+`, optional chain or spread argument, or serialised by `String(…)`,
+ * `JSON.stringify(…)` or `.toString()` (`{ error }`, `{ err: error }`, `error as Error`,
+ * `` `failed: ${error.message}` ``, `[...error]`, `String(error)`). The caught value is the catch parameter's binding,
  * from scope analysis, so a same-named variable declared inside the catch is not it; a destructured
  * parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
  */
@@ -419,6 +420,16 @@ const loggableError = {
       "ParenthesizedExpression",
     ]);
     const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const isSerialising = (call) => {
+      const { callee } = call;
+      if (callee.type === "Identifier" && callee.name === "String") return call.arguments.some(carriesCaught);
+      if (callee.type !== "MemberExpression" || callee.computed) return false;
+      if (callee.object.type === "Identifier" && callee.object.name === "JSON") {
+        return callee.property.name === "stringify" && call.arguments.some(carriesCaught);
+      }
+      return callee.property.name === "toString" && carriesCaught(callee.object);
+    };
+    const carriesCaught = (node) => rawUses(node).length > 0;
     // The bindings of a catch parameter that hold the error or its text: the parameter itself, and from
     // `catch ({ message, stack: s, ...rest })` the `message`, `s` and `rest` bindings (`rest` keeps the
     // own `message` property). `{ name }` and other keys are not tracked.
@@ -460,8 +471,13 @@ const loggableError = {
         // `error instanceof Error ? error : new Error(String(error))`: either branch may be logged.
         case "ConditionalExpression":
           return [...rawUses(node.consequent), ...rawUses(node.alternate)];
+        // `"failed: " + error.message`: concatenation carries the text as a template literal does.
+        case "BinaryExpression":
         case "LogicalExpression":
           return [...rawUses(node.left), ...rawUses(node.right)];
+        // `String(error)`, `JSON.stringify(error)`, `error.toString()`: serialising puts the message in.
+        case "CallExpression":
+          return isSerialising(node) ? [node] : [];
         case "TemplateLiteral":
           return node.expressions.flatMap(rawUses);
         case "ObjectExpression":
