@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { type SpawnSyncReturns, spawnSync } from "node:child_process";
 import { rmSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
@@ -98,7 +98,7 @@ describe(RULE, () => {
 describe(`${RULE} in the pre-commit runner`, () => {
   const fixture = "packages/types/loggable-error-fixture.ts";
   const clean = "packages/types/loggable-error-clean-fixture.ts";
-  let result: ReturnType<typeof spawnSync>;
+  let result: SpawnSyncReturns<string>;
   let output = "";
 
   beforeAll(() => {
