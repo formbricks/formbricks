@@ -97,7 +97,7 @@ export const expiredSessionCookies = (request: Request, cookies: TSessionCookies
 const UNSAFE_PATH_CHARACTER = /[\\\u0000-\u001f\u007f]/;
 
 /** A fixed origin to resolve against, so the check never depends on the host the request reached us on. */
-const PLACEHOLDER_ORIGIN = "http://placeholder.invalid";
+const PLACEHOLDER_ORIGIN = "https://placeholder.invalid";
 
 /**
  * The `callbackURL` as a path on this site to send the browser to, or `null` when it would leave it. Only a

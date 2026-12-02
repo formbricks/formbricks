@@ -61,16 +61,7 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
   const cacheCookieName = ctx.context.authCookies.sessionData.name;
   const tokenCookieName = ctx.context.authCookies.sessionToken.name;
 
-  // A session an earlier step already resolved is what Better Auth would use; it needs a live row too.
-  // One without a token can't be checked, so it is refused.
-  const contextSession = ctx.context.session;
-  const contextToken = contextSession?.session?.token;
-  if (contextSession && !(contextToken && (await hasLiveRow(contextToken)))) {
-    throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
-  }
-  // The token exactly as Better Auth will read it, from `ctx.headers` or, without them, `ctx.request`.
-  const token = await ctx.getSignedCookie(tokenCookieName, ctx.context.secret);
-  const tokenWithoutRow = typeof token === "string" && token !== "" && !(await hasLiveRow(token));
+  const tokenWithoutRow = await signedTokenWithoutRow(ctx, tokenCookieName);
 
   if (!ctx.headers) {
     // Better Auth then reads the cookie from `ctx.request`, which this hook must not edit. Every caller in
@@ -80,7 +71,7 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
     if (requestCookie && withoutCookieAndChunks(requestCookie, cacheCookieName) !== requestCookie.trim()) {
       throw new APIError("BAD_REQUEST", { message: "Session cache cookie is not accepted on this route" });
     }
-    if (tokenWithoutRow) throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
+    if (tokenWithoutRow) throw sessionNoLongerValid();
     return;
   }
 
@@ -92,6 +83,27 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
   if (tokenWithoutRow) stripped = withoutCookies(stripped, (name) => name === tokenCookieName);
   if (stripped !== cookieHeader.trim()) ctx.headers.set("cookie", stripped);
 };
+
+/**
+ * Refuses a session an earlier step already resolved on the context unless its row is live: it is what
+ * Better Auth would use. One without a token can't be checked, so it is refused too. Then reads the session
+ * token exactly as Better Auth will, from `ctx.headers` or, without them, `ctx.request`, and says whether it
+ * names a session without a live row. When that is the context session, whose row went between the two
+ * reads, dropping the cookie would leave the context session for the endpoint to use, so it refuses.
+ */
+const signedTokenWithoutRow = async (ctx: AuthHookContext, tokenCookieName: string): Promise<boolean> => {
+  const contextSession = ctx.context.session;
+  const contextToken = contextSession?.session?.token;
+  if (contextSession && !(contextToken && (await hasLiveRow(contextToken)))) throw sessionNoLongerValid();
+
+  const token = await ctx.getSignedCookie(tokenCookieName, ctx.context.secret);
+  const withoutRow = typeof token === "string" && token !== "" && !(await hasLiveRow(token));
+  if (withoutRow && token === contextToken) throw sessionNoLongerValid();
+  return withoutRow;
+};
+
+const sessionNoLongerValid = (): APIError =>
+  new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
 
 /** Whether the session's Postgres row is live: present, unexpired, and its user active. */
 const hasLiveRow = async (token: string): Promise<boolean> => (await getActiveSessionByToken(token)) !== null;
