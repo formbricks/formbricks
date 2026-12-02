@@ -9,6 +9,7 @@ import {
   Dialog,
   DialogBody,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -19,6 +20,7 @@ import { type TBrandKitNameForm, getBrandKitNameFormSchema } from "../lib/valida
 
 interface BrandKitNameDialogProps {
   title: string;
+  description: string;
   submitLabel: string;
   initialName?: string;
   onClose: () => void;
@@ -29,6 +31,7 @@ interface BrandKitNameDialogProps {
 /** Names a new kit, or renames one. */
 export const BrandKitNameDialog = ({
   title,
+  description,
   submitLabel,
   initialName = "",
   onClose,
@@ -60,11 +63,12 @@ export const BrandKitNameDialog = ({
   return (
     <Dialog open onOpenChange={(open) => !open && dismiss()}>
       <DialogContent width="narrow">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription>{description}</DialogDescription>
+        </DialogHeader>
         <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(submit)} noValidate>
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-            </DialogHeader>
+          <form onSubmit={form.handleSubmit(submit)} noValidate className="flex flex-col gap-4">
             <DialogBody>
               <FormField
                 control={form.control}

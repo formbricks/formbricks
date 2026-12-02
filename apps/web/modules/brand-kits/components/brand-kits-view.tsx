@@ -162,6 +162,7 @@ export const BrandKitsView = ({
       {openDialog?.kind === "create" && (
         <BrandKitNameDialog
           title={t("workspace.settings.brand_kits.new_kit")}
+          description={t("workspace.settings.brand_kits.new_kit_description")}
           submitLabel={t("common.create")}
           onClose={() => setOpenDialog(null)}
           onSubmit={handleCreate}
@@ -170,6 +171,7 @@ export const BrandKitsView = ({
       {openDialog?.kind === "rename" && (
         <BrandKitNameDialog
           title={t("workspace.settings.brand_kits.rename_kit")}
+          description={t("workspace.settings.brand_kits.rename_kit_description")}
           submitLabel={t("common.save")}
           initialName={openDialog.kit.name}
           onClose={() => setOpenDialog(null)}

@@ -3625,6 +3625,7 @@ checksums:
     workspace/settings/brand_kits/name_too_long: 1b4af5acae1db617ba8adf1d56bd2476
     workspace/settings/brand_kits/nav_label: 428dd8f57768558d5aca86b1bf84f1f6
     workspace/settings/brand_kits/new_kit: 7f438d65df985738aeba337111dd576a
+    workspace/settings/brand_kits/new_kit_description: fc361879d53ed0a135c65738efb240c9
     workspace/settings/brand_kits/no_organization_default_description: 8dc2acbd80fc7876cf9973046f1ecd6b
     workspace/settings/brand_kits/no_organization_default_title: 3b2d107a756c652d4812156fc9e9aa82
     workspace/settings/brand_kits/organization_default: dec71505c50c39880c2265b6f7661e4d
@@ -3632,6 +3633,7 @@ checksums:
     workspace/settings/brand_kits/organization_default_set: 3d503523362c4006f235337d97a8a436
     workspace/settings/brand_kits/rename_failed: c7a2f194012864227ae9e3536ace3b2e
     workspace/settings/brand_kits/rename_kit: 4f9a039af2039d7350bd40be86feeed2
+    workspace/settings/brand_kits/rename_kit_description: f876abab686cf4d95eeed43524a6c1f2
     workspace/settings/brand_kits/renamed: 6fc6be5377629904a6b0ed6eaeb89b70
     workspace/settings/brand_kits/set_organization_default_kit: 18b2195b4dd90c0242ce25462d2388b9
     workspace/settings/brand_kits/survey_count: 811b88e0fbe228f9574ff055a7aeeb62
