@@ -203,10 +203,10 @@ export const setOrganizationDefaultBrandKit = async (
   });
 
 /**
- * The workspace the kit editor previews in, validates CSS against and uploads background images to: a
- * workspace whose default the kit is, else the organization's oldest workspace; owners and managers may
- * write to every workspace of their organization. `null` for an organization without workspaces. The
- * kit's logo, favicon and link preview image are filed under the kit instead (`kit-storage.ts`).
+ * The workspace the kit editor previews in and validates CSS against: a workspace whose default the kit
+ * is, else the organization's oldest workspace; owners and managers may write to every workspace of their
+ * organization. `null` for an organization without workspaces. The kit's images (logo, favicon, link
+ * preview image, background) are filed under the kit instead (`kit-storage.ts`).
  */
 export const getBrandKitPreviewWorkspaceId = async (
   organizationId: string,

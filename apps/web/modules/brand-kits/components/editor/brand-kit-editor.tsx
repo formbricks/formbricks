@@ -31,6 +31,7 @@ import { Button } from "@/modules/ui/components/button";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
+import { brandKitBackgroundUpload } from "../../lib/api-client";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "../../lib/editor-save";
@@ -54,8 +55,8 @@ export interface BrandKitEditorProps {
   /** A workspace of the organization the preview borrows its placement and branding from. */
   previewWorkspace: TWorkspace;
   /**
-   * The workspace the preview, the CSS validation and background image uploads run in; see
-   * `getBrandKitPreviewWorkspaceId`. The kit's own images are filed under the kit.
+   * The workspace the preview and the CSS validation run in; see
+   * `getBrandKitPreviewWorkspaceId`. The kit's images, its background included, are filed under the kit.
    */
   uploadWorkspaceId: string;
   colors: string[];
@@ -134,6 +135,12 @@ export const BrandKitEditor = ({
   const setPanelOpen = useCallback(
     (id: TStylePanelId, open: boolean) => setOpenPanels((current) => withPanelsOpen(current, [id], open)),
     []
+  );
+
+  // Decision 4: an uploaded background is filed under the kit, not the workspace the editor previews in.
+  const backgroundUpload = useMemo(
+    () => brandKitBackgroundUpload({ organizationId, brandKitId: kit.id }),
+    [organizationId, kit.id]
   );
 
   const cssValidation = useCustomCssValidation({
@@ -309,6 +316,7 @@ export const BrandKitEditor = ({
                   openPanels={openPanels}
                   setPanelOpen={setPanelOpen}
                   uploadWorkspaceId={uploadWorkspaceId}
+                  backgroundUpload={backgroundUpload}
                   colors={colors}
                   isUnsplashConfigured={isUnsplashConfigured}
                   isStorageConfigured={isStorageConfigured}

@@ -18,6 +18,7 @@ import type { TCustomCssDraft } from "@/modules/custom-css/components/lib/draft"
 import type { TCustomCssEditMode } from "@/modules/custom-css/components/lib/edit-mode";
 import type { TCustomCssValidationState } from "@/modules/custom-css/components/lib/validation";
 import { FormStylingSettings } from "@/modules/survey/editor/components/form-styling-settings";
+import type { TBackgroundImageUpload } from "@/modules/survey/editor/components/image-survey-bg";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { BackgroundStylingCard } from "@/modules/ui/components/background-styling-card";
 import { Button } from "@/modules/ui/components/button";
@@ -72,6 +73,8 @@ interface StyleTabProps {
   openPanels: ReadonlySet<TStylePanelId>;
   setPanelOpen: (id: TStylePanelId, open: boolean) => void;
   uploadWorkspaceId: string;
+  /** Where an uploaded background goes: the kit's own uploads (`brandKitBackgroundUpload`). */
+  backgroundUpload: TBackgroundImageUpload;
   colors: string[];
   isUnsplashConfigured: boolean;
   isStorageConfigured: boolean;
@@ -104,6 +107,7 @@ export const StyleTab = ({
   openPanels,
   setPanelOpen,
   uploadWorkspaceId,
+  backgroundUpload,
   colors,
   isUnsplashConfigured,
   isStorageConfigured,
@@ -274,6 +278,7 @@ export const StyleTab = ({
             isUnsplashConfigured={isUnsplashConfigured}
             form={stylingForm}
             isStorageConfigured={isStorageConfigured}
+            imageUpload={backgroundUpload}
           />
         )}
       </StylePanel>

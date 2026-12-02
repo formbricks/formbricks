@@ -1,4 +1,5 @@
 import type { TCustomCssCompiled, TCustomCssInput, TCustomCssWarning } from "@formbricks/types/custom-css";
+import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { buildApiUrl, getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { handleSignedFileUpload } from "@/modules/storage/file-upload";
@@ -41,6 +42,18 @@ export const uploadBrandKitImage = (file: File, { organizationId, brandKitId }: 
     fileName,
     fileType,
   }));
+
+/** The image types the kit uploads accept for a background (the kit's favicon may also be an .ico). */
+export const BRAND_KIT_BACKGROUND_EXTENSIONS: TAllowedFileExtension[] = ["png", "jpeg", "jpg", "webp"];
+
+/**
+ * The kit editor's background upload: filed under the kit, like its other images, so it stays with the
+ * kit when the workspace the editor previews in is deleted (Decision 4).
+ */
+export const brandKitBackgroundUpload = (target: TBrandKitUploadTarget) => ({
+  uploadFile: (file: File) => uploadBrandKitImage(file, target),
+  allowedFileExtensions: BRAND_KIT_BACKGROUND_EXTENSIONS,
+});
 
 export type TBrandKitUpdateResult = { kit: TBrandKit; customCssWarnings: TCustomCssWarning[] };
 

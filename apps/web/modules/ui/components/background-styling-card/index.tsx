@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
+import type { TBackgroundImageUpload } from "@/modules/survey/editor/components/image-survey-bg";
 import { SurveyBgSelectorTab } from "@/modules/ui/components/background-styling-card/survey-bg-selector-tab";
 import { Badge } from "@/modules/ui/components/badge";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
@@ -28,6 +29,8 @@ interface BackgroundStylingCardProps {
   isStorageConfigured: boolean;
   /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
   embedded?: boolean;
+  /** Where an uploaded background goes instead of the workspace's storage (a brand kit's own uploads). */
+  imageUpload?: TBackgroundImageUpload;
 }
 
 export const BackgroundStylingCard = ({
@@ -42,6 +45,7 @@ export const BackgroundStylingCard = ({
   form,
   isStorageConfigured = true,
   embedded = false,
+  imageUpload,
 }: Readonly<BackgroundStylingCardProps>) => {
   const { t } = useTranslation();
   const footerLinkAttention = useColorFieldAttention("footerLinkColor");
@@ -126,6 +130,7 @@ export const BackgroundStylingCard = ({
                     workspaceId={workspaceId}
                     isUnsplashConfigured={isUnsplashConfigured}
                     isStorageConfigured={isStorageConfigured}
+                    imageUpload={imageUpload}
                   />
                 </FormControl>
               </FormItem>
