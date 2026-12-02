@@ -398,7 +398,7 @@ const readWorkspaceCustomCss = async (
  * the value being replaced becomes `customCssPrevious` — the one recoverable revision — unless there was
  * nothing to replace, in which case the older revision stays recoverable.
  */
-const commitWorkspaceCustomCss = async <TOutcome extends TCustomCssWriteOutcome | null>(
+const commitWorkspaceCustomCss = <TOutcome extends TCustomCssWriteOutcome | null>(
   workspaceId: string,
   organizationId: string,
   decide: (current: TCustomCssStored | null) => TOutcome | Promise<TOutcome>

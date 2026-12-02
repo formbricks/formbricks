@@ -175,7 +175,7 @@ export const getBrandKitWorkspaces = async (
  * changed since throws `DefaultBrandKitOwnerChangedError` and nothing is written; the row lock makes the
  * comparison hold until the write.
  */
-export const setOrganizationDefaultBrandKit = async (
+export const setOrganizationDefaultBrandKit = (
   organizationId: string,
   brandKitId: string,
   expectedUpdatedAt?: Date
