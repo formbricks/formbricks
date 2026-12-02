@@ -3,7 +3,7 @@ import { twoFactor } from "better-auth/plugins";
 import { generateBackupCodes } from "./backup-codes";
 import { twoFactorVerifyBeforeHandler } from "./better-auth-two-factor-verify";
 import { TOTP_OPTIONS } from "./totp-step";
-import { refuseHttpSetupConfirmationBeforeHandler } from "./two-factor-setup-confirmation-gate";
+import { refuseHttpVerifyWithSessionBeforeHandler } from "./two-factor-http-verify-gate";
 
 /**
  * Better Auth's `twoFactor()` plugin: TOTP plus encrypted backup codes. Trusted-device is off and enforced
@@ -35,6 +35,6 @@ export const twoFactorPlugin = twoFactor({
 export const twoFactorBeforeHandler = async (
   ctx: Parameters<typeof twoFactorVerifyBeforeHandler>[0]
 ): ReturnType<typeof twoFactorVerifyBeforeHandler> => {
-  await refuseHttpSetupConfirmationBeforeHandler(ctx);
+  await refuseHttpVerifyWithSessionBeforeHandler(ctx);
   return await twoFactorVerifyBeforeHandler(ctx);
 };

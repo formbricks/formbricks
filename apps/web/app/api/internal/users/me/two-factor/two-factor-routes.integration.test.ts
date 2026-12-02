@@ -245,7 +245,7 @@ describe("turning 2FA on and off through the routes", () => {
   });
 });
 
-describe("confirming a setup outside the route", () => {
+describe("checking a code over HTTP with a session", () => {
   // Better Auth's verify-totp stays open over HTTP for the login form; with a session it would confirm a
   // pending setup with no licence check, audit, mail or sign-out of other sessions.
   test("Better Auth's HTTP verify-totp can't confirm a pending setup; the route then can, with the same code", async () => {
@@ -266,7 +266,7 @@ describe("confirming a setup outside the route", () => {
     });
 
     expect(raw.status).toBe(403);
-    expect(await raw.json()).toMatchObject({ code: "TWO_FACTOR_SETUP_CONFIRMATION_IN_APP" });
+    expect(await raw.json()).toMatchObject({ code: "TWO_FACTOR_VERIFY_SIGN_IN_ONLY" });
     expect(await prisma.user.findUnique({ where: { id: owner.userId } })).toMatchObject({
       twoFactorEnabled: false,
     });
@@ -281,6 +281,38 @@ describe("confirming a setup outside the route", () => {
       cookie,
     });
     expect(confirmed.status).toBe(200);
+  });
+
+  // With a session, Better Auth's verify routes check a code with no attempt budget, lockout or audit.
+  test("with 2FA on, HTTP verify-totp and verify-backup-code refuse a session and spend nothing", async () => {
+    const owner = await seedOwner("checker");
+    const { cookie: first } = await signIn(owner.email, owner.password);
+    const { secret, backupCodes, cookie } = await turnOn(owner, first);
+    advanceSteps(1);
+    const before = await prisma.twoFactor.findUniqueOrThrow({ where: { userId: owner.userId } });
+    const post = (path: string, code: string) =>
+      handle(path, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json", origin: "http://localhost:3000" },
+        body: JSON.stringify({ code }),
+      });
+
+    for (const [path, code] of [
+      ["/two-factor/verify-totp", codeAt(secret)],
+      ["/two-factor/verify-backup-code", backupCodes[0]],
+    ] as const) {
+      const response = await post(path, code);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({ code: "TWO_FACTOR_VERIFY_SIGN_IN_ONLY" });
+    }
+
+    // Neither the step nor the backup code was spent: both still turn 2FA off.
+    expect(await prisma.twoFactor.findUniqueOrThrow({ where: { userId: owner.userId } })).toMatchObject({
+      lastAcceptedStep: before.lastAcceptedStep,
+      backupCodes: before.backupCodes,
+    });
+    const removed = await removal(cookie, { password: owner.password, backupCode: backupCodes[0] });
+    expect(removed.status).toBe(204);
   });
 });
 
