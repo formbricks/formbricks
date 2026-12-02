@@ -43,6 +43,23 @@ describe("renderTwoFactorChangedEmail (ENG-1825)", () => {
     expect(html).not.toContain("Two-factor authentication is on");
     expect(unresolvedKeys(html)).toEqual([]);
   });
+
+  test.each([
+    ["enabled", "Contact your administrator."],
+    ["disabled", "Contact your administrator, then turn two-factor authentication back on."],
+  ] as const)(
+    "with password reset off, sends someone who didn't turn 2FA %s to their administrator, not to a reset",
+    async (change, advice) => {
+      const html = await renderTwoFactorChangedEmail({ change, securitySettingsLink: PROFILE, t });
+
+      expect(html).toContain(advice);
+      expect(html).not.toContain("Reset it now");
+      expect(html).not.toContain("Reset your password");
+      expect(html).not.toContain("forgot-password");
+      expect(html).toContain(PROFILE);
+      expect(unresolvedKeys(html)).toEqual([]);
+    }
+  );
 });
 
 describe("renderSsoRecoveryEmail (ENG-7420)", () => {

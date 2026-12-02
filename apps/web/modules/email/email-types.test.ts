@@ -29,13 +29,19 @@ import {
   sendTwoFactorChangedEmail,
 } from "./lib/account-security-emails";
 
-const { sendEmail } = vi.hoisted(() => ({ sendEmail: vi.fn() }));
+const { sendEmail, constants } = vi.hoisted(() => ({
+  sendEmail: vi.fn(),
+  constants: { passwordResetDisabled: false },
+}));
 vi.mock("@/modules/email/lib/send-email", () => ({ sendEmail }));
 // The real limits module, with the limiter off: it still checks each sender passed the context its type
 // needs, without touching Redis.
 vi.mock("@/lib/constants", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/constants")>()),
   RATE_LIMITING_DISABLED: true,
+  get PASSWORD_RESET_DISABLED() {
+    return constants.passwordResetDisabled;
+  },
 }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 vi.mock("@/lib/jwt", () => ({
@@ -68,7 +74,7 @@ vi.mock("@formbricks/email", () => ({
   renderSsoSignInHintEmail: async () => "html",
   renderSsoIdentityLinkedEmail: async () => "html",
   renderSsoRecoveryEmail: async () => "html",
-  renderTwoFactorChangedEmail: async () => "html",
+  renderTwoFactorChangedEmail: vi.fn(async () => "html"),
   renderSurveyRetentionNoticeEmail: async () => "html",
   renderMemberRetentionNoticeEmail: async () => "html",
   renderVerificationEmail: async () => "html",
@@ -314,10 +320,36 @@ describe("email source attribution", () => {
   });
 
   test.each([
+    [false, `/auth/forgot-password`],
+    [true, undefined],
+  ])(
+    "with PASSWORD_RESET_DISABLED %s, links the 2FA-changed email's reset to %s",
+    async (passwordResetDisabled, resetPath) => {
+      const { renderTwoFactorChangedEmail } = await import("@formbricks/email");
+      const { WEBAPP_URL } = await import("@/lib/constants");
+      constants.passwordResetDisabled = passwordResetDisabled;
+      try {
+        await sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "disabled" });
+      } finally {
+        constants.passwordResetDisabled = false;
+      }
+      expect(renderTwoFactorChangedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({
+          passwordResetLink: resetPath === undefined ? undefined : `${WEBAPP_URL}${resetPath}`,
+        })
+      );
+    }
+  );
+
+  test.each([
     ["email_verification", "email_verification"],
     ["sso_recovery", "sso_recovery_verification"],
   ] as const)("distinguishes the %s verification purpose", async (purpose, emailType) => {
-    await sendVerificationEmail({ id: "user", email, locale, purpose, ssoRecoveryProviderName: "Google" });
+    await sendVerificationEmail(
+      purpose === "sso_recovery"
+        ? { id: "user", email, locale, purpose, ssoRecoveryProviderName: "Google" }
+        : { id: "user", email, locale, purpose }
+    );
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ emailType }));
   });
 

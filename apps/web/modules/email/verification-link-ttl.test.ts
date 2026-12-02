@@ -48,14 +48,17 @@ describe("the emailed verification link's lifetime", () => {
   test.each(["sso_recovery", "email_verification"] as const)(
     "mints the %s token with the shared link TTL, not a literal",
     async (purpose) => {
-      await sendVerificationEmail({
+      const common = {
         id: "user_1",
         email: "someone@example.com",
         locale: "en-US",
         callbackUrl: "http://localhost:3000/x",
-        purpose,
-        ssoRecoveryProviderName: "Google",
-      });
+      } as const;
+      await sendVerificationEmail(
+        purpose === "sso_recovery"
+          ? { ...common, purpose, ssoRecoveryProviderName: "Google" }
+          : { ...common, purpose }
+      );
 
       expect(createToken).toHaveBeenCalledWith("user_1", {
         expiresIn: VERIFICATION_LINK_TTL_SECONDS,
@@ -119,16 +122,18 @@ describe("the emailed verification link's lifetime", () => {
     }
   );
 
-  test("refuses to send a recovery mail that can't name the provider", async () => {
-    await expect(
-      sendVerificationEmail({
-        id: "user_1",
-        email: "someone@example.com",
-        locale: "en-US",
-        purpose: "sso_recovery",
-      })
-    ).rejects.toThrow("provider");
-    expect(mocks.sendMail).not.toHaveBeenCalled();
+  // ENG-7420: the recovery mail names the provider, so the type refuses a recovery request without one. The
+  // `@ts-expect-error` is the assertion: type-checking this file fails once the type accepts such a request.
+  test("won't type-check a recovery mail that can't name the provider", () => {
+    const withoutProvider = {
+      id: "user_1",
+      email: "someone@example.com",
+      locale: "en-US",
+      purpose: "sso_recovery",
+    } as const;
+    // @ts-expect-error -- `sso_recovery` requires `ssoRecoveryProviderName`.
+    const args: Parameters<typeof sendVerificationEmail>[0] = withoutProvider;
+    expect(args.purpose).toBe("sso_recovery");
   });
 
   /**

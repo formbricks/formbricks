@@ -39,11 +39,7 @@ import {
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  TVerificationRequestPurpose,
-  VERIFICATION_LINK_TTL_SECONDS,
-  buildVerificationLinks,
-} from "@/modules/auth/lib/verification-links";
+import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
 import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
 import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
@@ -87,39 +83,43 @@ export const sendVerificationNewEmail = async (
   }
 };
 
-export const sendVerificationEmail = async ({
-  id,
-  email,
-  locale,
-  callbackUrl,
-  purpose = "email_verification",
-  linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
-  ssoRecoveryStateId,
-  ssoRecoveryProviderName,
-}: {
-  id: string;
-  email: TUserEmail;
-  locale: TUserLocale;
-  callbackUrl?: string;
-  purpose?: TVerificationRequestPurpose;
-  /**
-   * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
-   * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
-   */
-  linkTtlSeconds?: number;
-  /** The SSO recovery the link is for, signed into its token so it cannot be pointed at another (ENG-7310). */
-  ssoRecoveryStateId?: string;
-  /**
-   * The provider an SSO recovery would link, as the login page names it. Required for `sso_recovery`: the
-   * recovery mail names it, so someone who didn't start a sign-in knows what the link would do (ENG-7420).
-   */
-  ssoRecoveryProviderName?: string;
-}): Promise<boolean> => {
+export const sendVerificationEmail = async (
+  params: {
+    id: string;
+    email: TUserEmail;
+    locale: TUserLocale;
+    callbackUrl?: string;
+    /**
+     * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
+     * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
+     */
+    linkTtlSeconds?: number;
+  } & (
+    | { purpose?: "email_verification" }
+    | {
+        purpose: "sso_recovery";
+        /** The recovery the link is for, signed into its token so it can't point at another (ENG-7310). */
+        ssoRecoveryStateId?: string;
+        /** The provider the recovery would link, as the login page names it, named in the mail (ENG-7420). */
+        ssoRecoveryProviderName: string;
+      }
+  )
+): Promise<boolean> => {
+  const {
+    id,
+    email,
+    locale,
+    callbackUrl,
+    purpose = "email_verification",
+    linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
+  } = params;
+  // The narrowed params, so the type ties the recovery fields to the `sso_recovery` purpose.
+  const ssoRecovery = params.purpose === "sso_recovery" ? params : undefined;
   try {
     const token = createToken(id, {
       expiresIn: linkTtlSeconds,
       purpose,
-      ...(ssoRecoveryStateId ? { ssoRecoveryStateId } : {}),
+      ...(ssoRecovery?.ssoRecoveryStateId ? { ssoRecoveryStateId: ssoRecovery.ssoRecoveryStateId } : {}),
     });
     const { verifyLink, verificationRequestLink } = buildVerificationLinks({
       token,
@@ -129,12 +129,12 @@ export const sendVerificationEmail = async ({
       verificationRequestToken: createEmailToken(email),
     });
 
-    if (purpose === "sso_recovery") {
+    if (ssoRecovery) {
       return await sendSsoRecoveryEmail({
         email,
         locale,
         recoveryLink: verifyLink,
-        providerName: ssoRecoveryProviderName,
+        providerName: ssoRecovery.ssoRecoveryProviderName,
         linkTtlSeconds,
       });
     }

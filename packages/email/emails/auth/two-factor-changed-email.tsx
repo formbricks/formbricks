@@ -19,11 +19,13 @@ const copyFor = (change: TTwoFactorChange, t: TFunction) =>
         heading: t("emails.two_factor_enabled_email_heading"),
         text: t("emails.two_factor_enabled_email_text"),
         notYou: t("emails.two_factor_enabled_email_not_you"),
+        notYouNoReset: t("emails.two_factor_enabled_email_not_you_no_reset"),
       }
     : {
         heading: t("emails.two_factor_disabled_email_heading"),
         text: t("emails.two_factor_disabled_email_text"),
         notYou: t("emails.two_factor_disabled_email_not_you"),
+        notYouNoReset: t("emails.two_factor_disabled_email_not_you_no_reset"),
       };
 
 interface TwoFactorChangedEmailProps extends TEmailTemplateLegalProps {
@@ -31,8 +33,12 @@ interface TwoFactorChangedEmailProps extends TEmailTemplateLegalProps {
   readonly change: TTwoFactorChange;
   /** The account profile page, which hosts the 2FA card. */
   readonly securitySettingsLink: string;
-  /** Where to reset the password from, for a change the reader didn't make. */
-  readonly passwordResetLink: string;
+  /**
+   * Where to reset the password from, for a change the reader didn't make. Absent when the instance has
+   * password reset turned off: the mail then sends the reader to their administrator instead of a page that
+   * sends nothing.
+   */
+  readonly passwordResetLink?: string;
   readonly t?: TFunction;
 }
 
@@ -56,12 +62,16 @@ export function TwoFactorChangedEmail({
         <Text className="text-sm">{copy.text}</Text>
         <Text className="text-sm">{t("emails.two_factor_changed_email_signed_out")}</Text>
         <EmailButton href={securitySettingsLink} label={t("emails.review_security_settings")} />
-        <Text className="mb-0 text-sm">
-          {copy.notYou}{" "}
-          <Link className="text-sm text-black underline" href={passwordResetLink}>
-            {t("emails.two_factor_changed_email_reset_password")}
-          </Link>
-        </Text>
+        {passwordResetLink ? (
+          <Text className="mb-0 text-sm">
+            {copy.notYou}{" "}
+            <Link className="text-sm text-black underline" href={passwordResetLink}>
+              {t("emails.two_factor_changed_email_reset_password")}
+            </Link>
+          </Text>
+        ) : (
+          <Text className="mb-0 text-sm">{copy.notYouNoReset}</Text>
+        )}
         <EmailFooter t={t} />
       </Container>
     </EmailTemplate>

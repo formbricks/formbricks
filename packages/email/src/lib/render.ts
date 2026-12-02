@@ -101,7 +101,7 @@ export async function renderTwoFactorChangedEmail(
   props: {
     change: TTwoFactorChange;
     securitySettingsLink: string;
-    passwordResetLink: string;
+    passwordResetLink?: string;
     t: TFunction;
   } & TEmailTemplateLegalProps
 ): Promise<string> {

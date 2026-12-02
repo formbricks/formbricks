@@ -888,10 +888,12 @@ checksums:
     emails/two_factor_changed_email_signed_out: 8757baed3e87d4f3c04e057a49ed3bf7
     emails/two_factor_disabled_email_heading: a987c868c96ac6441d72bdd2348b2904
     emails/two_factor_disabled_email_not_you: 45b96967989a94784974a0e2e3d0a651
+    emails/two_factor_disabled_email_not_you_no_reset: 572ff9e49f93db07499168270ce3091a
     emails/two_factor_disabled_email_subject: f50691090dbe5595fa6a6511806f064b
     emails/two_factor_disabled_email_text: 39b599f20831030e61de9f47582b248d
     emails/two_factor_enabled_email_heading: 44a60f1afa2b6541ea40b3f784a877b3
     emails/two_factor_enabled_email_not_you: a3007d897320ede869cb873c1bc8424a
+    emails/two_factor_enabled_email_not_you_no_reset: 67a5b8d939a35ffa72408b9242a52100
     emails/two_factor_enabled_email_subject: ea1b8ca92df41acd2b303c6cabbf4dae
     emails/two_factor_enabled_email_text: fc0f67c1208f435e5072b48b6e651178
     emails/verification_email_click_on_this_link: 3c9ad15bd2e3822d3ecd85a421311ebc

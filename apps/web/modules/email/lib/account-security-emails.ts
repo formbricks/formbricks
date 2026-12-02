@@ -5,7 +5,7 @@ import {
   renderTwoFactorChangedEmail,
 } from "@formbricks/email";
 import { TUserEmail, TUserLocale } from "@formbricks/types/user";
-import { WEBAPP_URL } from "@/lib/constants";
+import { PASSWORD_RESET_DISABLED, WEBAPP_URL } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
 import { legalProps } from "@/modules/email/lib/legal-props";
 import { sendEmail } from "@/modules/email/lib/send-email";
@@ -28,12 +28,9 @@ export const sendSsoRecoveryEmail = async ({
   email: TUserEmail;
   locale: TUserLocale;
   recoveryLink: string;
-  providerName?: string;
+  providerName: string;
   linkTtlSeconds: number;
 }): Promise<boolean> => {
-  if (!providerName) {
-    throw new Error("An SSO recovery email needs the provider's name");
-  }
   const t = await getTranslate(locale);
   const html = await renderSsoRecoveryEmail({
     recoveryLink,
@@ -85,7 +82,8 @@ export const sendSsoIdentityLinkedEmail = async ({
 /**
  * Tell a user that two-factor authentication was turned on or off for their account (ENG-1825). Sent to the
  * account's own address after the change has committed; the caller logs a failure and never fails the
- * change because of it.
+ * change because of it. With password reset turned off the forgot-password page sends nothing, so the mail
+ * leaves out its link and points a reader who didn't make the change to their administrator.
  */
 export const sendTwoFactorChangedEmail = async ({
   userId,
@@ -102,7 +100,7 @@ export const sendTwoFactorChangedEmail = async ({
   const html = await renderTwoFactorChangedEmail({
     change,
     securitySettingsLink: `${WEBAPP_URL}${SECURITY_SETTINGS_PATH}`,
-    passwordResetLink: `${WEBAPP_URL}/auth/forgot-password`,
+    passwordResetLink: PASSWORD_RESET_DISABLED ? undefined : `${WEBAPP_URL}/auth/forgot-password`,
     t,
     ...legalProps,
   });
