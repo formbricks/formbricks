@@ -5,18 +5,23 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement, ZSurveyElement, ZSurveyElementId } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
-import { escapeHtml } from "@/lib/utils/escape-html";
-import { recallToHeadline } from "@/lib/utils/recall";
 import { addBlock, renumberAutoNamedBlocks, withFilledCodes } from "@/modules/survey/editor/lib/blocks";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { createSlicer } from "@/modules/survey/import/core/event-loop";
 import type { TSurveyImportPipelineIssue } from "@/modules/survey/import/core/report";
-import { neutralize } from "@/modules/survey/import/core/sanitize-text";
 import type { TSurveyImportSheetRowSkipCause } from "@/modules/survey/import/types";
 import { type TSurveyText, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
-import { RECALL_LABELS_MAX, createLabelMatcher } from "./label-matcher";
-import type { TExcelExportAddableProperty, TExcelExportField, TExcelExportLabels } from "./labels";
+import { getRecallLabels, toLines, toParagraphs, toPlainText } from "./cell-to-text";
+import { RECALL_LABELS_MAX } from "./label-matcher";
+import {
+  CHOICE_TYPES,
+  PROPERTY_TYPES,
+  type TExcelExportField,
+  type TExcelExportLabels,
+  UNADDABLE_TYPES,
+} from "./labels";
 import type { TExcelExportRead, TExcelExportRow } from "./read";
+import { type TSkippedLanguageCause, getTextKeys } from "./text-keys";
 import { getExportedCell } from "./write";
 
 /**
@@ -54,179 +59,8 @@ export const excelExportOtherSurvey = (): SurveyImportInputError =>
 // Inline formatting a plain cell cannot carry: a text that had any of it loses it when edited.
 const FORMATTING_TAG = /<(?:a|b|strong|i|em|u|s|strike|del|code|mark|sub|sup|ul|ol|li|h[1-6]|blockquote)\b/i;
 
-// A complete recall token, as the survey stores it and `recallToHeadline` renders it.
-const RECALL_TOKEN = /#recall:[A-Za-z0-9_-]+\/fallback:[^#]*#/g;
-
 // A row's Question ID becomes a new question's id when the element schema takes it.
 const isNewElementId = (id: string): boolean => ZSurveyElementId.safeParse(id).success;
-
-// Types a row cannot make: a picture selection needs images, a booking needs a Cal.com account.
-const UNADDABLE_TYPES = new Set<TSurveyElementTypeEnum>([
-  TSurveyElementTypeEnum.PictureSelection,
-  TSurveyElementTypeEnum.Cal,
-]);
-
-const SCALE_TYPES = new Set<TSurveyElementTypeEnum>([
-  TSurveyElementTypeEnum.Rating,
-  TSurveyElementTypeEnum.NPS,
-  TSurveyElementTypeEnum.CSAT,
-  TSurveyElementTypeEnum.CES,
-]);
-
-// Which element types carry each field a row may add.
-const PROPERTY_TYPES: Record<TExcelExportAddableProperty, ReadonlySet<TSurveyElementTypeEnum> | "all"> = {
-  subheader: "all",
-  placeholder: new Set([TSurveyElementTypeEnum.OpenText]),
-  label: new Set([TSurveyElementTypeEnum.Consent]),
-  lowerLabel: SCALE_TYPES,
-  upperLabel: SCALE_TYPES,
-  ctaButtonLabel: new Set([TSurveyElementTypeEnum.CTA]),
-};
-
-const CHOICE_TYPES = new Set<TSurveyElementTypeEnum>([
-  TSurveyElementTypeEnum.MultipleChoiceSingle,
-  TSurveyElementTypeEnum.MultipleChoiceMulti,
-  TSurveyElementTypeEnum.Ranking,
-]);
-
-/** Why an edited text's `@Label`s can't be read back into the recalls they show; see `getRecallLabels`. */
-type TRecallLabelsRefusal = "too_many_recalls" | "ambiguous_recalls";
-
-/**
- * Each recall token the stored text holds, by the `@Label` the export showed it as; or why the cell can't
- * be read back without turning a recall into another: past `RECALL_LABELS_MAX` distinct labels, or two
- * different recalls shown as one label (one question recalled with two fallbacks, or two questions with
- * one headline), which a cell can't tell apart.
- */
-const getRecallLabels = (
-  stored: string,
-  survey: TSurvey,
-  textKey: string
-): { labels: Map<string, string> } | { refusal: TRecallLabelsRefusal } => {
-  const labels = new Map<string, string>();
-  for (const [token] of stored.matchAll(RECALL_TOKEN)) {
-    const label = recallToHeadline({ default: token, [textKey]: token }, survey, false, textKey)[textKey];
-    if (!label || label === token) continue;
-    const known = labels.get(label);
-    if (known !== undefined) {
-      if (known !== token) return { refusal: "ambiguous_recalls" };
-      continue;
-    }
-    if (labels.size === RECALL_LABELS_MAX) return { refusal: "too_many_recalls" };
-    labels.set(label, token);
-  }
-  return { labels };
-};
-
-/**
- * A cell's text split around the `@Label`s of the recalls the stored text had: each label becomes its
- * token again. The leftmost label wins, and the longest one where two start together, so `@Name` never
- * takes the start of `@Name of company`. One linear pass (`createLabelMatcher`).
- */
-const splitRecalls = (text: string, labels: ReadonlyMap<string, string>): ({ token: string } | string)[] => {
-  if (labels.size === 0) return [text];
-  const longest = createLabelMatcher([...labels.keys()])(text);
-  const parts: ({ token: string } | string)[] = [];
-  let from = 0;
-  for (let index = 0; index < text.length; ) {
-    const length = longest[index];
-    if (length === 0) {
-      index += 1;
-      continue;
-    }
-    if (index > from) parts.push(text.slice(from, index));
-    parts.push({ token: labels.get(text.slice(index, index + length)) ?? "" });
-    index += length;
-    from = index;
-  }
-  if (from < text.length) parts.push(text.slice(from));
-  return parts;
-};
-
-const toLines = (cell: string): string[] =>
-  cell
-    .replaceAll("\r\n", "\n")
-    .split("\n")
-    .map((line) => line.trim())
-    .filter((line) => line !== "");
-
-/** A rich text from a plain cell: one paragraph per non-empty line, the text escaped, recalls as tokens. */
-const toParagraphs = (cell: string, labels: ReadonlyMap<string, string>): string =>
-  toLines(cell)
-    .map(
-      (line) =>
-        `<p>${splitRecalls(line, labels)
-          .map((part) => (typeof part === "string" ? escapeHtml(part) : part.token))
-          .join("")}</p>`
-    )
-    .join("");
-
-/**
- * A plain text from a cell, recalls as tokens. A cell holds what the reviewer typed, never HTML, so it
- * is not parsed as such: a text that would render as markup (survey-ui renders a string that parses
- * into elements as HTML) gets its `<` replaced, so it shows as typed.
- *
- * Telling that parses the text, on the server's thread. `markup` remembers each distinct text's answer:
- * a sheet can repeat one long string in every cell at the cost of one shared string, and each distinct
- * text is then parsed once, so what is parsed is bounded by the shared strings part (10 MB).
- */
-const toPlainText = (
-  cell: string,
-  labels: ReadonlyMap<string, string>,
-  markup: Map<string, { text: string; escaped: boolean }>
-): { text: string; escaped: boolean } => {
-  const text = splitRecalls(toLines(cell).join(" "), labels)
-    .map((part) => (typeof part === "string" ? part : part.token))
-    .join("");
-  let shown = markup.get(text);
-  if (shown === undefined) {
-    shown = neutralize(text);
-    markup.set(text, shown);
-  }
-  return shown;
-};
-
-/** Why a language column is left out of the survey, reported as `sheet_language_skipped`. */
-type TSkippedLanguageCause = "not_in_survey" | "duplicate";
-
-/**
- * Where each of the sheet's language columns goes in the survey: `default` for the default language's
- * text, a code for a translation, or `null` when it is left out, with the cause in `skipped`: a language
- * the survey no longer has, or one an earlier column already writes (two columns for the default text,
- * say), which never silently overwrites it. Both formats are read with the default language first, so the
- * first column is the default's whenever the survey has no languages, or still has that one as its default.
- */
-const getTextKeys = (
-  read: TExcelExportRead,
-  survey: TSurvey
-): { keys: Map<string, string | null>; skipped: { code: string; cause: TSkippedLanguageCause }[] } => {
-  const defaultCode = survey.languages.find((language) => language.default)?.language.code;
-  const codes = new Set(survey.languages.map(({ language }) => language.code));
-  const keys = new Map<string, string | null>();
-  const skipped: { code: string; cause: TSkippedLanguageCause }[] = [];
-  const taken = new Set<string>();
-  read.languages.forEach(({ code, column }, index) => {
-    // A column not found writes nothing, so it takes no text from a later one (`column_missing`).
-    if (column === null) {
-      keys.set(code, null);
-      return;
-    }
-    const isDefault =
-      code === "default" || code === defaultCode || (index === 0 && survey.languages.length === 0);
-    let key: string | null = null;
-    if (isDefault) key = "default";
-    else if (codes.has(code)) key = code;
-    if (key !== null && taken.has(key)) {
-      keys.set(code, null);
-      skipped.push({ code, cause: "duplicate" });
-      return;
-    }
-    keys.set(code, key);
-    if (key === null) skipped.push({ code, cause: "not_in_survey" });
-    else taken.add(key);
-  });
-  return { keys, skipped };
-};
 
 /** The element id a text key names, for texts that belong to an element: `element.<id>.…`. */
 const elementIdOfKey = (key: string): string | null => {

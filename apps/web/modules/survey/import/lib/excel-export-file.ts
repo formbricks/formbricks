@@ -78,7 +78,7 @@ const itemText = (item: Element): string =>
     .map((text) => text.textContent ?? "")
     .join("");
 
-/** The meta sheet's cells by reference (`A1`), as text; shared strings read only when a cell needs them. */
+/** A sheet's cells by reference (`A1`), as text; shared strings read only when a cell needs them. */
 const readCells = (sheet: Document, sharedStrings: () => string[]): Map<string, string> => {
   const cells = new Map<string, string>();
   for (const cell of elements(sheet, "c")) {
