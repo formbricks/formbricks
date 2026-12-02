@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG veya WebP, en fazla 5 MB",
           "name_label": "Marka kiti adı",
           "no_workspace": "Önce bir çalışma alanı oluştur: Marka kiti düzenleyici, kitin görsellerini önizlemek ve saklamak için bir çalışma alanına ihtiyaç duyar.",
+          "not_saved_hint": "{kit} henüz {workspace} içinde kullanılamıyor. Önce değişikliklerini kaydet, sonra onu {workspace} için varsayılan yapabilirsin.",
           "pick_a_workspace": "En az bir çalışma alanı seç.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Henüz hiçbir ankette kullanılmıyor} one {Değişiklikleri kaydetmek # anketi etkiler} other {Değişiklikleri kaydetmek # anketi etkiler}}",

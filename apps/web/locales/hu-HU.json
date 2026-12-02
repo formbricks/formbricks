@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG vagy WebP, legfeljebb 5 MB",
           "name_label": "A márkakészlet neve",
           "no_workspace": "Először hozzon létre egy munkaterületet: a márkakészlet-szerkesztő abban jeleníti meg előnézetben, és abban tárolja a készlet képeit.",
+          "not_saved_hint": "A(z) {kit} még nem érhető el a(z) {workspace} munkaterületen. Kérjük, először mentse a módosításokat, ezt követően beállíthatja azt a(z) {workspace} munkaterület alapértelmezett márkakészleteként.",
           "pick_a_workspace": "Kérjük, válasszon ki legalább egy munkaterületet.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Egyetlen felmérés sem használja még} one {A módosítások mentése # felmérést érint} other {A módosítások mentése # felmérést érint}}",

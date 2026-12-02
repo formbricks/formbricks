@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG ou WebP, até 5 MB",
           "name_label": "Nome do kit de marca",
           "no_workspace": "Crie um workspace primeiro: o editor de kit de marca exibe a prévia e armazena as imagens do kit em um deles.",
+          "not_saved_hint": "{kit} ainda não está disponível em {workspace}. Salve suas alterações primeiro e depois você poderá torná-lo o padrão de {workspace}.",
           "pick_a_workspace": "Escolha pelo menos um workspace.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Ainda não é usado em nenhuma pesquisa} one {Salvar as alterações afeta # pesquisa} many {Salvar as alterações afeta # de pesquisas} other {Salvar as alterações afeta # pesquisas}}",

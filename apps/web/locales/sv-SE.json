@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG eller WebP, upp till 5 MB",
           "name_label": "Namn på varumärkespaket",
           "no_workspace": "Skapa en arbetsyta först: redigeraren för varumärkespaket förhandsgranskar och lagrar paketets bilder i en arbetsyta.",
+          "not_saved_hint": "{kit} finns inte i {workspace} än. Spara dina ändringar först, så kan du göra det till standard i {workspace}.",
           "pick_a_workspace": "Välj minst en arbetsyta.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Används inte i några enkäter än} one {Ändringarna påverkar # enkät} other {Ändringarna påverkar # enkäter}}",

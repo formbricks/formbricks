@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG or WebP, up to 5 MB",
           "name_label": "Brand kit name",
           "no_workspace": "Create a workspace first: the brand kit editor previews and stores the kit's images in one.",
+          "not_saved_hint": "{kit} isn't available in {workspace} yet. Save your changes first, then you can make it the default of {workspace}.",
           "pick_a_workspace": "Pick at least one workspace.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Used by no surveys yet} one {Saving changes affects # survey} other {Saving changes affects # surveys}}",

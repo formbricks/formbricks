@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG oder WebP, bis zu 5 MB",
           "name_label": "Name des Brand-Kits",
           "no_workspace": "Erstelle zuerst einen Workspace: Der Brand-Kit-Editor zeigt die Vorschau und speichert die Bilder des Kits in einem Workspace.",
+          "not_saved_hint": "{kit} ist in {workspace} noch nicht verfügbar. Speichere zuerst deine Änderungen, dann kannst du es zum Standard von {workspace} machen.",
           "pick_a_workspace": "Wähle mindestens einen Workspace aus.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Wird noch in keiner Umfrage verwendet} one {Das Speichern der Änderungen wirkt sich auf # Umfrage aus} other {Das Speichern der Änderungen wirkt sich auf # Umfragen aus}}",

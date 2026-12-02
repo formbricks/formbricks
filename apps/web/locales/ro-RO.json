@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG sau WebP, până la 5 MB",
           "name_label": "Numele kitului de brand",
           "no_workspace": "Creează mai întâi un spațiu de lucru: editorul de kituri de brand previzualizează și stochează imaginile kitului într-unul.",
+          "not_saved_hint": "{kit} nu este încă disponibil în {workspace}. Salvează mai întâi modificările, apoi îl poți seta ca implicit pentru {workspace}.",
           "pick_a_workspace": "Alege cel puțin un spațiu de lucru.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Nu este folosit încă în niciun sondaj} one {Salvarea modificărilor afectează # sondaj} few {Salvarea modificărilor afectează # sondaje} other {Salvarea modificărilor afectează # de sondaje}}",

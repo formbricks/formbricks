@@ -218,11 +218,18 @@ const WorkspacesPanel = ({
             return (
               <li key={row.id}>
                 <TooltipRenderer
-                  shouldRender={state.disabledReason === "is_default"}
-                  tooltipContent={t("workspace.settings.brand_kits.editor.is_default_hint", {
-                    kit: kit.name,
-                    workspace: row.name,
-                  })}
+                  shouldRender={state.disabledReason !== null}
+                  tooltipContent={
+                    state.disabledReason === "is_default"
+                      ? t("workspace.settings.brand_kits.editor.is_default_hint", {
+                          kit: kit.name,
+                          workspace: row.name,
+                        })
+                      : t("workspace.settings.brand_kits.editor.not_saved_hint", {
+                          kit: kit.name,
+                          workspace: row.name,
+                        })
+                  }
                   triggerClass="block"
                   className="max-w-xs">
                   <AdvancedOptionToggle

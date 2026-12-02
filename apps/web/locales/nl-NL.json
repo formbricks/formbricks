@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG, JPG of WebP, maximaal 5 MB",
           "name_label": "Naam van huisstijlkit",
           "no_workspace": "Maak eerst een werkruimte aan: in de huisstijleditor worden de afbeeldingen van de kit in een werkruimte weergegeven en opgeslagen.",
+          "not_saved_hint": "{kit} is nog niet beschikbaar in {workspace}. Sla eerst je wijzigingen op, dan kun je het instellen als standaard van {workspace}.",
           "pick_a_workspace": "Kies minimaal één werkruimte.",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {Nog door geen enkele enquête gebruikt} one {Het opslaan van wijzigingen heeft invloed op # enquête} other {Het opslaan van wijzigingen heeft invloed op # enquêtes}}",

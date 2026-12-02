@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG、JPG、WebP形式、5 MB以下",
           "name_label": "ブランドキット名",
           "no_workspace": "先にワークスペースを作成してください。ブランドキットエディターでは、ワークスペース内でキットの画像をプレビュー・保存します。",
+          "not_saved_hint": "{kit}はまだ{workspace}で使用できません。まず変更を保存すると、{workspace}のデフォルトに設定できるようになります。",
           "pick_a_workspace": "ワークスペースを1つ以上選択してください。",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {まだどのアンケートでも使用されていません} other {変更を保存すると#件のアンケートに反映されます}}",

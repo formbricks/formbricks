@@ -3734,6 +3734,7 @@
           "logo_spec": "PNG、JPG 或 WebP,最大 5 MB",
           "name_label": "品牌套件名稱",
           "no_workspace": "請先建立工作區：品牌套件編輯器會在工作區中預覽並儲存套件的圖片。",
+          "not_saved_hint": "{kit} 目前還不能在 {workspace} 中使用。請先儲存你的變更，再將它設為 {workspace} 的預設值。",
           "pick_a_workspace": "請至少選擇一個工作區。",
           "roundness_summary": "{value} px",
           "save_applies": "{count, plural, =0 {尚未被任何問卷使用} one {儲存變更會影響 # 份問卷} other {儲存變更會影響 # 份問卷}}",
