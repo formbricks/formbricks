@@ -19,6 +19,7 @@ import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
+import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { deleteBrandKitFilesBestEffort, readKitReferencedKeys } from "@/modules/brand-kits/lib/kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
@@ -169,8 +170,10 @@ const assertFreshBrandKitAllowed = async (
 ): Promise<void> => {
   const kitCount = await tx.brandKit.count({ where: { organizationId } });
   if (kitCount >= BRAND_KIT_ORGANIZATION_LIMIT) {
-    throw new OperationNotAllowedError(
-      `The organization has reached its limit of ${BRAND_KIT_ORGANIZATION_LIMIT} brand kits, so a new workspace can't get its own kit. Set an Organization default kit or delete a kit first.`
+    throw new BrandKitLimitReachedError(
+      kitCount,
+      BRAND_KIT_ORGANIZATION_LIMIT,
+      `An organization can have at most ${BRAND_KIT_ORGANIZATION_LIMIT} brand kits, so a new workspace can't get its own kit. Set an Organization default kit or delete a kit first.`
     );
   }
 };

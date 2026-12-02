@@ -30,6 +30,7 @@ import { getOrganization } from "@/lib/organization/service";
 import { capturePostHogEvent, groupIdentifyPostHog } from "@/lib/posthog";
 import { getUser, updateUser } from "@/lib/user/service";
 import { getOrganizationWorkspacesCount, getWorkspace } from "@/lib/workspace/service";
+import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { listDashboardViewerWorkspaces } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import {
@@ -277,6 +278,15 @@ const createWorkspaceRefusal = (
 ) => {
   // The cap, checked again under the organization's lock: a concurrent create got there first (ENG-3921).
   if (error instanceof OperationNotAllowedError) return problemForbidden(requestId, error.message, instance);
+  // Without an Organization default kit the workspace would get a fresh kit past the organization's kit
+  // limit: a cap, answered like kit create (CODING_STANDARDS "Input Limits").
+  if (error instanceof BrandKitLimitReachedError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      code: "brand_kit_limit_reached",
+      details: { count: error.count, limit: error.limit },
+    });
+  }
   // The organization was deleted between the authorization and the lock.
   if (error instanceof ResourceNotFoundError) return problemForbidden(requestId, undefined, instance);
   if (error instanceof InvalidInputError) return problemConflict(requestId, error.message, instance);

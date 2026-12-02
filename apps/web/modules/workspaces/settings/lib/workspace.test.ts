@@ -571,9 +571,11 @@ describe("workspace lib", () => {
     test("refuses the workspace at the organization's kit limit, writing nothing", async () => {
       vi.mocked(prisma.brandKit.count).mockResolvedValueOnce(BRAND_KIT_ORGANIZATION_LIMIT);
 
-      await expect(createWorkspace("org1", { name: "Workspace" }, NEW_ORGANIZATION)).rejects.toThrow(
-        OperationNotAllowedError
-      );
+      await expect(createWorkspace("org1", { name: "Workspace" }, NEW_ORGANIZATION)).rejects.toMatchObject({
+        name: "BrandKitLimitReachedError",
+        count: BRAND_KIT_ORGANIZATION_LIMIT,
+        limit: BRAND_KIT_ORGANIZATION_LIMIT,
+      });
       expect(prisma.brandKit.count).toHaveBeenCalledWith({ where: { organizationId: "org1" } });
       expect(prisma.workspace.create).not.toHaveBeenCalled();
     });

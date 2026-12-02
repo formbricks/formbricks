@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
-import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { resetDb } from "@/integration/reset-db";
 import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
-import { BrandKitAvailabilityInUseError, BrandKitWorkspaceNotFoundError } from "./kit-errors";
+import {
+  BrandKitAvailabilityInUseError,
+  BrandKitLimitReachedError,
+  BrandKitWorkspaceNotFoundError,
+} from "./kit-errors";
 import {
   createBrandKit,
   getBrandKit,
@@ -196,7 +199,7 @@ describe("brand kit settings", () => {
       })),
     });
 
-    await expect(newWorkspace(organizationId, "Germany")).rejects.toBeInstanceOf(OperationNotAllowedError);
+    await expect(newWorkspace(organizationId, "Germany")).rejects.toBeInstanceOf(BrandKitLimitReachedError);
     expect(await prisma.workspace.count({ where: { organizationId } })).toBe(0);
     expect(await prisma.brandKit.count({ where: { organizationId } })).toBe(BRAND_KIT_ORGANIZATION_LIMIT);
 

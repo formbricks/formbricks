@@ -7,6 +7,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { GET, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -377,6 +378,21 @@ describe("POST /api/internal/workspaces", () => {
     expect(response.status).toBe(403);
     expect((await response.json()).detail).toBe("Organization workspace limit reached");
     expect(auditEvent()).toMatchObject({ status: "failure", organizationId: ORG_ID });
+  });
+
+  test("answers 422 brand_kit_limit_reached, naming the limit, when the workspace's fresh kit would pass it", async () => {
+    mocks.createWorkspace.mockRejectedValue(
+      new BrandKitLimitReachedError(100, 100, "At most 100 brand kits.")
+    );
+
+    const response = await create();
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "brand_kit_limit_reached",
+      detail: "At most 100 brand kits.",
+      details: { count: 100, limit: 100 },
+    });
   });
 
   test("refuses assigning teams without the access-control licence", async () => {

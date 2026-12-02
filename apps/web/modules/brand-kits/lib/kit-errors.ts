@@ -31,13 +31,17 @@ export class BrandKitsPlanRequiredError extends Error {
   }
 }
 
-/** The organization already has `BRAND_KIT_ORGANIZATION_LIMIT` kits: delete one first. */
+/**
+ * The organization already has `BRAND_KIT_ORGANIZATION_LIMIT` kits: delete one first. Creating a kit, or a
+ * workspace that would get a fresh kit (`message` says which), both answer it (422).
+ */
 export class BrandKitLimitReachedError extends Error {
   constructor(
     readonly count: number,
-    readonly limit: number
+    readonly limit: number,
+    message = `An organization can have at most ${limit} brand kits. Delete one to create another.`
   ) {
-    super(`An organization can have at most ${limit} brand kits. Delete one to create another.`);
+    super(message);
     this.name = "BrandKitLimitReachedError";
   }
 }
