@@ -21,7 +21,18 @@ const config = ts.parseJsonConfigFileContent(
   WEB
 );
 
+/** Each file's resolved static imports, parsed once: the walk visits a few hundred files per dependency. */
+const importsByFile = new Map<string, string[]>();
+
 const staticImportsOf = (file: string): string[] => {
+  const cached = importsByFile.get(file);
+  if (cached) return cached;
+  const imports = parseStaticImports(file);
+  importsByFile.set(file, imports);
+  return imports;
+};
+
+const parseStaticImports = (file: string): string[] => {
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest);
   const specifiers = source.statements.flatMap((statement) =>
     (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
@@ -66,7 +77,9 @@ const pathBetween = (from: string, target: string): string[] | null => {
 };
 
 describe("auth.ts import graph", () => {
-  test("no module auth.ts imports leads back to auth.ts", () => {
+  // Parses a few hundred source files: well under a second locally, but CI's coverage-instrumented runners
+  // are several times slower than the default 5 s budget allows.
+  test("no module auth.ts imports leads back to auth.ts", { timeout: 60_000 }, () => {
     const cycles = staticImportsOf(AUTH)
       .map((dependency) => pathBetween(dependency, AUTH))
       .filter((chain): chain is string[] => chain !== null);
