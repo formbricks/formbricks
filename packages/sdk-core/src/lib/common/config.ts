@@ -21,14 +21,16 @@ export class Config {
   }
 
   /**
-   * Loads what the shell saved. Like the old JS Core, the JSON is not checked here; a value that isn't
-   * JSON means there is nothing saved.
+   * Loads what the shell saved. A value that isn't a JSON object means there is nothing saved; whether an
+   * object has the parts setup reads is setup's to check.
    */
   public loadSaved(saved: string | null): void {
     if (!saved) return;
     try {
-      this.saved = JSON.parse(saved);
-      this.config = this.saved as TConfig;
+      const parsed: unknown = JSON.parse(saved);
+      const isObject = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
+      this.saved = isObject ? parsed : null;
+      this.config = isObject ? (parsed as TConfig) : null;
     } catch {
       this.config = null;
     }

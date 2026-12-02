@@ -87,7 +87,11 @@ describe("adopting the Old SDK data", () => {
     expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
 
     expect(harness.requests(isUserRequest)).toHaveLength(1);
-    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({ userId: "user-1" });
+    // ENG-7620 #13: through the update queue, which always sends the (empty) attributes.
+    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({
+      userId: "user-1",
+      attributes: {},
+    });
     expect(harness.lastSaved()).toMatchObject({
       user: { data: { userId: "user-1", contactId: "contact-1" } },
     });

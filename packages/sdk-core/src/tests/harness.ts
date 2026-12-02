@@ -42,6 +42,8 @@ export interface THarness {
   run: (name: string, args?: unknown, maxMs?: number) => Promise<TCommandResult>;
   resultOf: (id: string) => TCommandResult | undefined;
   messages: <T extends TToShell["type"]>(type: T) => TMessage<T>[];
+  /** From now on, `host.send` throws for every message this matches, as a broken shell would. */
+  failSend: (matches: (message: TToShell) => boolean) => void;
   /** Answers matching requests from now on. Later routes win. */
   route: (matches: (request: THttpRequest) => boolean, reply: (request: THttpRequest) => THttpReply) => void;
   /** Answers the environment and user endpoints with these states. */
@@ -74,6 +76,7 @@ export const createHarness = async ({
 
   const sent: TToShell[] = [];
   const routes: TRoute[] = [];
+  let sendFails: (message: TToShell) => boolean = () => false;
   let core: TSdkCore | null = null;
   let nextCommandId = 0;
 
@@ -105,6 +108,7 @@ export const createHarness = async ({
   core = createSdkCore({
     send: (json: string) => {
       const message = JSON.parse(json) as TToShell;
+      if (sendFails(message)) throw new Error(`The shell could not take "${message.type}"`);
       sent.push(message);
       if (message.type === "http.request") {
         const route = [...routes].reverse().find((candidate) => candidate.matches(message));
@@ -165,6 +169,9 @@ export const createHarness = async ({
     },
     resultOf,
     messages,
+    failSend: (matches) => {
+      sendFails = matches;
+    },
     route: (matches, reply) => {
       routes.push({ matches, reply });
     },

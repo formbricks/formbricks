@@ -1,5 +1,9 @@
-import { httpRequest } from "@/bridge/http";
-import { type ApiResponse, type ApiSuccessResponse, type CreateOrUpdateUserResponse } from "@/types/api";
+import { getStartInfo } from "@/bridge/host";
+import { type THttpResponse, httpRequest } from "@/bridge/http";
+import { startTimer } from "@/bridge/timers";
+import { SDK_CORE_VERSION } from "@/bridge/version";
+import { Logger } from "@/lib/common/logger";
+import { type ApiSuccessResponse, type CreateOrUpdateUserResponse } from "@/types/api";
 import { type TWorkspaceState } from "@/types/config";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
@@ -9,9 +13,57 @@ const NETWORK_ERROR: ApiErrorResponse = {
   message: "Something went wrong",
 };
 
+/** Waits after a failed try before the next one: at most 2 more tries, each after a longer wait. */
+const RETRY_WAITS_MS = [1_000, 3_000];
+
+/** A `Retry-After` longer than this isn't waited out: the call fails instead of holding its command. */
+const MAX_RETRY_AFTER_MS = 60_000;
+
+const wait = (ms: number): Promise<void> =>
+  new Promise((resolve) => {
+    startTimer(resolve, ms);
+  });
+
 /**
- * One call to the Formbricks server, made by the shell (`http.request`). The URL is built as a string:
- * `URL` is not in the runtime baseline.
+ * How long a 429 asks to wait, from its `Retry-After` (seconds or an HTTP date), or `undefined` when it
+ * sent none that can be read.
+ */
+const readRetryAfterMs = (headers: Record<string, string>): number | undefined => {
+  const value = headers["retry-after"]?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) return Number(value) * 1000;
+  const at = Date.parse(value);
+  return Number.isNaN(at) ? undefined : Math.max(0, at - Date.now());
+};
+
+/**
+ * Whether a try is worth repeating (ENG-7620 #3), and after how long: network errors, timeouts, 5xx and
+ * 429 are; other 4xx never are. `null` means don't try again.
+ */
+const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
+  const backoff = RETRY_WAITS_MS[retry] as number | undefined;
+  if (backoff === undefined) return null;
+  if (!response.ok || response.status >= 500) return backoff;
+  if (response.status !== 429) return null;
+  const retryAfter = readRetryAfterMs(response.headers);
+  if (retryAfter === undefined) return backoff;
+  return retryAfter <= MAX_RETRY_AFTER_MS ? retryAfter : null;
+};
+
+/** One call through the shell, repeated while `retryWaitMs` says so. SDK Core owns this rule, not the shell. */
+const requestWithRetries = async (request: Parameters<typeof httpRequest>[0]): Promise<THttpResponse> => {
+  for (let retry = 0; ; retry += 1) {
+    const response = await httpRequest(request);
+    const waitMs = retryWaitMs(response, retry);
+    if (waitMs === null) return response;
+    Logger.getInstance().debug(`Trying ${request.method} ${request.url} again in ${waitMs.toString()} ms`);
+    await wait(waitMs);
+  }
+};
+
+/**
+ * One call to the Formbricks server, made by the shell (`http.request`), with SDK Core's retries. The
+ * URL is built as a string: `URL` is not in the runtime baseline.
  */
 export const makeRequest = async <T>(
   appUrl: string,
@@ -22,7 +74,7 @@ export const makeRequest = async <T>(
 ): Promise<Result<T, ApiErrorResponse>> => {
   const url = appUrl + endpoint;
   const body = data ? JSON.stringify(data) : undefined;
-  const response = await httpRequest({
+  const response = await requestWithRetries({
     method,
     url,
     headers: {
@@ -33,30 +85,40 @@ export const makeRequest = async <T>(
   });
 
   if (!response.ok) {
-    return err(NETWORK_ERROR);
+    return err({ ...NETWORK_ERROR, url });
   }
 
-  let json: ApiResponse;
+  let json: unknown;
   try {
-    json = JSON.parse(response.body) as ApiResponse;
+    json = JSON.parse(response.body);
   } catch {
     return err({ ...NETWORK_ERROR, status: response.status, url });
   }
 
   if (response.status < 200 || response.status >= 300) {
-    const errorResponse = json as ApiErrorResponse;
+    const errorResponse = (isObject(json) ? json : {}) as Partial<ApiErrorResponse>;
     return err({
       code: errorResponse.code === "forbidden" ? "forbidden" : "network_error",
       status: response.status,
-      message: errorResponse.message || "Something went wrong",
+      message:
+        typeof errorResponse.message === "string" && errorResponse.message
+          ? errorResponse.message
+          : "Something went wrong",
       url,
       ...(Object.keys(errorResponse.details ?? {}).length > 0 && { details: errorResponse.details }),
     });
   }
 
-  const successResponse = json as ApiSuccessResponse<T>;
-  return ok(successResponse.data);
+  // A broken success (no `data`) counts as a failed fetch (ENG-7620 #7).
+  if (!isObject(json) || !("data" in json)) {
+    return err({ ...NETWORK_ERROR, status: response.status, url, message: "The server sent no data" });
+  }
+
+  return ok((json as unknown as ApiSuccessResponse<T>).data);
 };
+
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
 
 export class ApiClient {
   private appUrl: string;
@@ -95,10 +157,15 @@ export class ApiClient {
     );
   }
 
+  /**
+   * The environment request names the shell's platform and this SDK Core's version (ENG-7623 #16), for
+   * diagnostics and the server's Old SDK rule. Not a public API.
+   */
   async getWorkspaceState(): Promise<Result<TWorkspaceState, ApiErrorResponse>> {
+    const platform = getStartInfo()?.platform ?? "web-shell";
     return makeRequest(
       this.appUrl,
-      `/api/v1/client/${this.workspaceId}/environment`,
+      `/api/v1/client/${this.workspaceId}/environment?sdk=${encodeURIComponent(platform)}&core=${encodeURIComponent(SDK_CORE_VERSION)}`,
       "GET",
       undefined,
       this.isDebug

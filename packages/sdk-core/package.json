@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "SDK Core: the targeting logic every Formbricks SDK runs. One code base, two builds: the web build (inside the web shell) and the mobile build (downloaded by the mobile shells). Its version is its own semver; a major is a protocol bump.",
   "homepage": "https://formbricks.com",
   "repository": {
@@ -34,6 +34,7 @@
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
     "@formbricks/creatives": "workspace:*",
+    "@formbricks/i18n-utils": "workspace:*",
     "@formbricks/types": "workspace:*",
     "@formbricks/vite-plugins": "workspace:*",
     "@types/node": "catalog:",

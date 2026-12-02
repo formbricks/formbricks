@@ -208,6 +208,11 @@ export interface TConfigInput {
   prefetch?: boolean;
   /** How surveys and creatives render. Defaults to light; can be changed later with `setAppearance`. */
   appearance?: "light" | "dark" | "system";
+  /**
+   * iOS/Android `setup(force:)` (ENG-7620 #15): runs even when this run is already set up. With other
+   * values it is a clean start right away; with the same values it fetches the workspace and user again.
+   */
+  force?: boolean;
 }
 
 export interface TStylingColor {

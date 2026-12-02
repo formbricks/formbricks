@@ -148,7 +148,9 @@ describe("the 60 s workspace check", () => {
     const harness = await setUpExpiringIn(0.5);
     harness.route(isEnvironmentRequest, () => ({ status: 500, body: JSON.stringify({ message: "down" }) }));
 
-    await harness.advance(60_000);
+    // ENG-7620 #3: the check's request is tried 2 more times, 1 s and then 3 s later, before it fails.
+    await harness.advance(64_000);
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(4);
 
     expect(harness.logs("error")).toContainEqual(expect.stringContaining("Error during expiry check"));
     const { workspace } = harness.lastSaved() as { workspace: { expiresAt: string } };
@@ -156,6 +158,6 @@ describe("the 60 s workspace check", () => {
 
     harness.route(isEnvironmentRequest, () => ({ status: 200, body: environmentBody(makeWorkspaceState()) }));
     await harness.advance(31 * 60_000);
-    expect(harness.requests(isEnvironmentRequest)).toHaveLength(3);
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(5);
   });
 });

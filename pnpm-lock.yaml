@@ -1553,6 +1553,9 @@ importers:
       '@formbricks/creatives':
         specifier: workspace:*
         version: link:../creatives
+      '@formbricks/i18n-utils':
+        specifier: workspace:*
+        version: link:../i18n-utils
       '@formbricks/types':
         specifier: workspace:*
         version: link:../types

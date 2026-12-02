@@ -31,7 +31,8 @@ export const setUserId = (userId: string): Promise<Result<void, ApiErrorResponse
     return Promise.resolve(okVoid());
   }
 
-  // If a different userId is set, clean up the previous user state first
+  // If a different userId is set, clean up the previous user state first. `tearDown` also drops the
+  // updates still queued for the previous user.
   if (currentUserId) {
     logger.debug("Different userId is being set, cleaning up previous user state");
     tearDown();

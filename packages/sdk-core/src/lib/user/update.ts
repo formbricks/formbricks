@@ -6,6 +6,60 @@ import { filterSurveys } from "@/lib/common/utils";
 import { type TUpdates, type TUserState } from "@/types/config";
 import { type ApiErrorResponse, type Result, type ResultError, err, ok } from "@/types/error";
 
+type TDisplay = TUserState["data"]["displays"][number];
+
+const isUserState = (value: unknown): value is TUserState => {
+  if (typeof value !== "object" || value === null) return false;
+  const { data } = value as { data?: unknown };
+  if (typeof data !== "object" || data === null) return false;
+  const { segments, displays, responses } = data as Record<string, unknown>;
+  return Array.isArray(segments) && Array.isArray(displays) && Array.isArray(responses);
+};
+
+/**
+ * The server's displays plus the local ones it doesn't know yet. Display times differ between the two
+ * (the server stamps its own), so a display is matched by survey, not by time: per survey, the server's
+ * count covers the oldest local displays, and only the newer local ones are added. That keeps a display
+ * both sides know from counting twice toward a display limit.
+ */
+const mergeDisplays = (local: readonly TDisplay[], server: readonly TDisplay[]): TDisplay[] => {
+  const serverCounts = new Map<string, number>();
+  for (const { surveyId } of server) serverCounts.set(surveyId, (serverCounts.get(surveyId) ?? 0) + 1);
+
+  // Local displays are appended as they happen, so this goes oldest first.
+  const localOnly = local.filter(({ surveyId }) => {
+    const known = serverCounts.get(surveyId) ?? 0;
+    if (known === 0) return true;
+    serverCounts.set(surveyId, known - 1);
+    return false;
+  });
+  return [...server, ...localOnly];
+};
+
+const laterOf = (a: Date | string | null, b: Date | string | null): Date | null => {
+  if (a === null || b === null) {
+    const only = a ?? b;
+    return only === null ? null : new Date(only);
+  }
+  return new Date(Math.max(new Date(a).getTime(), new Date(b).getTime()));
+};
+
+/**
+ * ENG-7620 #11: a `/user` answer is merged with the local history, not put in its place. Displays and
+ * responses are combined without duplicates, `lastDisplayAt` is the later of the two, and segments,
+ * `contactId` and every other field come from the server. The old JS Core replaced the local state, so a
+ * display the server hadn't stored yet was forgotten.
+ */
+export const mergeUserState = (local: TUserState, server: TUserState): TUserState => ({
+  ...server,
+  data: {
+    ...server.data,
+    displays: mergeDisplays(local.data.displays, server.data.displays),
+    responses: [...new Set([...server.data.responses, ...local.data.responses])],
+    lastDisplayAt: laterOf(local.data.lastDisplayAt, server.data.lastDisplayAt),
+  },
+});
+
 export const sendUpdatesToBackend = async ({
   appUrl,
   workspaceId,
@@ -48,6 +102,17 @@ export const sendUpdatesToBackend = async ({
       });
     }
 
+    // A broken answer counts as a failed call (ENG-7620 #7).
+    if (!isUserState((response.data as { state?: unknown }).state)) {
+      return err({
+        code: "network_error",
+        status: 500,
+        message: `Error updating user with userId ${updates.userId}`,
+        url,
+        responseMessage: "The server sent a broken user state",
+      });
+    }
+
     return ok(response.data);
   } catch (e) {
     const errorTyped = e as { message?: string };
@@ -83,7 +148,7 @@ export const sendUpdates = async ({
       return err(updatesResponse.error);
     }
 
-    const userState = updatesResponse.data.state;
+    const userState = mergeUserState(config.get().user, updatesResponse.data.state);
     const filteredSurveys = filterSurveys(config.get().workspace, userState);
 
     // messages => informational debug messages (e.g., "email already exists")
@@ -102,9 +167,7 @@ export const sendUpdates = async ({
 
     config.update({
       ...config.get(),
-      user: {
-        ...userState,
-      },
+      user: userState,
       filteredSurveys,
     });
 

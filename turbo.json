@@ -178,6 +178,17 @@
       "dependsOn": ["@formbricks/survey-ui#build"],
       "persistent": true
     },
+    "@formbricks/sdk-core#test": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#test:coverage": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#typecheck": {
+      "dependsOn": ["^typecheck", "@formbricks/i18n-utils#build"]
+    },
     "@formbricks/surveys#build": {
       "dependsOn": ["^build", "@formbricks/survey-ui#build"],
       "outputs": [

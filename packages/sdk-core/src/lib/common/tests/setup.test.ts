@@ -77,8 +77,9 @@ describe("setup", () => {
 
     expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
 
-    expect(harness.requests(isEnvironmentRequest)[0].url).toBe(
-      `${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment`
+    // ENG-7623 #16: the environment request names the platform and SDK Core's version.
+    expect(harness.requests(isEnvironmentRequest)[0].url).toMatch(
+      new RegExp(`^${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)
     );
     expect(harness.lastSaved()).toMatchObject({ workspaceId: WORKSPACE_ID });
     expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
@@ -207,7 +208,11 @@ describe("saved state", () => {
     expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
 
     expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
-    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({ userId: "user-abc" });
+    // ENG-7620 #13: through the update queue, which always sends the (empty) attributes.
+    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({
+      userId: "user-abc",
+      attributes: {},
+    });
     expect(harness.lastSaved()).toMatchObject({
       user: serverUser,
       workspace: { data: { surveys: [{ id: "fresh" }] } },
@@ -239,21 +244,27 @@ describe("saved state", () => {
       "user state",
       { workspace: makeWorkspaceState(), user: makeUserState({ userId: "user-abc" }, inMinutes(-1)) },
     ],
-  ])("a failed %s refresh leaves the SDK not set up, with no 60 s checks", async (_state, saved) => {
-    const harness = await createHarness();
-    harness.route(
-      () => true,
-      () => "network"
-    );
-    harness.start({ saved: makeSavedData(saved) });
+  ])(
+    "a failed %s refresh leaves the SDK not set up, and the 60 s check tries again",
+    async (_state, saved) => {
+      const harness = await createHarness();
+      harness.route(
+        () => true,
+        () => "network"
+      );
+      harness.start({ saved: makeSavedData(saved) });
 
-    expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code: "network_error" } });
+      expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "network_error" } });
 
-    expect(await harness.run("track", { code: "checkout" })).toMatchObject({ error: { code: "not_setup" } });
-    const requestCount = harness.requests().length;
-    await harness.advance(5 * 60_000);
-    expect(harness.requests()).toHaveLength(requestCount);
-  });
+      expect(await harness.run("track", { code: "checkout" })).toMatchObject({
+        error: { code: "not_setup" },
+      });
+      // ENG-7620 #4: the old JS Core started no 60 s check after a failed refresh; now it tries again.
+      const requestCount = harness.requests().length;
+      await harness.advance(60_000);
+      expect(harness.requests().length).toBeGreaterThan(requestCount);
+    }
+  );
 
   test("without a matching saved state, resets, fetches the workspace and starts anonymous", async () => {
     const workspace = makeWorkspaceState({ surveys: [makeSurvey({ id: "survey-a" })] });
@@ -350,7 +361,11 @@ describe("saved data from before the workspace rename", () => {
       workspaceId: WORKSPACE_ID,
       user: { expiresAt: null, data: LEGACY_USER_DATA },
     });
-    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({ userId: "user-1" });
+    // ENG-7620 #13: through the update queue, which always sends the (empty) attributes.
+    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({
+      userId: "user-1",
+      attributes: {},
+    });
     expect(harness.lastSaved()).toMatchObject({ user: { data: { userId: "user-1" } } });
   });
 
@@ -416,7 +431,11 @@ describe("saved data from before the workspace rename", () => {
 
     expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
 
-    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({ userId: "user-1" });
+    // ENG-7620 #13: through the update queue, which always sends the (empty) attributes.
+    expect(JSON.parse(harness.requests(isUserRequest)[0].body ?? "")).toEqual({
+      userId: "user-1",
+      attributes: {},
+    });
     expect(harness.lastSaved()).toMatchObject({ user: { data: { segments: ["segment-1"] } } });
   });
 

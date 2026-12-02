@@ -13,7 +13,9 @@ export type TDebugSurveyExclusion =
   | "alreadyResponded"
   | "displayLimitReached"
   | "cooldown"
-  | "segment";
+  | "segment"
+  /** A value from the server this SDK Core doesn't know (ENG-7620 #7). */
+  | "unknownValue";
 
 export type TDebugSurveyOutcome =
   | "excluded"
