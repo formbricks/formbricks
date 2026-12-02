@@ -6,13 +6,17 @@ import { loggableError } from "@/lib/utils/loggable-error";
 
 /**
  * The writes below are ours, not Better Auth's, and each decides from two rows, the user's 2FA flag and the
- * `TwoFactor` row, so each takes the user's row `FOR UPDATE` first. A start-over, a confirmation and the end
- * of a removal for the same user then run one after the other, and the statements after the lock read what
- * the others committed. Better Auth's own writes don't take the lock; the helpers are written so that one
- * of those landing between them still leaves the flag matching the row.
+ * `TwoFactor` row, so each takes the user's row first. A start-over, a confirmation and the end of a removal
+ * for the same user then run one after the other, and the statements after the lock read what the others
+ * committed. `FOR NO KEY UPDATE` is enough for that (none of them changes the key) and, unlike `FOR UPDATE`,
+ * doesn't block a session insert's `FOR KEY SHARE` on the same row.
+ *
+ * Better Auth's own writes don't take the lock. The helpers repair the orderings of one confirmation and one
+ * removal; two confirmations racing a removal within milliseconds can still leave the flag on with no row,
+ * which only the account owner can set off and which then needs the flag cleared in the database.
  */
 const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
-  tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
+  tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 
 /**
  * Deletes a verified row while 2FA is off, and says whether there was one. Sign-in ignores such a row,

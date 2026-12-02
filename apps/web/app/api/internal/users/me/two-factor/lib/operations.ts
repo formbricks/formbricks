@@ -380,8 +380,9 @@ const verifySecondFactor = async (
  * `POST /api/internal/users/me/two-factor/removal`: turn 2FA off with the password plus a current
  * authenticator code or an unused backup code. The password is checked first, so a mistyped password
  * doesn't spend the code's time step or a backup code. Better Auth deletes the `TwoFactor` row and
- * replaces the session (its `Set-Cookie` is passed through); the old `User` columns are cleared too, so a
- * stale secret can never be copied back by the verify-hook fallback or the 6.4 copy.
+ * replaces the session (its `Set-Cookie` is passed through). `finishTwoFactorRemoval` then turns the flag back
+ * off if a confirmation set it while the row was going, and clears the old `User` columns, so a stale secret
+ * can never be copied back by the verify-hook fallback or the 6.4 copy.
  */
 export async function removeTwoFactorOperation({
   body,
@@ -422,8 +423,9 @@ export async function removeTwoFactorOperation({
   try {
     await finishTwoFactorRemoval(user.id);
   } catch (error) {
-    // Better Auth turned 2FA off in both places sign-in reads (`twoFactorEnabled`, the row); only the stale
-    // copy is left, and the fallback copies it only while `twoFactorEnabled` is set, so it stays inert.
+    // Better Auth has turned the flag off and deleted the row, so 2FA is off unless a confirmation raced it
+    // (then the flag is on with no row, and only this write would have repaired it). The old columns stay
+    // set, but the fallback copies them only while `twoFactorEnabled` is set. The removal itself stands.
     logger.error(
       { ...loggableError(error), userId: user.id },
       "Two-factor removal could not finish on the User row"

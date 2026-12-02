@@ -5,10 +5,10 @@ import { resetDb } from "@/integration/reset-db";
 import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
 
 /**
- * The two writes that decide from both the user's 2FA flag and the `TwoFactor` row, against real Postgres:
- * a start-over (clear a verified row while 2FA is off) and a confirmation (set the flag while the verified
- * row exists). Each takes the user's row first, so neither acts on a state the other has just changed:
- * 2FA never ends up on with no verified row behind it.
+ * The three writes that decide from both the user's 2FA flag and the `TwoFactor` row, against real Postgres:
+ * a start-over (clear a verified row while 2FA is off), a confirmation (set the flag while the verified row
+ * exists) and the end of a removal (turn the flag off unless a verified row is there). Each takes the user's
+ * row first, so none acts on a state another has just changed: 2FA never ends up on with no verified row.
  */
 const seed = async (twoFactorEnabled: boolean, verified: boolean | null) => {
   const user = await prisma.user.create({
@@ -130,6 +130,29 @@ describe("finishTwoFactorRemoval", () => {
     const userId = await seed(true, true);
     await finishTwoFactorRemoval(userId);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
+  });
+
+  test("waits for a confirmation that holds the user while the row goes, then turns 2FA off", async () => {
+    const userId = await seed(false, true);
+    let finished: Promise<void> | undefined;
+
+    // A confirmation sets the flag while Better Auth's disable deletes the row, both under the user's lock.
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUserRow(tx, userId);
+        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
+        await tx.twoFactor.deleteMany({ where: { userId } });
+        finished = finishTwoFactorRemoval(userId);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 15_000 }
+    );
+
+    await finished;
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+      row: null,
+    });
   });
 
   test("clears the columns and keeps 2FA off with a pending row", async () => {
