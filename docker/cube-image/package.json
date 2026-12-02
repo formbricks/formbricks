@@ -7,12 +7,14 @@
     "@cubejs-backend/server": "1.8.35"
   },
   "overrides": {
+    "cross-spawn": "7.1.2",
     "get-uri": {
       "basic-ftp": "6.2.4"
     },
     "follow-redirects": "1.16.2",
     "graphql": "15.11.0",
     "graphql-scalars": "2.0.1",
-    "joi": "17.13.9"
+    "joi": "17.13.9",
+    "tar": "8.0.2"
   }
 }
