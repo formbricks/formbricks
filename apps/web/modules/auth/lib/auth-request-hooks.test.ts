@@ -8,6 +8,7 @@ import { passwordByteLimitBeforeHandler } from "./better-auth-password-bytes";
 import { requirePasswordResetEnabledBeforeHandler } from "./better-auth-password-reset-gate";
 import { signInBudgetBeforeHandler } from "./better-auth-sign-in-budget";
 import { trustDeviceBeforeHandler } from "./better-auth-trust-device-gate";
+import { twoFactorBeforeHandler } from "./better-auth-two-factor";
 import { healCredentialAccountIssuerBeforeHandler } from "./credential-issuer-heal";
 import { restrictDashboardViewerConsentBeforeHandler } from "./dashboard-viewer-oauth-consent";
 import { requireValidMcpGrantOnConsentBeforeHandler } from "./mcp-grant-consent";
@@ -29,6 +30,7 @@ vi.mock("./better-auth-password-bytes", () => ({ passwordByteLimitBeforeHandler:
 vi.mock("./better-auth-password-reset-gate", () => ({ requirePasswordResetEnabledBeforeHandler: vi.fn() }));
 vi.mock("./better-auth-sign-in-budget", () => ({ signInBudgetBeforeHandler: vi.fn() }));
 vi.mock("./better-auth-trust-device-gate", () => ({ trustDeviceBeforeHandler: vi.fn() }));
+vi.mock("./better-auth-two-factor", () => ({ twoFactorBeforeHandler: vi.fn() }));
 vi.mock("./credential-issuer-heal", () => ({ healCredentialAccountIssuerBeforeHandler: vi.fn() }));
 vi.mock("./dashboard-viewer-oauth-consent", () => ({ restrictDashboardViewerConsentBeforeHandler: vi.fn() }));
 vi.mock("./mcp-grant-consent", () => ({ requireValidMcpGrantOnConsentBeforeHandler: vi.fn() }));
@@ -55,6 +57,7 @@ const ORDER = [
   rememberPasswordResetUserBeforeHandler,
   healCredentialAccountIssuerBeforeHandler,
   trustDeviceBeforeHandler,
+  twoFactorBeforeHandler,
   oauthGrantReadsSessionStoreBeforeHandler,
   requireValidMcpGrantOnConsentBeforeHandler,
   snapshotConsentBeforeApprovalHandler,
@@ -69,6 +72,7 @@ describe("runBeforeAuthHooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(trustDeviceBeforeHandler).mockReturnValue(undefined);
+    vi.mocked(twoFactorBeforeHandler).mockResolvedValue(undefined);
     vi.mocked(restrictDashboardViewerConsentBeforeHandler).mockResolvedValue(undefined);
     vi.mocked(revokeOAuthConsentBeforeHandler).mockResolvedValue(undefined);
   });
@@ -94,6 +98,17 @@ describe("runBeforeAuthHooks", () => {
     vi.mocked(trustDeviceBeforeHandler).mockReturnValue(refusal as never);
 
     expect(await runBeforeAuthHooks(ctx)).toBe(refusal);
+    expect(twoFactorBeforeHandler).not.toHaveBeenCalled();
+    expect(oauthGrantReadsSessionStoreBeforeHandler).not.toHaveBeenCalled();
+    expect(revokeOAuthConsentBeforeHandler).not.toHaveBeenCalled();
+  });
+
+  test("returns what the two-factor verify hook answers and runs nothing after it", async () => {
+    const patched = { context: { body: { code: "123456" } } };
+    vi.mocked(twoFactorBeforeHandler).mockResolvedValue(patched);
+
+    expect(await runBeforeAuthHooks(ctx)).toBe(patched);
+    expect(twoFactorBeforeHandler).toHaveBeenCalledWith(ctx);
     expect(oauthGrantReadsSessionStoreBeforeHandler).not.toHaveBeenCalled();
     expect(revokeOAuthConsentBeforeHandler).not.toHaveBeenCalled();
   });
