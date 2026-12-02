@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import {
   BrandKitAvailabilityInUseError,
@@ -22,15 +22,6 @@ const tx = vi.hoisted(() => ({
   $queryRaw: vi.fn(),
   brandKit: { findFirst: vi.fn() },
   organization: { update: vi.fn() },
-}));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $transaction: vi.fn((callback: (client: typeof tx) => unknown) => callback(tx)),
-    brandKit: { findFirst: vi.fn() },
-    survey: { groupBy: vi.fn() },
-    workspace: { findFirst: vi.fn(), findMany: vi.fn() },
-  },
 }));
 
 /** The transaction client `readUsage` and `writeAvailability` take. */
