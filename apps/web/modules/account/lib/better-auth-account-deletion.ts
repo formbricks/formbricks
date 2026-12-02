@@ -170,9 +170,14 @@ export const accountDeletionAfterUserDelete = async (
  * read failing there leaves the user deleted with no follow-ups and no committed-change record.
  *
  * Called by the auth route only when the request failed and no deletion was recorded, for the user
- * `beforeDelete` cleared. If that user's row is gone, this request deleted it: run the follow-ups the hook
- * would have run and report the deletion as committed. If the row is still there, nothing was deleted and the
- * failure stands. A failed check also leaves the failure standing, logged.
+ * `beforeDelete` cleared. If that user's row is gone, run the follow-ups the hook would have run and report
+ * the deletion as committed. If the row is still there, nothing was deleted and the failure stands. A failed
+ * check also leaves the failure standing, logged. The answer doesn't depend on the follow-ups: the account is
+ * gone either way, and each step already logs its own failure.
+ *
+ * Known residual: two concurrent deletions of one user that both pass `beforeDelete`, where the one that
+ * didn't delete the row then fails on Redis, run the follow-ups twice (a second notice, audit event and
+ * Brevo call). It needs a concurrent deletion and a Redis fault together, and only duplicates notices.
  */
 export const settleAccountDeletionWithoutHook = async (
   candidate: User
@@ -191,7 +196,11 @@ export const settleAccountDeletionWithoutHook = async (
     { userId: candidate.id },
     "User was deleted but Better Auth failed before its after-delete hook; running the follow-ups here"
   );
-  await accountDeletionAfterDelete(candidate);
+  try {
+    await accountDeletionAfterDelete(candidate);
+  } catch (error) {
+    logger.error({ err: loggableError(error), userId: candidate.id }, "Account deletion follow-ups failed");
+  }
   return { kind: "account-deletion", userId: candidate.id };
 };
 

@@ -66,7 +66,7 @@ const signInRecoveringUser = async (
  *
  * Failures (invalid/expired token, inactive user) are logged and redirected to the recovery failure
  * page; the security-critical outcome — the account link — is audited by `completeSsoRecovery`, and
- * abuse is bounded by the `/sso-recovery/*` rate limit (auth.ts). The link works only while the recovery
+ * abuse is bounded by the `/sso-recovery/*` rate limit (auth-rate-limit.ts). The link works only while the recovery
  * intent its token names is live and belongs to the token's user (ENG-7422). Link and Cancel both spend
  * that intent, so a link that has done its job, or was cancelled, signs nobody in. Until then it may be
  * opened more than once, because mail scanners fetch it before the person does.

@@ -68,12 +68,15 @@ const failCacheCleanup = (times = Infinity) => {
  */
 const failActiveSessionsReadAfterDeletion = (userId: string) => {
   const realGet = redisSecondaryStorage.get.bind(redisSecondaryStorage);
-  return vi.spyOn(redisSecondaryStorage, "get").mockImplementation(async (key) => {
+  const injected = { failures: 0 };
+  vi.spyOn(redisSecondaryStorage, "get").mockImplementation(async (key) => {
     if (key === `active-sessions-${userId}` && !(await prisma.user.findUnique({ where: { id: userId } }))) {
+      injected.failures++;
       throw new Error("Socket closed unexpectedly");
     }
     return realGet(key);
   });
+  return injected;
 };
 
 /** The reset form's request, through the internal route. */
@@ -327,11 +330,12 @@ describe("account deletion follow-ups", () => {
     test("the delete dialog still hears the account is deleted, and the follow-ups run once", async () => {
       const userId = await createUser("delete-nohook@example.com");
       const cookie = await signInCookie("delete-nohook@example.com", PASSWORD);
-      const read = failActiveSessionsReadAfterDeletion(userId);
+      const injected = failActiveSessionsReadAfterDeletion(userId);
 
       const response = await authPost(authRequest("POST", "/delete-user", cookie, { password: PASSWORD }));
 
-      expect(read).toHaveBeenCalled();
+      // The failure must land in the window the settlement covers: after the row is gone.
+      expect(injected.failures).toBeGreaterThan(0);
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true, message: "User deleted" });
       expiresSessionCookie(response);
@@ -348,7 +352,7 @@ describe("account deletion follow-ups", () => {
         value: userId,
         expiresAt: new Date(Date.now() + 60_000),
       });
-      failActiveSessionsReadAfterDeletion(userId);
+      const injected = failActiveSessionsReadAfterDeletion(userId);
 
       const response = await authGet(
         authRequest(
@@ -362,6 +366,7 @@ describe("account deletion follow-ups", () => {
       expect(response.headers.get("location")).toBe("/auth/account-deleted");
       expiresSessionCookie(response);
       expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
+      expect(injected.failures).toBeGreaterThan(0);
       expectCleanupOnce(userId, "delete-nohook-link@example.com");
     });
   });

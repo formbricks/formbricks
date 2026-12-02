@@ -221,6 +221,20 @@ describe("settleAccountDeletionWithoutHook", () => {
     expect(queueAccountDeletionAuditEvent).not.toHaveBeenCalled();
   });
 
+  test("still reports the deletion when a follow-up throws, logged", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(queueAccountDeletionAuditEvent).mockRejectedValue(new Error("audit down"));
+
+    expect(await settleAccountDeletionWithoutHook(user)).toEqual({
+      kind: "account-deletion",
+      userId: "user-1",
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Account deletion follow-ups failed"
+    );
+  });
+
   test("leaves the failure standing, logged, when the row can't be checked", async () => {
     vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
 

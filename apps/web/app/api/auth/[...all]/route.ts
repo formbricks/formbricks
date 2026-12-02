@@ -83,8 +83,9 @@ const diagnoseCallbackStateCookie = async (
 };
 
 /**
- * The answer for a reset or a deletion whose write ran but that Better Auth then failed, because its
- * session-cache cleanup threw afterwards (1.7.28+). The change happened, so say so instead of a 500: retry
+ * The answer for a reset or a deletion whose write ran but that Better Auth then failed: its session-cache
+ * cleanup threw afterwards (1.7.28+), or, for a deletion, a Redis read failed before the after-delete hook
+ * was queued (`settleAccountDeletionWithoutHook`). The change happened, so say so instead of a 500: retry
  * the cleanup once, then answer as a clean reset or deletion would (see committed-change-response.ts).
  * Better Auth's own `onError` has already logged the failure itself.
  */
