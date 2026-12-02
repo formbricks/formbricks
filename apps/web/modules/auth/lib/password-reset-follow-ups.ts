@@ -56,6 +56,12 @@ export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContex
 export const createPasswordResetFollowUpHook =
   (runFollowUps: (userId: string) => Promise<void>) =>
   async (account: unknown, context: DatabaseHookContext): Promise<void> => {
+    // Any account write on `/reset-password` counts as the committed reset, even an update that changed no
+    // row (`updateManyWithHooks` runs `update.after` regardless). That holds because Better Auth's
+    // `resetCredentialPassword` consumes the token first and updates the account only after
+    // `findCredentialAccount` found it, with the same filter (`userId`, `providerId`, `accountId`), so only a
+    // delete landing between the two can leave the update with no row. A new account write on this path
+    // would have to keep that true.
     if (context?.path !== PASSWORD_RESET_PATH || !context.context) return;
     if (followedUp.has(context.context)) return;
 
