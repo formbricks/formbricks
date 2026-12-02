@@ -93,35 +93,39 @@ describe(RULE, () => {
 });
 
 // The pre-commit runner, end to end: a new raw log fails the commit and is labelled as this repo's rule,
-// not a SonarCloud one.
+// not a SonarCloud one, while loggableError(error) passes. One run of the runner covers both files: it
+// lints type-aware, which takes several seconds on a CI runner.
 describe(`${RULE} in the pre-commit runner`, () => {
   const fixture = "packages/types/loggable-error-fixture.ts";
   const clean = "packages/types/loggable-error-clean-fixture.ts";
+  let result: ReturnType<typeof spawnSync>;
+  let output = "";
 
   beforeAll(() => {
     writeFileSync(`${root}${fixture}`, inCatch('logger.error({ error }, "failed");'));
     writeFileSync(`${root}${clean}`, inCatch('logger.error({ err: loggableError(error) }, "failed");'));
-  });
+    result = spawnSync(process.execPath, ["scripts/lint-staged-oxlint.mjs", fixture, clean], {
+      cwd: root,
+      encoding: "utf8",
+    });
+    output = `${result.stdout}${result.stderr}`;
+  }, 120_000);
 
   afterAll(() => {
     rmSync(`${root}${fixture}`, { force: true });
     rmSync(`${root}${clean}`, { force: true });
   });
 
-  const staged = (file: string) =>
-    spawnSync(process.execPath, ["scripts/lint-staged-oxlint.mjs", file], { cwd: root, encoding: "utf8" });
+  const ruleLines = (file: string) =>
+    output.split("\n").filter((text) => text.startsWith(file) && text.includes(RULE));
 
   test("fails on a new raw log, labelled as new code", () => {
-    const result = staged(fixture);
-    const line = `${result.stdout}${result.stderr}`.split("\n").find((text) => text.includes(RULE));
-
     expect(result.status).toBe(1);
-    expect(line).toContain("error (new code)");
-    expect(line).not.toContain("SonarCloud");
+    expect(ruleLines(fixture)).toEqual([expect.stringContaining("error (new code)")]);
+    expect(ruleLines(fixture)[0]).not.toContain("SonarCloud");
   });
 
   test("passes loggableError(error)", () => {
-    const result = staged(clean);
-    expect(`${result.stdout}${result.stderr}`).not.toContain(RULE);
+    expect(ruleLines(clean)).toEqual([]);
   });
 });
