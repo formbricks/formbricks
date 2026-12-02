@@ -3736,7 +3736,7 @@
           "no_workspace": "Crée d'abord un espace de travail : l'éditeur de kit de marque y affiche l'aperçu des images du kit et les y stocke.",
           "pick_a_workspace": "Choisissez au moins un espace de travail.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Aucune enquête ne l'utilise pour le moment} one {L'enregistrement modifiera # enquête} many {L'enregistrement modifiera # d'enquêtes} other {L'enregistrement modifiera # enquêtes}}",
+          "save_applies": "{count, plural, =0 {Utilisé par aucune enquête pour le moment} one {L'enregistrement des modifications affecte # enquête} other {L'enregistrement des modifications affecte # enquêtes}}",
           "save_before_default": "Enregistrez d'abord pour le définir comme kit par défaut ici",
           "save_failed": "Impossible d'enregistrer le kit de marque. Réessaie.",
           "saved": "{count, plural, =0 {Kit de marque enregistré} one {Kit de marque enregistré. # sondage l'utilise.} many {Kit de marque enregistré. # de sondages l'utilisent.} other {Kit de marque enregistré. # sondages l'utilisent.}}",

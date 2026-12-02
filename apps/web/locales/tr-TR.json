@@ -3736,7 +3736,7 @@
           "no_workspace": "Önce bir çalışma alanı oluştur: Marka kiti düzenleyici, kitin görsellerini önizlemek ve saklamak için bir çalışma alanına ihtiyaç duyar.",
           "pick_a_workspace": "En az bir çalışma alanı seç.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Henüz hiçbir anket kullanmıyor} one {Kaydetmek # anketi değiştirir} other {Kaydetmek # anketi değiştirir}}",
+          "save_applies": "{count, plural, =0 {Henüz hiçbir ankette kullanılmıyor} one {Değişiklikleri kaydetmek # anketi etkiler} other {Değişiklikleri kaydetmek # anketi etkiler}}",
           "save_before_default": "Burada varsayılan yapmak için önce kaydet",
           "save_failed": "Marka kiti kaydedilemedi. Lütfen tekrar dene.",
           "saved": "{count, plural, =0 {Marka kiti kaydedildi} one {Marka kiti kaydedildi. # anket bu kiti kullanıyor.} other {Marka kiti kaydedildi. # anket bu kiti kullanıyor.}}",

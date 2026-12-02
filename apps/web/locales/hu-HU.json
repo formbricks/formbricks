@@ -3736,7 +3736,7 @@
           "no_workspace": "Először hozzon létre egy munkaterületet: a márkakészlet-szerkesztő abban jeleníti meg előnézetben, és abban tárolja a készlet képeit.",
           "pick_a_workspace": "Kérjük, válasszon ki legalább egy munkaterületet.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Még egyetlen felmérés sem használja} one {A módosítások mentése # felmérést érint} other {A módosítások mentése # felmérést érint}}",
+          "save_applies": "{count, plural, =0 {Egyetlen felmérés sem használja még} one {A módosítások mentése # felmérést érint} other {A módosítások mentése # felmérést érint}}",
           "save_before_default": "Mentse el először, hogy itt alapértelmezetté tehesse",
           "save_failed": "A márkakészlet mentése nem sikerült. Kérjük, próbálja meg újra.",
           "saved": "{count, plural, =0 {A márkakészlet mentve} one {A márkakészlet mentve. # felmérés használja.} other {A márkakészlet mentve. # felmérés használja.}}",

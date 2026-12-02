@@ -3736,7 +3736,7 @@
           "no_workspace": "請先建立工作區：品牌套件編輯器會在工作區中預覽並儲存套件的圖片。",
           "pick_a_workspace": "請至少選擇一個工作區。",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {尚無問卷使用} other {儲存後將變更 # 份問卷}}",
+          "save_applies": "{count, plural, =0 {尚未被任何問卷使用} one {儲存變更會影響 # 份問卷} other {儲存變更會影響 # 份問卷}}",
           "save_before_default": "請先儲存，才能在這裡將其設為預設",
           "save_failed": "無法儲存品牌套件，請再試一次。",
           "saved": "{count, plural, =0 {品牌套件已儲存} other {品牌套件已儲存，有 # 份問卷正在使用。}}",

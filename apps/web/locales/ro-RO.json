@@ -3736,7 +3736,7 @@
           "no_workspace": "Creează mai întâi un spațiu de lucru: editorul de kituri de brand previzualizează și stochează imaginile kitului într-unul.",
           "pick_a_workspace": "Alege cel puțin un spațiu de lucru.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Încă nu este folosit de niciun chestionar} one {Salvarea modifică # chestionar} few {Salvarea modifică # chestionare} other {Salvarea modifică # de chestionare}}",
+          "save_applies": "{count, plural, =0 {Nu este folosit încă în niciun sondaj} one {Salvarea modificărilor afectează # sondaj} few {Salvarea modificărilor afectează # sondaje} other {Salvarea modificărilor afectează # de sondaje}}",
           "save_before_default": "Salvează mai întâi pentru a-l seta ca implicit aici",
           "save_failed": "Nu am putut salva kitul de brand. Încearcă din nou.",
           "saved": "{count, plural, =0 {Kit de brand salvat} one {Kit de brand salvat. # chestionar îl folosește.} few {Kit de brand salvat. # chestionare îl folosesc.} other {Kit de brand salvat. # de chestionare îl folosesc.}}",

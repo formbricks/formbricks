@@ -3736,7 +3736,7 @@
           "no_workspace": "Cria primeiro um espaço de trabalho: o editor de kits de marca pré-visualiza e guarda as imagens do kit num espaço de trabalho.",
           "pick_a_workspace": "Escolhe pelo menos um espaço de trabalho.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Ainda não é usado por nenhum inquérito} one {Guardar altera # inquérito} many {Guardar altera # de inquéritos} other {Guardar altera # inquéritos}}",
+          "save_applies": "{count, plural, =0 {Ainda não é utilizado por nenhum inquérito} one {Guardar as alterações afeta # inquérito} other {Guardar as alterações afeta # inquéritos}}",
           "save_before_default": "Guarda primeiro para o definires como predefinido aqui",
           "save_failed": "Não foi possível guardar o kit de marca. Tenta novamente.",
           "saved": "{count, plural, =0 {Kit de marca guardado} one {Kit de marca guardado. # inquérito utiliza-o.} other {Kit de marca guardado. # inquéritos utilizam-no.}}",

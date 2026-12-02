@@ -3602,7 +3602,7 @@ checksums:
     workspace/settings/brand_kits/editor/no_workspace: af935ed91a6d011ba3d3b14c6661035c
     workspace/settings/brand_kits/editor/pick_a_workspace: 330637acea216cc57815ba3adcc8dd9e
     workspace/settings/brand_kits/editor/roundness_summary: 41dd737505863ce07aebdc5f0724f6be
-    workspace/settings/brand_kits/editor/save_applies: 12730a60b683791ecc481fad2e91e38b
+    workspace/settings/brand_kits/editor/save_applies: 81d5ac75eed5d2fddc2b5ab1a56f8050
     workspace/settings/brand_kits/editor/save_before_default: 1dc7ae1f51a36fb583fc6c375bca7f97
     workspace/settings/brand_kits/editor/save_failed: da53a83de14849a8240accbbc58a0926
     workspace/settings/brand_kits/editor/saved: eb45daf7498d5778355eba84a805a84a

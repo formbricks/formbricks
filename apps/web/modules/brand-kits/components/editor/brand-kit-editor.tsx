@@ -1,8 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeftIcon, PaletteIcon, SettingsIcon } from "lucide-react";
-import Link from "next/link";
+import { PaintbrushIcon, SettingsIcon } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
@@ -15,7 +14,6 @@ import {
   ZWorkspaceStyling,
 } from "@formbricks/types/workspace";
 import { previewSurvey } from "@/app/lib/templates";
-import { cn } from "@/lib/cn";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
@@ -28,6 +26,8 @@ import {
 } from "@/modules/custom-css/components/lib/draft";
 import { getCustomCssEditMode, getWorkspaceCssSaveStep } from "@/modules/custom-css/components/lib/edit-mode";
 import { Button } from "@/modules/ui/components/button";
+import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
+import { EditorTabBar, type TEditorTabBarItem } from "@/modules/ui/components/editor-tab-bar";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
@@ -222,9 +222,13 @@ export const BrandKitEditor = ({
     }
   });
 
-  const tabs: { id: TEditorTab; label: string; icon: typeof PaletteIcon }[] = [
-    { id: "style", label: t("workspace.settings.brand_kits.editor.style"), icon: PaletteIcon },
-    { id: "settings", label: t("common.settings"), icon: SettingsIcon },
+  const tabs: TEditorTabBarItem<TEditorTab>[] = [
+    {
+      id: "style",
+      label: t("workspace.settings.brand_kits.editor.style"),
+      icon: <PaintbrushIcon className="size-5" />,
+    },
+    { id: "settings", label: t("common.settings"), icon: <SettingsIcon className="size-5" /> },
   ];
   const styling = form.watch();
   const sampleSurvey = previewSurvey(name || kit.name, t);
@@ -241,58 +245,40 @@ export const BrandKitEditor = ({
   return (
     <FormProvider {...form}>
       <div className="flex h-full flex-col">
-        <header className="flex h-14 shrink-0 items-center gap-3 border-b border-slate-200 bg-white px-4">
-          <Button variant="ghost" size="icon" className="size-8 shrink-0 text-slate-600" asChild>
-            <Link href={brandKitsSettingsPath(organizationId)} aria-label={t("common.back")}>
-              <ArrowLeftIcon />
-            </Link>
+        <EditorMenuBar
+          back={{ href: brandKitsSettingsPath(organizationId) }}
+          prefix={t("workspace.settings.brand_kits.title")}
+          nameInputProps={{
+            value: name,
+            onChange: (event) => setName(event.target.value),
+            "aria-label": t("workspace.settings.brand_kits.editor.name_label"),
+            maxLength: BRAND_KIT_NAME_MAX_LENGTH,
+          }}>
+          <p className="text-sm text-slate-500">
+            {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
+          </p>
+          <Button
+            size="sm"
+            onClick={() => void save()}
+            loading={update.isPending}
+            disabled={
+              update.isPending ||
+              name.trim() === "" ||
+              (availability.type === "workspaces" && availability.workspaceIds.length === 0)
+            }>
+            {t("common.save")}
           </Button>
-          <input
-            value={name}
-            onChange={(event) => setName(event.target.value)}
-            aria-label={t("workspace.settings.brand_kits.editor.name_label")}
-            maxLength={BRAND_KIT_NAME_MAX_LENGTH}
-            className="h-9 w-56 min-w-0 rounded-md border border-transparent px-2 text-base font-semibold text-slate-900 transition-colors outline-none hover:border-slate-200 focus:border-slate-300 lg:w-72"
-          />
-          <div className="ml-auto flex shrink-0 items-center gap-3">
-            <p className="text-sm text-slate-500">
-              {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
-            </p>
-            <Button
-              onClick={() => void save()}
-              loading={update.isPending}
-              disabled={
-                update.isPending ||
-                name.trim() === "" ||
-                (availability.type === "workspaces" && availability.workspaceIds.length === 0)
-              }>
-              {t("common.save")}
-            </Button>
-          </div>
-        </header>
+        </EditorMenuBar>
 
         <div className="flex min-h-0 flex-1">
           <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-2/3">
-            <nav
-              className="flex h-12 shrink-0 items-stretch gap-1 border-b border-slate-200 px-3"
-              aria-label={t("workspace.settings.brand_kits.editor.sections")}>
-              {tabs.map(({ id, label, icon: Icon }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => setActiveTab(id)}
-                  aria-current={id === activeTab ? "page" : undefined}
-                  className={cn(
-                    "flex items-center gap-2 border-b-2 px-3 text-sm font-medium whitespace-nowrap transition-colors",
-                    id === activeTab
-                      ? "border-brand-dark text-slate-900"
-                      : "border-transparent text-slate-500 hover:text-slate-700"
-                  )}>
-                  <Icon className="size-4" aria-hidden="true" />
-                  {label}
-                </button>
-              ))}
-            </nav>
+            <EditorTabBar
+              tabs={tabs}
+              activeId={activeTab}
+              onChange={setActiveTab}
+              className="shrink-0 border-slate-200"
+              aria-label={t("workspace.settings.brand_kits.editor.sections")}
+            />
             {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
             <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-5">
               {activeTab === "style" ? (
