@@ -13,6 +13,7 @@ import { Button } from "@/modules/ui/components/button";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
 import { Skeleton } from "@/modules/ui/components/skeleton";
 import { TabToggle } from "@/modules/ui/components/tab-toggle";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { useBrandKitWorkspaces, useSetBrandKitWorkspaceDefault } from "../../hooks/use-brand-kits";
 import { getInUseLines } from "../../lib/display";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
@@ -215,22 +216,21 @@ const WorkspacesPanel = ({
               .filter(Boolean)
               .join(" · ");
             return (
-              <li
-                key={row.id}
-                title={
-                  state.disabledReason === "is_default"
-                    ? t("workspace.settings.brand_kits.editor.is_default_hint")
-                    : undefined
-                }>
-                <AdvancedOptionToggle
-                  htmlId={`brand-kit-default-${row.id}`}
-                  isChecked={state.checked}
-                  disabled={state.disabledReason !== null || setDefault.isPending}
-                  onToggle={(checked) => checked && void handleDefaultChange(row)}
-                  title={row.name}
-                  description={hint}
-                  customContainerClass="px-3 py-2.5"
-                />
+              <li key={row.id}>
+                <TooltipRenderer
+                  shouldRender={state.disabledReason === "is_default"}
+                  tooltipContent={t("workspace.settings.brand_kits.editor.is_default_hint")}
+                  triggerClass="block">
+                  <AdvancedOptionToggle
+                    htmlId={`brand-kit-default-${row.id}`}
+                    isChecked={state.checked}
+                    disabled={state.disabledReason !== null || setDefault.isPending}
+                    onToggle={(checked) => checked && void handleDefaultChange(row)}
+                    title={row.name}
+                    description={hint}
+                    customContainerClass="px-3 py-2.5"
+                  />
+                </TooltipRenderer>
               </li>
             );
           })}
