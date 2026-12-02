@@ -351,6 +351,12 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     const sql = await readSql("20261201150000_brand_kit_trigger_guards");
     await client.query(sql);
     await client.query(sql);
+
+    const triggers = await client.query<{ tgname: string }>(
+      `SELECT t."tgname" FROM pg_trigger t JOIN pg_class c ON c."oid" = t."tgrelid"
+       WHERE c."relname" = 'BrandKitWorkspace' AND t."tgname" = 'brand_kit_workspace_same_organization'`
+    );
+    expect(triggers.rows).toEqual([{ tgname: "brand_kit_workspace_same_organization" }]);
   });
 
   test("a selected workspace of another organization is refused", async () => {

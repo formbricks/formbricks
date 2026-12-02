@@ -130,3 +130,19 @@ describe("organization resource", () => {
     });
   });
 });
+
+describe("unexpected errors", () => {
+  test("a failed read answers 500", async () => {
+    vi.mocked(prisma.organization.findUnique).mockRejectedValue(new Error("connection lost"));
+
+    expect((await getV3Organization(base)).status).toBe(500);
+  });
+
+  test("a failed write that is not a precondition problem answers 500", async () => {
+    vi.mocked(setOrganizationDefaultBrandKit).mockRejectedValue(new Error("connection lost"));
+
+    const response = await patchV3Organization({ ...base, body: { defaultBrandKitId: brandKitId } });
+
+    expect(response.status).toBe(500);
+  });
+});

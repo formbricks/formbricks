@@ -216,6 +216,17 @@ describe("storage route", () => {
       expect(mocks.getFileStreamForDownload).toHaveBeenCalledWith("logo--fid--1.png", KIT_ID, "public");
     });
 
+    test("GET answers a kit image storage can't read with the shared storage error response", async () => {
+      const storageError = { code: "file_not_found_error" };
+      mocks.getFileStreamForDownload.mockResolvedValue({ ok: false, error: storageError });
+      mocks.getErrorResponseFromStorageError.mockReturnValue(new Response(null, { status: 404 }));
+
+      expect((await GET(request, kitParams("public"))).status).toBe(404);
+      expect(mocks.getErrorResponseFromStorageError).toHaveBeenCalledWith(storageError, {
+        fileName: "logo--fid--1.png",
+      });
+    });
+
     test("DELETE removes nothing under a kit: a kit's images go with the kit", async () => {
       const response = await DELETE(request, kitParams("public"));
 

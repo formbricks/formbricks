@@ -101,7 +101,7 @@ export const ZBrandKitUpdateBody = strictDeep(
 export type TBrandKitUpdateBody = z.infer<typeof ZBrandKitUpdateBody>;
 
 /**
- * `POST …/brand-kits/{brandKitId}/uploads`: one kit image to sign an upload for. Raster images only (SVG
+ * `POST …/brand-kits/{brandKitId}/image-uploads`: one kit image to sign an upload for. Raster images only (SVG
  * is never stored, it is not sanitized); the declared type must be the one the name's extension has, as
  * the storage route serves the type derived from the extension.
  */

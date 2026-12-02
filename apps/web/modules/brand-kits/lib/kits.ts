@@ -1,6 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
+import { type BrandKitGetPayload, Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssInput, TCustomCssStored, TCustomCssWarning } from "@formbricks/types/custom-css";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
@@ -55,10 +55,7 @@ const summarySelect = {
   _count: { select: { surveys: true } },
 } as const;
 
-// The database package does not re-export BrandKit select types, so the row types come from the queries.
-const _findSummaryRow = (id: string) =>
-  prisma.brandKit.findUniqueOrThrow({ where: { id }, select: summarySelect });
-type TSummaryRow = Awaited<ReturnType<typeof _findSummaryRow>>;
+type TSummaryRow = BrandKitGetPayload<{ select: typeof summarySelect }>;
 
 const toSummary = (row: TSummaryRow): TBrandKitSummary => ({
   id: row.id,
@@ -81,9 +78,7 @@ const detailSelect = {
   updatedAt: true,
 } as const;
 
-const _findDetailRow = (id: string) =>
-  prisma.brandKit.findUniqueOrThrow({ where: { id }, select: detailSelect });
-type TDetailRow = Awaited<ReturnType<typeof _findDetailRow>>;
+type TDetailRow = BrandKitGetPayload<{ select: typeof detailSelect }>;
 
 const toDetail = (row: TDetailRow): TBrandKit => ({
   ...toSummary(row),

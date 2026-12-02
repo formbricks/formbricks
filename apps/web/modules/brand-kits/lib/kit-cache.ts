@@ -36,7 +36,7 @@ export async function* brandKitWorkspaceIdBatches(brandKitId: string): AsyncGene
       });
       if (workspaces.length > 0) yield workspaces.map(({ id }) => id);
       if (workspaces.length < BRAND_KIT_CACHE_INVALIDATION_BATCH_SIZE) return;
-      cursor = workspaces[workspaces.length - 1].id;
+      cursor = workspaces.at(-1)?.id;
     }
   }
   const rows = await prisma.$queryRaw<{ id: string }[]>`

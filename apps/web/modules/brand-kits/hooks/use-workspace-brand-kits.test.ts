@@ -6,7 +6,11 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { type ReactNode, createElement } from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { useSetWorkspaceDefaultBrandKit, useWorkspaceBrandKits } from "./use-workspace-brand-kits";
+import {
+  useBrandKitPreviewCss,
+  useSetWorkspaceDefaultBrandKit,
+  useWorkspaceBrandKits,
+} from "./use-workspace-brand-kits";
 
 const WORKSPACE_ID = "clwork1111111111111111111";
 const LIST_URL = `/api/internal/workspaces/${WORKSPACE_ID}/brand-kits`;
@@ -103,6 +107,20 @@ describe("workspace brand kit hooks", () => {
     await waitFor(() =>
       expect(result.current.list.data?.find((kit) => kit.isWorkspaceDefault)?.id).toBe(PRO.id)
     );
+  });
+
+  test("loads a picked kit's delivered CSS for the preview, only once enabled", async () => {
+    const cssUrl = `/api/internal/workspaces/${WORKSPACE_ID}/brand-kits/${PRO.id}/css`;
+    routeFetch({ [`GET ${cssUrl}`]: [json({ data: { compiled: { light: "a{}" } } })] });
+    const { result, rerender } = renderHook(
+      ({ enabled }) => useBrandKitPreviewCss({ workspaceId: WORKSPACE_ID, brandKitId: PRO.id, enabled }),
+      { wrapper: wrapperFor(newClient()), initialProps: { enabled: false } }
+    );
+    expect(global.fetch).not.toHaveBeenCalled();
+
+    rerender({ enabled: true });
+
+    await waitFor(() => expect(result.current.data).toEqual({ compiled: { light: "a{}" } }));
   });
 
   test("a refused default change surfaces the API error", async () => {
