@@ -425,7 +425,7 @@ Do not:
 
 ## Survey Bundles
 
-- Code in `packages/surveys`, `packages/js-core`, `packages/sdk-core` and `packages/survey-ui` runs inside
+- Code in `packages/surveys`, `packages/js-core`, `packages/sdk-core`, `packages/web-shell` and `packages/survey-ui` runs inside
   customer pages, so it assumes a hostile host: no global CSS (`*`, `:root`, `@property`), `type="button"` on
   every button that does not submit the survey, nothing that needs `eval` under a strict CSP, and no reliance
   on host globals (`define`, CSS custom properties such as `--spacing`).

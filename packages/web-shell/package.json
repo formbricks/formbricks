@@ -1,0 +1,38 @@
+{
+  "name": "@formbricks/web-shell",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "version": "1.0.0",
+  "description": "The web shell: the browser part of the Formbricks web SDK, with SDK Core's web build inside. The Formbricks server serves it as /js/sdk/web.umd.cjs.",
+  "homepage": "https://formbricks.com",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/formbricks/formbricks"
+  },
+  "sideEffects": true,
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build",
+    "build:dev": "vite build --mode dev",
+    "typecheck": "tsc --noEmit",
+    "clean": "rimraf .turbo node_modules dist coverage",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "author": "Formbricks <hola@formbricks.com>",
+  "devDependencies": {
+    "@formbricks/config-oxlint": "workspace:*",
+    "@formbricks/config-typescript": "workspace:*",
+    "@formbricks/sdk-core": "workspace:*",
+    "@formbricks/vite-plugins": "workspace:*",
+    "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
+    "jsdom": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}

@@ -1,0 +1,194 @@
+// @vitest-environment node
+import { beforeAll, describe, expect, test, vi } from "vitest";
+import { JSDOM } from "jsdom";
+import { buildOldJsCoreFile, buildWebShellFile } from "@/tests/build";
+import {
+  APP_URL,
+  WORKSPACE_ID,
+  codeAction,
+  createFakeServer,
+  makeSurvey,
+  makeUserState,
+  makeWorkspaceState,
+} from "@/tests/fixtures";
+
+/*
+ * The real files, on real (jsdom) pages: `/js/sdk/web.umd.cjs` as this package builds it, and the old JS
+ * Core's `/js/formbricks.umd.cjs` from its sources. ADR 0067: both scripts share `formbricks-js` until 7.0,
+ * and when both load on one page, the web shell wins when it can and two copies never run together.
+ */
+
+let webShellFile: string;
+let oldJsCoreFile: string;
+
+beforeAll(async () => {
+  webShellFile = await buildWebShellFile();
+  oldJsCoreFile = await buildOldJsCoreFile();
+}, 60_000);
+
+/** What a page's `formbricks` offers, typed loosely: either script may be behind it. */
+interface TPageFormbricks {
+  setup: (config: Record<string, unknown>) => Promise<void>;
+  setUserId: (userId: string) => Promise<void>;
+  track: (code: string) => Promise<void>;
+}
+
+type TRenderProps = { survey: { id: string }; onDisplayCreated: () => void };
+
+// Every app survey has a segment; an identified user sees only the ones the server says they are in.
+const SEGMENT = { id: "segment-all", hasFilters: false };
+const SURVEYS = [
+  makeSurvey("survey-a", codeAction("a"), { displayOption: "displayOnce", segment: SEGMENT }),
+  makeSurvey("survey-b", codeAction("b"), { displayOption: "displayOnce", segment: SEGMENT }),
+];
+const USER = makeUserState({ userId: "user-1", contactId: "contact-1", segments: [SEGMENT.id] });
+
+/** One page load: a fresh window, the fake server behind `fetch`, a fake renderer, and the given storage. */
+const loadPage = (saved: string | null = null) => {
+  const dom = new JSDOM("<!doctype html><html><head></head><body></body></html>", {
+    url: "https://shop.example.test/",
+    runScripts: "outside-only",
+    pretendToBeVisual: true,
+  });
+  const page = dom.window;
+  const server = createFakeServer({ workspace: makeWorkspaceState(SURVEYS), user: USER });
+  const warn = vi.fn();
+  page.console.warn = warn;
+  page.console.error = vi.fn();
+  page.console.log = vi.fn();
+  page.fetch = server.fetch as typeof fetch;
+  if (saved !== null) page.localStorage.setItem("formbricks-js", saved);
+
+  const renders: TRenderProps[] = [];
+  page.formbricksSurveys = {
+    renderSurvey: (props) => {
+      renders.push(props as unknown as TRenderProps);
+    },
+  };
+
+  return {
+    page,
+    server,
+    warn,
+    renders,
+    run: (file: string): void => {
+      page.eval(file);
+    },
+    formbricks: () => (page as unknown as { formbricks: TPageFormbricks }).formbricks,
+    saved: () => page.localStorage.getItem("formbricks-js"),
+    setup: () =>
+      (page as unknown as { formbricks: TPageFormbricks }).formbricks.setup({
+        workspaceId: WORKSPACE_ID,
+        appUrl: APP_URL,
+      }),
+  };
+};
+
+const environmentRequests = (page: ReturnType<typeof loadPage>) =>
+  page.server.requests.filter((request) => request.url.includes("/environment"));
+
+describe("both scripts on one page", () => {
+  test("web shell first: the old script's writes are ignored without a throw, and only the web shell runs", async () => {
+    const page = loadPage();
+    page.run(webShellFile);
+    const webShell = page.formbricks();
+
+    // The old file is strict-mode code that assigns `formbricks` twice (its own code and its UMD wrapper).
+    expect(() => page.run(oldJsCoreFile)).not.toThrow();
+
+    expect(page.formbricks()).toBe(webShell);
+    expect(page.warn).toHaveBeenCalledTimes(1);
+    expect(page.warn).toHaveBeenCalledWith(expect.stringContaining("tried to replace window.formbricks"));
+
+    await page.setup();
+    expect(environmentRequests(page)).toHaveLength(1);
+    expect(page.saved()).not.toBeNull();
+  });
+
+  test("old JS Core first: the web shell warns and does nothing", async () => {
+    const page = loadPage();
+    page.run(oldJsCoreFile);
+    const oldJsCore = page.formbricks();
+    await page.setup();
+    const savedByOldJsCore = page.saved();
+    const requestCount = page.server.requests.length;
+
+    expect(() => page.run(webShellFile)).not.toThrow();
+
+    expect(page.formbricks()).toBe(oldJsCore);
+    expect(page.warn).toHaveBeenCalledWith(expect.stringContaining("already runs on this page"));
+    // No SDK Core started: nothing fetched, nothing saved, no second page listener.
+    expect(page.server.requests).toHaveLength(requestCount);
+    expect(page.saved()).toBe(savedByOldJsCore);
+    expect(page.page.document.querySelectorAll("#formbricks-live-region")).toHaveLength(1);
+  });
+});
+
+describe("formbricks-js goes both ways between the old JS Core and the web shell", () => {
+  /** A field a newer script might add: each side keeps what it doesn't know. */
+  const withFutureField = (saved: string | null, field: string): string =>
+    JSON.stringify({ ...(JSON.parse(saved ?? "{}") as Record<string, unknown>), [field]: { kept: true } });
+
+  const showAndDisplay = async (page: ReturnType<typeof loadPage>, code: string): Promise<void> => {
+    const before = page.renders.length;
+    await page.formbricks().track(code);
+    await vi.waitFor(() => {
+      expect(page.renders).toHaveLength(before + 1);
+    });
+    page.renders.at(-1)?.onDisplayCreated();
+  };
+
+  test("a user, displays and unknown fields survive old → web shell → old, and show-once holds", async () => {
+    // Page 1, old JS Core: identifies the user and shows survey A once.
+    const first = loadPage();
+    first.run(oldJsCoreFile);
+    await first.setup();
+    await first.formbricks().setUserId("user-1");
+    await vi.waitFor(() => {
+      expect(first.saved()).toContain('"userId":"user-1"');
+    });
+    await showAndDisplay(first, "a");
+    const userAfterFirst = (JSON.parse(first.saved() ?? "{}") as { user: { data: Record<string, unknown> } })
+      .user;
+    expect(userAfterFirst.data).toMatchObject({ userId: "user-1", contactId: "contact-1" });
+
+    // Page 2, web shell: set up from the old JS Core's data without a request; A stays hidden, B shows.
+    const second = loadPage(withFutureField(first.saved(), "fromNewerOldJsCore"));
+    second.run(webShellFile);
+    await second.setup();
+    expect(second.server.requests).toEqual([]);
+    await second.formbricks().track("a");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(second.renders).toEqual([]);
+    await showAndDisplay(second, "b");
+    const savedBySecond = JSON.parse(second.saved() ?? "{}") as {
+      user: { data: { displays: { surveyId: string }[] } };
+      fromNewerOldJsCore?: unknown;
+    };
+    expect(savedBySecond.fromNewerOldJsCore).toEqual({ kept: true });
+    expect(savedBySecond.user.data).toMatchObject({ userId: "user-1", contactId: "contact-1" });
+    expect(savedBySecond.user.data.displays.map((display) => display.surveyId)).toEqual([
+      "survey-a",
+      "survey-b",
+    ]);
+
+    // Page 3, old JS Core again: neither survey shows, and nothing was lost.
+    const third = loadPage(withFutureField(second.saved(), "fromNewerWebShell"));
+    third.run(oldJsCoreFile);
+    await third.setup();
+    await third.formbricks().track("a");
+    await third.formbricks().track("b");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(third.renders).toEqual([]);
+    expect(third.server.requests).toEqual([]);
+
+    // A save on this page (logout clears only the user) keeps both unknown fields.
+    await (third.formbricks() as unknown as { logout: () => Promise<void> }).logout();
+    await vi.waitFor(() => {
+      expect(third.saved()).toContain('"userId":null');
+    });
+    const savedByThird = JSON.parse(third.saved() ?? "{}") as Record<string, unknown>;
+    expect(savedByThird.fromNewerOldJsCore).toEqual({ kept: true });
+    expect(savedByThird.fromNewerWebShell).toEqual({ kept: true });
+  }, 30_000);
+});

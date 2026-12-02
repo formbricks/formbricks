@@ -60,6 +60,7 @@
     "@formbricks/survey-ui": "workspace:*",
     "@formbricks/surveys": "workspace:*",
     "@formbricks/types": "workspace:*",
+    "@formbricks/web-shell": "workspace:*",
     "@formbricks/workflows": "workspace:*",
     "@formkit/auto-animate": "catalog:",
     "@grpc/grpc-js": "1.14.5",

@@ -128,7 +128,7 @@ const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   forbidden: "forbidden",
 };
 
-const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {
+export const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {
   const { code, message, field } =
     isRecord(error) || error instanceof Error ? (error as Record<string, unknown>) : {};
   const errorCode = (typeof code === "string" ? ERROR_CODES[code] : undefined) ?? "network_error";

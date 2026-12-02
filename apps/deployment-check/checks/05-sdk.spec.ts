@@ -34,3 +34,17 @@ test("SDK bundle is served", async ({ api }) => {
     );
   }
 });
+
+// The web shell (ADR 0067), served beside the old file until 7.0.
+test("Web shell bundle is served", async ({ api }) => {
+  const response = await api.get("/js/sdk/web.umd.cjs", { authenticated: false, origin: "publicUrl" });
+
+  const problem = describeSdkBundleProblem(response);
+  if (problem) {
+    throw new CheckFailure(
+      "Web shell bundle",
+      `GET /js/sdk/web.umd.cjs ${problem}`,
+      "the image was built without the web shell, or the proxy blocks /js/sdk/*"
+    );
+  }
+});

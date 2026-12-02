@@ -21,6 +21,7 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/redis-config#build",
+        "@formbricks/sdk-core#build",
         "@formbricks/storage#build",
         "@formbricks/surveys#build"
       ]
@@ -275,6 +276,21 @@
         "@formbricks/surveys#build",
         "@formbricks/redis-config#build"
       ]
+    },
+    "@formbricks/web-shell#build": {
+      "dependsOn": ["^build", "@formbricks/surveys#build"],
+      "outputs": ["dist/**", "$TURBO_ROOT$/apps/web/public/js/sdk/web.*"]
+    },
+    "@formbricks/web-shell#test": {
+      "cache": false,
+      "dependsOn": ["@formbricks/sdk-core#build"]
+    },
+    "@formbricks/web-shell#test:coverage": {
+      "cache": false,
+      "dependsOn": ["@formbricks/sdk-core#build"]
+    },
+    "@formbricks/web-shell#typecheck": {
+      "dependsOn": ["^typecheck", "@formbricks/sdk-core#build"]
     },
     "@formbricks/workflows#build": {
       "outputs": ["dist/**"]
