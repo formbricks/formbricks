@@ -186,23 +186,46 @@ const toPlainText = (
   return shown;
 };
 
+/** Why a language column is left out of the survey, reported as `sheet_language_skipped`. */
+type TSkippedLanguageCause = "not_in_survey" | "duplicate";
+
 /**
  * Where each of the sheet's language columns goes in the survey: `default` for the default language's
- * text, a code for a translation, or `null` for a language the survey no longer has. The export writes
- * the default language first, so the first column is the default's whenever the survey has no
- * languages, or still has that one as its default.
+ * text, a code for a translation, or `null` when it is left out, with the cause in `skipped`: a language
+ * the survey no longer has, or one an earlier column already writes (two columns for the default text,
+ * say), which never silently overwrites it. Both formats are read with the default language first, so the
+ * first column is the default's whenever the survey has no languages, or still has that one as its default.
  */
-const getTextKeys = (read: TExcelExportRead, survey: TSurvey): Map<string, string | null> => {
+const getTextKeys = (
+  read: TExcelExportRead,
+  survey: TSurvey
+): { keys: Map<string, string | null>; skipped: { code: string; cause: TSkippedLanguageCause }[] } => {
   const defaultCode = survey.languages.find((language) => language.default)?.language.code;
   const codes = new Set(survey.languages.map(({ language }) => language.code));
-  return new Map(
-    read.languages.map(({ code }, index) => {
-      if (code === "default" || code === defaultCode || (index === 0 && survey.languages.length === 0)) {
-        return [code, "default"];
-      }
-      return [code, codes.has(code) ? code : null];
-    })
-  );
+  const keys = new Map<string, string | null>();
+  const skipped: { code: string; cause: TSkippedLanguageCause }[] = [];
+  const taken = new Set<string>();
+  read.languages.forEach(({ code, column }, index) => {
+    // A column not found writes nothing, so it takes no text from a later one (`column_missing`).
+    if (column === null) {
+      keys.set(code, null);
+      return;
+    }
+    const isDefault =
+      code === "default" || code === defaultCode || (index === 0 && survey.languages.length === 0);
+    let key: string | null = null;
+    if (isDefault) key = "default";
+    else if (codes.has(code)) key = code;
+    if (key !== null && taken.has(key)) {
+      keys.set(code, null);
+      skipped.push({ code, cause: "duplicate" });
+      return;
+    }
+    keys.set(code, key);
+    if (key === null) skipped.push({ code, cause: "not_in_survey" });
+    else taken.add(key);
+  });
+  return { keys, skipped };
 };
 
 /** The element id a text key names, for texts that belong to an element: `element.<id>.…`. */
@@ -260,6 +283,7 @@ class ExcelExportApplication {
   private readonly changedElements = new Map<string, number[]>();
   private readonly createdElements = new Set<string>();
   private readonly textKeys: Map<string, string | null>;
+  private readonly skippedLanguages: { code: string; cause: TSkippedLanguageCause }[];
   private readonly textsByKey: Map<string, TSurveyText>;
   /**
    * Where each stored text of the copy is written: the text object itself, not its index path. A question
@@ -276,7 +300,9 @@ class ExcelExportApplication {
     private readonly context: TExcelExportApplyContext
   ) {
     this.survey = structuredClone(source);
-    this.textKeys = getTextKeys(context.read, source);
+    const textKeys = getTextKeys(context.read, source);
+    this.textKeys = textKeys.keys;
+    this.skippedLanguages = textKeys.skipped;
     // Every text the survey has, empty or not: a translation may fill a text the export showed empty.
     this.textsByKey = new Map(walkSurveyTexts(source).map((text) => [text.key, text]));
     this.writeTargets = new Map(
@@ -286,19 +312,11 @@ class ExcelExportApplication {
 
   async run(): Promise<TExcelExportApplied> {
     const { read } = this.context;
+    const skipped = new Map(this.skippedLanguages.map(({ code, cause }) => [code, cause]));
     for (const { code, column } of read.languages) {
-      if (column === null) {
-        this.issues.push({
-          code: "sheet_language_skipped",
-          severity: "warning",
-          params: { code, cause: "column_missing" },
-        });
-      } else if (this.textKeys.get(code) === null) {
-        this.issues.push({
-          code: "sheet_language_skipped",
-          severity: "warning",
-          params: { code, cause: "not_in_survey" },
-        });
+      const cause = column === null ? "column_missing" : skipped.get(code);
+      if (cause) {
+        this.issues.push({ code: "sheet_language_skipped", severity: "warning", params: { code, cause } });
       }
     }
     for (const row of read.duplicateRows) this.skip(row, "duplicate_key");

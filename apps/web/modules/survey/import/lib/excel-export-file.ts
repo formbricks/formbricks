@@ -1,10 +1,12 @@
 import { ZId } from "@formbricks/types/common";
 import {
+  EXCEL_EXPORT_EARLIER_META_ROWS,
   EXCEL_EXPORT_KEY_HEADER,
-  EXCEL_EXPORT_META_FORMAT,
   EXCEL_EXPORT_META_ROWS,
   EXCEL_EXPORT_META_SHEET,
   EXCEL_EXPORT_META_SURVEY_ID,
+  findEarlierLanguageColumns,
+  isEarlierExcelExportMetaLayout,
   isExcelExportMetaLayout,
 } from "@/modules/survey/excel-export/format";
 import { type TZipArchive, openZipArchive } from "@/modules/survey/import/core/zip";
@@ -12,8 +14,10 @@ import { type TZipArchive, openZipArchive } from "@/modules/survey/import/core/z
 /**
  * Whether an `.xlsx` is laid out as a Formbricks Excel export (ENG-6809), told in the browser from a few
  * parts of it: the workbook's meta sheet `formbricks` comes after its first sheet and is laid out as this
- * version writes it (`isExcelExportMetaLayout`, the rule the server's reader holds it to), with a survey
- * id; and the first sheet, the texts, has the key column, `key` in column A.
+ * version or 6.2 wrote it (`isExcelExportMetaLayout`, `isEarlierExcelExportMetaLayout`: the rules the
+ * server's reader holds it to), with a survey id; and the first sheet, the texts, has the key column,
+ * `key` in column A, and, in 6.2's layout, a header row the server can tell the default text's column in
+ * (`findEarlierLanguageColumns`).
  *
  * Without Formbricks AI, the import dialog uploads only such a workbook: the server reads it without AI
  * when the survey it names is one the user may update, and sends any other workbook to the AI document
@@ -94,16 +98,50 @@ const readCells = (sheet: Document, sharedStrings: () => string[]): Map<string, 
   return cells;
 };
 
-/**
- * What an `.xlsx` is to the import dialog: this version's Excel export, one an earlier version wrote
- * (6.2's, format 1: a meta sheet of `surveyId`, `updatedAt`, `format` that maps no column, so it can't
- * update its survey), or any other workbook.
- */
-export type TExcelExportFileKind = "export" | "earlier_export" | "other";
+/** What an `.xlsx` is to the import dialog: an Excel export, this version's or 6.2's, or any other workbook. */
+export type TExcelExportFileKind = "export" | "other";
 
-/** 6.2's meta sheet, format 1: the survey id in A1, the format in A3. */
-const isEarlierExportMeta = (cellAt: (row: number, column: number) => string): boolean =>
-  cellAt(0, 0) === EXCEL_EXPORT_META_SURVEY_ID && cellAt(2, 0) === EXCEL_EXPORT_META_FORMAT;
+/** The meta sheet's layout and the row of its survey id; `null` for a meta sheet of neither. */
+const metaLayoutOf = (
+  cellAt: (row: number, column: number) => string
+): { isEarlier: boolean; surveyIdRow: number } | null => {
+  if (isExcelExportMetaLayout(cellAt)) {
+    return { isEarlier: false, surveyIdRow: EXCEL_EXPORT_META_ROWS.indexOf(EXCEL_EXPORT_META_SURVEY_ID) };
+  }
+  if (isEarlierExcelExportMetaLayout(cellAt)) {
+    return {
+      isEarlier: true,
+      surveyIdRow: EXCEL_EXPORT_EARLIER_META_ROWS.indexOf(EXCEL_EXPORT_META_SURVEY_ID),
+    };
+  }
+  return null;
+};
+
+/** A cell reference's column and row, zero-based: `AB12` → column 27, row 11. */
+const parseReference = (reference: string): { column: number; row: number } | null => {
+  const match = /^([A-Z]{1,3})(\d{1,7})$/.exec(reference);
+  if (!match) return null;
+  let column = 0;
+  for (const letter of match[1]) column = column * 26 + letter.charCodeAt(0) - 64;
+  return { column: column - 1, row: Number(match[2]) - 1 };
+};
+
+/**
+ * The texts sheet's header row, the first whose column A reads `key`, as the server finds it: its texts by
+ * column. `null` without one.
+ */
+const readHeaderRow = (cells: Map<string, string>): string[] | null => {
+  const parsed = [...cells.entries()].flatMap(([reference, text]) => {
+    const at = parseReference(reference);
+    return at ? [{ ...at, text }] : [];
+  });
+  const keyRows = parsed.filter(({ column, text }) => column === 0 && text === EXCEL_EXPORT_KEY_HEADER);
+  if (keyRows.length === 0) return null;
+  const headerRow = Math.min(...keyRows.map(({ row }) => row));
+  const header: string[] = [];
+  for (const { row, column, text } of parsed) if (row === headerRow) header[column] = text;
+  return Array.from(header, (text) => text ?? "");
+};
 
 /** What an opened archive is laid out as; see `TExcelExportFileKind`. */
 export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFileKind => {
@@ -132,21 +170,17 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   const cells = readCells(meta, sharedStringsOf);
 
   const cellAt = (row: number, column: number) => cells.get(`${COLUMNS[column]}${row + 1}`) ?? "";
-  if (isEarlierExportMeta(cellAt)) return "earlier_export";
-  const surveyIdRow = EXCEL_EXPORT_META_ROWS.indexOf(EXCEL_EXPORT_META_SURVEY_ID);
-  if (!isExcelExportMetaLayout(cellAt) || !ZId.safeParse(cellAt(surveyIdRow, 1).trim()).success) {
-    return "other";
-  }
+  const layout = metaLayoutOf(cellAt);
+  if (!layout || !ZId.safeParse(cellAt(layout.surveyIdRow, 1).trim()).success) return "other";
 
   // The texts sheet's key column, as the server finds it: a row whose column A reads `key`.
   const textsId = sheets[0].getAttributeNS(RELATIONSHIPS_NS, "id");
   const textsPart = textsId ? relationships.byId(textsId) : null;
   const texts = textsPart ? parseXml(archive, textsPart) : null;
   if (!texts) return "other";
-  const hasKeyColumn = [...readCells(texts, sharedStringsOf).entries()].some(
-    ([reference, text]) => /^A\d+$/.test(reference) && text === EXCEL_EXPORT_KEY_HEADER
-  );
-  return hasKeyColumn ? "export" : "other";
+  const header = readHeaderRow(readCells(texts, sharedStringsOf));
+  if (!header) return "other";
+  return layout.isEarlier && !findEarlierLanguageColumns(header) ? "other" : "export";
 };
 
 /** What an `.xlsx` the user picked is laid out as. Never throws: unreadable is any other workbook. */

@@ -5519,7 +5519,6 @@
             "xml_depth": "Este documento tem um aninhamento profundo demais para ser lido. Salve-o novamente no Word e importe mais uma vez.",
             "xml_elements": "Este documento contém mais conteúdo do que a importação consegue ler. Divida-o em arquivos menores e importe cada um deles."
           },
-          "earlier_excel_export": "Este arquivo do Excel foi exportado por uma versão anterior do Formbricks, que não consegue atualizar uma pesquisa. Exporte a pesquisa novamente e importe o novo arquivo.",
           "empty_file": "Este arquivo está vazio.",
           "excel_export_other_survey": "Nenhuma linha desta planilha pertence à pesquisa da qual ela foi exportada. Exporte a pesquisa novamente, edite esse arquivo e importe-o.",
           "failed": "A importação falhou. Tente novamente.",
@@ -5628,6 +5627,7 @@
           "script_dropped": "Um script foi removido do texto.",
           "sheet_formatting_dropped": "A linha {row} ({language}) tinha formatação, como negrito ou links. O texto editado está sem formatação.",
           "sheet_language_skipped_column_missing": "A coluna {code} não foi encontrada, então os textos dela foram deixados de fora. O cabeçalho foi alterado?",
+          "sheet_language_skipped_duplicate": "Outra coluna já contém os textos que a coluna {code} gravaria, então ela foi ignorada.",
           "sheet_language_skipped_not_in_survey": "Esta pesquisa não tem mais o idioma {code}, então a coluna dele foi deixada de fora.",
           "sheet_option_added": "A linha {row} adiciona uma opção ou um campo a uma pergunta.",
           "sheet_question_added": "A linha {row} adiciona uma pergunta, em um novo bloco após a pergunta acima dela. Confira as configurações e a lógica dela no editor.",

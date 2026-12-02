@@ -7,6 +7,7 @@ import { V3_SURVEY_MAX_BLOCKS } from "@/app/api/v3/surveys/schemas";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
 import { getElementDefaults, universalElementPresets } from "@/modules/survey/lib/element-presets";
+import { toEarlierExcelExport } from "./__fixtures__/earlier-export";
 import { editExcelExport, rowOf } from "./__fixtures__/edit-sheet";
 import { readExportBytes } from "./__fixtures__/read-export";
 import { createIcuTranslate } from "./__fixtures__/translate";
@@ -728,5 +729,227 @@ describe("applyExcelExport: columns", () => {
     );
 
     expect(elementOf(applied.survey, "moved").type).toBe("openText");
+  });
+});
+
+describe("applyExcelExport: columns that would write the same texts", () => {
+  test("lets a column a header change left out take no texts from one that writes them", async () => {
+    const sheet = readExportBytes(
+      editExcelExport(exported(), (rows) => {
+        rows[rowOf(rows, "element.open.placeholder")][EN] = "Write here";
+        return rows;
+      })
+    );
+    // The default language's column not found, and another that writes the default text.
+    const read = {
+      ...sheet,
+      languages: [{ code: "en", column: null }, { code: "default", column: EN }, ...sheet.languages.slice(1)],
+      rows: sheet.rows.map((row) => ({
+        ...row,
+        cells: new Map([...row.cells, ["default", row.cells.get("en") ?? ""]]),
+      })),
+    };
+    const applied = await applyExcelExport(SURVEY, {
+      read,
+      labels: createExcelExportLabels([t]),
+      newElement: () => {
+        throw new Error("no rows are added");
+      },
+      t,
+      truncatedSuffix: t("workspace.surveys.export.excel.truncated"),
+    });
+
+    expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
+      "Write here"
+    );
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "en", cause: "column_missing" },
+        },
+      ])
+    );
+    expect(applied.issues).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ params: expect.objectContaining({ cause: "duplicate" }) }),
+      ])
+    );
+  });
+});
+
+describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
+  const earlier = (survey: TSurvey = SURVEY) =>
+    toEarlierExcelExport(exported(survey), {
+      surveyId: survey.id,
+      updatedAt: new Date(survey.updatedAt).toISOString(),
+    });
+
+  test("keeps every question and text of a sheet as it was exported", async () => {
+    const applied = await importSheet((rows) => rows, { bytes: earlier() });
+
+    expect(elementsOf(applied.survey)).toHaveLength(elementsOf(SURVEY).length);
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(applied.survey.welcomeCard).toEqual(SURVEY.welcomeCard);
+    expect(applied.survey.endings).toEqual(SURVEY.endings);
+    expect(applied.issues).toEqual([{ code: "texts_updated", severity: "info", params: { count: 0 } }]);
+  });
+
+  test("writes its edited cells into their texts, in each language, the default's included", async () => {
+    const applied = await importSheet(
+      (rows) => {
+        rows[rowOf(rows, "element.open.placeholder")][DE] = "Schreib hier";
+        rows[rowOf(rows, "element.single.choice.no.label")][EN] = "Nope";
+        return rows;
+      },
+      { bytes: earlier() }
+    );
+
+    expect(elementOf(applied.survey, "open").placeholder).toEqual({
+      default: "Type here",
+      de: "Schreib hier",
+    });
+    expect((elementOf(applied.survey, "single").choices as { label: unknown }[])[1].label).toEqual({
+      default: "Nope",
+      de: "Nein",
+    });
+    expect(applied.issues[0]).toEqual({ code: "texts_updated", severity: "info", params: { count: 2 } });
+  });
+
+  test("adds a question from a row whose Type it reads, as this version's export does", async () => {
+    const applied = await importSheet((rows) => [...rows, added("new_q", "Free text", "New?", "Neu?")], {
+      bytes: earlier(),
+    });
+
+    expect(elementOf(applied.survey, "new_q")).toMatchObject({
+      type: "openText",
+      headline: { default: "New?", de: "Neu?" },
+    });
+  });
+
+  test("writes the one text column of a survey without languages into its default text", async () => {
+    const plain = { ...structuredClone(SURVEY), languages: [] } as TSurvey;
+    const applied = await importSheet(
+      (rows) => {
+        rows[rowOf(rows, "element.open.placeholder")][EN] = "Write here";
+        return rows;
+      },
+      { survey: plain, bytes: earlier(plain) }
+    );
+
+    expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
+      "Write here"
+    );
+  });
+
+  test("never writes a column a reviewer added to a survey without languages into its text, and reports it", async () => {
+    const plain = { ...structuredClone(SURVEY), languages: [] } as TSurvey;
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => {
+          if (index === 0) return [...row, "Deutsch (de) – Entwurf", "Notes (internal)", "Notes (default)"];
+          const added = [...row, "Übersetzung", "a note", "another note"];
+          if (row[0] === "element.open.placeholder") added[EN] = "Write here";
+          return added;
+        }),
+      { survey: plain, bytes: earlier(plain) }
+    );
+
+    expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
+      "Write here"
+    );
+    expect(elementOf(applied.survey, "open").headline).toEqual(elementOf(plain, "open").headline);
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "sheet_language_skipped",
+          params: { code: "de", cause: "not_in_survey" },
+        }),
+        expect.objectContaining({
+          code: "sheet_language_skipped",
+          params: { code: "internal", cause: "not_in_survey" },
+        }),
+      ])
+    );
+    expect(applied.issues[0]).toEqual({ code: "texts_updated", severity: "info", params: { count: 1 } });
+  });
+
+  test("never writes a column a reviewer added to a survey with languages, and reports it", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => {
+          if (index === 0) return [...row, "Notes (internal) by Anna"];
+          const added = [...row, "a note"];
+          if (row[0] === "element.open.placeholder") added[DE] = "Schreib hier";
+          return added;
+        }),
+      { bytes: earlier() }
+    );
+
+    expect(elementOf(applied.survey, "open").placeholder).toEqual({
+      default: "Type here",
+      de: "Schreib hier",
+    });
+    expect(elementOf(applied.survey, "open").headline).toEqual(elementOf(SURVEY, "open").headline);
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "internal", cause: "not_in_survey" },
+        },
+      ])
+    );
+  });
+
+  test("writes the default language's column into the default text when the survey lost its languages after the export", async () => {
+    const plain = { ...structuredClone(SURVEY), languages: [] } as TSurvey;
+    const applied = await importSheet(
+      (rows) => {
+        rows[rowOf(rows, "element.open.placeholder")][EN] = "Write here";
+        return rows;
+      },
+      { survey: plain, bytes: earlier() }
+    );
+
+    expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
+      "Write here"
+    );
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "not_in_survey" },
+        },
+      ])
+    );
+  });
+
+  test("leaves out a second column for the default text rather than writing over it, and reports it", async () => {
+    // A survey that had no languages when 6.2 exported it, and has since gained English as its default: a
+    // reviewer's English column would write the same texts as the Text column.
+    const plain = { ...structuredClone(SURVEY), languages: [] } as TSurvey;
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => {
+          if (index === 0) return [...row, "English (en)"];
+          const added = [...row, "overwritten"];
+          if (row[0] === "element.open.placeholder") added[EN] = "Write here";
+          return added;
+        }),
+      { bytes: earlier(plain) }
+    );
+
+    expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
+      "Write here"
+    );
+    expect(JSON.stringify(applied.survey)).not.toContain("overwritten");
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        { code: "sheet_language_skipped", severity: "warning", params: { code: "en", cause: "duplicate" } },
+      ])
+    );
   });
 });

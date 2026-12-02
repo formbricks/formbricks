@@ -5519,7 +5519,6 @@
             "xml_depth": "Dit document is te diep genest om te lezen. Sla het opnieuw op in Word en importeer het nog een keer.",
             "xml_elements": "Dit document bevat meer inhoud dan de import kan lezen. Splits het op in kleinere bestanden en importeer elk bestand apart."
           },
-          "earlier_excel_export": "Dit Excel-bestand is geëxporteerd met een eerdere versie van Formbricks, die een enquête niet kan bijwerken. Exporteer de enquête opnieuw en importeer het nieuwe bestand.",
           "empty_file": "Dit bestand is leeg.",
           "excel_export_other_survey": "Geen enkele rij in dit werkblad hoort bij de enquête waaruit het is geëxporteerd. Exporteer de enquête opnieuw, bewerk dat bestand en importeer het.",
           "failed": "De import is mislukt. Probeer het opnieuw.",
@@ -5628,6 +5627,7 @@
           "script_dropped": "Er is een script uit de tekst verwijderd.",
           "sheet_formatting_dropped": "Rij {row} ({language}) bevatte opmaak, zoals vet of links. De bewerkte tekst is platte tekst.",
           "sheet_language_skipped_column_missing": "De kolom {code} is niet gevonden, dus de bijbehorende teksten zijn weggelaten. Is de kolomkop gewijzigd?",
+          "sheet_language_skipped_duplicate": "Een andere kolom bevat al de teksten die de kolom {code} zou schrijven, dus deze is weggelaten.",
           "sheet_language_skipped_not_in_survey": "Deze vragenlijst heeft de taal {code} niet meer, dus de kolom is weggelaten.",
           "sheet_option_added": "Rij {row} voegt een optie of een veld toe aan een vraag.",
           "sheet_question_added": "Rij {row} voegt een vraag toe, in een nieuw blok na de vraag erboven. Controleer de instellingen en logica ervan in de editor.",

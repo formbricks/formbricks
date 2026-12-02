@@ -1,12 +1,14 @@
 import { describe, expect, test } from "vitest";
 import * as XLSX from "xlsx";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { SurveyImportInputError } from "@/modules/survey/import/core/errors";
 import { SURVEY_IMPORT_SHEET_MAX_CELL_CHARS } from "@/modules/survey/import/limits";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { toEarlierExcelExport } from "./__fixtures__/earlier-export";
 import { editExcelExport } from "./__fixtures__/edit-sheet";
 import { readExportBytes } from "./__fixtures__/read-export";
 import { createIcuTranslate } from "./__fixtures__/translate";
-import { EXCEL_EXPORT_META_SHEET } from "./format";
+import { EXCEL_EXPORT_META_SHEET, readEarlierLanguageHeader } from "./format";
 import { EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS } from "./limits";
 import { ExcelExportNotRecognizedError } from "./read";
 import { writeExcelExport } from "./write";
@@ -161,14 +163,14 @@ describe("excelExportFromBook", () => {
     expect(
       refusalOf(() => read(editExcelExport(exported(), (rows) => rows.map(([, ...rest]) => ["", ...rest]))))
     ).toBe("not_recognized");
-    // 6.2's export, format 1: its meta sheet names the survey but maps no column.
+    // A meta sheet laid out as 6.2's, of a format it never wrote.
     expect(
       refusalOf(() =>
         read(
           editMeta(exported(), () => [
             ["surveyId", "clsurvey0000000000000001"],
             ["updatedAt", "2026-11-01T00:00:00.000Z"],
-            ["format", "1"],
+            ["format", "2"],
           ])
         )
       )
@@ -185,5 +187,226 @@ describe("excelExportFromBook", () => {
         )
       )
     ).toBe("not_recognized");
+  });
+});
+
+describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () => {
+  const EXPORTED_AT = "2026-11-01T00:00:00.000Z";
+  const earlier = (bytes: Uint8Array = exported()) =>
+    toEarlierExcelExport(bytes, { surveyId: EVERY_TEXT_SURVEY.id, updatedAt: EXPORTED_AT });
+
+  test("reads its rows as this version's: languages by the code their headers end in, ID and Type where 6.2 wrote them", () => {
+    const sheet = read(earlier());
+    const current = read(exported());
+
+    expect(sheet.locale).toBeNull();
+    expect(sheet.surveyId).toBe(EVERY_TEXT_SURVEY.id);
+    expect(sheet.updatedAt).toBe(EXPORTED_AT);
+    // The default language's header, "English (en) — default", names its code as the others do.
+    expect(sheet.languages).toEqual(current.languages);
+    expect(sheet.rows).toEqual(current.rows);
+    expect(sheet.duplicateRows).toEqual([]);
+  });
+
+  test("reads the headers every locale wrote, including CJK ones without a space", () => {
+    for (const locale of ["de-DE", "ja-JP", "zh-Hans-CN"]) {
+      const sheet = read(
+        earlier(writeExcelExport({ survey: EVERY_TEXT_SURVEY, t: createIcuTranslate(locale), locale }))
+      );
+      expect(sheet.languages, locale).toEqual([
+        { code: "en", column: 3 },
+        { code: "de", column: 4 },
+      ]);
+    }
+  });
+
+  test("finds a language column 6.2 wrote wherever it was moved, and reads ID and Type where 6.2 wrote them", () => {
+    const sheet = read(
+      earlier(
+        editExcelExport(exported(), (rows) =>
+          rows.map(([key, id, type, en, de, logic]) => [key, id, type, logic, de, en])
+        )
+      )
+    );
+
+    // The default language's column first, wherever it is: the one `getTextKeys` writes into the default.
+    expect(sheet.languages).toEqual([
+      { code: "en", column: 5 },
+      { code: "de", column: 4 },
+    ]);
+    expect(sheet.rows.find((row) => row.key === "element.open.headline")).toMatchObject({
+      questionId: "open",
+      type: "Free text",
+      cells: new Map([
+        ["de", "Was sollen wir verbessern?"],
+        ["en", "What should we improve?"],
+      ]),
+    });
+  });
+
+  test("reads the one text column of a survey without languages by its header, whatever a reviewer added", () => {
+    const plain = { ...structuredClone(EVERY_TEXT_SURVEY), languages: [] } as TSurvey;
+    const bytes = earlier(writeExcelExport({ survey: plain, t, locale: "en-US" }));
+
+    expect(read(bytes).languages).toEqual([{ code: "default", column: 3 }]);
+    // A comment column, a translation and a note naming a code: the text column stays first, the default's;
+    // the coded ones follow, for the apply to check against the survey's languages, even one with text
+    // after its code, as only the default language's header had in a survey with languages. `(default)`
+    // names no language, so it never reaches the default text.
+    const added = editExcelExport(bytes, (rows) =>
+      rows.map((row, index) => [
+        ...row,
+        index === 0 ? "Comments" : "",
+        index === 0 ? "Deutsch (de)" : "",
+        index === 0 ? "Notes (internal) by Anna" : "",
+        index === 0 ? "Notes (default)" : "",
+      ])
+    );
+    expect(read(earlier(added)).languages).toEqual([
+      { code: "default", column: 3 },
+      { code: "de", column: 6 },
+      { code: "internal", column: 7 },
+    ]);
+    // Its Logic column deleted.
+    expect(
+      read(earlier(editExcelExport(bytes, (rows) => rows.map((row) => row.slice(0, 4))))).languages
+    ).toEqual([{ code: "default", column: 3 }]);
+  });
+
+  test("never reads `(default)` in a header as a language, so a note cannot write the default text", () => {
+    const languages = read(earlier(exported())).languages;
+    const noted = editExcelExport(exported(), (rows) =>
+      rows.map((row, index) => [...row, index === 0 ? "Notes (default)" : "a note"])
+    );
+    expect(read(earlier(noted)).languages).toEqual(languages);
+  });
+
+  test("is no export it reads when no column can be told for the default text", () => {
+    const plain = { ...structuredClone(EVERY_TEXT_SURVEY), languages: [] } as TSurvey;
+    const bytes = earlier(writeExcelExport({ survey: plain, t, locale: "en-US" }));
+
+    // The text column renamed, or deleted so that Logic sits where it was.
+    expect(
+      refusalOf(() =>
+        read(
+          earlier(
+            editExcelExport(bytes, (rows) => rows.map((row, i) => (i === 0 ? row.with(3, "Texts") : row)))
+          )
+        )
+      )
+    ).toBe("not_recognized");
+    expect(
+      refusalOf(() =>
+        read(
+          earlier(editExcelExport(bytes, (rows) => rows.map((row) => [...row.slice(0, 3), ...row.slice(4)])))
+        )
+      )
+    ).toBe("not_recognized");
+    // A survey with languages whose default column lost its marker: never guessed from the others.
+    expect(
+      refusalOf(() =>
+        read(
+          earlier(
+            editExcelExport(exported(), (rows) =>
+              rows.map((row, i) => (i === 0 ? row.with(3, "English (en)") : row))
+            )
+          )
+        )
+      )
+    ).toBe("not_recognized");
+  });
+
+  test("reads a language named twice from its first column, as this version's headers are", () => {
+    const languages = read(earlier()).languages;
+    const twice = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [...row, index === 0 ? `${row[4]} – geprüft` : "geprüft"])
+      )
+    );
+
+    expect(read(twice).languages).toEqual(languages);
+  });
+
+  test("reads the default language from the column 6.2 marked, past a plain copy of it", () => {
+    const copied = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, 3),
+          index === 0 ? "English (en)" : "a copy",
+          ...row.slice(3),
+        ])
+      )
+    );
+
+    expect(read(copied).languages).toEqual([
+      { code: "en", column: 4 },
+      { code: "de", column: 5 },
+    ]);
+  });
+
+  test("reads a column a reviewer added to a survey with languages as a language's, whatever follows its code", () => {
+    const noted = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [
+          ...row,
+          index === 0 ? "Notes (internal) by Anna" : "a note",
+          index === 0 ? "Kommentar (intern)" : "ein Kommentar",
+        ])
+      )
+    );
+
+    expect(read(noted).languages).toEqual([
+      { code: "en", column: 3 },
+      { code: "de", column: 4 },
+      { code: "internal", column: 6 },
+      { code: "intern", column: 7 },
+    ]);
+  });
+
+  test("never takes a reviewer's column for the default text when 6.2's marker for it is gone", () => {
+    const plain = { ...structuredClone(EVERY_TEXT_SURVEY), languages: [] } as TSurvey;
+    const renamed = earlier(
+      editExcelExport(writeExcelExport({ survey: plain, t, locale: "en-US" }), (rows) =>
+        rows.map((row, index) =>
+          index === 0 ? [...row.with(3, "Texts"), "Notes (internal) — draft"] : [...row, "a note"]
+        )
+      )
+    );
+
+    expect(refusalOf(() => read(renamed))).toBe("not_recognized");
+  });
+
+  // Pinned to the strings 6.2 wrote (origin/release/6.2's locales), not to today's writer.
+  test.each([
+    [["key", "Frage-ID", "Typ", "Englisch (en) — Standard", "Deutsch (de)", "Logik"]],
+    [["key", "質問ID", "タイプ", "英語(en)— デフォルト", "ドイツ語(de)", "ロジック"]],
+    [["key", "Fråge-ID", "Typ", "Engelska (en) – standard", "Tyska (de)", "Logik"]],
+    [["key", "Question ID", "Type", "English (en) — default", "German (de)", "Logic"]],
+  ])("reads 6.2's own header row %j", (header) => {
+    const sheet = read(earlier(editExcelExport(exported(), (rows) => [header, ...rows.slice(1)])));
+
+    expect(sheet.languages).toEqual([
+      { code: "en", column: 3 },
+      { code: "de", column: 4 },
+    ]);
+  });
+});
+
+describe("readEarlierLanguageHeader", () => {
+  test.each([
+    ["English (en) — default", { code: "en", isDefault: true }],
+    ["English (en)   —   default ", { code: "en", isDefault: true }],
+    ["Svenska (sv) – standard", { code: "sv", isDefault: true }],
+    ["Deutsch (de) – geprüft", { code: "de", isDefault: false }],
+    ["Notes (internal) by Anna", { code: "internal", isDefault: false }],
+    ["Deutsch (de)", { code: "de", isDefault: false }],
+    ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false }],
+    ["英語(en)— デフォルト", { code: "en", isDefault: true }],
+    ["英語（en）", { code: "en", isDefault: false }],
+    ["Text", null],
+    ["Logic", null],
+    ["()", null],
+  ])("%s", (header, expected) => {
+    expect(readEarlierLanguageHeader(header)).toEqual(expected);
   });
 });
