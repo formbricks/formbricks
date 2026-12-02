@@ -18,9 +18,9 @@ const isLogoPlacement = (value: string): value is TBrandKitLogoPlacement =>
 
 /** Where the picture's logo block sits on the page (top placements) or on the card. */
 const PICTURE_LOGO_CLASS: Record<TBrandKitLogoPlacement, string> = {
-  topLeft: "top-2 left-2",
-  topCenter: "top-2 left-1/2 -translate-x-1/2",
-  topRight: "top-2 right-2",
+  topLeft: "top-3 left-3",
+  topCenter: "top-3 left-1/2 -translate-x-1/2",
+  topRight: "top-3 right-3",
   card: "top-2 left-2",
 };
 
@@ -67,10 +67,16 @@ export const KitLogoPlacementField = ({ value, onChange }: Readonly<KitLogoPlace
             </div>
           ))}
         </RadioGroup>
-        <div aria-hidden="true" className="relative h-28 w-full rounded-sm bg-slate-200">
+        {/* A link survey page in miniature: the page, the survey card centred on it, the logo block. */}
+        <div aria-hidden="true" className="relative aspect-[16/10] w-full max-w-xs rounded-md bg-slate-200">
           {isOnCard ? null : logoBlock}
-          <div className="absolute inset-x-6 top-7 bottom-3 rounded-sm bg-white">
+          <div className="absolute inset-x-[22%] top-[28%] bottom-[14%] rounded-md bg-white p-2 shadow-xs">
             {isOnCard ? logoBlock : null}
+            <div className={cn("space-y-1.5", isOnCard ? "pt-5" : "pt-1")}>
+              <div className="h-1.5 w-3/4 rounded-full bg-slate-300" />
+              <div className="h-1.5 w-1/2 rounded-full bg-slate-200" />
+            </div>
+            <div className="absolute right-2 bottom-2 h-2.5 w-8 rounded-sm bg-slate-400" />
           </div>
         </div>
       </div>
