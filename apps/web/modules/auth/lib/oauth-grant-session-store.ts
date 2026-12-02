@@ -1,5 +1,6 @@
 import { APIError } from "better-auth/api";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { withoutCookies } from "./cookie-name";
 import { getActiveSessionByToken } from "./proxy-session";
 
 /**
@@ -17,36 +18,12 @@ const OAUTH_GRANT_PATHS: ReadonlySet<string> = new Set([
   "/oauth2/update-consent",
 ]);
 
-// The matcher below must read a cookie name the way Better Auth's parsers do. `better-auth-trust-device-gate.ts`
-// carries an older copy that does not (ENG-7559); fix both together when that ticket is picked up.
-
 /** `<name>` and its chunks `<name>.0`, `<name>.1`, …: Better Auth splits a large cookie cache value. */
 const isCookieNamedOrChunkOf = (cookieName: string, name: string): boolean =>
   name === cookieName ||
   (name.startsWith(`${cookieName}.`) && /^\d+$/.test(name.slice(cookieName.length + 1)));
 
-/**
- * The readers (better-call's and Better Auth's `parseCookies`) trim whitespace around the cookie name, so
- * `session_data =jwt` is the cache cookie to them. Match the same way: trim the name, and ignore a segment
- * with no `=`, which neither parser reads. `String.trim` removes a superset of what they do, which only
- * over-strips.
- */
-const cookieNameOf = (pair: string): string | null => {
-  const eq = pair.indexOf("=");
-  return eq === -1 ? null : pair.slice(0, eq).trim();
-};
-
-/** The `Cookie` header without the segments `matches` selects by name. Keeps segments with no `=`. */
-const withoutCookies = (cookieHeader: string, matches: (name: string) => boolean): string =>
-  cookieHeader
-    .split(";")
-    .filter((pair) => {
-      const name = cookieNameOf(pair);
-      return name === null || !matches(name);
-    })
-    .join(";")
-    .trim();
-
+/** Names are read the way Better Auth's parsers read them, so `session_data =jwt` is stripped too. */
 const withoutCookieAndChunks = (cookieHeader: string, cookieName: string): string =>
   withoutCookies(cookieHeader, (name) => isCookieNamedOrChunkOf(cookieName, name));
 
