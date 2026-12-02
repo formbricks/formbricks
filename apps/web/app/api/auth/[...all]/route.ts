@@ -1,5 +1,6 @@
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { settleAccountDeletionWithoutHook } from "@/modules/account/lib/better-auth-account-deletion";
 import { auth, getDeclaredAuthPaths } from "@/modules/auth/lib/auth";
 import { withAuthRequestBodyLimit } from "@/modules/auth/lib/auth-request-body-limit";
 import {
@@ -23,7 +24,11 @@ import {
   type TOAuthStateCookieDiagnosis,
   diagnoseOAuthStateCookie,
 } from "@/modules/auth/lib/oauth-state-cookie-diagnosis";
-import { type TCommittedAuthChange, trackPostCommit } from "@/modules/auth/lib/post-commit-outcome";
+import {
+  ACCOUNT_DELETION_PATHS,
+  type TCommittedAuthChange,
+  trackPostCommit,
+} from "@/modules/auth/lib/post-commit-outcome";
 import { retrySessionCacheCleanup } from "@/modules/auth/lib/session-revocation";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
 
@@ -78,8 +83,9 @@ const diagnoseCallbackStateCookie = async (
 };
 
 /**
- * The answer for a reset or a deletion whose write ran but that Better Auth then failed, because its
- * session-cache cleanup threw afterwards (1.7.28+). The change happened, so say so instead of a 500: retry
+ * The answer for a reset or a deletion whose write ran but that Better Auth then failed: its session-cache
+ * cleanup threw afterwards (1.7.28+), or, for a deletion, a Redis read failed before the after-delete hook
+ * was queued (`settleAccountDeletionWithoutHook`). The change happened, so say so instead of a 500: retry
  * the cleanup once, then answer as a clean reset or deletion would (see committed-change-response.ts).
  * Better Auth's own `onError` has already logged the failure itself.
  */
@@ -105,6 +111,19 @@ const committedChangeResponse = async (
     sessionData: authCookies.sessionData,
     dontRememberToken: authCookies.dontRememberToken,
   });
+};
+
+/**
+ * The change a failed request committed: the one its after-commit hook recorded or, for a deletion whose hook
+ * never ran, the one {@link settleAccountDeletionWithoutHook} finds and finishes.
+ */
+const committedChangeOf = async (
+  outcome: Awaited<ReturnType<typeof trackPostCommit>>,
+  path: string
+): Promise<TCommittedAuthChange | undefined> => {
+  if (outcome.committed) return outcome.committed;
+  if (!outcome.deletionCandidate || !ACCOUNT_DELETION_PATHS.has(path)) return undefined;
+  return settleAccountDeletionWithoutHook(outcome.deletionCandidate);
 };
 
 /** `auth.handler` inside the request contexts its hooks read (see the handler's note for each). */
@@ -178,11 +197,12 @@ const handler = async (request: Request): Promise<Response> => {
     // Reports a reset or deletion that committed even when Better Auth then fails the request.
     const outcome = await trackPostCommit(() => runAuthHandler(mappedRequest, requestContext));
     const failed = !outcome.ok || outcome.value.status >= 500;
-    if (failed && isCommittedChangeOn(outcome.committed, path)) {
+    const committed = failed ? await committedChangeOf(outcome, path) : undefined;
+    if (isCommittedChangeOn(committed, path)) {
       return await committedChangeResponse(
         mappedRequest,
         path,
-        outcome.committed,
+        committed,
         outcome.ok ? { status: outcome.value.status } : { error: outcome.error }
       );
     }

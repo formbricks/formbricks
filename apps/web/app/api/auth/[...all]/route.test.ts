@@ -2,7 +2,7 @@ import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { getBetterAuthRequestContext } from "@/modules/auth/lib/better-auth-request-context";
-import { recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
+import { recordDeletionCandidate, recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { GET, POST } from "./route";
 
 // Mock the BA instance + the SSO request-context wrapper so the route's delegation can be asserted
@@ -14,7 +14,7 @@ import { GET, POST } from "./route";
 // NOT mocked: what needs proving is that this route wires them correctly, and a mock of either would
 // assert the test's own arrangement instead. `api` mirrors the shape route.ts reads the label
 // vocabulary from — each endpoint function carries its declared path.
-const { handlerMock, runWithCtxMock, authContextMock, retryCleanupMock } = vi.hoisted(() => ({
+const { handlerMock, runWithCtxMock, authContextMock, retryCleanupMock, settleMock } = vi.hoisted(() => ({
   // Parameter declared even though the body ignores it: `mock.calls` is typed from the signature, so
   // without it `calls[0]` is a zero-length tuple and every `calls[0][0]` read below is a type error.
   handlerMock: vi.fn(async (_request: Request) => new Response("ok", { status: 200 })),
@@ -30,6 +30,7 @@ const { handlerMock, runWithCtxMock, authContextMock, retryCleanupMock } = vi.ho
     },
   })),
   retryCleanupMock: vi.fn(async (_userId: string) => false),
+  settleMock: vi.fn(async (_user: { id: string }) => undefined as unknown),
 }));
 
 vi.mock("@/modules/auth/lib/auth", () => {
@@ -64,6 +65,9 @@ vi.mock("@/modules/auth/lib/auth", () => {
 });
 vi.mock("@formbricks/logger", () => ({
   logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn(), debug: vi.fn(), withContext: vi.fn() },
+}));
+vi.mock("@/modules/account/lib/better-auth-account-deletion", () => ({
+  settleAccountDeletionWithoutHook: settleMock,
 }));
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
   retrySessionCacheCleanup: retryCleanupMock,
@@ -368,6 +372,8 @@ describe("[...all] Better Auth route — a change written before Better Auth fai
     handlerMock.mockReset();
     retryCleanupMock.mockReset();
     retryCleanupMock.mockResolvedValue(false);
+    settleMock.mockReset();
+    settleMock.mockResolvedValue(undefined);
   });
 
   /** Better Auth writing the change, then failing in the cache cleanup: a 500 response, or a throw. */
@@ -443,5 +449,74 @@ describe("[...all] Better Auth route — a change written before Better Auth fai
       POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }))
     ).rejects.toThrow("db down");
     expect(retryCleanupMock).not.toHaveBeenCalled();
+  });
+
+  describe("a deletion whose after-delete hook never ran", () => {
+    const candidate = { id: "user_1", email: "a@example.com" };
+    /** Better Auth deleting the user, then failing before it queues `user.delete.after`. */
+    const deleteThenFailBeforeHook = () =>
+      handlerMock.mockImplementationOnce(async () => {
+        recordDeletionCandidate(candidate as never);
+        throw new Error("active-sessions read failed");
+      });
+
+    test("answers as deleted once the settlement finds the user gone", async () => {
+      settleMock.mockResolvedValueOnce({ kind: "account-deletion", userId: "user_1" });
+      deleteThenFailBeforeHook();
+
+      const response = await POST(
+        new Request("http://localhost/api/auth/delete-user", {
+          method: "POST",
+          headers: { cookie: "formbricks.session_token=t" },
+        })
+      );
+
+      expect(settleMock).toHaveBeenCalledWith(candidate);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ success: true, message: "User deleted" });
+      expect(response.headers.getSetCookie()[0]).toMatch(/^formbricks\.session_token=; Max-Age=0/);
+      expect(retryCleanupMock).toHaveBeenCalledWith("user_1");
+    });
+
+    test("redirects the emailed link once the settlement finds the user gone", async () => {
+      settleMock.mockResolvedValueOnce({ kind: "account-deletion", userId: "user_1" });
+      deleteThenFailBeforeHook();
+
+      const response = await GET(
+        new Request(
+          "http://localhost/api/auth/delete-user/callback?token=t&callbackURL=%2Fauth%2Faccount-deleted"
+        )
+      );
+
+      expect(response.status).toBe(302);
+      expect(response.headers.get("location")).toBe("/auth/account-deleted");
+    });
+
+    test("keeps the failure when the settlement finds the user still there", async () => {
+      deleteThenFailBeforeHook();
+
+      await expect(
+        POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }))
+      ).rejects.toThrow("active-sessions read failed");
+      expect(retryCleanupMock).not.toHaveBeenCalled();
+    });
+
+    test("doesn't settle when the hook already recorded the deletion, or on a success, or another route", async () => {
+      writeThenFail("account-deletion", "throw");
+      await POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }));
+
+      handlerMock.mockImplementationOnce(async () => {
+        recordDeletionCandidate(candidate as never);
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      });
+      await POST(new Request("http://localhost/api/auth/delete-user", { method: "POST" }));
+
+      deleteThenFailBeforeHook();
+      await expect(
+        POST(new Request("http://localhost/api/auth/reset-password", { method: "POST" }))
+      ).rejects.toThrow();
+
+      expect(settleMock).not.toHaveBeenCalled();
+    });
   });
 });

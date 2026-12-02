@@ -1,4 +1,5 @@
 import "server-only";
+import type { User } from "better-auth";
 import { AsyncLocalStorage } from "node:async_hooks";
 
 /** The Better Auth route that resets a password with an emailed token. */
@@ -16,7 +17,12 @@ export interface TCommittedAuthChange {
   userId: string;
 }
 
-const store = new AsyncLocalStorage<{ committed?: TCommittedAuthChange }>();
+interface TPostCommitState {
+  committed?: TCommittedAuthChange;
+  deletionCandidate?: User;
+}
+
+const store = new AsyncLocalStorage<TPostCommitState>();
 
 /**
  * Record, from an after-commit database hook, that this request's reset or deletion committed. A no-op
@@ -25,6 +31,17 @@ const store = new AsyncLocalStorage<{ committed?: TCommittedAuthChange }>();
 export const recordPostCommit = (change: TCommittedAuthChange): void => {
   const current = store.getStore();
   if (current) current.committed = change;
+};
+
+/**
+ * Record, from the deletion's `beforeDelete`, the user this request is about to delete, once every guard has
+ * passed. If Better Auth then deletes the row but fails before queueing its after-delete hook, the caller can
+ * still tell the deletion happened and finish it (see `settleAccountDeletionWithoutHook`). A no-op outside
+ * {@link trackPostCommit}.
+ */
+export const recordDeletionCandidate = (user: User): void => {
+  const current = store.getStore();
+  if (current) current.deletionCandidate = user;
 };
 
 /**
@@ -38,16 +55,15 @@ export const recordPostCommit = (change: TCommittedAuthChange): void => {
 export const trackPostCommit = async <T>(
   run: () => Promise<T>
 ): Promise<
-  | { ok: true; value: T; committed?: TCommittedAuthChange }
-  | { ok: false; error: unknown; committed?: TCommittedAuthChange }
+  ({ ok: true; value: T } & TPostCommitState) | ({ ok: false; error: unknown } & TPostCommitState)
 > => {
-  const state: { committed?: TCommittedAuthChange } = {};
+  const state: TPostCommitState = {};
   return store.run(state, async () => {
     try {
       const value = await run();
-      return { ok: true as const, value, committed: state.committed };
+      return { ok: true as const, value, ...state };
     } catch (error) {
-      return { ok: false as const, error, committed: state.committed };
+      return { ok: false as const, error, ...state };
     }
   });
 };

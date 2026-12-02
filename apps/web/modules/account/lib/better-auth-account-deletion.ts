@@ -11,9 +11,15 @@ import { DEFAULT_LOCALE } from "@/lib/constants";
 import { markInstanceSetupCompleted } from "@/lib/instance/service";
 import { deleteOrganization, getOrganizationsWhereUserIsSingleOwner } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { deleteBrevoCustomerByEmail } from "@/modules/auth/lib/brevo";
-import { ACCOUNT_DELETION_PATHS, recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
+import {
+  ACCOUNT_DELETION_PATHS,
+  type TCommittedAuthChange,
+  recordDeletionCandidate,
+  recordPostCommit,
+} from "@/modules/auth/lib/post-commit-outcome";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { sendAccountDeletedEmail } from "@/modules/email";
@@ -78,6 +84,9 @@ export const accountDeletionBeforeDelete: NonNullable<DeleteUserConfig["beforeDe
     await deleteOrganization(organization.id);
   }
   await prisma.invite.deleteMany({ where: { creatorId: user.id } });
+
+  // Every guard passed: Better Auth deletes this user next (see `settleAccountDeletionWithoutHook`).
+  recordDeletionCandidate(user);
 };
 
 /**
@@ -152,6 +161,47 @@ export const accountDeletionAfterUserDelete = async (
   // Tells the auth route the user is gone, even if Better Auth then fails the request.
   recordPostCommit({ kind: "account-deletion", userId: deleted.id });
   await accountDeletionAfterDelete(deleted);
+};
+
+/**
+ * Finish a deletion whose after-delete hook never ran: Better Auth deleted the user, then failed before
+ * queueing `user.delete.after`. In 1.7.29 `deleteUser` reads the user's active-session index from Redis after
+ * deleting the row and before the hooks are queued, and our adapter runs without transactions, so a Redis
+ * read failing there leaves the user deleted with no follow-ups and no committed-change record.
+ *
+ * Called by the auth route only when the request failed and no deletion was recorded, for the user
+ * `beforeDelete` cleared. If that user's row is gone, run the follow-ups the hook would have run and report
+ * the deletion as committed. If the row is still there, nothing was deleted and the failure stands. A failed
+ * check also leaves the failure standing, logged. The answer doesn't depend on the follow-ups: the account is
+ * gone either way, and each step already logs its own failure.
+ *
+ * Known residual: two concurrent deletions of one user that both pass `beforeDelete`, where the one that
+ * didn't delete the row then fails on Redis, run the follow-ups twice (a second notice, audit event and
+ * Brevo call). It needs a concurrent deletion and a Redis fault together, and only duplicates notices.
+ */
+export const settleAccountDeletionWithoutHook = async (
+  candidate: User
+): Promise<TCommittedAuthChange | undefined> => {
+  try {
+    const stillThere = await prisma.user.findUnique({ where: { id: candidate.id }, select: { id: true } });
+    if (stillThere) return undefined;
+  } catch (error) {
+    logger.error(
+      { err: loggableError(error), userId: candidate.id },
+      "Could not check a failed account deletion"
+    );
+    return undefined;
+  }
+  logger.error(
+    { userId: candidate.id },
+    "User was deleted but Better Auth failed before its after-delete hook; running the follow-ups here"
+  );
+  try {
+    await accountDeletionAfterDelete(candidate);
+  } catch (error) {
+    logger.error({ err: loggableError(error), userId: candidate.id }, "Account deletion follow-ups failed");
+  }
+  return { kind: "account-deletion", userId: candidate.id };
 };
 
 export const accountDeletionConfig = {

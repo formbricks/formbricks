@@ -1,5 +1,6 @@
+import type { User } from "better-auth";
 import { describe, expect, test } from "vitest";
-import { recordPostCommit, trackPostCommit } from "./post-commit-outcome";
+import { recordDeletionCandidate, recordPostCommit, trackPostCommit } from "./post-commit-outcome";
 
 describe("trackPostCommit", () => {
   test("reports a value, and no commit when nothing was recorded", async () => {
@@ -32,5 +33,19 @@ describe("trackPostCommit", () => {
 
     expect(a.committed).toEqual({ kind: "password-reset", userId: "a" });
     expect(b.committed).toBeUndefined();
+  });
+
+  test("reports the deletion candidate recorded inside the call, and ignores one outside any call", async () => {
+    const user = { id: "user_1", email: "a@example.com" } as User;
+    recordDeletionCandidate({ id: "nobody" } as User);
+    const failure = new Error("active-sessions read failed");
+
+    const outcome = await trackPostCommit(async () => {
+      recordDeletionCandidate(user);
+      throw failure;
+    });
+
+    expect(outcome).toEqual({ ok: false, error: failure, deletionCandidate: user });
+    expect((await trackPostCommit(async () => 1)).deletionCandidate).toBeUndefined();
   });
 });

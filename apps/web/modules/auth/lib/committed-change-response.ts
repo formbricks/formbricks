@@ -1,5 +1,6 @@
 import "server-only";
 import { ACCOUNT_DELETED_PATH } from "@/modules/account/constants";
+import { cookieNameOf } from "./cookie-name";
 import {
   ACCOUNT_DELETION_PATHS,
   PASSWORD_RESET_PATH,
@@ -28,12 +29,6 @@ export interface TSessionCookies {
   sessionData: TAuthCookie;
   dontRememberToken: TAuthCookie;
 }
-
-/** A cookie's name as Better Auth's parsers read it: trimmed, and none for a segment without `=`. */
-const cookieNameOf = (pair: string): string | null => {
-  const eq = pair.indexOf("=");
-  return eq === -1 ? null : pair.slice(0, eq).trim();
-};
 
 /** `SameSite=…` as Better Auth writes it: `true` means `Strict`, a string is capitalized, `false` omits it. */
 const sameSiteAttribute = (sameSite: string | boolean | undefined): string | null => {
