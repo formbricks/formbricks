@@ -162,8 +162,9 @@ const lockedOut = async (userId: string, { requestId, instance }: TRequestContex
  * since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to replace it, so the user could
  * never set 2FA up again and would be told it is already on. It is left by a 5.2 turn-off that cleared only
  * the `User` columns, or by a confirmation whose flag write failed. One statement, and only while 2FA is
- * still off: a confirmation racing it sets the flag only while its verified row exists
- * (`turnOnForSignIn`), so 2FA never comes on without a row behind it.
+ * still off. A confirmation in progress is never taken for one: Better Auth sets the flag before it marks
+ * the row verified, and when its stale session snapshot makes it skip the flag, `turnOnForSignIn` sets it
+ * only while the verified row still exists, so 2FA never comes on without a row behind it.
  */
 const clearInertTwoFactorRow = async (userId: string): Promise<boolean> => {
   const { count } = await prisma.twoFactor.deleteMany({
@@ -302,6 +303,7 @@ const turnOnForSignIn = async (userId: string): Promise<boolean> => {
       where: { id: userId, twoFactor: { is: { verified: true } } },
       data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
     });
+    // No verified row any more (a start-over cleared it): the flag was off, and stays off.
     return count > 0;
   } catch (error) {
     logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");

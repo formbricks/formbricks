@@ -231,6 +231,56 @@ describe("turning 2FA on and off through the routes", () => {
     });
   });
 
+  test("confirming clears the setup columns from before 6.3", async () => {
+    const owner = await seedOwner("legacy-cols");
+    await prisma.user.update({
+      where: { id: owner.userId },
+      data: { twoFactorSecret: "abandoned-secret", backupCodes: "abandoned-codes" },
+    });
+    const { cookie } = await signIn(owner.email, owner.password);
+
+    await turnOn(owner, cookie);
+
+    expect(await prisma.user.findUnique({ where: { id: owner.userId } })).toMatchObject({
+      twoFactorEnabled: true,
+      twoFactorSecret: null,
+      backupCodes: null,
+    });
+  });
+
+  // Left by a confirmation whose flag write failed: verified, a step claimed, 2FA off.
+  test("starting over clears a verified row while 2FA is off, even one that accepted a code", async () => {
+    const owner = await seedOwner("stuck");
+    const { cookie: first } = await signIn(owner.email, owner.password);
+    const { cookie } = await turnOn(owner, first);
+    await prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: false } });
+    const stuck = await prisma.twoFactor.findUniqueOrThrow({ where: { userId: owner.userId } });
+    expect(stuck).toMatchObject({ verified: true, lastAcceptedStep: expect.anything() });
+
+    const wrong = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: "Wrong-Password-1" },
+      cookie,
+    });
+    expect(wrong.status).toBe(422);
+    expect(await prisma.twoFactor.findUnique({ where: { userId: owner.userId } })).toMatchObject({
+      id: stuck.id,
+    });
+
+    const restarted = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: owner.password },
+      cookie,
+    });
+    expect(restarted.status).toBe(201);
+    expect(await prisma.twoFactor.findUnique({ where: { userId: owner.userId } })).toMatchObject({
+      verified: false,
+      lastAcceptedStep: null,
+    });
+  });
+
   test("a mail that fails to send doesn't fail the change", async () => {
     const owner = await seedOwner("mailfail");
     const { cookie } = await signIn(owner.email, owner.password);

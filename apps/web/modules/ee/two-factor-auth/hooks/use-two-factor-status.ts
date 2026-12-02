@@ -6,7 +6,8 @@ import { type TTwoFactorStatus, twoFactorKeys } from "@/modules/ee/two-factor-au
 /**
  * The user's 2FA setting. No route reads it, so the server-rendered page seeds it and it is never fetched
  * (no `queryFn`, disabled): the 2FA mutations write each response into it (`updateTwoFactorStatus`), and a
- * reload seeds it again from the page.
+ * full reload seeds it again from the page. New props on a mounted page don't replace it; a change made
+ * elsewhere shows once a request here answers 409 and its banner writes the real state.
  */
 export const useTwoFactorStatus = (initialStatus: TTwoFactorStatus): TTwoFactorStatus =>
   useQuery({

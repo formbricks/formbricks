@@ -218,8 +218,10 @@ export const normalizePathParams = (path: string) =>
 
 // --- Server actions ------------------------------------------------------------------------------------
 
-/** Every export of a `"use server"` module is a server action, whatever builds it. */
-/** Exports may be indented: whitespace before `export` doesn't change what the module exports. */
+/**
+ * Every export of a `"use server"` module is a server action, whatever builds it. Exports may be indented:
+ * whitespace before `export` doesn't change what the module exports.
+ */
 const ACTION_EXPORT = /^[ \t]*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
 const ANONYMOUS_DEFAULT_EXPORT = /^[ \t]*export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)/gm;
 const USE_SERVER = /^\s*["']use server["'];?/;
