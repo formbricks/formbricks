@@ -3,6 +3,7 @@ import { Config } from "@/lib/common/config";
 import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
+import { getUntiedOldSdkUser } from "@/lib/common/old-sdk-data";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { closeSurvey } from "@/lib/survey/widget";
@@ -320,6 +321,8 @@ export const setup = async (
       logger.debug("Error during sync. Please try again.");
     }
   } else {
+    // ENG-7625 #4: Old SDK data no setup has tied to a workspace yet is kept for whatever this setup names.
+    const oldSdkUser = getUntiedOldSdkUser(existingConfig);
     logger.debug("No valid configuration found. Resetting config and creating new one.");
     config.resetConfig();
     logger.debug("Syncing.");
@@ -345,11 +348,12 @@ export const setup = async (
       // reuse. It can still carry an identified user, so fall back to that id when setup was not
       // given one — otherwise the migration would turn an identified user into an anonymous one.
       // Scoped to the config the migration just wrote: another workspace or app URL is another
-      // integration, and its user must not be carried across.
+      // integration, and its user must not be carried across. Untied Old SDK data is carried the same
+      // way, but for whatever workspace and app URL this setup names.
       const migratedUser =
         changed && existingConfig?.workspaceId === effectiveId && existingConfig.appUrl === configInput.appUrl
           ? existingConfig.user
-          : null;
+          : oldSdkUser;
       const setupUserId = "userId" in configInput && configInput.userId ? configInput.userId : null;
       const userId = setupUserId ?? migratedUser?.data.userId ?? null;
 
@@ -379,6 +383,9 @@ export const setup = async (
             userState = { ...migratedUser, expiresAt: new Date(0) };
           }
         }
+      } else if (oldSdkUser) {
+        // An anonymous Old SDK history stays on the device, with no `/user` call (ENG-7625 #2).
+        userState = oldSdkUser;
       }
 
       const workspace = workspaceResponse.data;
@@ -398,7 +405,7 @@ export const setup = async (
         `${surveyIds.length.toString()} surveys could be shown to current user on trigger: ${surveyIds.join(", ")}`
       );
     } catch (e) {
-      await handleErrorOnFirstSetup(e as { code: string; responseMessage: string });
+      await handleErrorOnFirstSetup(e as { code: string; responseMessage: string }, oldSdkUser);
     }
   }
 
@@ -444,7 +451,10 @@ export const tearDown = (): void => {
   closeSurvey();
 };
 
-export const handleErrorOnFirstSetup = (e: { code: string; responseMessage: string }): Promise<never> => {
+export const handleErrorOnFirstSetup = (
+  e: { code: string; responseMessage: string },
+  oldSdkUser: TUserState | null = null
+): Promise<never> => {
   const logger = Logger.getInstance();
 
   if (e.code === "forbidden") {
@@ -459,6 +469,8 @@ export const handleErrorOnFirstSetup = (e: { code: string; responseMessage: stri
       value: "error",
       expiresAt: new Date(new Date().getTime() + 10 * 60000), // 10 minutes in the future
     },
+    // Untied Old SDK data stays for the next start: the shell writes its migration marker on this save.
+    ...(oldSdkUser ? { user: oldSdkUser } : {}),
   };
 
   // Saved straight to the shell, like the old JS Core wrote it straight to `localStorage`: the config in
