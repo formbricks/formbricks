@@ -33,10 +33,13 @@ interface UseKitImageUploadOptions {
   maxSizeMb?: number;
   tooLargeMessage?: string;
   uploadFailedMessage: string;
-  uploadTarget: TBrandKitUploadTarget;
+  /** Files the image: under the kit (`uploadBrandKitImage`), or in the workspace for a survey's own logo. */
+  uploadFile: TKitImageUploadFile;
   isStorageConfigured: boolean;
   onUploaded: (url: string) => void;
 }
+
+export type TKitImageUploadFile = (file: File) => ReturnType<typeof uploadBrandKitImage>;
 
 /**
  * Uploads one kit image picked or dropped: checks its type (a drop skips the input's `accept`), storage
@@ -47,7 +50,7 @@ export const useKitImageUpload = ({
   maxSizeMb,
   tooLargeMessage,
   uploadFailedMessage,
-  uploadTarget,
+  uploadFile,
   isStorageConfigured,
   onUploaded,
 }: UseKitImageUploadOptions) => {
@@ -70,7 +73,7 @@ export const useKitImageUpload = ({
     }
     setIsUploading(true);
     try {
-      const result = await uploadBrandKitImage(file, uploadTarget);
+      const result = await uploadFile(file);
       if (result.error) {
         showFileUploadErrorToast(result.error, t);
         return;
@@ -209,7 +212,7 @@ export const KitImageInput = ({
     maxSizeMb,
     tooLargeMessage,
     uploadFailedMessage: t("workspace.settings.brand_kits.editor.image_upload_failed"),
-    uploadTarget,
+    uploadFile: (file) => uploadBrandKitImage(file, uploadTarget),
     isStorageConfigured,
     onUploaded: onChange,
   });

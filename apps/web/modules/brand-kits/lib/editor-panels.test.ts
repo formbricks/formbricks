@@ -5,6 +5,8 @@ import {
   getCardSummary,
   getContrastFieldPanel,
   getCustomCssSummary,
+  getInheritedPanels,
+  getStylingKeyPanel,
   withPanelsOpen,
 } from "./editor-panels";
 
@@ -58,5 +60,50 @@ describe("kit editor panels", () => {
     expect(getContrastFieldPanel("buttonTextColor")).toBe("colorsAndText");
     expect(getContrastFieldPanel("progressIndicatorBgColor")).toBe("card");
     expect(getContrastFieldPanel("footerLinkColor")).toBe("background");
+  });
+});
+
+describe("survey editor panels inherited from the kit", () => {
+  const kit = {
+    brandColor: { light: "#d7000f" },
+    roundness: 12,
+    background: { bg: "#ffffff", bgType: "color" },
+  };
+  const defaults = { roundness: 8, cardBackgroundColor: { light: "#f8fafc" } };
+
+  test("every panel is inherited while the survey has the kit's values", () => {
+    const styling = { ...kit, brandColor: { light: "#d7000f", dark: null }, overwriteThemeStyling: true };
+    expect([...getInheritedPanels(styling, kit, defaults)].sort()).toEqual([
+      "background",
+      "card",
+      "colorsAndText",
+      "logoAndImages",
+    ]);
+  });
+
+  test("a changed value leaves only its own panel", () => {
+    const styling = { ...kit, roundness: 4, buttonBgColor: { light: "#000000" } };
+    expect([...getInheritedPanels(styling, kit, defaults)].sort()).toEqual(["background", "logoAndImages"]);
+  });
+
+  test("an unset value falls back to the defaults on both sides", () => {
+    expect(
+      getInheritedPanels({ ...kit, roundness: undefined }, { ...kit, roundness: 8 }, defaults)
+    ).toContain("card");
+  });
+
+  test("a survey-only logo or a hidden logo is not inherited", () => {
+    expect(
+      getInheritedPanels({ ...kit, logo: { url: "https://x.test/l.png" } }, kit, defaults)
+    ).not.toContain("logoAndImages");
+    expect(getInheritedPanels({ ...kit, isLogoHidden: true }, kit, defaults)).not.toContain("logoAndImages");
+  });
+
+  test("maps styling keys to their panels", () => {
+    expect(getStylingKeyPanel("elementHeadlineColor")).toBe("colorsAndText");
+    expect(getStylingKeyPanel("inputBorderRadius")).toBe("colorsAndText");
+    expect(getStylingKeyPanel("progressTrackHeight")).toBe("card");
+    expect(getStylingKeyPanel("footerLinkColor")).toBe("background");
+    expect(getStylingKeyPanel("overwriteThemeStyling")).toBeNull();
   });
 });

@@ -45,7 +45,7 @@ import {
   type TBrandKitLogoPlacement,
 } from "../../types";
 import { SettingsTab } from "./settings-tab";
-import { StyleTab } from "./style-tab";
+import { StylingPanels } from "./styling-panels";
 
 type TEditorTab = "style" | "settings";
 
@@ -296,7 +296,8 @@ export const BrandKitEditor = ({
             {/* `relative`: absolutely positioned content (sr-only text) stays inside the scroll box. */}
             <div className="relative min-h-0 flex-1 space-y-4 overflow-y-auto bg-slate-50 p-5">
               {activeTab === "style" ? (
-                <StyleTab
+                <StylingPanels
+                  mode="kit"
                   form={form}
                   logo={logo}
                   onLogoChange={setLogo}
@@ -312,7 +313,7 @@ export const BrandKitEditor = ({
                   }}
                   appearance={appearance}
                   onAppearanceChange={handleAppearanceChange}
-                  previewType={getStylingSurveyType(previewType)}
+                  surveyType={getStylingSurveyType(previewType)}
                   openPanels={openPanels}
                   setPanelOpen={setPanelOpen}
                   uploadWorkspaceId={uploadWorkspaceId}

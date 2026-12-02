@@ -62,3 +62,68 @@ export const getBackgroundSummary = (styling: TWorkspaceStyling): TBackgroundSum
 /** Which appearances a folded Custom CSS has CSS for. */
 export const getCustomCssSummary = (draft: TCustomCssDraft): ("light" | "dark")[] =>
   (["light", "dark"] as const).filter((appearance) => draft[appearance].trim() !== "");
+
+type TStylingPanelId = Exclude<TStylePanelId, "customCss">;
+
+const CARD_KEYS = new Set([
+  "roundness",
+  "cardBackgroundColor",
+  "cardBorderColor",
+  "highlightBorderColor",
+  "cardArrangement",
+  "linkSurveyCardWidth",
+  "hideProgressBar",
+  "progressTrackHeight",
+  "progressTrackBgColor",
+  "progressIndicatorBgColor",
+]);
+const BACKGROUND_KEYS = new Set(["background", "footerLinkColor"]);
+const LOGO_KEYS = new Set(["logo", "isLogoHidden"]);
+const COLORS_AND_TEXT_KEYS = new Set(["brandColor", "pageFont"]);
+const COLORS_AND_TEXT_PREFIXES = ["button", "input", "option", "element"];
+
+/** The panel a styling key is edited in, or `null` for keys no panel shows (e.g. `overwriteThemeStyling`). */
+export const getStylingKeyPanel = (key: string): TStylingPanelId | null => {
+  if (LOGO_KEYS.has(key)) return "logoAndImages";
+  if (CARD_KEYS.has(key)) return "card";
+  if (BACKGROUND_KEYS.has(key)) return "background";
+  if (COLORS_AND_TEXT_KEYS.has(key) || COLORS_AND_TEXT_PREFIXES.some((prefix) => key.startsWith(prefix)))
+    return "colorsAndText";
+  return null;
+};
+
+// Unset, `null` and empty objects all mean "not set", so `{ light: "#fff", dark: null }` equals `{ light: "#fff" }`.
+const normalize = (value: unknown): unknown => {
+  if (value === null || value === undefined) return undefined;
+  if (Array.isArray(value)) return value.map(normalize);
+  if (typeof value !== "object") return value;
+  const entries = Object.entries(value)
+    .map(([key, inner]) => [key, normalize(inner)] as const)
+    .filter(([, inner]) => inner !== undefined)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return entries.length === 0 ? undefined : Object.fromEntries(entries);
+};
+
+const isSameValue = (a: unknown, b: unknown) =>
+  JSON.stringify(normalize(a) ?? null) === JSON.stringify(normalize(b) ?? null);
+
+/**
+ * The survey editor's panels whose every value is still the brand kit's, so the folded panel says
+ * "From <kit>" (ENG-7663). A value the survey leaves unset falls back to `defaults`, as the kit's does.
+ */
+export const getInheritedPanels = (
+  styling: Record<string, unknown>,
+  kitStyling: Record<string, unknown> | null,
+  defaults: Record<string, unknown>
+): ReadonlySet<TStylingPanelId> => {
+  const inherited = new Set<TStylingPanelId>(["logoAndImages", "colorsAndText", "card", "background"]);
+  const keys = new Set([...Object.keys(styling), ...Object.keys(kitStyling ?? {})]);
+  for (const key of keys) {
+    const panel = getStylingKeyPanel(key);
+    if (!panel || !inherited.has(panel)) continue;
+    const surveyValue = styling[key] ?? defaults[key];
+    const kitValue = kitStyling?.[key] ?? defaults[key];
+    if (!isSameValue(surveyValue, kitValue)) inherited.delete(panel);
+  }
+  return inherited;
+};
