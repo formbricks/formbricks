@@ -5,6 +5,7 @@ import type { BetterAuthOptions, BetterAuthPlugin } from "better-auth";
 import { createAuthMiddleware, isAPIError } from "better-auth/api";
 import { logger } from "@formbricks/logger";
 import { AUDIT_LOG_ENABLED, IS_PRODUCTION, SENTRY_DSN } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { queueAuditEventBackground } from "@/modules/ee/audit-logs/lib/handler";
 import {
   UNKNOWN_AUDIT_REQUEST_METADATA,
@@ -127,17 +128,19 @@ export const recordCompletedSignIn = async (
       userType: "user",
       newObject: { authMethod, sessionStrategy: "database" },
     });
-  } catch {
+  } catch (error) {
     // Auditing must never block a sign-in (parity with the route's try/catch around emission).
-    logger.withContext({ source: "better-auth" }).error("Failed to queue signedIn audit event");
+    logger
+      .withContext({ source: "better-auth" })
+      .error(loggableError(error), "Failed to queue signedIn audit event");
   }
 
   try {
     await finalizeSuccessfulSignIn({ userId, email, provider: authMethod });
-  } catch {
+  } catch (error) {
     logger
       .withContext({ source: "better-auth" })
-      .error("Failed to record successful sign-in (lastLoginAt / analytics)");
+      .error(loggableError(error), "Failed to record successful sign-in (lastLoginAt / analytics)");
   }
 };
 
@@ -204,8 +207,10 @@ export const auditSignOutOnSessionDelete: SessionDeleteAfter = async (session, c
       ? await getAuditRequestMetadata(ctx.headers)
       : UNKNOWN_AUDIT_REQUEST_METADATA;
     await logSignOut(userId, requestMetadata);
-  } catch {
-    logger.withContext({ source: "better-auth" }).error("Failed to queue userSignedOut audit event");
+  } catch (error) {
+    logger
+      .withContext({ source: "better-auth" })
+      .error(loggableError(error), "Failed to queue userSignedOut audit event");
   }
 };
 
@@ -559,10 +564,10 @@ export const auditVerificationSessionWithheld = async (userId: string, reason: s
       userType: "user",
       newObject: { verificationSessionWithheldMarker: true, reason },
     });
-  } catch {
+  } catch (error) {
     logger
       .withContext({ source: "better-auth" })
-      .error("Failed to queue withheld-verification-session audit event");
+      .error(loggableError(error), "Failed to queue withheld-verification-session audit event");
   }
 };
 
@@ -585,8 +590,10 @@ export const auditPasswordReset = async (userId: string): Promise<void> => {
       userType: "user",
       newObject: { passwordResetMarker: true },
     });
-  } catch {
-    logger.withContext({ source: "better-auth" }).error("Failed to queue password-reset audit event");
+  } catch (error) {
+    logger
+      .withContext({ source: "better-auth" })
+      .error(loggableError(error), "Failed to queue password-reset audit event");
   }
 };
 

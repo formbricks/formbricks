@@ -457,10 +457,15 @@ describe("auditPasswordReset (password-reset follow-up audit)", () => {
     );
   });
 
-  test("never throws when the audit queue fails", async () => {
-    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down"));
+  test("never throws when the audit queue fails, and logs the error's name and frames but not its message", async () => {
+    vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down at user@example.com"));
 
     await expect(auditPasswordReset("user-1")).resolves.toBeUndefined();
+    expect(contextLoggerMock.error).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "Error", errStack: expect.any(String) }),
+      "Failed to queue password-reset audit event"
+    );
+    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("user@example.com");
   });
 });
 
