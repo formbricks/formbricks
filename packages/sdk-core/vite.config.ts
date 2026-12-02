@@ -16,6 +16,8 @@ type VitestPluginOption = NonNullable<ViteUserConfig["plugins"]>[number];
  *   runtime baseline (`src/mobile.boundary.test.ts` runs it in a bare `vm` context), so its entry never
  *   reaches `src/web/`.
  * - `web` → `dist/web.js`, an ES module the web shell bundles into `/js/sdk/web.umd.cjs`.
+ * - `conformance` → `dist/conformance.umd.cjs`, the fake SDK Core each shell's tests run in place of the
+ *   mobile file (`src/conformance/README.md`). Same global and baseline as the mobile file.
  */
 const packageJson = JSON.parse(readFileSync(resolve(__dirname, "package.json"), "utf8")) as {
   version: string;
@@ -37,6 +39,15 @@ const mobileBuild = {
   },
 };
 
+const conformanceBuild = {
+  ...mobileBuild,
+  lib: {
+    ...mobileBuild.lib,
+    entry: resolve(__dirname, "src/conformance.ts"),
+    fileName: () => "conformance.umd.cjs",
+  },
+};
+
 const webBuild = {
   emptyOutDir: false,
   lib: {
@@ -47,7 +58,8 @@ const webBuild = {
 };
 
 export default defineConfig(({ mode }) => {
-  const target = mode === "web" ? "web" : "mobile";
+  const target = mode === "web" || mode === "conformance" ? mode : "mobile";
+  const builds = { mobile: mobileBuild, web: webBuild, conformance: conformanceBuild };
   return {
     define: {
       __SDK_CORE_VERSION__: JSON.stringify(packageJson.version),
@@ -57,7 +69,7 @@ export default defineConfig(({ mode }) => {
         "@": resolve(__dirname, "src"),
       },
     },
-    build: target === "web" ? webBuild : mobileBuild,
+    build: builds[target],
     plugins:
       target === "web"
         ? [
@@ -76,7 +88,14 @@ export default defineConfig(({ mode }) => {
         reporter: ["text", "json", "html", "lcov"],
         reportsDirectory: "./coverage",
         include: ["src/**/*.ts"],
-        exclude: ["src/tests/**", "**/*.test.*", "src/types/**", "src/mobile.ts", "src/web.ts"],
+        exclude: [
+          "src/tests/**",
+          "**/*.test.*",
+          "src/types/**",
+          "src/mobile.ts",
+          "src/web.ts",
+          "src/conformance.ts",
+        ],
       },
     },
   };

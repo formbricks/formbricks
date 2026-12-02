@@ -15,7 +15,7 @@ export interface TBuiltFile {
  * Builds one SDK Core file in memory with the package's own `vite.config.ts`, exactly as `pnpm build`
  * does, so the boundary checks never depend on a stale `dist/`.
  */
-export const buildInMemory = async (target: "mobile" | "web"): Promise<TBuiltFile> => {
+export const buildInMemory = async (target: "mobile" | "web" | "conformance"): Promise<TBuiltFile> => {
   const result = await build({
     configFile: resolve(PACKAGE_ROOT, "vite.config.ts"),
     root: PACKAGE_ROOT,
