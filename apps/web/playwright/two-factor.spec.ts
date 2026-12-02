@@ -1,4 +1,5 @@
 import { type Browser, type BrowserContext, type Locator, type Page, expect } from "@playwright/test";
+import { randomBytes } from "node:crypto";
 import { generateSync } from "otplib";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
@@ -101,8 +102,8 @@ test.describe("Two-factor authentication", () => {
     // Four sign-ins and two 2FA dialogs; no step waits for the next code.
     test.setTimeout(4 * 60 * 1000);
 
-    const run = `${Date.now()}-${Math.round(Math.random() * 1e6)}`;
-    // The fixture's password is the name.
+    // The fixture's password is the name, so the suffix comes from a CSPRNG.
+    const run = `${Date.now()}-${randomBytes(6).toString("hex")}`;
     const name = `TwoFactor-${run}`;
     const email = `two-factor-${run}@example.com`;
     const user = await users.create({ name, email });
