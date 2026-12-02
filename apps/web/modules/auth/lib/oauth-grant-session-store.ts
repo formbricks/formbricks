@@ -85,8 +85,10 @@ export const oauthGrantReadsSessionStoreBeforeHandler = async (ctx: AuthHookCont
   const tokenCookieName = ctx.context.authCookies.sessionToken.name;
 
   // A session an earlier step already resolved is what Better Auth would use; it needs a live row too.
-  const contextToken = ctx.context.session?.session?.token;
-  if (contextToken && !(await hasLiveRow(contextToken))) {
+  // One without a token can't be checked, so it is refused.
+  const contextSession = ctx.context.session;
+  const contextToken = contextSession?.session?.token;
+  if (contextSession && !(contextToken && (await hasLiveRow(contextToken)))) {
     throw new APIError("UNAUTHORIZED", { message: "Session is no longer valid" });
   }
   // The token exactly as Better Auth will read it, from `ctx.headers` or, without them, `ctx.request`.

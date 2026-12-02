@@ -62,6 +62,8 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
       await oauthGrantReadsSessionStoreBeforeHandler(ctx);
 
       expect(headers.get("cookie")).toBe(`${TOKEN_COOKIE}; theme=dark`);
+      expect(signedToken).toHaveBeenCalledWith(TOKEN_NAME, "s");
+      expect(getActiveSessionByToken).toHaveBeenCalledWith("abc");
     }
   );
 
@@ -189,6 +191,21 @@ describe("oauthGrantReadsSessionStoreBeforeHandler", () => {
     (ctx.context as { session?: unknown }).session = { session: { token: "context-token" } };
 
     await expect(oauthGrantReadsSessionStoreBeforeHandler(ctx)).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  test("refuses a session already resolved on the context without a token to check", async () => {
+    const { ctx } = contextFor("/oauth2/authorize", TOKEN_COOKIE);
+    (ctx.context as { session?: unknown }).session = { session: {} };
+
+    await expect(oauthGrantReadsSessionStoreBeforeHandler(ctx)).rejects.toMatchObject({ statusCode: 401 });
+  });
+
+  test("keeps a session already resolved on the context when its row is live", async () => {
+    const { ctx, headers } = contextFor("/oauth2/authorize", TOKEN_COOKIE);
+    (ctx.context as { session?: unknown }).session = { session: { token: "abc" } };
+
+    await expect(oauthGrantReadsSessionStoreBeforeHandler(ctx)).resolves.toBeUndefined();
+    expect(headers.get("cookie")).toBe(TOKEN_COOKIE);
   });
 
   test("drops every token segment Better Auth could read when the token it reads has no row", async () => {

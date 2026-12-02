@@ -54,6 +54,32 @@ describe("expiredSessionCookies", () => {
     expect(expired[0]).toBe("t=; Max-Age=0; Path=/; HttpOnly; SameSite=Strict; Secure; Partitioned");
   });
 
+  test.each([
+    ["a __Secure- name", "__Secure-t", { sameSite: "lax" }],
+    ["a __Host- name", "__Host-t", { sameSite: "lax" }],
+    ["SameSite=None", "t", { sameSite: "None" }],
+  ])("adds the Secure the cookie library forces for %s, even when `secure` is false", (_, name, extra) => {
+    const attributes = { httpOnly: true, secure: false, ...extra };
+    const [expired] = expiredSessionCookies(request("https://app.test/api/auth/delete-user"), {
+      sessionToken: { name, attributes },
+      sessionData: { name: "d", attributes },
+      dontRememberToken: { name: "r", attributes },
+    });
+
+    expect(expired).toMatch(/; Secure$/);
+  });
+
+  test("leaves Secure off a plain cookie set without it", () => {
+    const attributes = { httpOnly: true, secure: false, sameSite: "lax" };
+    const [expired] = expiredSessionCookies(request("http://localhost/api/auth/delete-user"), {
+      sessionToken: { name: "t", attributes },
+      sessionData: { name: "d", attributes },
+      dontRememberToken: { name: "r", attributes },
+    });
+
+    expect(expired).not.toContain("Secure");
+  });
+
   test("always expires the token and the cache cookie, with the attributes Better Auth set them with", () => {
     const plain = { httpOnly: true, sameSite: "lax", secure: false };
     const scoped = { path: "/app", domain: "example.test", httpOnly: true, sameSite: "none", secure: true };

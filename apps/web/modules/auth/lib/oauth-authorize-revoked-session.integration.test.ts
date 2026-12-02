@@ -224,6 +224,13 @@ describe("OAuth authorization with a session whose row is gone but whose Redis e
     await strandInRedis(userId, cookie);
     const handWritten = rewrite(cookie);
     expect(handWritten).not.toBe(cookie);
+    // The premise: Better Auth itself still reads the session from the hand-written header.
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: handWritten }),
+        query: { disableCookieCache: true },
+      })
+    ).not.toBeNull();
 
     const { target } = await authorize(handWritten, clientId, SCOPE);
 
