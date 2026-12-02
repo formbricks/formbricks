@@ -146,6 +146,21 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
+    "@formbricks/sdk-core#build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**", "$TURBO_ROOT$/apps/web/public/js/sdk/mobile.*"]
+    },
+    "@formbricks/sdk-core#test": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#test:coverage": {
+      "cache": false,
+      "dependsOn": ["@formbricks/i18n-utils#build"]
+    },
+    "@formbricks/sdk-core#typecheck": {
+      "dependsOn": ["^typecheck", "@formbricks/i18n-utils#build"]
+    },
     "@formbricks/storage#build": {
       "dependsOn": ["@formbricks/logger#build"],
       "outputs": ["dist/**"]

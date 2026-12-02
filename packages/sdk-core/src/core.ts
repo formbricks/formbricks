@@ -10,12 +10,11 @@ import {
 import { receiveHttpResponse } from "@/bridge/http";
 import { cancelAllTimers } from "@/bridge/timers";
 import { PROTOCOL, type THost, type TLogLevel, type TPlatform, type TSdkCore } from "@/bridge/types";
+import { SDK_CORE_VERSION } from "@/bridge/version";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { adoptOldSdkData } from "@/lib/common/old-sdk-data";
 import { closeOpenShows, receiveSurveyCallback, receiveSurveyEnd } from "@/lib/survey/widget";
-
-/** SDK Core's own semver, from `package.json`; a major is a protocol bump. */
-declare const __SDK_CORE_VERSION__: string;
 
 const LOG_LEVELS: readonly string[] = ["error", "warn", "info", "debug"] satisfies TLogLevel[];
 
@@ -39,9 +38,15 @@ const start = (message: Record<string, unknown>): void => {
     preferredLanguages: toStringList(message.preferredLanguages),
   });
   Logger.getInstance().configure({ logLevel });
-  Config.getInstance().loadSaved(typeof message.saved === "string" ? message.saved : null);
+  const config = Config.getInstance();
+  config.loadSaved(typeof message.saved === "string" ? message.saved : null);
+  // The shell hands Old SDK data over only when its own key is empty (spec section 4); saved data wins.
+  if (message.oldSdkData !== undefined) {
+    const oldSdkUser = adoptOldSdkData(message.oldSdkData);
+    if (oldSdkUser) config.loadOldSdkUser(oldSdkUser);
+  }
 
-  sendToShell({ type: "ready", protocol: PROTOCOL, coreVersion: __SDK_CORE_VERSION__ });
+  sendToShell({ type: "ready", protocol: PROTOCOL, coreVersion: SDK_CORE_VERSION });
 };
 
 /** On `stop`, the open survey is closed, every timer is cancelled, and nothing more is sent. Saved data stays. */

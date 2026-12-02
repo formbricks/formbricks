@@ -246,23 +246,52 @@ describe("setAttributes and setLanguage", () => {
 });
 
 describe("the 60 s user check", () => {
-  test("pushes an identified user's state 30 minutes ahead every minute", async () => {
+  // ENG-7620 #9: the old JS Core pushed the expiry 30 minutes ahead every minute and never synced.
+  test("syncs /user once an identified user's state has expired, taking the server's expiry", async () => {
     const harness = await setUp();
-    // The server's own expiry is 5 minutes, so only the check can move it 30 minutes ahead.
     harness.route(isUserRequest, () => ({
       status: 200,
       body: userBody(makeUserState({ userId: "user-1", segments: [SEGMENT.id] }, inMinutes(5))),
     }));
     await harness.run("setUserId", { userId: "user-1" });
 
-    await harness.advance(60_000);
+    await harness.advance(4 * 60_000);
+    expect(harness.requests(isUserRequest)).toHaveLength(1);
 
-    // ENG-7620 #9 changes this to a real `/user` sync (ENG-7729); moved here as the old JS Core does it.
-    // The check ran within the last minute and set the expiry 30 minutes after that.
-    const expiresAt = (harness.lastSaved() as { user: { expiresAt: string } }).user.expiresAt;
-    const checkedAt = new Date(expiresAt).getTime() - 30 * 60_000;
-    expect(checkedAt).toBeGreaterThan(Date.now() - 60_000);
-    expect(checkedAt).toBeLessThanOrEqual(Date.now());
+    const fresh = makeUserState({ userId: "user-1", segments: ["segment-2"] }, inMinutes(35));
+    harness.route(isUserRequest, () => ({ status: 200, body: userBody(fresh) }));
+    await harness.advance(2 * 60_000);
+
+    expect(userCalls(harness)).toEqual([
+      { userId: "user-1", attributes: {} },
+      { userId: "user-1", attributes: {} },
+    ]);
+    expect(harness.lastSaved()).toMatchObject({
+      user: { expiresAt: fresh.expiresAt, data: { segments: ["segment-2"] } },
+    });
+  });
+
+  test("when the sync fails after its retries, keeps the state and tries again 30 minutes later", async () => {
+    const harness = await setUp();
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1", segments: [SEGMENT.id] }, inMinutes(0.5))),
+    }));
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isUserRequest, () => "network");
+
+    await harness.advance(60_000 + 4_000);
+
+    // One sync: the call and its 2 retries.
+    expect(harness.requests(isUserRequest)).toHaveLength(1 + 3);
+    const { user } = harness.lastSaved() as { user: { expiresAt: string; data: { segments: string[] } } };
+    expect(user.data.segments).toEqual([SEGMENT.id]);
+    expect(new Date(user.expiresAt).getTime()).toBeGreaterThan(Date.now() + 29 * 60_000);
+
+    await harness.advance(29 * 60_000);
+    expect(harness.requests(isUserRequest)).toHaveLength(4);
+    await harness.advance(2 * 60_000);
+    expect(harness.requests(isUserRequest).length).toBeGreaterThan(4);
   });
 
   test("leaves an anonymous user alone", async () => {

@@ -66,11 +66,13 @@ export const trackAction = async (
   const activeSurveys = appConfig.get().filteredSurveys;
 
   if (Boolean(activeSurveys) && activeSurveys.length > 0) {
+    // ENG-7620 #5: in the server's order, the first survey that passes every check (the % roll and the
+    // language included) shows; one that fails a check hands over to the next. The ones after it still
+    // go through `triggerSurvey`, which ignores and logs them while that survey runs (ENG-7620 #6), so
+    // debug mode can say why each one didn't show.
     for (const survey of activeSurveys) {
-      for (const trigger of survey.triggers) {
-        if (trigger.actionClass.name === name) {
-          await triggerSurvey(survey, name, properties);
-        }
+      if (survey.triggers.some((trigger) => trigger.actionClass.name === name)) {
+        await triggerSurvey(survey, name, properties);
       }
     }
   } else {

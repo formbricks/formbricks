@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "version": "1.0.0",
+  "version": "1.2.0",
   "description": "SDK Core: the targeting logic every Formbricks SDK runs. One code base, two builds: the web build (inside the web shell) and the mobile build (downloaded by the mobile shells). Its version is its own semver; a major is a protocol bump.",
   "homepage": "https://formbricks.com",
   "repository": {
@@ -19,10 +19,11 @@
       "types": "./dist/web.d.ts",
       "default": "./dist/web.js"
     },
-    "./mobile": "./dist/mobile.umd.cjs"
+    "./mobile": "./dist/mobile.umd.cjs",
+    "./conformance": "./dist/conformance.umd.cjs"
   },
   "scripts": {
-    "build": "vite build --mode mobile && vite build --mode web",
+    "build": "vite build --mode mobile && vite build --mode web && vite build --mode conformance",
     "typecheck": "tsc --noEmit",
     "clean": "rimraf .turbo node_modules dist coverage",
     "test": "vitest run",
@@ -34,6 +35,7 @@
     "@formbricks/config-oxlint": "workspace:*",
     "@formbricks/config-typescript": "workspace:*",
     "@formbricks/creatives": "workspace:*",
+    "@formbricks/i18n-utils": "workspace:*",
     "@formbricks/types": "workspace:*",
     "@formbricks/vite-plugins": "workspace:*",
     "@types/node": "catalog:",

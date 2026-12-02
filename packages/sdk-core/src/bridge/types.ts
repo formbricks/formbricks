@@ -54,6 +54,8 @@ export interface TCommandArgs {
     /** The old name of `appUrl`, still accepted. */
     apiHost?: string;
     appearance?: "light" | "dark" | "system";
+    /** iOS/Android: set up again now, even when already set up (ENG-7620 #15). */
+    force?: boolean;
   };
   setUserId: { userId: string };
   setAttributes: { attributes: Record<string, string | number> };

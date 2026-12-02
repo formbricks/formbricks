@@ -91,11 +91,12 @@ const executeQueueItem = async (item: InternalQueueItem): Promise<Result<void, u
   }
 
   if (item.type === CommandType.GeneralAction) {
-    // first check if there are pending updates in the update queue
+    // ENG-7620 #1: wait up to 5 s for pending user updates, then go on with the segments we have. There
+    // is no second check before a survey shows.
     const updateQueue = UpdateQueue.getInstance();
-    if (!updateQueue.isEmpty()) {
+    if (updateQueue.hasPendingWork()) {
       logger.debug("Waiting for pending updates to complete before executing command");
-      await updateQueue.processUpdates().catch(() => undefined);
+      await updateQueue.waitForPendingWork();
     }
   }
 

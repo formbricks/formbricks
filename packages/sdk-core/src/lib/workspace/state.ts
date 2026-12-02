@@ -11,6 +11,18 @@ import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
 let stopWorkspaceExpiryCheck: (() => void) | null = null;
 
+const isObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The top-level fields SDK Core reads: the expiry, the surveys, the action classes and the settings. */
+const isWorkspaceStateShape = (value: unknown): boolean => {
+  if (!isObject(value) || typeof value.expiresAt !== "string" || !isObject(value.data)) return false;
+  const { surveys, actionClasses, settings, workspace } = value.data;
+  return (
+    Array.isArray(surveys) && Array.isArray(actionClasses) && (isObject(settings) || isObject(workspace))
+  );
+};
+
 const fetchAndPrepareWorkspaceState = async ({
   appUrl,
   workspaceId,
@@ -31,6 +43,17 @@ const fetchAndPrepareWorkspaceState = async ({
         message: "Error syncing with backend",
         url,
         responseMessage: response.error.message,
+      });
+    }
+
+    // ENG-7620 #7: a response missing its top-level fields counts as a failed fetch.
+    if (!isWorkspaceStateShape(response.data)) {
+      return err({
+        code: "network_error",
+        status: 500,
+        message: "Error syncing with backend",
+        url,
+        responseMessage: "The server sent a broken workspace state",
       });
     }
 

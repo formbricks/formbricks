@@ -8,15 +8,9 @@ import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
 import { TimeoutStack } from "@/lib/common/timeout-stack";
-import {
-  filterSurveys,
-  getCustomCss,
-  getStyling,
-  shouldDisplayBasedOnPercentage,
-  surveyHasSegmentFilters,
-} from "@/lib/common/utils";
+import { filterSurveys, getCustomCss, getStyling, shouldDisplayBasedOnPercentage } from "@/lib/common/utils";
 import { buildDisplayHiddenFields } from "@/lib/survey/embedded-data";
-import { chooseSurveyLanguage, resolveLanguageExactly } from "@/lib/survey/language";
+import { chooseSurveyLanguage } from "@/lib/survey/language";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { type TUserState, type TWorkspaceStateSurvey } from "@/types/config";
 import { type TTrackProperties } from "@/types/survey";
@@ -89,18 +83,23 @@ export const triggerSurvey = async (
 ): Promise<void> => {
   const logger = Logger.getInstance();
 
+  // ENG-7620 #6: one survey at a time. While one is open or waiting out its delay, a new match is
+  // ignored and logged, before any other check spends a roll on it.
+  if (isSurveyRunning) {
+    logger.debug("A survey is already running. Skipping.");
+    emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "anotherSurveyOpen" });
+    return;
+  }
+
   // Web build: before the percentage draw, so only visitors who qualify are sampled (ENG-3875), and
   // before `renderWidget` takes `isSurveyRunning`, so a survey that fails here never blocks the next one.
   if (!passesShowConditions(survey, action, "trigger")) return;
 
-  // Check if the survey should be displayed based on displayPercentage
-  if (survey.displayPercentage) {
-    const shouldDisplaySurvey = shouldDisplayBasedOnPercentage(survey.displayPercentage);
-    if (!shouldDisplaySurvey) {
-      logger.debug(`Survey display of "${survey.id}" skipped based on displayPercentage.`);
-      emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "notSampled" });
-      return; // skip displaying the survey
-    }
+  // ENG-7620 #2: `null` means no check, and a 0 never shows. The old JS Core treated 0 as "no check".
+  if (survey.displayPercentage !== null && !shouldDisplayBasedOnPercentage(survey.displayPercentage)) {
+    logger.debug(`Survey display of "${survey.id}" skipped based on displayPercentage.`);
+    emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "notSampled" });
+    return;
   }
 
   // Passed straight through, unfiltered: the Embedded Data ingest contract lives in the renderer
@@ -109,43 +108,32 @@ export const triggerSurvey = async (
 };
 
 /**
- * Whether a failed user identification skips the survey: it does when the survey has segment filters,
- * which need the user.
- */
-const skipsWithoutIdentification = (survey: TWorkspaceStateSurvey): boolean => {
-  const logger = Logger.getInstance();
-  if (surveyHasSegmentFilters(survey)) {
-    logger.debug("User identification failed. Skipping survey with segment filters.");
-    return true;
-  }
-  logger.debug("User identification failed but survey has no segment filters. Proceeding.");
-  return false;
-};
-
-/**
  * The language a survey renders in, or `null` to skip it. An explicit language (`setLanguage()`) that
  * matches nothing skips the survey; the shell's preferred languages (`start.preferredLanguages`, web only)
  * apply only when no explicit language is set and the survey uses browser language.
  */
 const resolveDisplayLanguage = (survey: TWorkspaceStateSurvey, language: string | undefined): string | null =>
-  chooseSurveyLanguage(
-    survey,
-    {
-      explicit: language,
-      browser: survey.autoSelectLanguage ? [...(getStartInfo()?.preferredLanguages ?? [])] : [],
-    },
-    resolveLanguageExactly
-  );
+  chooseSurveyLanguage(survey, {
+    explicit: language,
+    browser: survey.autoSelectLanguage ? [...(getStartInfo()?.preferredLanguages ?? [])] : [],
+  });
 
 /**
  * Shows a survey: after its delay, SDK Core sends `survey.show` and the shell draws it. Resolves once the
  * survey is scheduled, since a delay can still call it off long after.
  */
-export const renderWidget = async (
+export const renderWidget = (
   survey: TWorkspaceStateSurvey,
   action?: string,
   hiddenFieldsObject?: TTrackProperties["hiddenFields"]
-): Promise<boolean> => {
+): Promise<boolean> => Promise.resolve(scheduleSurvey(survey, action, hiddenFieldsObject));
+
+/** Schedules the survey to show after its delay; `false` when a check skipped it. */
+const scheduleSurvey = (
+  survey: TWorkspaceStateSurvey,
+  action?: string,
+  hiddenFieldsObject?: TTrackProperties["hiddenFields"]
+): boolean => {
   const logger = Logger.getInstance();
   const config = Config.getInstance();
   const timeoutStack = TimeoutStack.getInstance();
@@ -162,17 +150,9 @@ export const renderWidget = async (
     setIsSurveyRunning(false);
   };
 
-  // Wait for pending user identification to complete before rendering. Only a pending one is awaited.
-  const updateQueue = UpdateQueue.getInstance();
-  const hasPendingIdentification = updateQueue.hasPendingWork();
-  if (hasPendingIdentification) {
-    logger.debug("Waiting for pending user identification before rendering survey");
-  }
-  const identificationSucceeded = !hasPendingIdentification || (await updateQueue.waitForPendingWork());
-  if (!identificationSucceeded && skipsWithoutIdentification(survey)) {
-    release();
-    return false;
-  }
+  // ENG-7620 #1: the pending user updates were waited for before targeting (the command queue), so
+  // there is no second check here. The old JS Core waited again and skipped a segment-filtered survey
+  // when identification failed.
 
   if (survey.delay) {
     logger.debug(`Delaying survey "${survey.id}" by ${survey.delay.toString()} seconds.`);
@@ -189,6 +169,7 @@ export const renderWidget = async (
 
   // Resolved before anything is scheduled, recorded or shown: a skip below leaves no display, event or
   // timeout behind, only the released `isSurveyRunning`.
+  // ENG-7620 #14: a survey in a missing language never shows; that's a rule, so the reason is logged.
   const languageCode = resolveDisplayLanguage(survey, language);
   if (!languageCode) {
     logger.debug(`Survey "${survey.id}" is not available in specified language.`);
@@ -196,7 +177,7 @@ export const renderWidget = async (
     return false;
   }
 
-  const timeoutId: TTimerId = startTimer(() => {
+  const showAfterDelay = (): void => {
     // Web build: checked again right before it shows (ENG-3875), since time has passed since the check
     // in `triggerSurvey`.
     if (!passesShowConditions(survey, action, "beforeShow")) {
@@ -208,14 +189,6 @@ export const renderWidget = async (
     // First, before anything below can throw: from here the survey is on screen, so its TimeoutStack
     // entry must stop looking like a cancellable schedule (ENG-2849).
     timeoutStack.markFired(timeoutId);
-
-    openSurveyIds.add(survey.id);
-
-    // Paired with "formbricks_survey_closed" off the same set, so a host counting opens against closes
-    // cannot drift. Not gated on the display POST: what was persisted is the dashboard's Displays count;
-    // this event is what the respondent saw.
-    emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
-    emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
 
     const props: TSurveyProps = {
       appearance: getAppearance(),
@@ -235,6 +208,15 @@ export const renderWidget = async (
       // values, snapshotted here at the moment the survey shows.
       hiddenFieldsRecord: buildDisplayHiddenFields(hiddenFieldsObject),
     };
+
+    // After the props are built, so a survey whose props can't be built reports neither event.
+    openSurveyIds.add(survey.id);
+
+    // Paired with "formbricks_survey_closed" off the same set, so a host counting opens against closes
+    // cannot drift (a show the shell refuses closes too). Not gated on the display POST: what was
+    // persisted is the dashboard's Displays count; this event is what the respondent saw.
+    emitFormbricksEvent(FORMBRICKS_EVENTS.surveyShown, { surveyId: survey.id });
+    emitDebugSurveyEvent({ surveyId: survey.id, action, stage: "trigger", outcome: "shown" });
 
     showSurvey(props, {
       surveyId: survey.id,
@@ -304,6 +286,20 @@ export const renderWidget = async (
         });
       },
     });
+  };
+
+  const timeoutId: TTimerId = startTimer(() => {
+    try {
+      showAfterDelay();
+    } catch (error) {
+      // The shared bug "the survey showing flag gets stuck": SDK Core clears the flag when its own
+      // renderer call throws, not only on `survey.closed` / `survey.failed`.
+      logger.error(
+        `Survey "${survey.id}" could not be shown: ${error instanceof Error ? error.message : String(error)}`
+      );
+      timeoutStack.remove(timeoutId);
+      closeSurvey(survey.id);
+    }
   }, survey.delay * 1000);
 
   if (action) {
@@ -313,11 +309,14 @@ export const renderWidget = async (
   return true;
 };
 
+/** Hands the survey to the shell. Throws when the shell didn't take it, so the caller clears the flag. */
 const showSurvey = (props: TSurveyProps, show: TOpenShow): void => {
   nextShowId += 1;
   const id = `survey-${nextShowId.toString()}`;
   openShows.set(id, show);
-  sendToShell({ type: "survey.show", id, props });
+  if (sendToShell({ type: "survey.show", id, props })) return;
+  openShows.delete(id);
+  throw new Error("the shell did not take survey.show");
 };
 
 /** `survey.displayCreated`, `survey.responseCreated` and `survey.finished` for an open show. */

@@ -1,3 +1,4 @@
+import { Logger } from "@/lib/common/logger";
 import type {
   TRendererCustomCss,
   TSurveyStyling,
@@ -84,8 +85,21 @@ const getDisplayOptionExclusion = (
       if (hasResponded) return "alreadyResponded";
       return displayCount < survey.displayLimit ? null : "displayLimitReached";
     default:
-      throw Error("Invalid displayOption");
+      // ENG-7620 #7: a value this SDK Core doesn't know hides only this survey. The old JS Core threw,
+      // which left every survey out.
+      logUnknownValueOnce(survey.id, "displayOption", String(survey.displayOption));
+      return "unknownValue";
   }
+};
+
+const loggedUnknownValues = new Set<string>();
+
+/** Filtering runs on every state change, so each unknown value is logged once per run. */
+const logUnknownValueOnce = (surveyId: string, field: string, value: string): void => {
+  const key = `${surveyId}:${field}:${value}`;
+  if (loggedUnknownValues.has(key)) return;
+  loggedUnknownValues.add(key);
+  Logger.getInstance().warn(`Survey "${surveyId}" is hidden: unknown ${field} "${value}" from the server`);
 };
 
 // The cooldown counts from the visitor's last display of ANY survey. `surveyId` stays on each stored
@@ -162,12 +176,12 @@ export const getCustomCss = (
 });
 
 /**
- * Whether a survey with a display percentage shows this time. `Math.random`, because `crypto` is not in
- * the runtime baseline (ENG-7623 #3); the old JS Core rolled with `crypto.getRandomValues`.
+ * Whether a survey with a display percentage shows this time (ENG-7620 #2): a roll from 0 up to (not
+ * including) 100, shown when the roll is below the percentage, so 0 never shows and 100 always does. The
+ * old JS Core showed on a roll equal to the percentage too. `Math.random`, because `crypto` is not in
+ * the runtime baseline (ENG-7623 #3).
  */
-export const shouldDisplayBasedOnPercentage = (displayPercentage: number): boolean => {
-  const randomNum = Math.floor(Math.random() * 10000) / 100;
-  return randomNum <= displayPercentage;
-};
+export const shouldDisplayBasedOnPercentage = (displayPercentage: number): boolean =>
+  Math.random() * 100 < displayPercentage;
 
 export const isNowExpired = (expirationDate: Date): boolean => new Date() >= expirationDate;

@@ -19,7 +19,7 @@ import type { TWorkspaceStateSurvey } from "@/types/config";
  *
  * Not moved: the renderer script loading, prefetch, nonce, live region and widget container (the web
  * shell, ENG-7732), show conditions, a creative's click and SPA navigation (web build, ENG-7734), and the
- * renderer's own language resolver (SDK Core imports the shared matcher itself, ENG-7729).
+ * renderer's own language resolver (SDK Core imports the shared matcher itself, ENG-7620 #16).
  */
 
 afterEach(() => {
@@ -212,15 +212,25 @@ describe("the survey's language", () => {
     expect(languageCodes(harness)).toEqual(["default"]);
   });
 
-  test("the shell's preferred languages, matched exactly, when the survey uses browser language", async () => {
+  test("the shell's preferred languages when the survey uses browser language", async () => {
     const harness = await showWith({ survey: germanEnglishSurvey(true) });
     expect(languageCodes(harness)).toEqual(["de-DE"]);
   });
 
-  test("the default language when no preferred language matches exactly", async () => {
+  // ENG-7620 #16: SDK Core runs the shared matcher, as the old JS Core did through the renderer bundle,
+  // so "de" finds "de-DE". The exact-only fallback this test was moved with is gone.
+  test("a preferred language matches the survey's regional code with the shared matcher", async () => {
     const harness = await showWith({
       survey: germanEnglishSurvey(true),
       preferredLanguages: ["fr-FR", "de"],
+    });
+    expect(languageCodes(harness)).toEqual(["de-DE"]);
+  });
+
+  test("the default language when no preferred language matches", async () => {
+    const harness = await showWith({
+      survey: germanEnglishSurvey(true),
+      preferredLanguages: ["fr-FR", "it"],
     });
     expect(languageCodes(harness)).toEqual(["default"]);
   });

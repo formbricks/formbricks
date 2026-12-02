@@ -1,0 +1,10 @@
+{
+  "type": "start",
+  "protocol": 1,
+  "features": [],
+  "platform": "flutter",
+  "sdkVersion": "1.4.0",
+  "saved": null,
+  "logLevel": "debug",
+  "debug": true
+}

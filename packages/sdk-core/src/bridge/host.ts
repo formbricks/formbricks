@@ -51,14 +51,17 @@ const isUnderstood = (type: string): boolean => {
 
 /**
  * The one way out of SDK Core. After `stop` nothing more goes out, and a message the shell didn't ask
- * for is dropped. A throwing shell never reaches SDK Core's own state.
+ * for is dropped. A throwing shell never reaches SDK Core's own state. Returns whether the shell took the
+ * message, for the one caller that must undo its own state when it didn't (`survey.show`).
  */
-export const sendToShell = (message: TToShell): void => {
-  if (isStopped || !sendToHost) return;
-  if (!isUnderstood(message.type)) return;
+export const sendToShell = (message: TToShell): boolean => {
+  if (isStopped || !sendToHost) return false;
+  if (!isUnderstood(message.type)) return false;
   try {
     sendToHost(JSON.stringify(message));
+    return true;
   } catch {
     // The shell owns its side of the pipe; a throw there must not break SDK Core.
+    return false;
   }
 };

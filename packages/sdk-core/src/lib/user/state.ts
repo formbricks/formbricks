@@ -1,6 +1,12 @@
 import { startRepeatingTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
+import { Logger } from "@/lib/common/logger";
+import { isNowExpired } from "@/lib/common/utils";
+import { UpdateQueue } from "@/lib/user/update-queue";
 import type { TUserState } from "@/types/config";
+
+/** After a failed sync, the state is kept this long before the check tries again. */
+const USER_STATE_RETRY_MS = 30 * 60_000;
 
 let stopUserExpiryCheck: (() => void) | null = null;
 
@@ -17,8 +23,11 @@ export const DEFAULT_USER_STATE_NO_USER_ID: TUserState = {
 } as const;
 
 /**
- * Every minute, pushes an identified user's state 30 minutes ahead. Chained timeouts, not `setInterval`
- * (not in the runtime baseline); the old JS Core also skipped the check outside a browser.
+ * The 60 s user check (ENG-7620 #9). When an identified user's state has expired, it syncs `/user`
+ * through the update queue (ENG-7620 #13); the 30-minute expiry comes from the server's answer. If the
+ * sync fails after its retries, the state is kept and its expiry moves 30 minutes ahead. The old JS Core
+ * pushed the expiry ahead every minute and never synced: the one deliberate web change. Chained
+ * timeouts, not `setInterval` (not in the runtime baseline).
  */
 export const addUserStateExpiryCheckListener = (): void => {
   const config = Config.getInstance();
@@ -26,20 +35,20 @@ export const addUserStateExpiryCheckListener = (): void => {
 
   if (stopUserExpiryCheck !== null) return;
 
-  const intervalHandler = (): void => {
-    const userId = config.get().user.data.userId;
+  const intervalHandler = async (): Promise<void> => {
+    const { userId } = config.get().user.data;
+    const { expiresAt } = config.get().user;
+    if (!userId || expiresAt === null || !isNowExpired(new Date(expiresAt))) return;
 
-    if (!userId) {
-      return;
-    }
+    Logger.getInstance().debug("User state expired. Syncing.");
+    const updateQueue = UpdateQueue.getInstance();
+    updateQueue.updateUserId(userId);
+    if (await updateQueue.processUpdates({ now: true })) return;
 
-    // extend the personState validity by 30 minutes:
+    Logger.getInstance().debug("Keeping the user state and trying again in 30 minutes.");
     config.update({
       ...config.get(),
-      user: {
-        ...config.get().user,
-        expiresAt: new Date(new Date().getTime() + 1000 * 60 * 30), // 30 minutes
-      },
+      user: { ...config.get().user, expiresAt: new Date(Date.now() + USER_STATE_RETRY_MS) },
     });
   };
 

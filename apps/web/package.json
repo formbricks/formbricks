@@ -56,6 +56,7 @@
     "@formbricks/js-core": "workspace:*",
     "@formbricks/logger": "workspace:*",
     "@formbricks/redis-config": "workspace:*",
+    "@formbricks/sdk-core": "workspace:*",
     "@formbricks/storage": "workspace:*",
     "@formbricks/survey-ui": "workspace:*",
     "@formbricks/surveys": "workspace:*",

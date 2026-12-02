@@ -13,6 +13,10 @@ is until 7.0. Terms are in `GLOSSARY.md` under "SDKs".
 | `dist/mobile.umd.cjs`  | mobile shells (downloaded, and bundled in each SDK)        | the shared logic only; the global is `formbricksSdkCore` |
 | `dist/web.js` (+ d.ts) | the web shell, which bundles it into `/js/sdk/web.umd.cjs` | the shared logic plus the web-only rules from `src/web/` |
 
+`pnpm build` also builds `dist/conformance.umd.cjs`, the conformance script: a fake SDK Core every
+mobile shell runs in its tests, with the same global and baseline as the mobile file. How a shell's test
+harness drives it is in `src/conformance/README.md`.
+
 Web-only rules (show conditions, no-code actions, visit rules, creatives) plug into shared code through the
 hooks in `src/lib/common/extensions.ts`. Only `src/web.ts` registers them, so the mobile file never contains
 them. Shared code never imports from `src/web/`.

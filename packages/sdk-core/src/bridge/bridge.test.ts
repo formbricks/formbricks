@@ -177,7 +177,10 @@ describe("network", () => {
       type: "http.request",
       id: expect.any(String),
       method: "GET",
-      url: `${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment`,
+      // ENG-7623 #16: the environment request names the platform and SDK Core's version.
+      url: expect.stringMatching(
+        new RegExp(`^${APP_URL}/api/v1/client/${WORKSPACE_ID}/environment\\?sdk=ios&core=\\d+\\.\\d+\\.\\d+$`)
+      ),
       headers: { "Content-Type": "application/json" },
       timeoutMs: 10_000,
     });
@@ -189,15 +192,21 @@ describe("network", () => {
     harness.start();
 
     const setupId = harness.command("setup", SETUP_ARGS);
-    await harness.advance(9_999);
+    await harness.advance(10_000);
+    // ENG-7620 #3: a timeout is tried again (1 s later), so the setup isn't answered yet.
     expect(harness.resultOf(setupId)).toBeUndefined();
-    await harness.advance(1);
-    expect(harness.resultOf(setupId)).toMatchObject({ error: { code: "network_error" } });
+    expect(harness.requests()).toHaveLength(1);
+    await harness.advance(1_000);
+    expect(harness.requests()).toHaveLength(2);
 
     const savedCount = harness.messages("storage.save").length;
     harness.respond(harness.requests()[0].id, { status: 200, body: environmentBody(makeWorkspaceState()) });
     await harness.settle();
     expect(harness.messages("storage.save")).toHaveLength(savedCount);
+
+    // The two retries time out too: 10 s + 1 s + 10 s + 3 s + 10 s.
+    await harness.advance(23_000);
+    expect(harness.resultOf(setupId)).toMatchObject({ error: { code: "network_error" } });
     expect(await harness.run("track", { code: "checkout" })).toMatchObject({ error: { code: "not_setup" } });
   });
 });

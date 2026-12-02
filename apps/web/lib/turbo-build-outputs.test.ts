@@ -94,6 +94,9 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
   ],
   // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0067).
   "@formbricks/web-shell#build": [`${PUBLIC_JS_DIR}/sdk/web.*`],
+  // The mobile SDK Core file and the manifest that names it by its SHA-256 (ADR 0066). File prefixes,
+  // not `sdk/**`: the web shell writes into the same directory.
+  "@formbricks/sdk-core#build": [`${PUBLIC_JS_DIR}/sdk/mobile.*`],
 };
 
 describe("turbo.json SDK bundle tasks declare the files they copy into apps/web/public/js", () => {
