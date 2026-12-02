@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "Les enquêtes par lien n'affichent pas la favicon ni l'image d'aperçu du lien de ce kit avec ton offre. Elles sont conservées et tu peux les supprimer.",
           "images_upgrade_description": "Affiche ta propre favicon dans l'onglet du navigateur et ta propre image lorsqu'un lien d'enquête est partagé.",
           "images_upgrade_title": "Passe à une offre supérieure pour utiliser ta propre favicon et ta propre image d'aperçu du lien",
-          "is_default_hint": "Chaque espace de travail doit avoir un kit par défaut. Pour le changer, définissez un autre kit comme kit par défaut.",
+          "is_default_hint": "{kit} est le kit par défaut de {workspace}, et chaque espace de travail doit en avoir un, donc tu ne peux pas le désactiver ici. Pour le changer, ouvre un autre kit et définis-le comme kit par défaut de {workspace}.",
           "link_preview_image": "Image d'aperçu du lien",
           "link_preview_image_hint": "Chaque sondage peut définir la sienne",
           "link_preview_image_spec": "1 200 × 630 px, PNG, JPG ou WebP, 5 Mo maximum",

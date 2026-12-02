@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "Las encuestas por enlace no muestran el favicon ni la imagen de vista previa del enlace de este kit en tu plan. Se conservan y puedes eliminarlos.",
           "images_upgrade_description": "Muestra tu propio favicon en la pestaña del navegador y tu propia imagen cuando se comparta el enlace de una encuesta.",
           "images_upgrade_title": "Mejora tu plan para usar tu propio favicon e imagen de vista previa del enlace",
-          "is_default_hint": "Cada espacio de trabajo necesita un kit predeterminado. Para cambiarlo, establece otro kit como predeterminado.",
+          "is_default_hint": "{kit} es el kit predeterminado de {workspace}, y todos los espacios de trabajo necesitan uno, así que no puedes desactivarlo aquí. Para cambiarlo, abre otro kit y establécelo como predeterminado de {workspace}.",
           "link_preview_image": "Imagen de vista previa del enlace",
           "link_preview_image_hint": "Una encuesta puede definir la suya propia",
           "link_preview_image_spec": "1200 × 630 px, PNG, JPG o WebP, de hasta 5 MB",

@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "依你目前的方案,連結問卷不會顯示此品牌套件的 Favicon 和連結預覽圖片。這些圖片會繼續保留,你也可以將它們移除。",
           "images_upgrade_description": "在瀏覽器分頁顯示你專屬的 Favicon,並在分享問卷連結時顯示你專屬的圖片。",
           "images_upgrade_title": "升級即可使用專屬的 Favicon 和連結預覽圖片",
-          "is_default_hint": "每個工作區都需要一個預設套件。若要變更，請將其他套件設為預設。",
+          "is_default_hint": "{kit} 是 {workspace} 的預設套件，而每個工作區都必須有一個預設套件，所以你無法在這裡將它關閉。若要變更，請開啟另一個套件，並將它設為 {workspace} 的預設套件。",
           "link_preview_image": "連結預覽圖片",
           "link_preview_image_hint": "每份問卷可自訂專屬圖片",
           "link_preview_image_spec": "1200 × 630 px,PNG、JPG 或 WebP,最大 5 MB",

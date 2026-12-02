@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "Linkenquêtes tonen de favicon en de linkvoorbeeldafbeelding van deze kit niet bij jouw abonnement. Ze blijven bewaard en je kunt ze verwijderen.",
           "images_upgrade_description": "Toon je eigen favicon in het browsertabblad en je eigen afbeelding wanneer een enquêtelink wordt gedeeld.",
           "images_upgrade_title": "Upgrade om je eigen favicon en linkvoorbeeldafbeelding te gebruiken",
-          "is_default_hint": "Elke werkruimte heeft een standaardkit nodig. Om deze te wijzigen, maak je een andere kit de standaard.",
+          "is_default_hint": "{kit} is de standaardkit van {workspace}, en elke workspace heeft er één nodig, dus je kunt dit hier niet uitschakelen. Wil je dit wijzigen? Open dan een andere kit en maak die de standaardkit van {workspace}.",
           "link_preview_image": "Linkvoorbeeldafbeelding",
           "link_preview_image_hint": "Een vragenlijst kan een eigen afbeelding instellen",
           "link_preview_image_spec": "1200 × 630 px, PNG, JPG of WebP, maximaal 5 MB",

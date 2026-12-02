@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "Chestionarele accesate prin link nu afișează favicon-ul și imaginea de previzualizare a linkului din acest kit în planul tău. Acestea sunt păstrate și le poți elimina.",
           "images_upgrade_description": "Afișează propriul favicon în fila browserului și propria imagine atunci când un link către chestionar este distribuit.",
           "images_upgrade_title": "Fă upgrade pentru a folosi propriul favicon și propria imagine de previzualizare a linkului",
-          "is_default_hint": "Fiecare spațiu de lucru are nevoie de un kit implicit. Pentru a-l schimba, setează alt kit ca implicit.",
+          "is_default_hint": "{kit} este kitul implicit al spațiului de lucru {workspace}, iar fiecare spațiu de lucru trebuie să aibă unul, așa că nu îl poți dezactiva aici. Ca să îl schimbi, deschide un alt kit și setează-l ca implicit pentru {workspace}.",
           "link_preview_image": "Imagine de previzualizare a linkului",
           "link_preview_image_hint": "Un sondaj își poate seta propria imagine",
           "link_preview_image_spec": "1200 × 630 px, PNG, JPG sau WebP, până la 5 MB",

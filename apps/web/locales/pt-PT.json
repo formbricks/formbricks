@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "Os inquéritos por link não mostram o favicon nem a imagem de pré-visualização do link deste kit no teu plano. Ficam guardados e podes removê-los.",
           "images_upgrade_description": "Mostra o teu próprio favicon no separador do navegador e a tua própria imagem quando um link de inquérito é partilhado.",
           "images_upgrade_title": "Faz upgrade para usares o teu próprio favicon e imagem de pré-visualização do link",
-          "is_default_hint": "Todos os espaços de trabalho precisam de um kit predefinido. Para o alterar, define outro kit como predefinido.",
+          "is_default_hint": "{kit} é o kit predefinido de {workspace} e todos os espaços de trabalho precisam de um, por isso não o podes desativar aqui. Para o alterar, abre outro kit e define-o como o predefinido de {workspace}.",
           "link_preview_image": "Imagem de pré-visualização do link",
           "link_preview_image_hint": "Um questionário pode definir a sua própria",
           "link_preview_image_spec": "1200 × 630 px, PNG, JPG ou WebP, até 5 MB",

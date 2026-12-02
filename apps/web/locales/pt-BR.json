@@ -3720,7 +3720,7 @@
           "images_kept_ignored": "As pesquisas por link não exibem o favicon e a imagem de pré-visualização do link deste kit no seu plano. Eles continuam salvos e você pode removê-los.",
           "images_upgrade_description": "Exiba seu próprio favicon na aba do navegador e sua própria imagem quando o link de uma pesquisa for compartilhado.",
           "images_upgrade_title": "Faça upgrade para usar seu próprio favicon e sua própria imagem de pré-visualização do link",
-          "is_default_hint": "Todo workspace precisa de um kit padrão. Para alterá-lo, defina outro kit como padrão.",
+          "is_default_hint": "{kit} é o kit padrão de {workspace}, e todo workspace precisa de um, então você não pode desativá-lo aqui. Para mudar isso, abra outro kit e defina-o como o padrão de {workspace}.",
           "link_preview_image": "Imagem de pré-visualização do link",
           "link_preview_image_hint": "Uma pesquisa pode definir a própria imagem",
           "link_preview_image_spec": "1200 × 630 px, PNG, JPG ou WebP, até 5 MB",

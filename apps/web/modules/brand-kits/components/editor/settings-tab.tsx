@@ -219,8 +219,12 @@ const WorkspacesPanel = ({
               <li key={row.id}>
                 <TooltipRenderer
                   shouldRender={state.disabledReason === "is_default"}
-                  tooltipContent={t("workspace.settings.brand_kits.editor.is_default_hint")}
-                  triggerClass="block">
+                  tooltipContent={t("workspace.settings.brand_kits.editor.is_default_hint", {
+                    kit: kit.name,
+                    workspace: row.name,
+                  })}
+                  triggerClass="block"
+                  className="max-w-xs">
                   <AdvancedOptionToggle
                     htmlId={`brand-kit-default-${row.id}`}
                     isChecked={state.checked}
