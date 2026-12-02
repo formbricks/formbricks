@@ -115,3 +115,42 @@ When handing off to a shared controller, its proxy Service may live in the contr
 the public ingress target to the new proxy after the Gateway is Programmed and a request succeeds. Keep
 the shared GatewayClass and any class-level `EnvoyProxy` under platform ownership so they survive a
 Formbricks uninstall.
+
+## Feedback Records routes
+
+The [6.2 Feedback Records screen](/self-hosting/upgrade/versions/6.2#feedback-records-gateway-routing)
+uses the public API. In production, a gateway authorizes these requests through Formbricks and forwards
+them to Hub. The web application's development proxy returns `404` in production.
+
+After configuring the controller, CRDs and GatewayClass described above, merge this into your Helm values:
+
+```yaml
+envoy:
+  enabled: true
+  formbricks:
+    routes:
+      feedbackRecords: true
+```
+
+In chart 6.2.0, both settings default to `false`. These values create the Feedback Records routes and
+their external authorization policy. Public traffic must also reach the Envoy proxy: configure
+`envoy.formbricks.ingress.enabled` with your public host and ingress class, or configure your existing
+ingress/load balancer to forward the prefixes below to the proxy Service.
+
+| Public path | Gateway behavior |
+| --- | --- |
+| `/api/v3/feedbackRecords` and subpaths | Authorize through Formbricks, rewrite the prefix to `/v1/feedback-records`, and forward to Hub. |
+| `/v1/feedback-records` and subpaths | Authorize through Formbricks and forward to Hub with the path unchanged. |
+| `/api/v3/feedbackRecords/token` | Forward this exact path to the web application; it takes precedence over the prefix route. |
+
+An existing Istio or other gateway can provide equivalent routing, external authorization and Hub
+credential injection. Preserve the caller's session or API-key authentication and dataset permission
+checks before replacing caller credentials with the internal Hub credential. Use the release-matched
+[gateway routes and authorization policy](https://github.com/formbricks/formbricks/blob/6.2.0/charts/formbricks/templates/envoy-gateway-resources.yaml)
+as the reference.
+
+Verify both access paths after updating the routing:
+
+- Open Feedback Records, refresh the table and apply a filter. The list and count requests should succeed.
+- List records through `/api/v3/feedbackRecords?tenant_id=<dataset-id>&limit=50` with an authorized API key; expect `200`.
+- Request `/api/v3/feedbackRecords` without credentials; expect `401`. An empty `404` means the expected authorization path was not reached.
