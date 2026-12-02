@@ -367,7 +367,7 @@ const preferReadOnlyProps = {
  * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The call is reported, once and
  * over its whole span, when it carries the caught value: as an argument, as `error.message` or
  * `error.stack` (`error["message"]` too), or anywhere inside an object, array, template literal, cast,
- * conditional, `&&`/`||` or spread argument (`{ error }`, `{ err: error }`, `error as Error`,
+ * conditional, `&&`/`||`, optional chain or spread argument (`{ error }`, `{ err: error }`, `error as Error`,
  * `` `failed: ${error.message}` ``, `[...error]`). The caught value is the catch parameter's binding,
  * from scope analysis, so a same-named variable declared inside the catch is not it; a destructured
  * parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
@@ -453,6 +453,9 @@ const loggableError = {
         case "TSSatisfiesExpression":
         case "TSTypeAssertion":
         case "ParenthesizedExpression":
+          return rawUses(node.expression);
+        // `error?.message`, `rest?.stack`: optional access wraps the member access in a ChainExpression.
+        case "ChainExpression":
           return rawUses(node.expression);
         // `error instanceof Error ? error : new Error(String(error))`: either branch may be logged.
         case "ConditionalExpression":

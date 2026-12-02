@@ -36,6 +36,11 @@ const flagged: Record<string, string> = {
   "destructured-renamed-stack.ts": inCatch('logger.error({ trace }, "failed");', "{ stack: trace }"),
   "destructured-default.ts": inCatch('logger.error({ message }, "failed");', '{ message = "unknown" }'),
   "destructured-string-key.ts": inCatch('logger.error({ s }, "failed");', '{ "stack": s }'),
+  "optional-message.ts": inCatch('logger.error({ detail: (error as Error)?.message }, "failed");'),
+  "optional-rest-message.ts": inCatch(
+    'logger.error({ detail: rest?.message }, "failed");',
+    "{ name, ...rest }"
+  ),
   "destructured-rest.ts": inCatch('logger.error({ rest }, "failed");', "{ name, ...rest }"),
   "computed-message.ts": inCatch('logger.error({ detail: (error as Error)["message"] }, "failed");'),
   // Spans lines 7-12; the caught value sits on line 9.
