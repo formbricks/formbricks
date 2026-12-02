@@ -247,7 +247,7 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
           icon={ImageIcon}
           summary={summaryOf("logoAndImages", undefined)}
           {...panel("logoAndImages")}>
-          <div className="divide-y divide-slate-100 [&>*]:py-5 [&>*:first-child]:pt-1 [&>*:last-child]:pb-0">
+          <div className="space-y-4">
             <LogoPanelFields {...props} />
           </div>
         </StylePanel>
