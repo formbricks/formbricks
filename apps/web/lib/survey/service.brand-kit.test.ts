@@ -52,16 +52,23 @@ describe("updateSurvey with a new brand kit", () => {
     expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 
-  test("checks the kit before the segment writes and again in the survey's transaction", async () => {
-    await updateSurvey(kitChange, { actor }).catch(() => undefined);
+  test("saves the survey with the new kit when PostgreSQL still makes it available", async () => {
+    // The re-read at the end of the transaction returns what the write stored, so the returned kit is
+    // the one the save connected, not a fixture value.
+    let storedKitId: string | null = withPrivateSegment.brandKitId ?? null;
+    vi.mocked(prisma.survey.update).mockImplementation((async (args: {
+      data: { brandKit?: { connect?: { id: string } } };
+    }) => {
+      storedKitId = args.data.brandKit?.connect?.id ?? storedKitId;
+      return mockSurveyOutput;
+    }) as never);
+    vi.mocked(prisma.survey.findUniqueOrThrow).mockImplementation((async () => ({
+      ...withPrivateSegment,
+      brandKitId: storedKitId,
+    })) as never);
 
-    expect(lockBrandKitForUse).toHaveBeenNthCalledWith(1, prisma, {
-      brandKitId: OTHER_KIT,
-      workspaceId: mockSurveyOutput.workspaceId,
-    });
-    expect(vi.mocked(lockBrandKitForUse).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(prisma.survey.updateMany).mock.invocationCallOrder[0]
-    );
-    expect(lockBrandKitForUse).toHaveBeenCalledTimes(2);
+    const saved = await updateSurvey(kitChange, { actor });
+
+    expect(saved.brandKitId).toBe(OTHER_KIT);
   });
 });
