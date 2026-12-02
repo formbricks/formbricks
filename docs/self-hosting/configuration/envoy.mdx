@@ -122,6 +122,12 @@ The [6.2 Feedback Records screen](/self-hosting/upgrade/versions/6.2#feedback-re
 uses the public API. In production, a gateway authorizes these requests through Formbricks and forwards
 them to Hub. The web application's development proxy returns `404` in production.
 
+<Note>
+  Access to Feedback Records on self-hosted instances requires an active
+  [Enterprise license](/self-hosting/advanced/license) with `feedbackDirectories` enabled.
+  The gateway checks this entitlement before allowing access.
+</Note>
+
 After configuring the controller, CRDs and GatewayClass described above, merge this into your Helm values:
 
 ```yaml
