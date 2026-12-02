@@ -7,13 +7,12 @@ import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
-import { Label } from "@/modules/ui/components/label";
 import { MultiSelect } from "@/modules/ui/components/multi-select";
-import { RadioGroup, RadioGroupItem } from "@/modules/ui/components/radio-group";
 import { Skeleton } from "@/modules/ui/components/skeleton";
-import { Switch } from "@/modules/ui/components/switch";
+import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import { useBrandKitWorkspaces, useSetBrandKitWorkspaceDefault } from "../../hooks/use-brand-kits";
 import { getInUseLines } from "../../lib/display";
 import type { TBrandKitUsage } from "../../lib/kit-errors";
@@ -98,22 +97,14 @@ export const SettingsTab = ({
           control={form.control}
           name="allowStyleOverwrite"
           render={({ field }) => (
-            <div className="flex items-start gap-3">
-              <Switch
-                id="brand-kit-allow-style-overwrite"
-                checked={field.value !== false}
-                onCheckedChange={field.onChange}
-                aria-describedby="brand-kit-allow-style-overwrite-description"
-              />
-              <div className="space-y-1">
-                <Label htmlFor="brand-kit-allow-style-overwrite">
-                  {t("workspace.look.allow_survey_level_styling")}
-                </Label>
-                <p id="brand-kit-allow-style-overwrite-description" className="text-xs text-slate-500">
-                  {t("workspace.look.allow_survey_level_styling_description")}
-                </p>
-              </div>
-            </div>
+            <AdvancedOptionToggle
+              htmlId="brand-kit-allow-style-overwrite"
+              isChecked={field.value !== false}
+              onToggle={field.onChange}
+              title={t("workspace.look.allow_survey_level_styling")}
+              description={t("workspace.look.allow_survey_level_styling_description")}
+              customContainerClass="p-0"
+            />
           )}
         />
       </StylePanel>
@@ -141,7 +132,7 @@ const WorkspacesPanel = ({
   const visibleRows = getVisibleWorkspaceRows(rows, availability);
   const selectedIds = availability.type === "workspaces" ? availability.workspaceIds : [];
 
-  const handleTypeChange = (type: string) => {
+  const handleTypeChange = (type: TBrandKitAvailabilityInput["type"]) => {
     if (type === "all") {
       onAvailabilityChange({ type: "all" });
       return;
@@ -166,27 +157,22 @@ const WorkspacesPanel = ({
 
   return (
     <div className="space-y-5">
-      <fieldset className="space-y-2">
-        <legend className="text-sm font-medium text-slate-800">
-          {t("workspace.settings.brand_kits.editor.available_in")}
-        </legend>
-        <p className="text-xs text-slate-500">
-          {t("workspace.settings.brand_kits.editor.available_in_help")}
-        </p>
-        <RadioGroup value={availability.type} onValueChange={handleTypeChange} className="flex gap-4 pt-1">
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="all" id="brand-kit-availability-all" />
-            <Label htmlFor="brand-kit-availability-all">
-              {t("workspace.settings.brand_kits.editor.all_workspaces")}
-            </Label>
-          </div>
-          <div className="flex items-center gap-2">
-            <RadioGroupItem value="workspaces" id="brand-kit-availability-workspaces" />
-            <Label htmlFor="brand-kit-availability-workspaces">
-              {t("workspace.settings.brand_kits.editor.selected_workspaces")}
-            </Label>
-          </div>
-        </RadioGroup>
+      <div className="space-y-2">
+        <SectionHeading
+          id="brand-kit-availability-toggle-label"
+          title={t("workspace.settings.brand_kits.editor.available_in")}
+          description={t("workspace.settings.brand_kits.editor.available_in_help")}
+        />
+        {/* All or only some, the way MCP grant access and Dashboard Viewer access choose it. */}
+        <TabToggle
+          id="brand-kit-availability"
+          options={[
+            { value: "all", label: t("workspace.settings.brand_kits.editor.all_workspaces") },
+            { value: "workspaces", label: t("workspace.settings.brand_kits.editor.selected_workspaces") },
+          ]}
+          value={availability.type}
+          onChange={handleTypeChange}
+        />
         {availability.type === "workspaces" && (
           <>
             <MultiSelect
@@ -203,53 +189,47 @@ const WorkspacesPanel = ({
             )}
           </>
         )}
-      </fieldset>
+      </div>
 
       {availabilityInUse && <AvailabilityInUseAlert usage={availabilityInUse} />}
 
       <div className="space-y-2">
-        <h4 className="text-sm font-medium text-slate-800">
-          {t("workspace.settings.brand_kits.editor.default_kit")}
-        </h4>
-        <p className="text-xs text-slate-500">{t("workspace.settings.brand_kits.editor.default_kit_help")}</p>
+        <SectionHeading
+          title={t("workspace.settings.brand_kits.editor.default_kit")}
+          description={t("workspace.settings.brand_kits.editor.default_kit_help")}
+        />
         <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200">
           {visibleRows.map((row) => {
             const state = getDefaultSwitch(row, kit.id);
-            const switchId = `brand-kit-default-${row.id}`;
-            const hintId = `${switchId}-hint`;
+            const hint = [
+              t("workspace.settings.brand_kits.survey_count", { count: row.surveyCount }),
+              state.checked
+                ? null
+                : t("workspace.settings.brand_kits.editor.default_kit_of", {
+                    name: row.defaultBrandKit.name,
+                  }),
+              state.disabledReason === "not_saved"
+                ? t("workspace.settings.brand_kits.editor.save_before_default")
+                : null,
+            ]
+              .filter(Boolean)
+              .join(" · ");
             return (
-              <li key={row.id} className="flex items-center justify-between gap-3 px-3 py-2.5">
-                <div className="min-w-0 space-y-0.5">
-                  <Label htmlFor={switchId} className="block truncate">
-                    {row.name}
-                  </Label>
-                  <p id={hintId} className="text-xs text-slate-500">
-                    {[
-                      t("workspace.settings.brand_kits.survey_count", { count: row.surveyCount }),
-                      state.checked
-                        ? null
-                        : t("workspace.settings.brand_kits.editor.default_kit_of", {
-                            name: row.defaultBrandKit.name,
-                          }),
-                      state.disabledReason === "not_saved"
-                        ? t("workspace.settings.brand_kits.editor.save_before_default")
-                        : null,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </p>
-                </div>
-                <Switch
-                  id={switchId}
-                  checked={state.checked}
+              <li
+                key={row.id}
+                title={
+                  state.disabledReason === "is_default"
+                    ? t("workspace.settings.brand_kits.editor.is_default_hint")
+                    : undefined
+                }>
+                <AdvancedOptionToggle
+                  htmlId={`brand-kit-default-${row.id}`}
+                  isChecked={state.checked}
                   disabled={state.disabledReason !== null || setDefault.isPending}
-                  onCheckedChange={(checked) => checked && void handleDefaultChange(row)}
-                  aria-describedby={hintId}
-                  title={
-                    state.disabledReason === "is_default"
-                      ? t("workspace.settings.brand_kits.editor.is_default_hint")
-                      : undefined
-                  }
+                  onToggle={(checked) => checked && void handleDefaultChange(row)}
+                  title={row.name}
+                  description={hint}
+                  customContainerClass="px-3 py-2.5"
                 />
               </li>
             );
@@ -259,6 +239,20 @@ const WorkspacesPanel = ({
     </div>
   );
 };
+
+/** A settings group's title with its description right under it, as the app's settings cards set them. */
+const SectionHeading = ({
+  id,
+  title,
+  description,
+}: Readonly<{ id?: string; title: string; description: string }>) => (
+  <div>
+    <h4 id={id} className="text-sm font-medium text-slate-800">
+      {title}
+    </h4>
+    <p className="text-xs text-slate-500">{description}</p>
+  </div>
+);
 
 /** What the workspaces a refused Save removed still use, the way removing a language in use lists it. */
 const AvailabilityInUseAlert = ({ usage }: Readonly<{ usage: TBrandKitUsage }>) => {
