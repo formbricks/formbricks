@@ -13,5 +13,6 @@ Before 6.3, 2FA lived in two stores: `User.twoFactorSecret` / `User.backupCodes`
 ## Consequences
 
 - A wrong `ENCRYPTION_KEY` at upgrade time leaves accounts uncopied rather than turned off. Restoring the key lets the fallback, or the 6.4 copy, finish the job.
+- A missing or malformed `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` or `NEXTAUTH_SECRET` is a misconfiguration, not an unreadable row: when there are setups to copy, the migration stops before it writes anything, so the upgrade fails and runs again once the variable is fixed. 2FA is never turned off for anyone.
 - 6.4 must not ship to an instance that skipped 6.3; the upgrade path already guarantees it.
 - An account still unreadable at 6.4 keeps 2FA on with no data behind it (fail-closed). It recovers through the documented reset, never by the migration turning 2FA off.

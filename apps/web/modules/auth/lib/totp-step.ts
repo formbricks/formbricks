@@ -3,12 +3,13 @@ import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
 import { timingSafeEqual } from "node:crypto";
 import { prisma } from "@formbricks/database";
+import { AUTHENTICATOR_CODE_DIGITS } from "./authenticator-code";
 
 /**
  * The authenticator-code shape `twoFactor()` is configured with in auth.ts, shared so the step finder
  * below and Better Auth's own verify can never disagree on it (ADR 0062's parity test pins the rest).
  */
-export const TOTP_OPTIONS = { digits: 6, period: 30 } as const;
+export const TOTP_OPTIONS = { digits: AUTHENTICATOR_CODE_DIGITS, period: 30 } as const;
 
 /** Better Auth's `verify` window: the current step and one either side (`@better-auth/utils` `otp`). */
 const TOTP_WINDOW = 1;

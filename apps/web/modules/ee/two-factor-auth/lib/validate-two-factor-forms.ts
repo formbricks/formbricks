@@ -4,10 +4,11 @@ import {
   TWO_FACTOR_CODE_MAX_LENGTH,
   TWO_FACTOR_PASSWORD_MAX_LENGTH,
 } from "@/app/api/internal/users/me/two-factor/schemas";
+import { AUTHENTICATOR_CODE_DIGITS, AUTHENTICATOR_CODE_PATTERN } from "@/modules/auth/lib/authenticator-code";
 import type { TTwoFactorField } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 
-/** An authenticator code: the six digits the app shows. */
-export const AUTHENTICATOR_CODE_LENGTH = 6;
+/** An authenticator code: the digits the app shows. */
+export const AUTHENTICATOR_CODE_LENGTH = AUTHENTICATOR_CODE_DIGITS;
 
 const passwordSchema = (t: TFunction) =>
   z
@@ -16,7 +17,12 @@ const passwordSchema = (t: TFunction) =>
     .max(TWO_FACTOR_PASSWORD_MAX_LENGTH);
 
 const authenticatorCodeSchema = (t: TFunction) =>
-  z.string().regex(/^\d{6}$/, t("workspace.settings.profile.two_factor.authenticator_code_required"));
+  z
+    .string()
+    .regex(
+      AUTHENTICATOR_CODE_PATTERN,
+      t("workspace.settings.profile.two_factor.authenticator_code_required")
+    );
 
 /** Step one of turning 2FA on: the account password. */
 export const getTwoFactorPasswordFormSchema = (t: TFunction) => z.object({ password: passwordSchema(t) });

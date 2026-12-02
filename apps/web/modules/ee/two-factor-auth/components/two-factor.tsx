@@ -2,6 +2,7 @@
 
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { AUTHENTICATOR_CODE_DIGITS } from "@/modules/auth/lib/authenticator-code";
 import { FormControl, FormField, FormItem } from "@/modules/ui/components/form";
 import { OTPInput } from "@/modules/ui/components/otp-input";
 
@@ -29,7 +30,11 @@ export const TwoFactor = ({ form }: TwoFactorProps) => {
         render={({ field }) => (
           <FormItem className="w-full">
             <FormControl>
-              <OTPInput value={field.value ?? ""} onChange={field.onChange} valueLength={6} />
+              <OTPInput
+                value={field.value ?? ""}
+                onChange={field.onChange}
+                valueLength={AUTHENTICATOR_CODE_DIGITS}
+              />
             </FormControl>
           </FormItem>
         )}

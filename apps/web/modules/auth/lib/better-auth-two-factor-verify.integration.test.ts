@@ -190,6 +190,27 @@ describe("reused authenticator codes (ENG-7599)", () => {
     expect(await prisma.session.count()).toBe(1);
   });
 
+  test("of two concurrent challenges with the same backup code, exactly one signs in and the code is spent", async () => {
+    const userId = await createUser("backup-race@example.com");
+    await enrol("backup-race@example.com");
+    const { backupCodes } = await auth.api.viewBackupCodes({ body: { userId } });
+    const [first, second] = [
+      await challenge("backup-race@example.com"),
+      await challenge("backup-race@example.com"),
+    ];
+
+    const results = await Promise.all([
+      verifyBackupCode(first, backupCodes[0]),
+      verifyBackupCode(second, backupCodes[0]),
+    ]);
+
+    expect(results.filter((res) => res.status === 200)).toHaveLength(1);
+    expect(await prisma.session.count()).toBe(1);
+    const { backupCodes: left } = await auth.api.viewBackupCodes({ body: { userId } });
+    expect(left).toHaveLength(backupCodes.length - 1);
+    expect(left).not.toContain(backupCodes[0]);
+  });
+
   test("a code used to sign in can't be used again at step-up with the session it created", async () => {
     await createUser("stepup@example.com");
     const secret = await enrol("stepup@example.com");
