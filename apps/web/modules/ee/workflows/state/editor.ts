@@ -106,7 +106,12 @@ export type TWorkflowNodeData = {
   runBadge?: TWorkflowNodeRunBadge;
 };
 
-export type TWorkflowNodeRunBadge = { label: string; type: "success" | "error" | "warning" | "gray" };
+export type TWorkflowNodeRunBadge = {
+  label: string;
+  type: "success" | "error" | "warning" | "gray";
+  /** A green check before the label: one for a step that succeeded (or would have), two for a completed run. */
+  tick?: "single" | "double";
+};
 
 /**
  * A pending "take me to the field that's wrong" jump, raised by the validation problems dialog and

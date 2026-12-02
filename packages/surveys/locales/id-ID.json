@@ -79,6 +79,7 @@
     "max_length": "Silakan masukkan tidak lebih dari {max} karakter",
     "max_selections": "Silakan pilih tidak lebih dari {max} opsi",
     "max_value": "Silakan masukkan nilai tidak lebih dari {max}",
+    "maximum_options_ranked": "Harap beri peringkat maksimal {max} opsi",
     "min_length": "Silakan masukkan minimal {min} karakter",
     "min_selections": "Silakan pilih minimal {min} opsi",
     "min_value": "Silakan masukkan nilai minimal {min}",

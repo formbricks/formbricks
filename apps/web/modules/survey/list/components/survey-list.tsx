@@ -20,19 +20,15 @@ import { useArchiveSurvey } from "@/modules/survey/list/hooks/use-archive-survey
 import { useDeleteSurvey } from "@/modules/survey/list/hooks/use-delete-survey";
 import { useRenameSurvey } from "@/modules/survey/list/hooks/use-rename-survey";
 import { useRestoreSurvey } from "@/modules/survey/list/hooks/use-restore-survey";
+import { useSurveyListFilters } from "@/modules/survey/list/hooks/use-survey-list-filters";
 import { useSurveys } from "@/modules/survey/list/hooks/use-surveys";
 import { useUpdateSurveyStatus } from "@/modules/survey/list/hooks/use-update-survey-status";
-import { initialFilters } from "@/modules/survey/list/lib/constants";
 import {
-  DEFAULT_SURVEY_SORT,
-  SURVEY_SORT_VALUES,
   getSurveyFilterProperties,
   getSurveySortOptions,
   isShowingArchived,
   setShowArchived,
-  toSurveyListFilters,
 } from "@/modules/survey/list/lib/table-filters";
-import { normalizeSurveyFilters } from "@/modules/survey/list/lib/utils";
 import type { TSurveyListItem } from "@/modules/survey/list/types/survey-overview";
 import { TemplateContainerWithPreview } from "@/modules/survey/templates/components/template-container";
 import { useUpdateSurveyVisibility } from "@/modules/survey/visibility/hooks/use-update-survey-visibility";
@@ -54,7 +50,6 @@ import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
-import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
 import { FeaturedTemplates } from "./featured-templates";
 import { SurveyLoading } from "./survey-loading";
@@ -216,18 +211,11 @@ export const SurveysList = ({
     isVisibilityEnabled: visibilityGate.enforced,
   });
   const sortOptions = getSurveySortOptions(t);
-  const tableState = useTableUrlState({
-    properties: filterProperties,
-    sortOptions: SURVEY_SORT_VALUES,
-    defaultSortBy: DEFAULT_SURVEY_SORT,
-  });
-  const listFilters = toSurveyListFilters(tableState.filters, tableState.search, tableState.sortBy);
-  const listFiltersKey = JSON.stringify(listFilters);
-  const normalizedFilters = useMemo(
-    () => normalizeSurveyFilters(listFilters ?? initialFilters, currentWorkspaceChannel),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- keyed on the serialized filters, rebuilt every render
-    [listFiltersKey, currentWorkspaceChannel]
-  );
+  const {
+    tableState,
+    listFilters,
+    queryFilters: normalizedFilters,
+  } = useSurveyListFilters({ properties: filterProperties, channel: currentWorkspaceChannel });
   const hasFilters = tableState.filters.length > 0 || tableState.search.trim().length > 0;
   const columnState = useTableColumnState({
     storagePrefix: `${workspace.id}-surveys`,

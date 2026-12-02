@@ -164,7 +164,9 @@ describe("POST …/visibility", () => {
     vi.mocked(findSurveyOutboundBlockers).mockResolvedValue(blockers as never);
     const tx = store(row());
 
-    const response = await post({ visibility: "restricted" });
+    const auditLog: Record<string, unknown> = {};
+
+    const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(409);
     expect(await json(response)).toMatchObject({
@@ -172,6 +174,8 @@ describe("POST …/visibility", () => {
       details: { blockers },
     });
     expect(tx.$executeRaw).not.toHaveBeenCalled();
+    // The refusal is audited against this survey, not an unknown target.
+    expect(auditLog).toMatchObject({ organizationId: "org_1", targetId: SURVEY_ID });
   });
 
   test("409 names the creatives read under the lock a creative link takes, not those read before it", async () => {
@@ -245,10 +249,13 @@ describe("POST …/visibility", () => {
     vi.mocked(findSurveyOutboundBlockers).mockResolvedValue([{ id: "wh_1", name: "x", type: "webhook" }]);
     store(row({ ownerId: null }));
 
-    const response = await post({ visibility: "restricted" });
+    const auditLog: Record<string, unknown> = {};
+
+    const response = await post({ visibility: "restricted" }, session, auditLog);
 
     expect(response.status).toBe(422);
     expect((await json(response)).code).toBe("visibility_change_not_allowed");
+    expect(auditLog).toMatchObject({ organizationId: "org_1", targetId: SURVEY_ID });
   });
 
   test("200 no-op writes nothing, projects nothing, and is not audited", async () => {

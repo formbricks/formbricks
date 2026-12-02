@@ -79,6 +79,7 @@
     "max_length": "Vnesi največ {max} znakov",
     "max_selections": "Izberi največ {max} možnosti",
     "max_value": "Vnesi vrednost, ki ni večja od {max}",
+    "maximum_options_ranked": "Razvrsti največ {max} možnosti",
     "min_length": "Vnesi vsaj {min} znakov",
     "min_selections": "Izberi vsaj {min} možnosti",
     "min_value": "Vnesi vrednost vsaj {min}",

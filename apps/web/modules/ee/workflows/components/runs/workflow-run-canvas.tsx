@@ -1,8 +1,6 @@
 "use client";
 
 import {
-  Background,
-  BackgroundVariant,
   type EdgeTypes,
   type NodeTypes,
   ReactFlow,
@@ -166,7 +164,6 @@ const RunFlow = ({
       minZoom={0.4}
       maxZoom={WORKFLOW_CANVAS_MAX_ZOOM}
       proOptions={{ hideAttribution: true }}>
-      <Background variant={BackgroundVariant.Dots} gap={18} size={1.5} color="#cbd5e1" />
       <CanvasControlsBar>
         <CanvasZoomControls
           onFitView={() =>

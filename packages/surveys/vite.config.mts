@@ -166,6 +166,11 @@ const config = ({ mode }) => {
             environment: "happy-dom",
             include: ["**/*.test.tsx"],
             exclude: ["dist/**", "node_modules/**"],
+            // Component tests render the real survey-ui controls, whose React dependencies (Radix,
+            // react-day-picker, floating-ui, auto-animate, …) import `react` from node_modules.
+            // Externalized, they would bypass the preact/compat alias above and call hooks on a
+            // second, uninitialised React, so every dependency goes through Vite's resolver here.
+            server: { deps: { inline: true } },
           },
         },
       ],

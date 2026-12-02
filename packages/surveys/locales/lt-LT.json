@@ -79,6 +79,7 @@
     "max_length": "Įvesk ne daugiau kaip {max} simbolių",
     "max_selections": "Pasirink ne daugiau kaip {max} variantų",
     "max_value": "Įvesk reikšmę, ne didesnę nei {max}",
+    "maximum_options_ranked": "Sureitinguok ne daugiau kaip {max} variantų",
     "min_length": "Įvesk bent {min} simbolius",
     "min_selections": "Pasirink bent {min} variantų",
     "min_value": "Įvesk reikšmę, ne mažesnę nei {min}",

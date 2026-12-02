@@ -79,6 +79,7 @@
     "max_length": "Palun sisesta mitte rohkem kui {max} tähemärki",
     "max_selections": "Palun vali mitte rohkem kui {max} varianti",
     "max_value": "Palun sisesta väärtus, mis ei ole suurem kui {max}",
+    "maximum_options_ranked": "Palun järjesta pingritta mitte rohkem kui {max} varianti",
     "min_length": "Palun sisesta vähemalt {min} tähemärki",
     "min_selections": "Palun vali vähemalt {min} varianti",
     "min_value": "Palun sisesta väärtus vähemalt {min}",

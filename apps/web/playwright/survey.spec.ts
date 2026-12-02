@@ -6,6 +6,7 @@ import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import * as helper from "./utils/helper";
 import {
   createSurvey,
@@ -14,6 +15,7 @@ import {
   isWorkspaceStorageConfigured,
   uploadImageChoicesForPictureSelection,
 } from "./utils/helper";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 test.beforeEach(async ({ page }) => {
   await helper.mockStorageUploads(page);
@@ -49,7 +51,7 @@ test.describe("Survey Create & Submit Response without logic", async () => {
     const user = await users.create();
     await user.login();
 
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     const workspaceId =
       user.workspaceId ??
@@ -286,7 +288,7 @@ test.describe("Multi Language Survey Create", async () => {
     const user = await users.create();
     await user.login();
 
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     const workspaceId =
       user.workspaceId ??
@@ -313,7 +315,8 @@ test.describe("Multi Language Survey Create", async () => {
     await page.getByRole("textbox", { name: "Search items" }).fill("German");
     await page.getByText("German", { exact: true }).nth(1).click();
     await page.getByRole("button", { name: "Save changes" }).click();
-    await page.waitForTimeout(2000);
+    // The form leaves edit mode only once the save is stored.
+    await expect(page.getByRole("button", { name: "Edit languages" })).toBeVisible();
 
     // Create survey and add all questions in English (default language)
     await page.goto(`/workspaces/${workspaceId}/surveys`);
@@ -715,7 +718,7 @@ test.describe("Testing Survey with advanced logic", async () => {
     const user = await users.create();
     await user.login();
 
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     const workspaceId =
       user.workspaceId ??
@@ -1039,15 +1042,12 @@ test("opens responses and contacts from the summary with the keyboard", async ({
   const email = "respondent@example.com";
   const answer = "The instructions were easy to follow.";
   const [survey, contact] = await Promise.all([
-    prisma.survey.create({
-      data: {
-        workspaceId,
-        createdBy: user.id,
-        name: "Visit feedback",
-        type: "link",
-        status: "inProgress",
-        blocks: [block] as unknown as Prisma.InputJsonValue[],
-      },
+    seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      name: "Visit feedback",
+      elements: "none",
+      data: { blocks: [block] as unknown as Prisma.InputJsonValue[] },
     }),
     prisma.contact.create({
       data: {
@@ -1061,14 +1061,10 @@ test("opens responses and contacts from the summary with the keyboard", async ({
       },
     }),
   ]);
-  await prisma.response.create({
-    data: {
-      surveyId: survey.id,
-      contactId: contact.id,
-      contactAttributes: { email },
-      finished: true,
-      data: { [elementId]: answer },
-    },
+  await seedResponse({
+    surveyId: survey.id,
+    data: { [elementId]: answer },
+    extra: { contactId: contact.id, contactAttributes: { email } },
   });
 
   await user.login();
@@ -1135,17 +1131,15 @@ const seedOverlappingUploadsSurvey = async (workspaceId: string, userId: string)
   };
   const endings = [{ id: createId(), type: "endScreen", headline: { default: "Thank you!" } }];
 
-  const survey = await prisma.survey.create({
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId,
+    name: "Overlapping uploads",
+    elements: "none",
     data: {
-      workspaceId,
-      createdBy: userId,
-      name: "Overlapping uploads",
-      type: "link",
-      status: "inProgress",
       blocks: [block] as unknown as Prisma.InputJsonValue[],
       endings: endings as unknown as Prisma.InputJsonValue[],
     },
-    select: { id: true },
   });
   return { surveyId: survey.id, ...ids };
 };
@@ -1233,7 +1227,7 @@ test.describe("Publishing a survey with errors", () => {
   }) => {
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     await createSurveyFromScratch(page);
 
     const headline = page.locator('[data-issue-field$=":headline"] .editor-input').first();

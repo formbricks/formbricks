@@ -12,6 +12,7 @@ import {
   hasSurveyImportWarnings,
   sortSurveyImportIssues,
 } from "./import-report";
+import { getSkippedQuestionItem, getSkippedQuestionReason } from "./skipped-questions";
 
 const t = (key: string, options?: Record<string, unknown>) =>
   options ? `${key.split(".").pop()} ${JSON.stringify(options)}` : (key.split(".").pop() ?? key);
@@ -29,6 +30,10 @@ const report = (issues: TSurveyImportReport["issues"]): TSurveyImportReport => (
   issues,
 });
 
+/** A skipped question's line under `t` above: the lead sentence with its reason. */
+const skippedLine = (reason: string) => `question_skipped_reason ${JSON.stringify({ reason })}`;
+const SKIPPED_AI = skippedLine("ai_skipped");
+
 // ENG-7070: a document's line names its question by where it is and what it says.
 describe("getSurveyImportIssueLine, for a document's question", () => {
   const skipped = { code: "question_skipped", severity: "warning", params: { cause: "ai_skipped" } } as const;
@@ -38,9 +43,7 @@ describe("getSurveyImportIssueLine, for a document's question", () => {
     [{ kind: "paragraph", paragraph: 12 }, 'place_paragraph {"paragraph":12}'],
     [{ kind: "table_row", table: 1, row: 2 }, 'place_table_row {"table":1,"row":2}'],
   ] as const)("names %o", (place, expected) => {
-    expect(getSurveyImportIssueLine({ ...skipped, place }, t)).toBe(
-      `${expected}: question_skipped_ai_skipped`
-    );
+    expect(getSurveyImportIssueLine({ ...skipped, place }, t)).toBe(`${expected}: ${SKIPPED_AI}`);
   });
 
   test("quotes the question's text after the place", () => {
@@ -49,7 +52,8 @@ describe("getSurveyImportIssueLine, for a document's question", () => {
       t
     );
     expect(line).toBe(
-      'subject_with_text {"subject":"place_row {\\"row\\":5}","text":"How often do you visit?"}: question_skipped_ai_skipped'
+      'subject_with_text {"subject":"place_row {\\"row\\":5}","text":"How often do you visit?"}: ' +
+        SKIPPED_AI
     );
   });
 
@@ -62,17 +66,15 @@ describe("getSurveyImportIssueLine, for a document's question", () => {
   });
 
   test("keeps a Qualtrics tag as it is, and quotes a text with no other subject", () => {
-    expect(getSurveyImportIssueLine({ ...skipped, questionTag: "Q12" }, t)).toBe(
-      "Q12: question_skipped_ai_skipped"
-    );
+    expect(getSurveyImportIssueLine({ ...skipped, questionTag: "Q12" }, t)).toBe(`Q12: ${SKIPPED_AI}`);
     expect(getSurveyImportIssueLine({ ...skipped, questionText: "Why?" }, t)).toBe(
-      'subject_text {"text":"Why?"}: question_skipped_ai_skipped'
+      `subject_text {"text":"Why?"}: ${SKIPPED_AI}`
     );
   });
 
   test("leaves out a place of a kind this client does not know yet", () => {
     const place = { kind: "slide", slide: 3 } as unknown as { kind: "row"; row: number };
-    expect(getSurveyImportIssueLine({ ...skipped, place }, t)).toBe("question_skipped_ai_skipped");
+    expect(getSurveyImportIssueLine({ ...skipped, place }, t)).toBe(SKIPPED_AI);
   });
 });
 
@@ -148,32 +150,23 @@ describe("getSurveyImportIssueLine", () => {
   });
 
   test.each([
-    [
-      { cause: "unsupported_type", qualtricsType: "CS" },
-      'question_skipped_unsupported_type {"type":"constant_sum"}',
-    ],
-    [
-      { cause: "unsupported_type", qualtricsType: "NewType" },
-      'question_skipped_unsupported_type {"type":"NewType"}',
-    ],
-    [
-      { cause: "ai_skipped", description: "Too many options" },
-      'question_skipped_by_ai {"description":"Too many options"}',
-    ],
-    [{ cause: "ai_skipped" }, "question_skipped_ai_skipped"],
-    [{ cause: "ai_budget" }, "question_skipped_ai_budget"],
-    [{ cause: "ai_timeout" }, "question_skipped_ai_timeout"],
-    [{ cause: "draft_too_large" }, "question_skipped_draft_too_large"],
-    [{ cause: "plan_invalid" }, "question_skipped_plan_invalid"],
-    [{ cause: "not_in_flow" }, "question_skipped_not_in_flow"],
-    [{ cause: "invalid_id" }, "question_skipped_invalid_id"],
-    [{ cause: "validation_failed" }, "question_skipped_validation_failed"],
-    [{ cause: "cells_taken" }, "question_skipped_cells_taken"],
-    [{ cause: "something_new" }, "question_skipped"],
-  ])("says why a question was skipped: %j", (params, expected) => {
-    expect(getSurveyImportIssueLine({ code: "question_skipped", severity: "warning", params }, t)).toBe(
-      expected
-    );
+    [{ cause: "unsupported_type", qualtricsType: "CS" }, 'unsupported_type {"type":"constant_sum"}'],
+    [{ cause: "unsupported_type", qualtricsType: "NewType" }, 'unsupported_type {"type":"NewType"}'],
+    [{ cause: "ai_skipped", description: "Too many options" }, "Too many options"],
+    [{ cause: "ai_skipped" }, "ai_skipped"],
+    [{ cause: "ai_budget" }, "ai_budget"],
+    [{ cause: "ai_timeout" }, "ai_timeout"],
+    [{ cause: "draft_too_large" }, "draft_too_large"],
+    [{ cause: "plan_invalid" }, "plan_invalid"],
+    [{ cause: "not_in_flow" }, "not_in_flow"],
+    [{ cause: "invalid_id" }, "invalid_id"],
+    [{ cause: "validation_failed" }, "validation_failed"],
+    [{ cause: "cells_taken" }, "cells_taken"],
+    [{ cause: "something_new" }, "unknown"],
+  ])("says why a question was skipped: %j", (params, reason) => {
+    const issue = { code: "question_skipped", severity: "warning", params } as const;
+    expect(getSkippedQuestionReason(issue, t)).toBe(reason);
+    expect(getSurveyImportIssueLine(issue, t)).toBe(skippedLine(reason));
   });
 
   test.each([
@@ -455,7 +448,9 @@ describe("every report code", () => {
 
     expect(new Set(lines).size).toBe(lines.length);
     for (const line of lines)
-      expect(line).toMatch(/^question_skipped_unsupported_type \{"type":"[a-z_]+"\}$/);
+      expect(line).toMatch(
+        /^question_skipped_reason \{"reason":"unsupported_type \{\\"type\\":\\"[a-z_]+\\"\}"\}$/
+      );
   });
 });
 
@@ -602,4 +597,43 @@ describe("getSurveyImportReportFileName", () => {
       expect(getSurveyImportReportFileName(`survey${extension}`)).toBe("survey-import-report.txt");
     }
   );
+});
+
+// ENG-7429: the editor lists each skipped question by the file's own label, its text and a plain reason.
+describe("getSkippedQuestionItem", () => {
+  const skipped = { code: "question_skipped", severity: "warning", params: { cause: "ai_skipped" } } as const;
+
+  test("names a document's question by its label, with its place, text and reason apart", () => {
+    expect(
+      getSkippedQuestionItem(
+        {
+          ...skipped,
+          questionTag: "B4",
+          place: { kind: "paragraph", paragraph: 7 },
+          questionText: "Click on the shelf",
+        },
+        t
+      )
+    ).toEqual({
+      label: "B4",
+      place: 'place_paragraph {"paragraph":7}',
+      text: "Click on the shelf",
+      reason: "ai_skipped",
+    });
+  });
+
+  test("falls back to the place when the file gives the question no label", () => {
+    expect(getSkippedQuestionItem({ ...skipped, place: { kind: "row", row: 5 } }, t)).toEqual({
+      label: 'place_row {"row":5}',
+      reason: "ai_skipped",
+    });
+  });
+
+  test("keeps a Qualtrics tag, and an unnamed question has a reason alone", () => {
+    expect(getSkippedQuestionItem({ ...skipped, questionTag: "Q12" }, t)).toEqual({
+      label: "Q12",
+      reason: "ai_skipped",
+    });
+    expect(getSkippedQuestionItem(skipped, t)).toEqual({ reason: "ai_skipped" });
+  });
 });

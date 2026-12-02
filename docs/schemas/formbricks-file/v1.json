@@ -2008,6 +2008,7 @@
                   "minSelections",
                   "maxSelections",
                   "minRanked",
+                  "maxRanked",
                   "rankAll",
                   "minRowsAnswered",
                   "answerAllRows",
@@ -2301,6 +2302,19 @@
                     },
                     "required": [
                       "min"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "max": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "max"
                     ]
                   },
                   {

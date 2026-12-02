@@ -12,14 +12,15 @@ import {
 // ENG-6896 user stories, "Dashboard viewer role": a Dashboard viewer lands on the dashboards of the
 // workspaces its teams can access, is kept out of the rest of the product, reads charts and cannot edit a
 // dashboard. ADR-0025 decides the role in SpiceDB. Filtering, and locked filters, are in
-// dashboard-filters.spec.ts.
+// dashboard-filters.spec.ts. What a viewer with no team grant is shown is decided server-side and
+// covered by modules/ee/analysis/lib/dashboard-viewer-access.integration.test.ts.
 
 test.describe("Dashboard viewer", () => {
   test("lands on its dashboards and opens one it was granted @smoke", async ({ page, users }) => {
     const setup = await setupDashboard(users);
     const viewer = await addDashboardViewer(users, setup);
 
-    await viewer.login();
+    await viewer.login({ openApp: true });
 
     await expect(page).toHaveURL(new RegExp(`/workspaces/${setup.workspaceId}/dashboards/?$`));
     await page.getByRole("link", { name: setup.dashboardName }).click();
@@ -76,16 +77,6 @@ test.describe("Dashboard viewer", () => {
     // A viewer filters for themselves, but has nothing to lock for everyone.
     await expect(page.getByTestId("table-filter-button")).toBeVisible();
     await expect(page.getByRole("button", { name: "Lock for everyone" })).toHaveCount(0);
-  });
-
-  test("without a team grant sees the page explaining there are no dashboards", async ({ page, users }) => {
-    const setup = await setupDashboard(users);
-    const viewer = await addDashboardViewer(users, setup, { inTeam: false });
-    await viewer.login();
-
-    await expect(page.getByText("No dashboards shared with you yet")).toBeVisible();
-    await page.goto(dashboardUrl(setup.workspaceId, setup.dashboardId));
-    await expect(page.getByText(setup.dashboardName)).toHaveCount(0);
   });
 });
 
@@ -233,7 +224,8 @@ test.describe("Dashboard Viewer access", () => {
       await waitForOutboxDelivered(id);
     }
 
-    await viewer.login();
+    // The viewer lands on the dashboard list, so read it there.
+    await viewer.login({ openApp: true });
     // A row's link also reads out its chart count, creator and dates, so find it by the name's title.
     const dashboardLink = (name: string) =>
       page.getByRole("link").filter({ has: page.getByTitle(name, { exact: true }) });

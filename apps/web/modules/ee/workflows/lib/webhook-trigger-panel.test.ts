@@ -2,6 +2,8 @@ import { describe, expect, test } from "vitest";
 import {
   clearStoredTestPayload,
   countUsableVariables,
+  diffVariableListRows,
+  haveDifferentFields,
   isSampleFromLastCall,
   maskWebhookSecretUrl,
   parsePastedSample,
@@ -151,5 +153,78 @@ describe("toVariableListRows", () => {
 
   test("counts only the Variables a later step can insert", () => {
     expect(countUsableVariables(variables)).toBe(4);
+  });
+});
+
+describe("diffVariableListRows", () => {
+  const vars = (paths: string[]) => ({
+    variables: paths.map((path) => ({ path, valueType: "string" as const })),
+    notSupported: [],
+    truncated: false,
+  });
+
+  test("marks the newer call's fields unchanged or added, then the dropped ones removed", () => {
+    const rows = diffVariableListRows(
+      vars(["payload.source", "payload.customer.plan"]),
+      vars(["payload.source", "payload.coupon"])
+    );
+    expect(rows.map((row) => [row.name, row.change])).toEqual([
+      ["source", "unchanged"],
+      ["coupon", "added"],
+      ["customer.plan", "removed"],
+    ]);
+  });
+
+  test("shows a field whose type changed as the new one added and the old one removed", () => {
+    const rows = diffVariableListRows(
+      {
+        variables: [{ path: "payload.total", valueType: "string" as const }],
+        notSupported: [],
+        truncated: false,
+      },
+      {
+        variables: [{ path: "payload.total", valueType: "number" as const }],
+        notSupported: [],
+        truncated: false,
+      }
+    );
+    expect(rows.map((row) => [row.name, row.typeLabel, row.change])).toEqual([
+      ["total", "number", "added"],
+      ["total", "text", "removed"],
+    ]);
+  });
+});
+
+describe("haveDifferentFields", () => {
+  const vars = (entries: [string, "string" | "number"][]) => ({
+    variables: entries.map(([path, valueType]) => ({ path, valueType })),
+    notSupported: [],
+    truncated: false,
+  });
+
+  test("ignores values and order, sees added, removed and retyped fields", () => {
+    const base = vars([
+      ["payload.a", "string"],
+      ["payload.b", "number"],
+    ]);
+    expect(
+      haveDifferentFields(
+        base,
+        vars([
+          ["payload.b", "number"],
+          ["payload.a", "string"],
+        ])
+      )
+    ).toBe(false);
+    expect(haveDifferentFields(base, vars([["payload.a", "string"]]))).toBe(true);
+    expect(
+      haveDifferentFields(
+        base,
+        vars([
+          ["payload.a", "string"],
+          ["payload.b", "string"],
+        ])
+      )
+    ).toBe(true);
   });
 });
