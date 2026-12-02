@@ -16,7 +16,7 @@ interface PreviewTypeSwitchProps {
 }
 
 const optionClassName = (isSelected: boolean) =>
-  cn(isSelected && "rounded-full bg-slate-200", "cursor-pointer px-3 py-1 text-sm");
+  cn(isSelected && "rounded-full bg-slate-200", "flex h-7 cursor-pointer items-center px-3 text-sm");
 
 /** Link Survey / App Survey (/ Link preview) under the theme preview. */
 export const PreviewTypeSwitch = ({
