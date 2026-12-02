@@ -122,7 +122,8 @@ const parseReference = (reference: string): { column: number; row: number } | nu
   const match = /^([A-Z]{1,3})(\d{1,7})$/.exec(reference);
   if (!match) return null;
   let column = 0;
-  for (const letter of match[1]) column = column * 26 + letter.charCodeAt(0) - 64;
+  // `A` is 1: the letters are A–Z, matched above.
+  for (const letter of match[1]) column = column * 26 + (letter.codePointAt(0) ?? 0) - 64;
   return { column: column - 1, row: Number(match[2]) - 1 };
 };
 
