@@ -352,9 +352,12 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     await client.query(sql);
     await client.query(sql);
 
+    // Resolved through the test schema's own table, so a same-named table in another schema can't match.
     const triggers = await client.query<{ tgname: string }>(
-      `SELECT t."tgname" FROM pg_trigger t JOIN pg_class c ON c."oid" = t."tgrelid"
-       WHERE c."relname" = 'BrandKitWorkspace' AND t."tgname" = 'brand_kit_workspace_same_organization'`
+      `SELECT t."tgname" FROM pg_trigger t
+       WHERE t."tgrelid" = format('%I.%I', $1::TEXT, 'BrandKitWorkspace')::regclass
+         AND t."tgname" = 'brand_kit_workspace_same_organization'`,
+      [schema]
     );
     expect(triggers.rows).toEqual([{ tgname: "brand_kit_workspace_same_organization" }]);
   });
