@@ -168,13 +168,32 @@ describe("password reset follow-ups", () => {
 
   test("the reset form hears a plain success when a retry of the cleanup works", async () => {
     const userId = await createUser("reset-retry@example.com");
-    await signInCookie("reset-retry@example.com", PASSWORD);
+    const cookie = await signInCookie("reset-retry@example.com", PASSWORD);
     const token = await resetToken("reset-retry@example.com");
     failCacheCleanup(1);
 
     const response = await completeReset(token);
 
     expect(response.status).toBe(204);
+    expectFollowUpsOnce(userId);
+    // The retried cleanup really ended the old session in the store (Redis and Postgres). Read past the
+    // browser's own 5-minute cookie cache, which no server-side cleanup can reach.
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie }), query: { disableCookieCache: true } })
+    ).toBeNull();
+  });
+
+  test("the native reset endpoint answers done, not a 500, when the cleanup keeps failing", async () => {
+    const userId = await createUser("reset-native@example.com");
+    const token = await resetToken("reset-native@example.com");
+    failCacheCleanup();
+
+    const response = await authPost(
+      authRequest("POST", "/reset-password", "", { token, newPassword: NEW_PASSWORD })
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ status: true, otherSessionsSignedOut: false });
     expectFollowUpsOnce(userId);
   });
 
@@ -283,7 +302,7 @@ describe("account deletion follow-ups", () => {
     );
 
     expect(response.status).toBe(302);
-    expect(response.headers.get("location")).toBe(`${ORIGIN}/auth/account-deleted`);
+    expect(response.headers.get("location")).toBe("/auth/account-deleted");
     expiresSessionCookie(response);
     expect(await prisma.user.findUnique({ where: { id: userId } })).toBeNull();
     expectCleanupOnce(userId, "delete-link@example.com");

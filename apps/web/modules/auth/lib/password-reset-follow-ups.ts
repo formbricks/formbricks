@@ -1,12 +1,10 @@
 import "server-only";
 import type { createAuthMiddleware } from "better-auth/api";
 import { logger } from "@formbricks/logger";
-import { recordPostCommit } from "./post-commit-outcome";
+import { PASSWORD_RESET_PATH, recordPostCommit } from "./post-commit-outcome";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
 type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
-
-const RESET_PATH = "/reset-password";
 
 /** The endpoint context a Better Auth database hook receives (null outside a request). */
 type DatabaseHookContext = { path?: string; context?: object } | null | undefined;
@@ -31,7 +29,7 @@ const followedUp = new WeakSet<object>();
  * skipped. Nothing is consumed yet at this point, so the user can simply retry.
  */
 export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
-  if (ctx.path !== RESET_PATH) return;
+  if (ctx.path !== PASSWORD_RESET_PATH) return;
 
   const body = ctx.body as { token?: unknown } | undefined;
   const query = ctx.query as { token?: unknown } | undefined;
@@ -58,7 +56,7 @@ export const rememberPasswordResetUserBeforeHandler = async (ctx: AuthHookContex
 export const createPasswordResetFollowUpHook =
   (runFollowUps: (userId: string) => Promise<void>) =>
   async (account: unknown, context: DatabaseHookContext): Promise<void> => {
-    if (context?.path !== RESET_PATH || !context.context) return;
+    if (context?.path !== PASSWORD_RESET_PATH || !context.context) return;
     if (followedUp.has(context.context)) return;
 
     // `account.create.after` (a reset that creates the credential row) carries the row; the password

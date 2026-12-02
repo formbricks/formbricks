@@ -1,7 +1,16 @@
 import "server-only";
 import { AsyncLocalStorage } from "node:async_hooks";
 
-/** A password reset or account deletion whose database write has committed, and whose user it was. */
+/** The Better Auth route that resets a password with an emailed token. */
+export const PASSWORD_RESET_PATH = "/reset-password";
+
+/** The Better Auth routes that delete the signed-in user: the password-confirmed POST and the emailed link. */
+export const ACCOUNT_DELETION_PATHS: ReadonlySet<string> = new Set(["/delete-user", "/delete-user/callback"]);
+
+/**
+ * A password reset or account deletion whose database write has run, and whose user it was. Our Prisma
+ * adapter runs without transactions, so "committed" here means the write happened; nothing rolls it back.
+ */
 export interface TCommittedAuthChange {
   kind: "password-reset" | "account-deletion";
   userId: string;

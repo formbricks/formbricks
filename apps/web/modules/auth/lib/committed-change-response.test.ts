@@ -6,25 +6,31 @@ import {
   resetPasswordResponse,
 } from "./committed-change-response";
 
+const secure = { path: "/", secure: true, httpOnly: true, sameSite: "lax" };
+const cookies = {
+  sessionToken: { name: "__Secure-better-auth.session_token", attributes: secure },
+  sessionData: { name: "__Secure-better-auth.session_data", attributes: secure },
+  dontRememberToken: { name: "__Secure-better-auth.dont_remember", attributes: secure },
+};
 const names = {
-  sessionToken: "__Secure-better-auth.session_token",
-  sessionData: "__Secure-better-auth.session_data",
-  dontRememberToken: "__Secure-better-auth.dont_remember",
+  sessionToken: cookies.sessionToken.name,
+  sessionData: cookies.sessionData.name,
+  dontRememberToken: cookies.dontRememberToken.name,
 };
 
 const request = (url: string, cookie = "") => new Request(url, { headers: cookie ? { cookie } : {} });
 
 describe("expiredSessionCookies", () => {
   test("expires the session cookies the request carried, the cache cookie's chunks included", () => {
-    const cookies = expiredSessionCookies(
+    const expired = expiredSessionCookies(
       request(
         "https://app.test/api/auth/delete-user",
         `${names.sessionToken}=t; ${names.sessionData}.0=a; ${names.sessionData}.1 =b; ${names.dontRememberToken}=x; other=1`
       ),
-      names
+      cookies
     );
 
-    expect(cookies.map((c) => c.split("=")[0]).sort()).toEqual(
+    expect(expired.map((c) => c.split("=")[0]).sort()).toEqual(
       [
         names.sessionToken,
         names.sessionData,
@@ -33,21 +39,22 @@ describe("expiredSessionCookies", () => {
         names.dontRememberToken,
       ].sort()
     );
-    for (const cookie of cookies)
+    for (const cookie of expired)
       expect(cookie).toMatch(/=; Max-Age=0; Path=\/; HttpOnly; SameSite=Lax; Secure$/);
   });
 
-  test("always expires the token and the cache cookie, and leaves Secure off a plain-http name", () => {
-    const plain = {
-      sessionToken: "better-auth.session_token",
-      sessionData: "better-auth.session_data",
-      dontRememberToken: "x",
-    };
-    const cookies = expiredSessionCookies(request("http://localhost/api/auth/delete-user"), plain);
+  test("always expires the token and the cache cookie, with the attributes Better Auth set them with", () => {
+    const plain = { httpOnly: true, sameSite: "lax", secure: false };
+    const scoped = { path: "/app", domain: "example.test", httpOnly: true, sameSite: "none", secure: true };
+    const expired = expiredSessionCookies(request("http://localhost/api/auth/delete-user"), {
+      sessionToken: { name: "better-auth.session_token", attributes: plain },
+      sessionData: { name: "better-auth.session_data", attributes: scoped },
+      dontRememberToken: { name: "x", attributes: plain },
+    });
 
-    expect(cookies).toEqual([
+    expect(expired).toEqual([
       "better-auth.session_token=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
-      "better-auth.session_data=; Max-Age=0; Path=/; HttpOnly; SameSite=Lax",
+      "better-auth.session_data=; Max-Age=0; Path=/app; Domain=example.test; HttpOnly; SameSite=None; Secure",
     ]);
   });
 });
@@ -57,7 +64,7 @@ describe("deletedAccountResponse", () => {
     const response = deletedAccountResponse(
       request("https://app.test/api/auth/delete-user"),
       "/delete-user",
-      names
+      cookies
     );
 
     expect(response.status).toBe(200);
@@ -66,29 +73,20 @@ describe("deletedAccountResponse", () => {
   });
 
   test.each([
-    [
-      "the link's same-site callbackURL",
-      "/auth/account-deleted?x=1",
-      "https://app.test/auth/account-deleted?x=1",
-    ],
-    [
-      "the account-deleted page for an off-site callbackURL",
-      "https://evil.test/",
-      "https://app.test/auth/account-deleted",
-    ],
-    [
-      "the account-deleted page for a protocol-relative one",
-      "//evil.test/",
-      "https://app.test/auth/account-deleted",
-    ],
-    [
-      "the account-deleted page for a backslash one",
-      "/\\evil.test/",
-      "https://app.test/auth/account-deleted",
-    ],
+    ["the link's same-site callbackURL", "/auth/account-deleted?x=1", "/auth/account-deleted?x=1"],
+    ["the account-deleted page for an off-site callbackURL", "https://evil.test/", "/auth/account-deleted"],
+    ["the account-deleted page for a protocol-relative one", "//evil.test/", "/auth/account-deleted"],
+    ["the account-deleted page for a backslash one", "/\\evil.test/", "/auth/account-deleted"],
+    ["the account-deleted page for a tab-smuggled one", "/\t/evil.test", "/auth/account-deleted"],
+    ["the account-deleted page for a newline-smuggled one", "/\n/evil.test", "/auth/account-deleted"],
+    ["the account-deleted page for a javascript: one", "javascript:alert(1)", "/auth/account-deleted"],
+    ["the account-deleted page for a dot-segment one", "/.//evil.test/", "/auth/account-deleted"],
+    ["the account-deleted page for a parent-segment one", "/a/..//evil.test", "/auth/account-deleted"],
+    ["the account-deleted page for an encoded-dot one", "/%2e//evil.test", "/auth/account-deleted"],
+    ["the account-deleted page for a leading-parent one", "/..//evil.test", "/auth/account-deleted"],
   ])("redirects the emailed link to %s", (_, callbackURL, location) => {
     const url = `https://app.test/api/auth/delete-user/callback?token=t&callbackURL=${encodeURIComponent(callbackURL)}`;
-    const response = deletedAccountResponse(request(url), "/delete-user/callback", names);
+    const response = deletedAccountResponse(request(url), "/delete-user/callback", cookies);
 
     expect(response.status).toBe(302);
     expect(response.headers.get("location")).toBe(location);

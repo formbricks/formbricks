@@ -13,7 +13,7 @@ import { deleteOrganization, getOrganizationsWhereUserIsSingleOwner } from "@/li
 import { capturePostHogEvent } from "@/lib/posthog";
 import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { deleteBrevoCustomerByEmail } from "@/modules/auth/lib/brevo";
-import { recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
+import { ACCOUNT_DELETION_PATHS, recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { sendAccountDeletedEmail } from "@/modules/email";
@@ -129,9 +129,6 @@ export const accountDeletionAfterDelete: NonNullable<DeleteUserConfig["afterDele
   capturePostHogEvent(user.id, "delete_account");
 };
 
-/** The routes that delete the signed-in user: the password-confirmed POST and the emailed link. */
-const DELETE_USER_PATHS: ReadonlySet<string> = new Set(["/delete-user", "/delete-user/callback"]);
-
 /**
  * `databaseHooks.user.delete.after`: run {@link accountDeletionAfterDelete} once the deletion commits.
  *
@@ -150,7 +147,7 @@ export const accountDeletionAfterUserDelete = async (
   user: Record<string, unknown>,
   context: { path?: string; context: { options: BetterAuthOptions } } | null
 ): Promise<void> => {
-  if (!context?.path || !DELETE_USER_PATHS.has(context.path)) return;
+  if (!context?.path || !ACCOUNT_DELETION_PATHS.has(context.path)) return;
   const deleted = parseUserOutput<User>(context.context.options, user as User);
   // Tells the auth route the user is gone, even if Better Auth then fails the request.
   recordPostCommit({ kind: "account-deletion", userId: deleted.id });

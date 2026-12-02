@@ -78,6 +78,48 @@ const diagnoseCallbackStateCookie = async (
 };
 
 /**
+ * The answer for a reset or a deletion whose write ran but that Better Auth then failed, because its
+ * session-cache cleanup threw afterwards (1.7.28+). The change happened, so say so instead of a 500: retry
+ * the cleanup once, then answer as a clean reset or deletion would (see committed-change-response.ts).
+ * Better Auth's own `onError` has already logged the failure itself.
+ */
+const committedChangeResponse = async (
+  request: Request,
+  path: string,
+  committed: TCommittedAuthChange,
+  failure: { status: number } | { error: unknown }
+): Promise<Response> => {
+  logger.error(
+    {
+      userId: committed.userId,
+      path,
+      ...("status" in failure ? { status: failure.status } : { err: loggableError(failure.error) }),
+    },
+    "Auth change was written but Better Auth failed the request afterwards"
+  );
+  const cleaned = await retrySessionCacheCleanup(committed.userId);
+  if (committed.kind === "password-reset") return resetPasswordResponse(cleaned);
+  const { authCookies } = await auth.$context;
+  return deletedAccountResponse(request, path, {
+    sessionToken: authCookies.sessionToken,
+    sessionData: authCookies.sessionData,
+    dontRememberToken: authCookies.dontRememberToken,
+  });
+};
+
+/** `auth.handler` inside the request contexts its hooks read (see the handler's note for each). */
+const runAuthHandler = (request: Request, requestContext: BetterAuthRequestContext): Promise<Response> =>
+  runWithBetterAuthRequestContext(requestContext, () =>
+    runWithSsoRequestContext(() =>
+      // ENG-2562: carries "this request just verified an email" from Better Auth's
+      // `afterEmailVerification` hook to the `hooks.after` chain, which is where the session can
+      // actually be minted. Innermost because it is the narrowest scope of the three — one endpoint,
+      // not the whole handler.
+      runWithEmailVerificationRequestContext(() => auth.handler(request))
+    )
+  );
+
+/**
  * Better Auth HTTP handler (ENG-1054 cutover) — replaces the NextAuth `[...nextauth]` catch-all (the
  * two cannot coexist: both own `/api/auth/*`). More specific `/api/auth/*` routes (the SAML bridge,
  * SSO-recovery completion) still take precedence over this catch-all.
@@ -108,43 +150,6 @@ const diagnoseCallbackStateCookie = async (
  * calls it and `return`s (`better-auth/dist/api/index.mjs:194-197`), skipping the logger path
  * entirely — wiring it would silence the very capture that surfaces genuine internal faults.
  */
-/**
- * The answer for a reset or a deletion that committed but that Better Auth then failed, because its
- * session-cache cleanup threw after the commit (1.7.28+). The change happened, so say so instead of a 500:
- * retry the cleanup once, then answer as a clean reset or deletion would (see committed-change-response.ts).
- */
-const committedChangeResponse = async (
-  request: Request,
-  path: string,
-  committed: TCommittedAuthChange,
-  failure: unknown
-): Promise<Response> => {
-  logger.error(
-    { userId: committed.userId, path, err: loggableError(failure) },
-    "Committed auth change failed in the session cache cleanup"
-  );
-  const cleaned = await retrySessionCacheCleanup(committed.userId);
-  if (committed.kind === "password-reset") return resetPasswordResponse(cleaned);
-  const { authCookies } = await auth.$context;
-  return deletedAccountResponse(request, path, {
-    sessionToken: authCookies.sessionToken.name,
-    sessionData: authCookies.sessionData.name,
-    dontRememberToken: authCookies.dontRememberToken.name,
-  });
-};
-
-/** `auth.handler` inside the request contexts its hooks read (see the handler's note for each). */
-const runAuthHandler = (request: Request, requestContext: BetterAuthRequestContext): Promise<Response> =>
-  runWithBetterAuthRequestContext(requestContext, () =>
-    runWithSsoRequestContext(() =>
-      // ENG-2562: carries "this request just verified an email" from Better Auth's
-      // `afterEmailVerification` hook to the `hooks.after` chain, which is where the session can
-      // actually be minted. Innermost because it is the narrowest scope of the three — one endpoint,
-      // not the whole handler.
-      runWithEmailVerificationRequestContext(() => auth.handler(request))
-    )
-  );
-
 const handler = async (request: Request): Promise<Response> => {
   // Before anything else reads the path: this catch-all serves the pinned v5.2 SSO callback URL, which no
   // Better Auth version mounts a handler on any more. Everything downstream — the endpoint label, the SSO
@@ -178,7 +183,7 @@ const handler = async (request: Request): Promise<Response> => {
         mappedRequest,
         path,
         outcome.committed,
-        outcome.ok ? `status ${outcome.value.status}` : outcome.error
+        outcome.ok ? { status: outcome.value.status } : { error: outcome.error }
       );
     }
     if (!outcome.ok) throw outcome.error;
