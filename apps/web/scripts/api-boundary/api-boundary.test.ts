@@ -132,6 +132,14 @@ export { listed, original as renamed };`;
     ).toEqual(["save"]);
   });
 
+  test("counts exports that are indented", () => {
+    expect(
+      readServerActions(
+        `"use server";\n  export async function save() {}\n\texport default async () => {};\n  export { listed as renamed };`
+      )
+    ).toEqual(["save", "default", "renamed"]);
+  });
+
   test("counts inline actions in other modules, and nothing else", () => {
     const source = `export const helper = () => 1;
 export async function Page() {

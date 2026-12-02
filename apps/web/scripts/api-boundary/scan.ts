@@ -219,8 +219,9 @@ export const normalizePathParams = (path: string) =>
 // --- Server actions ------------------------------------------------------------------------------------
 
 /** Every export of a `"use server"` module is a server action, whatever builds it. */
-const ACTION_EXPORT = /^export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
-const ANONYMOUS_DEFAULT_EXPORT = /^export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)/gm;
+/** Exports may be indented: whitespace before `export` doesn't change what the module exports. */
+const ACTION_EXPORT = /^[ \t]*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
+const ANONYMOUS_DEFAULT_EXPORT = /^[ \t]*export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)/gm;
 const USE_SERVER = /^\s*["']use server["'];?/;
 /** A `"use server"` directive opening a function body rather than a module: an inline server action. */
 const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
@@ -232,7 +233,7 @@ export type TServerActionCensus = {
   total: number;
 };
 
-const EXPORT_LIST = /^export\s*\{([^}]*)\}/gm;
+const EXPORT_LIST = /^[ \t]*export\s*\{([^}]*)\}/gm;
 
 /** The names `export { a, b as c }` lists, by the name they are exported under. */
 const listedExportNames = (code: string): string[] =>
@@ -241,10 +242,8 @@ const listedExportNames = (code: string): string[] =>
       .split(",")
       .map(
         (entry) =>
-          entry
-            .trim()
-            .split(/\s+as\s+/)
-            .pop() ?? ""
+          // `b as c` is exported as `c`; a plain `a` as `a`.
+          entry.trim().split(/\s+/).at(-1) ?? ""
       )
       .filter(Boolean)
   );
