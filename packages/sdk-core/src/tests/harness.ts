@@ -1,0 +1,227 @@
+import { vi } from "vitest";
+import type { TSdkCore, TStartMessage, TToShell } from "@/bridge/types";
+import {
+  APP_URL,
+  type TUserStateJson,
+  type TWorkspaceStateJson,
+  WORKSPACE_ID,
+  environmentBody,
+  userBody,
+} from "./fixtures";
+
+/**
+ * A fake shell. Tests drive SDK Core only as a shell does: JSON into `receive`, JSON out of `host.send`.
+ * Each harness loads a fresh copy of SDK Core, so module state never leaks between tests. Timers are
+ * faked: tests move the clock with `advance`.
+ */
+
+type TMessage<T extends TToShell["type"]> = Extract<TToShell, { type: T }>;
+type THttpRequest = TMessage<"http.request">;
+export type TCommandResult = TMessage<"command.result">;
+
+/** How the fake shell answers a request: a response, a network error, or nothing (it hangs). */
+export type THttpReply =
+  | { status: number; body: string; headers?: Record<string, string> }
+  | "network"
+  | "hang";
+
+interface TRoute {
+  matches: (request: THttpRequest) => boolean;
+  reply: (request: THttpRequest) => THttpReply;
+}
+
+export interface THarness {
+  /** Every message SDK Core sent, parsed, in order. */
+  sent: TToShell[];
+  receive: (message: unknown) => void;
+  receiveRaw: (json: string) => void;
+  start: (overrides?: Partial<TStartMessage>) => void;
+  /** Sends a command and returns its id, without waiting. */
+  command: (name: string, args?: unknown) => string;
+  /** Sends a command and moves the clock until its answer arrives (at most `maxMs`). */
+  run: (name: string, args?: unknown, maxMs?: number) => Promise<TCommandResult>;
+  resultOf: (id: string) => TCommandResult | undefined;
+  messages: <T extends TToShell["type"]>(type: T) => TMessage<T>[];
+  /** Answers matching requests from now on. Later routes win. */
+  route: (matches: (request: THttpRequest) => boolean, reply: (request: THttpRequest) => THttpReply) => void;
+  /** Answers the environment and user endpoints with these states. */
+  serve: (states: { workspace?: TWorkspaceStateJson; user?: TUserStateJson }) => void;
+  respond: (id: string, reply: THttpReply) => void;
+  requests: (match?: (request: THttpRequest) => boolean) => THttpRequest[];
+  logs: (level?: string) => string[];
+  events: (name: string) => unknown[];
+  /** The survey ids SDK Core asked the shell to show, in order. */
+  shownSurveyIds: () => string[];
+  /** The `survey.show` message id for the last show of `surveyId`. */
+  showIdOf: (surveyId: string) => string;
+  /** Saved data from the last `storage.save`, parsed. */
+  lastSaved: () => Record<string, unknown> | null;
+  advance: (ms: number) => Promise<void>;
+  settle: () => Promise<void>;
+}
+
+export const isEnvironmentRequest = (request: THttpRequest): boolean =>
+  request.method === "GET" && request.url.includes("/environment");
+export const isUserRequest = (request: THttpRequest): boolean =>
+  request.method === "POST" && request.url.endsWith("/user");
+
+export const createHarness = async ({
+  build = "mobile",
+}: { build?: "mobile" | "web" } = {}): Promise<THarness> => {
+  vi.useFakeTimers();
+  vi.resetModules();
+  const { createSdkCore } = build === "web" ? await import("@/web") : await import("@/mobile");
+
+  const sent: TToShell[] = [];
+  const routes: TRoute[] = [];
+  let core: TSdkCore | null = null;
+  let nextCommandId = 0;
+
+  const receiveRaw = (json: string): void => {
+    core?.receive(json);
+  };
+  const receive = (message: unknown): void => {
+    receiveRaw(JSON.stringify(message));
+  };
+
+  const answer = (id: string, reply: THttpReply): void => {
+    if (reply === "hang") return;
+    // A real shell answers later, never from inside `send`.
+    void Promise.resolve().then(() => {
+      receive(
+        reply === "network"
+          ? { type: "http.response", id, error: "network" }
+          : {
+              type: "http.response",
+              id,
+              status: reply.status,
+              headers: reply.headers ?? {},
+              body: reply.body,
+            }
+      );
+    });
+  };
+
+  core = createSdkCore({
+    send: (json: string) => {
+      const message = JSON.parse(json) as TToShell;
+      sent.push(message);
+      if (message.type === "http.request") {
+        const route = [...routes].reverse().find((candidate) => candidate.matches(message));
+        if (route) answer(message.id, route.reply(message));
+      }
+    },
+  });
+
+  const messages = <T extends TToShell["type"]>(type: T): TMessage<T>[] =>
+    sent.filter((message): message is TMessage<T> => message.type === type);
+
+  const resultOf = (id: string): TCommandResult | undefined =>
+    messages("command.result").find((message) => message.id === id);
+
+  const command = (name: string, args?: unknown): string => {
+    nextCommandId += 1;
+    const id = `command-${nextCommandId.toString()}`;
+    receive({ type: "command", id, name, args });
+    return id;
+  };
+
+  const advance = async (ms: number): Promise<void> => {
+    await vi.advanceTimersByTimeAsync(ms);
+  };
+
+  const harness: THarness = {
+    sent,
+    receive,
+    receiveRaw,
+    start: (overrides = {}) => {
+      receive({
+        type: "start",
+        protocol: 1,
+        features: [],
+        platform: "ios",
+        sdkVersion: "2.4.0",
+        saved: null,
+        logLevel: "debug",
+        debug: false,
+        ...overrides,
+      });
+    },
+    command,
+    run: async (name, args, maxMs = 15_000) => {
+      const id = command(name, args);
+      for (let elapsed = 0; elapsed <= maxMs; elapsed += 50) {
+        await advance(0);
+        const result = resultOf(id);
+        if (result) return result;
+        await advance(50);
+      }
+      throw new Error(`No answer to "${name}" within ${maxMs.toString()} ms`);
+    },
+    resultOf,
+    messages,
+    route: (matches, reply) => {
+      routes.push({ matches, reply });
+    },
+    serve: ({ workspace, user }) => {
+      if (workspace) {
+        routes.push({
+          matches: isEnvironmentRequest,
+          reply: () => ({ status: 200, body: environmentBody(workspace) }),
+        });
+      }
+      if (user) {
+        routes.push({ matches: isUserRequest, reply: () => ({ status: 200, body: userBody(user) }) });
+      }
+    },
+    respond: answer,
+    requests: (match = () => true) => messages("http.request").filter(match),
+    logs: (level) =>
+      messages("log")
+        .filter((message) => level === undefined || message.level === level)
+        .map((message) => message.message),
+    events: (name) =>
+      messages("event")
+        .filter((message) => message.name === name)
+        .map((message) => message.payload),
+    shownSurveyIds: () =>
+      messages("survey.show").map((message) => (message.props.survey as { id: string }).id),
+    showIdOf: (surveyId) => {
+      const show = messages("survey.show")
+        .filter((message) => (message.props.survey as { id: string }).id === surveyId)
+        .at(-1);
+      if (!show) throw new Error(`Survey "${surveyId}" was never shown`);
+      return show.id;
+    },
+    lastSaved: () => {
+      const last = messages("storage.save").at(-1);
+      return last ? (JSON.parse(last.value) as Record<string, unknown>) : null;
+    },
+    advance,
+    settle: () => advance(0),
+  };
+
+  return harness;
+};
+
+/** The usual start: a set-up SDK Core with this workspace and user, from a fresh install. */
+export const createSetUpHarness = async ({
+  workspace,
+  user,
+  setupArgs = {},
+  start = {},
+  build,
+}: {
+  workspace: TWorkspaceStateJson;
+  user?: TUserStateJson;
+  setupArgs?: Record<string, unknown>;
+  start?: Partial<TStartMessage>;
+  build?: "mobile" | "web";
+}): Promise<THarness> => {
+  const harness = await createHarness({ build });
+  harness.serve({ workspace, user });
+  harness.start(start);
+  const result = await harness.run("setup", { workspaceId: WORKSPACE_ID, appUrl: APP_URL, ...setupArgs });
+  if (!("ok" in result)) throw new Error(`setup failed: ${JSON.stringify(result)}`);
+  return harness;
+};

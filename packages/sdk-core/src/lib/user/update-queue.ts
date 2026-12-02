@@ -1,0 +1,228 @@
+import { type TTimerId, cancelTimer, startTimer } from "@/bridge/timers";
+import { Config } from "@/lib/common/config";
+import { Logger } from "@/lib/common/logger";
+import { sendUpdates } from "@/lib/user/update";
+import type { TAttributes, TUpdates } from "@/types/config";
+
+export class UpdateQueue {
+  private static instance: UpdateQueue | null = null;
+  private updates: TUpdates | null = null;
+  private debounceTimeout: TTimerId | null = null;
+  private pendingFlush: Promise<void> | null = null;
+  private readonly DEBOUNCE_DELAY = 500;
+  private readonly PENDING_WORK_TIMEOUT = 5000;
+
+  private constructor() {}
+
+  public static getInstance(): UpdateQueue {
+    UpdateQueue.instance ??= new UpdateQueue();
+
+    return UpdateQueue.instance;
+  }
+
+  public updateUserId(userId: string): void {
+    if (!this.updates) {
+      this.updates = {
+        userId,
+        attributes: {},
+      };
+    } else {
+      this.updates = {
+        ...this.updates,
+        userId,
+      };
+    }
+  }
+
+  public updateAttributes(attributes: TAttributes): void {
+    const config = Config.getInstance();
+    // Get userId from updates first, then fallback to config
+    const userId = this.updates?.userId ?? config.get().user.data.userId ?? "";
+
+    if (!this.updates) {
+      this.updates = {
+        userId,
+        attributes,
+      };
+    } else {
+      this.updates = {
+        ...this.updates,
+        userId,
+        attributes: { ...this.updates.attributes, ...attributes },
+      };
+    }
+  }
+
+  public getUpdates(): TUpdates | null {
+    return this.updates;
+  }
+
+  public clearUpdates(): void {
+    this.updates = null;
+  }
+
+  public isEmpty(): boolean {
+    return !this.updates;
+  }
+
+  public hasPendingWork(): boolean {
+    return this.updates !== null || this.pendingFlush !== null;
+  }
+
+  public async waitForPendingWork(): Promise<boolean> {
+    if (!this.hasPendingWork()) return true;
+
+    const flush = this.pendingFlush ?? this.processUpdates();
+    try {
+      const succeeded = await Promise.race([
+        flush.then(() => true as const),
+        new Promise<false>((resolve) => {
+          startTimer(() => {
+            resolve(false);
+          }, this.PENDING_WORK_TIMEOUT);
+        }),
+      ]);
+      return succeeded;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Resolves once the flush in flight (if any) has finished, without starting one or failing: a
+   * command that queued an update answers the shell only then (ENG-7623 #7).
+   */
+  public async whenSettled(): Promise<void> {
+    await this.pendingFlush?.catch(() => undefined);
+  }
+
+  public async processUpdates(): Promise<void> {
+    const logger = Logger.getInstance();
+    if (!this.updates) {
+      return;
+    }
+
+    // If a flush is already in flight, reuse it instead of creating a new promise
+    if (this.pendingFlush) {
+      return this.pendingFlush;
+    }
+
+    if (this.debounceTimeout) {
+      cancelTimer(this.debounceTimeout);
+    }
+
+    const flushPromise = new Promise<void>((resolve, reject) => {
+      const handler = async (): Promise<void> => {
+        try {
+          const currentUpdates = { ...this.updates };
+
+          if (Object.keys(currentUpdates).length > 0) {
+            await this.flushUpdates(currentUpdates, Config.getInstance(), logger);
+          }
+
+          this.clearUpdates();
+          this.pendingFlush = null;
+          resolve();
+        } catch (error: unknown) {
+          this.pendingFlush = null;
+          logger.error(
+            `Failed to process updates: ${error instanceof Error ? error.message : "Unknown error"}`
+          );
+          reject(error instanceof Error ? error : new Error(String(error)));
+        }
+      };
+
+      this.debounceTimeout = startTimer(() => void handler(), this.DEBOUNCE_DELAY);
+    });
+
+    this.pendingFlush = flushPromise;
+    return flushPromise;
+  }
+
+  private async flushUpdates(updates: Partial<TUpdates>, config: Config, logger: Logger): Promise<void> {
+    let currentUpdates = updates;
+
+    // Get userId from either updates or config
+    const effectiveUserId = currentUpdates.userId ?? config.get().user.data.userId;
+
+    if (!effectiveUserId && currentUpdates.attributes?.language) {
+      currentUpdates = storeLanguageLocally(currentUpdates, config, logger);
+    }
+
+    if (Object.keys(currentUpdates.attributes ?? {}).length > 0 && !effectiveUserId) {
+      const errorMessage =
+        "Formbricks can't set attributes without a userId! Please set a userId first with the setUserId function";
+      logger.error(errorMessage);
+      this.clearUpdates();
+    }
+
+    // Only send updates if we have a userId (either from updates or local storage)
+    if (effectiveUserId) {
+      await sendUserUpdates(currentUpdates, effectiveUserId, config, logger);
+    }
+  }
+}
+
+/**
+ * With no user id set, a language in the updates can only go to the local config. Stores it there and
+ * returns the updates without it.
+ */
+const storeLanguageLocally = (
+  updates: Partial<TUpdates>,
+  config: Config,
+  logger: Logger
+): Partial<TUpdates> => {
+  config.update({
+    ...config.get(),
+    user: {
+      ...config.get().user,
+      data: {
+        ...config.get().user.data,
+        language: updates.attributes?.language as string | undefined,
+      },
+    },
+  });
+
+  logger.debug("Updated language successfully");
+
+  const { language: _, ...remainingAttributes } = updates.attributes ?? {};
+
+  // remove language from attributes
+  return {
+    ...updates,
+    attributes: remainingAttributes,
+  };
+};
+
+/** Sends the updates for `userId` to the backend and logs the outcome. */
+const sendUserUpdates = async (
+  updates: Partial<TUpdates>,
+  userId: string,
+  config: Config,
+  logger: Logger
+): Promise<void> => {
+  const previousUserId = config.get().user.data.userId;
+  const isNewUser = updates.userId && updates.userId !== previousUserId;
+  const hasAttributes = Object.keys(updates.attributes ?? {}).length > 0;
+
+  const result = await sendUpdates({
+    updates: {
+      userId,
+      attributes: updates.attributes ?? {},
+    },
+  });
+
+  if (!result.ok) {
+    logger.error(`Failed to send updates: ${result.error.responseMessage ?? result.error.message}`);
+    return;
+  }
+
+  if (isNewUser) {
+    logger.debug(`User successfully identified: ${userId}`);
+  }
+  // Only log success message if there were no warnings (e.g., skipped attributes)
+  if (hasAttributes && !result.data.hasWarnings) {
+    const attributeKeys = Object.keys(updates.attributes ?? {}).join(", ");
+    logger.debug(`Attributes successfully set: ${attributeKeys}`);
+  }
+};

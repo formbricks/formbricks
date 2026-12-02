@@ -1,0 +1,173 @@
+/**
+ * The bridge contract (ENG-7623, ADR 0065): the only way SDK Core and a shell talk. Two pipes carry JSON
+ * strings: the shell calls `sdkCore.receive(json)`, and SDK Core calls `host.send(json)`. A message that
+ * needs an answer carries an `id`, and the answer repeats it.
+ *
+ * The web build ships inside the web shell's file, so the calls between those two may change in any PR.
+ * Mobile shells are bound by the add-only rules: new messages are optional and gated by `features`, new
+ * fields are always optional, unknown messages and fields are ignored, and only an SDK Core major changes
+ * `protocol`. Never rename or remove anything below.
+ */
+
+export const PROTOCOL = 1;
+
+export type TPlatform = "web-shell" | "ios" | "android" | "react-native" | "flutter";
+
+export type TLogLevel = "error" | "warn" | "info" | "debug";
+
+/** Values an Old SDK saved on the device, handed over once at the first start after the update (ENG-7625). */
+export interface TOldSdkData {
+  userId?: string;
+  contactId?: string;
+  segments?: string[];
+  displays?: { surveyId: string; createdAt: string }[];
+  responses?: string[];
+  lastDisplayAt?: string;
+}
+
+export type TCommandName =
+  | "setup"
+  | "setUserId"
+  | "setAttributes"
+  | "setLanguage"
+  | "setAppearance"
+  | "track"
+  | "setEmbeddedData"
+  | "clearEmbeddedData"
+  | "logout"
+  // iOS only.
+  | "cleanup";
+
+/**
+ * What each command's `args` holds. Shells convert native types at the edge (a `Date` becomes an ISO
+ * string). An argument that doesn't fit gets the `invalid_input` error.
+ */
+export interface TCommandArgs {
+  setup: {
+    workspaceId?: string;
+    /** @deprecated The old name of `workspaceId`, still accepted. */
+    environmentId?: string;
+    appUrl?: string;
+    /** The old `init` shape, still accepted: identifies the user during setup. */
+    userId?: string;
+    attributes?: Record<string, string>;
+    /** The old name of `appUrl`, still accepted. */
+    apiHost?: string;
+    appearance?: "light" | "dark" | "system";
+  };
+  setUserId: { userId: string };
+  setAttributes: { attributes: Record<string, string | number> };
+  setLanguage: { language: string };
+  setAppearance: { appearance: string };
+  track: { code: string; properties?: { hiddenFields: Record<string, string | number | string[]> } };
+  setEmbeddedData: { data: Record<string, string | number | boolean | null> };
+  clearEmbeddedData: { key?: string };
+  logout: Record<string, never>;
+  cleanup: { waitForOperations?: boolean };
+}
+
+export type TCommandErrorCode = "not_setup" | "invalid_input" | "network_error" | "forbidden" | "unsupported";
+
+/** Passed to the renderer unchanged. A shell may add fields, never change one. */
+export interface TSurveyProps {
+  survey: unknown;
+  appUrl: string;
+  workspaceId: string;
+  contactId: string | undefined;
+  isBrandingEnabled: boolean;
+  languageCode: string;
+  placement: string;
+  clickOutside: boolean;
+  overlay: string;
+  styling: unknown;
+  appearance: "light" | "dark" | "system";
+  customCss: unknown;
+  hiddenFieldsRecord: Record<string, unknown>;
+}
+
+// Shell → SDK Core (`sdkCore.receive`).
+export interface TStartMessage {
+  type: "start";
+  protocol: number;
+  /** The optional messages this shell understands. SDK Core never sends one it didn't list. */
+  features: string[];
+  platform: TPlatform;
+  sdkVersion: string;
+  /** What SDK Core last sent in `storage.save`, or `null`. */
+  saved: string | null;
+  oldSdkData?: TOldSdkData;
+  logLevel: TLogLevel;
+  debug: boolean;
+  /** Web only: the browser's preferred languages, most preferred first. */
+  preferredLanguages?: string[];
+}
+
+export type TToCore =
+  | TStartMessage
+  | { type: "stop" }
+  | { type: "command"; id: string; name: string; args?: unknown }
+  // Header names lower-case, body raw text.
+  | { type: "http.response"; id: string; status: number; headers: Record<string, string>; body: string }
+  | { type: "http.response"; id: string; error: "network" }
+  | { type: "survey.displayCreated"; id: string }
+  | { type: "survey.responseCreated"; id: string; responseId: string }
+  | { type: "survey.finished"; id: string; responseId?: string }
+  | { type: "survey.closed"; id: string }
+  // "busy", a load error, a timeout or a render error.
+  | { type: "survey.failed"; id: string; reason: string };
+
+// SDK Core → shell (`host.send`).
+export type TToShell =
+  | { type: "ready"; protocol: number; coreVersion: string }
+  // No answer; the shell applies them in order and logs a failed write.
+  | { type: "storage.save"; value: string }
+  | { type: "storage.remove" }
+  // `timeoutMs` is a hint: SDK Core owns the timeout with its own timer.
+  | {
+      type: "http.request";
+      id: string;
+      method: "GET" | "POST";
+      url: string;
+      headers: Record<string, string>;
+      body?: string;
+      timeoutMs: number;
+    }
+  | { type: "command.result"; id: string; ok: true }
+  | { type: "command.result"; id: string; error: { code: TCommandErrorCode; message: string } }
+  | { type: "survey.show"; id: string; props: TSurveyProps }
+  | { type: "survey.update"; id: string; appearance: string }
+  | { type: "survey.close"; id: string }
+  | { type: "log"; level: TLogLevel; message: string }
+  | { type: "event"; name: string; payload: unknown };
+
+export type TToShellType = TToShell["type"];
+
+/**
+ * The messages every protocol-1 shell understands. A message added later is optional: it goes in
+ * `OPTIONAL_MESSAGES` under the feature a shell lists to receive it, never here.
+ */
+export const PROTOCOL_1_MESSAGES: ReadonlySet<string> = new Set<TToShellType>([
+  "ready",
+  "storage.save",
+  "storage.remove",
+  "http.request",
+  "command.result",
+  "survey.show",
+  "survey.update",
+  "survey.close",
+  "log",
+  "event",
+]);
+
+/** Optional message type → the feature a shell lists in `start.features` to receive it. None yet. */
+export const OPTIONAL_MESSAGES: Readonly<Record<string, string>> = {};
+
+/** The SDK Core interface a shell runs. */
+export interface TSdkCore {
+  receive: (json: string) => void;
+}
+
+/** What a shell hands SDK Core. */
+export interface THost {
+  send: (json: string) => void;
+}
