@@ -138,8 +138,9 @@ describe("emailVerificationOptions", () => {
 
     await expect(sendVerification()).rejects.toBe(smtp);
     const [fields] = vi.mocked(logger.error).mock.calls[0] as [Record<string, unknown>, string];
-    expect(fields).toMatchObject({ errName: "Error", userId: "user_1", emailDomain: "example.com" });
-    expect(fields).not.toHaveProperty("err");
+    expect(fields).toMatchObject({ userId: "user_1", emailDomain: "example.com" });
+    expect(Object.values(fields).some((value) => value instanceof Error)).toBe(false);
+    expect(JSON.stringify(fields)).toContain('"errName":"Error"');
     expect(JSON.stringify(fields)).not.toContain("ada@example.com");
     expect(JSON.stringify(fields)).not.toContain("Recipient address rejected");
   });

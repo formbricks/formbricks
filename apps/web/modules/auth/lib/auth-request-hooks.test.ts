@@ -77,6 +77,7 @@ const callOrder = (handler: (typeof ORDER)[number]) => vi.mocked(handler).mock.i
 describe("runBeforeAuthHooks", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    constants.passwordResetDisabled = false;
     vi.mocked(trustDeviceBeforeHandler).mockReturnValue(undefined);
     vi.mocked(twoFactorBeforeHandler).mockResolvedValue(undefined);
     vi.mocked(restrictDashboardViewerConsentBeforeHandler).mockResolvedValue(undefined);

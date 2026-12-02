@@ -46,9 +46,10 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
       return;
     }
     // Domain only — never the address, the token, or the verify URL (all three are sensitive and
-    // the URL grants account access). The error goes in by name and stack frames, not its message: an
-    // SMTP rejection quotes the recipient, and after the sign-up response this line is the only record
-    // of a failed send.
+    // the URL grants account access). The error goes in by name and stack frames, not its message: a
+    // message can carry user data (a Prisma or render error, or a mailer that stops wrapping SMTP
+    // errors). `sendEmail` logs an SMTP failure itself, with its code; after the sign-up response this
+    // line is the only other record of a failed send.
     logger.error(
       { ...loggableError(error), userId: user.id, emailDomain: user.email.split("@")[1] },
       "Failed to send verification email"
