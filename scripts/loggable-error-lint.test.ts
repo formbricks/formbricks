@@ -59,6 +59,9 @@ const allowed: Record<string, string> = {
   "not-a-logger.ts": inCatch("throw new Error('wrapped', { cause: error });"),
   "console.ts": inCatch("console.error(error);"),
   "string-of-name.ts": inCatch("logger.error(`failed: ${String((error as Error).name)}`);"),
+  "comparisons.ts": inCatch(
+    'logger.warn({ known: error instanceof TypeError, timeout: (error as Error).message === "timeout", hasCode: "code" in (error as object) });'
+  ),
   "count-plus.ts": inCatch('logger.error({ attempts: 1 + 1 }, "failed");'),
   "loggable-in-array.ts": inCatch('logger.error([loggableError(error)], "failed");'),
   "destructured-name.ts": inCatch('logger.error({ name }, "failed");', "{ name }"),

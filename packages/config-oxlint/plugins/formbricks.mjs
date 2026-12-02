@@ -471,8 +471,10 @@ const loggableError = {
         // `error instanceof Error ? error : new Error(String(error))`: either branch may be logged.
         case "ConditionalExpression":
           return [...rawUses(node.consequent), ...rawUses(node.alternate)];
-        // `"failed: " + error.message`: concatenation carries the text as a template literal does.
+        // `"failed: " + error.message`: concatenation carries the text as a template literal does. A
+        // comparison (`error instanceof TypeError`, `error.message === "timeout"`) yields a boolean.
         case "BinaryExpression":
+          return node.operator === "+" ? [...rawUses(node.left), ...rawUses(node.right)] : [];
         case "LogicalExpression":
           return [...rawUses(node.left), ...rawUses(node.right)];
         // `String(error)`, `JSON.stringify(error)`, `error.toString()`: serialising puts the message in.
