@@ -72,52 +72,77 @@ describe("the count's SQL filter matches the page's Prisma filter", () => {
   let contactId: string;
 
   beforeEach(async () => {
-    ({ id: contactId } = await prisma.contact.create({
-      data: { workspaceId: owner.workspaceId },
-      select: { id: true },
-    }));
-    // New surveys start in the initial-projection state (version 0, projected -1). Settle this one, as
-    // every production survey is, so the predicate's other visible branch is compared too.
-    const { id: secondSurveyId } = await prisma.survey.create({
-      data: { name: "Second", type: "link", status: "inProgress", workspaceId: owner.workspaceId },
-      select: { id: true },
-    });
-    await prisma.$executeRaw`UPDATE "Survey" SET "visibilityProjectedVersion" = "visibilityVersion" WHERE "id" = ${secondSurveyId}`;
-    // A workspace survey with a visibility change the graph has not acknowledged: hidden, fail closed.
-    const { id: pendingSurveyId } = await prisma.survey.create({
-      data: { name: "Pending", type: "link", status: "inProgress", workspaceId: owner.workspaceId },
-      select: { id: true },
-    });
-    await prisma.survey.update({
-      where: { id: pendingSurveyId },
-      data: { visibilityVersion: 2, visibilityProjectedVersion: 1 },
-    });
-    // An API key never sees a restricted survey, so its responses count nowhere.
-    const { id: restrictedSurveyId } = await prisma.survey.create({
-      data: {
-        name: "Restricted",
-        type: "link",
-        status: "inProgress",
-        workspaceId: owner.workspaceId,
-        visibility: "restricted",
-      },
-      select: { id: true },
-    });
+    // Seeding an owner syncs the authorization fixture, which acknowledges every survey that exists by
+    // then (version = projected). So the other tenant comes first, and the states below are set after.
     const other = await seedOwner("other");
     const { id: otherSurveyId } = await prisma.survey.create({
       data: { name: "Other", type: "link", status: "inProgress", workspaceId: other.workspaceId },
       select: { id: true },
     });
+    ({ id: contactId } = await prisma.contact.create({
+      data: { workspaceId: owner.workspaceId },
+      select: { id: true },
+    }));
+    const create = async (name: string, visibility?: "restricted") =>
+      (
+        await prisma.survey.create({
+          data: { name, type: "link", status: "inProgress", workspaceId: owner.workspaceId, visibility },
+          select: { id: true },
+        })
+      ).id;
 
+    // Visible, settled: the projector has acknowledged it (`surveyId` was created before the sync above).
+    const settledSurveyId = surveyId;
+    // Visible, initial projection: just created, not yet acknowledged (version 0, projected -1).
+    const initialSurveyId = await create("Initial");
+    // Hidden, pending: a visibility change the graph has not acknowledged (fail closed).
+    const pendingSurveyId = await create("Pending");
+    await prisma.survey.update({
+      where: { id: pendingSurveyId },
+      data: { visibilityVersion: 2, visibilityProjectedVersion: 1 },
+    });
+    // Hidden, restricted: an API key never sees it.
+    const restrictedSurveyId = await create("Restricted", "restricted");
+
+    // The states come from the `survey_visibility_pending` trigger and the fixture sync, not from the
+    // data written above, so pin them: a survey that lands in another state leaves a branch uncompared.
+    const states = await prisma.survey.findMany({
+      where: { id: { in: [settledSurveyId, initialSurveyId, pendingSurveyId] } },
+      select: {
+        id: true,
+        visibilityPending: true,
+        visibilityVersion: true,
+        visibilityProjectedVersion: true,
+      },
+    });
+    const stateOf = (id: string) => states.find((state) => state.id === id);
+    expect(stateOf(settledSurveyId)).toMatchObject({
+      visibilityPending: false,
+      visibilityProjectedVersion: 0,
+    });
+    expect(stateOf(initialSurveyId)).toMatchObject({
+      visibilityPending: true,
+      visibilityVersion: 0,
+      visibilityProjectedVersion: -1,
+    });
+    expect(stateOf(pendingSurveyId)).toMatchObject({
+      visibilityPending: true,
+      visibilityVersion: 2,
+      visibilityProjectedVersion: 1,
+    });
+
+    // Every hidden survey has a response each filter would count if the predicate let it through.
     await prisma.response.createMany({
       data: [
-        { surveyId, createdAt: JAN, updatedAt: FEB },
-        { surveyId, createdAt: JAN, updatedAt: JAN, contactId },
-        { surveyId, createdAt: FEB, updatedAt: FEB, contactId },
-        { surveyId: secondSurveyId, createdAt: JAN, updatedAt: JAN },
-        { surveyId: secondSurveyId, createdAt: FEB, updatedAt: FEB },
+        { surveyId: settledSurveyId, createdAt: JAN, updatedAt: FEB },
+        { surveyId: settledSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId: settledSurveyId, createdAt: FEB, updatedAt: FEB, contactId },
+        { surveyId: initialSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId: initialSurveyId, createdAt: FEB, updatedAt: FEB },
+        { surveyId: pendingSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
+        { surveyId: pendingSurveyId, createdAt: FEB, updatedAt: FEB, contactId },
         { surveyId: restrictedSurveyId, createdAt: JAN, updatedAt: JAN, contactId },
-        { surveyId: pendingSurveyId, createdAt: JAN, updatedAt: FEB, contactId },
+        { surveyId: restrictedSurveyId, createdAt: FEB, updatedAt: FEB, contactId },
         { surveyId: otherSurveyId, createdAt: JAN, updatedAt: JAN },
       ],
     });
