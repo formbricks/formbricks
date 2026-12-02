@@ -727,6 +727,9 @@ importers:
       heic-convert:
         specifier: 2.1.0
         version: 2.1.0
+      heic-decode:
+        specifier: 2.1.0
+        version: 2.1.0
       i18next:
         specifier: 'catalog:'
         version: 25.8.20(typescript@5.9.3)
@@ -911,6 +914,9 @@ importers:
       '@types/heic-convert':
         specifier: 2.1.0
         version: 2.1.0
+      '@types/heic-decode':
+        specifier: 2.0.1
+        version: 2.0.1
       '@types/jsonwebtoken':
         specifier: 9.0.10
         version: 9.0.10
@@ -6781,6 +6787,9 @@ packages:
 
   '@types/heic-convert@2.1.0':
     resolution: {integrity: sha512-Cf5Sdc2Gm2pfZ0uN1zjj35wcf3mF1lJCMIzws5OdJynrdMJRTIRUGa5LegbVg0hatzOPkH2uAf2JRjPYgl9apg==}
+
+  '@types/heic-decode@2.0.1':
+    resolution: {integrity: sha512-p5Jf4TvYb5LfGI+rSLuw5XgiC0DPbIzIlj3kfEHOLE/hPdnmGR5IqpEs5YJ7xTQ4QQ8G7nq0phzwdyK2zra3Mg==}
 
   '@types/js-cookie@3.0.6':
     resolution: {integrity: sha512-wkw9yd1kEXOPnvEeEV1Go1MmxtBJL0RR79aOTAApecWFVu7w0NNXNqhcWgvw2YgZDYadliXkl14pa3WXw5jlCQ==}
@@ -18249,6 +18258,8 @@ snapshots:
   '@types/geojson@7946.0.16': {}
 
   '@types/heic-convert@2.1.0': {}
+
+  '@types/heic-decode@2.0.1': {}
 
   '@types/js-cookie@3.0.6': {}
 
