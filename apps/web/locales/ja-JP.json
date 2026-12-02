@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit}はまだ{workspace}で使用できません。まず変更を保存すると、{workspace}のデフォルトに設定できるようになります。",
           "pick_a_workspace": "ワークスペースを1つ以上選択してください。",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {まだどのアンケートでも使用されていません} other {変更を保存すると#件のアンケートに反映されます}}",
+          "save_applies": "{count, plural, other {変更を保存すると、#件のアンケートに影響します}}",
           "save_before_default": "ここでデフォルトに設定するには、先に保存してください",
           "save_failed": "ブランドキットを保存できませんでした。もう一度お試しください。",
           "saved": "{count, plural, =0 {ブランドキットを保存しました} other {ブランドキットを保存しました。#件のアンケートで使用されています。}}",

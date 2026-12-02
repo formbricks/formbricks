@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} 目前还不能在 {workspace} 中使用。请先保存你的更改，然后就可以将它设为 {workspace} 的默认品牌套件了。",
           "pick_a_workspace": "请至少选择一个工作区。",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {尚未被任何问卷使用} other {保存更改将影响 # 份问卷}}",
+          "save_applies": "{count, plural, other {保存更改将影响 # 份问卷}}",
           "save_before_default": "请先保存，再将其设为此处的默认套件",
           "save_failed": "无法保存品牌套件，请重试。",
           "saved": "{count, plural, =0 {品牌套件已保存} other {品牌套件已保存，有 # 个问卷在使用。}}",

@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} nu este încă disponibil în {workspace}. Salvează mai întâi modificările, apoi îl poți seta ca implicit pentru {workspace}.",
           "pick_a_workspace": "Alege cel puțin un spațiu de lucru.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Nu este folosit încă în niciun sondaj} one {Salvarea modificărilor afectează # sondaj} few {Salvarea modificărilor afectează # sondaje} other {Salvarea modificărilor afectează # de sondaje}}",
+          "save_applies": "{count, plural, one {Salvarea modificărilor afectează # sondaj} few {Salvarea modificărilor afectează # sondaje} other {Salvarea modificărilor afectează # de sondaje}}",
           "save_before_default": "Salvează mai întâi pentru a-l seta ca implicit aici",
           "save_failed": "Nu am putut salva kitul de brand. Încearcă din nou.",
           "saved": "{count, plural, =0 {Kit de brand salvat} one {Kit de brand salvat. # chestionar îl folosește.} few {Kit de brand salvat. # chestionare îl folosesc.} other {Kit de brand salvat. # de chestionare îl folosesc.}}",

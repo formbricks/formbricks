@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} isn't available in {workspace} yet. Save your changes first, then you can make it the default of {workspace}.",
           "pick_a_workspace": "Pick at least one workspace.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Used by no surveys yet} one {Saving changes affects # survey} other {Saving changes affects # surveys}}",
+          "save_applies": "{count, plural, one {Saving changes affects # survey} other {Saving changes affects # surveys}}",
           "save_before_default": "Save first to make it the default here",
           "save_failed": "Could not save the brand kit. Please try again.",
           "saved": "{count, plural, =0 {Brand kit saved} one {Brand kit saved. # survey uses it.} other {Brand kit saved. # surveys use it.}}",

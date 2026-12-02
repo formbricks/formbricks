@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} ainda não está disponível em {workspace}. Salve suas alterações primeiro e depois você poderá torná-lo o padrão de {workspace}.",
           "pick_a_workspace": "Escolha pelo menos um workspace.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Ainda não é usado em nenhuma pesquisa} one {Salvar as alterações afeta # pesquisa} many {Salvar as alterações afeta # de pesquisas} other {Salvar as alterações afeta # pesquisas}}",
+          "save_applies": "{count, plural, one {Salvar as alterações afeta # pesquisa} many {Salvar as alterações afeta # de pesquisas} other {Salvar as alterações afeta # pesquisas}}",
           "save_before_default": "Salve primeiro para torná-lo o padrão aqui",
           "save_failed": "Não foi possível salvar o kit de marca. Tente novamente.",
           "saved": "{count, plural, =0 {Kit de marca salvo} one {Kit de marca salvo. # pesquisa o utiliza.} many {Kit de marca salvo. # de pesquisas o utilizam.} other {Kit de marca salvo. # pesquisas o utilizam.}}",

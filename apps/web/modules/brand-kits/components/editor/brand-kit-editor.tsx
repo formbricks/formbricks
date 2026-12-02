@@ -25,6 +25,7 @@ import {
   toCustomCssDraft,
 } from "@/modules/custom-css/components/lib/draft";
 import { getCustomCssEditMode, getWorkspaceCssSaveStep } from "@/modules/custom-css/components/lib/edit-mode";
+import { Alert, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
 import { EditorTabBar, type TEditorTabBarItem } from "@/modules/ui/components/editor-tab-bar";
@@ -254,9 +255,13 @@ export const BrandKitEditor = ({
             "aria-label": t("workspace.settings.brand_kits.editor.name_label"),
             maxLength: BRAND_KIT_NAME_MAX_LENGTH,
           }}>
-          <p className="text-sm text-slate-500">
-            {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
-          </p>
+          {kit.surveyCount > 0 && (
+            <Alert variant="warning" size="small" className="w-auto" alertRole="status">
+              <AlertTitle>
+                {t("workspace.settings.brand_kits.editor.save_applies", { count: kit.surveyCount })}
+              </AlertTitle>
+            </Alert>
+          )}
           <Button
             size="sm"
             onClick={() => void save()}

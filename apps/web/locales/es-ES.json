@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} todavía no está disponible en {workspace}. Primero guarda los cambios y después podrás establecerlo como predeterminado de {workspace}.",
           "pick_a_workspace": "Elige al menos un espacio de trabajo.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Aún no lo usa ninguna encuesta} one {Guardar los cambios afecta a # encuesta} other {Guardar los cambios afecta a # encuestas}}",
+          "save_applies": "{count, plural, one {Guardar los cambios afecta a # encuesta} many {Guardar los cambios afecta a # de encuestas} other {Guardar los cambios afecta a # encuestas}}",
           "save_before_default": "Guarda primero para establecerlo como predeterminado aquí",
           "save_failed": "No se ha podido guardar el kit de marca. Inténtalo de nuevo.",
           "saved": "{count, plural, =0 {Kit de marca guardado} one {Kit de marca guardado. # encuesta lo usa.} other {Kit de marca guardado. # encuestas lo usan.}}",

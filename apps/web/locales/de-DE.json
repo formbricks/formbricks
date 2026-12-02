@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} ist in {workspace} noch nicht verfügbar. Speichere zuerst deine Änderungen, dann kannst du es zum Standard von {workspace} machen.",
           "pick_a_workspace": "Wähle mindestens einen Workspace aus.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Wird noch in keiner Umfrage verwendet} one {Das Speichern der Änderungen wirkt sich auf # Umfrage aus} other {Das Speichern der Änderungen wirkt sich auf # Umfragen aus}}",
+          "save_applies": "{count, plural, one {Das Speichern der Änderungen betrifft # Umfrage} other {Das Speichern der Änderungen betrifft # Umfragen}}",
           "save_before_default": "Speichere zuerst, um es hier als Standard festzulegen",
           "save_failed": "Das Brand-Kit konnte nicht gespeichert werden. Bitte versuche es erneut.",
           "saved": "{count, plural, =0 {Brand-Kit gespeichert} one {Brand-Kit gespeichert. # Umfrage verwendet es.} other {Brand-Kit gespeichert. # Umfragen verwenden es.}}",

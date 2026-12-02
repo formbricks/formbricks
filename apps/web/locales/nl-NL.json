@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} is nog niet beschikbaar in {workspace}. Sla eerst je wijzigingen op, dan kun je het instellen als standaard van {workspace}.",
           "pick_a_workspace": "Kies minimaal één werkruimte.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Nog door geen enkele enquête gebruikt} one {Het opslaan van wijzigingen heeft invloed op # enquête} other {Het opslaan van wijzigingen heeft invloed op # enquêtes}}",
+          "save_applies": "{count, plural, one {Als je de wijzigingen opslaat, heeft dit invloed op # enquête} other {Als je de wijzigingen opslaat, heeft dit invloed op # enquêtes}}",
           "save_before_default": "Sla eerst op om deze hier als standaard in te stellen",
           "save_failed": "Het opslaan van de huisstijl is mislukt. Probeer het opnieuw.",
           "saved": "{count, plural, =0 {Huisstijl opgeslagen} one {Huisstijl opgeslagen. # enquête gebruikt deze.} other {Huisstijl opgeslagen. # enquêtes gebruiken deze.}}",

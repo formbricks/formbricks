@@ -3737,7 +3737,7 @@
           "not_saved_hint": "{kit} finns inte i {workspace} än. Spara dina ändringar först, så kan du göra det till standard i {workspace}.",
           "pick_a_workspace": "Välj minst en arbetsyta.",
           "roundness_summary": "{value} px",
-          "save_applies": "{count, plural, =0 {Används inte i några enkäter än} one {Ändringarna påverkar # enkät} other {Ändringarna påverkar # enkäter}}",
+          "save_applies": "{count, plural, one {Om du sparar ändringarna påverkas # enkät} other {Om du sparar ändringarna påverkas # enkäter}}",
           "save_before_default": "Spara först för att göra det till standard här",
           "save_failed": "Det gick inte att spara varumärkespaketet. Försök igen.",
           "saved": "{count, plural, =0 {Varumärkespaketet har sparats} one {Varumärkespaketet har sparats. # enkät använder det.} other {Varumärkespaketet har sparats. # enkäter använder det.}}",
