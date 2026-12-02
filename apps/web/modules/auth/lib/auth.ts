@@ -24,6 +24,7 @@ import {
 } from "@/lib/constants";
 import { hashSecret, verifySecret } from "@/lib/crypto";
 import { BETTER_AUTH_IP_ADDRESS_CONFIG } from "@/lib/utils/client-ip";
+import { loggableError } from "@/lib/utils/loggable-error";
 import {
   accountDeletionAfterUserDelete,
   accountDeletionConfig,
@@ -167,7 +168,7 @@ const passwordResetFollowUps = createPasswordResetFollowUpHook(async (userId) =>
       });
     }
   } catch (error) {
-    logger.error({ error, userId }, "Failed to send password-reset notification email");
+    logger.error({ err: loggableError(error), userId }, "Failed to send password-reset notification email");
   }
   await auditPasswordReset(userId);
   await revocation;

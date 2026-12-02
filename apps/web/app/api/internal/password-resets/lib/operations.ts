@@ -79,7 +79,10 @@ const refusalFor = (context: TRequestMeta, error: unknown): Response => {
   // token is spent by then, so this is an invalid link, not a server error. Logged because the sign-in /
   // reset-request heal should have made it impossible.
   if (isUniqueConstraintError(error)) {
-    logger.error({ error }, "Password reset collided with an existing credential account");
+    logger.error(
+      { err: loggableError(error) },
+      "Password reset collided with an existing credential account"
+    );
     return refused(
       context,
       INVALID_PASSWORD_RESET_TOKEN_ERROR_CODE,
