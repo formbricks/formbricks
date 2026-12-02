@@ -86,9 +86,12 @@ export const OTPInput = ({
 
       focusToNextInput(target);
     } else if (targetValueLength === valueLength) {
+      // A pasted or autofilled code. Focus moves to the last box, not off the field, so Enter still
+      // submits the form. After React has rendered the digits: earlier boxes are still empty in the DOM
+      // now, and `inputOnFocus` would send focus back to the first of them.
       onChange(targetValue);
-
-      target.blur();
+      const lastBox = target.parentElement?.lastElementChild as HTMLInputElement | null | undefined;
+      requestAnimationFrame(() => lastBox?.focus());
     }
   };
   const inputOnKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {

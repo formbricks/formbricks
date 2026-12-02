@@ -153,8 +153,10 @@ test.describe("Two-factor authentication", () => {
       try {
         const signInPage = await context.newPage();
         await startSignIn(signInPage, email, name);
-        await typeAuthenticatorCode(signInPage, signInCode);
-        await signInPage.getByRole("button", { name: "Submit" }).click();
+        // Pasted, the way a password manager fills it, and sent with Enter: focus stays in the code.
+        await signInPage.getByRole("textbox", { name: "Digit 1 of 6" }).fill(signInCode);
+        await expect(signInPage.getByRole("textbox", { name: "Digit 6 of 6" })).toBeFocused();
+        await signInPage.keyboard.press("Enter");
         await expect(signInPage).not.toHaveURL(/\/auth\/login/);
         expect(await hasSession(context)).toBe(true);
       } finally {
