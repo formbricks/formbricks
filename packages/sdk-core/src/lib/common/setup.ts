@@ -151,7 +151,7 @@ const refreshWorkspace = async (
   const workspaceResponse = await fetchWorkspaceState(target);
   if (!workspaceResponse.ok) {
     logger.error(
-      `Error fetching workspace state: ${workspaceResponse.error.code} - ${workspaceResponse.error.responseMessage ?? ""}`
+      `Error fetching workspace state: ${workspaceResponse.error.code} (status ${workspaceResponse.error.status.toString()})`
     );
     return err({
       code: "network_error",
@@ -285,7 +285,7 @@ const setupFromScratch = async (
     const workspaceResponse = await fetchWorkspaceState(target);
 
     if (!workspaceResponse.ok) {
-      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/responseMessage) to handleErrorOnFirstSetup
+      // eslint-disable-next-line @typescript-eslint/only-throw-error -- the catch below feeds this structured ApiErrorResponse (code/status) to handleErrorOnFirstSetup
       throw workspaceResponse.error;
     }
 
@@ -337,7 +337,7 @@ const setupFromScratch = async (
       `${surveyIds.length.toString()} surveys could be shown to current user on trigger: ${surveyIds.join(", ")}`
     );
   } catch (e) {
-    await handleErrorOnFirstSetup(e as { code: string; responseMessage: string }, oldSdkUser);
+    await handleErrorOnFirstSetup(e as { code: string; status?: number }, oldSdkUser);
   }
 };
 
@@ -539,16 +539,18 @@ export const tearDown = (): void => {
   closeSurvey();
 };
 
+/** Logs the code and status only: the server's message is response-body text, which no log line holds (ENG-7729). */
 export const handleErrorOnFirstSetup = (
-  e: { code: string; responseMessage: string },
+  e: { code: string; status?: number },
   oldSdkUser: TUserState | null = null
 ): Promise<never> => {
   const logger = Logger.getInstance();
 
+  const status = e.status === undefined ? "" : ` (status ${e.status.toString()})`;
   if (e.code === "forbidden") {
-    logger.error(`Authorization error: ${e.responseMessage}`);
+    logger.error(`Authorization error${status}: check the workspace ID and app URL.`);
   } else {
-    logger.error(`Error during first setup: ${e.code} - ${e.responseMessage}. Please try again later.`);
+    logger.error(`Error during first setup: ${e.code}${status}. Please try again later.`);
   }
 
   // put formbricks in error state (by saving a new config) and throw error

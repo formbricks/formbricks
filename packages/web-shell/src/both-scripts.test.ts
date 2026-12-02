@@ -172,7 +172,8 @@ describe("formbricks-js goes both ways between the old JS Core and the web shell
       "survey-b",
     ]);
 
-    // Page 3, old JS Core again: neither survey shows, and nothing was lost.
+    // Page 3, old JS Core again: neither survey shows, and nothing was lost. It refetches the workspace,
+    // which the web shell saves as expired (the next describe).
     const third = loadPage(withFutureField(second.saved(), "fromNewerWebShell"));
     third.run(oldJsCoreFile);
     await third.setup();
@@ -180,7 +181,8 @@ describe("formbricks-js goes both ways between the old JS Core and the web shell
     await third.formbricks().track("b");
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(third.renders).toEqual([]);
-    expect(third.server.requests).toEqual([]);
+    expect(environmentRequests(third)).toHaveLength(1);
+    expect(third.server.requests).toHaveLength(1);
 
     // A save on this page (logout clears only the user) keeps both unknown fields.
     await (third.formbricks() as unknown as { logout: () => Promise<void> }).logout();
@@ -191,4 +193,64 @@ describe("formbricks-js goes both ways between the old JS Core and the web shell
     expect(savedByThird.fromNewerOldJsCore).toEqual({ kept: true });
     expect(savedByThird.fromNewerWebShell).toEqual({ kept: true });
   }, 30_000);
+});
+
+/*
+ * The web shell saves the workspace as SDK Core got it, without the Old SDK rule's filter. The old JS Core
+ * reuses a saved workspace that hasn't expired and fails on a value it doesn't know, so the web shell
+ * saves `workspace.expiresAt` as long past and keeps the real expiry where only it looks (ADR 0067).
+ */
+describe("a workspace the web shell saved is never reused by the old JS Core", () => {
+  type TSavedWorkspace = { workspace: { expiresAt: string; data: { surveys: { id: string }[] } } };
+  const savedWorkspace = (saved: string | null) => (JSON.parse(saved ?? "{}") as TSavedWorkspace).workspace;
+
+  test("web shell saves, then the old JS Core refetches the workspace instead of reusing it", async () => {
+    const first = loadPage();
+    first.run(webShellFile);
+    await first.setup();
+    expect(new Date(savedWorkspace(first.saved()).expiresAt).getTime()).toBeLessThan(Date.now());
+
+    const second = loadPage(first.saved());
+    second.run(oldJsCoreFile);
+    await second.setup();
+
+    expect(environmentRequests(second)).toHaveLength(1);
+    // The old JS Core's refetch is from an Old SDK: no `?sdk=`, so the server applies the Old SDK rule.
+    expect(environmentRequests(second)[0].url).not.toContain("sdk=");
+    expect(new Date(savedWorkspace(second.saved()).expiresAt).getTime()).toBeGreaterThan(Date.now());
+  });
+
+  test("web shell saves, then the web shell loads its real expiry and fetches nothing", async () => {
+    const first = loadPage();
+    first.run(webShellFile);
+    await first.setup();
+
+    const second = loadPage(first.saved());
+    second.run(webShellFile);
+    await second.setup();
+
+    expect(second.server.requests).toEqual([]);
+  });
+
+  test("old JS Core saves after its refetch, then the web shell takes the old JS Core's expiry", async () => {
+    const first = loadPage();
+    first.run(webShellFile);
+    await first.setup();
+    const second = loadPage(first.saved());
+    second.run(oldJsCoreFile);
+    await second.setup();
+    const oldJsCoreExpiry = savedWorkspace(second.saved()).expiresAt;
+
+    const third = loadPage(second.saved());
+    third.run(webShellFile);
+    await third.setup();
+
+    // The old JS Core's expiry is in the future, so the web shell reuses its workspace.
+    expect(third.server.requests).toEqual([]);
+    await third.formbricks().track("a");
+    await vi.waitFor(() => {
+      expect(third.renders.map((render) => render.survey.id)).toEqual(["survey-a"]);
+    });
+    expect(new Date(oldJsCoreExpiry).getTime()).toBeGreaterThan(Date.now());
+  });
 });

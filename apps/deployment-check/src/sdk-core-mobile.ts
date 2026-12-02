@@ -5,7 +5,9 @@ import { type TApiResponse } from "./api-client.ts";
 // What mobile shells download (ADR 0066): the manifest at /js/sdk/mobile.json names each SDK Core copy
 // by its SHA-256, and a shell runs a copy only when its bytes match.
 
-const ZManifest = z.object({
+// SDK Core's publish step writes this shape (packages/sdk-core/src/publish/publish-mobile-file.ts); a test
+// in sdk-core-mobile.test.ts fails when the two drift.
+export const ZManifest = z.object({
   copies: z
     .array(
       z.object({

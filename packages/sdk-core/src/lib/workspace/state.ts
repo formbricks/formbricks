@@ -144,7 +144,7 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
         getExtensions().onWorkspaceRefreshed?.();
       } else {
         throw new Error(
-          `Error fetching workspace state: ${workspace.error.code} - ${workspace.error.responseMessage ?? workspace.error.message}`
+          `Error fetching workspace state: ${workspace.error.code} (status ${workspace.error.status.toString()})`
         );
       }
     } catch (e) {

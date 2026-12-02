@@ -73,23 +73,25 @@ export default defineConfig(({ mode }) => {
       },
     },
     build: builds[target],
-    plugins:
-      target === "web"
-        ? [
-            dts({
-              rollupTypes: false,
-              include: ["src/**/*.ts"],
-              exclude: ["src/**/*.test.ts", "src/tests/**", "src/**/tests/**", "src/publish/**"],
-              beforeWriteFile: rewriteNodeNextDtsSpecifiers,
-            }) as VitestPluginOption,
-          ]
-        : [
-            publishMobileFilePlugin({
-              outputDir: resolve(__dirname, "../../apps/web/public/js/sdk"),
-              version: packageJson.version,
-              protocol: PROTOCOL,
-            }),
-          ],
+    plugins: {
+      web: [
+        dts({
+          rollupTypes: false,
+          include: ["src/**/*.ts"],
+          exclude: ["src/**/*.test.ts", "src/tests/**", "src/**/tests/**", "src/publish/**"],
+          beforeWriteFile: rewriteNodeNextDtsSpecifiers,
+        }) as VitestPluginOption,
+      ],
+      // Only the mobile file is published; the conformance build must never overwrite it.
+      mobile: [
+        publishMobileFilePlugin({
+          outputDir: resolve(__dirname, "../../apps/web/public/js/sdk"),
+          version: packageJson.version,
+          protocol: PROTOCOL,
+        }),
+      ],
+      conformance: [],
+    }[target],
     test: {
       environment: "node",
       coverage: {

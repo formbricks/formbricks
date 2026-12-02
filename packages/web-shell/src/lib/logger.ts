@@ -3,7 +3,7 @@ import type { TLogLevel } from "@formbricks/sdk-core/web";
 // Most severe first: a level lets through itself and everything before it.
 const LEVELS: readonly TLogLevel[] = ["error", "warn", "info", "debug"];
 
-let threshold: TLogLevel = "warn";
+let threshold: TLogLevel = "error";
 
 /** The level SDK Core gets in `start.logLevel`; the shell's own lines follow it too. */
 export const setLogLevel = (level: TLogLevel): void => {

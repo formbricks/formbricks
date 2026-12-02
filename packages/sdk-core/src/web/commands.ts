@@ -1,6 +1,7 @@
 import { toCommandError } from "@/bridge/commands";
 import { getIsStopped, getStartInfo, sendToShell } from "@/bridge/host";
 import { CommandQueue, CommandType } from "@/lib/common/command-queue";
+import { hasOwn } from "@/lib/common/has-own";
 import { Logger } from "@/lib/common/logger";
 import { type Result, err, okVoid } from "@/types/error";
 import { sendCreativeEvents } from "@/web/creative-events";
@@ -57,7 +58,7 @@ const webCommands = {
 export type TWebCommandName = keyof typeof webCommands;
 
 const isWebCommand = (name: unknown): name is TWebCommandName =>
-  typeof name === "string" && Object.hasOwn(webCommands, name);
+  typeof name === "string" && hasOwn(webCommands, name);
 
 const toRecord = (value: unknown): Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)
@@ -148,7 +149,7 @@ export const receiveWebMessage = (json: string): boolean => {
     return true;
   }
 
-  const handle = typeof type === "string" && Object.hasOwn(webEvents, type) ? webEvents[type] : undefined;
+  const handle = typeof type === "string" && hasOwn(webEvents, type) ? webEvents[type] : undefined;
   if (!handle) return false;
   if (!getStartInfo() || getIsStopped()) return true;
   try {

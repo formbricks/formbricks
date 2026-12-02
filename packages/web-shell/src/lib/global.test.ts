@@ -77,4 +77,23 @@ describe("claimFormbricksGlobal", () => {
     expect(claimFormbricksGlobal(page, () => shellApi)).toBe(shellApi);
     expect(page.formbricks).toBe(shellApi);
   });
+
+  test("when the page declared `var formbricks`, it warns and builds nothing, without throwing", () => {
+    // A top-level `var` makes a property of the global object that can't be redefined.
+    const page: Record<string, unknown> = {};
+    Object.defineProperty(page, "formbricks", {
+      value: "the page's own",
+      writable: true,
+      configurable: false,
+    });
+    const createApi = vi.fn(() => shellApi);
+
+    expect(() => claimFormbricksGlobal(page, createApi)).not.toThrow();
+
+    expect(createApi).not.toHaveBeenCalled();
+    expect(page.formbricks).toBe("the page's own");
+    expect(console.warn).toHaveBeenCalledWith(
+      expect.stringContaining("own window.formbricks can't be replaced")
+    );
+  });
 });

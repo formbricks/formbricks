@@ -236,7 +236,7 @@ const sendUserUpdates = async (
   const result = await sendUpdates({ updates: { userId, attributes } });
 
   if (!result.ok) {
-    logger.error(`Failed to send updates: ${result.error.responseMessage ?? result.error.message}`);
+    logger.error(`Failed to send updates: ${result.error.code} (status ${result.error.status.toString()})`);
     return isWorthResending(result.error) ? "failed" : "dropped";
   }
 

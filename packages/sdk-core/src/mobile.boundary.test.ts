@@ -41,6 +41,19 @@ describe("what goes into the mobile file", () => {
     expect(web.moduleIds.some((id) => WEB_ONLY_PARTS.some((part) => part.test(id)))).toBe(true);
   });
 
+  test("the mobile file calls no built-in newer than ES2020, on any path", () => {
+    // The bare-engine run below only reaches the paths its flow takes; this catches the rest by name.
+    // `.with(` and `.any(` are left to the run: as bare names they are too common to scan for.
+    const used = NEWER_THAN_ES2020.filter((name) => {
+      const last = name.split(".").at(-1) ?? name;
+      if (last === "with" || last === "any") return false;
+      // A global by its name; a method only after a dot, so SDK Core's own `hasOwn` helper doesn't count.
+      const pattern = name.startsWith("globalThis.") ? `\\b${last}\\b` : `\\.${last}\\s*\\(`;
+      return new RegExp(pattern).test(mobile.code);
+    });
+    expect(used).toEqual([]);
+  });
+
   test.each(["mobile", "web"] as const)("the %s file contains no eval( or new Function(", (target) => {
     const { code } = target === "mobile" ? mobile : web;
     expect(code).not.toMatch(/\beval\s*\(/);
@@ -49,11 +62,41 @@ describe("what goes into the mobile file", () => {
 });
 
 /**
- * A fake mobile shell around a bare `vm` context. The context holds only the runtime baseline: the
- * JS language (a fresh V8 realm, so `Promise`, `JSON`, `Date`, `Math`, `Intl`, minus V8's own extras)
- * plus `setTimeout` and `clearTimeout`. Code generation from strings is off, as under a CSP without `unsafe-eval`.
+ * Built-ins newer than ES2020, which the oldest engines the mobile SDKs support (iOS JavaScriptCore
+ * before 15.4, Android WebView before 93) lack. The build's `es2020` target only lowers syntax; it adds
+ * no polyfills, so a call to one of these would throw on those devices. The bare context removes them.
  */
-const startInBareContext = (code: string) => {
+const NEWER_THAN_ES2020 = [
+  "Object.hasOwn",
+  "Object.groupBy",
+  "String.prototype.replaceAll",
+  "String.prototype.at",
+  "String.prototype.isWellFormed",
+  "String.prototype.toWellFormed",
+  "Array.prototype.at",
+  "Array.prototype.findLast",
+  "Array.prototype.findLastIndex",
+  "Array.prototype.toSorted",
+  "Array.prototype.toReversed",
+  "Array.prototype.toSpliced",
+  "Array.prototype.with",
+  "Array.fromAsync",
+  "Promise.any",
+  "Promise.withResolvers",
+  "Map.groupBy",
+  "globalThis.AggregateError",
+  "globalThis.WeakRef",
+  "globalThis.FinalizationRegistry",
+  "globalThis.structuredClone",
+];
+
+/**
+ * A fake mobile shell around a bare `vm` context. The context holds only the runtime baseline: the
+ * JS language up to ES2020 (a fresh V8 realm, so `Promise`, `JSON`, `Date`, `Math`, `Intl`, minus V8's
+ * own extras and `NEWER_THAN_ES2020`) plus `setTimeout` and `clearTimeout`. Code generation from strings
+ * is off, as under a CSP without `unsafe-eval`.
+ */
+const createBareContext = (): vm.Context => {
   const context = vm.createContext(
     { setTimeout, clearTimeout },
     { codeGeneration: { strings: false, wasm: false } }
@@ -61,6 +104,12 @@ const startInBareContext = (code: string) => {
   // V8 gives every realm a `console` and `WebAssembly`; neither is in the baseline, and older iOS
   // JavaScriptCore has no `console`.
   vm.runInContext("delete globalThis.console; delete globalThis.WebAssembly;", context);
+  vm.runInContext(NEWER_THAN_ES2020.map((name) => `delete ${name};`).join("\n"), context);
+  return context;
+};
+
+const startInBareContext = (code: string) => {
+  const context = createBareContext();
   vm.runInContext(code, context, { filename: "mobile.umd.cjs" });
 
   const sent: TToShell[] = [];
@@ -101,6 +150,14 @@ const waitFor = async (check: () => boolean): Promise<void> => {
 };
 
 describe("the mobile file in a bare engine", () => {
+  test("the bare engine has no built-in newer than ES2020", () => {
+    const context = createBareContext();
+    const present = NEWER_THAN_ES2020.filter(
+      (name) => vm.runInContext(`typeof ${name}`, context) !== "undefined"
+    );
+    expect(present).toEqual([]);
+  });
+
   test("runs start → ready → setup → track with a fake host", async () => {
     const { core, sent, contextKeys } = startInBareContext(mobile.code);
     // The UMD wrapper adds only its own global.

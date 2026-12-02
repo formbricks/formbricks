@@ -1,10 +1,10 @@
 /// <reference types="vitest" />
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig } from "vitest/config";
 import type { ViteUserConfig } from "vitest/config";
 import { copyCompiledAssetsPlugin } from "../vite-plugins/copy-compiled-assets";
+import { computeSurveyRendererHash } from "../vite-plugins/survey-renderer-hash";
 import { UMD_WITHOUT_AMD_OUTPUT } from "../vite-plugins/umd-without-amd";
 
 type VitestPluginOption = NonNullable<ViteUserConfig["plugins"]>[number];
@@ -19,26 +19,6 @@ const packageJson = JSON.parse(readFileSync(resolve(__dirname, "package.json"), 
  * first and a renderer change also invalidates this build. That edge is what carries the hash.
  */
 const SURVEY_RENDERER_PATH = resolve(__dirname, "../surveys/dist/index.umd.cjs");
-
-/**
- * Content hash of the survey renderer, inlined as `__FB_SURVEY_RENDERER_HASH__` and sent as its `?v=`, as
- * the old JS Core does (`packages/js-core/vite.config.ts`). `/js/*` is cached for 30 days at the CDN, so
- * without it a new web shell could run a month-old renderer. A production build without the renderer
- * fails rather than ship an unversioned URL.
- */
-const computeSurveyRendererHash = (): string => {
-  let renderer: Buffer;
-  try {
-    renderer = readFileSync(SURVEY_RENDERER_PATH);
-  } catch (error) {
-    throw new Error(
-      `The survey renderer ${SURVEY_RENDERER_PATH} is missing, so its hash cannot be inlined. ` +
-        "Build through Turbo (`pnpm build --filter=@formbricks/web-shell`), which builds it first.",
-      { cause: error }
-    );
-  }
-  return createHash("sha256").update(renderer).digest("hex").slice(0, 12);
-};
 
 /**
  * The debug panel is its own file, built in a second pass (`vite build --mode debug-panel`), so the SDK
@@ -81,7 +61,14 @@ export default defineConfig(({ command, mode }) => ({
     __WEB_SHELL_VERSION__: JSON.stringify(packageJson.version),
     // Production builds only: dev builds and tests fall back to `?v=dev` (see `lib/renderer.ts`).
     ...(command === "build" && mode === "production"
-      ? { __FB_SURVEY_RENDERER_HASH__: JSON.stringify(computeSurveyRendererHash()) }
+      ? {
+          __FB_SURVEY_RENDERER_HASH__: JSON.stringify(
+            computeSurveyRendererHash({
+              rendererPath: SURVEY_RENDERER_PATH,
+              packageName: "@formbricks/web-shell",
+            })
+          ),
+        }
       : {}),
   },
   resolve: {

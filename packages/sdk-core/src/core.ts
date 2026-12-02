@@ -69,8 +69,16 @@ const handleMessage = (message: Record<string, unknown>): void => {
       stop();
       return;
     case "command":
-      if (typeof message.id === "string" && typeof message.name === "string") {
+      // Without a string `id` there is nothing to answer; without a string `name` there is nothing to run.
+      if (typeof message.id !== "string") return;
+      if (typeof message.name === "string") {
         void runCommand(message.id, message.name, message.args);
+      } else {
+        sendToShell({
+          type: "command.result",
+          id: message.id,
+          error: { code: "invalid_input", message: "A command needs a string `name`" },
+        });
       }
       return;
     case "http.response":

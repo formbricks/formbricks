@@ -1,6 +1,18 @@
+import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, test } from "vitest";
+import {
+  type TMobileManifest as TPublishedManifest,
+  publishMobileFile,
+} from "../../../packages/sdk-core/src/publish/publish-mobile-file.ts";
 import { type TApiResponse } from "./api-client.ts";
-import { describeMobileFileProblem, readMobileManifest } from "./sdk-core-mobile.ts";
+import {
+  type TMobileManifest,
+  ZManifest,
+  describeMobileFileProblem,
+  readMobileManifest,
+} from "./sdk-core-mobile.ts";
 
 const MANIFEST_URL = "https://surveys.example.com/base/js/sdk/mobile.json";
 // `printf 'sdk core' | shasum -a 256`
@@ -67,5 +79,33 @@ describe("describeMobileFileProblem", () => {
     expect(describeMobileFileProblem({ status: 404, bytes: Buffer.from("") }, SHA256)).toBe(
       "returned HTTP 404"
     );
+  });
+});
+
+describe("the manifest SDK Core publishes", () => {
+  // Compile-time half: the publisher's type and this schema's type are the same shape.
+  type TSame<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+  const sameType: TSame<TPublishedManifest, TMobileManifest> = true;
+
+  test("is what this check reads: it parses, with the same keys at every level", async () => {
+    const workDir = await mkdtemp(join(tmpdir(), "deployment-check-manifest-"));
+    try {
+      const builtFile = join(workDir, "mobile.umd.cjs");
+      await writeFile(builtFile, "sdk core");
+      await publishMobileFile({ builtFile, outputDir: join(workDir, "sdk"), version: "1.2.3", protocol: 1 });
+      const published = JSON.parse(await readFile(join(workDir, "sdk", "mobile.json"), "utf8")) as {
+        copies: Record<string, unknown>[];
+      };
+
+      expect(sameType).toBe(true);
+      expect(ZManifest.safeParse(published).success).toBe(true);
+      expect(Object.keys(published).sort()).toEqual(Object.keys(ZManifest.shape).sort());
+      expect(Object.keys(published.copies[0]).sort()).toEqual(
+        Object.keys(ZManifest.shape.copies.element.shape).sort()
+      );
+      expect(readMobileManifest(reply(200, published), MANIFEST_URL)).not.toHaveProperty("problem");
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
   });
 });

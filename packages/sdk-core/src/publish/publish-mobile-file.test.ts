@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
+import { loadConfigFromFile } from "vite";
+import { PACKAGE_ROOT } from "@/tests/build";
 import { publishMobileFile } from "./publish-mobile-file";
 
 // What mobile shells trust (spec section 5, ADR 0066): the manifest at /js/sdk/mobile.json names the
@@ -68,5 +70,25 @@ describe("publishMobileFile", () => {
       publishMobileFile({ builtFile, outputDir, version: "1.2.3", protocol: 1 })
     ).rejects.toThrow();
     await expect(readFile(join(outputDir, "mobile.json"))).rejects.toThrow();
+  });
+});
+
+describe("which build publishes", () => {
+  const pluginNames = async (mode: string): Promise<string[]> => {
+    const loaded = await loadConfigFromFile(
+      { command: "build", mode },
+      resolve(PACKAGE_ROOT, "vite.config.ts"),
+      PACKAGE_ROOT,
+      "silent"
+    );
+    return (loaded?.config.plugins ?? [])
+      .flat()
+      .flatMap((plugin) => (plugin && typeof plugin === "object" && "name" in plugin ? [plugin.name] : []));
+  };
+
+  test("only the mobile build publishes the mobile file; the conformance and web builds never do", async () => {
+    expect(await pluginNames("mobile")).toContain("sdk-core-publish-mobile-file");
+    expect(await pluginNames("conformance")).not.toContain("sdk-core-publish-mobile-file");
+    expect(await pluginNames("web")).not.toContain("sdk-core-publish-mobile-file");
   });
 });

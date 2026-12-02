@@ -2,6 +2,7 @@ import { sendToShell } from "@/bridge/host";
 import { type TCommandArgs, type TCommandErrorCode, type TCommandName } from "@/bridge/types";
 import * as Appearance from "@/lib/common/appearance";
 import { CommandQueue, CommandType } from "@/lib/common/command-queue";
+import { hasOwn } from "@/lib/common/has-own";
 import { Logger } from "@/lib/common/logger";
 import * as Setup from "@/lib/common/setup";
 import { getIsSetup } from "@/lib/common/status";
@@ -118,7 +119,7 @@ const handlers: Record<
   },
 };
 
-const isCommandName = (name: string): name is TCommandName => Object.hasOwn(handlers, name);
+const isCommandName = (name: string): name is TCommandName => hasOwn(handlers, name);
 
 const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   not_setup: "not_setup",

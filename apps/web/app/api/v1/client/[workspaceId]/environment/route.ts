@@ -74,7 +74,8 @@ export const GET = withV1ApiWrapper({
       }
 
       // The CDN caches this response per full URL, so a request with `?sdk=` never gets an Old SDK's copy
-      // or the other way round, and these lines count workspaces per shell, not page loads.
+      // or the other way round. With the 60 s cache below, this line comes about once a minute per URL
+      // behind a CDN, and once a minute per visitor without one: it samples traffic, it doesn't count it.
       const sdkClient = readSdkClient(new URL(req.url).searchParams);
       if (sdkClient) logger.info({ workspaceId, ...sdkClient }, "SDK Core environment request");
       const data = sdkClient ? workspace.data : forOldSdk(workspace.data);

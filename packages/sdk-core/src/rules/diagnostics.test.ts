@@ -132,3 +132,77 @@ describe("network log lines", () => {
     }
   });
 });
+
+describe("server text never reaches a log line", () => {
+  /** A unique marker inside every error body and server message; no log line may hold any of it. */
+  const MARKER = "server-text-7f3a";
+  const errorBody = (code: string): string =>
+    JSON.stringify({ code, message: `${MARKER} message`, details: { field: `${MARKER} detail` } });
+
+  const expectNoServerText = (lines: string[]): void => {
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).not.toContain(MARKER);
+  };
+
+  test.each([
+    ["a 403 on first setup", 403, "forbidden", "Authorization error"],
+    ["a 400 on first setup", 400, "bad_request", "Error during first setup"],
+  ])("%s logs its status, not the server's message", async (_name, status, code, fixedText) => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => ({ status, body: errorBody(code) }));
+    harness.start({ logLevel: "debug" });
+
+    await harness.run("setup", SETUP);
+
+    expectNoServerText(harness.logs());
+    expect(harness.logs("error").some((line) => line.includes(fixedText))).toBe(true);
+    expect(harness.logs("error").some((line) => line.includes(status.toString()))).toBe(true);
+  });
+
+  test("a failed workspace refresh logs its status, not the server's message", async () => {
+    const harness = await createHarness();
+    harness.serve({ workspace: makeWorkspaceState({ expiresAt: inMinutes(0.5) }) });
+    harness.start({ logLevel: "debug" });
+    await harness.run("setup", SETUP);
+    harness.route(isEnvironmentRequest, () => ({ status: 400, body: errorBody("bad_request") }));
+
+    await harness.advance(60_000);
+
+    expectNoServerText(harness.logs());
+    expect(harness.logs("error").some((line) => line.includes("400"))).toBe(true);
+  });
+
+  test("a rejected /user call logs its status, not the server's message", async () => {
+    const harness = await createHarness();
+    harness.serve({ workspace: makeWorkspaceState() });
+    harness.route(isUserRequest, () => ({ status: 400, body: errorBody("bad_request") }));
+    harness.start({ logLevel: "debug" });
+    await harness.run("setup", SETUP);
+
+    await harness.run("setUserId", { userId: "user-1" }, 60_000);
+    await harness.advance(10_000);
+
+    expectNoServerText(harness.logs());
+    expect(harness.logs("error").some((line) => line.includes("400"))).toBe(true);
+  });
+
+  test("the /user call's `errors` and `messages` are counted, not quoted", async () => {
+    const harness = await createHarness();
+    harness.serve({ workspace: makeWorkspaceState() });
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30)), {
+        errors: [`${MARKER} invalid attribute key`],
+        messages: [`${MARKER} email already exists`],
+      }),
+    }));
+    harness.start({ logLevel: "debug" });
+    await harness.run("setup", SETUP);
+
+    await harness.run("setUserId", { userId: "user-1" }, 60_000);
+    await harness.advance(10_000);
+
+    expectNoServerText(harness.logs());
+    expect(harness.logs("error")).toContain("The server rejected part of the user update (1 errors)");
+  });
+});

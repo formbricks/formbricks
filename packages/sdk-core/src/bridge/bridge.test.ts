@@ -95,6 +95,30 @@ describe("add-only rules", () => {
     }
   });
 
+  test("answers a command whose name isn't a string with invalid_input, when it has a string id", async () => {
+    const harness = await createHarness();
+    harness.start();
+
+    harness.receive({ type: "command", id: "no-name", args: {} });
+    harness.receive({ type: "command", id: "number-name", name: 42 });
+    harness.receive({ type: "command", name: 42 });
+    harness.receive({ type: "command", id: 7, name: 42 });
+    await harness.settle();
+
+    expect(harness.messages("command.result")).toEqual([
+      {
+        type: "command.result",
+        id: "no-name",
+        error: { code: "invalid_input", message: expect.any(String) },
+      },
+      {
+        type: "command.result",
+        id: "number-name",
+        error: { code: "invalid_input", message: expect.any(String) },
+      },
+    ]);
+  });
+
   test("never sends a message outside the protocol-1 set to a shell that lists no features", async () => {
     // The protocol-1 messages as the spec froze them. A message added later must be optional and gated
     // by a feature, so it never reaches this shell.

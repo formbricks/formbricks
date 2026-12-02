@@ -182,7 +182,9 @@ describe("the error state", () => {
     const errorFor = new Date(errorState?.status.expiresAt ?? 0).getTime() - Date.now();
     expect(errorFor).toBeGreaterThan(9.9 * 60_000);
     expect(errorFor).toBeLessThanOrEqual(10 * 60_000);
-    expect(harness.logs("error")).toContain("Authorization error: No access");
+    expect(harness.logs("error")).toContain(
+      "Authorization error (status 403): check the workspace ID and app URL."
+    );
 
     const next = await startWith(harness.messages("storage.save").at(-1)?.value ?? null);
     expect(await next.run("setup", SETUP)).toMatchObject({ ok: true });

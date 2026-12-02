@@ -12,5 +12,6 @@ The new web shell, with SDK Core inside, is served at a new URL, `/js/sdk/web.um
 
 - When both scripts load on one page, two copies never run together. If the web shell runs first, it makes `window.formbricks` a property whose setter ignores later writes and warns, so the old script's methods are never reached. If the old JS Core runs first, it may already be set up and running, so the web shell warns and does nothing. `@formbricks/js` never assigns `window.formbricks` itself, so the lock never hides it.
 - The old JS Core parses saved data without checks and keeps fields it doesn't know; SDK Core keeps them too (ADR 0065). A field either script adds must be optional for the other.
+- The web shell saves the workspace without the server's Old SDK filter, so it writes `workspace.expiresAt` as long past and keeps the real expiry in `workspace.webShellExpiresAt`, which only it reads: the old JS Core always refetches (filtered) instead of reusing it, and the web shell takes the old JS Core's expiry once that has refreshed and saved.
 - Until 7.0 every web fix lands in SDK Core and the web shell; whether it also lands in the old JS Core is decided per bug. The SDK Playwright specs run against both URLs.
 - `packages/web-shell/src/both-scripts.test.ts` runs the two real files together: both load orders, and the saved data going old → web shell → old.

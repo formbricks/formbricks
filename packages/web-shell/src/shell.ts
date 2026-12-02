@@ -165,7 +165,8 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
   });
 
   const isDebug = getIsDebug();
-  const logLevel = isDebug ? "debug" : "warn";
+  // Errors only by default, like the old JS Core; everything in debug mode.
+  const logLevel = isDebug ? "debug" : "error";
   setLogLevel(logLevel);
   toCore({
     type: "start",

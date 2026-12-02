@@ -1,3 +1,5 @@
+import { hasOwn } from "@/lib/common/has-own";
+
 /*
  * Saved data only gains fields (spec section 4, ENG-7625 #7). A bundled older SDK Core and a downloaded
  * newer one can take turns on the same saved data, so SDK Core keeps every field it doesn't know when it
@@ -39,10 +41,10 @@ const keepUnknown = (previous: unknown, next: unknown, level: TLevel): unknown =
   const before = isRecord(previous) ? previous : {};
 
   for (const [key, value] of Object.entries(before)) {
-    if (!level.known.includes(key) && !(key in merged)) merged[key] = value;
+    if (!level.known.includes(key) && !hasOwn(merged, key)) merged[key] = value;
   }
   for (const [key, nestedLevel] of Object.entries(level.nested ?? {})) {
-    if (key in merged) merged[key] = keepUnknown(before[key], merged[key], nestedLevel);
+    if (hasOwn(merged, key)) merged[key] = keepUnknown(before[key], merged[key], nestedLevel);
   }
   return merged;
 };

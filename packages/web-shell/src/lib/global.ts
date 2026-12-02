@@ -9,11 +9,16 @@
  * - **Old JS Core (or another web shell) first:** it may already be set up and running, so the web shell
  *   warns and does nothing at all: no SDK Core, no storage read, no request.
  *
+ * - **The page holds `formbricks` itself** (a top-level `var formbricks` makes a property that can't be
+ *   redefined): the web shell warns and does nothing at all, as when another script was first.
+ *
  * Setter writes never throw, not even from strict-mode code: the setter accepts them and ignores them.
  */
 
 const OTHER_SCRIPT_FIRST =
   "🧱 Formbricks - Warning: another Formbricks script already runs on this page, so this one (/js/sdk/web.umd.cjs) does nothing. Load only one Formbricks script.";
+const PAGE_OWNS_GLOBAL =
+  "🧱 Formbricks - Warning: the page's own window.formbricks can't be replaced, so /js/sdk/web.umd.cjs does nothing.";
 const OTHER_SCRIPT_LATER =
   "🧱 Formbricks - Warning: another Formbricks script tried to replace window.formbricks. The web shell keeps running and ignores it. Load only one Formbricks script.";
 
@@ -41,18 +46,25 @@ export const claimFormbricksGlobal = <T extends object>(
     return existing;
   }
 
-  const api = createApi();
+  // The property is claimed before the API is built, so a page that won't give it up gets nothing started.
+  let api: T | undefined = undefined;
   let hasWarned = false;
-  Object.defineProperty(target, "formbricks", {
-    configurable: false,
-    enumerable: true,
-    get: () => api,
-    set: (value: unknown) => {
-      // This file's own UMD wrapper assigns the same object once more; that is no conflict.
-      if (value === api || hasWarned) return;
-      hasWarned = true;
-      console.warn(OTHER_SCRIPT_LATER);
-    },
-  });
+  try {
+    Object.defineProperty(target, "formbricks", {
+      configurable: false,
+      enumerable: true,
+      get: () => api,
+      set: (value: unknown) => {
+        // This file's own UMD wrapper assigns the same object once more; that is no conflict.
+        if (value === api || hasWarned) return;
+        hasWarned = true;
+        console.warn(OTHER_SCRIPT_LATER);
+      },
+    });
+  } catch {
+    console.warn(PAGE_OWNS_GLOBAL);
+    return existing;
+  }
+  api = createApi();
   return api;
 };

@@ -471,7 +471,25 @@ describe("logs", () => {
     expect(console.log).toHaveBeenCalledWith(expect.stringContaining("[DEBUG] - Set up complete"));
   });
 
-  test("a call before setup warns and resolves", async () => {
+  test("logs only errors by default, like the old JS Core", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const page = await openPage({ workspace: workspaceWith() });
+
+    // A call before setup logs a warning, which the default level hides.
+    await expect(page.formbricks.track("checkout")).resolves.toBeUndefined();
+    expect(console.warn).not.toHaveBeenCalled();
+
+    // A setup the server refuses logs an error, which it shows.
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => Promise.resolve(new Response(JSON.stringify({ code: "forbidden" }), { status: 403 })))
+    );
+    await page.setup();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining("[ERROR] - Authorization error"));
+  });
+
+  test("a call before setup warns in debug mode and resolves", async () => {
+    window.history.replaceState(null, "", "/?formbricksDebug=true");
     const page = await openPage({ workspace: workspaceWith() });
 
     await expect(page.formbricks.track("checkout")).resolves.toBeUndefined();

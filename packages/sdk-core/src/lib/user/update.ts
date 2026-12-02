@@ -151,19 +151,15 @@ export const sendUpdates = async ({
     const userState = mergeUserState(config.get().user, updatesResponse.data.state);
     const filteredSurveys = filterSurveys(config.get().workspace, userState);
 
-    // messages => informational debug messages (e.g., "email already exists")
-    // errors => error messages that should always be visible (e.g., invalid attribute keys)
+    // `errors` (e.g. invalid attribute keys) and `messages` (e.g. "email already exists") are server
+    // text, which no log line holds (ENG-7729): only their count is logged.
     const { messages, errors } = updatesResponse.data;
-
-    // Log errors (always visible)
-    errors?.forEach((error) => {
-      logger.error(error);
-    });
-
-    // Log informational messages (debug only)
-    messages?.forEach((message) => {
-      logger.debug(`User update message: ${message}`);
-    });
+    if (errors?.length) {
+      logger.error(`The server rejected part of the user update (${errors.length.toString()} errors)`);
+    }
+    if (messages?.length) {
+      logger.debug(`The server sent ${messages.length.toString()} messages about the user update`);
+    }
 
     config.update({
       ...config.get(),
