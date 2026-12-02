@@ -158,18 +158,21 @@ describe("sso-recovery", () => {
       });
 
       test("a link holds its claim until the intent is spent, then gives it back", async () => {
-        const order: string[] = [];
-        mocks.consumeSsoRecoveryIntent.mockImplementation(async () => {
-          order.push("consume");
-          return true;
-        });
-        mocks.releaseClaim.mockImplementation(async () => {
-          order.push("release");
-        });
+        let spend: (consumed: boolean) => void = () => undefined;
+        mocks.consumeSsoRecoveryIntent.mockImplementation(
+          () => new Promise<boolean>((resolve) => (spend = resolve))
+        );
 
-        await completeSsoRecovery(proven());
+        const completion = completeSsoRecovery(proven());
 
-        expect(order).toEqual(["consume", "release"]);
+        // The intent is still being spent: the claim must still be held.
+        await vi.waitFor(() => expect(mocks.consumeSsoRecoveryIntent).toHaveBeenCalledTimes(1));
+        expect(mocks.releaseClaim).not.toHaveBeenCalled();
+
+        spend(true);
+        await completion;
+
+        expect(mocks.releaseClaim).toHaveBeenCalledTimes(1);
       });
 
       test("a browser the guards refuse never takes the claim, so it cannot hold the recovery up", async () => {

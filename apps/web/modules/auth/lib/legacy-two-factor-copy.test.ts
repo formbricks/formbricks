@@ -1,9 +1,13 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { buildReencodedTwoFactorData } from "@/modules/auth/lib/cutover/reencode-two-factor";
+import {
+  LegacyTwoFactorShapeError,
+  buildReencodedTwoFactorData,
+} from "@/modules/auth/lib/cutover/reencode-two-factor";
 import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 
-vi.mock("@/modules/auth/lib/cutover/reencode-two-factor", () => ({
+vi.mock("@/modules/auth/lib/cutover/reencode-two-factor", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/auth/lib/cutover/reencode-two-factor")>()),
   buildReencodedTwoFactorData: vi.fn(),
 }));
 
@@ -14,13 +18,15 @@ const legacyUser = {
   backupCodes: "enc-codes",
 };
 
-/** The SQL text and bound values of the one `$executeRaw` call. */
-const insertCall = () => {
-  const [strings, ...values] = prisma.$executeRaw.mock.calls[0] as unknown as [
-    TemplateStringsArray,
-    ...unknown[],
-  ];
-  return { sql: strings.join("?").replaceAll(/\s+/g, " "), values };
+/**
+ * The values bound into the one write. The SQL around them (insert-only, the snapshot check, `FOR SHARE`)
+ * is proven against real Postgres in better-auth-two-factor-verify.integration.test.ts, "the fallback copy
+ * of an old setup".
+ */
+const boundValues = (): unknown[] => {
+  expect(prisma.$executeRaw).toHaveBeenCalledTimes(1);
+  const [, ...values] = prisma.$executeRaw.mock.calls[0] as unknown as [TemplateStringsArray, ...unknown[]];
+  return values;
 };
 
 describe("copyUserLegacyTwoFactor", () => {
@@ -32,26 +38,31 @@ describe("copyUserLegacyTwoFactor", () => {
     prisma.$executeRaw.mockResolvedValue(1);
   });
 
-  test("inserts the re-encoded setup, never updating a row, only while the old columns still hold it", async () => {
+  test("re-encodes the old columns with the auth secret and writes the result for that user", async () => {
     await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
 
     expect(buildReencodedTwoFactorData).toHaveBeenCalledWith("enc-secret", "enc-codes", "auth-secret");
-    const { sql, values } = insertCall();
-    expect(sql).toContain('INSERT INTO "TwoFactor"');
-    expect(sql).toContain('ON CONFLICT ("userId") DO NOTHING');
-    expect(sql).not.toMatch(/DO UPDATE/i);
-    expect(sql).toContain(
-      'u."twoFactorEnabled" AND u."twoFactorSecret" = ? AND u."backupCodes" IS NOT DISTINCT FROM ?'
-    );
-    expect(sql).toContain("FOR SHARE ON CONFLICT");
-    expect(values).toEqual([
-      expect.any(String),
-      "ba-secret",
-      "ba-codes",
-      "user_1",
-      "enc-secret",
-      "enc-codes",
-    ]);
+    const values = boundValues();
+    expect(values).toEqual(expect.arrayContaining(["ba-secret", "ba-codes", "user_1"]));
+    // The write is guarded by the columns as they were read, so it carries the old values as well.
+    expect(values).toEqual(expect.arrayContaining(["enc-secret", "enc-codes"]));
+  });
+
+  test("gives each copy its own row id", async () => {
+    await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
+    await copyUserLegacyTwoFactor(legacyUser, "auth-secret");
+
+    const ids = prisma.$executeRaw.mock.calls.map(([, id]) => id);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toEqual(expect.any(String));
+    expect(ids[0]).not.toBe(ids[1]);
+  });
+
+  test("copies a setup with no stored backup codes, guarding on the column being null", async () => {
+    await copyUserLegacyTwoFactor({ ...legacyUser, backupCodes: null }, "auth-secret");
+
+    expect(buildReencodedTwoFactorData).toHaveBeenCalledWith("enc-secret", null, "auth-secret");
+    expect(boundValues()).toEqual(expect.arrayContaining(["ba-secret", "ba-codes", "user_1", null]));
   });
 
   test.each([
@@ -64,18 +75,23 @@ describe("copyUserLegacyTwoFactor", () => {
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
-  test("throws LegacyTwoFactorUnreadableError when the old values don't decrypt, and writes nothing", async () => {
-    vi.mocked(buildReencodedTwoFactorData).mockRejectedValueOnce(new Error("bad decrypt"));
+  test.each([
+    ["don't decrypt", new Error("bad decrypt")],
+    ["don't have the shape the migration accepts", new LegacyTwoFactorShapeError("secret")],
+  ])("throws LegacyTwoFactorUnreadableError when the old values %s, and writes nothing", async (_, cause) => {
+    vi.mocked(buildReencodedTwoFactorData).mockRejectedValueOnce(cause);
 
-    await expect(copyUserLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toBeInstanceOf(
-      LegacyTwoFactorUnreadableError
-    );
+    const error = await copyUserLegacyTwoFactor(legacyUser, "auth-secret").catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(LegacyTwoFactorUnreadableError);
+    expect((error as Error).cause).toBe(cause);
     expect(prisma.$executeRaw).not.toHaveBeenCalled();
   });
 
   test("lets a database error through as itself", async () => {
-    prisma.$executeRaw.mockRejectedValueOnce(new Error("connection reset"));
+    const dbError = new Error("connection reset");
+    prisma.$executeRaw.mockRejectedValueOnce(dbError);
 
-    await expect(copyUserLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toThrow("connection reset");
+    await expect(copyUserLegacyTwoFactor(legacyUser, "auth-secret")).rejects.toBe(dbError);
   });
 });

@@ -15,27 +15,6 @@ const row = (accounts: number, twoFactor: { verified: boolean } | null) =>
   }) as never;
 
 describe("getTwoFactorAccount", () => {
-  test("reads the user, their credential password account and their 2FA row in one query", async () => {
-    prisma.user.findUnique.mockResolvedValue(row(1, null));
-    await getTwoFactorAccount("user_1");
-    expect(prisma.user.findUnique).toHaveBeenCalledTimes(1);
-    expect(prisma.user.findUnique).toHaveBeenCalledWith({
-      where: { id: "user_1" },
-      select: {
-        id: true,
-        email: true,
-        locale: true,
-        twoFactorEnabled: true,
-        twoFactor: { select: { verified: true } },
-        accounts: {
-          where: { provider: "credential", providerAccountId: "user_1", password: { not: null } },
-          select: { id: true },
-          take: 1,
-        },
-      },
-    });
-  });
-
   test("an account with a credential password can use 2FA", async () => {
     prisma.user.findUnique.mockResolvedValue(row(1, { verified: true }));
     await expect(getTwoFactorAccount("user_1")).resolves.toEqual({

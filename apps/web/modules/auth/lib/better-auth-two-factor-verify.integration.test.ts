@@ -368,4 +368,54 @@ describe("the fallback copy of an old setup", () => {
     expect(res.status).toBe(401);
     expect((await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).id).toBe(before.id);
   });
+
+  // The hook only calls the copy for a user it read without a row, so the tests below call it directly: a
+  // row can still appear, or the old columns change, between that read and the insert.
+  const readLegacyColumns = (userId: string) =>
+    prisma.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { id: true, twoFactorEnabled: true, twoFactorSecret: true, backupCodes: true },
+    });
+
+  test("never overwrites a row that appeared after the user was read", async () => {
+    const { userId } = await createLegacyUser("raced@example.com");
+    const read = await readLegacyColumns(userId);
+    const existing = await prisma.twoFactor.create({
+      data: { userId, secret: "row-secret", backupCodes: "row-codes", verified: true },
+    });
+
+    await copyUserLegacyTwoFactor(read, (await auth.$context).secretConfig);
+
+    expect(await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).toMatchObject({
+      id: existing.id,
+      secret: "row-secret",
+      backupCodes: "row-codes",
+    });
+  });
+
+  test("copies a setup whose backup codes column is null", async () => {
+    const { userId } = await createLegacyUser("no-codes@example.com");
+    await prisma.user.update({ where: { id: userId }, data: { backupCodes: null } });
+
+    await copyUserLegacyTwoFactor(await readLegacyColumns(userId), (await auth.$context).secretConfig);
+
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(1);
+  });
+
+  test.each([
+    ["the secret was replaced", { twoFactorSecret: symmetricEncrypt(generateTotpSecret(), ENCRYPTION_KEY) }],
+    [
+      "the backup codes were replaced",
+      { backupCodes: symmetricEncrypt(JSON.stringify(["eeeeefffff"]), ENCRYPTION_KEY) },
+    ],
+    ["the backup codes were cleared", { backupCodes: null }],
+  ])("writes nothing when %s after the user was read", async (_, change) => {
+    const { userId } = await createLegacyUser("changed@example.com");
+    const read = await readLegacyColumns(userId);
+    await prisma.user.update({ where: { id: userId }, data: change });
+
+    await copyUserLegacyTwoFactor(read, (await auth.$context).secretConfig);
+
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
+  });
 });

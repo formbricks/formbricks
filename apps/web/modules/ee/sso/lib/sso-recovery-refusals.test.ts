@@ -9,7 +9,6 @@ import {
   getSsoRecoverySecondFactorRedirectUrl,
   getSsoRecoverySecondFactorUnavailableRedirectUrl,
 } from "./recovery-outcomes";
-import { completeSsoRecovery } from "./sso-recovery";
 
 /** The guards that refuse a completion, how a refusal is reported, and where it redirects. */
 describe("sso-recovery", () => {
@@ -209,11 +208,27 @@ describe("sso-recovery", () => {
    * back, an unknown one got a bare redirect — and leaked where that user was headed with it.
    */
   test.each([
-    ["missing_session", { stateId: "test-state" }],
-    ["session_user_mismatch", { stateId: "test-state", sessionUserId: "someone-else" }],
-  ])("withholds the stored callback from a caller who is not the intent's user (%s)", async (_r, args) => {
-    await expect(completeSsoRecovery(args)).rejects.toMatchObject({ callbackUrl: undefined });
-  });
+    ["missing_recovery_proof", "unproven", { recoveryProof: undefined, sessionUserId: "user_1" }],
+    ["missing_session", "rejected", {}],
+    ["session_user_mismatch", "rejected", { sessionUserId: "someone-else" }],
+  ] as const)(
+    "withholds the stored callback from a caller who is not the intent's user (%s)",
+    async (failureReason, failure, args) => {
+      // A valid proof unless the row removes it, so each row reaches the guard it is named for.
+      const outcome = completeWithValidProof({ stateId: "test-state", ...args });
+
+      await expect(outcome).rejects.toBeInstanceOf(SsoRecoveryError);
+      await expect(outcome).rejects.toMatchObject({ failure, callbackUrl: undefined });
+      expect(mocks.queueAuditEventBackground).toHaveBeenCalledTimes(1);
+      expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "sso_recovery_failed",
+          newObject: expect.objectContaining({ failureReason }),
+        })
+      );
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    }
+  );
 
   test("withholds the stored callback when the provider is unusable, before any session is checked", async () => {
     mocks.readSsoRecoveryIntent.mockResolvedValue({

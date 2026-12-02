@@ -171,8 +171,9 @@ describe("sso-recovery", () => {
       );
     });
 
-    // An account with neither factor set has lost nothing, so a mail would be noise.
-    test("says nothing when there was nothing to remove", async () => {
+    // An account with neither factor set has lost nothing, so a removal notice would be noise; the sign-in
+    // the recovery added is still an account change, announced on its own.
+    test("sends no removal notice when there was nothing to remove, only the sign-in-added notice", async () => {
       asUnverifiedUser();
       txTwoFactorDeleteMany.mockResolvedValue({ count: 0 });
       txAccountUpdateMany.mockResolvedValue({ count: 0 });
@@ -180,6 +181,7 @@ describe("sso-recovery", () => {
       await completeRecovery();
 
       expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+      expect(sendSsoIdentityLinkedEmail).toHaveBeenCalledTimes(1);
     });
 
     test("says nothing when the account was already verified and nothing was stripped", async () => {

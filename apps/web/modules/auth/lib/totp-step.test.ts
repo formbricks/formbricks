@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { base32 } from "@better-auth/utils/base32";
 import { createOTP } from "@better-auth/utils/otp";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { TOTP_OPTIONS, claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 
 const SECRET = "x".repeat(20);
@@ -26,15 +26,37 @@ describe("findTotpStep", () => {
     expect(await findTotpStep(SECRET, code, NOW)).toBeNull();
   });
 
-  test("agrees with Better Auth's verify on every step around now", async () => {
-    // The primitive Better Auth verifies with, at the same clock: `verify` reads Date.now().
-    const otp = createOTP(SECRET, TOTP_OPTIONS);
-    for (let offset = -3; offset <= 3; offset++) {
-      const code = await codeAt(STEP + offset);
-      const accepted = await otp.verify(code);
-      const found = await findTotpStep(SECRET, code);
-      expect(found !== null).toBe(accepted);
-    }
+  describe("against Better Auth's verify, at the same pinned clock", () => {
+    // `verify` reads Date.now(), so the clock is pinned to NOW; otherwise every code below is years away.
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(NOW);
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    test("finds a step for exactly the codes Better Auth accepts", async () => {
+      const otp = createOTP(SECRET, TOTP_OPTIONS);
+      const offsets = [-3, -2, -1, 0, 1, 2, 3];
+      const results = await Promise.all(
+        offsets.map(async (offset) => {
+          const code = await codeAt(STEP + offset);
+          return { offset, accepted: await otp.verify(code), found: await findTotpStep(SECRET, code) };
+        })
+      );
+
+      // The comparison below only means something if both sides see the pinned clock.
+      const current = results.find(({ offset }) => offset === 0);
+      expect(current).toMatchObject({ accepted: true, found: STEP });
+      expect(results.filter(({ found }) => found !== null).map(({ offset }) => offset)).toEqual(
+        results.filter(({ accepted }) => accepted).map(({ offset }) => offset)
+      );
+      for (const { offset, found } of results) {
+        if (found !== null) expect(found).toBe(STEP + offset);
+      }
+    });
   });
 });
 

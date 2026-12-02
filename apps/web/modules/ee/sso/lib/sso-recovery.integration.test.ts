@@ -362,9 +362,10 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
 
     // The resurrection channel: had recovery left `twoFactorEnabled` and the legacy secret set, that
     // sign-in would challenge for a second factor and the verify hooks' fallback would insert a
-    // `TwoFactor` row from the legacy `User` columns. Recovery cleared both halves — the row AND the legacy
-    // columns — so nothing may come back. This is the assertion that goes red if a refactor ever drops the
-    // "redundant" legacy nulls from the strip.
+    // `TwoFactor` row from the legacy `User` columns. This counts `TwoFactor` rows only, so it guards
+    // against a row surviving (or coming back) after the reset sign-in. The guard against a refactor that
+    // drops the "redundant" legacy nulls from the strip is the direct column assertions in "the 2FA
+    // enrolment does not survive on an account that changed hands" above.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 
