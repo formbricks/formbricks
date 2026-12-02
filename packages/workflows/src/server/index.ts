@@ -40,6 +40,7 @@ export {
   WorkflowInvalidStateError,
   WorkflowNotExecutableError,
   WorkflowPayloadTooLargeError,
+  WorkflowReadOnlyFieldError,
   WorkflowSerializationError,
   toProblemResponse,
 } from "../errors";

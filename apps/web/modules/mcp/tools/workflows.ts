@@ -352,6 +352,7 @@ export function registerWorkflowTools(server: McpServer): void {
       description: [
         "Update a Formbricks workflow using the v3 Workflows API patch contract.",
         "Provided top-level fields replace that whole subtree; definition edits are only accepted while draft or disabled.",
+        "The workflow get_workflow returns can be sent back with only the fields to change edited: its server-owned fields must keep the returned values, and its updatedAt makes the write fail with 409 if the workflow changed since.",
       ].join(" "),
       inputSchema: ZMcpPatchWorkflowInput,
       audit: { action: "updated", targetType: "workflow", targetIdArg: "workflowId" },
