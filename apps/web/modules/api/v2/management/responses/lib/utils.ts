@@ -57,16 +57,15 @@ export const getResponsesQuery = (
 };
 
 /** The column a date range filters on. Throws on anything else rather than binding it as a value. */
-const dateColumn = (field: TGetResponsesFilter["filterDateField"]): Prisma.Sql => {
-  const name = field ?? "createdAt";
-  switch (name) {
+const dateColumn = (field: TGetResponsesFilter["filterDateField"] = "createdAt"): Prisma.Sql => {
+  switch (field) {
     case "createdAt":
       return Prisma.raw(`r."created_at"`);
     case "updatedAt":
       return Prisma.raw(`r."updated_at"`);
     default: {
       // A new enum value fails typecheck here instead of a 500 on every request that sends it.
-      const unknown: never = name;
+      const unknown: never = field;
       throw new Error(`Unknown filterDateField: ${String(unknown)}`);
     }
   }

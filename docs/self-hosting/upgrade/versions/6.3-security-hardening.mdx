@@ -92,10 +92,10 @@ request:
 `GET /api/v2/management/responses` used to count every matching response on every page to fill `meta.total`. From
 6.3 the count stops at 10,000:
 
-- `meta.total` is exact up to 10,000. Above that it stays at 10,000, and the new `meta.totalRelation` is `gte`
-  instead of `eq`.
-- For an exact figure, add `precision=exact` together with `surveyId` or `contactId`. Without one of them,
-  `precision=exact` gets `422 Unprocessable Entity`.
+- Below 10,000 matches, `meta.total` is exact and the new `meta.totalRelation` is `eq`. At 10,000 or more,
+  `meta.total` is 10,000 and `meta.totalRelation` is `gte`.
+- For an exact figure at any size, add `precision=exact` together with `surveyId` or `contactId`; it always
+  reports `eq`. Without one of them, `precision=exact` gets `422 Unprocessable Entity`.
 - To read everything, page with `skip` until a page comes back shorter than `limit`; don't stop at `meta.total`.
 
 ## v2 list order
