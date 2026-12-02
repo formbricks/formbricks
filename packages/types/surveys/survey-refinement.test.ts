@@ -117,6 +117,82 @@ describe("survey refinement (blocks model)", () => {
     );
   });
 
+  describe("Maximum ranked (ENG-7428)", () => {
+    const withRules =
+      (rules: { type: string; params: Record<string, unknown> }[]) => (element: Record<string, unknown>) => {
+        element.validation = {
+          logic: "and",
+          rules: rules.map((rule, index) => ({ id: `rule_${String(index)}`, ...rule })),
+        };
+      };
+    const withRankingRules = (rules: { type: string; params: Record<string, unknown> }[]) => {
+      const survey = structuredClone(surveyFlowFixture);
+      withRules(rules)(locate(survey, "brand_rank").element);
+      return survey;
+    };
+    const rankingIssues = (rules: { type: string; params: Record<string, unknown> }[]) =>
+      issuesOf(withRankingRules(rules)).filter((issue) => issue.message.includes("Maximum options ranked"));
+
+    // The whole survey must parse, so an unrelated refusal (say, an unknown rule type) cannot pass as "no issue".
+    test("accepts Minimum ranked 1 with Maximum ranked 3 of three options", () => {
+      const survey = withRankingRules([
+        { type: "minRanked", params: { min: 1 } },
+        { type: "maxRanked", params: { max: 3 } },
+      ]);
+      expect(ZSurvey.safeParse(survey).success).toBe(true);
+    });
+
+    test("accepts Maximum ranked equal to Minimum ranked", () => {
+      const survey = withRankingRules([
+        { type: "minRanked", params: { min: 2 } },
+        { type: "maxRanked", params: { max: 2 } },
+      ]);
+      expect(ZSurvey.safeParse(survey).success).toBe(true);
+    });
+
+    test("refuses Maximum ranked below Minimum ranked", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([
+          { type: "minRanked", params: { min: 3 } },
+          { type: "maxRanked", params: { max: 2 } },
+        ]),
+        "validation.rules.1.params.max",
+        (where) =>
+          `Maximum options ranked must be at least Minimum options ranked in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses Maximum ranked above the number of options", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([{ type: "maxRanked", params: { max: 4 } }]),
+        "validation.rules.0.params.max",
+        (where) =>
+          `Maximum options ranked cannot be more than the number of options in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses Maximum ranked together with Rank all", () => {
+      expectElementIssue(
+        "brand_rank",
+        withRules([
+          { type: "rankAll", params: {} },
+          { type: "maxRanked", params: { max: 2 } },
+        ]),
+        "validation.rules.1.params.max",
+        (where) =>
+          `Maximum options ranked cannot be combined with Rank all options in question ${where.replace(" in block ", " of block ")}`
+      );
+    });
+
+    test("refuses a fractional Maximum ranked", () => {
+      expect(
+        rankingIssues([{ type: "maxRanked", params: { max: 1.5 } }]).map((issue) => issue.message)
+      ).toEqual(["Maximum options ranked must be a whole number of at least 1 in question 4 of block 6"]);
+    });
+  });
+
   test("refuses a file upload with no allowed extension", () => {
     expectElementIssue(
       "receipt",

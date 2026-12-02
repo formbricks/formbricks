@@ -2,9 +2,19 @@ import { getClientCspNonce } from "@/lib/csp/client-nonce";
 
 /**
  * How often the loader fetches the renderer bundle before giving up. A body cut mid-transfer, or a
- * partially cached copy, fails to parse; the second fetch bypasses the HTTP cache (ENG-3601).
+ * partially cached copy, fails to parse; the second fetch bypasses the browser's and the CDN's cache
+ * (ENG-3601, ENG-7387).
  */
 const MAX_LOAD_ATTEMPTS = 2;
+
+/**
+ * The URL for a retry. `cache: "reload"` bypasses only the browser's cache, and `/js/*` is cached at
+ * the CDN for up to 30 days, so a cut-off copy stored there would come back on every retry. A query no
+ * cache has stored sends the retry to the origin (ENG-7387). The first attempt keeps the plain URL, so
+ * a normal load still hits the CDN; only a failed load pays one origin request.
+ */
+const getRetryUrl = (scriptUrl: string): string =>
+  `${scriptUrl}${scriptUrl.includes("?") ? "&" : "?"}retry=${Date.now()}`;
 
 /** The bundle downloaded but never installed `renderSurvey`, on every attempt. */
 export class SurveysRendererNotInstalledError extends Error {
@@ -32,10 +42,9 @@ export const isSurveysRendererReady = (): boolean =>
  */
 export const loadSurveysScript = async (scriptUrl: string, init: RequestInit = {}): Promise<void> => {
   for (let attempt = 1; attempt <= MAX_LOAD_ATTEMPTS; attempt++) {
-    const response = await fetch(
-      scriptUrl,
-      attempt === 1 ? init : { ...init, cache: init.cache ?? "reload" }
-    );
+    const response = await (attempt === 1
+      ? fetch(scriptUrl, init)
+      : fetch(getRetryUrl(scriptUrl), { ...init, cache: init.cache ?? "reload" }));
 
     if (!response.ok) {
       throw new Error("Failed to load the surveys package");

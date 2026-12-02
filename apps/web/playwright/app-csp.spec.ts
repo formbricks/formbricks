@@ -1,5 +1,4 @@
 import { type Page, type Response, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
 import { type Prisma } from "@formbricks/database/prisma";
 import {
   EMBED_SURVEY_PREVIEW_HEADLINE,
@@ -7,6 +6,7 @@ import {
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
 import { collectCspViolations, expectNoCspViolations } from "./utils/sdk-host-page";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * CSP gate for the app's own pages.
@@ -74,13 +74,12 @@ test.describe("App CSP", () => {
     if (!user.workspaceId) throw new Error("Workspace not seeded for test user");
 
     const fixture = createEmbedSurveyPreviewEmailSurvey();
-    const survey = await prisma.survey.create({
+    const survey = await seedPublishedSurvey({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      name: `CSP Survey ${timestamp}`,
+      elements: "none",
       data: {
-        workspaceId: user.workspaceId,
-        createdBy: user.id,
-        name: `CSP Survey ${timestamp}`,
-        status: "inProgress",
-        type: "link",
         welcomeCard: fixture.welcomeCard,
         blocks: fixture.blocks as unknown as Prisma.InputJsonValue[],
         endings: fixture.endings as unknown as Prisma.InputJsonValue[],
@@ -89,7 +88,6 @@ test.describe("App CSP", () => {
 
     const cspConsoleMessages = await collectCspViolations(page);
     await user.login();
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+/);
 
     await test.step("the survey summary and its distribute dialog", async () => {
       await page.goto(`/workspaces/${user.workspaceId}/surveys/${survey.id}/summary`);

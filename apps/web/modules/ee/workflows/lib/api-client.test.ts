@@ -21,6 +21,7 @@ import {
   listWorkflows,
   regenerateWorkflowWebhook,
   replaceWorkflowSecretHeader,
+  resetWorkflowSample,
   sendWorkflowTestRequest,
   setWorkflowSample,
   unarchiveWorkflow,
@@ -94,6 +95,30 @@ describe("webhook, sample and test request calls", () => {
       "/api/v3/workflows/wf1/steps/call%201/test-request",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ variables: { payload: { a: 1 } } }) })
     );
+  });
+});
+
+describe("resetWorkflowSample", () => {
+  test("DELETEs the Webhook trigger's sample", async () => {
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 204 });
+
+    await resetWorkflowSample("wf1");
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/internal/workflows/wf1/webhook-sample",
+      expect.objectContaining({ method: "DELETE" })
+    );
+  });
+
+  test("a refused reset throws the API error", async () => {
+    fetchMock.mockResolvedValueOnce({
+      ok: false,
+      status: 422,
+      headers: { get: () => null },
+      json: async () => ({ title: "Unprocessable", detail: "This workflow has no Webhook trigger." }),
+    });
+
+    await expect(resetWorkflowSample("wf1")).rejects.toBeInstanceOf(V3ApiError);
   });
 });
 

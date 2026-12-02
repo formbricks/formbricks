@@ -9,7 +9,6 @@ import {
   type TWorkflowWarning,
   ZCreateWorkflowInput,
   ZDuplicateWorkflowInput,
-  ZPatchWorkflowInput,
   ZWorkflowListItem,
   ZWorkflowResource,
   ZWorkflowRunListItem,
@@ -54,6 +53,7 @@ import type {
   WorkflowApiContext,
 } from "./context";
 import { parseListWorkflowRunsQuery, parseListWorkflowsQuery } from "./parse-list-query";
+import { isEmptyWorkflowPatch, parseWorkflowPatchBody } from "./patch-echo";
 import {
   toWorkflowListItem,
   toWorkflowResource,
@@ -496,7 +496,11 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         throw new WorkflowInvalidStateError("Archived workflows are read-only; unarchive before editing.");
       }
 
-      const input = ZPatchWorkflowInput.parse(await readJsonBody(req));
+      // ENG-3080: the resource GET returns is a valid body; its server-owned fields are verified.
+      const { input, precondition } = parseWorkflowPatchBody(loaded, await readJsonBody(req));
+      if (isEmptyWorkflowPatch(input)) {
+        return dataResponse(validateOutput(ZWorkflowResource, toWorkflowResource(loaded)), ctx.requestId);
+      }
       if (input.definition !== undefined && loaded.status === "enabled") {
         throw new WorkflowInvalidStateError(
           "A workflow's definition can only be updated while it is draft or disabled."
@@ -508,6 +512,17 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       }
 
       const scope = { workflowId: params.workflowId, workspaceId: loaded.workspaceId };
+      // ENG-3080: secret values are stored outside the workflow row, so under a precondition the
+      // guarded write comes first. A stale read then fails before any secret is touched, and the
+      // write bumps updatedAt, so another writer holding the same read fails too.
+      // The content write is then guarded by the claim's own updatedAt, so a writer that got in
+      // during the secret writes is not overwritten. A Replace already written stays in that case:
+      // secret values are write-only, so there is no earlier value to put back.
+      const guard =
+        precondition !== undefined && input.definition !== undefined
+          ? (await service.updateWorkflow(scope, { expectedUpdatedAt: precondition.expectedUpdatedAt }))
+              .updatedAt
+          : precondition?.expectedUpdatedAt;
       const secrets =
         input.definition === undefined
           ? null
@@ -524,6 +539,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
       const updated = await service.updateWorkflow(scope, {
         ...input,
         ...(secrets ? { definition: secrets.definition } : {}),
+        ...(guard ? { expectedUpdatedAt: guard } : {}),
         issueWebhookToken,
       });
       if (secrets) await recordSecretHeaderChangesSafely(ctx, scope, secrets.changes);

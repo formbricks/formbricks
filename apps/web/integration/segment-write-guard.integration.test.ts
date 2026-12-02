@@ -5,6 +5,10 @@ import { OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { V3SurveyTargetingChangedError, setV3SurveySegmentFilters } from "@/app/api/v3/surveys/targeting";
 import { assertV3OwnSegmentNotNestedElsewhere } from "@/app/api/v3/surveys/targeting";
+import {
+  createWorkspaceOnContactDirectory,
+  createWorkspaceWithContactDirectory,
+} from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -61,6 +65,8 @@ const nestedSegmentFilters = (segmentId: string): TBaseFilters => [
 ];
 
 let workspaceId: string;
+let organizationId: string;
+let directoryId: string;
 let ownerId: string;
 let memberId: string;
 const ids = { visible: "", restricted: "", memberPrivate: "", target: "", referenced: "", control: "" };
@@ -80,9 +86,12 @@ const createSurvey = async (
 beforeEach(async () => {
   await resetDb();
   const organization = await prisma.organization.create({ data: { name: "ENG-7269 Org" } });
-  workspaceId = (
-    await prisma.workspace.create({ data: { name: "ENG-7269 Workspace", organizationId: organization.id } })
-  ).id;
+  organizationId = organization.id;
+  // On a contact directory, as every workspace that uses segments is: its segments get the directory's id.
+  ({ workspaceId, directoryId } = await createWorkspaceWithContactDirectory(
+    organizationId,
+    "ENG-7269 Workspace"
+  ));
   ownerId = (await prisma.user.create({ data: { name: "Owner", email: "owner@eng7269.test" } })).id;
   memberId = (await prisma.user.create({ data: { name: "Member", email: "member@eng7269.test" } })).id;
 
@@ -301,7 +310,7 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
       ids.restricted
     );
 
-    expect((await getSurveyIdsTargetedThroughNesting(workspaceId, ids.referenced)).sort()).toEqual(
+    expect((await getSurveyIdsTargetedThroughNesting(ids.referenced)).sort()).toEqual(
       [ids.memberPrivate, ids.restricted].sort()
     );
   });
@@ -314,7 +323,7 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
     });
 
     // target ⇄ first: only `first`'s survey targets `target` through nesting; `target`'s own is excluded.
-    expect(await getSurveyIdsTargetedThroughNesting(workspaceId, ids.target)).toEqual([ids.restricted]);
+    expect(await getSurveyIdsTargetedThroughNesting(ids.target)).toEqual([ids.restricted]);
   });
 
   test("ignores segments of another workspace and segments that nest a different one", async () => {
@@ -336,7 +345,7 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
     });
     await createSegment("Nests control", nestedSegmentFilters(ids.control), ids.restricted);
 
-    expect(await getSurveyIdsTargetedThroughNesting(workspaceId, ids.referenced)).toEqual([]);
+    expect(await getSurveyIdsTargetedThroughNesting(ids.referenced)).toEqual([]);
   });
 });
 
@@ -443,7 +452,7 @@ describe("a private segment nested before the rule (ENG-7269)", () => {
       data: { filters: nestedSegmentFilters(privateSegment.id) },
     });
 
-    await expect(assertV3OwnSegmentNotNestedElsewhere(workspaceId, privateSegment.id)).rejects.toMatchObject({
+    await expect(assertV3OwnSegmentNotNestedElsewhere(privateSegment.id)).rejects.toMatchObject({
       invalidParams: [{ name: "targeting.filters" }],
     });
     await expect(resetSegmentInSurvey(ids.restricted)).rejects.toThrow(
@@ -470,9 +479,7 @@ describe("a private segment nested before the rule (ENG-7269)", () => {
 
     // Once nothing nests it, the survey owns its targeting again.
     await prisma.segment.update({ where: { id: ids.target }, data: { filters: [] } });
-    await expect(
-      assertV3OwnSegmentNotNestedElsewhere(workspaceId, privateSegment.id)
-    ).resolves.toBeUndefined();
+    await expect(assertV3OwnSegmentNotNestedElsewhere(privateSegment.id)).resolves.toBeUndefined();
   });
 });
 
@@ -556,11 +563,52 @@ describe("what nests a segment: code and database agree (ENG-7269)", () => {
     });
 
     expect(collectNestedSegmentIds(tree(target)).has(target)).toBe(nests);
-    expect(await isNestedByAnotherSegment(workspaceId, target)).toBe(nests);
+    expect(await isNestedByAnotherSegment(target)).toBe(nests);
     // The nesting-survey lookup's own path agrees too.
-    expect(await getSurveyIdsTargetedThroughNesting(workspaceId, target)).toEqual(
-      nests ? [ids.restricted] : []
+    expect(await getSurveyIdsTargetedThroughNesting(target)).toEqual(nests ? [ids.restricted] : []);
+  });
+});
+
+// Decision 24: a shared segment of the directory can be made in any of its workspaces, so what nests a
+// segment is looked for in its directory, not in the workspace that made it.
+describe("nesting across the workspaces of a contact directory", () => {
+  test("counts a segment made in another workspace of the directory, and its surveys", async () => {
+    const otherWorkspaceId = await createWorkspaceOnContactDirectory(organizationId, directoryId);
+    const otherSurvey = await prisma.survey.create({
+      data: { name: "Other", type: "app", status: "inProgress", workspaceId: otherWorkspaceId },
+      select: { id: true },
+    });
+    await prisma.segment.create({
+      data: {
+        title: "Nests from another workspace",
+        isPrivate: false,
+        filters: nestedSegmentFilters(ids.referenced),
+        workspaceId: otherWorkspaceId,
+        surveys: { connect: { id: otherSurvey.id } },
+      },
+    });
+
+    expect(await isNestedByAnotherSegment(ids.referenced)).toBe(true);
+    expect(await getSurveyIdsTargetedThroughNesting(ids.referenced)).toEqual([otherSurvey.id]);
+    await expect(deleteSegment(ids.referenced)).rejects.toThrow(OperationNotAllowedError);
+  });
+
+  test("ignores a segment of another directory that names it", async () => {
+    const { workspaceId: elsewhereId } = await createWorkspaceWithContactDirectory(
+      organizationId,
+      "Elsewhere"
     );
+    await prisma.segment.create({
+      data: {
+        title: "Names it from another directory",
+        isPrivate: false,
+        filters: nestedSegmentFilters(ids.referenced),
+        workspaceId: elsewhereId,
+      },
+    });
+
+    expect(await isNestedByAnotherSegment(ids.referenced)).toBe(false);
+    expect(await getSurveyIdsTargetedThroughNesting(ids.referenced)).toEqual([]);
   });
 });
 

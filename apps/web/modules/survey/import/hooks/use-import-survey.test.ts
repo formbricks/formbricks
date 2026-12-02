@@ -13,6 +13,10 @@ import {
   streamSurveyImportFile,
 } from "@/modules/survey/import/lib/import-stream-client";
 import {
+  getStoredSkippedQuestions,
+  readSkippedQuestionsSnapshot,
+} from "@/modules/survey/import/lib/skipped-questions-store";
+import {
   createSurveyFromImport,
   updateSurveyFromImport,
 } from "@/modules/survey/import/lib/survey-imports-client";
@@ -325,6 +329,32 @@ describe("useImportSurvey", () => {
     const { workspaceId: _workspaceId, ...survey } = payload;
     expect(createSurveyFromImport).toHaveBeenCalledWith({ workspaceId: "w1", survey }, expect.any(String));
     expect(createV3Survey).not.toHaveBeenCalled();
+  });
+
+  test("keeps the questions the import skipped for the editor of the survey it created (ENG-7429)", async () => {
+    window.localStorage.clear();
+    const skipped = {
+      code: "question_skipped",
+      severity: "warning",
+      questionTag: "Q4",
+      questionText: "Please draw the route",
+      params: { cause: "ai_skipped" },
+    } as const;
+    const onSuccess = vi.fn();
+    streamWith([
+      { type: "done", payload, report: { ...report, issues: [skipped] } },
+    ] as TSurveyImportStreamEvent[]);
+    const { result } = renderImport({ onSuccess });
+
+    await act(async () => result.current.selectFile(qsfFile()));
+    await waitFor(() => expect(result.current.status).toBe("review"));
+    act(() => result.current.handleOpenInEditor());
+
+    await waitFor(() => expect(onSuccess).toHaveBeenCalledWith("survey2"));
+    expect(getStoredSkippedQuestions(readSkippedQuestionsSnapshot(), "survey2")).toMatchObject({
+      count: 1,
+      questions: [{ questionTag: "Q4", questionText: "Please draw the route" }],
+    });
   });
 
   test("creates a Formbricks file's draft with its references, under one Idempotency-Key per review", async () => {

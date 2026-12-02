@@ -2,6 +2,7 @@ import { expect } from "@playwright/test";
 import { createDecipheriv } from "node:crypto";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 
 /**
  * The app's AES-256-GCM at-rest format (`<iv>:<ciphertext>:<tag>`, hex). Kept local on purpose: every app
@@ -68,14 +69,15 @@ test.describe("Integrations", () => {
       prisma.integration.findUnique({ where: { id: integration.id }, select: { config: true } });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/slack`, {
       waitUntil: "domcontentloaded",
     });
 
     await test.step("remove the channel mapping", async () => {
-      await page.getByRole("button", { name: /e2e-feedback/ }).click();
-      await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
+      // The first click on the page: retried, since one that lands before hydration is dropped.
+      const deleteMapping = page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true });
+      await clickUntilVisible(page.getByRole("button", { name: /e2e-feedback/ }), deleteMapping);
+      await deleteMapping.click();
 
       await expect(page.getByText("Integration removed successfully")).toBeVisible();
       await expect
@@ -116,7 +118,6 @@ test.describe("Integrations", () => {
     });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/integrations/webhooks`, {
       waitUntil: "domcontentloaded",
     });
@@ -125,8 +126,12 @@ test.describe("Integrations", () => {
     await expect(page.getByText("E2E webhook")).toBeVisible();
     expect(await page.content()).not.toContain(secret);
 
-    await page.getByRole("button", { name: /E2E webhook/ }).click();
+    // The first click on the page: retried, since one that lands before hydration is dropped.
     const dialog = page.getByRole("dialog");
+    await clickUntilVisible(
+      page.getByRole("button", { name: /E2E webhook/ }),
+      dialog.getByRole("button", { name: "Settings" })
+    );
     await dialog.getByRole("button", { name: "Settings" }).click();
 
     const secretInput = dialog.getByLabel("Signing Secret");

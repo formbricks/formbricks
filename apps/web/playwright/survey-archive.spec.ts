@@ -1,31 +1,7 @@
 import { expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey } from "./utils/seed";
 import { setTableToggle, tableRow } from "./utils/table-toolbar";
-
-const getUserIdForEmail = async (email: string) => {
-  const user = await prisma.user.findUnique({ where: { email }, select: { id: true } });
-  if (!user) {
-    throw new Error(`User not found for email: ${email}`);
-  }
-  return user.id;
-};
-
-const createSurveySeed = async ({
-  workspaceId,
-  userId,
-  name,
-  status = "draft",
-}: {
-  workspaceId: string;
-  userId: string;
-  name: string;
-  status?: "draft" | "inProgress" | "paused" | "completed";
-}) => {
-  return prisma.survey.create({
-    data: { workspaceId, createdBy: userId, name, status, type: "link" },
-  });
-};
 
 test.describe("Survey archive @slow", () => {
   test("archives an in-progress survey, filters, restores, then deletes it forever", async ({
@@ -39,22 +15,16 @@ test.describe("Survey archive @slow", () => {
       email,
       name: `archive-${timestamp}`,
       workspaceName: "Archive Workspace",
+      skipSurveySeed: true,
     });
-    const userId = await getUserIdForEmail(email);
+    const { workspaceId } = user;
+    if (!workspaceId) throw new Error("Workspace not seeded for the test user");
+
+    // The only survey in the list, so assertions stay deterministic.
+    await seedPublishedSurvey({ workspaceId, userId: user.id, name: surveyName, elements: "none" });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId =
-      /\/workspaces\/([^/]+)\/surveys/.exec(page.url())?.[1] ??
-      (() => {
-        throw new Error("Unable to determine workspace id from surveys URL");
-      })();
-
-    const survey = await createSurveySeed({ workspaceId, userId, name: surveyName, status: "inProgress" });
-    // Keep the list to a single survey so assertions stay deterministic.
-    await prisma.survey.deleteMany({ where: { workspaceId, id: { not: survey.id } } });
-
-    await page.reload();
+    await page.goto(`/workspaces/${workspaceId}/surveys`);
     await expect(page.getByText(surveyName, { exact: true })).toBeVisible({ timeout: 10000 });
 
     // Archive an in-progress survey → hard warning with "Stop and archive".

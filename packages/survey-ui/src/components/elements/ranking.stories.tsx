@@ -39,6 +39,11 @@ const meta: Meta<StoryProps> = {
       description: "Currently ranked option IDs in order",
       table: { category: "State" },
     },
+    maxRanked: {
+      control: "number",
+      description: "The most options that can be ranked; the rest can't be picked once it is reached",
+      table: { category: "Behavior" },
+    },
   },
   render: createStatefulRender(Ranking),
 };
@@ -185,6 +190,17 @@ export const WithError: Story = {
     options: defaultOptions,
     required: true,
     errorMessage: "Please rank all items",
+  },
+};
+
+export const WithMaximumRanked: Story = {
+  args: {
+    elementId: "ranking-8",
+    inputId: "ranking-input-8",
+    headline: "Rank your top 3",
+    options: defaultOptions,
+    value: ["1", "2", "3"],
+    maxRanked: 3,
   },
 };
 

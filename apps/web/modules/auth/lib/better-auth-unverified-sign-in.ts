@@ -2,8 +2,7 @@ import "server-only";
 import { APIError, BASE_ERROR_CODES } from "@better-auth/core/error";
 import { isAPIError } from "better-auth/api";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
-
-const SIGN_IN_PATH = "/sign-in/email";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
 /**
  * The response Better Auth's router builds for its own wrong-password `APIError` (`toResponse` in
@@ -44,7 +43,7 @@ const toErrorResponse = (error: APIError): Response =>
  * It replaces the response, so it runs last in `runAfterAuthHooks`.
  */
 export const maskUnverifiedSignInAfterHandler = (ctx: AuthHookContext): Response | undefined => {
-  if (ctx.path !== SIGN_IN_PATH) return undefined;
+  if (ctx.path !== PASSWORD_SIGN_IN_PATH) return undefined;
 
   const returned = (ctx.context as { returned?: unknown }).returned;
   if (!isAPIError(returned)) return undefined;

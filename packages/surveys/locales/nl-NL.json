@@ -79,6 +79,7 @@
     "max_length": "Voer niet meer dan {max} tekens in",
     "max_selections": "Selecteer niet meer dan {max} opties",
     "max_value": "Voer een waarde in die niet groter is dan {max}",
+    "maximum_options_ranked": "Rangschik maximaal {max} opties",
     "min_length": "Voer minimaal {min} tekens in",
     "min_selections": "Selecteer minimaal {min} opties",
     "min_value": "Voer een waarde in van minimaal {min}",

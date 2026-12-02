@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useInfiniteQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
+import { QUERY_STALE_TIME_MS } from "@/modules/api/lib/query-client";
 import { flattenSurveyPages, surveyKeys } from "@/modules/survey/list/lib/query";
 import { TSurveyOverviewFilters } from "@/modules/survey/list/types/survey-overview";
 import { listSurveys } from "../lib/v3-surveys-client";
@@ -28,6 +29,9 @@ export const useSurveys = ({
     queryKey,
     initialPageParam: null as string | null,
     enabled,
+    // The page's layout refetches on mount (staleTime 0); this query's first page is prefetched on the
+    // server, so it keeps the house window and is not fetched again the moment it hydrates (ENG-1559).
+    staleTime: QUERY_STALE_TIME_MS,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       listSurveys({

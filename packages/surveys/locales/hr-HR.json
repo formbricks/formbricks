@@ -79,6 +79,7 @@
     "max_length": "Unesi najviše {max} znakova",
     "max_selections": "Odaberi najviše {max} opcija",
     "max_value": "Unesi vrijednost ne veću od {max}",
+    "maximum_options_ranked": "Molimo te da rangiraš najviše {max} opcija",
     "min_length": "Unesi najmanje {min} znakova",
     "min_selections": "Odaberi najmanje {min} opcija",
     "min_value": "Unesi vrijednost od najmanje {min}",

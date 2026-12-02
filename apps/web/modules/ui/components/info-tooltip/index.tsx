@@ -78,6 +78,36 @@ export const InfoTooltip = ({ children, label, className, ...contentProps }: Inf
   </TooltipProvider>
 );
 
+/**
+ * The info tooltip around any control (an icon button, an indicator), with the same props as the light
+ * `TooltipRenderer`, so a control can move to the Flow editor's dark look by swapping the import.
+ */
+export const InfoTooltipRenderer = ({
+  children,
+  tooltipContent,
+  triggerClass,
+  shouldRender = true,
+  delayDuration = 80,
+}: Readonly<{
+  children: ReactNode;
+  tooltipContent: ReactNode;
+  triggerClass?: string;
+  shouldRender?: boolean;
+  delayDuration?: number;
+}>) => {
+  if (!shouldRender) return <>{children}</>;
+  return (
+    <TooltipProvider delayDuration={delayDuration}>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <span className={triggerClass}>{children}</span>
+        </TooltipTrigger>
+        <InfoTooltipContent>{tooltipContent}</InfoTooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+};
+
 interface TruncationTooltipProps extends Omit<InfoTooltipContentProps, "children"> {
   /** The whole text, as plain words. Omitted: the line's own text, read as the tooltip opens. */
   readonly content?: ReactNode;

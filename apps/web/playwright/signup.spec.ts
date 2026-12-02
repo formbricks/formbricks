@@ -2,11 +2,16 @@ import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { mockUsers } from "./utils/mock";
+import { MOCK_PASSWORD } from "./utils/mock";
 
-const { name, email, password } = mockUsers.signup[0];
-const mixedCaseEmail = email.replace("signup", "SignUp");
-const normalizedEmailPattern = new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+const name = "SignUp Flow User";
+const password = MOCK_PASSWORD;
+
+/** A fresh address for every attempt, so a retry or a parallel worker never meets an existing account. */
+const uniqueSignupEmail = (prefix: string): string => {
+  const { workerIndex, retry } = test.info();
+  return `${prefix}-${workerIndex}-${retry}-${Date.now()}@formbricks.com`;
+};
 
 // "Continue with Email" is server-rendered, so a click that lands before hydration does nothing and the
 // form never opens. Click again until the name field shows; once it does, the button is the disabled
@@ -15,13 +20,17 @@ const openEmailSignup = (page: Page) =>
   clickUntilVisible(page.getByText("Continue with Email"), page.getByTestId("signup-name"));
 
 test.describe("Email Signup Flow Test", async () => {
-  test.describe.configure({ mode: "serial" });
   test.beforeEach(async ({ page }) => {
     await page.goto("/auth/signup");
     await openEmailSignup(page);
   });
 
   test("Valid User", async ({ page }) => {
+    // Typed mixed-case, stored and shown lower-case.
+    const email = uniqueSignupEmail("signup");
+    const mixedCaseEmail = email.replace("signup", "SignUp");
+    const normalizedEmailPattern = new RegExp(email.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
     await page.fill('input[name="name"]', name);
     await page.getByPlaceholder("Full Name").press("Tab");
     await page.fill('input[name="email"]', mixedCaseEmail);
@@ -69,8 +78,7 @@ test.describe("Signed-out screens on a phone", () => {
   });
 
   test("the signup form is labelled and operable at 375px", async ({ page }) => {
-    // A distinct address: the serial block above already registers mockUsers.signup[0].
-    const mobileEmail = `signup-mobile-${Date.now()}@formbricks.com`;
+    const mobileEmail = uniqueSignupEmail("signup-mobile");
 
     await page.setViewportSize(MOBILE);
     await page.goto("/auth/signup");

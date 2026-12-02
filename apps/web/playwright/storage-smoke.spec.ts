@@ -18,7 +18,7 @@ test.describe("Storage Smoke @storage-smoke", () => {
     const user = await users.create();
     await user.login();
 
-    await gotoSurveyList(page);
+    await gotoSurveyList(page, user.workspaceId);
     await createSurveyFromScratch(page);
 
     await fillRichTextEditor(page, "Question*", "Storage smoke question");

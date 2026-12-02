@@ -53,6 +53,7 @@ import {
   isUsedInRecall,
   scrollElementCardIntoView,
 } from "@/modules/survey/editor/lib/utils";
+import { SkippedQuestionsNotice } from "@/modules/survey/import/components/skipped-questions-notice";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Alert, AlertButton, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { ConfirmationModal } from "@/modules/ui/components/confirmation-modal";
@@ -654,6 +655,7 @@ export const ElementsView = ({
 
   return (
     <div className="mt-12 w-full px-5 py-4">
+      <SkippedQuestionsNotice surveyId={localSurvey.id} className="mb-5" />
       {showLogicMovedNotice && onOpenFlow && (
         <Alert variant="info" className="mb-5" alertRole="note">
           <AlertTitle>{t("workspace.surveys.edit.flow.logic_moved_title")}</AlertTitle>

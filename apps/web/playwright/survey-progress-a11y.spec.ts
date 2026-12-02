@@ -1,10 +1,8 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Locator, type Page, expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Progress semantics of the rendered link survey (ENG-1070).
@@ -72,44 +70,29 @@ const buildQuestions = () =>
     charLimit: { enabled: false },
   }));
 
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
-
-/**
- * Seeds a published multi-card survey straight through Prisma — the same boundary
- * the `users` fixture writes through, so no login or dashboard step is needed for
- * the link-survey cases. The legacy `questions` shape is converted with the SAME
- * `transformQuestionsToBlocks` the v1 management API uses server-side, so the stored
- * blocks cannot drift from the API contract. Created as `inProgress` because
- * `/s/<id>` 404s for drafts.
- */
+/** Seeds the published multi-card survey with a welcome card; no login is needed for the link-survey cases. */
 const seedProgressSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    {
-      id: createId(),
-      type: "endScreen" as const,
-      headline: i18nValue(ENDING_HEADLINE),
-      subheader: i18nValue("We appreciate your feedback."),
-    },
-  ] as unknown as TSurveyEnding[];
-  const blocks = transformQuestionsToBlocks(buildQuestions() as unknown as TLegacyQuestions, endings);
-
-  const survey = await prisma.survey.create({
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Progress semantics (stacked)",
+    elements: buildQuestions() as unknown as TLegacyQuestions,
+    endings: [
+      {
+        id: createId(),
+        type: "endScreen" as const,
+        headline: i18nValue(ENDING_HEADLINE),
+        subheader: i18nValue("We appreciate your feedback."),
+      },
+    ],
     data: {
-      workspaceId,
-      createdBy,
-      name: "Progress semantics (stacked)",
-      type: "link",
-      status: "inProgress",
       welcomeCard: {
         enabled: true,
         headline: i18nValue("Welcome"),
         timeToFinish: false,
         showResponseCount: false,
       } as unknown as Prisma.InputJsonValue,
-      blocks: blocks as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
     },
-    select: { id: true },
   });
   return survey.id;
 };

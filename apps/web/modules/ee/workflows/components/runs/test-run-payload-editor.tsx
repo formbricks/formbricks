@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import { JsonEditor } from "@/modules/ee/workflows/components/json-editor/json-editor";
 import type { TTestPayloadSource } from "@/modules/ee/workflows/lib/webhook-trigger-panel";
 import { Button } from "@/modules/ui/components/button";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 
 interface TestRunPayloadEditorProps {
   text: string;
@@ -54,7 +54,7 @@ export const TestRunPayloadEditor = ({
       <div className="flex items-center justify-between gap-3">
         {/* Short so it shares a row with "Run test"; the tooltip says what it resets to. The span
             trigger keeps the tooltip working while the button is disabled. */}
-        <TooltipRenderer
+        <InfoTooltipRenderer
           tooltipContent={t("workspace.workflows.test_payload_reset_hint")}
           triggerClass="-ml-2 inline-flex">
           <Button
@@ -67,7 +67,7 @@ export const TestRunPayloadEditor = ({
             <RotateCcwIcon />
             {t("workspace.workflows.test_payload_reset")}
           </Button>
-        </TooltipRenderer>
+        </InfoTooltipRenderer>
         {runButton}
       </div>
     </div>

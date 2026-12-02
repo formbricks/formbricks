@@ -1,7 +1,7 @@
 import { z } from "zod";
 import {
   ZCreateWorkflowInputStrict,
-  ZPatchWorkflowInputStrict,
+  ZPatchWorkflowBodyStrict,
   ZWorkflowRunStatus,
   ZWorkflowSortBy,
   ZWorkflowStatus,
@@ -151,8 +151,8 @@ export type TMcpCreateWorkflowInput = z.infer<typeof ZMcpCreateWorkflowInput>;
 export const ZMcpPatchWorkflowInput = z
   .object({
     workflowId: z.cuid2().describe("Workflow ID to update."),
-    data: ZPatchWorkflowInputStrict.describe(
-      "Partial update. Provided top-level fields replace that whole subtree; definition edits are only accepted while draft or disabled."
+    data: ZPatchWorkflowBodyStrict.describe(
+      "Partial update. Provided top-level fields replace that whole subtree; definition edits are only accepted while draft or disabled. The workflow get_workflow returns can be sent back with only the fields to change edited: its server-owned fields must keep the values returned, and updatedAt makes the write fail if the workflow changed since."
     ),
   })
   .strict();

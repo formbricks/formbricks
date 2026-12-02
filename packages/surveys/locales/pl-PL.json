@@ -79,6 +79,7 @@
     "max_length": "Wprowadź nie więcej niż {max} znaków",
     "max_selections": "Wybierz nie więcej niż {max} opcji",
     "max_value": "Wprowadź wartość nie większą niż {max}",
+    "maximum_options_ranked": "Uszereguj nie więcej niż {max} opcji",
     "min_length": "Wprowadź co najmniej {min} znaków",
     "min_selections": "Wybierz co najmniej {min} opcji",
     "min_value": "Wprowadź wartość co najmniej {min}",

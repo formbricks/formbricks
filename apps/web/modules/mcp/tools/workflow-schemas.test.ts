@@ -69,3 +69,41 @@ describe("unknown keys inside a workflow definition (ENG-2437)", () => {
     expect(parsed.data?.definition.nodes[0].config).not.toHaveProperty("sendTo");
   });
 });
+
+describe("patch_workflow accepts the workflow get_workflow returns (ENG-3080)", () => {
+  // Every field the v3 workflow resource carries; the handler verifies the server-owned ones.
+  const resource = {
+    id: "wf1234567890123456789012ab",
+    workspaceId: "cm9zr4mps000008l8btfy1vtz",
+    name: "Notify team",
+    description: null,
+    status: "draft",
+    triggerType: "response.completed",
+    surveyId: "cm9zr4q7i000108l84gozfggr",
+    createdBy: null,
+    creator: null,
+    createdAt: "2026-06-11T09:30:00.000Z",
+    updatedAt: "2026-06-12T09:30:00.000Z",
+    lastRun: null,
+    runCount: 0,
+    definition,
+  };
+
+  test("the resource sent back with one field changed passes the tool's schema", async () => {
+    const result = await ZMcpPatchWorkflowInput["~standard"].validate({
+      workflowId: resource.id,
+      data: { ...resource, name: "Renamed" },
+    });
+
+    expect(result.issues).toBeUndefined();
+  });
+
+  test("a key the resource does not carry is still refused", async () => {
+    const result = await ZMcpPatchWorkflowInput["~standard"].validate({
+      workflowId: resource.id,
+      data: { ...resource, versionCount: 3 },
+    });
+
+    expect(JSON.stringify(result.issues)).toContain(String.raw`Unrecognized key: \"versionCount\"`);
+  });
+});

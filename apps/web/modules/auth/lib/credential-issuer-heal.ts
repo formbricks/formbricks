@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
 /**
  * The `Account.issuer` a 1.7.0 pod expects on a credential row. Better Auth 1.7.3+ dropped the column from its
@@ -10,7 +11,7 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 const LOCAL_CREDENTIAL_ISSUER = "local:credential";
 
 /** Sign-in and the reset-link request: the two doors a user with a NULL-issuer credential row is stuck at. */
-const HEALED_PATHS = new Set(["/sign-in/email", "/request-password-reset"]);
+const HEALED_PATHS = new Set([PASSWORD_SIGN_IN_PATH, "/request-password-reset"]);
 
 /**
  * Better Auth `before` hook: give a NULL-issuer credential `Account` row its issuer before the handler

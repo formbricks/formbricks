@@ -1,7 +1,7 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { ArrowLeftIcon, CopyPlusIcon, PencilIcon } from "lucide-react";
+import { FlaskConicalIcon, PencilIcon } from "lucide-react";
 import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowDefinition } from "@formbricks/workflows";
@@ -90,16 +90,6 @@ export const RunsStepPanel = (props: Readonly<RunsStepPanelProps>) => {
       <header className="flex shrink-0 items-center gap-2 border-b border-slate-200 py-2 pr-2 pl-4">
         {entry ? <WorkflowNodeChip icon={entry.icon} category={entry.category} size="sm" /> : null}
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-slate-900">{title}</h2>
-        {node ? (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="shrink-0 text-slate-600"
-            onClick={() => props.onSelectStep(null)}>
-            <ArrowLeftIcon />
-            {t("workspace.workflows.runs_all_steps")}
-          </Button>
-        ) : null}
         <WorkflowPanelCollapseButton side="right" onCollapse={() => props.onCollapsedChange(true)} />
       </header>
       <div className="scroll-bar flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3">
@@ -166,7 +156,7 @@ const SelectedStepResult = ({
                 size="sm"
                 className="w-fit"
                 onClick={() => onUseAsTestInput(triggerPayload)}>
-                <CopyPlusIcon />
+                <FlaskConicalIcon />
                 {t("workspace.workflows.runs_use_as_test_input")}
               </Button>
             ) : null
@@ -192,8 +182,8 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
     <>
       {run ? (
         <>
-          <RunSummarySection run={run} locale={props.locale} />
           {run.isDryRun ? <TestRunNotice /> : null}
+          <RunSummarySection run={run} locale={props.locale} />
         </>
       ) : null}
       <RunStepsBody

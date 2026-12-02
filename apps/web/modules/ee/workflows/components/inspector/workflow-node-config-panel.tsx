@@ -1,7 +1,6 @@
 "use client";
 
 import { useAtomValue, useSetAtom } from "jotai";
-import { ExternalLinkIcon } from "lucide-react";
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { TWorkflowDefinition, TWorkflowNode, TWorkflowResource } from "@formbricks/workflows";
@@ -148,16 +147,6 @@ export const WorkflowNodeConfigPanel = ({ isEditable }: Readonly<WorkflowNodeCon
           </h2>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          {registryEntry.docsUrl ? (
-            <a
-              href={registryEntry.docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex items-center gap-1 text-xs text-slate-500 hover:text-slate-800">
-              {t("common.docs")}
-              <ExternalLinkIcon className="size-3" aria-hidden />
-            </a>
-          ) : null}
           {/* In the panel it collapses, as in the main navigation (review point 5). */}
           <WorkflowPanelCollapseButton side="right" onCollapse={collapsePanel} />
         </div>

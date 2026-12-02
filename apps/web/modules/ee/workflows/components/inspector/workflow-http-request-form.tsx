@@ -44,6 +44,7 @@ import {
 } from "@/modules/ee/workflows/state/editor";
 import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { InfoTooltip, InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import {
@@ -54,6 +55,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
+import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 
 interface WorkflowHttpRequestFormProps {
   node: TWorkflowHttpRequestActionNode;
@@ -186,7 +188,7 @@ export const WorkflowHttpRequestForm = ({
                 updateConfig({ method: method as TWorkflowHttpRequestActionConfig["method"] })
               }>
               <SelectTrigger
-                className="w-28 shrink-0 bg-white"
+                className="h-10 w-28 shrink-0 bg-white"
                 aria-label={t("workspace.workflows.http_request_method")}>
                 <SelectValue />
               </SelectTrigger>
@@ -238,7 +240,8 @@ export const WorkflowHttpRequestForm = ({
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
+                className="shrink-0 text-slate-500"
                 disabled={!isEditable}
                 aria-label={t("workspace.workflows.http_request_remove_row")}
                 onClick={() => {
@@ -292,29 +295,41 @@ export const WorkflowHttpRequestForm = ({
                   }
                 />
                 {renderHeaderValue(header, index, kind)}
+                {/* What the lock does, in the Flow editor's dark tooltip. */}
+                <TooltipProvider delayDuration={80}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon-sm"
+                        className="shrink-0 text-slate-500"
+                        disabled={!isEditable}
+                        aria-pressed={isLocked}
+                        aria-label={
+                          isLocked
+                            ? t("workspace.workflows.http_request_unlock_header")
+                            : t("workspace.workflows.http_request_lock_header")
+                        }
+                        onClick={() => {
+                          setLockChosenRows((current) => new Set(current).add(index));
+                          setHeader(index, toggleHeaderLock(header));
+                        }}>
+                        {isLocked ? <LockIcon /> : <LockOpenIcon />}
+                      </Button>
+                    </TooltipTrigger>
+                    <InfoTooltipContent>
+                      {isLocked
+                        ? t("workspace.workflows.http_request_unlock_header_tooltip")
+                        : t("workspace.workflows.http_request_lock_header_tooltip")}
+                    </InfoTooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
                 <Button
                   type="button"
                   variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0"
-                  disabled={!isEditable}
-                  aria-pressed={isLocked}
-                  aria-label={
-                    isLocked
-                      ? t("workspace.workflows.http_request_unlock_header")
-                      : t("workspace.workflows.http_request_lock_header")
-                  }
-                  onClick={() => {
-                    setLockChosenRows((current) => new Set(current).add(index));
-                    setHeader(index, toggleHeaderLock(header));
-                  }}>
-                  {isLocked ? <LockIcon /> : <LockOpenIcon />}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0"
+                  size="icon-sm"
+                  className="shrink-0 text-slate-500"
                   disabled={!isEditable}
                   aria-label={t("workspace.workflows.http_request_remove_row")}
                   onClick={() => {
@@ -405,11 +420,16 @@ export const WorkflowHttpRequestForm = ({
       {/* Continue on error: a one-switch card, same shape as the email's response data card. */}
       <InspectorCard
         title={
-          <Label htmlFor={`workflow-http-continue-${node.id}`} className="text-sm font-semibold">
-            {t("workspace.workflows.http_request_continue_on_error")}
-          </Label>
+          <span className="flex items-center gap-1.5">
+            <Label htmlFor={`workflow-http-continue-${node.id}`} className="text-sm font-semibold">
+              {t("workspace.workflows.http_request_continue_on_error")}
+            </Label>
+            <InfoTooltip label={t("workspace.workflows.http_request_continue_on_error_about")}>
+              {t("workspace.workflows.http_request_continue_on_error_retries")}
+            </InfoTooltip>
+          </span>
         }
-        description={t("workspace.workflows.http_request_continue_on_error_help")}
+        description={t("workspace.workflows.http_request_continue_on_error_description")}
         aside={
           <Switch
             id={`workflow-http-continue-${node.id}`}

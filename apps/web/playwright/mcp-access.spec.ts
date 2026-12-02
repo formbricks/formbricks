@@ -11,6 +11,7 @@ import {
   registerMcpClient,
   startMcpAuthorization,
 } from "./utils/mcp";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * MCP access (ENG-7154, "5. Engineering spec" seam 3; GLOSSARY.md "MCP access"): a user connects an MCP
@@ -59,8 +60,13 @@ test.describe("MCP access", () => {
     });
     const [pickedSurvey, otherSurvey] = await Promise.all(
       [pickedWorkspaceId, other.id].map((workspaceId) =>
-        prisma.survey.create({
-          data: { name: "MCP survey", type: "link", status: "draft", workspaceId, blocks: BLOCKS as never },
+        seedPublishedSurvey({
+          workspaceId,
+          userId: user.id,
+          name: "MCP survey",
+          status: "draft",
+          elements: "none",
+          data: { blocks: BLOCKS as never },
         })
       )
     );

@@ -20,8 +20,8 @@ export const WorkflowPanelCollapseButton = ({
   return (
     <Button
       variant="ghost"
-      size="icon"
-      className="size-8 shrink-0 text-slate-500"
+      size="icon-sm"
+      className="shrink-0 text-slate-500"
       aria-label={t("workspace.workflows.collapse_panel")}
       title={t("workspace.workflows.collapse_panel")}
       onClick={onCollapse}>

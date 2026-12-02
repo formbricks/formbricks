@@ -1,5 +1,6 @@
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { activateSurvey, createSurveyFromScratch, pickCalendarDay } from "./utils/helper";
 
 const getDateToggleContainer = (page: Page, title: string) =>
@@ -58,8 +59,7 @@ test.describe("Survey scheduling settings", () => {
   test("schedules survey from draft and shows scheduled success toast", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     await createMinimalSurvey(page);
 
     await page
