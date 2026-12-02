@@ -132,6 +132,18 @@ describe("emailVerificationOptions", () => {
     );
   });
 
+  test("logs a failed send by error name and frames, never its message", async () => {
+    const smtp = new Error("550 5.1.1 <ada@example.com>: Recipient address rejected");
+    vi.mocked(sendVerificationLinkEmail).mockRejectedValue(smtp);
+
+    await expect(sendVerification()).rejects.toBe(smtp);
+    const [fields] = vi.mocked(logger.error).mock.calls[0] as [Record<string, unknown>, string];
+    expect(fields).toMatchObject({ errName: "Error", userId: "user_1", emailDomain: "example.com" });
+    expect(fields).not.toHaveProperty("err");
+    expect(JSON.stringify(fields)).not.toContain("ada@example.com");
+    expect(JSON.stringify(fields)).not.toContain("Recipient address rejected");
+  });
+
   test("treats a capped send like a sent one, so the cap reveals nothing", async () => {
     vi.mocked(sendVerificationLinkEmail).mockRejectedValue(new TooManyRequestsError("capped"));
 
