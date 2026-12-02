@@ -151,7 +151,7 @@ export const WorkflowEmailRecipientField = ({
             aria-invalid={isInvalid}
             aria-describedby={describedBy || undefined}
             className={cn(
-              "overflow-hidden bg-white text-ellipsis whitespace-nowrap",
+              "h-10 overflow-hidden bg-white text-ellipsis whitespace-nowrap",
               isInvalid && "border-red-500"
             )}>
             <SelectValue placeholder={t("workspace.workflows.email_to_placeholder")} />

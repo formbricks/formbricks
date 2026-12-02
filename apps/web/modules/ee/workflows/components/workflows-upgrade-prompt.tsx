@@ -1,5 +1,6 @@
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getTranslate } from "@/lingodotdev/server";
+import { WORKFLOWS_DOCS_URL } from "@/modules/ee/workflows/lib/docs";
 import { UpgradePrompt } from "@/modules/ui/components/upgrade-prompt";
 
 interface WorkflowsUpgradePromptProps {
@@ -29,7 +30,7 @@ export const WorkflowsUpgradePrompt = async ({ organizationId }: Readonly<Workfl
           },
           {
             text: t("common.learn_more"),
-            href: "https://formbricks.com/docs/workflows/overview",
+            href: WORKFLOWS_DOCS_URL,
           },
         ]}
       />

@@ -112,6 +112,7 @@ export const getRuleLabels = (t: (key: string) => string): Record<string, string
   is_between: t("workspace.surveys.edit.validation.is_between"),
   is_not_between: t("workspace.surveys.edit.validation.is_not_between"),
   minimum_options_ranked: t("workspace.surveys.edit.validation.minimum_options_ranked"),
+  maximum_options_ranked: t("workspace.surveys.edit.validation.maximum_options_ranked"),
   rank_all_options: t("workspace.surveys.edit.validation.rank_all_options"),
   minimum_rows_answered: t("workspace.surveys.edit.validation.minimum_rows_answered"),
   answer_all_rows: t("workspace.surveys.edit.validation.answer_all_rows"),

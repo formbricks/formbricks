@@ -79,6 +79,7 @@
     "max_length": "Veuillez saisir au maximum {max} caractères",
     "max_selections": "Veuillez sélectionner au maximum {max} options",
     "max_value": "Veuillez saisir une valeur ne dépassant pas {max}",
+    "maximum_options_ranked": "Merci de classer {max} options au maximum",
     "min_length": "Veuillez saisir au moins {min} caractères",
     "min_selections": "Veuillez sélectionner au moins {min} options",
     "min_value": "Veuillez saisir une valeur d'au moins {min}",

@@ -19,15 +19,15 @@ A **Test run** runs the workflow as it is in the editor, with its **expected pay
 
 ## Start a Test run
 
-Select **Test** in the header, on the Editor or the Runs tab. It opens the **Runs** tab with the **Test the
-draft** card at the top of the runs list. Select **Test** again to hide the card.
+Select **Test** in the header, on the Editor or the Runs tab. The test form opens right under it. When you select
+**Run test**, the **Runs** tab opens on the result.
 
 ### Webhook trigger
 
 <Steps>
   <Step title="Set the expected payload">
-    Open the [Webhook trigger](/workflows/webhook-trigger) and write or paste the payload your system sends, or send
-    a call to its URL and select **Use as expected payload**.
+    Open the [Webhook trigger](/workflows/webhook-trigger) and send an example request to its URL, then select
+    **Confirm payload**. If you can't send one, paste the payload your system sends instead.
   </Step>
 
   <Step title="Set the expected response body for HTTP requests">
@@ -37,7 +37,7 @@ draft** card at the top of the runs list. Select **Test** again to hide the card
   </Step>
 
   <Step title="Check the test payload">
-    The card shows the **Test payload** the run sends, **From the expected payload**. You can edit it to try
+    The test form shows the **Test payload** the run sends, **From the expected payload**. You can edit it to try
     another case, such as a missing key. Your edits are kept in this browser only (**Edited · saved in this
     browser**) and never change the expected payload. Select **Reset** to go back to the expected payload.
   </Step>
@@ -63,20 +63,20 @@ input**.
   </Step>
 
   <Step title="Pick the response">
-    The card's **Response to test with** list shows the survey's responses, newest first, with when each came in,
-    **Completed** or **Partial**, and its first answer. The newest completed response is selected. Pick another, or
-    select **Load more** to see older ones.
+    Under **Choose a survey response**, the test form lists the survey's responses, newest first, with when each
+    came in, **Completed** or **Partial**, and its first answer with the question it answers. The newest completed
+    response is selected. Pick another, or select **Load more** to see older ones.
   </Step>
 
   <Step title="Run the test">
     Select **Run test**. Formbricks runs the draft as if that response had just come in and saves the result as a
-    run. To try another response, pick it in the card and select **Run test** again.
+    run. To try another response, select **Test** again, pick it and select **Run test**.
   </Step>
 </Steps>
 
 A real run only starts for a completed response, and, if the trigger is limited to certain endings, only for a
-response that reached one of them. You can still test with any other response: the card tells you a real run
-would skip it.
+response that reached one of them. You can still test with any other response: the test form tells you a real
+run would skip it.
 
 You don't have to save or enable the workflow first: a Test run uses the current draft. It does need to pass the
 same checks as **Enable**, so fix any problem the editor lists first.
@@ -97,9 +97,8 @@ effect outside Formbricks are replaced:
 
 ## Find Test runs
 
-Test runs appear under **Runs** with a **Test** label, next to real runs. Filter the list to **All**, **Live** or
-**Test runs**. Test
-runs are never billed and don't count toward usage. They are deleted 7 days after they started (see
+Test runs are listed under **Test runs**, apart from the workflow's real runs under **Runs**, and are marked with
+a flask. Switch between the two lists at the top of the list. Test runs are never billed and don't count toward usage. They are deleted 7 days after they started (see
 [Run data retention](/workflows/manage-and-monitor#run-data-retention)).
 
 ## When Test runs are available

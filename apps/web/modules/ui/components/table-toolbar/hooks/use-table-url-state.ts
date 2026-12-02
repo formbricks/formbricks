@@ -3,13 +3,14 @@
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import type { TFilterProperty, TTableFilter } from "../lib/types";
-import { SEARCH_PARAM, SORT_PARAM, buildTableSearchParams, parseTableFilters } from "../lib/url-codec";
-
-type TTableUrlState = {
-  filters: TTableFilter[];
-  search: string;
-  sortBy: string;
-};
+import {
+  SEARCH_PARAM,
+  SORT_PARAM,
+  type TTableUrlState,
+  buildTableSearchParams,
+  parseTableFilters,
+  parseTableUrlState,
+} from "../lib/url-codec";
 
 /**
  * A table's filters, search and sort, read from and written to the page URL (ADR 0015). Writes use
@@ -34,16 +35,11 @@ export const useTableUrlState = ({
 
   const sortKey = sortOptions.join("|");
 
-  const state = useMemo<TTableUrlState>(() => {
-    const params = new URLSearchParams(queryString);
-    const requestedSort = params.get(SORT_PARAM);
-    return {
-      filters: parseTableFilters(params, properties),
-      search: params.get(SEARCH_PARAM) ?? "",
-      sortBy: requestedSort && sortOptions.includes(requestedSort) ? requestedSort : defaultSortBy,
-    };
+  const state = useMemo<TTableUrlState>(
+    () => parseTableUrlState(new URLSearchParams(queryString), { properties, sortOptions, defaultSortBy }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `propertyKey` stands in for `properties`, rebuilt every render
-  }, [queryString, propertyKey, sortKey, defaultSortBy]);
+    [queryString, propertyKey, sortKey, defaultSortBy]
+  );
 
   // Writes start from the live URL, not the last render, so two writes in one tick both land.
   const propertiesRef = useRef(properties);

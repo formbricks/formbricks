@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { WorkflowConflictError } from "../errors";
+import { WorkflowConflictError, WorkflowForbiddenError } from "../errors";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
 import type {
   WorkflowDelegate,
@@ -339,6 +339,75 @@ describe("updateWorkflow", () => {
       { description: null }
     );
     expect(update.mock.calls[0][0].data).toEqual({ description: null });
+  });
+
+  describe("with an expectedUpdatedAt precondition (ENG-3080)", () => {
+    const scope = { workflowId: "cm9zr4t2b000208l8h2m1aq3c", workspaceId };
+    const expectedUpdatedAt = new Date("2026-06-12T09:30:00.000Z");
+    const recordNotFound = (): Error & { code: string } =>
+      Object.assign(new Error("Record to update not found"), { code: "P2025" });
+
+    test("writes only if the row still carries that updatedAt", async () => {
+      update.mockResolvedValue(makeRow({ name: "Renamed" }));
+
+      await service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt });
+
+      const args = update.mock.calls[0][0];
+      expect(args.where).toEqual({
+        id_workspaceId: { id: scope.workflowId, workspaceId },
+        updatedAt: expectedUpdatedAt,
+      });
+      expect(Object.keys(args.data).sort()).toEqual(["name", "updatedAt"]);
+      expect(args.data.name).toBe("Renamed");
+      expect(args.data.updatedAt).toBeInstanceOf(Date);
+    });
+
+    test("a guarded write moves updatedAt past the precondition even within the same millisecond", async () => {
+      update.mockResolvedValue(makeRow());
+      // A clock that has not moved past the read: the stored value must still change.
+      const sameInstant = new Date(Date.now() + 60_000);
+
+      await service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt: sameInstant });
+
+      const { data } = update.mock.calls[0][0];
+      expect(data.updatedAt?.getTime()).toBe(sameInstant.getTime() + 1);
+    });
+
+    test("a guarded write with no fields still moves updatedAt on, so it can claim the row", async () => {
+      update.mockResolvedValue(makeRow());
+
+      await service.updateWorkflow(scope, { expectedUpdatedAt });
+
+      const { data } = update.mock.calls[0][0];
+      expect(Object.keys(data)).toEqual(["updatedAt"]);
+      expect(data.updatedAt).toBeInstanceOf(Date);
+    });
+
+    test("a row that moved on since the read is a 409 naming its updatedAt now, not an overwrite", async () => {
+      update.mockRejectedValue(recordNotFound());
+      findUnique.mockResolvedValue(makeRow({ updatedAt: new Date("2026-06-13T08:00:00.000Z") }));
+
+      const failure = service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt });
+
+      await expect(failure).rejects.toBeInstanceOf(WorkflowConflictError);
+      await expect(failure).rejects.toThrow("updatedAt is now 2026-06-13T08:00:00.000Z");
+    });
+
+    test("a row deleted since the read is the 403 an unknown workflow gets", async () => {
+      update.mockRejectedValue(recordNotFound());
+      findUnique.mockResolvedValue(null);
+
+      await expect(
+        service.updateWorkflow(scope, { name: "Renamed", expectedUpdatedAt })
+      ).rejects.toBeInstanceOf(WorkflowForbiddenError);
+    });
+
+    test("without a precondition a missing row fails as before", async () => {
+      const error = recordNotFound();
+      update.mockRejectedValue(error);
+
+      await expect(service.updateWorkflow(scope, { name: "Renamed" })).rejects.toBe(error);
+    });
   });
 });
 

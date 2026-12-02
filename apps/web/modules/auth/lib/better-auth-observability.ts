@@ -12,6 +12,7 @@ import {
 } from "@/modules/ee/audit-logs/lib/request-metadata";
 import { UNKNOWN_DATA } from "@/modules/ee/audit-logs/types/audit-log";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 import { getBetterAuthRequestContext } from "./better-auth-request-context";
 import type { TOAuthStateCookieDiagnosis } from "./oauth-state-cookie-diagnosis";
 import { finalizeSuccessfulSignIn } from "./sign-in-tracking";
@@ -47,7 +48,7 @@ export const getSignInAuthMethod = (path: string | undefined): string | null => 
   // customers register stays /api/auth/oauth2/callback/{providerId}, and legacy-sso-callback.ts maps it
   // onto this route before Better Auth sees it. Do not "restore" /oauth2/ here.
   if (path.includes("/callback/")) return "sso";
-  if (path === "/sign-in/email") return "password";
+  if (path === PASSWORD_SIGN_IN_PATH) return "password";
   // Google's ID-token sign-in creates a session on this path; its redirect branch creates none, and a
   // request that ends without a session records nothing (`signInAuditPlugin`).
   if (path === "/sign-in/social") return "sso";
@@ -514,7 +515,7 @@ export const betterAuthLogger: NonNullable<BetterAuthOptions["logger"]> = {
  * this branch. Composed with `ssoRecoveryAfter` at the single `hooks.after` slot in auth.ts.
  */
 export const auditFailedAuthAfter = async (ctx: AuthHookContext): Promise<void> => {
-  if (ctx.path !== "/sign-in/email") return;
+  if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
 
   // A completed sign-in (success) is recorded by signInAuditPlugin; only a returned APIError here
   // represents a rejected attempt.

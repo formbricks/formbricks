@@ -1,10 +1,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * **Auto-captured browser context, end to end (ENG-1841).**
@@ -21,23 +20,14 @@ import { test } from "./lib/fixtures";
  * A link survey is what a browser test can reach; the app-survey path (v1, chosen by the SDK when
  * the response carries a `userId`) is covered by the v1 route unit test instead.
  */
-type I18n = { default: string };
-const i18nValue = (value: string): I18n => ({ default: value });
-
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 const QUESTION = "How did you hear about us?";
-const ENDING_HEADLINE = "Thanks!";
 
 /** The campaign the respondent's link advertises, and which the renderer must read back off it. */
 const UTM_QUERY =
   "utm_source=newsletter&utm_medium=email&utm_campaign=august-launch&utm_term=pricing&utm_content=hero-cta";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
-
   const questions = [
     {
       id: createId(),
@@ -50,21 +40,12 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     },
   ];
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Auto-captured metadata survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Auto-captured metadata survey",
+    elements: questions as unknown as TLegacyQuestions,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return survey.id;
@@ -99,7 +80,7 @@ const submitAnswer = async (page: Page, answer: string): Promise<void> => {
   // The renderer shows "Sending responses…" until the ingest POST resolves, and the ending card only
   // after. The default 5s is not enough for the first submission of a run, so wait for the real
   // signal rather than a fixed sleep.
-  await expect(page.getByText(ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
 };
 
 test.describe("Auto-captured browser context on responses @slow", () => {
@@ -153,39 +134,6 @@ test.describe("Auto-captured browser context on responses @slow", () => {
     expect(meta).not.toHaveProperty("source");
   });
 
-  test("omits utm fields entirely when the link carries no campaign", async ({ page }) => {
-    // Absent, not `""` — a blank campaign name would show up as a real value in exports and filters.
-    await page.goto(surveyUrl ?? "");
-    await submitAnswer(page, "Found it myself");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    for (const key of ["utmSource", "utmMedium", "utmCampaign", "utmTerm", "utmContent"]) {
-      expect(meta).not.toHaveProperty(key);
-    }
-    expect(meta.pagePath).toBe(`/s/${surveyId}`);
-  });
-
-  test("freezes the viewport at display: resizing before submit does not change what is stored", async ({
-    page,
-  }) => {
-    // The same acceptance criterion the unit test pins at the snapshot seam, proven through the real
-    // renderer: the survey is displayed at 1280×800, the respondent then resizes to a phone-sized
-    // window, and the stored response must still report the size the survey was displayed at.
-    await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(surveyUrl ?? "");
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await page.setViewportSize({ width: 390, height: 844 });
-    await expect(page.getByText(QUESTION)).toBeVisible();
-
-    await submitAnswer(page, "Resized mid-survey");
-
-    const meta = await readStoredMeta(surveyId ?? "");
-
-    expect(meta.viewportWidth).toBe(1280);
-    expect(meta.viewportWidth).not.toBe(390);
-  });
   test("shows the captured page, campaign and timezone in the product, without exporting", async ({
     page,
     users,

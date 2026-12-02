@@ -2396,3 +2396,116 @@ describe("Mark as low quality on the v3 survey document (ENG-6933)", () => {
     ]);
   });
 });
+
+describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
+  const rankingBody = (rules: { id: string; type: string; params: Record<string, unknown> }[]) => ({
+    ...rawCreateBody,
+    languages: [],
+    blocks: [
+      {
+        id: "clbk1234567890123456789012",
+        name: "Main Block",
+        elements: [
+          {
+            id: "brands",
+            type: "ranking",
+            headline: { "en-US": "Rank up to three brands" },
+            required: true,
+            choices: ["Almarai", "Nadec", "Baladna", "Activia"].map((label, index) => ({
+              id: `choice_${String(index)}`,
+              label: { "en-US": label },
+            })),
+            validation: { logic: "and", rules },
+          },
+        ],
+      },
+    ],
+  });
+
+  test("creates a ranking with Minimum ranked 1 and Maximum ranked 3, and reads them back", () => {
+    const rules = [
+      { id: "min", type: "minRanked", params: { min: 1 } },
+      { id: "max", type: "maxRanked", params: { max: 3 } },
+    ];
+    const preparation = prepareV3SurveyCreateInput(rankingBody(rules));
+
+    expect(preparation.ok).toBe(true);
+    if (!preparation.ok) return;
+    const element = preparation.document.blocks[0].elements[0] as { validation?: { rules: unknown[] } };
+    expect(element.validation?.rules).toEqual(rules);
+
+    const stored = structuredClone(surveyFlowFixture);
+    const ranking = stored.blocks
+      .flatMap((block) => block.elements)
+      .find((candidate) => candidate.id === "brand_rank") as { validation?: unknown };
+    ranking.validation = { logic: "and", rules: [{ id: "max", type: "maxRanked", params: { max: 2 } }] };
+    const resource = serializeV3SurveyResource(stored, TEST_VISIBILITY);
+    const read = (resource.blocks as unknown as TSurvey["blocks"])
+      .flatMap((block) => block.elements)
+      .find((candidate) => candidate.id === "brand_rank") as { validation?: unknown };
+    expect(read.validation).toEqual({
+      logic: "and",
+      rules: [{ id: "max", type: "maxRanked", params: { max: 2 } }],
+    });
+  });
+
+  test("a PATCH, the path the block routes and MCP share, refuses Maximum ranked with Rank all", () => {
+    const {
+      visibility: _visibility,
+      owner: _owner,
+      access: _access,
+      ...resource
+    } = serializeV3SurveyResource(surveyFlowFixture, TEST_VISIBILITY);
+    const blocks = structuredClone(resource.blocks) as unknown as TSurvey["blocks"];
+    const blockIndex = blocks.findIndex((block) => block.elements.some((el) => el.id === "brand_rank"));
+    const elementIndex = blocks[blockIndex].elements.findIndex((el) => el.id === "brand_rank");
+    (blocks[blockIndex].elements[elementIndex] as { validation?: unknown }).validation = {
+      logic: "and",
+      rules: [
+        { id: "all", type: "rankAll", params: {} },
+        { id: "max", type: "maxRanked", params: { max: 2 } },
+      ],
+    };
+
+    const preparation = prepareV3SurveyPatchInput(surveyFlowFixture, { ...resource, blocks });
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams).toContainEqual({
+      name: `blocks.${String(blockIndex)}.elements.${String(elementIndex)}.validation.rules.1.params.max`,
+      reason: "Maximum options ranked cannot be combined with Rank all options",
+    });
+  });
+
+  test.each([
+    [
+      "with Rank all",
+      [
+        { id: "all", type: "rankAll", params: {} },
+        { id: "max", type: "maxRanked", params: { max: 3 } },
+      ],
+    ],
+    [
+      "below Minimum ranked",
+      [
+        { id: "min", type: "minRanked", params: { min: 3 } },
+        { id: "max", type: "maxRanked", params: { max: 2 } },
+      ],
+    ],
+    [
+      "above the number of options",
+      [
+        { id: "x", type: "minRanked", params: { min: 1 } },
+        { id: "max", type: "maxRanked", params: { max: 5 } },
+      ],
+    ],
+  ])("refuses Maximum ranked %s, naming the rule", (_name, rules) => {
+    const preparation = prepareV3SurveyCreateInput(rankingBody(rules));
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toContain(
+      "blocks.0.elements.0.validation.rules.1.params.max"
+    );
+  });
+});

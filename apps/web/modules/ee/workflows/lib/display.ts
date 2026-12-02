@@ -21,6 +21,8 @@ type TBadgeType = "warning" | "success" | "error" | "gray";
 interface TStatusBadge {
   label: string;
   type: TBadgeType;
+  /** A green check before the label: two for a completed run, one for a step that succeeded. */
+  tick?: "single" | "double";
 }
 
 export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge => {
@@ -40,7 +42,7 @@ export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): T
 export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFunction): TStatusBadge => {
   switch (status) {
     case "completed":
-      return { label: t("common.completed"), type: "success" };
+      return { label: t("common.completed"), type: "success", tick: "double" };
     case "failed":
       return { label: t("common.failed"), type: "error" };
     case "running":
@@ -56,7 +58,7 @@ export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFuncti
 export const getWorkflowRunLogStatusBadge = (status: TWorkflowRunLogStatus, t: TFunction): TStatusBadge => {
   switch (status) {
     case "succeeded":
-      return { label: t("common.succeeded"), type: "success" };
+      return { label: t("common.succeeded"), type: "success", tick: "single" };
     case "failed":
       return { label: t("common.failed"), type: "error" };
     case "running":

@@ -78,6 +78,17 @@ patch:
     HTTP request step without a valid URL (a stored value is bound to its step's
     URL); the referenced survey and ending cards are
     not verified here — that existence check runs when the workflow is enabled.
+
+
+    The workflow `GET` returns is a valid body: its server-owned fields are
+    verified, not written, and a changed one returns **422** with
+    `read_only_field` in `invalid_params`. Its `definition` sent back unchanged
+    is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` is an
+    optimistic-concurrency precondition: if the workflow changed since that read,
+    none of the request's fields are written and the response is **409**. A new
+    secret header value it sent can already be stored only when another write
+    lands after this request has begun writing (between its guarded claim of the
+    workflow and its content write).
   tags:
     - V3 Workflows
   parameters:
@@ -115,6 +126,34 @@ patch:
       $ref: ../components/responses/V3Unauthorized.yml
     "403":
       $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: >-
+        Conflict — a round-tripped `updatedAt` did not match the stored workflow, so it changed since
+        your read. None of the request's fields were written. A new secret header value it sent can
+        already be stored only when another write landed after this request had begun writing
+        (between its guarded claim of the workflow and its content write). Re-read the workflow and
+        retry.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: >-
+              The workflow was modified since it was last read; updatedAt is now
+              2026-04-21T11:30:00.000Z. Re-read the workflow and retry.
+            code: conflict
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
     "422":
       $ref: ../components/responses/V3UnprocessableContent.yml
     "429":

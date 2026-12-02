@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import type { TEnterpriseLicenseFeatures } from "@/modules/ee/license-check/types/enterprise-license";
+import { WORKFLOWS_DOCS_URL } from "@/modules/ee/workflows/lib/docs";
 import { Badge } from "@/modules/ui/components/badge";
 import { SettingsTable, type TSettingsTableColumn } from "@/modules/ui/components/settings-table";
 
@@ -95,7 +96,7 @@ const getFeatureDefinitions = (t: TFunction): TFeatureDefinition[] => {
     {
       key: "workflows",
       labelKey: t("workspace.settings.enterprise.workflows"),
-      docsUrl: "https://formbricks.com/docs/workflows/overview",
+      docsUrl: WORKFLOWS_DOCS_URL,
     },
     {
       // No feature page yet.

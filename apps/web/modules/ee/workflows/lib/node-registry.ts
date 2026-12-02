@@ -39,8 +39,6 @@ export interface TWorkflowNodeRegistryEntry {
   category: TWorkflowNodeCategory;
   icon: TWorkflowNodeIcon;
   title: (node: TWorkflowNode, t: TFunction) => string;
-  /** The step's docs page, linked from the panel header. */
-  docsUrl?: string;
   /** `labels` names Variables by what users know them as, e.g. a question's headline. */
   summary: (node: TWorkflowNode, t: TFunction, labels?: TVariableLabels) => string;
   // Stored erased to `TWorkflowNode`; the inspector narrows by kind before rendering.
@@ -133,7 +131,6 @@ const webhookTriggerEntry: TWorkflowNodeRegistryEntry = {
   category: "trigger",
   icon: "webhook",
   title: (_node, t) => t("workspace.workflows.webhook_trigger"),
-  docsUrl: "https://formbricks.com/docs/workflows/webhook-trigger",
   summary: (_node, t) => t("workspace.workflows.webhook_trigger_summary"),
   ConfigForm: eraseForm(WorkflowWebhookTriggerForm),
 };

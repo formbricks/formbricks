@@ -30,6 +30,8 @@ import {
   problemForbidden,
   problemSurveyHasLinkedCreatives,
   problemUnprocessableContent,
+  problemVisibilityChangeNotAllowed,
+  problemVisibilityNotEnabled,
   problemWorkspaceSurveyLimit,
   successListResponse,
   successResponse,
@@ -40,6 +42,10 @@ import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
 import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
+import {
+  SurveyCreationVisibilityNotAllowedError,
+  SurveyCreationVisibilityNotEnabledError,
+} from "@/lib/survey/visibility/creation";
 import { WorkspaceSurveyLimitError } from "@/lib/survey/visibility/limit";
 import { isAwaitingProjection } from "@/lib/survey/visibility/policy";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
@@ -70,9 +76,10 @@ import {
   V3SurveyInputValidationError,
   createV3Survey,
 } from "../create";
+import { getV3SurveyCreateInputInvalidParamsForDocument } from "../create-input";
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
-import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
+import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,
@@ -111,6 +118,7 @@ import {
   serializeV3SurveyResource,
   serializeV3SurveyVisibilityFields,
 } from "../serializers";
+import { V3SurveyTargetingChangedError } from "../targeting";
 import { resolveV3SurveyResourceVisibility, resolveV3SurveyVisibilityContext } from "../visibility-context";
 import { type TV3SurveyWriteConfirmation, getV3SurveyWriteConfirmationRefusal } from "../write-confirmation";
 import { V3SurveyWritePermissionError } from "../write-permissions";
@@ -299,6 +307,91 @@ async function validateV3SurveyCustomCss({
   );
 }
 
+type TV3SurveyListPageQuery = Extract<TV3SurveysListQueryParseResult, { ok: true }>;
+
+/**
+ * One page of the survey list and its counts, for a caller whose access to the workspace is already
+ * checked: the `GET /api/v3/surveys` operation, and the Survey list page, which prefetches its first page
+ * through here (ENG-1559). Both counts and the rows cover only what the caller can read.
+ */
+export async function getV3SurveyListPage({
+  workspaceId,
+  query,
+  authentication,
+  actorContext,
+  log,
+}: {
+  workspaceId: string;
+  query: TV3SurveyListPageQuery;
+  authentication: TV3Authentication;
+  actorContext: TV3SurveyVisibilityContext["actorContext"];
+  log: ReturnType<typeof logger.withContext>;
+}): Promise<{
+  surveys: TSurveyListRecord[];
+  meta: {
+    limit: number;
+    nextCursor: string | null;
+    totalCount: number | null;
+    workspaceSurveyCount: number | null;
+  };
+}> {
+  const surveyPagePromise = getSurveyListPage(workspaceId, {
+    limit: query.limit,
+    cursor: query.cursor,
+    sortBy: query.sortBy,
+    filterCriteria: query.filterCriteria,
+    actorContext,
+    visibilityFilter: query.visibilityFilter,
+  });
+  // Both counts are gated on includeTotalCount alone. The list client sends it only on the first
+  // page and reads them from pages[0].meta, but any caller can ask for them on a cursor request.
+  // Both count only what this caller can read (contract §6).
+  const totalCountPromise = query.includeTotalCount
+    ? getSurveyCount(workspaceId, query.filterCriteria, actorContext, query.visibilityFilter)
+    : Promise.resolve(null);
+  const workspaceSurveyCountPromise = query.includeTotalCount
+    ? getWorkspaceSurveyCount(workspaceId, actorContext)
+    : Promise.resolve(null);
+  const [surveyPage, totalCount, workspaceSurveyCount] = await Promise.all([
+    surveyPagePromise,
+    totalCountPromise,
+    workspaceSurveyCountPromise,
+  ]);
+
+  // ENG-3282, defence in depth: the SQL predicate already scoped the page; the graph confirms it in
+  // one bulk check. A row it denies is dropped and counted — a disagreement between PostgreSQL and
+  // SpiceDB is a projection bug to alert on, and failing closed on it is the safe direction.
+  //
+  // Only settled rows are confirmed. One the graph does not hold yet (a change in flight, or the initial
+  // projection of a survey created or copied a moment ago) is decided from PostgreSQL facts by every
+  // read, which the predicate already applied.
+  let surveys = surveyPage.surveys;
+  const actor = getV3AuthorizationActor(authentication);
+  if (actorContext.enforced && actor) {
+    const settledIds = surveys.filter((survey) => !isAwaitingProjection(survey)).map(({ id }) => id);
+    const readable = await filterReadableSurveyIds(actor, settledIds);
+    const deniedIds = settledIds.filter((id) => !readable.has(id));
+    if (deniedIds.length > 0) {
+      recordSurveyListPredicateMismatch(deniedIds.length);
+      log.warn(
+        { deniedSurveyIds: deniedIds, workspaceId },
+        "Survey list predicate admitted rows the graph denies"
+      );
+      const denied = new Set(deniedIds);
+      surveys = surveys.filter(({ id }) => !denied.has(id));
+    }
+  }
+
+  const meta = {
+    limit: query.limit,
+    nextCursor: surveyPage.nextCursor,
+    totalCount,
+    workspaceSurveyCount,
+  };
+
+  return { surveys, meta };
+}
+
 export async function listV3Surveys({
   searchParams,
   authentication,
@@ -361,59 +454,13 @@ export async function listV3Surveys({
       });
     }
 
-    const surveyPagePromise = getSurveyListPage(workspaceId, {
-      limit: parsed.limit,
-      cursor: parsed.cursor,
-      sortBy: parsed.sortBy,
-      filterCriteria: parsed.filterCriteria,
+    const { surveys, meta } = await getV3SurveyListPage({
+      workspaceId,
+      query: parsed,
+      authentication,
       actorContext,
-      visibilityFilter: parsed.visibilityFilter,
+      log,
     });
-    // Both counts are gated on includeTotalCount alone. The list client sends it only on the first
-    // page and reads them from pages[0].meta, but any caller can ask for them on a cursor request.
-    // Both count only what this caller can read (contract §6).
-    const totalCountPromise = parsed.includeTotalCount
-      ? getSurveyCount(workspaceId, parsed.filterCriteria, actorContext, parsed.visibilityFilter)
-      : Promise.resolve(null);
-    const workspaceSurveyCountPromise = parsed.includeTotalCount
-      ? getWorkspaceSurveyCount(workspaceId, actorContext)
-      : Promise.resolve(null);
-    const [surveyPage, totalCount, workspaceSurveyCount] = await Promise.all([
-      surveyPagePromise,
-      totalCountPromise,
-      workspaceSurveyCountPromise,
-    ]);
-
-    // ENG-3282, defence in depth: the SQL predicate already scoped the page; the graph confirms it in
-    // one bulk check. A row it denies is dropped and counted — a disagreement between PostgreSQL and
-    // SpiceDB is a projection bug to alert on, and failing closed on it is the safe direction.
-    //
-    // Only settled rows are confirmed. One the graph does not hold yet (a change in flight, or the initial
-    // projection of a survey created or copied a moment ago) is decided from PostgreSQL facts by every
-    // read, which the predicate already applied.
-    let surveys = surveyPage.surveys;
-    const actor = getV3AuthorizationActor(authentication);
-    if (actorContext.enforced && actor) {
-      const settledIds = surveys.filter((survey) => !isAwaitingProjection(survey)).map(({ id }) => id);
-      const readable = await filterReadableSurveyIds(actor, settledIds);
-      const deniedIds = settledIds.filter((id) => !readable.has(id));
-      if (deniedIds.length > 0) {
-        recordSurveyListPredicateMismatch(deniedIds.length);
-        log.warn(
-          { deniedSurveyIds: deniedIds, workspaceId },
-          "Survey list predicate admitted rows the graph denies"
-        );
-        const denied = new Set(deniedIds);
-        surveys = surveys.filter(({ id }) => !denied.has(id));
-      }
-    }
-
-    const meta = {
-      limit: parsed.limit,
-      nextCursor: surveyPage.nextCursor,
-      totalCount,
-      workspaceSurveyCount,
-    };
 
     if (parsed.view === "full") {
       const { items, unsupportedSurveyIds } = await serializeV3SurveyFullListPage(
@@ -547,6 +594,20 @@ export function mapV3SurveyCreateError(
   if (err instanceof V3SurveyCreatePermissionError) {
     log.warn({ statusCode: 403, errorCode: err.name }, "Survey create permission check failed");
     return problemForbidden(requestId, err.message, instance);
+  }
+  // ENG-7508: a create that asked for `restricted` and cannot have it. Both are decided before any
+  // write, so neither leaves a survey behind. The 422's code is the visibility change's, with a
+  // create-specific detail: there is no survey to duplicate yet.
+  if (err instanceof SurveyCreationVisibilityNotEnabledError) {
+    log.warn(
+      { statusCode: 403, errorCode: err.name },
+      "Survey create asked for a visibility the organization does not have"
+    );
+    return problemVisibilityNotEnabled(requestId, instance);
+  }
+  if (err instanceof SurveyCreationVisibilityNotAllowedError) {
+    log.warn({ statusCode: 422, errorCode: err.name }, "Survey create asked for restricted without an owner");
+    return problemVisibilityChangeNotAllowed(requestId, instance, "create");
   }
   if (err instanceof InvalidInputError) {
     log.warn({ statusCode: 400, errorCode: err.name }, "Invalid survey input");
@@ -1039,6 +1100,11 @@ export function mapV3SurveyPatchError(
   if (err instanceof V3SurveyArchivedError) {
     log.warn({ statusCode: 422, workspaceId }, "Survey was archived while the request was in flight");
     return problemSurveyArchived(requestId, instance);
+  }
+
+  if (err instanceof V3SurveyTargetingChangedError) {
+    log.warn({ statusCode: 409, workspaceId }, "Survey targeting changed while the request was in flight");
+    return problemConflict(requestId, err.message, instance);
   }
 
   if (err instanceof V3SurveyStaleError) {
@@ -1590,8 +1656,27 @@ type TV3SurveyCreateValidationData = Extract<
 >["data"];
 
 /**
+ * ENG-7508: what the create would still refuse after the v3 document checks pass — the survey
+ * service's write schema (`ZSurveyCreateInput` + `surveyRefinement`), on the input the create builds.
+ * The create runs this same check right before writing, so without it here a document with duplicate
+ * choice labels or a `tel:` CTA `buttonUrl` came back valid from `validate_survey` and then answered
+ * 422 from the create.
+ */
+function withV3SurveyCreateInputIssues(
+  preparation: TV3SurveyPrepareResult<TV3CreateSurveyBody>
+): TV3SurveyPrepareResult<TV3CreateSurveyBody> {
+  if (!preparation.ok) {
+    return preparation;
+  }
+
+  const invalidParams = getV3SurveyCreateInputInvalidParamsForDocument(preparation.document);
+  return invalidParams.length > 0 ? { ok: false, validation: { valid: false, invalidParams } } : preparation;
+}
+
+/**
  * The create branch of {@link validateV3Survey}: read access to the workspace the body names, when it
- * names one, then the create's own preparation. Writes nothing.
+ * names one, the create's own preparation, and — from the prepared document — the write-schema check
+ * the create runs on top of it. Writes nothing.
  */
 async function validateV3SurveyCreatePayload(
   data: TV3SurveyCreateValidationData,
@@ -1626,12 +1711,14 @@ async function validateV3SurveyCreatePayload(
     ? await resolveV3EmbeddedFieldLibraryKeys(workspaceResult.data.workspaceId, data)
     : { ok: true as const, input: data };
 
+  const preparation: TV3SurveyPrepareResult<TV3CreateSurveyBody> = resolved.ok
+    ? prepareV3SurveyCreateInput(resolved.input)
+    : { ok: false, validation: { valid: false, invalidParams: resolved.invalidParams } };
+
   return successResponse(
     serializeValidationResult(
       "create",
-      resolved.ok
-        ? prepareV3SurveyCreateInput(resolved.input)
-        : { ok: false, validation: { valid: false, invalidParams: resolved.invalidParams } },
+      withV3SurveyCreateInputIssues(preparation),
       previewPayloadCustomCss(data)
     ),
     {

@@ -21,7 +21,7 @@ export const WorkflowEmailResponseDataFields = ({
   return (
     <InspectorCard
       title={
-        <Label htmlFor="workflow-email-attach-response-data" className="text-sm font-medium">
+        <Label htmlFor="workflow-email-attach-response-data" className="text-sm font-semibold">
           {t("workspace.workflows.email_attach_response_data_label")}
         </Label>
       }
@@ -33,9 +33,13 @@ export const WorkflowEmailResponseDataFields = ({
           disabled={!isEditable}
           onCheckedChange={(checked) => updateConfig({ attachResponseData: checked })}
         />
-      }>
+      }
+      // Embedded Data is part of the response data: its switch sits in a grey box right under the
+      // header's, with no divider between, so it reads as a sub-option.
+      headerDivider={false}
+      bodyClassName="pt-0">
       {node.config.attachResponseData ? (
-        <div className="flex flex-col gap-3 border-t border-slate-100 pt-3">
+        <div className="flex flex-col gap-3 rounded-md bg-slate-50 p-3">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col">
               <Label htmlFor="workflow-email-include-variables" className="text-sm font-medium">

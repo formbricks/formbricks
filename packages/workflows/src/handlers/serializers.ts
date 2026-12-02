@@ -14,6 +14,7 @@ import type {
   WorkflowRunRow,
   WorkflowRunWithLogsRow,
 } from "../services/ports";
+import type { TWorkflowDefinition } from "../types/document";
 import { WORKFLOW_TRIGGERS } from "../types/triggers/enum";
 import { describeWorkflowRunSteps } from "./run-detail";
 
@@ -81,17 +82,25 @@ export const toWorkflowRunResource = (run: WorkflowRunWithLogsRow): TWorkflowRun
   contentRetentionDays: run.contentRetentionDays,
 });
 
-export const toWorkflowListItem = (row: WorkflowRowWithLastRun): TWorkflowListItem => {
-  const { trigger } = row.definition;
+/** The resource's `triggerType` and `surveyId`, which are not columns but read off the trigger. */
+export const deriveWorkflowTrigger = (
+  definition: Pick<TWorkflowDefinition, "trigger">
+): Pick<TWorkflowListItem, "triggerType" | "surveyId"> => {
+  const { trigger } = definition;
+  return {
+    triggerType: trigger?.triggerType ?? null,
+    surveyId: trigger?.triggerType === WORKFLOW_TRIGGERS.RESPONSE_COMPLETED ? trigger.config.surveyId : null,
+  };
+};
 
+export const toWorkflowListItem = (row: WorkflowRowWithLastRun): TWorkflowListItem => {
   return {
     id: row.id,
     workspaceId: row.workspaceId,
     name: row.name,
     description: row.description,
     status: row.status,
-    triggerType: trigger?.triggerType ?? null,
-    surveyId: trigger?.triggerType === WORKFLOW_TRIGGERS.RESPONSE_COMPLETED ? trigger.config.surveyId : null,
+    ...deriveWorkflowTrigger(row.definition),
     createdBy: row.createdBy,
     creator: row.creator ? { name: row.creator.name } : null,
     createdAt: row.createdAt.toISOString(),

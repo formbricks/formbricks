@@ -35,11 +35,11 @@ export const buildTestRunInput = (storedText: string | null): TTestRunInputResul
 };
 
 /**
- * The test payload as the Test run drawer's Webhook step edits it: the same text the Webhook trigger
+ * The test payload as the Test popover's Webhook form edits it: the same text the Webhook trigger
  * panel shows (the edit kept in this browser, else the last received payload), whether Run again can
  * send it (the rule `buildTestRunInput` applies), and whether there is a received payload to reset to.
  */
-export const getTestRunDrawerPayload = ({
+export const getTestRunPayload = ({
   stored,
   sample,
 }: {
