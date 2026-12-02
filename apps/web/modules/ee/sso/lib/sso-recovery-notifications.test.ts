@@ -1,0 +1,289 @@
+import {
+  completeWithValidProof,
+  legacyCleared,
+  txAccountUpdateMany,
+  txTwoFactorDeleteMany,
+  withApiKeys,
+} from "./__mocks__/sso-recovery-setup";
+import { describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import { logger } from "@formbricks/logger";
+import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
+import {
+  sendSsoIdentityLinkedEmail,
+  sendSsoRecoveryFactorsRemovedEmail,
+} from "@/modules/email/lib/account-security-emails";
+
+/** The mails a completed recovery sends: the factors it removed, or the sign-in it added. */
+describe("sso-recovery", () => {
+  /**
+   * ENG-2633. The strip is correct for a squatter and a silent security downgrade for an owner who
+   * never verified their address — and on the shipped self-hosted defaults, where verification blocks
+   * nothing, the owner is the likelier of the two. Nothing here can tell them apart, so the account
+   * holder has to be told what was removed instead.
+   */
+  describe("notifying the user about removed factors", () => {
+    const asUnverifiedUser = () =>
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "de-DE",
+        emailVerified: false,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+    const completeRecovery = () =>
+      completeWithValidProof({
+        stateId: "test-state",
+        sessionUserId: "user_1",
+        sessionToken: "current-session-token",
+      });
+
+    test("names what was removed, in the user's own locale", async () => {
+      asUnverifiedUser();
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith({
+        email: "john.doe@example.com",
+        locale: "de-DE",
+        passwordRemoved: true,
+        twoFactorRemoved: true,
+        apiKeysRemoved: false,
+      });
+    });
+
+    /**
+     * ENG-2634. An account with neither sign-in factor set can still have minted API keys, and for a
+     * legitimate owner those are the removal with a blast radius — integrations stop working — so the
+     * keys alone have to be enough to send the mail.
+     */
+    test("reports deleted API keys on their own, when neither sign-in factor was set", async () => {
+      asUnverifiedUser();
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 });
+      txAccountUpdateMany.mockResolvedValue({ count: 0 });
+      withApiKeys(["apikey_1"]);
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ passwordRemoved: false, twoFactorRemoved: false, apiKeysRemoved: true })
+      );
+    });
+
+    // Each flag reports what this account actually had, so the mail never claims to have removed a
+    // factor the user never enrolled.
+    test("reports only the factors that were really there", async () => {
+      asUnverifiedUser();
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 }); // no second factor enrolled
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ passwordRemoved: true, twoFactorRemoved: false })
+      );
+    });
+
+    /**
+     * The under-reporting trap. 2FA lives in two stores and the strip clears both, but a user who
+     * enrolled before the ENG-1824 bridge landed has only the legacy `User.twoFactorEnabled` latch and no
+     * `TwoFactor` row — so counting rows alone would tell exactly that user their second factor was left
+     * alone, on the one occasion it was taken away.
+     */
+    test("reports the second factor for a legacy enrolment with no TwoFactor row", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "en-US",
+        emailVerified: false,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+      legacyCleared.twoFactor = 1; // this transaction flipped the legacy latch...
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 }); // ...and there was no row to count
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ twoFactorRemoved: true })
+      );
+    });
+
+    /**
+     * The password half of the same trap. A pre-cutover account keeps its hash in `User.password` and
+     * may have no credential `Account` row at all, so counting only those rows would tell that user
+     * their password survived — on the one occasion it did not.
+     */
+    test("reports the password for a legacy hash with no credential account", async () => {
+      asUnverifiedUser();
+      txAccountUpdateMany.mockResolvedValue({ count: 0 }); // no credential row...
+      legacyCleared.password = 1; // ...but a legacy hash was cleared
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 }); // and no second factor was touched
+
+      await completeRecovery();
+
+      // `twoFactorRemoved: false` is the half that only holds once the two legacy writes are told
+      // apart — with a shared count it would read `true` off the password's own result.
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledWith(
+        expect.objectContaining({ passwordRemoved: true, twoFactorRemoved: false })
+      );
+    });
+
+    // Recoveries are not locked against each other, and `user` is read before the transaction opens.
+    // A racing second recovery finds the latch already down, so its filtered write matches nothing and
+    // it must not mail the owner about a factor the first one removed.
+    test("a concurrent recovery that changed nothing reports nothing", async () => {
+      // The stale pre-transaction read still says the latch is up — that is the whole trap. Only the
+      // filtered write inside the transaction knows this recovery was not the one that flipped it.
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "de-DE",
+        emailVerified: false,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+        twoFactorEnabled: true,
+      } as never);
+      legacyCleared.twoFactor = 0; // the other transaction got there first
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 });
+      txAccountUpdateMany.mockResolvedValue({ count: 0 });
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    // `sendEmail` returns false without throwing when SMTP is unconfigured, so the catch never sees it.
+    // Silence there means a second factor was removed and nobody was told — the exact failure this
+    // notification exists to prevent, so it has to be attributable in the log.
+    test("logs when the mail is not delivered rather than failing silently", async () => {
+      asUnverifiedUser();
+      vi.mocked(sendSsoRecoveryFactorsRemovedEmail).mockResolvedValue(false);
+
+      await expect(completeRecovery()).resolves.toBeDefined();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "user_1" }),
+        expect.stringContaining("notification email was not sent")
+      );
+    });
+
+    // An account with neither factor set has lost nothing, so a mail would be noise.
+    test("says nothing when there was nothing to remove", async () => {
+      asUnverifiedUser();
+      txTwoFactorDeleteMany.mockResolvedValue({ count: 0 });
+      txAccountUpdateMany.mockResolvedValue({ count: 0 });
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    test("says nothing when the account was already verified and nothing was stripped", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "en-US",
+        emailVerified: true,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    // The strip has already committed by this point, so a mailer outage must not turn a completed
+    // recovery into a failed sign-in — the user would be locked out of an account that has already
+    // changed shape.
+    test("completes the recovery even when the mail cannot be sent", async () => {
+      asUnverifiedUser();
+      vi.mocked(sendSsoRecoveryFactorsRemovedEmail).mockRejectedValue(new Error("smtp down"));
+
+      await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
+      expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+    });
+  });
+
+  // ENG-7420: adding a sign-in method is an account change, announced like a password or 2FA change.
+  describe("telling the user a sign-in was added", () => {
+    const asVerifiedUser = () =>
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "fr-FR",
+        emailVerified: true,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+    const completeRecovery = () =>
+      completeWithValidProof({
+        stateId: "test-state",
+        sessionUserId: "user_1",
+        sessionToken: "current-session-token",
+      });
+
+    test("names the linked provider, in the user's own locale, when nothing was removed", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(true);
+
+      await completeRecovery();
+
+      expect(sendSsoIdentityLinkedEmail).toHaveBeenCalledWith({
+        email: "john.doe@example.com",
+        locale: "fr-FR",
+        providerName: "Google",
+      });
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    // The factors-removed mail already says a single sign-on sign-in happened; two mails would be noise.
+    test("sends only the factors-removed mail when the recovery stripped credentials", async () => {
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({
+        id: "user_1",
+        email: "john.doe@example.com",
+        locale: "en-US",
+        emailVerified: false,
+        isActive: true,
+        identityProvider: "email",
+        identityProviderAccountId: null,
+      } as never);
+
+      await completeRecovery();
+
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalled();
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
+    });
+
+    test("completes the recovery when the notice fails, and logs it", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockRejectedValue(new Error("smtp down"));
+
+      await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
+      expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "user_1", provider: "google" }),
+        expect.stringContaining("linked a sign-in")
+      );
+    });
+
+    test("logs a notice the mailer did not deliver", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(false);
+
+      await completeRecovery();
+
+      expect(logger.error).toHaveBeenCalledWith(
+        { userId: "user_1", provider: "google" },
+        expect.stringContaining("notice was not sent")
+      );
+    });
+  });
+});
