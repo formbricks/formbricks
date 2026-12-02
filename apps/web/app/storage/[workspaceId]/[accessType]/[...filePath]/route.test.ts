@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   logFileDeletion: vi.fn(),
   resolveClientApiIds: vi.fn(),
   isBrandKitStorageId: vi.fn(),
+  isBrandKitImageFile: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -20,7 +21,10 @@ vi.mock("@/app/storage/[workspaceId]/[accessType]/[...filePath]/lib/auth", () =>
 }));
 vi.mock("./lib/audit-logs", () => ({ logFileDeletion: mocks.logFileDeletion }));
 vi.mock("@/lib/utils/resolve-client-id", () => ({ resolveClientApiIds: mocks.resolveClientApiIds }));
-vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({ isBrandKitStorageId: mocks.isBrandKitStorageId }));
+vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
+  isBrandKitStorageId: mocks.isBrandKitStorageId,
+  isBrandKitImageFile: mocks.isBrandKitImageFile,
+}));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: mocks.applyRateLimit }));
 vi.mock("@/modules/core/rate-limit/rate-limit-configs", () => ({
@@ -198,8 +202,18 @@ describe("storage route", () => {
       expect((await GET(request, kitParams("private"))).status).toBe(404);
 
       mocks.isBrandKitStorageId.mockResolvedValue(false);
+      mocks.isBrandKitImageFile.mockResolvedValue(false);
       expect((await GET(request, kitParams("public"))).status).toBe(404);
       expect(mocks.getFileStreamForDownload).not.toHaveBeenCalled();
+    });
+
+    test("GET serves a deleted workspace's file that a surviving kit still shows, and only that file", async () => {
+      mocks.isBrandKitStorageId.mockResolvedValue(false);
+      mocks.isBrandKitImageFile.mockResolvedValue(true);
+
+      expect((await GET(request, kitParams("public"))).status).toBe(200);
+      expect(mocks.isBrandKitImageFile).toHaveBeenCalledWith(KIT_ID, "logo--fid--1.png");
+      expect(mocks.getFileStreamForDownload).toHaveBeenCalledWith("logo--fid--1.png", KIT_ID, "public");
     });
 
     test("DELETE removes nothing under a kit: a kit's images go with the kit", async () => {

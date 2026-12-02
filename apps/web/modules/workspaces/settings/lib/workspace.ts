@@ -20,7 +20,7 @@ import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
-import { deleteBrandKitFilesBestEffort } from "@/modules/brand-kits/lib/kit-storage";
+import { deleteBrandKitFilesBestEffort, readKitReferencedKeys } from "@/modules/brand-kits/lib/kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
@@ -363,7 +363,19 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     selectedKits.map(({ brandKitId }) => brandKitId)
   );
 
-  return { feedbackDirectoryAssignments, workspace: withDefaultKitLook(workspace), deletedBrandKitIds };
+  // An upgraded kit's logo is filed under the workspace it came from; a kit that survives the workspace
+  // keeps showing it, so those files stay when the workspace's files go.
+  const keptFileKeys = await readKitReferencedKeys(db, {
+    organizationId: workspace.organizationId,
+    storageIds: [workspace.id, ...(workspace.legacyEnvironmentId ? [workspace.legacyEnvironmentId] : [])],
+  });
+
+  return {
+    feedbackDirectoryAssignments,
+    workspace: withDefaultKitLook(workspace),
+    deletedBrandKitIds,
+    keptFileKeys,
+  };
 };
 
 /**
@@ -400,6 +412,7 @@ const completeWorkspaceDeletion = async (
     feedbackDirectoryAssignments,
     workspace,
     deletedBrandKitIds,
+    keptFileKeys,
   }: Awaited<ReturnType<typeof deleteWorkspaceRecord>>
 ) => {
   await runPostCommitProjection("workspace_delete", () =>
@@ -409,7 +422,7 @@ const completeWorkspaceDeletion = async (
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
 
-  await deleteWorkspaceFilesBestEffort(workspace);
+  await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
   // Decision 4: a deleted kit's images go with it.
   await Promise.all(deletedBrandKitIds.map((brandKitId) => deleteBrandKitFilesBestEffort(brandKitId)));
 

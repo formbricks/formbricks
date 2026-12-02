@@ -112,7 +112,10 @@ vi.mock("@/lib/authzed/team-workspace", () => ({
 }));
 // The orphaned-kit cleanup of a workspace deletion runs against real PostgreSQL in
 // modules/brand-kits/lib/workspace-deletion.integration.test.ts.
-vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({ deleteBrandKitFilesBestEffort: vi.fn() }));
+vi.mock("@/modules/brand-kits/lib/kit-storage", () => ({
+  deleteBrandKitFilesBestEffort: vi.fn(),
+  readKitReferencedKeys: vi.fn(async () => new Set(["ws/public/kept.png"])),
+}));
 vi.mock("@/lib/authzed/brand-kit", () => ({
   reconcileBrandKitRelationships: vi.fn(),
 }));
@@ -594,7 +597,11 @@ describe("workspace lib", () => {
       expect(reconcileFeedbackDirectoryRelationships).toHaveBeenCalledWith({
         assignments: [feedbackDirectoryAssignment],
       });
-      expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(baseWorkspace);
+      // A surviving kit's file under the workspace stays (`readKitReferencedKeys`).
+      expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(
+        baseWorkspace,
+        new Set(["ws/public/kept.png"])
+      );
     });
 
     test("keeps the workspace when email erasure cannot be requested", async () => {
@@ -613,7 +620,7 @@ describe("workspace lib", () => {
 
       await deleteWorkspace("p1");
 
-      expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(migratedWorkspace);
+      expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(migratedWorkspace, expect.any(Set));
     });
 
     test("selects legacyEnvironmentId off the deleted row", async () => {

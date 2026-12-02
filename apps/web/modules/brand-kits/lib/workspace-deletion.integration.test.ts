@@ -1,11 +1,16 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { resetDb } from "@/integration/reset-db";
+import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 import { createWorkspace, deleteWorkspace } from "@/modules/workspaces/settings/lib/workspace";
-import { deleteBrandKitFilesBestEffort } from "./kit-storage";
+import { deleteBrandKitFilesBestEffort, isBrandKitImageFile } from "./kit-storage";
 
-// The bucket is not part of this suite; what matters is that a deleted kit's images are asked to go.
-vi.mock("./kit-storage", () => ({ deleteBrandKitFilesBestEffort: vi.fn() }));
+// The bucket is not part of this suite; what matters is which files are asked to go, and which to stay.
+vi.mock("./kit-storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./kit-storage")>()),
+  deleteBrandKitFilesBestEffort: vi.fn(),
+}));
+vi.mock("@/modules/storage/service", () => ({ deleteWorkspaceFilesBestEffort: vi.fn() }));
 
 /**
  * Review fix 8 against real PostgreSQL: deleting a workspace deletes the kits it leaves available nowhere
@@ -68,5 +73,35 @@ describe("deleting a workspace", () => {
         .mock.calls.map(([id]) => id)
         .sort()
     ).toEqual([germanyFresh, onlyGermany.id].sort());
+  });
+
+  test("keeps the files filed under it that a surviving kit still shows, and serves them for the kit", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    // An upgraded kit: its logo was uploaded under Germany; the kit is now also available in Austria.
+    const upgraded = await kitOnlyIn("Germany kit", germany.id);
+    await prisma.brandKitWorkspace.create({ data: { brandKitId: upgraded.id, workspaceId: austria.id } });
+    await prisma.brandKit.update({
+      where: { id: upgraded.id },
+      data: {
+        logo: { url: `https://app.example.com/storage/${germany.id}/public/logo--fid--1.png` },
+        styling: { background: { bg: `/storage/${germany.id}/public/bg--fid--2.jpg`, bgType: "upload" } },
+      },
+    });
+    // A kit deleted with Germany shows a file that therefore goes.
+    const onlyGermany = await kitOnlyIn("Only Germany", germany.id);
+    await prisma.brandKit.update({
+      where: { id: onlyGermany.id },
+      data: { faviconUrl: `/storage/${germany.id}/public/favicon--fid--3.ico` },
+    });
+
+    await deleteWorkspace(germany.id);
+
+    expect(deleteWorkspaceFilesBestEffort).toHaveBeenCalledWith(
+      expect.objectContaining({ id: germany.id }),
+      new Set([`${germany.id}/public/logo--fid--1.png`, `${germany.id}/public/bg--fid--2.jpg`])
+    );
+    expect(await isBrandKitImageFile(germany.id, "logo--fid--1.png")).toBe(true);
+    expect(await isBrandKitImageFile(germany.id, "favicon--fid--3.ico")).toBe(false);
   });
 });

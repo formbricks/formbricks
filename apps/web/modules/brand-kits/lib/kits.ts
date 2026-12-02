@@ -31,7 +31,7 @@ import {
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
 import { needsRemoveBrandingForImages } from "./kit-images";
-import { deleteBrandKitFilesBestEffort } from "./kit-storage";
+import { deleteBrandKitFilesBestEffort, selectUnreferencedLegacyKitKeys } from "./kit-storage";
 import { readUsage, writeAvailability } from "./kit-usage";
 
 /**
@@ -418,6 +418,7 @@ export const deleteBrandKit = async (
   brandKitId: string
 ): Promise<TDeletedBrandKit> => {
   let deleted: TDeletedBrandKit;
+  let legacyKeys: string[] = [];
   try {
     deleted = await prisma.$transaction(async (tx) => {
       const [locked] = await tx.$queryRaw<{ id: string }[]>`
@@ -428,7 +429,7 @@ export const deleteBrandKit = async (
       if (!locked) throw new BrandKitNotFoundError();
       const deleted = await tx.brandKit.findUniqueOrThrow({
         where: { id: brandKitId },
-        select: { name: true, styling: true, logo: true },
+        select: { name: true, styling: true, logo: true, faviconUrl: true, linkPreviewImageUrl: true },
       });
       const isOrganizationDefault =
         (await tx.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) > 0;
@@ -437,6 +438,8 @@ export const deleteBrandKit = async (
         throw new BrandKitInUseError(usage);
       }
       await tx.brandKit.delete({ where: { id: brandKitId } });
+      // An upgraded kit's logo is filed under its workspace: it goes too once nothing else shows it.
+      legacyKeys = await selectUnreferencedLegacyKitKeys(tx, { organizationId, brandKitId, kit: deleted });
       return { name: deleted.name, styling: deleted.styling, logo: deleted.logo ?? null };
     });
   } catch (error) {
@@ -452,6 +455,6 @@ export const deleteBrandKit = async (
     throw error;
   }
   // Decision 4: a kit's images go with the kit.
-  await deleteBrandKitFilesBestEffort(brandKitId);
+  await deleteBrandKitFilesBestEffort(brandKitId, legacyKeys);
   return deleted;
 };

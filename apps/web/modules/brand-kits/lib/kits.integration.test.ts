@@ -22,7 +22,10 @@ import {
 } from "./kits";
 
 // The bucket is not part of this suite; what matters is that a deleted kit's images are asked to go.
-vi.mock("./kit-storage", () => ({ deleteBrandKitFilesBestEffort: vi.fn() }));
+vi.mock("./kit-storage", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./kit-storage")>()),
+  deleteBrandKitFilesBestEffort: vi.fn(),
+}));
 
 /**
  * Kit CRUD for Organization settings › Brand kits (ENG-7662) against real PostgreSQL: the usage counts
@@ -184,9 +187,47 @@ describe("brand kits CRUD", () => {
     expect(deleteBrandKitFilesBestEffort).not.toHaveBeenCalled();
     await deleteBrandKit(organizationId, spare);
     // Decision 4: a kit's images go with the kit.
-    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(spare);
+    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(spare, []);
     expect(await getBrandKit(organizationId, spare)).toBeNull();
     expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
+  });
+
+  test("deleting an upgraded kit deletes its workspace-filed images only where nothing else shows them", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const file = (name: string) => `/storage/${germany.id}/public/${name}`;
+    const { id: upgraded } = await createBrandKit({
+      organizationId,
+      name: "Upgraded",
+      isMultipleKitsAllowed: true,
+    });
+    await prisma.brandKit.update({
+      where: { id: upgraded },
+      data: {
+        logo: { url: file("logo.png") },
+        faviconUrl: file("shared.ico"),
+        linkPreviewImageUrl: file("survey-bg.jpg"),
+        styling: { background: { bg: file("workspace-logo.png") } },
+      },
+    });
+    // Another kit shows one file, a survey of the workspace another, the workspace's legacy logo a third.
+    const { id: other } = await createBrandKit({
+      organizationId,
+      name: "Other",
+      isMultipleKitsAllowed: true,
+    });
+    await prisma.brandKit.update({ where: { id: other }, data: { faviconUrl: file("shared.ico") } });
+    await prisma.survey.create({
+      data: {
+        name: "Styled",
+        workspaceId: germany.id,
+        styling: { background: { bg: file("survey-bg.jpg") } },
+      },
+    });
+    await prisma.$executeRaw`UPDATE "Workspace" SET "logo" = ${JSON.stringify({ url: file("workspace-logo.png") })}::JSONB WHERE "id" = ${germany.id}`;
+
+    await deleteBrandKit(organizationId, upgraded);
+
+    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(upgraded, [`${germany.id}/public/logo.png`]);
   });
 
   test("a kit of another organization is not found", async () => {
