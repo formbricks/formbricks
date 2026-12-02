@@ -51,11 +51,11 @@ vi.mock("@/modules/email", () => ({
 }));
 // The account-security senders live in their own module; the same rule holds for it.
 vi.mock("@/modules/email/lib/account-security-emails", () => ({
-  sendSsoRecoveryEmail: vi.fn(async () => true),
+  sendSsoRecoveryEmail: vi.fn(() => Promise.resolve(true)),
   // SSO recovery (ENG-2783, ENG-7420): completeSsoRecovery sends one of these two.
-  sendSsoRecoveryFactorsRemovedEmail: vi.fn(async () => true),
-  sendSsoIdentityLinkedEmail: vi.fn(async () => true),
-  sendTwoFactorChangedEmail: vi.fn(async () => true),
+  sendSsoRecoveryFactorsRemovedEmail: vi.fn(() => Promise.resolve(true)),
+  sendSsoIdentityLinkedEmail: vi.fn(() => Promise.resolve(true)),
+  sendTwoFactorChangedEmail: vi.fn(() => Promise.resolve(true)),
 }));
 
 /**

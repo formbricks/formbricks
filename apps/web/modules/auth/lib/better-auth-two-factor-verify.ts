@@ -118,7 +118,10 @@ const resolveVerifyingUserId = async (
   if (!identifier) return null;
 
   const verification = await ctx.context.internalAdapter.findVerificationValue(identifier);
-  if (!verification || !(new Date(verification.expiresAt).getTime() > Date.now())) return null;
+  if (!verification) return null;
+  // An expiry that doesn't parse counts as expired.
+  const expiresAt = new Date(verification.expiresAt).getTime();
+  if (Number.isNaN(expiresAt) || expiresAt <= Date.now()) return null;
   return { userId: verification.value, isSignIn: true };
 };
 

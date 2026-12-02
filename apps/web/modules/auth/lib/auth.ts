@@ -562,8 +562,9 @@ export const auth = betterAuth({
       // below (verify / sign-in vs consent). See better-auth-trust-device-gate.ts.
       const trustDevice = trustDeviceBeforeHandler(ctx);
       if (trustDevice) return trustDevice;
-      // ENG-1825, ENG-7599: the 2FA verify paths' setup-confirmation gate and code checks, after the
-      // trust-device gate. Nothing below matches those paths. See better-auth-two-factor.ts.
+      // ENG-1825, ENG-7599: on the 2FA verify paths, the refusal of HTTP checks that carry a session, then
+      // the code checks, after the trust-device gate. Nothing below matches those paths. See
+      // better-auth-two-factor.ts.
       const verifyPatch = await twoFactorBeforeHandler(ctx);
       if (verifyPatch) return verifyPatch;
       // GHSA-fvxx-76fc-893x: authorize, consent and continue read the session store, not the 5-minute cookie
