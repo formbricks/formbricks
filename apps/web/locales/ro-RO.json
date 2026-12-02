@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Mi-am salvat codurile de rezervă",
           "backup_codes_shown_once": "Nu vei mai vedea aceste coduri. Păstrează-le într-un loc sigur, de exemplu într-un manager de parole.",
           "backup_codes_unavailable": "Autentificarea în doi pași este activată, dar codurile tale de rezervă nu au putut fi afișate. Dezactiveaz-o și activeaz-o din nou pentru a primi coduri noi.",
+          "confirmation_incomplete": "Autentificarea în doi pași nu a putut fi activată. Așteaptă următorul cod de autentificare din aplicație și introdu-l pentru a încerca din nou.",
           "copy_key": "Copiază cheia",
           "disabled_toast": "Autentificarea în doi pași este dezactivată. Te-am deconectat de pe celelalte dispozitive și ți-am trimis un e-mail.",
           "enabled_notice": "Autentificarea în doi pași este activată. Te-am deconectat de pe celelalte dispozitive și am trimis o confirmare la {email}.",

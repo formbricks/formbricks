@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Salvei meus códigos de backup",
           "backup_codes_shown_once": "Você não verá esses códigos novamente. Guarde-os em um lugar seguro, como um gerenciador de senhas.",
           "backup_codes_unavailable": "A autenticação em duas etapas está ativada, mas não foi possível exibir seus códigos de backup. Desative e ative novamente para gerar novos códigos.",
+          "confirmation_incomplete": "Não foi possível ativar a autenticação de dois fatores. Aguarde o próximo código do autenticador no seu app e insira-o para tentar novamente.",
           "copy_key": "Copiar chave",
           "disabled_toast": "A autenticação em duas etapas está desativada. Desconectamos você dos seus outros dispositivos e enviamos um e-mail para você.",
           "enabled_notice": "A autenticação em duas etapas está ativada. Desconectamos você dos seus outros dispositivos e enviamos uma confirmação para {email}.",

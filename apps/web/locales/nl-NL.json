@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Ik heb mijn back-upcodes opgeslagen",
           "backup_codes_shown_once": "Je ziet deze codes niet meer terug. Bewaar ze op een veilige plek, zoals in een wachtwoordmanager.",
           "backup_codes_unavailable": "Tweestapsverificatie staat aan, maar je back-upcodes konden niet worden getoond. Zet het uit en weer aan om nieuwe codes te krijgen.",
+          "confirmation_incomplete": "Tweestapsverificatie kon niet worden ingeschakeld. Wacht op de volgende verificatiecode in je authenticator-app en voer die in om het opnieuw te proberen.",
           "copy_key": "Sleutel kopiëren",
           "disabled_toast": "Tweestapsverificatie staat uit. We hebben je afgemeld op je andere apparaten en je een e-mail gestuurd.",
           "enabled_notice": "Tweestapsverificatie staat aan. We hebben je afgemeld op je andere apparaten en een bevestiging gestuurd naar {email}.",

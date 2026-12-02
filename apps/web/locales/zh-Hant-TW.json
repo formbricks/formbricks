@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "我已儲存備用碼",
           "backup_codes_shown_once": "這些備用碼不會再次顯示，請妥善保存在安全的地方，例如密碼管理工具。",
           "backup_codes_unavailable": "雙重驗證已開啟，但無法顯示你的備用碼。請先關閉再重新開啟，即可取得新的備用碼。",
+          "confirmation_incomplete": "無法開啟雙重驗證。請等待應用程式中出現下一組驗證碼，然後輸入該驗證碼再試一次。",
           "copy_key": "複製金鑰",
           "disabled_toast": "雙重驗證已關閉。我們已將你在其他裝置上的帳號登出，並寄了一封通知信給你。",
           "enabled_notice": "雙重驗證已開啟。我們已將你在其他裝置上的帳號登出，並將確認信寄至 {email}。",

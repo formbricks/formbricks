@@ -4,11 +4,8 @@ import {
   TWO_FACTOR_CODE_MAX_LENGTH,
   TWO_FACTOR_PASSWORD_MAX_LENGTH,
 } from "@/app/api/internal/users/me/two-factor/schemas";
-import { AUTHENTICATOR_CODE_DIGITS, AUTHENTICATOR_CODE_PATTERN } from "@/modules/auth/lib/authenticator-code";
+import { AUTHENTICATOR_CODE_PATTERN } from "@/modules/auth/lib/authenticator-code";
 import type { TTwoFactorField } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
-
-/** An authenticator code: the digits the app shows. */
-export const AUTHENTICATOR_CODE_LENGTH = AUTHENTICATOR_CODE_DIGITS;
 
 const passwordSchema = (t: TFunction) =>
   z

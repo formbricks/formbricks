@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Jag har sparat mina reservkoder",
           "backup_codes_shown_once": "Du kommer inte att se de här koderna igen. Förvara dem på ett säkert ställe, till exempel i en lösenordshanterare.",
           "backup_codes_unavailable": "Tvåfaktorsautentisering är på, men dina reservkoder kunde inte visas. Stäng av och slå på den igen för att få nya.",
+          "confirmation_incomplete": "Tvåfaktorsautentisering kunde inte aktiveras. Vänta på nästa autentiseringskod i din app och ange den för att försöka igen.",
           "copy_key": "Kopiera nyckel",
           "disabled_toast": "Tvåfaktorsautentisering är avstängd. Vi har loggat ut dig på dina andra enheter och skickat ett e-postmeddelande till dig.",
           "enabled_notice": "Tvåfaktorsautentisering är på. Vi har loggat ut dig på dina andra enheter och skickat en bekräftelse till {email}.",

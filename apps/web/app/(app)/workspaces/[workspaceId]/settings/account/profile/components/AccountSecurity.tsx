@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { DisableTwoFactorModal } from "@/modules/ee/two-factor-auth/components/disable-two-factor-modal";
 import { EnableTwoFactorModal } from "@/modules/ee/two-factor-auth/components/enable-two-factor-modal";
+import { useTwoFactorStatus } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-status";
 import { Switch } from "@/modules/ui/components/switch";
 
 interface AccountSecurityProps {
@@ -15,17 +15,20 @@ interface AccountSecurityProps {
 }
 
 /**
- * The 2FA switch. Its state starts from the page and then follows each answer from the 2FA routes, so a
- * change shows without reloading the page.
+ * The 2FA switch. Its state is the 2FA status query, seeded from the page and updated by the 2FA mutations
+ * with each answer from the 2FA routes, so a change shows without reloading the page. Renders under the
+ * page's `ApiQueryClientProvider`.
  */
 export const AccountSecurity = ({
   email,
-  twoFactorEnabled: initialEnabled,
+  twoFactorEnabled,
   hasPendingTwoFactorSetup,
 }: AccountSecurityProps) => {
   const { t } = useTranslation();
-  const [enabled, setEnabled] = useState(initialEnabled);
-  const [hasPendingSetup, setHasPendingSetup] = useState(hasPendingTwoFactorSetup);
+  const { enabled, hasPendingSetup } = useTwoFactorStatus({
+    enabled: twoFactorEnabled,
+    hasPendingSetup: hasPendingTwoFactorSetup,
+  });
   const [openDialog, setOpenDialog] = useState<"enable" | "disable" | null>(null);
   const switchRef = useRef<HTMLButtonElement>(null);
   // Radix returns focus to a Dialog.Trigger on close, and the switch isn't one: without this, focus would
@@ -36,7 +39,7 @@ export const AccountSecurity = ({
   };
 
   return (
-    <ApiQueryClientProvider>
+    <>
       <div className="flex items-center gap-x-4">
         <Switch
           ref={switchRef}
@@ -55,17 +58,9 @@ export const AccountSecurity = ({
         </div>
       </div>
       {openDialog === "enable" && (
-        <EnableTwoFactorModal
-          email={email}
-          hasPendingSetup={hasPendingSetup}
-          onClose={closeDialog}
-          onEnabledChange={setEnabled}
-          onPendingSetupChange={setHasPendingSetup}
-        />
+        <EnableTwoFactorModal email={email} hasPendingSetup={hasPendingSetup} onClose={closeDialog} />
       )}
-      {openDialog === "disable" && (
-        <DisableTwoFactorModal onClose={closeDialog} onEnabledChange={setEnabled} />
-      )}
-    </ApiQueryClientProvider>
+      {openDialog === "disable" && <DisableTwoFactorModal onClose={closeDialog} />}
+    </>
   );
 };

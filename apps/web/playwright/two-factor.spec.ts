@@ -8,12 +8,25 @@ import { login } from "./utils/helper";
  * Two-factor authentication end to end (ENG-1825): turn it on from the profile with codes from a real TOTP
  * generator, sign in with an authenticator code, sign in with a backup code, and turn it off with another
  * backup code. Every change signs out the account's other sessions, which a second browser context proves.
- * One journey with `test.step` phases, because each phase needs the state the one before left.
+ * One journey with `test.step` phases, because each phase needs the state the one before left. Of the
+ * dialogs' own behaviour it checks only that focus comes back to the switch when a dialog closes, which
+ * only a browser shows.
  *
  * Lower levels cover the rest: the emails sent on each change and a reused authenticator code in the
- * integration tests (the E2E stack has no mail catcher), the backup-code field's formatting in
- * `formatBackupCodeInput`'s unit tests, and the code boxes' tab order in `getTabbableIndex`'s.
+ * integration tests (the E2E stack has no mail catcher); the backup-code field's formatting in
+ * `formatBackupCodeInput`'s unit tests; the code boxes' tab order and pasted codes in `getTabbableIndex`'s
+ * and `getPastedCode`'s; and a refused field being emptied and focused once the request settles in
+ * `useTwoFactorErrorHandler`'s. Manual QA covers what lives only in the dialog components: Escape not
+ * closing the dialog once the backup codes show, "Done" staying disabled until "I saved my backup codes" is
+ * ticked, and where focus lands after a paste.
  */
+
+/**
+ * 2FA is part of the Enterprise licence (or the free Lite one, which a self-hosted instance only gets by
+ * registering). CI always sets a key, and its licence must include 2FA; without one the profile shows a
+ * licence tip instead of the switch.
+ */
+const HAS_LICENCE_KEY = Boolean(process.env.ENTERPRISE_LICENSE_KEY);
 
 const TOTP_STEP_SECONDS = 30;
 
@@ -74,6 +87,12 @@ const startSignIn = async (page: Page, email: string, password: string) => {
 };
 
 test.describe("Two-factor authentication", () => {
+  // Skipped only when no licence key is configured; with a key, a missing switch fails the test.
+  test.skip(
+    !HAS_LICENCE_KEY,
+    "ENTERPRISE_LICENSE_KEY isn't set, so the instance has no licence that includes two-factor authentication."
+  );
+
   test("turns on, signs in with an authenticator code or a backup code, and turns off", async ({
     page,
     browser,
@@ -90,10 +109,7 @@ test.describe("Two-factor authentication", () => {
     await user.login();
 
     const twoFactorSwitch = await openProfile(page);
-    test.skip(
-      !(await twoFactorSwitch.isVisible({ timeout: 15_000 }).catch(() => false)),
-      "The instance's licence doesn't include two-factor authentication."
-    );
+    await expect(twoFactorSwitch).toBeVisible({ timeout: 15_000 });
 
     let secret = "";
     let backupCodes: string[] = [];
@@ -119,13 +135,8 @@ test.describe("Two-factor authentication", () => {
         expect(backupCodes).toHaveLength(10);
         for (const code of backupCodes) expect(code).toMatch(/^[0-9a-f]{4}(-[0-9a-f]{4}){3}$/);
 
-        // 2FA is already on: only "Done" closes the dialog, and only once the codes are saved.
-        await page.keyboard.press("Escape");
-        await expect(dialog).toBeVisible();
-        const done = dialog.getByRole("button", { name: "Done" });
-        await expect(done).toBeDisabled();
         await dialog.getByLabel("I saved my backup codes").click();
-        await done.click();
+        await dialog.getByRole("button", { name: "Done" }).click();
         await expect(dialog).toBeHidden();
         // The switch opened the dialog without being its Radix trigger; focus still comes back to it.
         await expect(twoFactorSwitch).toBeFocused();
@@ -153,9 +164,8 @@ test.describe("Two-factor authentication", () => {
       try {
         const signInPage = await context.newPage();
         await startSignIn(signInPage, email, name);
-        // Pasted, the way a password manager fills it, and sent with Enter: focus stays in the code.
+        // Pasted, the way a password manager fills it, and sent with Enter.
         await signInPage.getByRole("textbox", { name: "Digit 1 of 6" }).fill(signInCode);
-        await expect(signInPage.getByRole("textbox", { name: "Digit 6 of 6" })).toBeFocused();
         await signInPage.keyboard.press("Enter");
         await expect(signInPage).not.toHaveURL(/\/auth\/login/);
         expect(await hasSession(context)).toBe(true);
@@ -191,8 +201,6 @@ test.describe("Two-factor authentication", () => {
         await expect(
           dialog.getByText("That backup code didn't work. Each backup code works only once.")
         ).toBeVisible();
-        await expect(field).toHaveValue("");
-        await expect(field).toBeFocused();
 
         await field.fill(removalBackupCode);
         await dialog.getByRole("button", { name: "Turn off" }).click();

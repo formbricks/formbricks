@@ -1,7 +1,12 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
-import { type TTwoFactorBannerReason, TWO_FACTOR_BANNERS, toTwoFactorDialogError } from "./two-factor-errors";
+import {
+  type TTwoFactorBannerReason,
+  TWO_FACTOR_BANNERS,
+  getTwoFactorStatusChange,
+  toTwoFactorDialogError,
+} from "./two-factor-errors";
 
 const apiError = (fields: Partial<ConstructorParameters<typeof V3ApiError>[0]> & { status: number }) =>
   new V3ApiError({ detail: "", ...fields });
@@ -70,6 +75,7 @@ describe("toTwoFactorDialogError", () => {
   test.each([
     ["two_factor_unreadable", "unreadable"],
     ["two_factor_backup_codes_unavailable", "backup_codes_unavailable"],
+    ["two_factor_confirmation_incomplete", "confirmation_incomplete"],
     [undefined, "unknown"],
   ])("a 500 with code %s is the %s banner", (code, reason) => {
     expect(toTwoFactorDialogError(apiError({ status: 500, code }))).toEqual({ kind: "banner", reason });
@@ -98,6 +104,7 @@ describe("TWO_FACTOR_BANNERS", () => {
     ["session_ended", "workspace.settings.profile.two_factor.session_ended"],
     ["unreadable", "auth.login.two_factor_unreadable"],
     ["backup_codes_unavailable", "workspace.settings.profile.two_factor.backup_codes_unavailable"],
+    ["confirmation_incomplete", "workspace.settings.profile.two_factor.confirmation_incomplete"],
     ["unknown", "workspace.settings.profile.two_factor.something_went_wrong"],
   ])("%s says %s", (reason, key) => {
     expect(TWO_FACTOR_BANNERS[reason].message(t, { reason })).toBe(key);
@@ -123,7 +130,7 @@ describe("TWO_FACTOR_BANNERS", () => {
     expect(TWO_FACTOR_BANNERS[reason].action).toBe("close");
   });
 
-  test.each<TTwoFactorBannerReason>(["rate_limited", "unreadable", "unknown"])(
+  test.each<TTwoFactorBannerReason>(["rate_limited", "unreadable", "confirmation_incomplete", "unknown"])(
     "%s leaves the form filled, with no action",
     (reason) => {
       expect(TWO_FACTOR_BANNERS[reason].action).toBeNull();
@@ -140,13 +147,35 @@ describe("TWO_FACTOR_BANNERS", () => {
   test("a banner that proves the setting's state says which; the others say nothing", () => {
     const states = Object.fromEntries(
       Object.entries(TWO_FACTOR_BANNERS)
-        .filter(([, banner]) => banner.twoFactorEnabled !== undefined)
-        .map(([reason, banner]) => [reason, banner.twoFactorEnabled])
+        .filter(([, banner]) => banner.status !== undefined)
+        .map(([reason, banner]) => [reason, banner.status])
     );
     expect(states).toEqual({
-      already_enabled: true,
-      backup_codes_unavailable: true,
-      already_disabled: false,
+      already_enabled: { enabled: true, hasPendingSetup: false },
+      backup_codes_unavailable: { enabled: true, hasPendingSetup: false },
+      already_disabled: { enabled: false },
+      setup_not_started: { hasPendingSetup: false },
+      confirmation_incomplete: { enabled: false, hasPendingSetup: true },
     });
+  });
+});
+
+describe("getTwoFactorStatusChange", () => {
+  test("a failure whose banner proves the setting's state returns that state", () => {
+    expect(getTwoFactorStatusChange(apiError({ status: 409, code: "two_factor_already_enabled" }))).toEqual({
+      enabled: true,
+      hasPendingSetup: false,
+    });
+    expect(
+      getTwoFactorStatusChange(apiError({ status: 500, code: "two_factor_confirmation_incomplete" }))
+    ).toEqual({ enabled: false, hasPendingSetup: true });
+  });
+
+  test("a field refusal or a failure that proves nothing changes nothing", () => {
+    expect(
+      getTwoFactorStatusChange(apiError({ status: 422, invalid_params: [{ name: "code", reason: "x" }] }))
+    ).toBeUndefined();
+    expect(getTwoFactorStatusChange(apiError({ status: 429 }))).toBeUndefined();
+    expect(getTwoFactorStatusChange(new Error("boom"))).toBeUndefined();
   });
 });

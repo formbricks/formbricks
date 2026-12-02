@@ -10,10 +10,7 @@ import { BackupCodeInput } from "@/modules/ee/two-factor-auth/components/backup-
 import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
 import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
-import {
-  type TTwoFactorBanner,
-  TWO_FACTOR_BANNERS,
-} from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
+import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   type TTwoFactorRemovalFormData,
   getTwoFactorRemovalFormSchema,
@@ -40,15 +37,14 @@ import { PasswordInput } from "@/modules/ui/components/password-input";
 
 interface DisableTwoFactorModalProps {
   readonly onClose: () => void;
-  /** What the server now says: off after a removal, or the state a 409 revealed. */
-  readonly onEnabledChange: (enabled: boolean) => void;
 }
 
 /**
  * Turning 2FA off: the password plus an authenticator code, or an unused backup code instead. Mounted only
- * while open, so every attempt starts from empty fields.
+ * while open, so every attempt starts from empty fields. The removal mutation keeps the setting's status up
+ * to date, not the dialog.
  */
-export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFactorModalProps) => {
+export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) => {
   const { t } = useTranslation();
   const [banner, setBanner] = useState<TTwoFactorBanner | null>(null);
   const form = useForm<TTwoFactorRemovalFormData>({
@@ -72,18 +68,11 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
         : { password: data.password, backupCode: data.backupCode };
     removeTwoFactor.mutate(body, {
       onSuccess: () => {
-        onEnabledChange(false);
         toast.success(t("workspace.settings.profile.two_factor.disabled_toast"));
         onClose();
       },
       onError: onRemovalError,
     });
-  };
-
-  const onBannerAction = () => {
-    const twoFactorEnabled = banner ? TWO_FACTOR_BANNERS[banner.reason].twoFactorEnabled : undefined;
-    if (twoFactorEnabled !== undefined) onEnabledChange(twoFactorEnabled);
-    onClose();
   };
 
   const switchFactor = () => {
@@ -108,7 +97,7 @@ export const DisableTwoFactorModal = ({ onClose, onEnabledChange }: DisableTwoFa
         <FormProvider {...form}>
           <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
             <DialogBody className="flex flex-col gap-y-4">
-              {banner && <TwoFactorBanner banner={banner} onAction={onBannerAction} />}
+              {banner && <TwoFactorBanner banner={banner} onAction={onClose} />}
               <FormField
                 control={form.control}
                 name="password"

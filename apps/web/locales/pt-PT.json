@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Guardei os meus códigos de segurança",
           "backup_codes_shown_once": "Não vais voltar a ver estes códigos. Guarda-os num local seguro, como um gestor de palavras-passe.",
           "backup_codes_unavailable": "A autenticação de dois fatores está ativada, mas não foi possível mostrar os teus códigos de segurança. Desativa-a e ativa-a novamente para obteres novos códigos.",
+          "confirmation_incomplete": "Não foi possível ativar a autenticação de dois fatores. Aguarda pelo próximo código de autenticação na tua aplicação e introduz-o para tentares novamente.",
           "copy_key": "Copiar chave",
           "disabled_toast": "A autenticação de dois fatores está desativada. Terminámos a sessão nos teus outros dispositivos e enviámos-te um email.",
           "enabled_notice": "A autenticação de dois fatores está ativada. Terminámos a sessão nos teus outros dispositivos e enviámos uma confirmação para {email}.",

@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "I saved my backup codes",
           "backup_codes_shown_once": "You won't see these codes again. Store them somewhere safe, like a password manager.",
           "backup_codes_unavailable": "Two-factor authentication is on, but your backup codes couldn't be shown. Turn it off and on again to get new ones.",
+          "confirmation_incomplete": "Two-factor authentication couldn't be turned on. Wait for the next authenticator code in your app and enter it to try again.",
           "copy_key": "Copy key",
           "disabled_toast": "Two-factor authentication is off. We signed you out on your other devices and emailed you.",
           "enabled_notice": "Two-factor authentication is on. We signed you out on your other devices and sent a confirmation to {email}.",

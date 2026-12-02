@@ -1,5 +1,6 @@
 import type { TFunction } from "i18next";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
+import type { TTwoFactorStatus } from "@/modules/ee/two-factor-auth/lib/query";
 
 /** The fields a 2FA route can refuse with a 422. */
 export type TTwoFactorField = "password" | "code" | "backupCode";
@@ -14,6 +15,7 @@ export type TTwoFactorBannerReason =
   | "session_ended"
   | "unreadable"
   | "backup_codes_unavailable"
+  | "confirmation_incomplete"
   | "unknown";
 
 /** A banner in a 2FA dialog: why it shows, and for a 429 how long to wait. */
@@ -36,6 +38,7 @@ const CONFLICT_REASONS: Record<string, TTwoFactorBannerReason> = {
 const SERVER_REASONS: Record<string, TTwoFactorBannerReason> = {
   two_factor_unreadable: "unreadable",
   two_factor_backup_codes_unavailable: "backup_codes_unavailable",
+  two_factor_confirmation_incomplete: "confirmation_incomplete",
 };
 
 const banner = (reason: TTwoFactorBannerReason): TTwoFactorDialogError => ({ kind: "banner", reason });
@@ -84,8 +87,8 @@ interface TTwoFactorBannerConfig {
   readonly action: TTwoFactorBannerAction | null;
   /** A warning says the setting changed elsewhere; an error says the request failed. */
   readonly variant: "warning" | "error";
-  /** Whether 2FA is on, when the banner proves it: the settings switch follows it as the dialog closes. */
-  readonly twoFactorEnabled?: boolean;
+  /** What the banner proves about the 2FA setting: the settings switch follows it. */
+  readonly status?: Partial<TTwoFactorStatus>;
 }
 
 /** Everything a 2FA dialog shows and does for each banner. */
@@ -94,18 +97,19 @@ export const TWO_FACTOR_BANNERS: Readonly<Record<TTwoFactorBannerReason, TTwoFac
     message: (t) => t("workspace.settings.profile.two_factor.already_enabled"),
     action: "close",
     variant: "warning",
-    twoFactorEnabled: true,
+    status: { enabled: true, hasPendingSetup: false },
   },
   already_disabled: {
     message: (t) => t("workspace.settings.profile.two_factor.already_disabled"),
     action: "close",
     variant: "warning",
-    twoFactorEnabled: false,
+    status: { enabled: false },
   },
   setup_not_started: {
     message: (t) => t("workspace.settings.profile.two_factor.setup_not_started"),
     action: "start_over",
     variant: "error",
+    status: { hasPendingSetup: false },
   },
   not_available: {
     message: (t) => t("workspace.settings.profile.two_factor.not_available"),
@@ -135,11 +139,25 @@ export const TWO_FACTOR_BANNERS: Readonly<Record<TTwoFactorBannerReason, TTwoFac
     message: (t) => t("workspace.settings.profile.two_factor.backup_codes_unavailable"),
     action: "close",
     variant: "error",
-    twoFactorEnabled: true,
+    status: { enabled: true, hasPendingSetup: false },
+  },
+  // The code was right, but 2FA couldn't be turned on: the setup is pending again, and the next code
+  // confirms it, so the form stays for it.
+  confirmation_incomplete: {
+    message: (t) => t("workspace.settings.profile.two_factor.confirmation_incomplete"),
+    action: null,
+    variant: "error",
+    status: { enabled: false, hasPendingSetup: true },
   },
   unknown: {
     message: (t) => t("workspace.settings.profile.two_factor.something_went_wrong"),
     action: null,
     variant: "error",
   },
+};
+
+/** What a failed 2FA request proves about the setting, if anything: its banner's `status`. */
+export const getTwoFactorStatusChange = (error: unknown): Partial<TTwoFactorStatus> | undefined => {
+  const dialogError = toTwoFactorDialogError(error);
+  return dialogError.kind === "banner" ? TWO_FACTOR_BANNERS[dialogError.reason].status : undefined;
 };

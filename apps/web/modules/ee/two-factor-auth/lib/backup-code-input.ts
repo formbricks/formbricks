@@ -12,7 +12,7 @@ const OLD_CODE_LENGTH = backupCodeLength(OLD_BACKUP_CODE_GROUPS);
  * ignored: they are the ones this formatter put in for a new code, before the user's own hyphen showed the
  * old form.
  */
-const OLD_CODE_HYPHEN = new RegExp(String.raw`^(?:[0-9a-f]-?){${OLD_BACKUP_CODE_GROUPS[0]}}-`);
+const OLD_CODE_HYPHEN = new RegExp(`^(?:[0-9a-f]-?){${OLD_BACKUP_CODE_GROUPS[0]}}-`);
 
 /**
  * Formats what the user types into a backup-code field: lowercase hex only, grouped in fours as a new code

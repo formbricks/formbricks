@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Yedek kodlarımı kaydettim",
           "backup_codes_shown_once": "Bu kodları bir daha göremezsin. Parola yöneticisi gibi güvenli bir yerde sakla.",
           "backup_codes_unavailable": "İki adımlı doğrulama açık ama yedek kodların gösterilemedi. Yeni kodlar almak için doğrulamayı kapatıp tekrar aç.",
+          "confirmation_incomplete": "İki adımlı doğrulama açılamadı. Uygulamandaki bir sonraki doğrulama kodunu bekle ve tekrar denemek için kodu gir.",
           "copy_key": "Anahtarı kopyala",
           "disabled_toast": "İki adımlı doğrulama kapalı. Diğer cihazlarındaki oturumlarını kapattık ve sana e-posta gönderdik.",
           "enabled_notice": "İki adımlı doğrulama açık. Diğer cihazlarındaki oturumlarını kapattık ve {email} adresine bir onay mesajı gönderdik.",

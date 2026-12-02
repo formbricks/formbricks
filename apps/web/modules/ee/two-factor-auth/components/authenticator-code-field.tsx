@@ -1,7 +1,7 @@
 "use client";
 
 import { type Ref, useId, useImperativeHandle, useRef } from "react";
-import { AUTHENTICATOR_CODE_LENGTH } from "@/modules/ee/two-factor-auth/lib/validate-two-factor-forms";
+import { AUTHENTICATOR_CODE_DIGITS } from "@/modules/auth/lib/authenticator-code";
 import { OTPInput } from "@/modules/ui/components/otp-input";
 
 interface AuthenticatorCodeFieldProps {
@@ -48,7 +48,7 @@ export const AuthenticatorCodeField = ({
       )}
       <OTPInput
         value={value}
-        valueLength={AUTHENTICATOR_CODE_LENGTH}
+        valueLength={AUTHENTICATOR_CODE_DIGITS}
         onChange={onChange}
         disabled={disabled}
         aria-invalid={Boolean(error)}

@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "我已保存备用码",
           "backup_codes_shown_once": "这些验证码不会再次显示。请将它们保存在安全的地方，例如密码管理器。",
           "backup_codes_unavailable": "两步验证已开启，但无法显示你的备用码。请先关闭再重新开启，以获取新的备用码。",
+          "confirmation_incomplete": "无法开启双重验证。请等待验证器应用中生成下一个验证码，然后输入该验证码重试。",
           "copy_key": "复制密钥",
           "disabled_toast": "两步验证已关闭。我们已将你在其他设备上的登录退出，并向你发送了邮件。",
           "enabled_notice": "两步验证已开启。我们已将你在其他设备上的登录退出，并向 {email} 发送了确认邮件。",

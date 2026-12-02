@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Elmentettem a biztonsági kódokat",
           "backup_codes_shown_once": "Ezeket a kódokat többé nem fogja látni. Kérjük, tárolja őket biztonságos helyen, például jelszókezelőben.",
           "backup_codes_unavailable": "A kétfaktoros hitelesítés be van kapcsolva, azonban a biztonsági kódokat nem sikerült megjeleníteni. Új kódok beszerzéséhez kérjük, kapcsolja ki, majd kapcsolja be újra.",
+          "confirmation_incomplete": "A kétfaktoros hitelesítés bekapcsolása nem sikerült. Kérjük, várja meg az alkalmazásában megjelenő következő hitelesítő kódot, majd adja meg azt az újrapróbálkozáshoz.",
           "copy_key": "Kulcs másolása",
           "disabled_toast": "A kétfaktoros hitelesítés ki van kapcsolva. Kijelentkeztettük Önt a többi eszközén, és e-mailben értesítettük.",
           "enabled_notice": "A kétfaktoros hitelesítés be van kapcsolva. Kijelentkeztettük Önt a többi eszközén, és visszaigazolást küldtünk a következő címre: {email}.",

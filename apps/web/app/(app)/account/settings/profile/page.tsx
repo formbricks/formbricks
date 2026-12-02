@@ -14,6 +14,7 @@ import { getUser } from "@/lib/user/service";
 import { getTwoFactorAccount, hasPendingTwoFactorSetup } from "@/lib/user/two-factor-account";
 import { getTranslate } from "@/lingodotdev/server";
 import { requiresPasswordConfirmationForAccountDeletion } from "@/modules/account/lib/account-deletion-auth";
+import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { getSession } from "@/modules/auth/lib/session";
 import { LiteLicenseTip } from "@/modules/ee/license-check/components/lite-license-tip";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
@@ -58,11 +59,13 @@ const Page = async () => {
   let securityContent: React.ReactNode;
   if (canUseTwoFactorAuth) {
     securityContent = (
-      <AccountSecurity
-        email={user.email}
-        twoFactorEnabled={user.twoFactorEnabled}
-        hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
-      />
+      <ApiQueryClientProvider>
+        <AccountSecurity
+          email={user.email}
+          twoFactorEnabled={user.twoFactorEnabled}
+          hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
+        />
+      </ApiQueryClientProvider>
     );
   } else if (showTwoFactorLiteLicenseTip) {
     securityContent = (

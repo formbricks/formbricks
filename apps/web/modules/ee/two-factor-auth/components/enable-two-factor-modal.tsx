@@ -8,10 +8,9 @@ import { DisplayBackupCodes } from "@/modules/ee/two-factor-auth/components/disp
 import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
 import { useIsTwoFactorChangePending } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
-import {
-  type TTwoFactorBanner,
-  type TTwoFactorBannerAction,
-  TWO_FACTOR_BANNERS,
+import type {
+  TTwoFactorBanner,
+  TTwoFactorBannerAction,
 } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   Dialog,
@@ -33,23 +32,14 @@ interface EnableTwoFactorModalProps {
   /** A setup was started earlier and never confirmed. */
   readonly hasPendingSetup: boolean;
   readonly onClose: () => void;
-  /** What the server now says: on after a confirmation, or the state a 409 revealed. */
-  readonly onEnabledChange: (enabled: boolean) => void;
-  readonly onPendingSetupChange: (pending: boolean) => void;
 }
 
 /**
  * Turning 2FA on, in three steps: the password starts a setup; the QR code and the code field confirm it;
  * the backup codes are shown once. Mounted only while open, so reopening starts again from the password,
- * which gives a new QR code.
+ * which gives a new QR code. The 2FA mutations keep the setting's status up to date, not the dialog.
  */
-export const EnableTwoFactorModal = ({
-  email,
-  hasPendingSetup,
-  onClose,
-  onEnabledChange,
-  onPendingSetupChange,
-}: EnableTwoFactorModalProps) => {
+export const EnableTwoFactorModal = ({ email, hasPendingSetup, onClose }: EnableTwoFactorModalProps) => {
   const { t } = useTranslation();
   const [step, setStep] = useState<TEnableStep>({ name: "password" });
   const [banner, setBanner] = useState<TTwoFactorBanner | null>(null);
@@ -59,22 +49,12 @@ export const EnableTwoFactorModal = ({
   // close either, or a confirmation could turn 2FA on with nobody left to show the codes to.
   const isLocked = step.name === "backupCodes" || isPending;
 
-  const close = () => {
-    // A setup left at the code step stays pending on the server; the next attempt says so.
-    if (step.name === "code") onPendingSetupChange(true);
-    onClose();
-  };
-
   const onBannerAction = (action: TTwoFactorBannerAction) => {
     if (action === "start_over") {
       setBanner(null);
       setStep({ name: "password" });
       return;
     }
-    const twoFactorEnabled = banner ? TWO_FACTOR_BANNERS[banner.reason].twoFactorEnabled : undefined;
-    if (twoFactorEnabled !== undefined) onEnabledChange(twoFactorEnabled);
-    // With 2FA on, no setup is left pending.
-    if (twoFactorEnabled) onPendingSetupChange(false);
     onClose();
   };
 
@@ -88,7 +68,7 @@ export const EnableTwoFactorModal = ({
   const stepIndex = STEP_ORDER.indexOf(step.name);
 
   return (
-    <Dialog open onOpenChange={(open) => !open && !isLocked && close()}>
+    <Dialog open onOpenChange={(open) => !open && !isLocked && onClose()}>
       <DialogContent hideCloseButton={isLocked} disableCloseOnOutsideClick={isLocked}>
         <DialogHeader>
           <DialogTitle>{t("workspace.settings.profile.two_factor.turn_on_title")}</DialogTitle>
@@ -118,7 +98,7 @@ export const EnableTwoFactorModal = ({
             showRestartHint={hasPendingSetup}
             banner={bannerNode}
             onBanner={setBanner}
-            onCancel={close}
+            onCancel={onClose}
             onStarted={(enrollment) => {
               setBanner(null);
               setStep({ name: "code", enrollment });
@@ -130,11 +110,9 @@ export const EnableTwoFactorModal = ({
             enrollment={step.enrollment}
             banner={bannerNode}
             onBanner={setBanner}
-            onCancel={close}
+            onCancel={onClose}
             onConfirmed={(backupCodes) => {
               setBanner(null);
-              onEnabledChange(true);
-              onPendingSetupChange(false);
               setStep({ name: "backupCodes", backupCodes });
             }}
           />

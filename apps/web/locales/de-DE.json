@@ -4226,6 +4226,7 @@
           "backup_codes_saved": "Ich habe meine Backup-Codes gespeichert",
           "backup_codes_shown_once": "Du siehst diese Codes nicht noch einmal. Bewahre sie an einem sicheren Ort auf, zum Beispiel in einem Passwortmanager.",
           "backup_codes_unavailable": "Die Zwei-Faktor-Authentifizierung ist aktiviert, aber deine Backup-Codes konnten nicht angezeigt werden. Deaktiviere sie und aktiviere sie erneut, um neue Codes zu erhalten.",
+          "confirmation_incomplete": "Die Zwei-Faktor-Authentifizierung konnte nicht aktiviert werden. Warte auf den nächsten Authentifizierungscode in deiner App und gib ihn ein, um es erneut zu versuchen.",
           "copy_key": "Schlüssel kopieren",
           "disabled_toast": "Die Zwei-Faktor-Authentifizierung ist deaktiviert. Wir haben dich auf deinen anderen Geräten abgemeldet und dir eine E-Mail geschickt.",
           "enabled_notice": "Die Zwei-Faktor-Authentifizierung ist aktiviert. Wir haben dich auf deinen anderen Geräten abgemeldet und eine Bestätigung an {email} gesendet.",
