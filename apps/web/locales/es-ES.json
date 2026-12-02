@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Las contraseñas no coinciden",
         "success": {
           "heading": "Contraseña restablecida correctamente",
+          "other_sessions_active": "Se ha cambiado tu contraseña, pero no hemos podido cerrar la sesión en todos tus otros dispositivos. Inicia sesión con tu nueva contraseña.",
           "text": "Ahora puedes iniciar sesión con tu nueva contraseña"
         }
       },

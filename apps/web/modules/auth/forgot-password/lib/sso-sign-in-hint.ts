@@ -31,7 +31,7 @@ export const sendSsoSignInHint = async (
   try {
     const sent = await sendSsoSignInHintEmail({
       email: user.email,
-      // Same cast as `getUserLocale` in auth.ts: the column is a plain string holding a `ZUserLocale` value.
+      // Same cast as `getUserLocale` in auth-email-options.ts: the column is a plain string holding a `ZUserLocale` value.
       locale: user.locale as TUserLocale,
       providerNames: getSsoProviderDisplayNames(providers),
     });

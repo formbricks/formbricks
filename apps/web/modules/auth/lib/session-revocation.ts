@@ -1,6 +1,7 @@
 import "server-only";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 import { getSessionTokensByUserId } from "@/modules/auth/lib/auth-session-repository";
 
@@ -61,6 +62,24 @@ export const revokeUserSessionsExcept = async ({
   logger.info({ userId, revoked: tokens.length }, "Revoked user sessions");
 
   return tokens.length;
+};
+
+/**
+ * Retry Better Auth's session-cache cleanup for a user after it failed post-commit (a reset or a deletion
+ * whose Redis step threw): drop the user's cached sessions and write the revoked-before marker that makes
+ * Better Auth's own routes refuse them. The rows are already gone. Best-effort: `false` when the store is
+ * still failing, and the cached sessions then live until their TTL.
+ */
+export const retrySessionCacheCleanup = async (userId: string): Promise<boolean> => {
+  try {
+    const { auth } = await import("@/modules/auth/lib/auth");
+    const ctx = await auth.$context;
+    await ctx.internalAdapter.deleteUserSessions(userId);
+    return true;
+  } catch (error) {
+    logger.error({ userId, err: loggableError(error) }, "Session cache cleanup retry failed");
+    return false;
+  }
 };
 
 /**

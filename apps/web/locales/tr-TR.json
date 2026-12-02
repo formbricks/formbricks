@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Şifreler eşleşmiyor",
         "success": {
           "heading": "Password başarıyla sıfırlandı",
+          "other_sessions_active": "Şifren değiştirildi ama diğer cihazlarındaki oturumları kapatamadık. Yeni şifrenle giriş yap.",
           "text": "Artık yeni şifrenizle giriş yapabilirsiniz"
         }
       },

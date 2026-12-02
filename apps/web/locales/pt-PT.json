@@ -36,6 +36,7 @@
         "passwords_do_not_match": "As palavras-passe não coincidem",
         "success": {
           "heading": "Palavra-passe redefinida com sucesso",
+          "other_sessions_active": "A tua palavra-passe foi alterada, mas não conseguimos terminar a sessão em todos os teus outros dispositivos. Inicia sessão com a tua nova palavra-passe.",
           "text": "Podes agora iniciar sessão com a tua nova palavra-passe"
         }
       },
