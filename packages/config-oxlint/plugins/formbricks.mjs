@@ -12,6 +12,8 @@
  *
  * `formbricks/prefer-read-only-props` replaces eslint-plugin-react's rule of the same name, whose
  * component detection cost about half of apps/web's lint run (ENG-7401).
+ *
+ * `formbricks/loggable-error` reports a caught error handed to a logger raw (ENG-7688).
  */
 
 const restrictedSyntax = {
@@ -356,9 +358,115 @@ const preferReadOnlyProps = {
   },
 };
 
+/*
+ * `loggable-error`: inside a `catch`, a logger call must not carry the caught value raw. Pass
+ * `loggableError(error)`, which keeps the name and frames and drops the message: a message can carry
+ * prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).
+ *
+ * A logger call is `<method>(…)` with a log-level method on a receiver whose root name ends in `log` or
+ * `logger` (`logger.error`, `log.warn`, `logger.withContext({…}).info`). The caught value is reported
+ * when it is an argument, `error.message` or `error.stack`, or a value anywhere inside an object, array,
+ * template literal, cast, conditional or `&&`/`||` argument (`{ error }`, `{ err: error }`,
+ * `error as Error`, `` `failed: ${error.message}` ``).
+ */
+const LOG_METHODS = new Set(["trace", "debug", "info", "warn", "error", "fatal"]);
+const LOGGER_NAME = /log(ger)?$/i;
+
+const rootName = (node) => {
+  if (node.type === "Identifier") return node.name;
+  if (node.type === "MemberExpression") return rootName(node.object);
+  if (node.type === "CallExpression") return rootName(node.callee);
+  return null;
+};
+
+const isLoggerCall = (node) => {
+  const { callee } = node;
+  if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") {
+    return false;
+  }
+  const name = rootName(callee.object);
+  return LOG_METHODS.has(callee.property.name) && name !== null && LOGGER_NAME.test(name);
+};
+
+const loggableError = {
+  meta: {
+    type: "problem",
+    docs: { description: "Log a caught error through loggableError, never raw." },
+    schema: [],
+  },
+  create(context) {
+    const caught = [];
+    const isCaught = (node) => node.type === "Identifier" && caught.includes(node.name);
+    // `.stack` starts with the message, so it leaks the same text.
+    const LEAKING_PROPERTIES = new Set(["message", "stack"]);
+    const WRAPPERS = new Set([
+      "TSAsExpression",
+      "TSNonNullExpression",
+      "TSSatisfiesExpression",
+      "TSTypeAssertion",
+      "ParenthesizedExpression",
+    ]);
+    const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const rawUses = (node) => {
+      if (!node) return [];
+      if (isCaught(node)) return [node];
+      switch (node.type) {
+        case "MemberExpression":
+          return isCaught(unwrap(node.object)) &&
+            node.property.type === "Identifier" &&
+            LEAKING_PROPERTIES.has(node.property.name)
+            ? [node]
+            : [];
+        // `error as Error`, `error!`, `error satisfies Error`, `(error)`: still the caught value.
+        case "TSAsExpression":
+        case "TSNonNullExpression":
+        case "TSSatisfiesExpression":
+        case "TSTypeAssertion":
+        case "ParenthesizedExpression":
+          return rawUses(node.expression);
+        // `error instanceof Error ? error : new Error(String(error))`: either branch may be logged.
+        case "ConditionalExpression":
+          return [...rawUses(node.consequent), ...rawUses(node.alternate)];
+        case "LogicalExpression":
+          return [...rawUses(node.left), ...rawUses(node.right)];
+        case "TemplateLiteral":
+          return node.expressions.flatMap(rawUses);
+        case "ObjectExpression":
+          return node.properties.flatMap((property) =>
+            property.type === "SpreadElement" ? rawUses(property.argument) : rawUses(property.value)
+          );
+        case "ArrayExpression":
+          return node.elements.flatMap(rawUses);
+        default:
+          return [];
+      }
+    };
+
+    return {
+      CatchClause(node) {
+        caught.push(node.param?.type === "Identifier" ? node.param.name : null);
+      },
+      "CatchClause:exit"() {
+        caught.pop();
+      },
+      CallExpression(node) {
+        if (caught.length === 0 || !isLoggerCall(node)) return;
+        for (const use of node.arguments.flatMap(rawUses)) {
+          context.report({
+            node: use,
+            message:
+              "Log a caught error as `loggableError(error)`: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
+          });
+        }
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
+    "loggable-error": loggableError,
     "no-inline-lint-config": noInlineLintConfig,
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,

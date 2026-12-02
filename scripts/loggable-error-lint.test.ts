@@ -1,0 +1,127 @@
+import { spawnSync } from "node:child_process";
+import { rmSync, writeFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { type FixtureDiagnostic, lintFixtures } from "@formbricks/config-oxlint/testing";
+
+/*
+ * `formbricks/loggable-error` (ENG-7688): a caught error reaches a logger only as `loggableError(error)`,
+ * since its message can carry prompts, file text, OAuth codes or respondent answers. The rule has a
+ * backlog, so it rides the staged-lines mechanism: on in the pre-commit run (OXLINT_SONAR_PARITY set),
+ * absent from the whole-repo lint.
+ */
+
+const RULE = "formbricks/loggable-error";
+const root = fileURLToPath(new URL("..", import.meta.url));
+
+const inCatch = (body: string) =>
+  `declare const logger: any;\ndeclare const loggableError: (e: unknown) => unknown;\nexport function run() {\n  try {\n    return 1;\n  } catch (error) {\n    ${body}\n  }\n}\n`;
+
+const flagged: Record<string, string> = {
+  "argument.ts": inCatch("logger.error(error);"),
+  "shorthand.ts": inCatch('logger.error({ error }, "failed");'),
+  "err-key.ts": inCatch('logger.warn({ err: error, id: 1 }, "failed");'),
+  "message.ts": inCatch('logger.info({ detail: error.message }, "failed");'),
+  "nested.ts": inCatch('logger.error({ details: { cause: error } }, "failed");'),
+  "with-context.ts": inCatch('logger.withContext({ requestId: "r" }).error({ error }, "failed");'),
+  "local-log.ts": inCatch('const log = logger.withContext({});\n    log.debug({ error }, "failed");'),
+  "cast.ts": inCatch('logger.error(error as Error, "failed");'),
+  "conditional.ts": inCatch('logger.error(error instanceof Error ? error : new Error("x"), "failed");'),
+  "logical.ts": inCatch('logger.error({ cause: error || "unknown" }, "failed");'),
+  "template.ts": inCatch("logger.error(`failed: ${(error as Error).message}`);"),
+  "stack.ts": inCatch('logger.error({ stack: (error as Error).stack }, "failed");'),
+};
+
+const allowed: Record<string, string> = {
+  "loggable.ts": inCatch('logger.error({ err: loggableError(error), id: 1 }, "failed");'),
+  "name-only.ts": inCatch('logger.error({ errName: (error as Error).name }, "failed");'),
+  "outside-catch.ts":
+    'declare const logger: any;\nexport const run = (error: Error) => logger.error({ error }, "not caught here");\n',
+  "not-a-logger.ts": inCatch("throw new Error('wrapped', { cause: error });"),
+  "console.ts": inCatch("console.error(error);"),
+};
+
+// One workspace per tier family: library (packages/types) and next (apps/web).
+const workspaces = ["packages/types", "apps/web"];
+const staged = new Map<string, Record<string, FixtureDiagnostic[]>>();
+const wholeRepo = new Map<string, Record<string, FixtureDiagnostic[]>>();
+
+const hits = (results: Map<string, Record<string, FixtureDiagnostic[]>>, workspace: string, file: string) =>
+  results.get(workspace)![file].filter((diagnostic) => diagnostic.ruleId === RULE);
+
+describe(RULE, () => {
+  beforeAll(() => {
+    const files = { ...flagged, ...allowed, "logged.test.ts": inCatch("logger.error(error);") };
+    for (const workspace of workspaces) {
+      staged.set(
+        workspace,
+        lintFixtures(`${root}${workspace}`, files, { env: { OXLINT_SONAR_PARITY: "error" } })
+      );
+      wholeRepo.set(
+        workspace,
+        lintFixtures(`${root}${workspace}`, files, { env: { OXLINT_SONAR_PARITY: "off" } })
+      );
+    }
+  }, 120_000);
+
+  test.each(workspaces.flatMap((workspace) => Object.keys(flagged).map((file) => [workspace, file])))(
+    "%s: the pre-commit run reports %s",
+    (workspace, file) => {
+      expect(hits(staged, workspace, file)).toEqual([
+        expect.objectContaining({ severity: "error", message: expect.stringContaining("loggableError") }),
+      ]);
+    }
+  );
+
+  test.each(workspaces.flatMap((workspace) => Object.keys(allowed).map((file) => [workspace, file])))(
+    "%s: allows %s",
+    (workspace, file) => {
+      expect(hits(staged, workspace, file)).toEqual([]);
+    }
+  );
+
+  test.each(workspaces)("%s: test files are exempt, as for every staged-lines rule", (workspace) => {
+    expect(hits(staged, workspace, "logged.test.ts")).toEqual([]);
+  });
+
+  // The backlog (362 calls in 190 files when the rule landed) stays out of `pnpm lint` until it is fixed.
+  test.each(workspaces)("%s: the whole-repo lint leaves the rule out", (workspace) => {
+    for (const file of Object.keys(flagged)) {
+      expect(hits(wholeRepo, workspace, file)).toEqual([]);
+    }
+  });
+});
+
+// The pre-commit runner, end to end: a new raw log fails the commit and is labelled as this repo's rule,
+// not a SonarCloud one.
+describe(`${RULE} in the pre-commit runner`, () => {
+  const fixture = "packages/types/loggable-error-fixture.ts";
+  const clean = "packages/types/loggable-error-clean-fixture.ts";
+
+  beforeAll(() => {
+    writeFileSync(`${root}${fixture}`, inCatch('logger.error({ error }, "failed");'));
+    writeFileSync(`${root}${clean}`, inCatch('logger.error({ err: loggableError(error) }, "failed");'));
+  });
+
+  afterAll(() => {
+    rmSync(`${root}${fixture}`, { force: true });
+    rmSync(`${root}${clean}`, { force: true });
+  });
+
+  const staged = (file: string) =>
+    spawnSync(process.execPath, ["scripts/lint-staged-oxlint.mjs", file], { cwd: root, encoding: "utf8" });
+
+  test("fails on a new raw log, labelled as new code", () => {
+    const result = staged(fixture);
+    const line = `${result.stdout}${result.stderr}`.split("\n").find((text) => text.includes(RULE));
+
+    expect(result.status).toBe(1);
+    expect(line).toContain("error (new code)");
+    expect(line).not.toContain("SonarCloud");
+  });
+
+  test("passes loggableError(error)", () => {
+    const result = staged(clean);
+    expect(`${result.stdout}${result.stderr}`).not.toContain(RULE);
+  });
+});
