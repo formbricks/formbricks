@@ -21,6 +21,7 @@ import {
   warnOnMissingEmbeddedDataJoin,
 } from "@/modules/survey/link/lib/hidden-fields";
 import { getPrefillValue } from "@/modules/survey/link/lib/prefill";
+import { removeStartAtFromUrl } from "@/modules/survey/link/lib/start-at";
 import { getUserIdFromSearchParams } from "@/modules/survey/link/lib/user-id";
 import { getSurveyLanguageTag, getWebAppLocale, isRTLLanguage } from "@/modules/survey/link/lib/utils";
 import { SurveyInline } from "@/modules/ui/components/survey";
@@ -121,9 +122,7 @@ export const SurveyClientWrapper = ({
 
     // Clean up invalid startAt from URL to prevent confusion
     if (!isValid && globalThis.window !== undefined) {
-      const url = new URL(globalThis.location.href);
-      url.searchParams.delete("startAt");
-      globalThis.history.replaceState({}, "", url.toString());
+      removeStartAtFromUrl(globalThis.window);
     }
 
     return isValid;
