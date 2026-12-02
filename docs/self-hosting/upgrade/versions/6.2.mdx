@@ -12,6 +12,7 @@ icon: "arrow-up-right-dots"
 - The permission schema changes for the new [Dashboard viewer role](/self-hosting/upgrade/versions/dashboard-viewer), so permission preparation is needed.
 - Published surveys are locked, and every question and answer option gets a code during the migration. See [question codes](/self-hosting/upgrade/versions/question-codes).
 - Charts and dashboards get an API and MCP tools, and the Cube model files change. See [charts and dashboards API](/self-hosting/upgrade/versions/charts-dashboards).
+- The Feedback Records screen now reads the public API, so self-hosted Unify Feedback deployments need working [Feedback Records gateway routing](#feedback-records-gateway-routing).
 - Attachment exports build in the background and need a new bucket permission, and four jobs move to dedicated queues. See [attachment exports](/self-hosting/upgrade/versions/attachment-exports).
 - The bundled Valkey moves to 9.1.2 on Docker Compose and Helm. One-click keeps the 8.1.9 image from 6.1 until
   you change it by hand; see [Valkey 9](/self-hosting/upgrade/versions/valkey-9).
@@ -24,12 +25,29 @@ icon: "arrow-up-right-dots"
 | --- | --- |
 | Everyone | Plan a maintenance window. Permission preparation needs the current schema digest; see [schema changes](/self-hosting/upgrade/prepare#schema-changes). The migration also backfills question codes and user activity, so allow extra time on large databases. |
 | Kubernetes with `upgrade.mode: online` | Set `upgrade.mode: maintenance` for this upgrade. Online mode refuses 6.1 → 6.2. See [Dashboard viewer role](/self-hosting/upgrade/versions/dashboard-viewer). |
+| Unify Feedback behind a custom ingress or load balancer | Route the public Feedback Records API through a gateway with Formbricks authorization. See [Feedback Records gateway routing](#feedback-records-gateway-routing). |
 | Docker Compose and one-click | Add the Cube query timeout and PostgreSQL shared memory, and use the 6.2 Cube image and model files. See [Cube memory](/self-hosting/upgrade/versions/cube-memory). |
 | Bundled Valkey | Back up the Valkey volume before the image changes. See [Valkey 9](/self-hosting/upgrade/versions/valkey-9). |
 | Helm with the bundled PostgreSQL | Move any Cube database settings from `cube.envFrom` or the app Secret to `cube.env`. See [Helm and the bundled database](/self-hosting/upgrade/versions/helm-bundled-database). |
 | Your own S3 bucket or job consumer | Add `s3:AbortMultipartUpload` and serve the four dedicated queues. See [attachment exports](/self-hosting/upgrade/versions/attachment-exports). |
 | API and MCP clients | Check the [integration changes](#integration-changes-requiring-action) below. |
 | Audit logging with `AUDIT_LOG_ENABLED=1` | Check that your Enterprise licence includes audit logs. Without it, audit events stop as soon as you upgrade. The 3-day grace period only covers a licence that lapses later. |
+
+### Feedback Records gateway routing
+
+In 6.1, the Feedback Records screen reads Hub through the web application's server actions. In 6.2,
+the browser calls `/api/v3/feedbackRecords` and `/api/v3/feedbackRecords/count` instead. These public
+requests need gateway authorization and forwarding to Hub, even if the screen worked before the upgrade.
+
+The production web application returns an empty `404` when these requests reach it directly. The screen
+then shows **Failed to load feedback records**, and API clients using the same route also fail.
+
+For Helm, `envoy.enabled` and `envoy.formbricks.routes.feedbackRecords` both default to `false` in
+chart 6.2.0. Enable the Feedback Records routes in a configured Envoy deployment and send public traffic
+through its proxy. Setting `envoy.formbricks.routes.feedbackRecords: true` alone does not install a
+controller or change an existing ingress that still sends requests directly to the web application.
+Follow [Feedback Records routes](/self-hosting/configuration/envoy#feedback-records-routes) for the
+route configuration, authorization requirements and verification steps.
 
 ### Patch actions
 
@@ -65,6 +83,7 @@ Because the permission schema changes, permission preparation asks you to confir
 
 - Users can sign in and see the surveys they should. Owners, managers and members work as before.
 - You can submit a survey response, and API keys work for what they're allowed to do.
+- For Unify Feedback, Feedback Records loads, refreshes and filters, and an authorized API client can list records.
 - Dashboard charts load in the app and through an authorized API or MCP client.
 - **Download attachments** on a survey with files sends an email with a download link, and the ZIP downloads.
 - Only then invite anyone as a Dashboard viewer.
