@@ -13,7 +13,7 @@ import {
 } from "./crypto";
 
 /**
- * ENG-1825 (ADR 0063): carries legacy 2FA setups into Better Auth's `TwoFactor` table, so a user who set
+ * ENG-1825 (ADR 0066): carries legacy 2FA setups into Better Auth's `TwoFactor` table, so a user who set
  * up an authenticator before Better Auth keeps it and their unused backup codes, with no re-enrollment.
  *
  * **Scope.** Users with `twoFactorEnabled`, a `twoFactorSecret` and no `TwoFactor` row (they set 2FA up on

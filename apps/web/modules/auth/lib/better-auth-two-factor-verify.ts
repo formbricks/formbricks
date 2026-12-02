@@ -193,7 +193,7 @@ const refuseUnreadable = async (
 
 /**
  * `/two-factor/verify-totp`: copy an old setup if the row is missing, refuse an unreadable setup with a
- * coded error, and refuse a code that was already accepted (ENG-7599, ADR 0062).
+ * coded error, and refuse a code that was already accepted (ENG-7599, ADR 0065).
  *
  * The reuse check finds the step the code matches with Better Auth's own OTP primitive and claims it on
  * `TwoFactor.lastAcceptedStep`. If no step matches, or the step was already claimed, the code is rewritten

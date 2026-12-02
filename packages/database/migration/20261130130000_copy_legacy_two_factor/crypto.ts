@@ -4,7 +4,7 @@ import { sha256 } from "@noble/hashes/sha2.js";
 import { createDecipheriv } from "node:crypto";
 
 /**
- * The two ciphers this migration needs, copied rather than imported (ADR 0063).
+ * The two ciphers this migration needs, copied rather than imported (ADR 0066).
  *
  * - The legacy `User.twoFactorSecret` / `User.backupCodes` envelope from `apps/web/lib/crypto.ts`
  *   (`symmetricDecrypt`): AES-256-GCM as `<iv>:<ciphertext>:<tag>`, or AES-256-CBC as `<iv>:<ciphertext>`

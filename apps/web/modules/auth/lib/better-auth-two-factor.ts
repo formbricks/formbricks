@@ -25,7 +25,7 @@ export const twoFactorPlugin = twoFactor({
  *  1. ENG-1825: over HTTP, a verify request that carries a session is refused: only a sign-in challenge
  *     may check a code there, with Better Auth's attempt budget, lockout and audit. First, so a refused
  *     request claims no TOTP step. See two-factor-http-verify-gate.ts.
- *  2. ENG-7599 / ADR 0062: refuse an authenticator code that was already accepted (the code rewrite is
+ *  2. ENG-7599 / ADR 0065: refuse an authenticator code that was already accepted (the code rewrite is
  *     load-bearing), refuse an unreadable setup with a coded error, clean a typed backup code up, and copy
  *     a setup that only lives in the old User columns (insert-only). See better-auth-two-factor-verify.ts.
  *

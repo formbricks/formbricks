@@ -7,7 +7,7 @@ import { AUTHENTICATOR_CODE_DIGITS } from "./authenticator-code";
 
 /**
  * The authenticator-code shape `twoFactor()` is configured with in auth.ts, shared so the step finder
- * below and Better Auth's own verify can never disagree on it (ADR 0062's parity test pins the rest).
+ * below and Better Auth's own verify can never disagree on it (ADR 0065's parity test pins the rest).
  */
 export const TOTP_OPTIONS = { digits: AUTHENTICATOR_CODE_DIGITS, period: 30 } as const;
 

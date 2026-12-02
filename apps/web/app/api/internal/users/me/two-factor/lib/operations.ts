@@ -137,7 +137,7 @@ const setupNotStarted = ({ requestId, instance }: TRequestContext): Response =>
 const sessionGone = ({ requestId, instance }: TRequestContext): Response =>
   problemUnauthorized(requestId, "Session required", instance);
 
-/** The verify hook could not decrypt the setup with the configured keys (ADR 0062). Logged by the hook. */
+/** The verify hook could not decrypt the setup with the configured keys (ADR 0065). Logged by the hook. */
 const unreadable = ({ requestId, instance }: TRequestContext): Response =>
   problemInternalError(requestId, TWO_FACTOR_UNREADABLE_MESSAGE, instance, "two_factor_unreadable");
 
@@ -244,7 +244,7 @@ export async function startTwoFactorEnrollmentOperation({
 
 /**
  * Confirm the pending setup with `verifyTOTP`: the `Set-Cookie` headers of the session Better Auth replaced,
- * or the response to answer with. The root verify hook refuses a reused code (ADR 0062), which answers like
+ * or the response to answer with. The root verify hook refuses a reused code (ADR 0065), which answers like
  * a wrong one.
  */
 const confirmPendingSetup = async (

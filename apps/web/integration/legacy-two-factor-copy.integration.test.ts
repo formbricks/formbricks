@@ -19,7 +19,7 @@ import { waitForBlockOn } from "./postgres-locks";
 
 /**
  * ENG-1825 against real Postgres: the 6.3 data migration carries legacy 2FA setups into Better Auth's
- * `TwoFactor` table insert-only, and Better Auth reads what it wrote (the parity guarantee of ADR 0063).
+ * `TwoFactor` table insert-only, and Better Auth reads what it wrote (the parity guarantee of ADR 0066).
  */
 const KEYS = { encryptionKey: ENCRYPTION_KEY, betterAuthSecret: AUTH_SECRET };
 const runCopy = () => copyLegacyTwoFactor(prisma, KEYS);

@@ -22,7 +22,7 @@ vi.mock("@/modules/ee/audit-logs/lib/handler", async (importOriginal) => {
 });
 
 /**
- * The verify hooks against real Postgres and Valkey, through the real `auth` instance (ENG-7599, ADR 0062):
+ * The verify hooks against real Postgres and Valkey, through the real `auth` instance (ENG-7599, ADR 0065):
  * a reused authenticator code is refused across challenges, concurrently and at step-up; the step finder
  * agrees with Better Auth's verify; an unreadable setup gets the coded error without touching the lockout;
  * and a setup that only lives in the old `User` columns is copied on first use, insert-only.
@@ -227,7 +227,7 @@ describe("reused authenticator codes (ENG-7599)", () => {
   });
 });
 
-describe("parity with Better Auth's verify (ADR 0062)", () => {
+describe("parity with Better Auth's verify (ADR 0065)", () => {
   test("the step finder matches exactly the codes Better Auth accepts", async () => {
     await createUser("parity@example.com");
     const secret = await enrol("parity@example.com");
