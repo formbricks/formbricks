@@ -56,6 +56,23 @@ export class BrandKitImagesPlanRequiredError extends Error {
   }
 }
 
+/** A kit's image fields: the logo, favicon, link preview image, and the styling (its background). */
+export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" | "styling";
+
+/**
+ * A save sets a new image filed outside the kit's own storage folder (`/storage/{brandKitId}/public/…`):
+ * a file under a workspace could be deleted with that workspace while the save commits (ADR-0065). An
+ * image the kit already shows, such as an upgraded kit's logo under its workspace, stays valid (422).
+ */
+export class BrandKitImageLocationError extends Error {
+  constructor(readonly field: TBrandKitImageField) {
+    super(
+      `${field} names a stored file outside this brand kit. Upload the image to the brand kit, or use an http(s) URL.`
+    );
+    this.name = "BrandKitImageLocationError";
+  }
+}
+
 /** What still uses a kit: its surveys (the first few, and how many), its Workspace defaults, the org default. */
 export type TBrandKitUsage = {
   surveys: { id: string; name: string; workspaceId: string; workspaceName: string }[];

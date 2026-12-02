@@ -4,6 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
+import type { TBrandKitImageField } from "./kit-errors";
 
 /**
  * A brand kit's images (logo, favicon, link preview image, background) are filed under the kit,
@@ -26,30 +27,70 @@ export type TBrandKitImageFields = Readonly<{
 
 const MAX_JSON_DEPTH = 8;
 
+/** Every string in `value`, walking nested objects and arrays. */
+const stringsIn = (value: unknown, depth = 0): string[] => {
+  if (depth > MAX_JSON_DEPTH || value === null || value === undefined) return [];
+  if (typeof value === "string") return [value];
+  if (typeof value === "object") return Object.values(value).flatMap((item) => stringsIn(item, depth + 1));
+  return [];
+};
+
+/** The storage key of a public storage file URL; `null` for anything else, or a name that does not decode. */
+const publicStorageKeyOf = (url: string): string | null => {
+  const parsed = parseStorageFileUrl(url);
+  if (parsed?.accessType !== "public") return null;
+  try {
+    return `${parsed.storageId}/public/${decodeURIComponent(parsed.fileName)}`;
+  } catch {
+    // A name that does not decode reaches no object.
+    return null;
+  }
+};
+
 /**
  * The storage keys of the public files the strings in `value` point at (`/storage/{id}/public/{file}`,
  * relative or absolute), walking nested objects and arrays. The key is the one the storage route reads:
  * `{id}/public/{file name, decoded once}`.
  */
-export const publicStorageKeysIn = (value: unknown, depth = 0): Set<string> => {
+export const publicStorageKeysIn = (value: unknown): Set<string> => {
   const keys = new Set<string>();
-  if (depth > MAX_JSON_DEPTH || value === null || value === undefined) return keys;
-  if (typeof value === "string") {
-    const parsed = parseStorageFileUrl(value);
-    if (parsed?.accessType !== "public") return keys;
-    try {
-      keys.add(`${parsed.storageId}/public/${decodeURIComponent(parsed.fileName)}`);
-    } catch {
-      // A name that does not decode reaches no object.
-    }
-    return keys;
-  }
-  if (typeof value === "object") {
-    for (const item of Object.values(value)) {
-      for (const key of publicStorageKeysIn(item, depth + 1)) keys.add(key);
-    }
+  for (const url of stringsIn(value)) {
+    const key = publicStorageKeyOf(url);
+    if (key) keys.add(key);
   }
   return keys;
+};
+
+const IMAGE_FIELDS: ReadonlyArray<TBrandKitImageField> = [
+  "logo",
+  "faviconUrl",
+  "linkPreviewImageUrl",
+  "styling",
+];
+
+/**
+ * The first image field of a save that names a stored file the kit can't keep: one outside the kit's own
+ * public folder (`/storage/{brandKitId}/public/…`) that the kit does not already show. `null` when the
+ * save is fine: the kit's own uploads, http(s) URLs, removals, and images it already shows (an upgraded
+ * kit's logo under its workspace). Workspace deletion keeps only the files kits show when it reads them,
+ * so a save adding a reference to a workspace's file could race it; refusing new ones closes that race.
+ */
+export const findForeignKitImageField = (
+  brandKitId: string,
+  stored: TBrandKitImageFields,
+  update: Partial<TBrandKitImageFields>
+): TBrandKitImageField | null => {
+  const shown = brandKitImageKeys(stored);
+  const isKept = (url: string): boolean => {
+    const parsed = parseStorageFileUrl(url);
+    if (!parsed) return true;
+    const key = publicStorageKeyOf(url);
+    return key !== null && (parsed.storageId === brandKitId || shown.has(key));
+  };
+  return (
+    IMAGE_FIELDS.find((field) => update[field] !== undefined && !stringsIn(update[field]).every(isKept)) ??
+    null
+  );
 };
 
 /** Every public storage file a kit shows: its logo, favicon, link preview image and styling (background). */

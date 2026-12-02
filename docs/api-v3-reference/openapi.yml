@@ -8555,8 +8555,11 @@ paths:
         Narrowing the availability while a workspace it would leave still uses the kit — its surveys, or as
         its Workspace default kit — answers **409** `brand_kit_availability_in_use` with what uses it in
         `details`, and nothing is saved. A workspace id that is not the organization's is a **422**. Images
-        are uploaded first with the existing upload flow; a new favicon or link preview image needs a plan that
-        can remove branding (**403** `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
+        are http(s) URLs or files uploaded to the kit (`/storage/{brandKitId}/public/…`): a new image stored
+        under another folder (the logo, favicon, link preview image or styling background) is a **422**
+        `brand_kit_image_location` naming the field, while an image the kit already has stays valid. A new
+        favicon or link preview image needs a plan that can remove branding (**403**
+        `brand_kit_images_plan_required`). Custom CSS follows the workspace CSS
         rules: constructs the processor removes come back as top-level `warnings`.
 
         Organization owners and managers, or an API key of the kit's organization with Access Control write.
@@ -12562,6 +12565,7 @@ components:
             - bad_request
             - brand_kit_availability_in_use
             - brand_kit_changed
+            - brand_kit_image_location
             - brand_kit_images_plan_required
             - brand_kit_in_use
             - brand_kit_limit_reached
@@ -20300,7 +20304,7 @@ components:
           pattern: ^#(?:[A-Fa-f0-9]{3}|[A-Fa-f0-9]{4}|[A-Fa-f0-9]{6}|[A-Fa-f0-9]{8})$
     BrandKitLogo:
       type: object
-      description: 'A logo: an uploaded image''s storage path (`/storage/…`) or an http(s) URL, up to 4096 characters, and an optional background color behind it. Upload the file first with the existing upload flow.'
+      description: 'A logo: an http(s) URL, or the storage path (`/storage/{brandKitId}/public/…`) of an image uploaded to the kit, up to 4096 characters, and an optional background color behind it. A new storage path under another folder is a **422** `brand_kit_image_location`; a logo the kit already has stays valid.'
       additionalProperties: false
       properties:
         url:
@@ -20896,7 +20900,7 @@ components:
             - string
             - 'null'
           maxLength: 4096
-          description: A storage path (`/storage/…`) or an http(s) URL. Setting a new one needs a plan that can remove branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
+          description: An http(s) URL, or the storage path of an image uploaded to the kit (`/storage/{brandKitId}/public/…`). A new storage path under another folder is a **422** `brand_kit_image_location` naming the field; an image the kit already has stays valid. Setting a new one needs a plan that can remove branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
         linkPreviewImageUrl:
           type:
             - string

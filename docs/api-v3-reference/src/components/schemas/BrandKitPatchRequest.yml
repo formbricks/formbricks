@@ -54,8 +54,10 @@ properties:
       - "null"
     maxLength: 4096
     description: >-
-      A storage path (`/storage/…`) or an http(s) URL. Setting a new one needs a plan that can remove
-      branding (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
+      An http(s) URL, or the storage path of an image uploaded to the kit (`/storage/{brandKitId}/public/…`).
+      A new storage path under another folder is a **422** `brand_kit_image_location` naming the field;
+      an image the kit already has stays valid. Setting a new one needs a plan that can remove branding
+      (**403** `brand_kit_images_plan_required`); keeping or removing one never does.
   linkPreviewImageUrl:
     type:
       - string

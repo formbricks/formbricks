@@ -5,6 +5,7 @@ import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
 import {
   brandKitImageKeys,
   deleteBrandKitFilesBestEffort,
+  findForeignKitImageField,
   isBrandKitImageFile,
   isBrandKitStorageId,
   readKitReferencedKeys,
@@ -64,6 +65,50 @@ describe("brandKitImageKeys", () => {
         })
       )
     ).toEqual(new Set());
+  });
+});
+
+describe("findForeignKitImageField", () => {
+  const stored = kit({
+    logo: { url: `/storage/${WS}/public/logo.png` },
+    styling: { background: { bg: `/storage/${ENV}/public/bg.jpg`, bgType: "upload" } },
+  });
+
+  test("allows the kit's own uploads, http(s) URLs, removals and images the kit already shows", () => {
+    expect(
+      findForeignKitImageField(KIT, stored, {
+        logo: { url: `https://app.example.com/storage/${KIT}/public/new.png` },
+        faviconUrl: "https://cdn.example.com/favicon.ico",
+        linkPreviewImageUrl: null,
+        styling: { background: { bg: `/storage/${ENV}/public/bg.jpg`, bgType: "upload" } },
+      })
+    ).toBeNull();
+    expect(
+      findForeignKitImageField(KIT, stored, { logo: { url: `/storage/${WS}/public/logo.png` } })
+    ).toBeNull();
+    expect(findForeignKitImageField(KIT, stored, {})).toBeNull();
+  });
+
+  test("names the first field with a new file under another storage folder, or a private one", () => {
+    expect(findForeignKitImageField(KIT, stored, { faviconUrl: `/storage/${WS}/public/favicon.ico` })).toBe(
+      "faviconUrl"
+    );
+    expect(
+      findForeignKitImageField(KIT, stored, {
+        styling: { background: { bg: `/storage/${WS}/public/logo.png`, bgType: "upload" } },
+      })
+    ).toBeNull();
+    expect(
+      findForeignKitImageField(KIT, stored, {
+        styling: { background: { bg: `/storage/${WS}/public/other.jpg`, bgType: "upload" } },
+      })
+    ).toBe("styling");
+    expect(findForeignKitImageField(KIT, stored, { logo: { url: `/storage/${KIT}/private/x.png` } })).toBe(
+      "logo"
+    );
+    expect(
+      findForeignKitImageField(KIT, stored, { linkPreviewImageUrl: `/storage/${WS}/public/bad%E0.png` })
+    ).toBe("linkPreviewImageUrl");
   });
 });
 

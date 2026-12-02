@@ -102,6 +102,7 @@ export const zProblem = z.object({
       "bad_request",
       "brand_kit_availability_in_use",
       "brand_kit_changed",
+      "brand_kit_image_location",
       "brand_kit_images_plan_required",
       "brand_kit_in_use",
       "brand_kit_limit_reached",

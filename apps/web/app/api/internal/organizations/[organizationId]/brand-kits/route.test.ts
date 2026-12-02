@@ -76,6 +76,7 @@ vi.mock("server-only", () => ({}));
 const {
   BrandKitAvailabilityInUseError,
   BrandKitChangedError,
+  BrandKitImageLocationError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitNameTakenError,
@@ -340,6 +341,20 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
 
     expect(response.status).toBe(403);
     expect((await response.json()).code).toBe("brand_kit_images_plan_required");
+  });
+
+  test("answers 422 brand_kit_image_location for a new image filed outside the kit", async () => {
+    mocks.update.mockRejectedValueOnce(new BrandKitImageLocationError("logo"));
+
+    const response = await PATCH(
+      write("PATCH", kitUrl, { logo: { url: "/storage/ws/public/other.png" } }),
+      kitContext
+    );
+
+    expect(response.status).toBe(422);
+    const body = await response.json();
+    expect(body.code).toBe("brand_kit_image_location");
+    expect(body.invalid_params[0].name).toBe("logo");
   });
 
   test("refuses an image URL that is not a storage or http(s) URL", async () => {

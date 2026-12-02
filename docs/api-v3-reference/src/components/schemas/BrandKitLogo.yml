@@ -1,7 +1,8 @@
 type: object
 description: >-
-  A logo: an uploaded image's storage path (`/storage/…`) or an http(s) URL, up to 4096 characters, and
-  an optional background color behind it. Upload the file first with the existing upload flow.
+  A logo: an http(s) URL, or the storage path (`/storage/{brandKitId}/public/…`) of an image uploaded to
+  the kit, up to 4096 characters, and an optional background color behind it. A new storage path under
+  another folder is a **422** `brand_kit_image_location`; a logo the kit already has stays valid.
 additionalProperties: false
 properties:
   url:

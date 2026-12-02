@@ -8,6 +8,7 @@ import { projectBrandKitsAfterCommit } from "./authorization";
 import { invalidateBrandKitCaches } from "./kit-cache";
 import {
   BrandKitChangedError,
+  BrandKitImageLocationError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitLimitReachedError,
@@ -43,7 +44,8 @@ vi.mock("@/modules/custom-css/lib/access", async (importOriginal) => ({
 }));
 vi.mock("./authorization", () => ({ projectBrandKitsAfterCommit: vi.fn() }));
 vi.mock("./kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
-vi.mock("./kit-storage", () => ({
+vi.mock("./kit-storage", async (importOriginal) => ({
+  findForeignKitImageField: (await importOriginal<typeof import("./kit-storage")>()).findForeignKitImageField,
   deleteBrandKitFilesBestEffort: vi.fn(),
   selectUnreferencedLegacyKitKeys: vi.fn(),
 }));
@@ -385,6 +387,31 @@ describe("updateBrandKit", () => {
     expect(vi.mocked(prisma.brandKit.update).mock.calls[0][0].data).toEqual({
       faviconUrl: "https://cdn.example.com/f.ico",
     });
+  });
+
+  // CodeRabbit 4765585426: a new image filed under a workspace could be deleted with that workspace while
+  // the save commits, so new images must be the kit's own uploads.
+  test("a new image filed outside the kit is refused naming the field; the kit's own uploads are saved", async () => {
+    const update = { organizationId: "org-1", brandKitId: "kit-1", isRemoveBrandingAllowed: true };
+
+    await expect(
+      updateBrandKit({ ...update, linkPreviewImageUrl: "/storage/ws-1/public/preview.png" })
+    ).rejects.toEqual(new BrandKitImageLocationError("linkPreviewImageUrl"));
+    expect(prisma.brandKit.update).not.toHaveBeenCalled();
+
+    await updateBrandKit({ ...update, linkPreviewImageUrl: "/storage/kit-1/public/preview.png" });
+    expect(vi.mocked(prisma.brandKit.update).mock.calls[0][0].data).toEqual({
+      linkPreviewImageUrl: "/storage/kit-1/public/preview.png",
+    });
+  });
+
+  test("an upgraded kit's stored logo under its workspace stays valid when saved unchanged", async () => {
+    const logo = { url: "/storage/ws-1/public/logo.png", bgColor: "#ffffff" };
+    vi.mocked(prisma.brandKit.findUniqueOrThrow).mockResolvedValue({ ...before, logo } as never);
+
+    await updateBrandKit({ organizationId: "org-1", brandKitId: "kit-1", logo });
+
+    expect(vi.mocked(prisma.brandKit.update).mock.calls[0][0].data).toEqual({ logo });
   });
 
   test("a kit of another organization is not found, before and under the lock", async () => {

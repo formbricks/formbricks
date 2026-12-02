@@ -5,6 +5,7 @@ import { can } from "@/lib/authorization";
 import { resolveBrandKitMcpReach } from "@/modules/brand-kits/lib/authorization";
 import {
   BrandKitAvailabilityInUseError,
+  BrandKitImageLocationError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitLimitReachedError,
@@ -384,6 +385,24 @@ describe("patch", () => {
 
     expect(response.status).toBe(403);
     expect((await json(response)).code).toBe("brand_kit_images_plan_required");
+  });
+
+  test("a new image filed outside the kit answers 422 brand_kit_image_location naming the field", async () => {
+    vi.mocked(updateBrandKit).mockRejectedValue(new BrandKitImageLocationError("faviconUrl"));
+
+    const response = await patchV3BrandKit({
+      ...base,
+      authentication: session,
+      brandKitId,
+      body: { faviconUrl: "/storage/clws111111111111111111111/public/fav.png" },
+    });
+
+    expect(response.status).toBe(422);
+    const body = await json(response);
+    expect(body.code).toBe("brand_kit_image_location");
+    expect(body.invalid_params).toEqual([
+      expect.objectContaining({ name: "faviconUrl", code: "invalid_reference" }),
+    ]);
   });
 });
 

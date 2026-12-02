@@ -13,6 +13,7 @@ import {
 import {
   BrandKitAvailabilityInUseError,
   BrandKitChangedError,
+  BrandKitImageLocationError,
   BrandKitImagesPlanRequiredError,
   BrandKitInUseError,
   BrandKitLimitReachedError,
@@ -109,6 +110,13 @@ export const brandKitErrorToProblem = (
       instance,
       code: "brand_kit_limit_reached",
       details: { count: error.count, limit: error.limit },
+    });
+  }
+  if (error instanceof BrandKitImageLocationError) {
+    return problemUnprocessableContent(requestId, error.message, {
+      instance,
+      code: "brand_kit_image_location",
+      invalid_params: [{ name: error.field, reason: error.message, code: "invalid_reference" }],
     });
   }
   if (error instanceof BrandKitImagesPlanRequiredError) {
