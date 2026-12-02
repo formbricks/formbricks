@@ -52,9 +52,13 @@ export const FreshBrandKitNotice = ({
         </Link>
       </DialogBody>
       <DialogFooter>
-        <Button variant="secondary" asChild>
-          <Link href={brandKitEditorPath(organizationId, kit.id)}>
-            {t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}
+        <Button variant="secondary" asChild className="min-w-0">
+          <Link
+            href={brandKitEditorPath(organizationId, kit.id)}
+            title={t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}>
+            <span className="truncate">
+              {t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}
+            </span>
           </Link>
         </Button>
         <Button onClick={onContinue}>{t("common.continue")}</Button>

@@ -86,11 +86,15 @@ export const WorkspaceBrandKitCard = ({
           </output>
         )}
         {canEditBrandKits && (
-          <div>
-            <Button asChild variant="outline" size="sm">
-              <Link href={brandKitEditorPath(workspace.organizationId, selected.id)}>
+          <div className="min-w-0">
+            <Button asChild variant="outline" size="sm" className="max-w-full">
+              <Link
+                href={brandKitEditorPath(workspace.organizationId, selected.id)}
+                title={t("workspace.look.edit_brand_kit", { name: selected.name })}>
                 <ExternalLinkIcon />
-                {t("workspace.look.edit_brand_kit", { name: selected.name })}
+                <span className="truncate">
+                  {t("workspace.look.edit_brand_kit", { name: selected.name })}
+                </span>
               </Link>
             </Button>
           </div>
