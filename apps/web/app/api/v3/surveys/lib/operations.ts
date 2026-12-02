@@ -77,6 +77,7 @@ import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,
+  V3SurveyBrandKitChangedError,
   V3SurveyStaleError,
   V3SurveyStoredDocumentError,
   assertV3SurveyPrecondition,
@@ -1055,6 +1056,11 @@ export function mapV3SurveyPatchError(
 
   if (err instanceof V3SurveyTargetingChangedError) {
     log.warn({ statusCode: 409, workspaceId }, "Survey targeting changed while the request was in flight");
+    return problemConflict(requestId, err.message, instance);
+  }
+
+  if (err instanceof V3SurveyBrandKitChangedError) {
+    log.warn({ statusCode: 409, workspaceId }, "Survey brand kit changed while the request was in flight");
     return problemConflict(requestId, err.message, instance);
   }
 

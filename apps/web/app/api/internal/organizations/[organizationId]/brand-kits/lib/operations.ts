@@ -1,5 +1,5 @@
 import "server-only";
-import { brandKitErrorToProblem } from "@/app/api/v3/brand-kits/lib/problems";
+import { brandKitErrorToProblem, brandKitNameLimitProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import {
   createdResponse,
   noContentResponse,
@@ -32,6 +32,7 @@ import type {
   TOrganizationDefaultBrandKitBody,
   TOrganizationDefaultBrandKitResource,
 } from "../schemas";
+import { serializeBrandKit, serializeBrandKitSummary, serializeBrandKitWorkspaceRow } from "../serializers";
 import { requireBrandKitAccess, requireBrandKitsOrgAccess } from "./access";
 
 type TRequestContext = {
@@ -56,7 +57,8 @@ const toProblem = (error: unknown, requestId: string, instance?: string): Respon
 export async function listBrandKitsOperation(context: TRequestContext): Promise<Response> {
   const access = await requireBrandKitsOrgAccess(context);
   if (access instanceof Response) return access;
-  return successResponse(await listBrandKits(access.organizationId), { requestId: context.requestId });
+  const kits = await listBrandKits(access.organizationId);
+  return successResponse(kits.map(serializeBrandKitSummary), { requestId: context.requestId });
 }
 
 /** A new kit. Every plan has one; another needs the plan (`getMultipleBrandKitsPermission`). */
@@ -66,6 +68,8 @@ export async function createBrandKitOperation({
   ...context
 }: TRequestContext & { body: TBrandKitCreateBody }): Promise<Response> {
   if (auditLog) auditLog.newObject = { ...body };
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   const access = await requireBrandKitsOrgAccess(context);
   if (access instanceof Response) return access;
   if (auditLog) auditLog.organizationId = access.organizationId;
@@ -86,7 +90,9 @@ export async function createBrandKitOperation({
     auditLog.targetId = created.id;
     auditLog.newObject = { name: kit?.name ?? body.name };
   }
-  return createdResponse(kit, {
+  // Deleted again before it could be read back: the same 403 as any kit the caller can't reach.
+  if (!kit) return problemForbidden(context.requestId, undefined, context.instance);
+  return createdResponse(serializeBrandKit(kit), {
     location: `${basePath(access.organizationId)}/${created.id}`,
     requestId: context.requestId,
   });
@@ -101,7 +107,7 @@ export async function getBrandKitOperation({
 
   const kit = await getBrandKit(access.organizationId, brandKitId);
   if (!kit) return problemForbidden(context.requestId, undefined, context.instance);
-  return successResponse(kit, { requestId: context.requestId });
+  return successResponse(serializeBrandKit(kit), { requestId: context.requestId });
 }
 
 /**
@@ -119,6 +125,8 @@ export async function updateBrandKitOperation({
     auditLog.targetId = brandKitId;
     auditLog.newObject = { ...body };
   }
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   const access = await requireBrandKitAccess({ ...context, brandKitId });
   if (access instanceof Response) return access;
   if (auditLog) auditLog.organizationId = access.organizationId;
@@ -151,7 +159,7 @@ export async function updateBrandKitOperation({
     };
   }
   return successResponse(
-    { kit: result.kit, customCssWarnings: result.customCssWarnings },
+    { kit: serializeBrandKit(result.kit), customCssWarnings: result.customCssWarnings },
     { requestId: context.requestId }
   );
 }
@@ -167,9 +175,8 @@ export async function listBrandKitWorkspacesOperation({
   const access = await requireBrandKitAccess({ ...context, brandKitId });
   if (access instanceof Response) return access;
   try {
-    return successResponse(await getBrandKitWorkspaces(access.organizationId, brandKitId), {
-      requestId: context.requestId,
-    });
+    const rows = await getBrandKitWorkspaces(access.organizationId, brandKitId);
+    return successResponse(rows.map(serializeBrandKitWorkspaceRow), { requestId: context.requestId });
   } catch (error) {
     return toProblem(error, context.requestId, context.instance);
   }

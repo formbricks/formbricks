@@ -40,8 +40,9 @@ patch:
   description: |
     Sets `defaultBrandKitId`, the kit new workspaces start with. It does not change where the kit is
     available. Organization owners and managers only, or an API key of the organization with Access
-    Control write (**403** otherwise). A kit that is not the organization's answers **422** naming
-    `defaultBrandKitId`. Audited.
+    Control write (**403** otherwise). A kit that is not the organization's, unknown or of another
+    organization, answers **422** `invalid_reference` naming `defaultBrandKitId`. With `expectedUpdatedAt`,
+    an organization changed since your read answers **409** and nothing is written. Audited.
   tags:
     - V3 Organizations
   parameters:
@@ -59,6 +60,13 @@ patch:
             defaultBrandKitId:
               type: string
               format: cuid2
+            expectedUpdatedAt:
+              type: string
+              format: date-time
+              description: >-
+                Optimistic-concurrency precondition: the organization's `updatedAt` from your last read. The
+                kit is set only if the organization hasn't changed since; otherwise nothing is written and the
+                request answers **409**. Omit it to set the kit on the organization as it is stored.
         example:
           defaultBrandKitId: clkit000000000000000000001
   responses:
@@ -80,7 +88,24 @@ patch:
     "403":
       $ref: ../components/responses/V3Forbidden.yml
     "404":
-      $ref: ../components/responses/V3BrandKitNotFound.yml
+      description: >-
+        Not Found — the kit was deleted after the request checked it. A kit that is not one of the
+        organization's answers **422** instead.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "409":
+      $ref: ../components/responses/V3DefaultBrandKitStale.yml
     "422":
       $ref: ../components/responses/V3UnprocessableContent.yml
     "429":

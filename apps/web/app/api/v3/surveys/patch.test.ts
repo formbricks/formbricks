@@ -36,7 +36,13 @@ import {
   normalizeSurveyScheduling,
   reconcileDueSurveySchedules,
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
-import { V3SurveyArchivedError, V3SurveyStaleError, executeV3SurveyPatch, patchV3Survey } from "./patch";
+import {
+  V3SurveyArchivedError,
+  V3SurveyBrandKitChangedError,
+  V3SurveyStaleError,
+  executeV3SurveyPatch,
+  patchV3Survey,
+} from "./patch";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
 import { ZV3CreateSurveyBody } from "./schemas";
 import {
@@ -446,6 +452,32 @@ describe("patchV3Survey", () => {
       const data = vi.mocked(prisma.survey.update).mock.calls[0]?.[0].data;
       expect(data).not.toHaveProperty("brandKit");
       expect(data).toMatchObject({ name: "Renamed" });
+      // The kept kit is the one the write lands on: another save that moved the survey makes it miss.
+      expect(vi.mocked(prisma.survey.update).mock.calls[0]?.[0].where).toMatchObject({
+        brandKitId: storedKitId,
+      });
+    });
+
+    test("a patch that sends no kit doesn't hold the write to one", async () => {
+      await patchV3Survey(surveyOnKit, { name: "Renamed" }, { organizationId: "org_1", actor });
+
+      expect(vi.mocked(prisma.survey.update).mock.calls[0]?.[0].where).not.toHaveProperty("brandKitId");
+    });
+
+    test("answers a survey moved to another kit after the read with a conflict, not the other kit", async () => {
+      vi.mocked(prisma.survey.update).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("no rows", { code: "P2025", clientVersion: "7" })
+      );
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+        updatedAt: surveyOnKit.updatedAt,
+        archivedAt: null,
+        segmentId: null,
+        brandKitId: aegKitId,
+      } as never);
+
+      await expect(
+        patchV3Survey(surveyOnKit, { brandKitId: storedKitId }, { organizationId: "org_1", actor })
+      ).rejects.toBeInstanceOf(V3SurveyBrandKitChangedError);
     });
 
     test("a malformed kit id is refused before anything else", async () => {

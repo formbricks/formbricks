@@ -59,7 +59,7 @@ describe("ZBrandKitUpdateBody", () => {
       (n: number) => styling({ logo: { bgColor: text(n) } }),
     ],
   ])("takes %s at %i characters and refuses one more", (field, max, build) => {
-    expect(refusedAt(build(max))?.filter((path) => path === field) ?? []).toEqual([]);
+    expect(parse(build(max)).success).toBe(true);
     expect(refusedAt(build(max + 1))).toContain(field);
   });
 

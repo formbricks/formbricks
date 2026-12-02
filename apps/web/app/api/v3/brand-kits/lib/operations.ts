@@ -26,7 +26,7 @@ import {
   getRemoveBrandingPermission,
 } from "@/modules/ee/license-check/lib/utils";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "./access";
-import { brandKitErrorToProblem } from "./problems";
+import { brandKitErrorToProblem, brandKitNameLimitProblem } from "./problems";
 import type { TV3BrandKitCreateBody, TV3BrandKitPatchBody } from "./schemas";
 import { type TV3BrandKitResource, narrowV3BrandKitToWorkspaces, serializeV3BrandKit } from "./serializers";
 
@@ -133,6 +133,8 @@ export async function createV3BrandKit({
 }: TContext & { body: TV3BrandKitCreateBody }): Promise<Response> {
   const { auditLog } = context;
   if (auditLog) auditLog.newObject = { name: body.name };
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   try {
     const access = await requireV3BrandKitsAccess({
       ...context,
@@ -196,6 +198,8 @@ export async function patchV3BrandKit({
     auditLog.targetId = brandKitId;
     auditLog.newObject = { ...body };
   }
+  const nameProblem = brandKitNameLimitProblem(body.name, context.requestId, context.instance);
+  if (nameProblem) return nameProblem;
   try {
     const access = await requireV3BrandKitAccess({ ...context, brandKitId, level: "write" });
     if (access instanceof Response) return access;

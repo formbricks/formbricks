@@ -98,11 +98,22 @@ const KIT = {
   isOrganizationDefault: false,
   defaultForWorkspaces: [{ id: WS_1, name: "Germany" }],
   surveyCount: 21,
+  availableWorkspaceIds: [],
   customCss: null,
   linkPreviewImageUrl: null,
   logoPlacement: "topLeft",
   updatedAt: "2026-12-01T00:00:00.000Z",
 };
+
+/** The kit as a card of the list shows it: no editor fields. */
+const {
+  availableWorkspaceIds: _a,
+  customCss: _c,
+  linkPreviewImageUrl: _l,
+  logoPlacement: _p,
+  updatedAt: _u,
+  ...SUMMARY
+} = KIT;
 
 const collectionUrl = `http://localhost/api/internal/organizations/${ORG_ID}/brand-kits`;
 const collectionContext = { params: Promise.resolve({ organizationId: ORG_ID }) };
@@ -130,12 +141,13 @@ beforeEach(() => {
 
 describe("GET /api/internal/organizations/{organizationId}/brand-kits", () => {
   test("lists the kits with their usage for owners and managers", async () => {
-    mocks.list.mockResolvedValue([KIT]);
+    // A field the service carries beyond the card's (here the editor's `customCss`) stays out.
+    mocks.list.mockResolvedValue([{ ...SUMMARY, customCss: { light: ".x{}", dark: null } }]);
 
     const response = await GET(new NextRequest(collectionUrl), collectionContext);
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual([KIT]);
+    expect((await response.json()).data).toEqual([SUMMARY]);
     expect(mocks.can).toHaveBeenCalledWith({ type: "user", id: USER_ID }, "organization.manage", {
       type: "organization",
       id: ORG_ID,
@@ -183,10 +195,12 @@ describe("POST /api/internal/organizations/{organizationId}/brand-kits", () => {
     expect((await taken.json()).code).toBe("brand_kit_name_taken");
   });
 
-  test("refuses a blank or overlong name and stray fields", async () => {
-    expect(
-      (await POST(write("POST", collectionUrl, { name: "x".repeat(101) }), collectionContext)).status
-    ).toBe(400);
+  test("refuses a name over its cap with 422 naming the limit, and stray fields with 400", async () => {
+    const overlong = await POST(write("POST", collectionUrl, { name: "x".repeat(101) }), collectionContext);
+    expect(overlong.status).toBe(422);
+    expect(await overlong.json()).toMatchObject({
+      invalid_params: [{ name: "name", code: "limit_exceeded", reason: expect.stringContaining("100") }],
+    });
     expect(
       (await POST(write("POST", collectionUrl, { name: "AEG", styling: {} }), collectionContext)).status
     ).toBe(400);
@@ -277,6 +291,19 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
     mocks.update.mockClear();
     const unknown = await PATCH(write("PATCH", kitUrl, { logoPlacement: "bottomLeft" }), kitContext);
     expect(unknown.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+  });
+
+  test("renames up to the name cap and refuses one character more with 422", async () => {
+    mocks.update.mockResolvedValue({ kit: KIT, previous: {}, customCssWarnings: [] });
+    expect((await PATCH(write("PATCH", kitUrl, { name: "x".repeat(100) }), kitContext)).status).toBe(200);
+
+    mocks.update.mockClear();
+    const overlong = await PATCH(write("PATCH", kitUrl, { name: "x".repeat(101) }), kitContext);
+    expect(overlong.status).toBe(422);
+    expect((await overlong.json()).invalid_params).toEqual([
+      expect.objectContaining({ name: "name", code: "limit_exceeded" }),
+    ]);
     expect(mocks.update).not.toHaveBeenCalled();
   });
 

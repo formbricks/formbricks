@@ -40,7 +40,8 @@ patch:
     Sets `defaultBrandKitId`, the kit the workspace's new surveys start with; its existing surveys keep
     their kit. Requires Manage access to the workspace (**403** otherwise). The kit must be one of the
     organization's kits available in this workspace: an unknown kit or one of another organization
-    answers **404**, a kit not available in this workspace **403**. Audited.
+    answers **404**, a kit not available in this workspace **403**. With `expectedUpdatedAt`, a workspace
+    changed since your read answers **409** and nothing is written. Audited.
   tags:
     - V3 Workspaces
   parameters:
@@ -58,6 +59,13 @@ patch:
             defaultBrandKitId:
               type: string
               format: cuid2
+            expectedUpdatedAt:
+              type: string
+              format: date-time
+              description: >-
+                Optimistic-concurrency precondition: the workspace's `updatedAt` from your last read. The
+                kit is set only if the workspace hasn't changed since; otherwise nothing is written and the
+                request answers **409**. Omit it to set the kit on the workspace as it is stored.
         example:
           defaultBrandKitId: clkit000000000000000000001
   responses:
@@ -80,6 +88,8 @@ patch:
       $ref: ../components/responses/V3Forbidden.yml
     "404":
       $ref: ../components/responses/V3BrandKitNotFound.yml
+    "409":
+      $ref: ../components/responses/V3DefaultBrandKitStale.yml
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml
     "500":

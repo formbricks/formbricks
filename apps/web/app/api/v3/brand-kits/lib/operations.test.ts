@@ -294,6 +294,25 @@ describe("list and create", () => {
     expect(response.status).toBe(403);
     expect((await json(response)).code).toBe("brand_kits_plan_required");
   });
+
+  test("a name over its cap answers 422 naming the limit, on create and patch, before anything runs", async () => {
+    const name = "x".repeat(101);
+    const created = await createV3BrandKit({
+      ...base,
+      authentication: session,
+      body: { organizationId, name },
+    });
+    const patched = await patchV3BrandKit({ ...base, authentication: session, brandKitId, body: { name } });
+
+    for (const response of [created, patched]) {
+      expect(response.status).toBe(422);
+      expect((await json(response)).invalid_params).toEqual([
+        expect.objectContaining({ name: "name", code: "limit_exceeded" }),
+      ]);
+    }
+    expect(createBrandKit).not.toHaveBeenCalled();
+    expect(updateBrandKit).not.toHaveBeenCalled();
+  });
 });
 
 describe("patch", () => {

@@ -161,6 +161,19 @@ describe("brand kits under an MCP grant limited to selected workspaces (ENG-7674
     );
     expect([403, 404]).toContain(patched.result.status);
     expect(patched.reach.denied).toBe(true);
+    // Selected for its workspace and one it doesn't reach: `brand_kit#mcp_reach` alone would let it through.
+    const patchedShared = await underGrant(s, () =>
+      patchV3BrandKit({
+        brandKitId: s.shared,
+        body: { name: "Renamed" },
+        authentication: s.authentication,
+        requestId: "r",
+        instance,
+      })
+    );
+    expect(patchedShared.result.status).toBe(403);
+    expect(patchedShared.reach.denied).toBe(true);
+    expect((await prisma.brandKit.findUniqueOrThrow({ where: { id: s.shared } })).name).toBe("Shared");
     const deleted = await underGrant(s, () =>
       deleteV3BrandKit({ brandKitId: s.shared, authentication: s.authentication, requestId: "r", instance })
     );

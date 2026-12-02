@@ -3,6 +3,7 @@ import { z } from "zod";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { requireV3BrandKitAccess, requireV3BrandKitsAccess } from "@/app/api/v3/brand-kits/lib/access";
+import { defaultBrandKitOwnerChangedToProblem } from "@/app/api/v3/brand-kits/lib/problems";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { problemForbidden, problemUnprocessableContent, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -17,12 +18,24 @@ import { getBrandKitOrganizationId, setOrganizationDefaultBrandKit } from "@/mod
 
 export const ZV3OrganizationParams = z.object({ organizationId: z.cuid2() }).strict();
 
-export const ZV3OrganizationPatchBody = z.object({ defaultBrandKitId: z.cuid2() }).strict();
+/**
+ * `expectedUpdatedAt` is the organization's `updatedAt` from the caller's last read: an organization changed
+ * since answers 409 and nothing is written (CODING_STANDARDS "API Design"). Omitted, the write applies to
+ * the organization as it is stored.
+ */
+export const ZV3OrganizationPatchBody = z
+  .object({ defaultBrandKitId: z.cuid2(), expectedUpdatedAt: z.iso.datetime({ offset: true }).optional() })
+  .strict();
 
 export type TV3OrganizationPatchBody = z.infer<typeof ZV3OrganizationPatchBody>;
 
 /** `OrganizationResource` in the v3 spec. */
-export type TV3OrganizationResource = { id: string; name: string; defaultBrandKitId: string | null };
+export type TV3OrganizationResource = {
+  id: string;
+  name: string;
+  defaultBrandKitId: string | null;
+  updatedAt: string;
+};
 
 type TContext = {
   authentication: TV3Authentication;
@@ -33,12 +46,16 @@ type TContext = {
 };
 
 const respond = async ({ organizationId, requestId, instance }: TContext): Promise<Response> => {
-  const organization: TV3OrganizationResource | null = await prisma.organization.findUnique({
+  const organization = await prisma.organization.findUnique({
     where: { id: organizationId },
-    select: { id: true, name: true, defaultBrandKitId: true },
+    select: { id: true, name: true, defaultBrandKitId: true, updatedAt: true },
   });
   if (!organization) return problemForbidden(requestId, undefined, instance);
-  return successResponse(organization, { requestId });
+  const resource: TV3OrganizationResource = {
+    ...organization,
+    updatedAt: organization.updatedAt.toISOString(),
+  };
+  return successResponse(resource, { requestId });
 };
 
 export async function getV3Organization(context: TContext): Promise<Response> {
@@ -96,11 +113,17 @@ export async function patchV3Organization({
 
     const { previousBrandKitId } = await setOrganizationDefaultBrandKit(
       organizationId,
-      body.defaultBrandKitId
+      body.defaultBrandKitId,
+      body.expectedUpdatedAt === undefined ? undefined : new Date(body.expectedUpdatedAt)
     );
     if (auditLog) auditLog.oldObject = { defaultBrandKitId: previousBrandKitId };
     return await respond(context);
   } catch (error) {
+    const changed = defaultBrandKitOwnerChangedToProblem(error, requestId, instance);
+    if (changed) {
+      log.warn({ statusCode: 409 }, "Organization changed since the caller's read");
+      return changed;
+    }
     return mapV3ThrownError(error, { log, requestId, instance, operation: "organizations.patch" });
   }
 }

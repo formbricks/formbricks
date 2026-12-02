@@ -3,11 +3,30 @@ description: >-
   Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock
   included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
 additionalProperties: false
-minProperties: 1
+anyOf:
+  - required:
+      - name
+  - required:
+      - styling
+  - required:
+      - logo
+  - required:
+      - logoPlacement
+  - required:
+      - customCss
+  - required:
+      - faviconUrl
+  - required:
+      - linkPreviewImageUrl
+  - required:
+      - availability
 properties:
   name:
     type: string
     maxLength: 100
+    description: >-
+      Trimmed, as on create: blank is a **422** `brand_kit_name_required`, over 100 characters a **422**
+      naming `name` (`limit_exceeded`), taken a **409** `brand_kit_name_taken`.
   styling:
     $ref: ./BrandKitStyling.yml
   logo:

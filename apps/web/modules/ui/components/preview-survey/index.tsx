@@ -486,6 +486,8 @@ export const PreviewSurvey = ({
             workspaceId={workspace.id}
             surveyLogo={styling.logo}
             previewSurvey
+            // In flow, so the wrapper takes the logo's width and center or end alignment lands right.
+            position="inline"
           />
         </div>
       )}
