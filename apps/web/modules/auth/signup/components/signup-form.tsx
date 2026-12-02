@@ -9,10 +9,9 @@ import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import Turnstile, { useTurnstile } from "react-turnstile";
-import { z } from "zod";
 import { SIGNUP_EMAIL_DOMAIN_BLOCKED_ERROR_CODE } from "@formbricks/types/errors";
 import { SETUP_TOKEN_MAX_LENGTH } from "@formbricks/types/instance";
-import { TUserLocale, ZUserName, ZUserPassword } from "@formbricks/types/user";
+import { TUserLocale } from "@formbricks/types/user";
 import { getV3ApiErrorMessage, getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { createSignup } from "@/modules/auth/lib/pre-login-api-client";
@@ -22,6 +21,7 @@ import {
 } from "@/modules/auth/lib/verification-links";
 import { TermsPrivacyLinks } from "@/modules/auth/signup/components/terms-privacy-links";
 import { getSignupErrorPlacement } from "@/modules/auth/signup/lib/signup-error";
+import { type TSignupInput, ZSignupInput } from "@/modules/auth/signup/lib/signup-input";
 import { SSOOptions } from "@/modules/ee/sso/components/sso-options";
 import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
@@ -29,15 +29,6 @@ import { FormControl, FormError, FormField, FormItem, FormLabel } from "@/module
 import { Input } from "@/modules/ui/components/input";
 import { PasswordInput } from "@/modules/ui/components/password-input";
 import { PasswordChecks } from "./password-checks";
-
-const ZSignupInput = z.object({
-  name: ZUserName,
-  email: z.email(),
-  password: ZUserPassword,
-  setupToken: z.string().max(SETUP_TOKEN_MAX_LENGTH).optional(),
-});
-
-type TSignupInput = z.infer<typeof ZSignupInput>;
 
 interface SignupFormProps {
   webAppUrl: string;

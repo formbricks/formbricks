@@ -6,6 +6,7 @@ import { streamSurveyImport } from "@/app/api/internal/surveys/import/lib/operat
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
+import { editExcelExport, rowOf } from "@/modules/survey/excel-export/__fixtures__/edit-sheet";
 import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import type { TSurveyImportMatch } from "@/modules/survey/import/types";
 import { updateSurveyContent } from "./operations";
@@ -435,6 +436,57 @@ describe("an Excel export, matched with the survey it names (ENG-6809)", () => {
     const answer = await importSheet(await exportSheet(surveyId));
 
     expect(answer).toMatchObject({ status: 200, kind: "excel_export", match: { surveyId } });
+  });
+
+  // The journey New survey › Import exists for: a reviewer edits the downloaded sheet, adds a question,
+  // and the Update writes both into the survey it was exported from, without creating another.
+  test("an edited sheet updates the survey it came from with its edited text and an added question", async () => {
+    const surveyId = await seedSurvey({ status: "draft" });
+    const surveysBefore = await prisma.survey.count({ where: { workspaceId: fixture.workspaceId } });
+    // Key, question ID, type, then the text: the export's columns for a survey in one language.
+    const TEXT = 3;
+    const edited = editExcelExport(await exportSheet(surveyId), (rows) => {
+      const feedback = rowOf(rows, "element.feedback.headline");
+      rows[feedback][TEXT] = "Anything else to add?";
+      const added = rows[0].map(() => "");
+      added[1] = "anything_more";
+      added[2] = "Free text";
+      added[TEXT] = "Anything more?";
+      return [...rows.slice(0, feedback + 1), added, ...rows.slice(feedback + 1)];
+    });
+
+    const response = await streamSurveyImport({
+      req: new Request("http://localhost/api/internal/surveys/import/stream", { method: "POST" }),
+      authentication: owner(),
+      workspaceId: fixture.workspaceId,
+      file: new File([new Uint8Array(edited)], "Onboarding.xlsx"),
+      requestId: "req_preview",
+      instance: "/api/internal/surveys/import/stream",
+    });
+    expect(response.status).toBe(200);
+    const done = (await response.text())
+      .split("\n")
+      .filter((line) => line.length > 0)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .find((event) => event.type === "done") as TPreviewDone | undefined;
+    expect(done?.match).toMatchObject({ surveyId });
+
+    const updated = await update(surveyId, done!, { updatedAt: done!.match!.exportedUpdatedAt });
+
+    expect(updated.status).toBe(200);
+    const after = await storedSurvey(surveyId);
+    const elements = (
+      after.blocks as { elements: { id: string; type: string; headline: unknown }[] }[]
+    ).flatMap((block) => block.elements);
+    expect(elements.map(({ id, type }) => ({ id, type }))).toEqual([
+      { id: "color", type: "multipleChoiceSingle" },
+      { id: "feedback", type: "openText" },
+      { id: "anything_more", type: "openText" },
+    ]);
+    expect(elements[1].headline).toEqual({ default: "Anything else to add?" });
+    expect(elements[2].headline).toEqual({ default: "Anything more?" });
+    expect(after.name).toBe("Onboarding");
+    expect(await prisma.survey.count({ where: { workspaceId: fixture.workspaceId } })).toBe(surveysBefore);
   });
 
   test("answers an export of a survey the user may not update as one of a survey that never existed", async () => {

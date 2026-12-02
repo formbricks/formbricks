@@ -3,9 +3,23 @@ import { Page } from "playwright";
 import { TestInfo, expect } from "playwright/test";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import { getDefaultAttributeKeys } from "@/modules/ee/contacts/directories/lib/constants";
 import { waitForAuthzedProjection } from "@/playwright/utils/authzed";
 
-export const login = async (user: Prisma.UserGetPayload<{ include: { memberships: true } }>, page: Page) => {
+export type LoginOptions = {
+  /**
+   * Open `/` after signing in and land wherever the app sends this user (the survey list, onboarding, a
+   * viewer's dashboards). Off by default: most tests navigate to their own page next, and the landing
+   * render would be thrown away. A test that needs the workspace id reads `user.workspaceId`, not the URL.
+   */
+  openApp?: boolean;
+};
+
+export const login = async (
+  user: Prisma.UserGetPayload<{ include: { memberships: true } }>,
+  page: Page,
+  { openApp = false }: LoginOptions = {}
+) => {
   // The fixture and the spec seed authorization rows through Prisma; let SpiceDB catch up before the
   // first authorized page load, or it redirects to organization setup (ENG-4101).
   await waitForAuthzedProjection(user.id);
@@ -13,14 +27,14 @@ export const login = async (user: Prisma.UserGetPayload<{ include: { memberships
   // Better Auth sign-in (replaces the NextAuth csrf + credentials-callback flow; ENG-1054). The
   // fixture's plaintext password is the user name (createUsersFixture hashes `name` into the bcrypt
   // credential account below). Better Auth sets the signed session cookie on the response, which is
-  // shared with the browser through Playwright's request/context cookie jar — so the subsequent
+  // shared with the browser through Playwright's request/context cookie jar — so the test's next
   // page.goto sends it.
   const response = await page.context().request.post("/api/auth/sign-in/email", {
     data: { email: user.email, password: user.name },
   });
   expect(response.ok(), `Fixture sign-in failed with HTTP ${response.status()}`).toBe(true);
 
-  await page.goto("/");
+  if (openApp) await page.goto("/");
 };
 
 export const createUserFixture = (
@@ -29,8 +43,8 @@ export const createUserFixture = (
   ids?: { workspaceId: string }
 ) => {
   return {
-    login: async () => {
-      await login(user, page);
+    login: async (options?: LoginOptions) => {
+      await login(user, page, options);
     },
     id: user.id,
     organizationId: user.memberships[0]?.organizationId,
@@ -130,21 +144,30 @@ export const createUsersFixture = (page: Page, workerInfo: TestInfo): UsersFixtu
         });
 
         if (workspace) {
-          const defaultKeys = [
-            { name: "Email", key: "email", isUnique: true, type: "default" as const },
-            { name: "First Name", key: "firstName", isUnique: false, type: "default" as const },
-            { name: "Last Name", key: "lastName", isUnique: false, type: "default" as const },
-            { name: "userId", key: "userId", isUnique: true, type: "default" as const },
-          ];
-
+          // A new workspace has no contact directory (ENG-7498). Give it one with the default keys, so
+          // the contacts, segments and SDK specs have somewhere to write. The keys keep the workspace as
+          // their origin, the shape the directories migration leaves, because specs look them up by it.
+          const contactDirectory = await prisma.contactDirectory.create({
+            data: { organizationId: workspace.organizationId, name: workspace.name, matchingKey: "email" },
+            select: { id: true },
+          });
           await prisma.contactAttributeKey.createMany({
-            data: defaultKeys.map((k) => ({
-              ...k,
+            data: getDefaultAttributeKeys().map((key) => ({
+              ...key,
+              type: "default" as const,
+              directoryId: contactDirectory.id,
               workspaceId: workspace.id,
             })),
           });
+          await prisma.workspace.update({
+            where: { id: workspace.id },
+            data: { contactDirectoryId: contactDirectory.id },
+          });
 
           if (!params?.skipSurveySeed) {
+            // Not `seedPublishedSurvey`: this draft is in every test's tenant, so it stays unowned (no
+            // owner rights for a user whose role a spec narrows) and workspace-visible by column
+            // default, which `survey-visibility.spec.ts` relies on as a member's proof of access.
             await prisma.survey.create({
               data: {
                 workspaceId: workspace.id,

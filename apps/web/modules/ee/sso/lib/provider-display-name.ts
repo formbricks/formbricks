@@ -28,3 +28,11 @@ export const getSsoProviderDisplayNameFromId = (provider: string): string => {
   const normalized = normalizeSsoProvider(provider);
   return normalized ? getSsoProviderDisplayName(normalized) : "SSO";
 };
+
+/**
+ * The display names of several providers, in their order and de-duplicated by name: an operator can call
+ * their OIDC provider "Microsoft" alongside Azure AD, and naming it twice would read as a mistake.
+ */
+export const getSsoProviderDisplayNames = (providers: readonly TSsoIdentityProvider[]): string[] => [
+  ...new Set(providers.map(getSsoProviderDisplayName)),
+];

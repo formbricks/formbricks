@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
 import {
+  createSurvey,
   loadNewSegmentInSurvey,
   selectSurvey,
   updateSurvey,
@@ -76,9 +78,8 @@ const member = (): TSurveyActorContext => ({
 
 const seed = async (): Promise<void> => {
   const organization = await prisma.organization.create({ data: { name: "ENG-6957 Org" } });
-  workspaceId = (
-    await prisma.workspace.create({ data: { name: "ENG-6957 Workspace", organizationId: organization.id } })
-  ).id;
+  // Segments belong to the workspace's contact directory (ENG-7496).
+  ({ workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-6957 Workspace"));
   ownerId = (await prisma.user.create({ data: { name: "Owner", email: "owner@eng6957.test" } })).id;
   memberId = (await prisma.user.create({ data: { name: "Member", email: "member@eng6957.test" } })).id;
 
@@ -166,6 +167,72 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
     expect(await segmentIdOf(ids.W)).toBe(ids.segmentW);
     const stored = await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentW } });
     expect(stored.filters).toEqual(EMAIL_FILTER);
+  });
+
+  // ENG-7269: R's owner writes R's private segment; nested in W's targeting, that save would change W's.
+  test("a save that adds another survey's private segment as a nested filter is refused", async () => {
+    const w = await loadSurvey(ids.W);
+    const nestsR = [
+      {
+        id: "clfilter00000000000007269",
+        connector: null,
+        resource: {
+          id: "clresrc000000000000007269",
+          root: { type: "segment", segmentId: ids.segmentR },
+          qualifier: { operator: "userIsIn" },
+          value: ids.segmentR,
+        },
+      },
+    ];
+
+    await expect(
+      updateSurvey(
+        { ...w, segment: { ...w.segment!, filters: nestsR } as never },
+        { targetingActor: member() }
+      )
+    ).rejects.toThrow("A segment filter can't use a survey's own targeting segment");
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentW } })).filters).toEqual([]);
+
+    // A draft autosave stores its tree unchecked: a malformed node naming a private segment still counts.
+    const w2 = await loadSurvey(ids.W);
+    await expect(
+      updateSurveyInternal(
+        {
+          ...w2,
+          segment: { ...w2.segment!, filters: [{ type: "segment", segmentId: ids.segmentR }] } as never,
+        },
+        true,
+        { targetingActor: member() }
+      )
+    ).rejects.toThrow("A segment filter can't use a survey's own targeting segment");
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentW } })).filters).toEqual([]);
+
+    // A tree that already holds the reference (written before the rule) keeps saving.
+    await prisma.segment.update({ where: { id: ids.segmentW }, data: { filters: nestsR } });
+    const stored = await loadSurvey(ids.W);
+    await updateSurvey(
+      {
+        ...stored,
+        segment: {
+          ...stored.segment!,
+          filters: [...nestsR, ...EMAIL_FILTER].map((filter, index) =>
+            index === 0 ? filter : { ...filter, connector: "and" }
+          ),
+        } as never,
+      },
+      { targetingActor: member() }
+    );
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentW } })).filters).toHaveLength(2);
+
+    // R's segment, nested by W's: R's own save may not change it, or W's audience would change with it.
+    const r = await loadSurvey(ids.R);
+    await expect(
+      updateSurvey(
+        { ...r, segment: { ...r.segment!, filters: EMAIL_FILTER } as never },
+        { targetingActor: member() }
+      )
+    ).rejects.toThrow("This survey's targeting is used inside another segment");
+    expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentR } })).filters).toEqual([]);
   });
 
   // The write requires the stored filters to equal the ones the save read: a second edit, read back
@@ -376,5 +443,40 @@ describe("a survey save changes only its own survey's targeting (ENG-6957)", () 
 
     expect(await segmentIdOf(ids.W)).toBe(ids.segmentW);
     expect(await prisma.segment.findUnique({ where: { id: ids.segmentW } })).not.toBeNull();
+  });
+
+  test("a new survey can't be created on another survey's private segment", async () => {
+    const create = async (segmentId: string) => {
+      const stored = await prisma.segment.findUniqueOrThrow({
+        where: { id: segmentId },
+        select: {
+          id: true,
+          title: true,
+          description: true,
+          isPrivate: true,
+          filters: true,
+          workspaceId: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      return createSurvey(
+        workspaceId,
+        {
+          name: "New link survey",
+          type: "link",
+          blocks: BLOCKS as never,
+          segment: { ...stored, surveys: [] } as never,
+        },
+        { creationFacts: { ownerId: null, visibility: "workspace" }, targetingActor: member() }
+      );
+    };
+
+    await expect(create(ids.segmentR)).rejects.toMatchObject({ name: "InvalidInputError" });
+    expect(await prisma.survey.count({ where: { name: "New link survey" } })).toBe(0);
+
+    // A shared segment of the directory is still allowed.
+    const created = await create(ids.shared);
+    expect(await segmentIdOf(created.id)).toBe(ids.shared);
   });
 });

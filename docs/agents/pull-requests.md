@@ -62,10 +62,10 @@ inside green runs, so read the summary even when the check passed.
    failing assertion, or that error and line. A different failure is a different flake. An open issue
    gets the new run ids (or for a local run the command and its output), plus this test's name if it is
    missing. A Done or Canceled one is reopened with them: its fix did not hold.
-3. Otherwise file one as `docs/agents/issue-tracker.md` describes (no project or milestone needed):
-   priority High, label `bug`, plus `infrastructure` when the cause is CI or the test harness rather than
-   the product. Give the failing test, that failure, and the runs it failed in (or the local command and
-   output), marked "first seen" if this is the first.
+3. Otherwise file one as `docs/agents/issue-tracker.md` describes (no project or milestone needed): a
+   bug, fixed next, whose cause is CI or the test harness unless the product is at fault. Give the
+   failing test, that failure, and the runs it failed in (or the local command and output), marked
+   "first seen" if this is the first.
 4. Name the issue under the PR's Open gaps, whether or not the PR touches that test. Fix it next, in its
    own PR, unless the user redirects you. How to fix one is in `CODING_STANDARDS.md`, "Testing
    Guidelines".

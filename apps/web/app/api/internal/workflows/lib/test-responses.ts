@@ -31,8 +31,8 @@ import {
 import {
   TEST_RESPONSES_PAGE_SIZE,
   type TWorkflowTestResponse,
-  getElementIdsFromBlocks,
-  getFirstAnswerText,
+  getElementsFromBlocks,
+  getFirstAnswer,
 } from "@/modules/ee/workflows/lib/test-run-responses";
 
 const CURSOR_KIND = "workflow-test-responses";
@@ -93,7 +93,7 @@ export const listWorkflowTestResponses = async ({
 
     const survey = await prisma.survey.findUnique({
       where: { id_workspaceId: { id: surveyId, workspaceId } },
-      select: { blocks: true },
+      select: { blocks: true, name: true },
     });
     if (!survey || (await buildIsSurveyHidden(authentication)({ workspaceId, surveyId }))) {
       throw new WorkflowForbiddenError("You cannot read this workflow's survey.");
@@ -122,15 +122,20 @@ export const listWorkflowTestResponses = async ({
       fp,
       sortValue: (row) => row.created_at,
     });
-    const elementIds = getElementIdsFromBlocks(survey.blocks);
-    const data: TWorkflowTestResponse[] = page.map((row) => ({
-      id: row.id,
-      createdAt: row.created_at.toISOString(),
-      finished: row.finished,
-      endingId: row.endingId,
-      firstAnswer: getFirstAnswerText(elementIds, row.data),
-    }));
-    return successListResponse(data, { nextCursor }, { requestId });
+    const elements = getElementsFromBlocks(survey.blocks);
+    const data: TWorkflowTestResponse[] = page.map((row) => {
+      const firstAnswer = getFirstAnswer(elements, row.data);
+      return {
+        id: row.id,
+        createdAt: row.created_at.toISOString(),
+        finished: row.finished,
+        endingId: row.endingId,
+        firstAnswer: firstAnswer?.text ?? null,
+        firstAnswerQuestion: firstAnswer?.element.headline ?? null,
+        firstAnswerQuestionType: firstAnswer?.element.type ?? null,
+      };
+    });
+    return successListResponse(data, { nextCursor, surveyName: survey.name }, { requestId });
   } catch (error) {
     return toProblemResponse(error, ctx);
   }

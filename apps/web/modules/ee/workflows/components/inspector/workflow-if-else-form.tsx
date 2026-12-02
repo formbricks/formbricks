@@ -51,7 +51,7 @@ interface ConditionStepFormProps<TNode extends TConditionStepNode> {
   node: TNode;
   isEditable: boolean;
   onChange: (next: TNode) => void;
-  /** The card's question ("Run “Then” when", "Continue when") and what happens otherwise. */
+  /** The card's question ("Run “Then” branch when", "Continue when") and what happens otherwise. */
   title: string;
   footer: string;
 }

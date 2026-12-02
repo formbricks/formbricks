@@ -2,6 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { formatCallerIp } from "@/modules/ee/workflows/lib/caller-ip";
 import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
 import { type TWorkflowRunSummary } from "@/modules/ee/workflows/types";
@@ -39,7 +40,12 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
     <section className="flex flex-col gap-3">
       <div className="flex items-center gap-2 text-sm">
         <span className="text-slate-500">{t("common.status")}</span>
-        <Badge text={statusBadge.label} type={statusBadge.type} size="tiny" />
+        <Badge
+          text={statusBadge.label}
+          type={statusBadge.type}
+          size="tiny"
+          icon={statusBadge.tick ? <RunBadgeTick tick={statusBadge.tick} /> : undefined}
+        />
       </div>
       <dl className="grid grid-cols-3 gap-3">
         <div>

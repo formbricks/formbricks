@@ -98,4 +98,26 @@ describe("useJsonSampleDraft", () => {
     expect(result.current.draft).toBeNull();
     expect(onSaved).toHaveBeenCalled();
   });
+
+  test("a cancelled save never runs, and resuming schedules the latest text again", () => {
+    const { result, saveSample, type, waitForSave } = setup();
+
+    type('{"a": 1}');
+    act(() => result.current.cancelPendingSave());
+    waitForSave();
+    expect(saveSample).not.toHaveBeenCalled();
+
+    // E.g. a reset that dropped the save failed: what was typed saves after all.
+    act(() => result.current.resumePendingSave());
+    waitForSave();
+    expect(saveSample).toHaveBeenCalledWith({ a: 1 }, expect.anything());
+  });
+
+  test("resuming with nothing typed saves nothing", () => {
+    const { result, saveSample, waitForSave } = setup();
+
+    act(() => result.current.resumePendingSave());
+    waitForSave();
+    expect(saveSample).not.toHaveBeenCalled();
+  });
 });

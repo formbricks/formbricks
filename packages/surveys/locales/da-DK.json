@@ -79,6 +79,7 @@
     "max_length": "Indtast højst {max} tegn",
     "max_selections": "Vælg højst {max} muligheder",
     "max_value": "Indtast en værdi, der ikke er større end {max}",
+    "maximum_options_ranked": "Rangér venligst højst {max} muligheder",
     "min_length": "Indtast mindst {min} tegn",
     "min_selections": "Vælg mindst {min} muligheder",
     "min_value": "Indtast en værdi på mindst {min}",

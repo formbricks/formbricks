@@ -1,0 +1,223 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import type { TSurvey } from "@formbricks/types/surveys/types";
+import { flushAfter } from "@/integration/after";
+import { resetDb } from "@/integration/reset-db";
+import { selectSurvey } from "@/lib/survey/service";
+import { transformPrismaSurvey } from "@/lib/survey/utils";
+import { updateSurveyDraft } from "@/modules/survey/editor/lib/survey";
+
+// Next holds `after()` work until the response is sent; the harness stand-in queues it until
+// `flushAfter()`, so the save below takes the same deferred path a real request does.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal())
+);
+
+/**
+ * ENG-2064 against real Postgres: a survey save reconciles the feedback sources that map it.
+ *
+ * A feedback source stores one mapping row per survey question it publishes to Hub, and the publish
+ * path iterates those rows rather than the survey. So when a survey is edited, any drift between the
+ * rows and the questions is silent data loss or silently wrong-typed data. The diff itself is unit
+ * tested (`lib/feedback-source/mapping-reconciliation.test.ts`); this proves the editor's draft save
+ * reaches it and that the rows it writes are the right ones, scoped to the saved survey.
+ *
+ * The seeded rows already describe a survey that has drifted, so one ordinary save with no question
+ * edits is the whole trigger.
+ */
+
+const OPEN_TEXT = "q-open-text";
+const NPS = "q-nps";
+/** contactInfo has no Hub field, so no source may ever map it. */
+const CONTACT_INFO = "q-contact-info";
+const STALE = "el-deleted-from-the-survey";
+const SIBLING_ELEMENT = "el-belongs-to-the-sibling-survey";
+
+const BLOCKS = [
+  {
+    id: "clbk1234567890123456782064",
+    name: "Main Block",
+    elements: [
+      {
+        id: OPEN_TEXT,
+        type: "openText",
+        headline: { default: "What should we improve?" },
+        required: false,
+        inputType: "text",
+        charLimit: { enabled: false },
+      },
+      {
+        id: NPS,
+        type: "nps",
+        headline: { default: "How likely are you to recommend us?" },
+        required: false,
+        lowerLabel: { default: "Not likely" },
+        upperLabel: { default: "Very likely" },
+      },
+      {
+        id: CONTACT_INFO,
+        type: "contactInfo",
+        headline: { default: "How can we reach you?" },
+        required: false,
+        firstName: { show: true, required: false, placeholder: { default: "First name" } },
+        lastName: { show: false, required: false, placeholder: { default: "Last name" } },
+        email: { show: true, required: false, placeholder: { default: "Email" } },
+        phone: { show: false, required: false, placeholder: { default: "Phone" } },
+        company: { show: false, required: false, placeholder: { default: "Company" } },
+      },
+    ],
+  },
+];
+
+const ids = {
+  workspace: "",
+  survey: "",
+  sibling: "",
+  directory: "",
+  trackAll: "",
+  curatedHeldBack: "",
+  curatedRetyped: "",
+};
+
+type TMapping = { surveyId: string; elementId: string; hubFieldType: "text" | "rating" | "nps" };
+
+const seedSource = async (
+  name: string,
+  elementScope: "all" | "specific",
+  mappings: TMapping[]
+): Promise<string> => {
+  const source = await prisma.feedbackSource.create({
+    data: {
+      name,
+      type: "formbricks_survey",
+      status: "active",
+      elementScope,
+      workspaceId: ids.workspace,
+      feedbackDirectoryId: ids.directory,
+    },
+    select: { id: true },
+  });
+  await prisma.feedbackSourceFormbricksMapping.createMany({
+    data: mappings.map((mapping) => ({
+      ...mapping,
+      feedbackSourceId: source.id,
+      workspaceId: ids.workspace,
+    })),
+  });
+  return source.id;
+};
+
+const seed = async (): Promise<void> => {
+  const organization = await prisma.organization.create({ data: { name: "ENG-2064 Org" } });
+  const workspace = await prisma.workspace.create({
+    data: { name: "ENG-2064 Workspace", organizationId: organization.id },
+  });
+  ids.workspace = workspace.id;
+
+  ids.survey = (
+    await prisma.survey.create({
+      data: {
+        name: "Mapped",
+        type: "link",
+        status: "draft",
+        workspaceId: workspace.id,
+        blocks: BLOCKS as never,
+      },
+      select: { id: true },
+    })
+  ).id;
+  // A second survey, mapped by the same source, that the test never saves.
+  ids.sibling = (
+    await prisma.survey.create({
+      data: { name: "Sibling", type: "link", status: "draft", workspaceId: workspace.id },
+      select: { id: true },
+    })
+  ).id;
+
+  const directory = await prisma.feedbackDirectory.create({
+    data: { name: "ENG-2064 Directory", organizationId: organization.id },
+  });
+  ids.directory = directory.id;
+  // The source carries a composite FK onto this assignment row, so it must exist first.
+  await prisma.feedbackDirectoryWorkspace.create({
+    data: { feedbackDirectoryId: directory.id, workspaceId: workspace.id },
+  });
+
+  // Tracks everything: must drop the stale row AND pick up every supported question, while the row it
+  // holds for the sibling survey stays untouched.
+  ids.trackAll = await seedSource("all", "all", [
+    { surveyId: ids.survey, elementId: STALE, hubFieldType: "text" },
+    { surveyId: ids.sibling, elementId: SIBLING_ELEMENT, hubFieldType: "nps" },
+  ]);
+
+  // Curated subset whose only row for this survey is stale: the "never leave a survey with zero
+  // mappings" guard keeps that row rather than orphan the source.
+  ids.curatedHeldBack = await seedSource("specific held back", "specific", [
+    { surveyId: ids.survey, elementId: STALE, hubFieldType: "text" },
+  ]);
+
+  // Curated subset with two rows, so the hold-back does not apply: the stale one is deleted and the
+  // real one retyped, and the source still adopts none of the questions it was never mapped to. It is
+  // a separate source from the held-back one, because a second row there would lift the hold-back.
+  ids.curatedRetyped = await seedSource("specific retyped", "specific", [
+    { surveyId: ids.survey, elementId: STALE, hubFieldType: "text" },
+    { surveyId: ids.survey, elementId: OPEN_TEXT, hubFieldType: "nps" },
+  ]);
+};
+
+const mappings = (feedbackSourceId: string, surveyId: string) =>
+  prisma.feedbackSourceFormbricksMapping.findMany({
+    where: { feedbackSourceId, surveyId },
+    select: { elementId: true, hubFieldType: true },
+    orderBy: { elementId: "asc" },
+  });
+
+const elementIds = async (feedbackSourceId: string, surveyId: string): Promise<string[]> =>
+  (await mappings(feedbackSourceId, surveyId)).map((row) => row.elementId);
+
+/** The editor's "Save as draft": the stored survey, saved back unchanged. */
+const saveDraft = async (): Promise<void> => {
+  const survey = await prisma.survey
+    .findUniqueOrThrow({ where: { id: ids.survey }, select: selectSurvey })
+    .then((row) => transformPrismaSurvey<TSurvey>(row));
+  await updateSurveyDraft(survey);
+};
+
+describe("a survey save reconciles its feedback sources (ENG-2064)", () => {
+  beforeEach(async () => {
+    await resetDb();
+    await seed();
+  });
+
+  test("honouring elementScope, the zero-mapping hold-back and sibling surveys", async () => {
+    await saveDraft();
+
+    // Deferred until the response is sent, like Next does: nothing has moved yet.
+    expect(await elementIds(ids.trackAll, ids.survey)).toEqual([STALE]);
+
+    await flushAfter();
+
+    // `all`: the stale row is gone and every supported question is mapped, with its own Hub type;
+    // contactInfo has no Hub field and is never adopted.
+    expect(await mappings(ids.trackAll, ids.survey)).toEqual([
+      { elementId: NPS, hubFieldType: "nps" },
+      { elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+    // Saving one survey leaves another survey's rows on the same source alone.
+    expect(await elementIds(ids.trackAll, ids.sibling)).toEqual([SIBLING_ELEMENT]);
+
+    // `specific`, reconciled: the stale row deleted, the curated one retyped to exactly the type
+    // openText maps to, and nothing adopted.
+    expect(await mappings(ids.curatedRetyped, ids.survey)).toEqual([
+      { elementId: OPEN_TEXT, hubFieldType: "text" },
+    ]);
+
+    // `specific`, held back: its single stale row stays, so the source can still be found for this survey.
+    expect(await elementIds(ids.curatedHeldBack, ids.survey)).toEqual([STALE]);
+    const statuses = await prisma.feedbackSource.findMany({
+      where: { id: { in: [ids.trackAll, ids.curatedHeldBack, ids.curatedRetyped] } },
+      select: { status: true },
+    });
+    expect(statuses.map((source) => source.status)).toEqual(["active", "active", "active"]);
+  });
+});

@@ -1,12 +1,14 @@
-import { expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
 import { Locator, Page } from "playwright";
 import { logger } from "@formbricks/logger";
 import { clickUntil, clickUntilVisible } from "@/playwright/utils/click-until";
 import { CreateSurveyParams, CreateSurveyWithLogicParams } from "@/playwright/utils/mock";
 import { SAME_ORIGIN_HEADERS } from "@/playwright/utils/same-origin";
 
+const PUBLISH_POLL_INTERVAL_MS = 250;
 const MOCK_STORAGE_UPLOAD_PATH = "/__playwright__/mock-storage-upload";
 const SURVEY_CREATE_API_PATHS = new Set(["/api/v3/surveys", "/api/v3/surveys/templates"]);
 
@@ -301,39 +303,7 @@ export const mockStorageUploads = async (page: Page): Promise<void> => {
   });
 };
 
-export const signUpAndLogin = async (
-  page: Page,
-  name: string,
-  email: string,
-  password: string
-): Promise<void> => {
-  await page.goto("/auth/login");
-  await page.getByRole("link", { name: "Create an account" }).click();
-  await page.getByRole("button", { name: "Continue with Email" }).click();
-
-  await expect(page.getByPlaceholder("Full Name")).toBeVisible();
-  await page.getByPlaceholder("Full Name").fill(name);
-  await page.getByPlaceholder("Full Name").press("Tab");
-
-  await expect(page.getByPlaceholder("work@email.com")).toBeVisible();
-
-  await page.getByPlaceholder("work@email.com").click();
-  await page.getByPlaceholder("work@email.com").fill(email);
-  await page.getByPlaceholder("work@email.com").press("Tab");
-
-  await expect(page.getByPlaceholder("*******")).toBeVisible();
-
-  await page.getByPlaceholder("*******").click();
-  await page.getByPlaceholder("*******").fill(password);
-  await page.getByRole("button", { name: "Continue with Email" }).click();
-  await page.getByText("Login").click();
-  await page.getByRole("button", { name: "Log in with Email" }).click();
-  await page.getByPlaceholder("work@email.com").fill(email);
-  await page.getByPlaceholder("*******").click();
-  await page.getByPlaceholder("*******").fill(password);
-  await page.getByRole("button", { name: "Log in with Email" }).click();
-};
-
+/** Signs in through the login form, the way a person does. */
 export const login = async (page: Page, email: string, password: string): Promise<void> => {
   await page.goto("/auth/login");
 
@@ -350,14 +320,6 @@ export const login = async (page: Page, email: string, password: string): Promis
   await page.getByPlaceholder("*******").click();
   await page.getByPlaceholder("*******").fill(password);
   await page.getByRole("button", { name: "Log in with Email" }).click();
-};
-
-export const apiLogin = async (page: Page, email: string, password: string) => {
-  // Better Auth sign-in (replaces the NextAuth csrf + credentials-callback flow). The signed session
-  // cookie set on the response is shared with the browser through Playwright's request/context jar.
-  return page.context().request.post("/api/auth/sign-in/email", {
-    data: { email, password },
-  });
 };
 
 export const isWorkspaceStorageConfigured = async (page: Page, workspaceId: string): Promise<boolean> => {
@@ -416,37 +378,6 @@ export const uploadImageChoicesForPictureSelection = async (page: Page) => {
     logger.error(error, "Error waiting for file uploads to finish");
     throw error;
   }
-};
-
-export const finishOnboarding = async (page: Page): Promise<void> => {
-  await page.waitForURL(/\/organizations\/[^/]+\/workspaces\/new\/survey/);
-  await page.getByRole("button", { name: "Start from scratch" }).click();
-
-  await page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/edit(\?.*)mode=cx/);
-  await page.getByRole("button", { name: "Save & Close" }).click();
-
-  await page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/);
-};
-
-export const signupUsingInviteToken = async (page: Page, name: string, email: string, password: string) => {
-  await page.getByRole("button", { name: "Continue with Email" }).click();
-  await page.getByPlaceholder("Full Name").fill(name);
-  await page.getByPlaceholder("Full Name").press("Tab");
-
-  // the email is already filled in the input field
-  const inputValue = await page.getByPlaceholder("work@email.com").inputValue();
-  expect(inputValue).toEqual(email);
-  await page.getByPlaceholder("work@email.com").press("Tab");
-  await page.getByPlaceholder("*******").click();
-  await page.getByPlaceholder("*******").fill(password);
-  await page.waitForTimeout(500);
-  await page.getByText("Continue with Email").click();
-  await page.getByText("Login").click();
-  await page.getByRole("button", { name: "Log in with Email" }).click();
-  await page.getByPlaceholder("work@email.com").fill(email);
-  await page.getByPlaceholder("*******").click();
-  await page.getByPlaceholder("*******").fill(password);
-  await page.getByRole("button", { name: "Log in with Email" }).click();
 };
 
 /**
@@ -820,7 +751,8 @@ export const publishSurvey = async (page: Page): Promise<void> => {
   for (;;) {
     // Racing the navigation keeps the toast reads off a destroyed execution context: once the
     // summary page starts loading, `navigated` wins and no further query is issued.
-    const settled = await Promise.race([navigated, page.waitForTimeout(250).then(() => null)]);
+    // A poll interval, not a wait for the page: the loop ends as soon as `navigated` settles.
+    const settled = await Promise.race([navigated, delay(PUBLISH_POLL_INTERVAL_MS).then(() => null)]);
 
     if (settled === true) return;
     if (settled === false) break;
@@ -1048,7 +980,7 @@ const setConditionDate = async (page: Page, conditionId: string, target: Date): 
  */
 
 /** The source a field's value comes from, as the dialog's radios label it. */
-export type EmbeddedFieldSource = "Passed in" | "Calculated";
+type EmbeddedFieldSource = "Passed in" | "Calculated";
 
 /**
  * The radio behind each source label. Clicked by id rather than by its text: the label and the span
@@ -1060,7 +992,7 @@ const EMBEDDED_FIELD_SOURCE_IDS: Record<EmbeddedFieldSource, string> = {
 };
 
 /** The kind of value a field holds, as the dialog's Type list labels it. */
-export type EmbeddedFieldType = "Text" | "Number" | "True/false" | "Date";
+type EmbeddedFieldType = "Text" | "Number" | "True/false" | "Date";
 
 /** The editor's left panel. Scoping to it keeps the live preview's copies of the same text out. */
 export const editorPanel = (page: Page): Locator => page.getByRole("main");
@@ -1089,7 +1021,7 @@ const embeddedFieldDialog = (page: Page): Locator => page.getByRole("dialog");
  * Two steps because the card follows the Actions flow: one control opens a dialog whose first tab is
  * the workspace library, and declaring a field the survey owns is the second tab.
  */
-export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
+const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> => {
   await openEmbeddedDataCard(page);
   await editorPanel(page).getByRole("button", { name: "Add field", exact: true }).click();
 
@@ -1101,7 +1033,7 @@ export const openCreateEmbeddedFieldTab = async (page: Page): Promise<Locator> =
 };
 
 /** Fills the dialog that is already open, without submitting it. */
-export const fillEmbeddedFieldDialog = async (
+const fillEmbeddedFieldDialog = async (
   page: Page,
   field: { name?: string; source?: EmbeddedFieldSource; type?: EmbeddedFieldType; defaultValue?: string }
 ): Promise<void> => {
@@ -1748,12 +1680,16 @@ export const createSurveyWithLogic = async (page: Page, params: CreateSurveyWith
 };
 
 /**
- * Whether the page on screen is a feature's upgrade prompt rather than the feature, waiting until it shows
- * one or the other. For specs of licence-gated features: the E2E stack's licence may not include them, and
- * a spec that can't reach its feature should say so with a skip, not time out.
+ * Waits until the page shows a licence-gated feature or its upgrade prompt, and stops the test on the
+ * prompt: a skip on a local machine whose licence may lack the feature, a failure in CI, whose Enterprise
+ * licence must include it — a silent skip there would turn a broken gate into a green run.
  */
-export const isBehindUpgradePrompt = async (page: Page, feature: Locator): Promise<boolean> => {
+export const requireLicensedFeature = async (page: Page, feature: Locator, name: string): Promise<void> => {
   const upgradePrompt = page.getByRole("heading", { name: /^Upgrade to unlock/ });
   await expect(feature.or(upgradePrompt).first()).toBeVisible();
-  return upgradePrompt.isVisible();
+  if (!(await upgradePrompt.isVisible())) return;
+
+  const message = `The instance's licence does not include ${name}: the page shows an upgrade prompt.`;
+  if (process.env.CI) throw new Error(`${message} CI's Enterprise licence must include it.`);
+  test.skip(true, message);
 };

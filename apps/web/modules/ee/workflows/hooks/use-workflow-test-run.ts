@@ -26,18 +26,16 @@ import {
 } from "@/modules/ee/workflows/state/editor";
 import {
   EMPTY_TEST_RUN_STATE,
-  closeTestFormAtom,
   editorTestRunAtom,
-  isTestFormShownAtom,
-  openTestFormAtom,
+  testRunToShowAtom,
 } from "@/modules/ee/workflows/state/test-run";
 
 export type { TWorkflowTestRunFailure } from "@/modules/ee/workflows/state/test-run";
 
 /**
  * Test run (ED6, ADR 0049; review point 1): saves the draft if needed, runs it, and shows the result in
- * the workflow's Runs view. The header's Test only shows or hides that view's test form
- * (`toggleTestForm`), keeping the step that was open; "Run test" there starts the run. A Webhook workflow sends the test input kept in this browser (else the server uses the
+ * the workflow's Runs view, keeping the step that was open. The header's Test opens the test form in a
+ * popover (WorkflowTestPopover); "Run test" there starts the run. A Webhook workflow sends the test input kept in this browser (else the server uses the
  * expected payload). A Response completed workflow runs against a response picked in the Runs view:
  * started without one, it waits for the pick there. The run goes into the query cache; the shared
  * `editorTestRunAtom` only says what is in flight, what failed and which run came back.
@@ -57,6 +55,7 @@ export const useWorkflowTestRun = ({
   const pathname = usePathname();
   const state = useAtomValue(editorTestRunAtom);
   const setState = useSetAtom(editorTestRunAtom);
+  const setTestRunToShow = useSetAtom(testRunToShowAtom);
   const { save } = useWorkflowBuilder({ workflowId, isReadOnly, loadOnMount: false });
   const runsPath = getWorkflowRunsPath(workspaceId, workflowId);
 
@@ -68,6 +67,7 @@ export const useWorkflowTestRun = ({
       queryClient.setQueryData(workflowRunKeys.detail(run.id), run);
       void queryClient.invalidateQueries({ queryKey: workflowRunKeys.lists() });
       setState({ ...EMPTY_TEST_RUN_STATE, runId: run.id });
+      setTestRunToShow(run.id);
     },
     onError: (error, input) => {
       setState({
@@ -151,20 +151,5 @@ export const useWorkflowTestRun = ({
     [store, isReadOnly, setState, openRunsView, waitForSaveToSettle, save, workflowId, mutate]
   );
 
-  /**
-   * The header's Test, the only one: in Runs it shows or hides the test form; from the Editor it opens
-   * Runs with the form shown and "Run test" focused. It runs nothing itself.
-   */
-  const isOnRunsView = pathname === runsPath;
-  const isTestFormShown = useAtomValue(isTestFormShownAtom);
-  const toggleTestForm = useCallback(() => {
-    if (isOnRunsView && store.get(isTestFormShownAtom)) {
-      store.set(closeTestFormAtom);
-      return;
-    }
-    store.set(openTestFormAtom);
-    openRunsView();
-  }, [isOnRunsView, store, openRunsView]);
-
-  return { ...state, startTestRun, toggleTestForm, isTestFormActive: isOnRunsView && isTestFormShown };
+  return { ...state, startTestRun };
 };

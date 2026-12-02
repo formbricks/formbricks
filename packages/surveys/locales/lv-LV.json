@@ -79,6 +79,7 @@
     "max_length": "Lūdzu, ievadi ne vairāk kā {max} rakstzīmes",
     "max_selections": "Lūdzu, izvēlies ne vairāk kā {max} opcijas",
     "max_value": "Lūdzu, ievadi vērtību, kas nav lielāka par {max}",
+    "maximum_options_ranked": "Lūdzu, sarindo ne vairāk kā {max} variantus",
     "min_length": "Lūdzu, ievadi vismaz {min} rakstzīmes",
     "min_selections": "Lūdzu, izvēlies vismaz {min} opcijas",
     "min_value": "Lūdzu, ievadi vērtību vismaz {min}",

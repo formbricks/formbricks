@@ -5,7 +5,9 @@ programming or UI concepts, and no implementation details.
 
 ## Tenancy
 
-**Workspace** — The tenant unit inside an organization: surveys, contacts, API key permissions and stored files belong to exactly one. It replaced the older project and its environments. _Avoid_: environment, project.
+**Workspace** — The tenant unit inside an organization: surveys, API key permissions and stored files belong to exactly one. Its contacts belong to its contact directory, which other workspaces can share. It replaced the older project and its environments. _Avoid_: environment, project.
+
+**Contact directory** — The organization-level set of contacts, their attribute keys and public segments that its workspaces share. An archived directory has no workspaces and keeps its contacts out of view; an active one may have none. A workspace uses at most one; a contact is matched by email or by userId, fixed when the directory is made, and one userId is one contact across all its workspaces. _Avoid_: contact list, audience, directory alone (it clashes with the Feedback Dataset's internal name).
 
 ## MCP access
 
@@ -43,7 +45,7 @@ programming or UI concepts, and no implementation details.
 
 **Element** — One input inside a block, which the editor calls a question. Its id, which the editor shows as Question ID, is the key responses are stored under, so it never changes once a survey is published.
 
-**Choice id** — The stable id of one option of a choice element. Responses, filters, charts and Hub records store and compare it, never the label, whose text differs per language. The editor shows it as Option ID.
+**Choice id** — The stable id of one option of a choice element. Survey logic and show-if compare it, never the label, whose text differs per language. The editor shows it as Option ID.
 
 **Default language** — A survey's fallback language, used wherever another language has no translation.
 
@@ -171,6 +173,8 @@ programming or UI concepts, and no implementation details.
 
 **Import report** — The warnings and notes an import shows before anything is created or updated: what was removed, changed or needs a check.
 
+**Skipped question** — In an import, a question of the file that the import could not bring over (not a respondent's skipped answer, see Not shown). The import report names it by its number or label in the file, the start of its text and a plain reason; the editor keeps listing it, in that browser, until dismissed. _Avoid_: unmapped question, dropped element.
+
 **Excel export** — A survey written as a workbook for reviewers and translators: one row per question and option, one column per language, plus a Survey sheet of its properties. It is not a Formbricks file, but it names its survey: imported back, it matches that survey, its rows match the survey's texts by id, and it only changes and adds, never removes.
 
 ## Workflows
@@ -185,7 +189,7 @@ programming or UI concepts, and no implementation details.
 
 **Payload** — The JSON a Webhook trigger received to start a run. _Avoid_: event, body, request.
 
-**Expected payload** — What a Webhook trigger's calling system sends to the Secret URL, set by an editor: typed, pasted, or a received call they chose to use. Its fields become the Variables the @ picker offers, a Test run sends it, and enabling requires it. Calls never change it. _Avoid_: sample payload, example payload, test payload, captured event, schema.
+**Expected payload** — What a Webhook trigger's calling system sends to the Secret URL, set by an editor: typed, pasted, or a received call they chose to use. Its fields become the Variables the @ picker offers, a Test run sends it, and enabling requires it. Calls never change it. The editor asks for an _example payload_: one real call (or a pasted body) that becomes the expected payload once confirmed. _Avoid_: sample payload, test payload, captured event, schema.
 
 **Last call** — The payload the most recent call to a Webhook Secret URL sent, with its time and IP. Shown in the editor so it can be reviewed and used as the expected payload; it never becomes one on its own. _Avoid_: sample.
 
@@ -207,9 +211,9 @@ programming or UI concepts, and no implementation details.
 
 **Variable** — A named value a run can use in later steps: part of the payload, a step's output or a response answer, inserted with @. _Avoid_: field (a chart-query term), data reference.
 
-**Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. _Avoid_: execution, job.
+**Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. The Runs view lists them as Runs, and Test runs separately. _Avoid_: execution, job, live run.
 
-**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, appears under Runs with a Test label and is never billed. _Avoid_: dry run, simulation, preview.
+**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 
 **Test request** — One real call made by an HTTP request's "Send test request" button, so the author sees the real response. It is not a run. _Avoid_: ping, test call.
 

@@ -1,13 +1,34 @@
 "use client";
 
-import { ArrowLeftIcon, WorkflowIcon } from "lucide-react";
+import { ArrowLeftIcon, CircleHelpIcon, WorkflowIcon } from "lucide-react";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { WorkflowHeaderCta } from "@/modules/ee/workflows/components/workflow-header-cta";
 import { WorkflowPageTitle } from "@/modules/ee/workflows/components/workflow-page-title";
+import { WorkflowTestPopover } from "@/modules/ee/workflows/components/workflow-test-popover";
 import { useWorkflowTestRun } from "@/modules/ee/workflows/hooks/use-workflow-test-run";
+import { WORKFLOWS_DOCS_URL } from "@/modules/ee/workflows/lib/docs";
 import { Button } from "@/modules/ui/components/button";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
+
+/** One docs link for the whole editor, instead of a link per step that goes stale. */
+const WorkflowDocsButton = () => {
+  const { t } = useTranslation();
+  return (
+    <InfoTooltipRenderer tooltipContent={t("workspace.workflows.open_docs")}>
+      <Button variant="ghost" size="icon" className="size-8 text-slate-600" asChild>
+        <a
+          href={WORKFLOWS_DOCS_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={t("workspace.workflows.open_docs")}>
+          <CircleHelpIcon />
+        </a>
+      </Button>
+    </InfoTooltipRenderer>
+  );
+};
 
 const HeaderBar = ({
   workspaceId,
@@ -52,7 +73,7 @@ export const WorkflowEditorHeader = ({
   isReadOnly,
 }: Readonly<WorkflowEditorHeaderProps>) => {
   // The server layout can't pass a function, so the Test run is wired here, on the client: the
-  // header's Test opens the Runs view's test form, where "Run test" starts it (review point 1).
+  // header's Test opens the test form in a popover, where "Run test" starts it (review point 3).
   const testRun = useWorkflowTestRun({ workspaceId, workflowId, isReadOnly });
 
   return (
@@ -60,12 +81,16 @@ export const WorkflowEditorHeader = ({
       workspaceId={workspaceId}
       title={<WorkflowPageTitle workflowId={workflowId} isReadOnly={isReadOnly} />}
       actions={
-        <WorkflowHeaderCta
-          workflowId={workflowId}
-          isReadOnly={isReadOnly}
-          onTest={isReadOnly ? undefined : testRun.toggleTestForm}
-          isTestActive={testRun.isTestFormActive}
-        />
+        <>
+          <WorkflowDocsButton />
+          <WorkflowHeaderCta
+            workflowId={workflowId}
+            isReadOnly={isReadOnly}
+            testControl={
+              <WorkflowTestPopover workflowId={workflowId} isReadOnly={isReadOnly} testRun={testRun} />
+            }
+          />
+        </>
       }
     />
   );

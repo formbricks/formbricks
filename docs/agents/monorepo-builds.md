@@ -97,9 +97,13 @@ their `exports` map, so `apps/web` imports the build, not `src/`. `git switch`, 
 usually meet it, iterating on one test file. The root `pnpm test` and `pnpm typecheck` are safe:
 `@formbricks/web#test` and `@formbricks/web#typecheck` in `turbo.json` each declare `dependsOn` on
 `@formbricks/ai#build`, `@formbricks/database#build` and five more, so turbo rebuilds them before the
-suite runs. That is also why the unit-test workflow (`test.yml`) stays green with no build step of its
-own — do **not** read "green on CI, red locally" as evidence of a stale `dist/`; both run the same
-graph.
+suite runs. The unit-test workflow (`test.yml`) builds through the same graph: its packages job runs
+`turbo run test:coverage`, and each web shard runs `turbo run build --filter='@formbricks/web^...'`
+before Vitest — do **not** read "green on CI, red locally" as evidence of a stale `dist/`; both build
+from the same graph. In CI those builds are usually cache hits: each unit-test job restores the Turborepo cache that
+the last push to `main` saved (`.github/actions/setup-unit-tests`), so a pull request rebuilds only
+the packages whose inputs it changed. A build output missing from a task's `outputs` is therefore
+missing from a CI cache hit too.
 
 The failure looks nothing like a stale build. A symbol added on the branch you just checked out is
 absent from `dist/`, so depending on what is missing the import either resolves to `undefined` or fails
@@ -179,6 +183,14 @@ packages built (`pnpm build --filter=@formbricks/web^...`, since this command by
 (`apps/web/integration/global-setup.ts`) copies the dev database's schema, without its data, into
 `formbricks_ba_test` and flushes Valkey database 15, so the dev Postgres and Valkey data are safe; it
 copies whatever schema the dev database has.
+
+In a fresh container two more steps fail in ways that do not name their cause:
+
+- A new SpiceDB has no schema. Every suite that calls `synchronizeAuthzedIntegrationFixture` then fails
+  with "AuthZed integration fixture reconciliation failed" and `authzed_failed_precondition` warnings.
+  `pnpm authzed:upgrade prepare` writes the schema.
+- The `<path>` argument is a Vitest filter, not a path, and Next's `[segment]` folders read as a pattern
+  that matches nothing. Pass a substring instead: `content/lib/operations.integration`.
 
 SpiceDB is not redirected. The suites that call `synchronizeAuthzedIntegrationFixture`
 (`apps/web/integration/authzed.ts`) converge the SpiceDB in `.env` with the test database, pruning the

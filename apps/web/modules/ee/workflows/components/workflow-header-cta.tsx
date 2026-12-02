@@ -7,15 +7,13 @@ import {
   ChevronDownIcon,
   CirclePauseIcon,
   CirclePlayIcon,
-  FlaskConicalIcon,
   TrashIcon,
   Undo2Icon,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import { cn } from "@/lib/cn";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { usePublishedWorkflowVersion } from "@/modules/ee/workflows/hooks/use-published-workflow-version";
 import { useWorkflowBuilder } from "@/modules/ee/workflows/hooks/use-workflow-builder";
@@ -43,17 +41,14 @@ import {
 interface WorkflowHeaderCtaProps {
   workflowId: string;
   isReadOnly: boolean;
-  /** Shows or hides the Runs view's test form (from the Editor, opens Runs on it); absent: disabled. */
-  onTest?: () => void;
-  /** The test form shows in the Runs view: the button reads as pressed. */
-  isTestActive?: boolean;
+  /** The header's Test, with the test form in its popover (WorkflowTestPopover). */
+  testControl?: ReactNode;
 }
 
 export const WorkflowHeaderCta = ({
   workflowId,
   isReadOnly,
-  onTest,
-  isTestActive = false,
+  testControl,
 }: Readonly<WorkflowHeaderCtaProps>) => {
   const { t } = useTranslation();
   const router = useRouter();
@@ -131,18 +126,7 @@ export const WorkflowHeaderCta = ({
     <div className="flex shrink-0 items-center gap-3">
       {/* Lifecycle as a status dropdown (same shape as the surveys list "New survey" menu): the
           button reads the current state, the menu holds the transitions available from it. */}
-      {/* Secondary on purpose: the status menu stays the one primary control (ED8). Test shows or
-            hides the Runs view's test form and runs nothing itself; read-only members may not test. */}
-      <Button
-        variant="secondary"
-        size="sm"
-        className={cn(isTestActive && "bg-slate-200 hover:bg-slate-200")}
-        aria-pressed={isTestActive}
-        disabled={!onTest || isReadOnly || isDeleting}
-        onClick={onTest}>
-        <FlaskConicalIcon />
-        {t("workspace.workflows.test")}
-      </Button>
+      {testControl}
       <DropdownMenu onOpenChange={handleStatusMenuOpenChange}>
         {/* `disabled` must sit on the trigger, not only the child Button: Radix's open guard
                 reads the trigger's own prop, so a value passed solely to the Button leaves the menu

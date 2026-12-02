@@ -12,14 +12,13 @@ import type { TRunDetailBadge, TRunDetailRow } from "@/modules/ee/workflows/lib/
 export const getWorkflowRunsPath = (workspaceId: string, workflowId: string): string =>
   `/workspaces/${workspaceId}/workflows/${workflowId}/runs`;
 
-/** The run list's filter: every run, only live ones, or only Test runs. */
-export type TRunsViewKind = "all" | "live" | "test";
+/** Which of the two lists the view shows: the workflow's Runs, or its Test runs. */
+export type TRunsViewKind = "runs" | "test";
 
-export const toRunsViewListFilters = (workflowId: string, kind: TRunsViewKind): TWorkflowRunListFilters => {
-  if (kind === "live") return { workflowId, isDryRun: false };
-  if (kind === "test") return { workflowId, isDryRun: true };
-  return { workflowId };
-};
+export const toRunsViewListFilters = (workflowId: string, kind: TRunsViewKind): TWorkflowRunListFilters => ({
+  workflowId,
+  isDryRun: kind === "test",
+});
 
 /** The run the view shows: the one in the URL, else the newest one listed, else none. */
 export const resolveShownRunId = (urlRunId: string | null, runs: readonly { id: string }[]): string | null =>

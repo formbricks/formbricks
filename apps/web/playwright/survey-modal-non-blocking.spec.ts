@@ -3,6 +3,7 @@ import http from "http";
 import { type AddressInfo } from "net";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
+import { configuredAppUrl } from "./utils/sdk-host-page";
 
 /**
  * A corner survey with no overlay must not take anything from the page it sits on.
@@ -35,17 +36,17 @@ const trackAction = (key: string) => {
 const HOST_PROSE =
   "The quick brown fox jumps over the lazy dog while the host page stays fully usable underneath.";
 
-// A constant page — the workspace is injected per test with `page.addInitScript` rather
-// than templated in, so nothing the test controls is ever interpolated into served HTML.
-const HOST_PAGE = `<!doctype html>
+// One page per run — the workspace is injected per test with `page.addInitScript` rather
+// than templated in, so only the configured app URL is interpolated into served HTML.
+const buildHostPage = (appUrl: string): string => `<!doctype html>
 <html>
   <head>
     <script type="text/javascript">
       !(function () {
         var t = document.createElement("script");
-        (t.type = "text/javascript"), (t.async = !0), (t.src = "http://localhost:3000/js/formbricks.umd.cjs");
+        (t.type = "text/javascript"), (t.async = !0), (t.src = "${appUrl}/js/formbricks.umd.cjs");
         t.onload = function () {
-          window.formbricks.setup({ workspaceId: window.__workspaceId, appUrl: "http://localhost:3000" });
+          window.formbricks.setup({ workspaceId: window.__workspaceId, appUrl: "${appUrl}" });
         };
         var e = document.getElementsByTagName("script")[0];
         e.parentNode.insertBefore(t, e);
@@ -140,9 +141,10 @@ test.describe("App survey widget does not block the host page", () => {
   // The port is ephemeral so parallel workers do not fight over it, and the response is
   // a constant so the server holds no per-test state.
   test.beforeAll(async () => {
+    const hostPage = buildHostPage(configuredAppUrl());
     server = http.createServer((_, res) => {
       res.writeHead(200, { "Content-Type": "text/html" });
-      res.end(HOST_PAGE);
+      res.end(hostPage);
     });
     await new Promise<void>((resolve) => {
       server.listen(0, () => {

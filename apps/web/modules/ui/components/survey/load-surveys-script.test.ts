@@ -10,6 +10,9 @@ import {
 } from "./load-surveys-script";
 
 const SCRIPT_URL = "https://app.example.com/js/surveys.umd.cjs?v=6.2.0";
+// The retry URL: the same release version, plus a query no cache has stored (ENG-7387).
+const RETRY_URL_PATTERN = /^https:\/\/app\.example\.com\/js\/surveys\.umd\.cjs\?v=6\.2\.0&retry=\d+$/;
+const RETRY_URL = expect.stringMatching(RETRY_URL_PATTERN);
 
 // Stand-ins for the UMD bundle. Like the real wrapper (`(function (global, factory) {...})(this, ...)`)
 // the whole one receives its global and installs the renderer on it; the truncated one is the same
@@ -87,8 +90,31 @@ describe("loadSurveysScript", () => {
 
     expect(isSurveysRendererReady()).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(fetchMock).toHaveBeenLastCalledWith(SCRIPT_URL, { cache: "reload" });
+    expect(fetchMock).toHaveBeenLastCalledWith(RETRY_URL, { cache: "reload" });
     expect(injectedScripts()).toBe(1);
+    expect(scriptErrors).toEqual([PARSE_ERROR]);
+  });
+
+  test("re-fetches under a new URL, so a cut-off copy cached at a CDN or proxy is missed too", async () => {
+    const fetchMock = respondWith(TRUNCATED_BUNDLE, WHOLE_BUNDLE);
+
+    await loadSurveysScript(SCRIPT_URL);
+
+    const [firstUrl, retryUrl] = fetchMock.mock.calls.map(([url]) => url as string);
+    // The first attempt keeps the cacheable URL, so a normal load still hits the CDN.
+    expect(firstUrl).toBe(SCRIPT_URL);
+    // The retry keeps the release version and adds a query no cache has stored.
+    expect(retryUrl).toMatch(RETRY_URL_PATTERN);
+    expect(retryUrl).not.toBe(firstUrl);
+    expect(scriptErrors).toEqual([PARSE_ERROR]);
+  });
+
+  test("adds the retry query to a URL without a version", async () => {
+    const fetchMock = respondWith(TRUNCATED_BUNDLE, WHOLE_BUNDLE);
+
+    await loadSurveysScript("/js/surveys.umd.cjs");
+
+    expect(fetchMock.mock.calls[1][0]).toMatch(/^\/js\/surveys\.umd\.cjs\?retry=\d+$/);
     expect(scriptErrors).toEqual([PARSE_ERROR]);
   });
 
@@ -108,7 +134,7 @@ describe("loadSurveysScript", () => {
 
     await loadSurveysScript(SCRIPT_URL, { cache: "no-store" });
 
-    expect(fetchMock).toHaveBeenLastCalledWith(SCRIPT_URL, { cache: "no-store" });
+    expect(fetchMock).toHaveBeenLastCalledWith(RETRY_URL, { cache: "no-store" });
     expect(scriptErrors).toEqual([PARSE_ERROR]);
   });
 

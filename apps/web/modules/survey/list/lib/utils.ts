@@ -2,11 +2,20 @@ import type { TSurveyVisibility } from "@formbricks/types/surveys/types";
 import { TWorkspaceConfigChannel } from "@formbricks/types/workspace";
 import { initialFilters } from "@/modules/survey/list/lib/constants";
 import {
+  TSurveyListItem,
   TSurveyOverviewFilters,
   TSurveyOverviewOwner,
   TSurveyOverviewSort,
   TSurveyOverviewType,
 } from "@/modules/survey/list/types/survey-overview";
+
+/**
+ * Whether editing the survey from the list asks first, because it already has responses. Partial
+ * responses count: the list shows only completed ones, so a survey can read 0 there and still need
+ * the warning.
+ */
+export const shouldWarnBeforeEditing = (survey: Pick<TSurveyListItem, "responseCount">): boolean =>
+  survey.responseCount > 0;
 
 const allowedStatus = new Set(["draft", "inProgress", "paused", "completed", "archived"] as const);
 const allowedType = new Set(["app", "link"] as const);

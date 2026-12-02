@@ -22,7 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 
 interface CanvasControlsProps {
   canMutate: boolean;
@@ -60,7 +60,7 @@ const ControlButton = ({
   disabled,
   onClick,
 }: Readonly<ControlDescriptor>) => (
-  <TooltipRenderer tooltipContent={label}>
+  <InfoTooltipRenderer tooltipContent={label}>
     <Button
       type="button"
       variant={variant}
@@ -73,7 +73,7 @@ const ControlButton = ({
       onClick={onClick}>
       <Icon />
     </Button>
-  </TooltipRenderer>
+  </InfoTooltipRenderer>
 );
 
 /** The row of canvas controls, centred at the canvas's bottom edge (editor and Runs view alike). */
@@ -160,7 +160,7 @@ export const CanvasControls = ({
       {/* Layout: re-arrange the steps, or switch which way the canvas reads. The tree icon turns
             with the orientation. */}
       <DropdownMenu>
-        <TooltipRenderer tooltipContent={t("workspace.workflows.layout")} triggerClass="flex">
+        <InfoTooltipRenderer tooltipContent={t("workspace.workflows.layout")} triggerClass="flex">
           <DropdownMenuTrigger asChild disabled={!canMutate}>
             <Button
               type="button"
@@ -177,7 +177,7 @@ export const CanvasControls = ({
               />
             </Button>
           </DropdownMenuTrigger>
-        </TooltipRenderer>
+        </InfoTooltipRenderer>
         <DropdownMenuContent side="top" align="center" className="motion-reduce:animate-none">
           <DropdownMenuItem onClick={onAutoLayout}>
             <NetworkIcon className={cn("size-4", isHorizontal && "-rotate-90")} />

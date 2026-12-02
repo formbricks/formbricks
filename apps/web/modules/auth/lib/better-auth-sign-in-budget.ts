@@ -7,8 +7,8 @@ import { reserveRateLimitUsage, settleRateLimitUsage } from "@/modules/core/rate
 import type { TRateLimitReservation } from "@/modules/core/rate-limit/rate-limit";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
+import { PASSWORD_SIGN_IN_PATH } from "./better-auth-paths";
 
-const SIGN_IN_PATH = "/sign-in/email";
 // The failures that spend the unit. An unverified account with the right password counts too (ENG-2099):
 // its answer is the wrong-password one, and a budget that refunded it would lock out a taken address after
 // ten tries but never a free one, telling them apart again through the 429.
@@ -54,7 +54,7 @@ const signInAccountIdentifier = (body: unknown): string | undefined => {
  * operator unlock: the window expiring is the unlock.
  */
 export const signInBudgetBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
-  if (ctx.path !== SIGN_IN_PATH) return;
+  if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
 
   const identifier = signInAccountIdentifier(ctx.body);
   if (!identifier) return;
@@ -80,7 +80,7 @@ export const signInBudgetBeforeHandler = async (ctx: AuthHookContext): Promise<v
  * that never reaches this hook (an unexpected throw) keeps its unit, which errs on the side of the budget.
  */
 export const settleSignInBudgetAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
-  if (ctx.path !== SIGN_IN_PATH) return;
+  if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
 
   const reservation = (ctx.context as TReservationHolder)[RESERVATION_KEY];
   if (!reservation) return;

@@ -6,6 +6,7 @@ import { getServerCspNonce } from "@/lib/csp/server-nonce";
 import { SentryClientConfigScript } from "@/lib/sentry/SentryClientConfigScript";
 import { I18nProvider } from "@/lingodotdev/client";
 import { getLocale } from "@/lingodotdev/language";
+import { LinkSurveyBootWatchdogScript } from "@/modules/survey/link/components/link-survey-boot-watchdog-script";
 import "../modules/ui/globals.css";
 
 export const metadata: Metadata = {
@@ -24,6 +25,8 @@ const RootLayout = async ({ children }: { readonly children: React.ReactNode }) 
       <body className="flex h-dvh flex-col transition-all ease-in-out">
         {/* First in the document so instrumentation-client.ts can start Sentry as early as possible. */}
         <SentryClientConfigScript nonce={nonce} />
+        {/* Before any of Next's chunks can run, so it hears one that fails to load or parse (ENG-7616). */}
+        <LinkSurveyBootWatchdogScript nonce={nonce} />
         <NoScriptWarning locale={locale} />
         <CspNonceProvider nonce={nonce}>
           <I18nProvider language={locale}>{children}</I18nProvider>
