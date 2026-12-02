@@ -436,7 +436,7 @@ describe("signInAuditPlugin — a real SSO callback that ends in a redirect (ENG
   });
 });
 
-describe("auditPasswordReset (onPasswordReset audit)", () => {
+describe("auditPasswordReset (password-reset follow-up audit)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
   });

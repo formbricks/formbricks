@@ -28,6 +28,7 @@ checksums:
     auth/forgot-password/reset/no_token_provided: c28440cd9c66ba90886caf8415b31e33
     auth/forgot-password/reset/passwords_do_not_match: 37ca1f4e0afc9a0b8e9617f767103c92
     auth/forgot-password/reset/success/heading: b2cd07687529c9efa37d11875ab957b7
+    auth/forgot-password/reset/success/other_sessions_active: f2dddfc3264c06e0c0a222ee30322355
     auth/forgot-password/reset/success/text: 27380a18e2c15751a541bed797895713
     auth/forgot-password/reset_password: c21b33e73f096fd7b02171d399b36adf
     auth/forgot-password/reset_password_description: d5b9cfe064b5e1adb7c9af91f535e3be

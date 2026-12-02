@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Passwörter stimmen nicht überein",
         "success": {
           "heading": "Passwort erfolgreich zurückgesetzt",
+          "other_sessions_active": "Dein Passwort wurde geändert, aber wir konnten nicht alle deine anderen Geräte abmelden. Melde dich mit deinem neuen Passwort an.",
           "text": "Du kannst dich jetzt mit deinem neuen Passwort anmelden"
         }
       },

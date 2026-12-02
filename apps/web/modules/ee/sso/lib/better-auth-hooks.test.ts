@@ -125,10 +125,9 @@ describe("ssoDatabaseHooks.user.create.before", () => {
 
   /**
    * ENG-2537. The documented way to reject here is `return false`, and it is what shipped — but Better
-   * Auth then resolves `createUser` to `null` and, before 1.7.22, read `createdUser.id` off it one line
-   * later, which 500d every rejected SSO sign-up (1.7.22+ answers a generic `unable_to_create_user`).
-   * It must throw an APIError carrying a `code` instead: that is the shape the OAuth callback catches
-   * and converts into a redirect naming our reason.
+   * Auth then resolves `createUser` to `null` and answers with a generic `unable_to_create_user` redirect
+   * (before 1.7.22 it also logged a TypeError for it). It must throw an APIError carrying a `code`
+   * instead: that is the shape the OAuth callback catches and converts into a redirect naming our reason.
    */
   test("throws an APIError carrying the reason code when the provisioning gate rejects", async () => {
     vi.mocked(gateSsoProvisioning).mockResolvedValue({ action: "reject", reason: "missing_callback_url" });
@@ -1079,11 +1078,10 @@ describe("SSO sign-up persists the IdP's email_verified claim (real Better Auth,
 
   /**
    * ENG-2537, through the real framework rather than against the hook's return value. `return false`
-   * makes Better Auth resolve `createUser` to `null`; before 1.7.22 it dereferenced that, and the
-   * resulting TypeError was caught and logged — which is what our own logger forwards to Sentry. Only a
-   * run against the real `createWithHooks` and `link-account` can tell that apart from a clean rejection,
-   * so this is the case that actually proves the fix: revert the throw to `return false` and the redirect
-   * assertion goes red.
+   * makes Better Auth resolve `createUser` to `null` and redirect with a generic `unable_to_create_user`.
+   * Only a run against the real `createWithHooks` and `link-account` can tell that apart from our
+   * tailored rejection, so this is the case that actually proves the fix: revert the throw to
+   * `return false` and the redirect assertion goes red.
    */
   test("a gated reject redirects cleanly and reports no internal fault", async () => {
     vi.mocked(gateSsoProvisioning).mockResolvedValue({

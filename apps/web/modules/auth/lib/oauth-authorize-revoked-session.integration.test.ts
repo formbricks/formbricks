@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import {
   BASE_URL,
@@ -14,8 +14,11 @@ import {
   signIn,
 } from "@/integration/oauth-flow";
 import { resetDb } from "@/integration/reset-db";
+import { auth } from "@/modules/auth/lib/auth";
 import { MCP_OAUTH_SCOPES, getMcpResourceUrl } from "@/modules/auth/lib/oauth-urls";
+import { redisSecondaryStorage } from "@/modules/auth/lib/secondary-storage";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
+import { sendPasswordResetLinkEmail } from "@/modules/email";
 
 /**
  * GHSA-fvxx-76fc-893x, the part Better Auth 1.7.29 leaves open: the OAuth provider resolves the browser's
@@ -160,5 +163,120 @@ describe("OAuth authorization with a revoked session (real Postgres and Valkey)"
 
     expect(await codeIn(response)).toBeNull();
     expect(await prisma.oauthConsent.count({ where: { clientId: freshClientId } })).toBe(0);
+  });
+});
+
+/**
+ * ENG-7687: a revocation whose Redis step failed. The session rows are gone but Redis still holds the
+ * session, and Better Auth's `findSession` serves it from there. The grant-minting routes must require the
+ * Postgres row as well, the check `getSession` makes on every request.
+ */
+describe("OAuth authorization with a session whose row is gone but whose Redis entry survived (ENG-7687)", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** The state a failed cache cleanup leaves: rows deleted, the Redis entries and the revoked-before marker not. */
+  const strandInRedis = async (userId: string, cookie: string) => {
+    await prisma.session.deleteMany({ where: { userId } });
+    // The premise: Better Auth itself still serves the session from the store, past the cookie cache.
+    expect(
+      await auth.api.getSession({ headers: new Headers({ cookie }), query: { disableCookieCache: true } })
+    ).not.toBeNull();
+  };
+
+  test("/oauth2/authorize sends it to sign in instead of minting a code", async () => {
+    const { cookie, userId, clientId } = await signedInConsentedUser();
+    await strandInRedis(userId, cookie);
+
+    const { target } = await authorize(cookie, clientId, SCOPE);
+
+    expect(target.searchParams.get("code")).toBeNull();
+    expect(target.pathname).toBe("/auth/login");
+  });
+
+  test("/oauth2/continue does not resume a pending authorization for it", async () => {
+    const { cookie, userId, clientId } = await signedInConsentedUser();
+    const signedQuery = await pendingAuthorization(clientId);
+    await strandInRedis(userId, cookie);
+
+    expect(await codeIn(await continueAuthorization(cookie, signedQuery))).toBeNull();
+  });
+
+  test("/oauth2/consent does not turn its approval into a code", async () => {
+    const { cookie, userId } = await signedInConsentedUser();
+    const freshClientId = await registerClient("Second MCP client");
+    const { target } = await authorize(cookie, freshClientId, SCOPE);
+    expect(target.pathname).toBe("/account/authorize");
+    await strandInRedis(userId, cookie);
+
+    const response = await consent(cookie, target, { accept: true });
+
+    expect(await codeIn(response)).toBeNull();
+    expect(await prisma.oauthConsent.count({ where: { clientId: freshClientId } })).toBe(0);
+  });
+
+  test.each([
+    ["whitespace before the =", (cookie: string) => cookie.replace(/(session_token)=/, "$1 =")],
+    ["a quoted value", (cookie: string) => cookie.replace(/(session_token)=([^;]+)/, '$1="$2"')],
+  ])("/oauth2/authorize refuses it when the header is written by hand with %s", async (_, rewrite) => {
+    const { cookie, userId, clientId } = await signedInConsentedUser();
+    await strandInRedis(userId, cookie);
+    const handWritten = rewrite(cookie);
+    expect(handWritten).not.toBe(cookie);
+    // The premise: Better Auth itself still reads the session from the hand-written header.
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: handWritten }),
+        query: { disableCookieCache: true },
+      })
+    ).not.toBeNull();
+
+    const { target } = await authorize(handWritten, clientId, SCOPE);
+
+    expect(target.searchParams.get("code")).toBeNull();
+  });
+
+  test("/oauth2/update-consent does not widen a stored consent for it", async () => {
+    const { cookie, userId } = await signedInConsentedUser();
+    const stored = await prisma.oauthConsent.findFirstOrThrow({ where: { userId } });
+    await strandInRedis(userId, cookie);
+
+    const response = await handle("/oauth2/update-consent", {
+      method: "POST",
+      headers: { "content-type": "application/json", accept: "application/json", cookie, origin: ORIGIN },
+      body: JSON.stringify({ id: stored.id, update: { scopes: ["surveys:read", "surveys:write"] } }),
+    });
+
+    expect(response.status).toBe(401);
+    expect((await prisma.oauthConsent.findUniqueOrThrow({ where: { id: stored.id } })).scopes).toEqual(
+      stored.scopes
+    );
+  });
+
+  test("after a password reset whose cache cleanup failed, the old session mints no code", async () => {
+    const { cookie, userId, clientId } = await signedInConsentedUser();
+    vi.mocked(sendPasswordResetLinkEmail).mockClear();
+    await auth.api.requestPasswordReset({ body: { email: EMAIL } });
+    const link = vi.mocked(sendPasswordResetLinkEmail).mock.calls[0]?.[0]?.verifyLink;
+    const resetToken = link ? new URL(link).pathname.split("/").filter(Boolean).pop() : undefined;
+    expect(resetToken).toBeTruthy();
+    const realSet = redisSecondaryStorage.set.bind(redisSecondaryStorage);
+    vi.spyOn(redisSecondaryStorage, "set").mockImplementation(async (key, value, ttl) => {
+      if (key.startsWith("revoked-sessions-before-")) throw new Error("Socket closed unexpectedly");
+      return realSet(key, value, ttl);
+    });
+
+    await expect(
+      auth.api.resetPassword({
+        body: { token: resetToken, newPassword: "Fresh-unique-passphrase-9" },
+      })
+    ).rejects.toThrow("Socket closed unexpectedly");
+    expect(await prisma.session.count({ where: { userId } })).toBe(0);
+
+    const { target } = await authorize(cookie, clientId, SCOPE);
+
+    expect(target.searchParams.get("code")).toBeNull();
+    expect(target.pathname).toBe("/auth/login");
   });
 });

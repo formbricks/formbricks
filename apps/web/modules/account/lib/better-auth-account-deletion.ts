@@ -1,6 +1,7 @@
 import "server-only";
-import type { BetterAuthOptions } from "better-auth";
+import type { BetterAuthOptions, User } from "better-auth";
 import { APIError } from "better-auth/api";
+import { parseUserOutput } from "better-auth/db";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { deleteUserOrganizationRelationships } from "@/lib/authzed/organization-membership";
@@ -12,6 +13,7 @@ import { deleteOrganization, getOrganizationsWhereUserIsSingleOwner } from "@/li
 import { capturePostHogEvent } from "@/lib/posthog";
 import { ACCOUNT_DELETION_SOLE_OWNER_BLOCK_MESSAGE } from "@/modules/account/constants";
 import { deleteBrevoCustomerByEmail } from "@/modules/auth/lib/brevo";
+import { ACCOUNT_DELETION_PATHS, recordPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 import { sendAccountDeletedEmail } from "@/modules/email";
@@ -33,8 +35,8 @@ type DeleteUserConfig = NonNullable<NonNullable<BetterAuthOptions["user"]>["dele
  * native `GET /delete-user/callback` consumes). The global `sendDeleteAccountVerification` is
  * intentionally NOT set in auth.ts — it would email credential users too.
  *
- * The hooks below run for BOTH paths and only get `(user, request)`, so everything is derived from
- * `user.id` / `user.email`. The DeleteAccountModal drives this flow (credential users call
+ * The hooks below run for BOTH paths and only get the user, so everything is derived from `user.id` /
+ * `user.email`. The DeleteAccountModal drives this flow (credential users call
  * `authClient.deleteUser`; SSO users go through the email-link request action). The `[...all]` route is
  * mounted, so the deletion endpoints are live.
  */
@@ -54,7 +56,7 @@ export const accountDeletionBeforeDelete: NonNullable<DeleteUserConfig["beforeDe
 
   if (soleOwnerOrganizations.length > 0 && !(await getIsMultiOrgEnabled())) {
     // Failure-path audit parity: record the blocked deletion attempt before surfacing the error
-    // (the afterDelete success audit never runs for a blocked deletion).
+    // (the post-commit success audit never runs for a blocked deletion).
     await queueAccountDeletionAuditEvent({
       status: "failure",
       targetUserId: user.id,
@@ -127,10 +129,34 @@ export const accountDeletionAfterDelete: NonNullable<DeleteUserConfig["afterDele
   capturePostHogEvent(user.id, "delete_account");
 };
 
+/**
+ * `databaseHooks.user.delete.after`: run {@link accountDeletionAfterDelete} once the deletion commits.
+ *
+ * Not `deleteUser.afterDelete`: since Better Auth 1.7.28 the session-cache cleanup that follows the commit
+ * throws when Redis fails (better-auth#12806, #12858), and the endpoint then never reaches `afterDelete`
+ * although the user is gone. After-commit hooks run from the same queue as that cleanup, and a failed
+ * cleanup (queued with its own error handler) doesn't skip them, so this runs on both paths, and only
+ * here, so exactly once.
+ *
+ * Scoped to the self-service deletion routes: other deletions (the data-retention sweep, admin tooling)
+ * do their own bookkeeping. The row is the adapter's output (Better Auth's user schema fields only, never
+ * the legacy password or 2FA columns); `parseUserOutput` then drops the `returned: false` fields, as the
+ * session user this callback used to receive did.
+ */
+export const accountDeletionAfterUserDelete = async (
+  user: Record<string, unknown>,
+  context: { path?: string; context: { options: BetterAuthOptions } } | null
+): Promise<void> => {
+  if (!context?.path || !ACCOUNT_DELETION_PATHS.has(context.path)) return;
+  const deleted = parseUserOutput<User>(context.context.options, user as User);
+  // Tells the auth route the user is gone, even if Better Auth then fails the request.
+  recordPostCommit({ kind: "account-deletion", userId: deleted.id });
+  await accountDeletionAfterDelete(deleted);
+};
+
 export const accountDeletionConfig = {
   enabled: true,
   beforeDelete: accountDeletionBeforeDelete,
-  afterDelete: accountDeletionAfterDelete,
 } satisfies DeleteUserConfig;
 
 /**

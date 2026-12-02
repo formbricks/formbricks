@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Passwords do not match",
         "success": {
           "heading": "Password reset successfully",
+          "other_sessions_active": "Your password was changed, but we couldn't sign out all your other devices. Sign in with your new password.",
           "text": "You can now log in with your new password"
         }
       },

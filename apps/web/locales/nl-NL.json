@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Wachtwoorden komen niet overeen",
         "success": {
           "heading": "Wachtwoord succesvol gereset",
+          "other_sessions_active": "Je wachtwoord is gewijzigd, maar we hebben niet al je andere apparaten kunnen afmelden. Log in met je nieuwe wachtwoord.",
           "text": "U kunt nu inloggen met uw nieuwe wachtwoord"
         }
       },
