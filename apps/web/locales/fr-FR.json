@@ -3322,7 +3322,7 @@
       "brand_kit": "Kit de marque",
       "brand_kit_settings_description": "Les sondages de cet espace de travail démarrent avec ce kit.",
       "brand_kits_could_not_be_loaded": "Impossible de charger les kits de marque.",
-      "edit_brand_kit": "Modifier {{name}}",
+      "edit_brand_kit": "Modifier {name}",
       "email_customization": "Personnalisation des e-mails",
       "email_customization_description": "Modifiez l'apparence des e-mails que Formbricks envoie en votre nom.",
       "font": "Police",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Couleurs suggérées générées avec succès. Appuyez sur “Enregistrer” pour conserver les modifications.",
       "survey_overrides": "Personnalisations par enquête",
       "workspace_default_kit_update_failed": "Impossible de modifier le kit de marque de l'espace de travail. Réessaie.",
-      "workspace_default_kit_updated": "Les nouveaux sondages de cet espace de travail démarrent désormais avec {{name}}."
+      "workspace_default_kit_updated": "Les nouvelles enquêtes de cet espace de travail commencent désormais avec {name}."
     },
     "segments": {
       "add_filter_below": "Ajouter un filtre ci-dessous",
@@ -4555,8 +4555,8 @@
         "brand_color": "Couleur de marque",
         "brand_color_description": "Appliqué aux boutons, liens et éléments mis en évidence.",
         "brand_kit": "Kit de marque",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} n'autorise pas la personnalisation du style dans les sondages.",
-        "brand_kit_picker_description": "{{name}} est le kit par défaut de cet espace de travail. Choisis un autre kit pour ce sondage.",
+        "brand_kit_does_not_allow_custom_styling": "{name} n'autorise pas la personnalisation du style dans les enquêtes.",
+        "brand_kit_picker_description": "{name} est le kit par défaut de cet espace de travail. Choisis un autre kit pour cette enquête.",
         "brand_kit_picker_description_no_default": "Choisis le kit de marque utilisé par ce sondage.",
         "brand_kits_could_not_be_loaded": "Impossible de charger les autres kits de marque. Recharge la page pour réessayer.",
         "brightness": "Luminosité",

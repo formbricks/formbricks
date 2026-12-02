@@ -3322,7 +3322,7 @@
       "brand_kit": "ブランドキット",
       "brand_kit_settings_description": "このワークスペースのアンケートは、このキットをもとに作成されます。",
       "brand_kits_could_not_be_loaded": "ブランドキットを読み込めませんでした。",
-      "edit_brand_kit": "{{name}}を編集",
+      "edit_brand_kit": "{name}を編集",
       "email_customization": "メールのカスタマイズ",
       "email_customization_description": "Formbricksがあなたに代わって送信するメールの外観を変更します。",
       "font": "フォント",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "推奨カラーが正常に生成されました。変更を保存するには“保存”を押してください。",
       "survey_overrides": "アンケートごとの上書き設定",
       "workspace_default_kit_update_failed": "ワークスペースのブランドキットを変更できませんでした。もう一度お試しください。",
-      "workspace_default_kit_updated": "このワークスペースの新しいアンケートは、{{name}}をもとに作成されます。"
+      "workspace_default_kit_updated": "このワークスペースの新しいアンケートは、{name}で始まるようになりました。"
     },
     "segments": {
       "add_filter_below": "下にフィルターを追加",
@@ -4555,8 +4555,8 @@
         "brand_color": "ブランドカラー",
         "brand_color_description": "ボタン、リンク、ハイライトに適用されます。",
         "brand_kit": "ブランドキット",
-        "brand_kit_does_not_allow_custom_styling": "{{name}}では、アンケートのカスタムスタイルは使用できません。",
-        "brand_kit_picker_description": "{{name}}がこのワークスペースのデフォルトです。このアンケートには別のキットを選べます。",
+        "brand_kit_does_not_allow_custom_styling": "{name}では、アンケートのカスタムスタイルは使用できません。",
+        "brand_kit_picker_description": "{name}がこのワークスペースのデフォルトです。このアンケートには別のキットを選べます。",
         "brand_kit_picker_description_no_default": "このアンケートで使用するブランドキットを選んでください。",
         "brand_kits_could_not_be_loaded": "他のブランドキットを読み込めませんでした。ページを再読み込みして、もう一度お試しください。",
         "brightness": "明るさ",

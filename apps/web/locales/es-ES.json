@@ -3322,7 +3322,7 @@
       "brand_kit": "Kit de marca",
       "brand_kit_settings_description": "Las encuestas de este espacio de trabajo empiezan con este kit.",
       "brand_kits_could_not_be_loaded": "No se han podido cargar los kits de marca.",
-      "edit_brand_kit": "Editar {{name}}",
+      "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalización de correo electrónico",
       "email_customization_description": "Cambia el aspecto de los correos electrónicos que Formbricks envía en tu nombre.",
       "font": "Fuente",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Colores sugeridos generados correctamente. Pulsa “Guardar” para conservar los cambios.",
       "survey_overrides": "Personalizaciones de encuesta",
       "workspace_default_kit_update_failed": "No se ha podido cambiar el kit de marca del espacio de trabajo. Inténtalo de nuevo.",
-      "workspace_default_kit_updated": "Las nuevas encuestas de este espacio de trabajo ahora empiezan con {{name}}."
+      "workspace_default_kit_updated": "Las nuevas encuestas de este espacio de trabajo ahora empiezan con {name}."
     },
     "segments": {
       "add_filter_below": "Añadir filtro abajo",
@@ -4555,8 +4555,8 @@
         "brand_color": "Color de marca",
         "brand_color_description": "Se aplica a botones, enlaces y resaltados.",
         "brand_kit": "Kit de marca",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} no permite aplicar estilos personalizados en las encuestas.",
-        "brand_kit_picker_description": "{{name}} es el kit predeterminado de este espacio de trabajo. Elige otro kit para esta encuesta.",
+        "brand_kit_does_not_allow_custom_styling": "{name} no permite aplicar estilos personalizados en las encuestas.",
+        "brand_kit_picker_description": "{name} es el kit predeterminado de este espacio de trabajo. Elige otro kit para esta encuesta.",
         "brand_kit_picker_description_no_default": "Elige el kit de marca que usará esta encuesta.",
         "brand_kits_could_not_be_loaded": "No se han podido cargar los otros kits de marca. Recarga la página para volver a intentarlo.",
         "brightness": "Brillo",

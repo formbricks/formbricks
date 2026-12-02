@@ -3322,7 +3322,7 @@
       "brand_kit": "Set de brand",
       "brand_kit_settings_description": "Chestionarele din acest spațiu de lucru pornesc cu acest set.",
       "brand_kits_could_not_be_loaded": "Nu am putut încărca seturile de brand.",
-      "edit_brand_kit": "Editează {{name}}",
+      "edit_brand_kit": "Editează {name}",
       "email_customization": "Personalizare email",
       "email_customization_description": "Schimbați aspectul și stilul emailurilor trimise de Formbricks în numele dvs.",
       "font": "Font",
@@ -3353,7 +3353,7 @@
       "suggested_colors_applied_please_save": "Culorile sugerate au fost generate cu succes. Apăsați „Save” pentru a salva modificările.",
       "survey_overrides": "Suprascrieri la nivel de sondaj",
       "workspace_default_kit_update_failed": "Nu am putut schimba setul de brand al spațiului de lucru. Încearcă din nou.",
-      "workspace_default_kit_updated": "Chestionarele noi din acest spațiu de lucru pornesc acum cu {{name}}."
+      "workspace_default_kit_updated": "Chestionarele noi din acest spațiu de lucru încep acum cu {name}."
     },
     "segments": {
       "add_filter_below": "Adăugați un filtru mai jos",
@@ -4555,8 +4555,8 @@
         "brand_color": "Culoarea brandului",
         "brand_color_description": "Se aplică pe butoane, linkuri și evidențieri.",
         "brand_kit": "Set de brand",
-        "brand_kit_does_not_allow_custom_styling": "{{name}} nu permite stilizare personalizată în chestionare.",
-        "brand_kit_picker_description": "{{name}} este setul implicit al acestui spațiu de lucru. Alege alt set pentru acest chestionar.",
+        "brand_kit_does_not_allow_custom_styling": "{name} nu permite personalizarea stilului în chestionare.",
+        "brand_kit_picker_description": "{name} este kitul implicit al acestui spațiu de lucru. Alege alt kit pentru acest chestionar.",
         "brand_kit_picker_description_no_default": "Alege setul de brand pe care îl folosește acest chestionar.",
         "brand_kits_could_not_be_loaded": "Nu am putut încărca celelalte seturi de brand. Reîncarcă pagina pentru a încerca din nou.",
         "brightness": "Luminozitate",

@@ -74,7 +74,7 @@ export const ContactSurveyPage = async (props: ContactSurveyPageProps) => {
       notFound();
     }
     const workspace = await getWorkspaceById(survey.workspaceId);
-    return <SurveyInactive status="response submitted" workspace={workspace || undefined} />;
+    return <SurveyInactive status="response submitted" workspace={workspace ?? undefined} />;
   }
 
   const isPreview = preview === "true";
