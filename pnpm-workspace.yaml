@@ -98,7 +98,7 @@ catalog:
   "@radix-ui/react-slot": 1.2.4
   # The nonce for the scroll lock Radix menus and dialogs inject (react-style-singleton reads it here).
   get-nonce: 1.0.1
-  i18next: 25.8.20
+  i18next: 26.7.2
   i18next-icu: 2.4.3
   react-i18next: 16.5.8
   # --- server runtime ---
