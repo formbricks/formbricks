@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "Dein Identity Provider hat dich angemeldet, aber diese Formbricks-Instanz ist nicht so eingerichtet, dass neue Konten auf diesem Weg erstellt werden können. Bitte einen Administrator, dich einzuladen, und versuche es dann erneut.",
       "oauth_signup_not_allowed_title": "Wir konnten dein Konto nicht erstellen",
       "sso_sign_in_required": "Dein Konto verwendet Single Sign-on. Melde dich mit {providers} an.",
-      "two_factor_check_in_progress": "Dein Code wird noch überprüft. Warte einen Moment und versuche es erneut.",
       "two_factor_locked": "Zu viele falsche Codes. Die Anmeldung mit einem Code ist für dieses Konto vorübergehend pausiert. Versuch es später noch einmal.",
       "two_factor_rate_limited": "Zu viele Versuche. Warte einen Moment und versuch es dann noch einmal.",
       "two_factor_sign_in_expired": "Diese Anmeldung ist abgelaufen. Melde dich noch einmal mit deiner E-Mail-Adresse und deinem Passwort an.",

@@ -75,7 +75,6 @@ checksums:
     auth/login/oauth_signup_not_allowed_description: a03f3faa0668235bcf6f91b861d1df4a
     auth/login/oauth_signup_not_allowed_title: 8afe5de3881de0b4c5d8893ac9ff4a87
     auth/login/sso_sign_in_required: 16afa1c98f740f0c53e4edd353550b27
-    auth/login/two_factor_check_in_progress: 9cf12fd3110574dd045bb49c2ebb65ae
     auth/login/two_factor_locked: ab7ef29638c14e0cc7f4d66edcf1687f
     auth/login/two_factor_rate_limited: 2965dbc99a53467aca2cbcf871c494f6
     auth/login/two_factor_sign_in_expired: af7f948ecac868a6bea0fda577368783

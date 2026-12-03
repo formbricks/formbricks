@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "A személyazonosság-szolgáltatója bejelentkeztette Önt, de ez a Formbricks-példány nem úgy van beállítva, hogy ilyen módon új fiókokat hozzon létre. Kérjen meg egy adminisztrátort, hogy hívja meg Önt, majd próbálja meg újra.",
       "oauth_signup_not_allowed_title": "Nem sikerült létrehoznunk a fiókját",
       "sso_sign_in_required": "Az Ön fiókja egyszeri bejelentkezést (SSO) használ. Kérjük, jelentkezzen be a következő szolgáltatóval: {providers}.",
-      "two_factor_check_in_progress": "Az Ön kódjának ellenőrzése még folyamatban van. Kérjük, várjon egy pillanatot, majd próbálja meg ismét.",
       "two_factor_locked": "Túl sok helytelen kódot adtak meg. A kóddal történő bejelentkezés ennél a fióknál átmenetileg szünetel. Kérjük, próbálkozzék újra később.",
       "two_factor_rate_limited": "Túl sok próbálkozás történt. Kérjük, várjon egy pillanatot, majd próbálkozzék újra.",
       "two_factor_sign_in_expired": "Ez a bejelentkezési munkamenet lejárt. Kérjük, jelentkezzék be újra e-mail-címének és jelszavának megadásával.",

@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "Furnizorul tău de identitate te-a autentificat, dar această instanță Formbricks nu este configurată să creeze conturi noi în acest mod. Roagă un administrator să te invite, apoi încearcă din nou.",
       "oauth_signup_not_allowed_title": "Nu am putut crea contul tău",
       "sso_sign_in_required": "Contul tău folosește autentificarea unică (SSO). Conectează-te cu {providers}.",
-      "two_factor_check_in_progress": "Codul tău este încă în curs de verificare. Așteaptă puțin și încearcă din nou.",
       "two_factor_locked": "Prea multe coduri greșite. Autentificarea cu cod este suspendată pentru acest cont. Încearcă din nou mai târziu.",
       "two_factor_rate_limited": "Prea multe încercări. Așteaptă puțin și încearcă din nou.",
       "two_factor_sign_in_expired": "Această autentificare a expirat. Autentifică-te din nou cu adresa de e-mail și parola.",

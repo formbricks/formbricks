@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "O teu fornecedor de identidade autenticou-te, mas esta instância do Formbricks não está configurada para criar novas contas desta forma. Pede a um administrador para te convidar e tenta novamente.",
       "oauth_signup_not_allowed_title": "Não conseguimos criar a tua conta",
       "sso_sign_in_required": "A tua conta utiliza início de sessão único. Inicia sessão com {providers}.",
-      "two_factor_check_in_progress": "O teu código ainda está a ser verificado. Aguarda um momento e tenta novamente.",
       "two_factor_locked": "Demasiados códigos errados. O início de sessão com código está suspenso para esta conta. Tenta novamente mais tarde.",
       "two_factor_rate_limited": "Demasiadas tentativas. Aguarda um momento e tenta novamente.",
       "two_factor_sign_in_expired": "Este início de sessão expirou. Inicia sessão novamente com o teu email e a tua palavra-passe.",

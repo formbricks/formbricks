@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "你的身份提供商已为你登录,但此 Formbricks 实例未设置为通过此方式创建新账户。请让管理员邀请你,然后重试。",
       "oauth_signup_not_allowed_title": "我们无法创建你的账户",
       "sso_sign_in_required": "你的账号使用单点登录，请通过 {providers} 登录。",
-      "two_factor_check_in_progress": "你的验证码仍在验证中。请稍等片刻后重试。",
       "two_factor_locked": "验证码错误次数过多，此账号暂时无法使用验证码登录。请稍后再试。",
       "two_factor_rate_limited": "尝试次数过多，请稍等片刻后再试。",
       "two_factor_sign_in_expired": "本次登录已过期，请使用邮箱和密码重新登录。",

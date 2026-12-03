@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "IDプロバイダーによるサインインは成功しましたが、このFormbricksインスタンスではこの方法で新しいアカウントを作成できない設定になっています。管理者に招待を依頼してから、もう一度お試しください。",
       "oauth_signup_not_allowed_title": "アカウントを作成できませんでした",
       "sso_sign_in_required": "お使いのアカウントはシングルサインオンを利用しています。{providers}でサインインしてください。",
-      "two_factor_check_in_progress": "コードを確認中です。少し待ってから、もう一度お試しください。",
       "two_factor_locked": "間違ったコードの入力が多すぎたため、このアカウントでのコードによるサインインを一時停止しています。しばらくしてからもう一度お試しください。",
       "two_factor_rate_limited": "試行回数が多すぎます。少し待ってからもう一度お試しください。",
       "two_factor_sign_in_expired": "このサインインの有効期限が切れました。もう一度、メールアドレスとパスワードでサインインしてください。",

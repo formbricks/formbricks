@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "你的身分提供者已成功驗證,但這個 Formbricks 實例未設定以此方式建立新帳號。請要求管理員邀請你,然後再試一次。",
       "oauth_signup_not_allowed_title": "我們無法建立你的帳號",
       "sso_sign_in_required": "你的帳號使用單一登入（SSO），請透過 {providers} 登入。",
-      "two_factor_check_in_progress": "你的驗證碼仍在驗證中。請稍候再試。",
       "two_factor_locked": "輸入錯誤驗證碼的次數過多，此帳號暫時無法使用驗證碼登入，請稍後再試。",
       "two_factor_rate_limited": "嘗試次數過多，請稍候片刻再試一次。",
       "two_factor_sign_in_expired": "這次登入已過期，請重新使用電子郵件和密碼登入。",

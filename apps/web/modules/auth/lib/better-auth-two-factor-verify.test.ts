@@ -72,15 +72,32 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(claimTotpStep).toHaveBeenCalledOnce();
     });
 
-    // Better Auth takes the counter while it checks another code for the same challenge: this one is
-    // refused as retryable, never rewritten to a code Better Auth would count once the counter is back.
-    test("at sign-in, refuses a code as retryable while another code for the challenge is in flight", async () => {
-      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", null);
+    // Better Auth takes the counter while it checks another code for the same challenge: this code waits
+    // for it instead of being refused and then counted once the counter is back.
+    test("at sign-in, waits out a counter another code for the challenge has taken, then claims", async () => {
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", 0);
+      const read = ctx.context.internalAdapter.findVerificationValue;
+      const defaultRead = read.getMockImplementation()!;
+      read.mockImplementationOnce(defaultRead).mockImplementationOnce(async () => null);
 
-      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
-        statusCode: 409,
-        body: { code: "TWO_FACTOR_CHECK_IN_PROGRESS" },
-      });
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(read).toHaveBeenCalledWith("2fa-attempts-2fa-identifier");
+      expect(claimTotpStep).toHaveBeenCalledOnce();
+    });
+
+    // A counter Better Auth never put back: the code is refused unclaimed after a bounded wait, and Better
+    // Auth ends the challenge.
+    test("at sign-in, refuses a code unclaimed once a missing counter stays missing", async () => {
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", null);
+      const started = Date.now();
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      expect(Date.now() - started).toBeLessThan(2_000);
+      expect(
+        ctx.context.internalAdapter.findVerificationValue.mock.calls.filter(([id]) =>
+          id.startsWith("2fa-attempts-")
+        )
+      ).toHaveLength(5);
       expect(claimTotpStep).not.toHaveBeenCalled();
     });
 

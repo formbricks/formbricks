@@ -1,10 +1,7 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import { TWO_FACTOR_ERROR_CODES } from "@/modules/auth/lib/better-auth-two-factor-errors";
-import {
-  TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
-  TWO_FACTOR_UNREADABLE_CODE,
-} from "@/modules/auth/lib/two-factor-error-codes";
+import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import { getTwoFactorSignInErrorMessage } from "./two-factor-error-message";
 
 const t = ((key: string) => key) as unknown as TFunction;
@@ -13,12 +10,6 @@ describe("getTwoFactorSignInErrorMessage", () => {
   test("names the administrator for a setup the server can't read", () => {
     expect(getTwoFactorSignInErrorMessage({ code: TWO_FACTOR_UNREADABLE_CODE }, t)).toBe(
       "auth.login.two_factor_unreadable"
-    );
-  });
-
-  test("asks to wait and retry while another code for the sign-in is being checked", () => {
-    expect(getTwoFactorSignInErrorMessage({ code: TWO_FACTOR_CHECK_IN_PROGRESS_CODE, status: 409 }, t)).toBe(
-      "auth.login.two_factor_check_in_progress"
     );
   });
 

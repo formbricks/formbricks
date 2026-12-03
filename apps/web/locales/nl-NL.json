@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "Je identiteitsprovider heeft je ingelogd, maar deze Formbricks-instantie is niet ingesteld om op deze manier nieuwe accounts aan te maken. Vraag een beheerder om je uit te nodigen en probeer het daarna opnieuw.",
       "oauth_signup_not_allowed_title": "We konden je account niet aanmaken",
       "sso_sign_in_required": "Je account maakt gebruik van single sign-on. Log in met {providers}.",
-      "two_factor_check_in_progress": "Je code wordt nog gecontroleerd. Wacht even en probeer het opnieuw.",
       "two_factor_locked": "Te veel foute codes. Inloggen met een code is voor dit account tijdelijk geblokkeerd. Probeer het later opnieuw.",
       "two_factor_rate_limited": "Te veel pogingen. Wacht even en probeer het opnieuw.",
       "two_factor_sign_in_expired": "Deze inlogsessie is verlopen. Log opnieuw in met je e-mailadres en wachtwoord.",

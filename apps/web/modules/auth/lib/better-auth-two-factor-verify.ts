@@ -17,11 +17,7 @@ import {
 } from "./better-auth-two-factor-errors";
 import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
-import {
-  TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
-  TWO_FACTOR_UNREADABLE_CODE,
-  TWO_FACTOR_UNREADABLE_MESSAGE,
-} from "./two-factor-error-codes";
+import { TWO_FACTOR_UNREADABLE_CODE, TWO_FACTOR_UNREADABLE_MESSAGE } from "./two-factor-error-codes";
 import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
@@ -138,40 +134,39 @@ const resolveVerifyingUserId = async (
   return { userId: verification.value, isSignIn: true, challenge: identifier };
 };
 
-/**
- * The sign-in challenge's attempts, read the way Better Auth's `beginAttempt` reads them (an unparsable
- * count is spent) but without consuming the count. Checked before the hook claims a step: a correct code
- * that Better Auth then refuses as out of attempts would still have spent its step, and the user's next
- * challenge would refuse that same code as reused.
- *
- * A missing counter is not a spent one: Better Auth takes the counter while it checks a code and puts it
- * back after, so it is missing while another code for the same challenge is in flight (a double submit).
- * A challenge that ran out of attempts loses its cookie's verification value too, so it never gets here.
- */
-const readChallengeAttempts = async (
-  ctx: AuthHookContext,
-  challenge: string
-): Promise<"left" | "spent" | "in_flight"> => {
-  const counter = await ctx.context.internalAdapter.findVerificationValue(`2fa-attempts-${challenge}`);
-  if (!counter) return "in_flight";
-  const attempts = Number(counter.value);
-  return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE
-    ? "left"
-    : "spent";
-};
+/** How often, and how far apart, a missing attempt counter is read again before it counts as gone. */
+const MISSING_COUNTER_READS = 4;
+const MISSING_COUNTER_READ_GAP_MS = 100;
 
-/** Another code for the same challenge is being checked: try again, with nothing claimed or counted. */
-const checkInProgressError = (): APIError =>
-  new APIError("CONFLICT", {
-    message: "Another code for this sign-in is still being checked. Try again.",
-    code: TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
-  });
+/**
+ * Whether the sign-in challenge has attempts left, read the way Better Auth's `beginAttempt` reads them
+ * (an unparsable or missing count is spent) but without consuming the count. Checked before the hook
+ * claims a step: a correct code that Better Auth then refuses as out of attempts would still have spent
+ * its step, and the user's next challenge would refuse that same code as reused.
+ *
+ * Better Auth takes the counter while it checks a code and puts it back after, so a missing counter is
+ * usually another code for the same challenge in flight (a double submit). It is read again a few times,
+ * a few hundred milliseconds in all, so this code is checked once the other one is done instead of being
+ * refused and then counted against the attempts that request gives back. A counter still missing after
+ * that is gone (Better Auth doesn't put it back after some failures), and Better Auth refuses the code
+ * itself, ending the challenge.
+ */
+const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string): Promise<boolean> => {
+  for (let read = 0; ; read++) {
+    const counter = await ctx.context.internalAdapter.findVerificationValue(`2fa-attempts-${challenge}`);
+    if (counter) {
+      const attempts = Number(counter.value);
+      return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE;
+    }
+    if (read === MISSING_COUNTER_READS) return false;
+    await new Promise((resolve) => setTimeout(resolve, MISSING_COUNTER_READ_GAP_MS));
+  }
+};
 
 /**
  * Whether a sign-in code must be refused unclaimed because its challenge is out of attempts. The attempt
  * is still recorded: Better Auth answers `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits
- * as `locked`. While another code for the challenge is in flight, the request is refused here instead,
- * before Better Auth could count it against attempts the other request may still give back.
+ * as `locked`.
  */
 const refusesSpentChallenge = async (
   ctx: AuthHookContext,
@@ -179,9 +174,7 @@ const refusesSpentChallenge = async (
   verifiedWith: SignInAttempt["verifiedWith"] = "authenticatorCode"
 ): Promise<boolean> => {
   if (verifying.challenge === undefined) return false;
-  const attempts = await readChallengeAttempts(ctx, verifying.challenge);
-  if (attempts === "left") return false;
-  if (attempts === "in_flight") throw checkInProgressError();
+  if (await challengeHasAttemptsLeft(ctx, verifying.challenge)) return false;
   const { user } = verifying;
   signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith });
   return true;

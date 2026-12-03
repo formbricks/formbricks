@@ -1,8 +1,5 @@
 import type { TFunction } from "i18next";
-import {
-  TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
-  TWO_FACTOR_UNREADABLE_CODE,
-} from "@/modules/auth/lib/two-factor-error-codes";
+import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 
 /**
  * What the login form says when Better Auth refuses the second factor, by its error code. A setup the
@@ -17,8 +14,6 @@ export const getTwoFactorSignInErrorMessage = (
   switch (error.code) {
     case TWO_FACTOR_UNREADABLE_CODE:
       return t("auth.login.two_factor_unreadable");
-    case TWO_FACTOR_CHECK_IN_PROGRESS_CODE:
-      return t("auth.login.two_factor_check_in_progress");
     case "INVALID_CODE":
       return t("auth.login.two_factor_wrong_code");
     case "INVALID_BACKUP_CODE":

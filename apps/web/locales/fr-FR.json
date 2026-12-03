@@ -89,7 +89,6 @@
       "oauth_signup_not_allowed_description": "Ton fournisseur d'identité t'a authentifié, mais cette instance Formbricks n'est pas configurée pour créer de nouveaux comptes de cette façon. Demande à un administrateur de t'inviter, puis réessaye.",
       "oauth_signup_not_allowed_title": "Nous n'avons pas pu créer ton compte",
       "sso_sign_in_required": "Ton compte utilise l'authentification unique. Connecte-toi avec {providers}.",
-      "two_factor_check_in_progress": "Ton code est toujours en cours de vérification. Patiente un instant, puis réessaie.",
       "two_factor_locked": "Trop de codes erronés. La connexion avec un code est suspendue pour ce compte. Réessaie plus tard.",
       "two_factor_rate_limited": "Trop de tentatives. Patiente un instant et réessaie.",
       "two_factor_sign_in_expired": "Cette connexion a expiré. Connecte-toi à nouveau avec ton e-mail et ton mot de passe.",
