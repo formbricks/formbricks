@@ -338,11 +338,10 @@ export async function deleteV3ContactAttributeKey({
     const access = await authorize(contactDirectoryId, "write", context);
     if (access instanceof Response) return access;
 
-    const storedRow = await readKey(access.contactDirectoryId, contactAttributeKeyId);
-    if (!storedRow) return problemForbidden(requestId, undefined, instance);
-
+    // The key as the delete removed it, read under its lock, is the one audited.
+    let deleted: Awaited<ReturnType<typeof deleteContactAttributeKey>>;
     try {
-      await deleteContactAttributeKey(contactAttributeKeyId, access.workspaceIds[0], {
+      deleted = await deleteContactAttributeKey(contactAttributeKeyId, access.workspaceIds[0], {
         expectedDirectoryId: access.contactDirectoryId,
       });
     } catch (error) {
@@ -361,7 +360,7 @@ export async function deleteV3ContactAttributeKey({
     }
 
     recordAudit(auditLog, access.organizationId, contactAttributeKeyId, {
-      oldObject: serializeV3ContactAttributeKey(storedRow),
+      oldObject: serializeV3ContactAttributeKey(deleted),
     });
     return noContentResponse({ requestId });
   } catch (error) {

@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { ResourceNotFoundError } from "@formbricks/types/errors";
 import {
   type TV3ContactDirectoryContents,
   type TV3ContactDirectoryContentsAccessLevel,
@@ -23,7 +25,7 @@ import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-
 import {
   CONTACT_IN_SHARED_DIRECTORY_MESSAGE,
   ContactInSharedDirectoryError,
-  deleteContactInWorkspace,
+  deleteContactOfWorkspace,
 } from "@/modules/ee/contacts/lib/contacts";
 import {
   type TBulkContactRefusal,
@@ -55,7 +57,7 @@ import type { TV3BulkUpsertContactsBody, TV3CreateContactBody, TV3PatchContactBo
  *
  * The matching and uniqueness rules are the ones every contact write shares (`directory-contact-writes`,
  * which the v2 management API's create calls too, and `directory-contact-bulk-upsert`, which its bulk
- * upload calls); the delete is the app's (`deleteContactInWorkspace`),
+ * upload calls); the delete is the app's (`deleteContactOfWorkspace`),
  * with its shared-directory refusal answered 409.
  */
 
@@ -70,6 +72,10 @@ type TContactAddress = { contactDirectoryId: string; contactId: string };
 
 const readContact = (directoryId: string, contactId: string) =>
   prisma.contact.findFirst({ where: { id: contactId, directoryId }, select: V3_CONTACT_SELECT });
+
+/** The contact as a write holding its lock reads it, for the audit trail. */
+const readLockedContact = (tx: Prisma.TransactionClient, contactId: string) =>
+  tx.contact.findUnique({ where: { id: contactId }, select: V3_CONTACT_SELECT });
 
 const recordAudit = (
   auditLog: TV3AuditLog | undefined,
@@ -325,12 +331,11 @@ export async function deleteV3Contact({
     const access = await authorize(contactDirectoryId, "write", context);
     if (access instanceof Response) return access;
 
-    const before = await readContact(access.contactDirectoryId, contactId);
-    if (!before) return problemForbidden(requestId, undefined, instance);
-
+    let before: Awaited<ReturnType<typeof readLockedContact>>;
     try {
-      // Through a linked workspace the caller may write; the app's share check is part of the delete.
-      await deleteContactInWorkspace(contactId, access.workspaceIds[0]);
+      // Through a linked workspace the caller may write; the app's share check is part of the delete, and
+      // the audited contact is the one it removed, read under its lock.
+      before = await deleteContactOfWorkspace(contactId, access.workspaceIds[0], readLockedContact);
     } catch (error) {
       if (error instanceof ContactInSharedDirectoryError) {
         log.warn({ statusCode: 409 }, "Contact in a shared directory");
@@ -338,6 +343,7 @@ export async function deleteV3Contact({
           code: "contact_in_shared_directory",
         });
       }
+      if (error instanceof ResourceNotFoundError) return problemForbidden(requestId, undefined, instance);
       throw error;
     }
 

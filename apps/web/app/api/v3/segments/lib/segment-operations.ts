@@ -166,8 +166,12 @@ const readSegmentForReader = async (
 };
 
 /** One shared segment of the directory as stored (every survey it targets), for the write checks. */
-const readStoredSegment = async (segmentId: string, directoryId: string) => {
-  const row = await prisma.segment.findFirst({
+const readStoredSegment = async (
+  segmentId: string,
+  directoryId: string,
+  client: Prisma.TransactionClient = prisma
+) => {
+  const row = await client.segment.findFirst({
     where: { id: segmentId, directoryId, isPrivate: false },
     select: selectSegment,
   });
@@ -406,6 +410,7 @@ const staleSegmentProblem = (
  * for a filter change the attribute keys it adds (`FOR KEY SHARE`, against a concurrent key delete). The
  * checks before it covered the surveys connected when they ran and, for a filter change, the filters
  * stored then: the write lands only while both still hold (and, when the caller sent it, `updatedAt`).
+ * `before` is the segment as read under that lock, the one the write changed, for the audit trail.
  */
 const writeGuardedSegmentUpdate = (
   workspaceId: string,
@@ -413,15 +418,17 @@ const writeGuardedSegmentUpdate = (
   stored: TSegment,
   data: TSegmentUpdateInput,
   { checkUpdatedAt }: { checkUpdatedAt: boolean }
-): Promise<TSegment> =>
+): Promise<{ before: TSegment; after: TSegment }> =>
   withWorkspaceDirectory(
     workspaceId,
     async (tx) => {
       if (!(await lockSharedSegmentOfDirectory(tx, stored.id, directoryId))) {
         throw new SegmentSurveysChangedError();
       }
+      const before = await readStoredSegment(stored.id, directoryId, tx);
+      if (!before) throw new SegmentSurveysChangedError();
       if (data.filters) await lockAddedAttributeKeys(tx, data.filters, stored.filters, directoryId);
-      return updateSegment(
+      const after = await updateSegment(
         stored.id,
         data,
         {
@@ -431,6 +438,7 @@ const writeGuardedSegmentUpdate = (
         },
         tx
       );
+      return { before, after };
     },
     { expectedDirectoryId: directoryId }
   );
@@ -484,7 +492,7 @@ export async function patchV3Segment({
       return problemForbidden(requestId, TARGETS_UNWRITABLE_SURVEYS_MESSAGE, instance);
     }
 
-    let updated: TSegment;
+    let written: { before: TSegment; after: TSegment };
     try {
       if (filters) {
         data.filters = await prepareEditedSegmentFilters(filters, stored, {
@@ -493,14 +501,17 @@ export async function patchV3Segment({
           readableWorkspaceScope: readableWorkspaceIds,
         });
       }
-      updated = await writeGuardedSegmentUpdate(access.workspaceIds[0], directoryId, stored, data, {
+      written = await writeGuardedSegmentUpdate(access.workspaceIds[0], directoryId, stored, data, {
         checkUpdatedAt: body.expectedUpdatedAt !== undefined,
       });
     } catch (error) {
       return refusalResponse(error, context);
     }
 
-    recordAudit(auditLog, access.organizationId, segmentId, { oldObject: stored, newObject: updated });
+    recordAudit(auditLog, access.organizationId, segmentId, {
+      oldObject: written.before,
+      newObject: written.after,
+    });
     const resource = await readSegmentForReader(segmentId, reader);
     if (!resource) return problemForbidden(requestId, undefined, instance);
     return successResponse(resource, { requestId });

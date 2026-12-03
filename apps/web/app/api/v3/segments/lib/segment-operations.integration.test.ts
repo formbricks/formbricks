@@ -9,6 +9,7 @@ import {
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { listV3Segments } from "./operations";
 import { createV3Segment, deleteV3Segment, getV3Segment, patchV3Segment } from "./segment-operations";
@@ -541,6 +542,33 @@ describe("updating a segment", () => {
       oldObject: expect.objectContaining({ description: "Before" }),
       newObject: expect.objectContaining({ description: "After" }),
     });
+  });
+
+  test("is audited from the segment as the update found it under its lock", async () => {
+    const { id } = await dataOf(
+      await create(keyAuth("writeA"), layout.directoryD, {
+        title: uniqueTitle(),
+        filters: [attributeFilter("plan", "pro")],
+      })
+    );
+    const renamed = uniqueTitle();
+    const auditLog = {} as TV3AuditLog;
+    let update: Promise<Response> | undefined;
+
+    // A write holding the segment renames it; the update, started meanwhile, must audit what it changed.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${id} FOR UPDATE`;
+        await tx.segment.update({ where: { id }, data: { title: renamed } });
+        update = patch(keyAuth("writeA"), layout.directoryD, id, { description: "After" }, auditLog);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect((await update)?.status).toBe(200);
+    expect(auditLog.oldObject).toMatchObject({ title: renamed, description: null });
+    expect(auditLog.newObject).toMatchObject({ title: renamed, description: "After" });
   });
 
   test("a stale expectedUpdatedAt is a 409 naming the current updatedAt, and nothing changes", async () => {

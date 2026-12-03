@@ -11,6 +11,7 @@ import {
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
 import {
@@ -566,6 +567,26 @@ describe("deleting an attribute key", () => {
       targetId: key.id,
       oldObject: expect.objectContaining({ id: key.id, key: key.key }),
     });
+  });
+
+  test("is audited with the key as the delete found it under its lock", async () => {
+    const key = await insertKey();
+    const auditLog = {} as TV3AuditLog;
+    let deletion: Promise<Response> | undefined;
+
+    // A write holding the key renames it; the delete, started meanwhile, must audit what it removed.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = ${key.id} FOR UPDATE`;
+        await tx.contactAttributeKey.update({ where: { id: key.id }, data: { name: "Renamed" } });
+        deletion = remove(keyAuth("writeA"), layout.directoryD, key.id, auditLog);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect((await deletion)?.status).toBe(204);
+    expect(auditLog.oldObject).toMatchObject({ id: key.id, name: "Renamed" });
   });
 
   test("the app's delete gets the same refusal", async () => {

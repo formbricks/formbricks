@@ -7,6 +7,7 @@ import {
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { createDirectoryContact } from "@/modules/ee/contacts/lib/directory-contact-writes";
 import { createV3Contact, deleteV3Contact, getV3Contact, patchV3Contact } from "./contact-operations";
@@ -549,6 +550,37 @@ describe("deleting a contact", () => {
     expect(response.status).toBe(204);
     expect(auditLog).toMatchObject({ targetId: id, oldObject: expect.objectContaining({ id }) });
     expect(await prisma.contact.findUnique({ where: { id } })).toBeNull();
+  });
+
+  test("is audited with the contact as the delete found it under its lock", async () => {
+    const { id } = await dataOf(
+      await create(keyAuth("writeC"), layout.directoryF, { email: uniqueEmail(), seats: 1 })
+    );
+    const auditLog = {} as TV3AuditLog;
+    let deletion: Promise<Response> | undefined;
+
+    // A write holding the contact changes it; the delete, started meanwhile, must audit what it removed.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${id} FOR UPDATE`;
+        await tx.contactAttribute.updateMany({
+          where: { contactId: id, attributeKey: { key: "seats" } },
+          data: { value: "2", valueNumber: 2 },
+        });
+        deletion = deleteV3Contact({
+          contactDirectoryId: layout.directoryF,
+          contactId: id,
+          ...context(keyAuth("writeC"), auditLog),
+        });
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect((await deletion)?.status).toBe(204);
+    expect(auditLog.oldObject).toMatchObject({
+      attributes: expect.arrayContaining([expect.objectContaining({ key: "seats", value: "2" })]),
+    });
   });
 
   test("in a directory another workspace uses: 409 contact_in_shared_directory, kept", async () => {
