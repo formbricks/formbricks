@@ -23,7 +23,12 @@ import { alreadyEnabled, lockedOut, sessionGone, setupNotStarted, unreadable, wr
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
 import { refuseIneligible, requireTwoFactorUser, startAudit } from "./two-factor-account-checks";
-import { clearInertTwoFactorRow, settleFailedConfirmation, turnOnForSignIn } from "./two-factor-row";
+import {
+  clearAbandonedOldSetup,
+  clearInertTwoFactorRow,
+  settleFailedConfirmation,
+  turnOnForSignIn,
+} from "./two-factor-row";
 
 /** The base32 key an authenticator app shows for typing in by hand, read from the URI Better Auth built. */
 const manualEntryKeyOf = (totpUri: string): string => {
@@ -134,18 +139,21 @@ const confirmPendingSetup = async (
   }
 };
 
+/** Better Auth's verify threw, and what it left couldn't be read either: 2FA may be on or off. */
+const OUTCOME_UNKNOWN = Symbol("two-factor confirmation outcome unknown");
+
 /**
  * `confirmPendingSetup`, settling what Better Auth left when its verify throws something it doesn't answer
  * with (`settleFailedConfirmation`): a confirmation it completed is finished by the caller, with no new
- * session to pass through (the one it minted was lost with the throw), and a partial turn-on is undone.
- * When even that can't be read, the original error is what the request fails with, and the next 2FA
- * request repairs a partial turn-on (`requireTwoFactorUser`).
+ * session to pass through (the one it minted was lost with the throw), and a partial turn-on is undone and
+ * fails the request. When even that can't be read, the outcome is unknown (`OUTCOME_UNKNOWN`), and the next
+ * 2FA request repairs a partial turn-on (`requireTwoFactorUser`).
  */
 const confirmPendingSetupOrSettle = async (
   userId: string,
   code: string,
   context: TRequestContext
-): Promise<Headers | Response> => {
+): Promise<Headers | Response | typeof OUTCOME_UNKNOWN> => {
   try {
     return await confirmPendingSetup(userId, code, context);
   } catch (error) {
@@ -154,10 +162,11 @@ const confirmPendingSetupOrSettle = async (
       settled = await settleFailedConfirmation(userId);
     } catch (settleError) {
       logger.error(
-        { ...loggableError(settleError), userId },
+        { ...loggableError(error), userId },
         "Two-factor verification failed, and what it left couldn't be read"
       );
-      throw error;
+      logger.error({ ...loggableError(settleError), userId }, "Reading what the verification left failed");
+      return OUTCOME_UNKNOWN;
     }
     if (settled !== "confirmed") {
       if (settled === "undone") logger.warn({ userId }, "Two-factor verification failed partway; undone");
@@ -202,6 +211,19 @@ const confirmationUnknown = ({ requestId, instance }: TRequestContext): Response
   );
 
 /**
+ * Unknown whether 2FA is on: signing the other sessions out is right either way, while the mail and the
+ * backup codes would claim a change that may not have happened.
+ */
+const answerOutcomeUnknown = async (
+  userId: string,
+  setCookies: Headers,
+  context: TRequestContext
+): Promise<Response> => {
+  await signOutOtherSessions(userId, await readSessionTokenToKeep(userId, setCookies), "unknown");
+  return withSetCookies(confirmationUnknown(context), setCookies);
+};
+
+/**
  * `POST /api/internal/users/me/two-factor/enrollment/confirmation`: confirm the pending setup with an
  * authenticator code. Better Auth marks the row verified, turns 2FA on and replaces the session; its
  * `Set-Cookie` is passed through. The backup codes are then read once, with `viewBackupCodes`, the only
@@ -225,33 +247,33 @@ async function confirmEnrollment({
   // Checked before the code, so a confirmation that can only fail doesn't use up the code's time step.
   if (user.twoFactorEnabled) return alreadyEnabled(context);
   if (!user.twoFactor || user.twoFactor.verified) return setupNotStarted(context);
+  // Before Better Auth turns the flag on: a failure here fails the request with nothing changed.
+  await clearAbandonedOldSetup(user.id);
 
   const verified = await confirmPendingSetupOrSettle(user.id, body.code, context);
   if (verified instanceof Response) return verified;
+  if (verified === OUTCOME_UNKNOWN) return answerOutcomeUnknown(user.id, new Headers(), context);
   const setCookies = verified;
 
   const turnedOn = await turnOnForSignIn(user.id);
-  if (turnedOn !== true) {
-    // Unknown whether 2FA is on: signing the other sessions out is right either way, while the mail and the
-    // backup codes would claim a change that may not have happened.
-    if (turnedOn === null) {
-      await signOutOtherSessions(user.id, await readSessionTokenToKeep(user.id, setCookies), "unknown");
-      return withSetCookies(confirmationUnknown(context), setCookies);
-    }
-    return withSetCookies(confirmationIncomplete(context), setCookies);
-  }
+  if (turnedOn === null) return answerOutcomeUnknown(user.id, setCookies, context);
+  if (!turnedOn) return withSetCookies(confirmationIncomplete(context), setCookies);
 
   // From here 2FA is on: nothing below may skip the sign-out, the audit or the mail.
   if (context.auditLog) context.auditLog.newObject = { twoFactorAuth: "enabled" };
   const backupCodes = await readBackupCodesOnce(user.id);
 
-  await afterTwoFactorChange({
-    user,
-    change: "enabled",
-    keepSessionToken: await readSessionTokenToKeep(user.id, setCookies),
-  });
+  // No session to keep means this browser's goes with the others: say so, so the user signs in again
+  // after saving the codes instead of finding the next request refused.
+  const keepSessionToken = await readSessionTokenToKeep(user.id, setCookies);
+  await afterTwoFactorChange({ user, change: "enabled", keepSessionToken });
   const response = backupCodes
-    ? successResponse(serializeTwoFactorConfirmation(backupCodes), { requestId: context.requestId })
+    ? successResponse(
+        serializeTwoFactorConfirmation({ backupCodes, signInAgain: keepSessionToken === null }),
+        {
+          requestId: context.requestId,
+        }
+      )
     : problemInternalError(
         context.requestId,
         "Two-factor authentication is on, but your backup codes couldn't be shown. Turn it off and on again to get new ones.",

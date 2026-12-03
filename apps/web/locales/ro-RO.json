@@ -4247,6 +4247,7 @@
           "restart_hint": "Ai început deja configurarea anterior. Dacă continui, vei primi un cod QR nou, iar cel vechi nu va mai funcționa. Șterge vechea intrare Formbricks din aplicația ta de autentificare.",
           "session_ended": "Sesiunea ta a expirat. Autentifică-te din nou pentru a continua.",
           "setup_not_started": "Această configurare nu mai este activă, poate pentru că ai început din nou într-o altă filă. Reia procesul pentru a primi un cod QR nou.",
+          "sign_in_again_after_saving": "Activarea autentificării în doi pași te-a deconectat și de aici. Salvează-ți codurile de rezervă, apoi autentifică-te din nou.",
           "something_went_wrong": "Ceva nu a mers bine din partea noastră. Încearcă din nou.",
           "start_over": "Începe de la capăt",
           "step_of": "Pasul {step} din {total}",

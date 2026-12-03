@@ -14,7 +14,7 @@ import {
 } from "../../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
-import { beforeEach, describe, expect, test } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 
 /** `POST /api/internal/users/me/two-factor/enrollment/confirmation`. */
 describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () => {
@@ -24,7 +24,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual({ backupCodes: BACKUP_CODES });
+    expect((await response.json()).data).toEqual({ backupCodes: BACKUP_CODES, signInAgain: false });
     expect(response.headers.getSetCookie()).toEqual(replacedSessionCookies().getSetCookie());
     expect(mocks.verifyTOTP).toHaveBeenCalledWith({
       body: { code: "123456" },
@@ -65,7 +65,10 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   // in `two-factor-routes.integration.test.ts`, and `turnOnForSignIn` in `lib/two-factor-row.integration.test.ts`.
 
   test("carries on when setting the flag fails but Better Auth already set it", async () => {
-    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
+    // The first write clears abandoned old columns before the verify; the flag write after it fails.
+    prisma.user.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockRejectedValue(new Error("connection reset"));
     mockUserRow(user({ twoFactorEnabled: true }));
     // The route's own read comes first; the re-check after the failed write sees the flag on.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
@@ -89,16 +92,16 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   });
 
   test("when the flag can't be set, puts the setup back to pending and answers a coded 500, keeping the new session", async () => {
-    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
+    // The first write clears abandoned old columns before the verify; the flag write after it fails.
+    prisma.user.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockRejectedValue(new Error("connection reset"));
 
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(500);
     expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
-    expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith({
-      where: { userId: USER_ID, verified: true },
-      data: { verified: false },
-    });
+    // The row going back to pending is asserted on the database: two-factor-row.integration.test.ts.
     expect(response.headers.getSetCookie().join(";")).toContain(NEW_TOKEN);
     expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
     expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
@@ -107,7 +110,10 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   });
 
   test("when the flag write and the re-read both fail, answers that the outcome is unknown, keeps the new session and signs the others out", async () => {
-    prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
+    // The first write clears abandoned old columns before the verify; the flag write after it fails.
+    prisma.user.updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockRejectedValue(new Error("connection reset"));
     // The route's own read comes first; the re-read after the failed write fails too.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
     prisma.user.findUnique.mockRejectedValueOnce(new Error("connection reset"));
@@ -127,18 +133,24 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
-  test("when the verify fails and what it left can't be read either, fails with the verify's error", async () => {
+  // 2FA may have turned on: the other sessions go either way, and neither codes nor mail claim the change.
+  test("when the verify fails and what it left can't be read either, answers that the outcome is unknown and signs the others out", async () => {
     mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
-    prisma.$transaction.mockRejectedValueOnce(new Error("connection reset"));
+    prisma.$transaction
+      .mockImplementationOnce(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never)
+      .mockRejectedValueOnce(new Error("connection reset"));
 
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(500);
+    expect((await response.json()).code).toBe("two_factor_confirmation_unknown");
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USER_ID }),
       "Two-factor verification failed, and what it left couldn't be read"
     );
-    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledTimes(1);
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith(expect.objectContaining({ userId: USER_ID }));
+    expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
@@ -150,10 +162,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(500);
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: USER_ID, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
-      data: { twoFactorEnabled: false },
-    });
+    // The flag going back off is asserted on the database: two-factor-partial-writes.integration.test.ts.
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
       { userId: USER_ID },
       "Two-factor verification failed partway; undone"
@@ -165,7 +174,8 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   test("when the verify fails before any of its writes landed, fails without undoing anything", async () => {
     mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
     prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
-    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+    // The clear of abandoned old columns, then the undo, which finds nothing to turn off.
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 }).mockResolvedValueOnce({ count: 0 });
 
     const response = await confirm({ code: "123456" });
 
@@ -175,14 +185,20 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
-  test("when the verify fails after marking the row verified, finishes the confirmation", async () => {
+  // Better Auth replaced this browser's session before it threw, and the new cookie was lost with the throw:
+  // every session goes, this one too, and the answer says so while still carrying the codes.
+  test("when the verify fails after marking the row verified, finishes the confirmation and asks to sign in again", async () => {
     mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
     prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
 
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual({ backupCodes: BACKUP_CODES });
+    expect((await response.json()).data).toEqual({ backupCodes: BACKUP_CODES, signInAgain: true });
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: undefined,
+    });
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USER_ID }),
       "Two-factor verification failed after confirming the setup; finishing it"
@@ -310,6 +326,41 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     );
   });
 
+  // The retry ends the sessions that existed at the change, never the new one, named only by its hash.
+  test("schedules a retry of the sign-out when it fails, keeping the new session", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
+    const before = Date.now();
+
+    await confirm({ code: "123456" });
+
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledTimes(1);
+    const [job] = mocks.enqueueTwoFactorSessionRevocationJob.mock.calls[0];
+    expect(job).toEqual({
+      userId: USER_ID,
+      cutoff: expect.any(String),
+      keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
+    });
+    expect(Date.parse(job.cutoff)).toBeGreaterThanOrEqual(before);
+    expect(Date.parse(job.cutoff)).toBeLessThanOrEqual(Date.now());
+  });
+
+  test("does not schedule a retry when the sign-out succeeds", async () => {
+    await confirm({ code: "123456" });
+
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).not.toHaveBeenCalled();
+  });
+
+  test("still answers success when the retry can't be scheduled either, and logs it by user id", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
+    mocks.enqueueTwoFactorSessionRevocationJob.mockRejectedValue(new Error("Redis down"));
+
+    expect((await confirm({ code: "123456" })).status).toBe(200);
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID, change: "enabled" }),
+      "Two-factor change: the sign-out retry could not be scheduled"
+    );
+  });
+
   // Fail closed: without the new token there is no telling the current session from the others.
   test("signs out every session when Better Auth set no session cookie", async () => {
     mocks.verifyTOTP.mockResolvedValue({ headers: new Headers(), response: {} });
@@ -322,23 +373,56 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     });
   });
 
+  // Old columns left with 2FA off would read as a live old setup once the flag turns on.
+  test("clears abandoned old setup columns while 2FA is off, before Better Auth confirms", async () => {
+    await confirm({ code: "123456" });
+
+    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(1, {
+      where: {
+        id: USER_ID,
+        twoFactorEnabled: false,
+        OR: [{ twoFactorSecret: { not: null } }, { backupCodes: { not: null } }],
+      },
+      data: { twoFactorSecret: null, backupCodes: null },
+    });
+    expect(prisma.user.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.verifyTOTP.mock.invocationCallOrder[0]
+    );
+  });
+
+  test("fails before the verify when the old columns can't be cleared", async () => {
+    prisma.user.updateMany.mockRejectedValueOnce(new Error("connection reset"));
+
+    expect((await confirm({ code: "123456" })).status).toBe(500);
+    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
+  });
+
   test("answers 400 for a missing or oversized code", async () => {
     expect((await confirm({})).status).toBe(400);
     expect((await confirm({ code: "1".repeat(65) })).status).toBe(400);
+    // The cap counts the padding: trimming must not carry an oversized value past it.
+    expect((await confirm({ code: `${" ".repeat(59)}123456` })).status).toBe(400);
+    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
     expect((await confirm({ code: "123456", trustDevice: true })).status).toBe(400);
   });
 
   test("answers 429 with when the lock ends while Better Auth has the account locked", async () => {
-    mocks.verifyTOTP.mockRejectedValue(betterAuthError("TOO_MANY_REQUESTS", "ACCOUNT_TEMPORARILY_LOCKED"));
-    prisma.twoFactor.findUnique.mockResolvedValueOnce({
-      lockedUntil: new Date(Date.now() + 120_000),
-    } as never);
+    // Only Date is frozen, so the remaining time is exact however long the request takes.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-01T12:00:00.000Z") });
+    let response: Response;
+    try {
+      mocks.verifyTOTP.mockRejectedValue(betterAuthError("TOO_MANY_REQUESTS", "ACCOUNT_TEMPORARILY_LOCKED"));
+      prisma.twoFactor.findUnique.mockResolvedValueOnce({
+        lockedUntil: new Date(Date.now() + 120_000),
+      } as never);
 
-    const response = await confirm({ code: "123456" });
+      response = await confirm({ code: "123456" });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(response.status).toBe(429);
-    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(119);
-    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(120);
+    expect(response.headers.get("Retry-After")).toBe("120");
     expect(prisma.twoFactor.findUnique).toHaveBeenCalledWith({
       where: { userId: USER_ID },
       select: { lockedUntil: true },

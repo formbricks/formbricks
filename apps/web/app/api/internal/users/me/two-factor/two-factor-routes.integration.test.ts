@@ -379,7 +379,8 @@ describe("the second factor at removal", () => {
     expect(replay.status).toBe(422);
     expect(replay.body.invalid_params).toEqual([expect.objectContaining({ name: "code" })]);
 
-    advanceSteps(1);
+    // Confirmation can claim the step after the one it matched (the window takes N+1), so go past both.
+    advanceSteps(2);
     expect((await removal(cookie, { password: owner.password, code: codeAt(secret) })).status).toBe(204);
   });
 
@@ -428,6 +429,9 @@ describe("the second factor at removal", () => {
       .sort();
 
     expect(outcomes[0]).toBe("204");
-    expect(["401", "409 two_factor_not_enabled", "422"]).toContain(outcomes[1]);
+    // The loser is refused by the spent code, by 2FA being off, or by the user's lock while the winner holds it.
+    expect(["401", "409 two_factor_change_in_progress", "409 two_factor_not_enabled", "422"]).toContain(
+      outcomes[1]
+    );
   });
 });

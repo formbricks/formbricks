@@ -1,4 +1,5 @@
 import {
+  PERIOD_MS,
   advanceSteps,
   applySetCookies,
   callTwoFactorRoute,
@@ -70,20 +71,29 @@ describe("a Better Auth 2FA call that fails after its first write", () => {
     });
     expect(enrolled.status).toBe(201);
 
-    // Better Auth's first write (the flag), then the failure before it marks the row verified.
+    // What our verify hook writes first (the step the code claimed), then Better Auth's first write (the
+    // flag), then the failure before it marks the row verified.
     vi.spyOn(auth.api, "verifyTOTP").mockImplementationOnce(async () => {
+      await prisma.twoFactor.update({
+        where: { userId: owner.userId },
+        data: { lastAcceptedStep: Math.floor(Date.now() / PERIOD_MS) },
+      });
       await prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: true } });
       throw new Error("connection reset");
     });
 
-    expect((await confirm(cookie, codeAt(enrolled.body.data.secret))).status).toBe(500);
+    const code = codeAt(enrolled.body.data.secret);
+    expect((await confirm(cookie, code)).status).toBe(500);
     // Not left with 2FA on and a pending row, which sign-in refuses: that would lock the user out.
     expect(await state(owner.userId)).toMatchObject({
       user: { twoFactorEnabled: false },
       row: { verified: false },
     });
+    // The undo keeps the claimed step, so the code that got this far can't confirm the setup again.
+    expect((await confirm(cookie, code)).status).toBe(422);
+    expect(await state(owner.userId)).toMatchObject({ user: { twoFactorEnabled: false } });
 
-    advanceSteps(1);
+    advanceSteps(2);
     const retried = await confirm(cookie, codeAt(enrolled.body.data.secret));
     expect(retried.status).toBe(200);
     expect(await state(owner.userId)).toMatchObject({

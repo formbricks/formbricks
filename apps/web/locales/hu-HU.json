@@ -4247,6 +4247,7 @@
           "restart_hint": "Ön korábban már megkezdte a beállítást. A folytatással új QR-kódot kap, a régi pedig működésképtelenné válik. Kérjük, törölje a régi Formbricks-bejegyzést a hitelesítő alkalmazásból.",
           "session_ended": "Az Ön munkamenete lejárt. A folytatáshoz kérjük, jelentkezzen be újra.",
           "setup_not_started": "Ez a beállítási folyamat már nem aktív, valószínűleg azért, mert Ön egy másik lapon újrakezdte. Új QR-kód beszerzéséhez kérjük, kezdje elölről.",
+          "sign_in_again_after_saving": "A kétlépcsős hitelesítés bekapcsolása következtében Önt itt kijelentkeztettük. Kérjük, mentse el a biztonsági mentési kódjait, majd jelentkezzen be újra.",
           "something_went_wrong": "Hiba történt a mi oldalunkon. Kérjük, próbálja meg újra.",
           "start_over": "Újrakezdés",
           "step_of": "{step}. lépés a(z) {total} lépésből",

@@ -4247,6 +4247,7 @@
           "restart_hint": "Du hast die Einrichtung bereits einmal begonnen. Wenn du fortfährst, erhältst du einen neuen QR-Code und der alte funktioniert nicht mehr. Lösche den alten Formbricks-Eintrag aus deiner Authenticator-App.",
           "session_ended": "Deine Sitzung ist abgelaufen. Melde dich erneut an, um fortzufahren.",
           "setup_not_started": "Diese Einrichtung ist nicht mehr aktiv, möglicherweise weil du in einem anderen Tab neu gestartet hast. Starte noch einmal von vorn, um einen neuen QR-Code zu erhalten.",
+          "sign_in_again_after_saving": "Durch das Aktivieren der Zwei-Faktor-Authentifizierung wurdest du hier auch abgemeldet. Speichere deine Backup-Codes und melde dich dann erneut an.",
           "something_went_wrong": "Bei uns ist etwas schiefgelaufen. Versuch es noch einmal.",
           "start_over": "Neu starten",
           "step_of": "Schritt {step} von {total}",

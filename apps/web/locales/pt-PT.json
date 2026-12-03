@@ -4247,6 +4247,7 @@
           "restart_hint": "Já começaste a configurar isto anteriormente. Se continuares, vais receber um novo código QR e o anterior deixa de funcionar. Elimina a entrada antiga do Formbricks da tua aplicação de autenticação.",
           "session_ended": "A tua sessão terminou. Inicia sessão novamente para continuar.",
           "setup_not_started": "Esta configuração já não está ativa, talvez porque recomeçaste noutro separador. Começa de novo para obteres um novo código QR.",
+          "sign_in_again_after_saving": "Ao ativares a autenticação de dois fatores, a tua sessão também foi terminada aqui. Guarda os teus códigos de segurança e, depois, inicia sessão novamente.",
           "something_went_wrong": "Algo correu mal do nosso lado. Tenta novamente.",
           "start_over": "Recomeçar",
           "step_of": "Passo {step} de {total}",

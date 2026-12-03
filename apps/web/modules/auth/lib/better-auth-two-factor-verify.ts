@@ -151,11 +151,15 @@ const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string)
  * is still recorded: Better Auth answers `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits
  * as `locked`.
  */
-const refusesSpentChallenge = async (ctx: AuthHookContext, verifying: VerifyingUser): Promise<boolean> => {
+const refusesSpentChallenge = async (
+  ctx: AuthHookContext,
+  verifying: VerifyingUser,
+  verifiedWith: SignInAttempt["verifiedWith"] = "authenticatorCode"
+): Promise<boolean> => {
   if (verifying.challenge === undefined) return false;
   if (await challengeHasAttemptsLeft(ctx, verifying.challenge)) return false;
   const { user } = verifying;
-  signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "authenticatorCode" });
+  signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith });
   return true;
 };
 
@@ -346,8 +350,13 @@ const backupCodeToCheck = (code: string, stored: readonly string[] | null): stri
 /**
  * `/two-factor/verify-backup-code`: copy an old setup if the row is missing, refuse codes that can't be
  * read with a coded error, and clean the typed code up (`backupCodeToCheck`), so sign-in and turning 2FA
- * off share one rule. Backup codes are already
- * single-use in Better Auth (a compare-and-swap on the stored list).
+ * off share one rule. Backup codes are already single-use in Better Auth (a compare-and-swap on the stored
+ * list).
+ *
+ * Better Auth's backup-code endpoint doesn't check that the setup was confirmed, so a pending row is refused
+ * here: its codes were never shown to anyone. At sign-in the lock and a spent challenge are answered before
+ * the codes are decrypted, so they get Better Auth's own answers (and its challenge cleanup) even when the
+ * stored codes are unreadable.
  */
 const verifyBackupCodeBeforeHandler = async (
   ctx: AuthHookContext
@@ -357,10 +366,12 @@ const verifyBackupCodeBeforeHandler = async (
   if (!body || typeof code !== "string") return undefined;
 
   const verifying = await loadVerifyingUser(ctx);
-  if (verifying?.legacyCopyError !== undefined) {
+  if (!verifying) return backupCodePatch(body, code, null);
+
+  const { user, isSignIn } = verifying;
+  if (verifying.legacyCopyError !== undefined) {
     // A backup code can't be checked against data we can't read: the same coded error as an authenticator
     // code gets, so the user is pointed at the operator instead of told the code is wrong.
-    const { user, isSignIn } = verifying;
     return refuseUnreadable(
       ctx,
       { userId: user.id, email: user.email, isSignIn },
@@ -368,27 +379,37 @@ const verifyBackupCodeBeforeHandler = async (
       "backupCode"
     );
   }
-  // A verified row's codes are read here, so codes the auth secret can't decrypt get the same coded error
-  // as an unreadable authenticator secret, before Better Auth counts an attempt. A pending row is refused
-  // by Better Auth at sign-in, and can't be checked with a session, without reading them.
-  let stored: string[] | null = null;
-  const twoFactor = verifying?.user.twoFactor;
-  if (verifying && twoFactor?.verified) {
-    const { user, isSignIn } = verifying;
-    try {
-      stored = await readStoredBackupCodes(ctx, twoFactor.backupCodes);
-    } catch (error) {
-      return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error, "backupCode");
-    }
+  const twoFactor = user.twoFactor;
+  // No row: Better Auth refuses the request itself.
+  if (!twoFactor) return backupCodePatch(body, code, null);
+  if (!twoFactor.verified) {
+    throw APIError.from("BAD_REQUEST", TWO_FACTOR_ERROR_CODES.BACKUP_CODES_NOT_ENABLED);
   }
-  if (verifying?.isSignIn) {
-    signInAttempts.set(ctx.context, {
-      userId: verifying.user.id,
-      email: verifying.user.email,
-      verifiedWith: "backupCode",
-    });
+  if (isSignIn && isLocked(twoFactor.lockedUntil)) {
+    return refuseLocked({ userId: user.id, email: user.email }, "backupCode");
   }
+  // Better Auth refuses it, and clears the challenge, without reading a code.
+  if (await refusesSpentChallenge(ctx, verifying, "backupCode")) return undefined;
 
+  // The codes are read here, so codes the auth secret can't decrypt get the same coded error as an
+  // unreadable authenticator secret, before Better Auth counts an attempt.
+  let stored: string[];
+  try {
+    stored = await readStoredBackupCodes(ctx, twoFactor.backupCodes);
+  } catch (error) {
+    return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error, "backupCode");
+  }
+  if (isSignIn) {
+    signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "backupCode" });
+  }
+  return backupCodePatch(body, code, stored);
+};
+
+const backupCodePatch = (
+  body: Record<string, unknown>,
+  code: string,
+  stored: readonly string[] | null
+): { context: { body: Record<string, unknown> } } | undefined => {
   const normalized = backupCodeToCheck(code, stored);
   return normalized === code ? undefined : { context: { body: { ...body, code: normalized } } };
 };

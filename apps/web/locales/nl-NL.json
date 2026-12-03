@@ -4247,6 +4247,7 @@
           "restart_hint": "Je bent hier eerder mee begonnen. Als je doorgaat, krijg je een nieuwe QR-code en werkt de oude niet meer. Verwijder het oude Formbricks-item uit je authenticator-app.",
           "session_ended": "Je sessie is beëindigd. Meld je opnieuw aan om verder te gaan.",
           "setup_not_started": "Deze installatie is niet meer actief, misschien omdat je in een ander tabblad opnieuw bent begonnen. Begin opnieuw om een nieuwe QR-code te krijgen.",
+          "sign_in_again_after_saving": "Door tweestapsverificatie in te schakelen ben je hier ook uitgelogd. Bewaar je back-upcodes en log daarna opnieuw in.",
           "something_went_wrong": "Er ging iets mis aan onze kant. Probeer het opnieuw.",
           "start_over": "Opnieuw beginnen",
           "step_of": "Stap {step} van {total}",

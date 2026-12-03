@@ -4247,6 +4247,7 @@
           "restart_hint": "Du har påbörjat den här konfigurationen tidigare. Om du fortsätter får du en ny QR-kod och den gamla slutar fungera. Ta bort den gamla Formbricks-posten från din autentiseringsapp.",
           "session_ended": "Din session har avslutats. Logga in igen för att fortsätta.",
           "setup_not_started": "Den här konfigurationen är inte längre aktiv, kanske för att du startade om i en annan flik. Börja om för att få en ny QR-kod.",
+          "sign_in_again_after_saving": "När du aktiverade tvåfaktorsautentisering loggades du också ut här. Spara dina reservkoder och logga sedan in igen.",
           "something_went_wrong": "Något gick fel hos oss. Försök igen.",
           "start_over": "Börja om",
           "step_of": "Steg {step} av {total}",

@@ -4247,6 +4247,7 @@
           "restart_hint": "You started setting this up before. Continuing gives you a new QR code, and the old one stops working. Delete the old Formbricks entry from your authenticator app.",
           "session_ended": "Your session ended. Sign in again to continue.",
           "setup_not_started": "This setup is no longer active, maybe because you started again in another tab. Start over to get a new QR code.",
+          "sign_in_again_after_saving": "Turning on two-factor authentication also signed you out here. Save your backup codes, then sign in again.",
           "something_went_wrong": "Something went wrong on our side. Try again.",
           "start_over": "Start over",
           "step_of": "Step {step} of {total}",

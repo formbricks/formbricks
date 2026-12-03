@@ -45,6 +45,26 @@ export const clearInertTwoFactorRow = (userId: string): Promise<boolean> =>
   });
 
 /**
+ * Clears the setup columns from before 6.3 while 2FA is off, before a new setup is confirmed. A 6.2 setup
+ * that was started and never finished, or a removal whose cleanup failed, leaves them set with the flag off,
+ * where nothing reads them. Once a confirmation turns the flag on they would look like a live old setup:
+ * the verify-hook fallback could copy them back, and the sign-in repair would take the account for one with
+ * a factor. Under the user's lock, and only while the flag is off, so an active old setup is never touched.
+ */
+export const clearAbandonedOldSetup = (userId: string): Promise<void> =>
+  prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    await tx.user.updateMany({
+      where: {
+        id: userId,
+        twoFactorEnabled: false,
+        OR: [{ twoFactorSecret: { not: null } }, { backupCodes: { not: null } }],
+      },
+      data: { twoFactorSecret: null, backupCodes: null },
+    });
+  });
+
+/**
  * Sets `User.twoFactorEnabled` once Better Auth has verified the row, and says whether sign-in now asks for
  * the second factor. Better Auth sets the flag only when the session's snapshot of the user says it is
  * off; a snapshot older than a change made outside Better Auth says on, and the row would be verified
@@ -145,18 +165,22 @@ export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
  * After Better Auth's `disableTwoFactor` threw something it doesn't answer with, says whether the removal
  * took effect. Its writes aren't atomic: it turns the flag off, deletes the row, then replaces the session.
  * The removal only runs while 2FA is on, and the operation lock keeps every other change out, so the flag
- * off now means its first write committed: 2FA is off, and the row it didn't get to is deleted here, so the
- * caller finishes the removal (cleanup, sign-out, mail) instead of leaving it half done with no retry
- * possible. `false` when the flag is still on, or when this can't be read (logged); nothing is changed then.
+ * off now means its first write committed: 2FA is off, and the caller finishes the removal (cleanup,
+ * sign-out, mail) instead of leaving it half done with no retry possible, since a second removal would
+ * answer that 2FA is off.
+ *
+ * The row Better Auth didn't get to is deleted here. When that fails too, 2FA is still off and the removal
+ * still finishes: a verified row under a flag that is off is inert (sign-in reads the flag), and the next
+ * setup clears it (`clearInertTwoFactorRow`). `false` when the flag is still on, or when it can't be read
+ * (logged); nothing is changed then.
  */
 export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
+  let off: boolean;
   try {
-    return await prisma.$transaction(async (tx) => {
+    off = await prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
       const user = await tx.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
-      if (user?.twoFactorEnabled !== false) return false;
-      await tx.twoFactor.deleteMany({ where: { userId } });
-      return true;
+      return user?.twoFactorEnabled === false;
     });
   } catch (error) {
     logger.error(
@@ -165,6 +189,20 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
     );
     return false;
   }
+  if (!off) return false;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      await tx.twoFactor.deleteMany({ where: { userId, user: { twoFactorEnabled: false } } });
+    });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId },
+      "Two-factor is off, but its row wasn't deleted; the next setup clears it"
+    );
+  }
+  return true;
 };
 
 /**

@@ -4,7 +4,7 @@ import { symmetricEncrypt as betterAuthEncrypt } from "better-auth/crypto";
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { waitForBlockOn } from "@/integration/postgres-locks";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
@@ -143,19 +143,12 @@ const createLegacyUser = async (
  * backup-code compare-and-swap), so both have passed every check before either can spend it: which one
  * wins is decided by the conditional write, never by one request finishing before the other starts.
  */
-const atTheSpendTogether = async (userId: string, requests: () => Promise<Response>[]) => {
-  let sent: Promise<Response[]> | undefined;
-  await prisma.$transaction(
-    async (tx) => {
-      await tx.$queryRaw`SELECT 1 FROM "TwoFactor" WHERE "userId" = ${userId} FOR UPDATE`;
-      sent = Promise.all(requests());
-      await waitForBlockOn(tx, { waiters: 2 });
-    },
-    { timeout: 15_000 }
+const atTheSpendTogether = (userId: string, requests: () => Promise<Response>[]) =>
+  startWhileLocked(
+    (tx) => tx.$queryRaw`SELECT 1 FROM "TwoFactor" WHERE "userId" = ${userId} FOR UPDATE`,
+    () => Promise.all(requests()),
+    { waiters: 2 }
   );
-  if (!sent) throw new Error("the requests were not sent");
-  return sent;
-};
 
 beforeEach(async () => {
   await resetDb();
@@ -544,22 +537,17 @@ describe("the fallback copy of an old setup", () => {
       select: { id: true, twoFactorEnabled: true, twoFactorSecret: true, backupCodes: true },
     });
     const { secretConfig } = await auth.$context;
-    let copy: Promise<void> | undefined;
 
     // SSO recovery's strip turns 2FA off in an interactive transaction and commits only later.
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.user.update({
+    await startWhileLocked(
+      (tx) =>
+        tx.user.update({
           where: { id: userId },
           data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
-        });
-        copy = copyUserLegacyTwoFactor(before, secretConfig);
-        await waitForBlockOn(tx);
-      },
-      { timeout: 15_000 }
+        }),
+      () => copyUserLegacyTwoFactor(before, secretConfig)
     );
 
-    await copy;
     expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
   });
 

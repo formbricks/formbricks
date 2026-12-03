@@ -4247,6 +4247,7 @@
           "restart_hint": "Tu as déjà commencé cette configuration. Si tu continues, tu obtiendras un nouveau QR code et l'ancien ne fonctionnera plus. Supprime l'ancienne entrée Formbricks de ton application d'authentification.",
           "session_ended": "Ta session a expiré. Connecte-toi à nouveau pour continuer.",
           "setup_not_started": "Cette configuration n'est plus active, peut-être parce que tu as recommencé dans un autre onglet. Recommence pour obtenir un nouveau QR code.",
+          "sign_in_again_after_saving": "L'activation de l'authentification à deux facteurs t'a aussi déconnecté(e) ici. Enregistre tes codes de secours, puis reconnecte-toi.",
           "something_went_wrong": "Un problème est survenu de notre côté. Réessaie.",
           "start_over": "Recommencer",
           "step_of": "Étape {step} sur {total}",

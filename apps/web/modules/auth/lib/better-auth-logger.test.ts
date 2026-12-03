@@ -152,6 +152,8 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     log("warn", "OAuth resource seed for admin@example.com failed", dbError);
 
     expect(Sentry.captureException).not.toHaveBeenCalled();
+    // Exactly one line: an extra raw-error log would pass the checks below (Error.message isn't enumerable).
+    expect(contextLoggerMock.warn).toHaveBeenCalledOnce();
     expect(contextLoggerMock.warn).toHaveBeenCalledWith(
       { errorType: "Error", errorCode: "P1001" },
       "OAuth resource seed for [redacted]@example.com failed"
@@ -174,6 +176,7 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
 
     log("error", "Better auth was unable to query admin@example.com's account", dbError);
 
+    expect(contextLoggerMock.error).toHaveBeenCalledOnce();
     expect(contextLoggerMock.error).toHaveBeenCalledWith(
       { errorType: "Error", errorCode: "P1001" },
       "Better auth was unable to query [redacted]@example.com's account"

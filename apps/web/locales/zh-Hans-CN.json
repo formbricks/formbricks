@@ -4247,6 +4247,7 @@
           "restart_hint": "你之前已开始设置过。继续操作将生成新的二维码，旧的二维码将失效。请从验证器应用中删除旧的 Formbricks 条目。",
           "session_ended": "你的会话已结束。请重新登录以继续。",
           "setup_not_started": "此次设置已失效，可能是因为你在其他标签页中重新开始了设置。请重新开始以获取新的二维码。",
+          "sign_in_again_after_saving": "开启两步验证后，你在这里的登录状态也已退出。请先保存好备份码，然后重新登录。",
           "something_went_wrong": "我们这边出了点问题,请重试。",
           "start_over": "重新开始",
           "step_of": "第 {step} 步,共 {total} 步",

@@ -10,7 +10,8 @@ export const TWO_FACTOR_PASSWORD_MAX_LENGTH = 1024;
 export const TWO_FACTOR_CODE_MAX_LENGTH = 64;
 
 const ZPassword = z.string().min(1).max(TWO_FACTOR_PASSWORD_MAX_LENGTH);
-const ZCode = z.string().trim().min(1).max(TWO_FACTOR_CODE_MAX_LENGTH);
+// The cap applies to the raw value, before trimming, so padding can't carry an oversized one past it.
+const ZCode = z.string().max(TWO_FACTOR_CODE_MAX_LENGTH).trim().min(1);
 
 /** `POST /api/internal/users/me/two-factor/enrollment`: start a setup with the account password. */
 export const ZTwoFactorEnrollmentBody = z.object({ password: ZPassword }).strict();

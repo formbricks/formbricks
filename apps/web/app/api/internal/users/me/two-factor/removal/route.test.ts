@@ -69,6 +69,53 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     );
   });
 
+  test("schedules a retry of the sign-out when it fails, keeping the new session", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
+
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
+      userId: USER_ID,
+      cutoff: expect.any(String),
+      keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
+    });
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ change: "disabled", otherSessionsSignedOut: false })
+    );
+  });
+
+  // Better Auth turned the flag off, then failed; deleting the row it didn't get to fails too. 2FA is off,
+  // so the removal must finish now: a second removal would only answer that 2FA is off.
+  test("finishes a removal whose disable turned 2FA off, even when the leftover row can't be deleted", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: false } as never);
+    prisma.twoFactor.deleteMany.mockRejectedValueOnce(new Error("connection reset"));
+
+    const response = await remove({ password: "Correct-horse-1", code: "123456" });
+
+    expect(response.status).toBe(204);
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: undefined,
+    });
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ change: "disabled" })
+    );
+  });
+
+  test("fails a removal whose disable threw while 2FA is still on, changing nothing", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: true } as never);
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(500);
+    expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+  });
+
   // A mistyped password must not burn the code's time step or spend a backup code.
   test("checks the password before the code, and a wrong one answers 422 on password", async () => {
     mocks.verifyUserPassword.mockResolvedValue(false);

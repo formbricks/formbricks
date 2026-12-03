@@ -397,14 +397,63 @@ describe("twoFactorVerifyBeforeHandler", () => {
       );
     });
 
-    test("doesn't read a pending row's codes: Better Auth refuses it at sign-in", async () => {
+    // Better Auth's backup-code endpoint doesn't check `verified`: a pending setup's codes were never shown.
+    test.each([
+      ["at sign-in", false],
+      ["with a session", true],
+    ])("refuses a pending setup %s without reading its codes or forwarding the code", async (_, session) => {
+      if (session) withSession();
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 400,
+        body: { code: "BACKUP_CODES_NOT_ENABLED" },
+      });
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
+    test("at sign-in, answers a locked account with the lock error before reading unreadable codes", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
+      );
+      vi.mocked(symmetricDecrypt).mockRejectedValue(new Error("bad decrypt"));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 429,
+        body: { code: "ACCOUNT_TEMPORARILY_LOCKED" },
+      });
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+      expect(logTwoFactorAttempt).toHaveBeenCalledWith(
+        false,
+        "backup_code",
+        "user_1",
+        "ada@example.com",
+        "locked",
+        { verifiedWith: "backupCode" }
+      );
+    });
+
+    test("at sign-in, leaves a spent challenge to Better Auth without reading unreadable codes", async () => {
+      vi.mocked(symmetricDecrypt).mockRejectedValue(new Error("bad decrypt"));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" }, "user_1", 5);
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
+    test("in settings, checks a locked account's code: Better Auth enforces the lock only at sign-in", async () => {
+      withSession();
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
       );
       const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE12345" });
 
       expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body.code).toBe("abcde-12345");
-      expect(symmetricDecrypt).not.toHaveBeenCalled();
+      expect(symmetricDecrypt).toHaveBeenCalled();
     });
 
     test("refuses an old setup that doesn't decrypt with the coded error, audited as a backup code", async () => {

@@ -7,7 +7,10 @@ import { useEffect } from "react";
 import { Controller, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
-import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
+import type {
+  TTwoFactorConfirmation,
+  TTwoFactorEnrollment,
+} from "@/app/api/internal/users/me/two-factor/serializers";
 import { copyToClipboard } from "@/lib/utils/clipboard";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
 import { useOneSubmitAtATime } from "@/modules/ee/two-factor-auth/hooks/use-one-submit-at-a-time";
@@ -24,7 +27,7 @@ import { DialogBody, DialogFooter } from "@/modules/ui/components/dialog";
 interface ConfirmAuthenticatorCodeFormProps {
   readonly enrollment: TTwoFactorEnrollment;
   readonly banner: React.ReactNode;
-  readonly onConfirmed: (backupCodes: string[]) => void;
+  readonly onConfirmed: (confirmation: TTwoFactorConfirmation) => void;
   readonly onBanner: (banner: TTwoFactorBanner | null) => void;
   readonly onCancel: () => void;
 }
@@ -68,7 +71,7 @@ export const ConfirmAuthenticatorCodeForm = ({
       confirmEnrollment.mutate(
         { code },
         {
-          onSuccess: ({ backupCodes }) => onConfirmed(backupCodes),
+          onSuccess: onConfirmed,
           onError: onConfirmationError,
           onSettled: settled,
         }

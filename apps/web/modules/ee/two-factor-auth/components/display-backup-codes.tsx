@@ -14,6 +14,8 @@ import { Label } from "@/modules/ui/components/label";
 interface DisplayBackupCodesProps {
   readonly backupCodes: string[];
   readonly email: string;
+  /** This browser's session was signed out with the others: "Done" leads to sign-in. */
+  readonly signInAgain: boolean;
   readonly onDone: () => void;
 }
 
@@ -29,7 +31,7 @@ const downloadBackupCodes = (backupCodes: string[]) =>
  * Step three of turning 2FA on. 2FA is already on, so the dialog can only be closed with "Done", which
  * unlocks once the user copies, downloads or says they saved the codes. They are never shown again.
  */
-export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackupCodesProps) => {
+export const DisplayBackupCodes = ({ backupCodes, email, signInAgain, onDone }: DisplayBackupCodesProps) => {
   const { t } = useTranslation();
   const [saved, setSaved] = useState(false);
   const noticeRef = useRef<HTMLDivElement>(null);
@@ -63,11 +65,11 @@ export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackup
           </AlertDescription>
         </Alert>
         <ul
-          className="grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-800 tabular-nums"
+          className="grid grid-cols-1 gap-x-4 gap-y-1.5 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 font-mono text-sm text-slate-800 tabular-nums min-[400px]:grid-cols-2"
           aria-label={t("workspace.settings.profile.two_factor.backup_codes")}
           data-testid="backup-codes-grid">
           {backupCodes.map((code) => (
-            <li key={code} data-testid="backup-code">
+            <li key={code} className="min-w-0 [overflow-wrap:anywhere]" data-testid="backup-code">
               {code}
             </li>
           ))}
@@ -75,6 +77,13 @@ export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackup
         <p className="text-xs text-slate-500">
           {t("workspace.settings.profile.two_factor.backup_codes_shown_once")}
         </p>
+        {signInAgain && (
+          <Alert variant="warning" data-testid="two-factor-sign-in-again-notice">
+            <AlertDescription>
+              {t("workspace.settings.profile.two_factor.sign_in_again_after_saving")}
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="flex items-center gap-2">
           <Checkbox
             id="two-factor-backup-codes-saved"

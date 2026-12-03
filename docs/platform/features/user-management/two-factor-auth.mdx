@@ -38,7 +38,7 @@ Users can turn on 2FA from their profile:
    - You won't see these codes again. Each backup code works only once
    - The dialog closes with **Done** once you have copied or downloaded the codes, or ticked **I saved my backup codes**
 
-When two-factor authentication turns on, Formbricks signs you out on your other devices. If that fails, you stay signed in there, and the confirmation email doesn't say you were signed out. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies.
+When two-factor authentication turns on, Formbricks signs you out on your other devices. If that fails, Formbricks tries again in the background for about 20 minutes, so you may stay signed in there until then, and the confirmation email doesn't say you were signed out. If Formbricks couldn't keep you signed in on this device either, the dialog asks you to sign in again once you have saved your backup codes. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies.
 
 <Note>
   If you close the dialog before entering a code, nothing changes. Starting again gives you a new QR code, and
@@ -70,7 +70,7 @@ To turn off two-factor authentication:
 3. Enter your password and a 6-digit authenticator code. If you don't have your authenticator app, select **Use a backup code instead** and enter one of your backup codes; it can't be used again afterwards
 4. Select **Turn off**
 
-Formbricks signs you out on your other devices. If that fails, you stay signed in there, and the confirmation email doesn't say you were signed out. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies. We recommend turning 2FA back on as soon as you can.
+Formbricks signs you out on your other devices. If that fails, Formbricks tries again in the background for about 20 minutes, so you may stay signed in there until then, and the confirmation email doesn't say you were signed out. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies. We recommend turning 2FA back on as soon as you can.
 
 <Info>When 2FA is turned off, all associated backup codes are permanently deleted for security reasons.</Info>
 

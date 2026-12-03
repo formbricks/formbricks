@@ -4247,6 +4247,7 @@
           "restart_hint": "Daha önce bu kurulumu başlatmıştın. Devam edersen yeni bir QR kodu alırsın ve eskisi çalışmaz. Doğrulayıcı uygulamandan eski Formbricks kaydını sil.",
           "session_ended": "Oturumun sona erdi. Devam etmek için tekrar giriş yap.",
           "setup_not_started": "Bu kurulum artık geçerli değil, belki başka bir sekmede yeniden başlattığın içindir. Yeni bir QR kodu almak için baştan başla.",
+          "sign_in_again_after_saving": "İki adımlı doğrulamayı açtığında buradaki oturumun da kapandı. Yedek kodlarını kaydet, ardından tekrar giriş yap.",
           "something_went_wrong": "Bizim tarafımızda bir sorun oluştu. Tekrar dene.",
           "start_over": "Baştan başla",
           "step_of": "Adım {step} / {total}",

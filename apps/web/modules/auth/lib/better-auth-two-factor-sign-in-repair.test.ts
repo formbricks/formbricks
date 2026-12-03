@@ -1,12 +1,11 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { acquireTwoFactorOperationLock } from "@/app/api/internal/users/me/two-factor/lib/operation-lock";
 import { settleFailedConfirmation } from "@/app/api/internal/users/me/two-factor/lib/two-factor-row";
 import { repairStuckTwoFactorAfterHandler } from "./better-auth-two-factor-sign-in-repair";
 
 vi.mock("server-only", () => ({}));
-vi.mock("@formbricks/database", () => ({ prisma: { user: { findUnique: vi.fn() } } }));
 vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() } }));
 vi.mock("@/app/api/internal/users/me/two-factor/lib/operation-lock", () => ({
   acquireTwoFactorOperationLock: vi.fn(),
@@ -16,7 +15,7 @@ vi.mock("@/app/api/internal/users/me/two-factor/lib/two-factor-row", () => ({
 }));
 
 const release = vi.fn();
-const stuck = { twoFactorSecret: null, backupCodes: null, twoFactor: { verified: false } };
+const stuck = { twoFactor: { verified: false } };
 
 /** A `/sign-in/email` after-hook context whose password passed, for a user with 2FA on. */
 const signedIn = (path = "/sign-in/email", twoFactorEnabled = true) => {
@@ -26,25 +25,61 @@ const signedIn = (path = "/sign-in/email", twoFactorEnabled = true) => {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.mocked(prisma.user.findUnique).mockResolvedValue(stuck as never);
+  prisma.user.findUnique.mockResolvedValue(stuck as never);
   vi.mocked(acquireTwoFactorOperationLock).mockResolvedValue({ status: "acquired", release });
   vi.mocked(settleFailedConfirmation).mockResolvedValue("undone");
 });
 
 describe("repairStuckTwoFactorAfterHandler", () => {
   test("turns 2FA left on over a pending setup back off, under the lock, and lets the sign-in through", async () => {
+    let settle!: (outcome: "undone") => void;
+    vi.mocked(settleFailedConfirmation).mockReturnValueOnce(new Promise((resolve) => (settle = resolve)));
+    const { ctx, user } = signedIn();
+
+    const repaired = repairStuckTwoFactorAfterHandler(ctx);
+    await vi.waitFor(() => expect(settleFailedConfirmation).toHaveBeenCalledWith("user_1"));
+
+    // The lock is held for as long as the undo runs.
+    expect(acquireTwoFactorOperationLock).toHaveBeenCalledWith("user_1");
+    expect(release).not.toHaveBeenCalled();
+    settle("undone");
+    await repaired;
+
+    expect(user.twoFactorEnabled).toBe(false);
+    expect(release).toHaveBeenCalledOnce();
+  });
+
+  // Old columns beside a pending row are dead: the verify hook copies them only when there is no row.
+  test.each([
+    ["an old secret", { ...stuck, twoFactorSecret: "old" }],
+    ["old backup codes", { ...stuck, backupCodes: "old-codes" }],
+  ])("repairs a pending setup left beside %s", async (_name, account) => {
+    prisma.user.findUnique.mockResolvedValueOnce(account as never);
     const { ctx, user } = signedIn();
 
     await repairStuckTwoFactorAfterHandler(ctx);
 
-    expect(acquireTwoFactorOperationLock).toHaveBeenCalledWith("user_1");
     expect(settleFailedConfirmation).toHaveBeenCalledWith("user_1");
+    expect(user.twoFactorEnabled).toBe(false);
+  });
+
+  // Two sign-ins read the stuck state; the first undoes it. The second must not send the user to a
+  // challenge for a factor that is off now.
+  test("takes the flag from the database when an overlapping sign-in undid the setup first", async () => {
+    vi.mocked(settleFailedConfirmation).mockResolvedValueOnce("unchanged");
+    prisma.user.findUnique
+      .mockResolvedValueOnce(stuck as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: false } as never);
+    const { ctx, user } = signedIn();
+
+    await repairStuckTwoFactorAfterHandler(ctx);
+
     expect(user.twoFactorEnabled).toBe(false);
     expect(release).toHaveBeenCalledOnce();
   });
 
   test("a failed state read never ends the sign-in: it is logged, and the challenge goes on", async () => {
-    vi.mocked(prisma.user.findUnique).mockRejectedValueOnce(new Error("connection reset"));
+    prisma.user.findUnique.mockRejectedValueOnce(new Error("connection reset"));
     const { ctx, user } = signedIn();
 
     await expect(repairStuckTwoFactorAfterHandler(ctx)).resolves.toBeUndefined();
@@ -59,12 +94,10 @@ describe("repairStuckTwoFactorAfterHandler", () => {
 
   test.each([
     ["a verified row", { ...stuck, twoFactor: { verified: true } }],
-    ["no row (an account set up before 6.3)", { ...stuck, twoFactor: null, twoFactorSecret: "old" }],
-    ["a pending row beside an old secret", { ...stuck, twoFactorSecret: "old" }],
-    ["a pending row beside old backup codes", { ...stuck, backupCodes: "old-codes" }],
+    ["no row (an account set up before 6.3)", { twoFactor: null }],
     ["no user", null],
   ])("leaves %s alone, without taking the lock", async (_name, account) => {
-    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce(account as never);
+    prisma.user.findUnique.mockResolvedValueOnce(account as never);
     const { ctx, user } = signedIn();
 
     await repairStuckTwoFactorAfterHandler(ctx);
@@ -86,6 +119,9 @@ describe("repairStuckTwoFactorAfterHandler", () => {
 
   test("keeps 2FA on when a confirmation finished meanwhile", async () => {
     vi.mocked(settleFailedConfirmation).mockResolvedValueOnce("confirmed");
+    prisma.user.findUnique
+      .mockResolvedValueOnce(stuck as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: true } as never);
     const { ctx, user } = signedIn();
 
     await repairStuckTwoFactorAfterHandler(ctx);

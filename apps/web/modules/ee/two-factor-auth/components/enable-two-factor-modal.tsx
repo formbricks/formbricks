@@ -2,7 +2,10 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
+import type {
+  TTwoFactorConfirmation,
+  TTwoFactorEnrollment,
+} from "@/app/api/internal/users/me/two-factor/serializers";
 import { ConfirmAuthenticatorCodeForm } from "@/modules/ee/two-factor-auth/components/confirm-authenticator-code-form";
 import { ConfirmPasswordForm } from "@/modules/ee/two-factor-auth/components/confirm-password-form";
 import { DisplayBackupCodes } from "@/modules/ee/two-factor-auth/components/display-backup-codes";
@@ -23,7 +26,7 @@ import {
 type TEnableStep =
   | { name: "password" }
   | { name: "code"; enrollment: TTwoFactorEnrollment }
-  | { name: "backupCodes"; backupCodes: string[] };
+  | ({ name: "backupCodes" } & TTwoFactorConfirmation);
 
 const STEP_ORDER: TEnableStep["name"][] = ["password", "code", "backupCodes"];
 
@@ -111,14 +114,20 @@ export const EnableTwoFactorModal = ({ email, hasPendingSetup, onClose }: Enable
             banner={bannerNode}
             onBanner={setBanner}
             onCancel={onClose}
-            onConfirmed={(backupCodes) => {
+            onConfirmed={(confirmation) => {
               setBanner(null);
-              setStep({ name: "backupCodes", backupCodes });
+              setStep({ name: "backupCodes", ...confirmation });
             }}
           />
         )}
         {step.name === "backupCodes" && (
-          <DisplayBackupCodes backupCodes={step.backupCodes} email={email} onDone={onClose} />
+          <DisplayBackupCodes
+            backupCodes={step.backupCodes}
+            email={email}
+            signInAgain={step.signInAgain}
+            // The change ended this session too: once the codes are saved, the next stop is signing in.
+            onDone={step.signInAgain ? () => window.location.assign("/auth/login") : onClose}
+          />
         )}
       </DialogContent>
     </Dialog>

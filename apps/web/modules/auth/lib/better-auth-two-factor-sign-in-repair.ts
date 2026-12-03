@@ -9,18 +9,18 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
 
 /**
- * Exactly the state a failed confirmation leaves: one pending row (a user has at most one) and no old-column
- * setup. A verified row, or old columns the verify hook could still copy and check, is a factor sign-in
- * can use, so the account goes on to the challenge. One indexed read per sign-in of a 2FA user.
+ * The state a failed confirmation leaves: 2FA on over a pending row (a user has at most one). Sign-in can't
+ * use that account in any way: Better Auth refuses a pending row, and the verify hook copies an old setup
+ * from the `User` columns only when there is no row at all, so old columns left beside it are dead too. An
+ * account with a verified row, or with only an old setup, has a factor and goes on to the challenge. One
+ * indexed read per sign-in of a 2FA user.
  */
 const isStuckTurnOn = async (userId: string): Promise<boolean> => {
   const account = await prisma.user.findUnique({
     where: { id: userId },
-    select: { twoFactorSecret: true, backupCodes: true, twoFactor: { select: { verified: true } } },
+    select: { twoFactor: { select: { verified: true } } },
   });
-  return (
-    account?.twoFactor?.verified === false && account.twoFactorSecret === null && account.backupCodes === null
-  );
+  return account?.twoFactor?.verified === false;
 };
 
 /**
@@ -65,9 +65,19 @@ const repairUnderLock = async (user: { id: string; twoFactorEnabled?: boolean | 
     return;
   }
   try {
-    if ((await settleFailedConfirmation(user.id)) !== "undone") return;
-    user.twoFactorEnabled = false;
-    logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned off at sign-in");
+    if ((await settleFailedConfirmation(user.id)) === "undone") {
+      user.twoFactorEnabled = false;
+      logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned off at sign-in");
+      return;
+    }
+    // Nothing to undo here: an overlapping sign-in may have undone it first, or a confirmation finished. The
+    // session's user was read before the lock, so take the flag as it is now, under the lock, for the plugin
+    // to decide on the challenge.
+    const current = await prisma.user.findUnique({
+      where: { id: user.id },
+      select: { twoFactorEnabled: true },
+    });
+    if (current) user.twoFactorEnabled = current.twoFactorEnabled;
   } finally {
     await lock.release();
   }

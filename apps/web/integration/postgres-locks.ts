@@ -35,3 +35,39 @@ export const waitForBlockOn = async (
 export const lockUserRow = async (tx: Prisma.TransactionClient, userId: string): Promise<void> => {
   await tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR UPDATE`;
 };
+
+/**
+ * Runs `hold` in a transaction, which takes the locks; starts `work`; and commits once `waiters` sessions
+ * are queued behind those locks, so the work runs only after it reached them. Answers the work's result.
+ *
+ * When the wait fails, the transaction rolls back first, and the work already started is let finish
+ * before the error is rethrown: never while the locks are held, and never into the next test's reset of
+ * the shared database. A rejection of the work is caught as soon as it starts, so none goes unhandled.
+ */
+export const startWhileLocked = async <T>(
+  hold: (tx: Prisma.TransactionClient) => Promise<unknown>,
+  work: () => Promise<T>,
+  { waiters = 1 }: { waiters?: number } = {}
+): Promise<T> => {
+  let started: Promise<PromiseSettledResult<T>> | undefined;
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        await hold(tx);
+        started = work().then(
+          (value) => ({ status: "fulfilled", value }) as const,
+          (reason: unknown) => ({ status: "rejected", reason }) as const
+        );
+        await waitForBlockOn(tx, { waiters });
+      },
+      { timeout: 15_000 }
+    );
+  } catch (error) {
+    await started;
+    throw error;
+  }
+  if (!started) throw new Error("the work was not started");
+  const settled = await started;
+  if (settled.status === "rejected") throw settled.reason;
+  return settled.value;
+};

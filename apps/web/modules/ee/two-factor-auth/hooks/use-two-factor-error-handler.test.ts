@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
 import type { TTwoFactorField } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -28,7 +28,7 @@ describe("useTwoFactorErrorHandler", () => {
   test("a refused field is emptied and gets its message, and takes focus only once the request settles", () => {
     const { form, onBanner, onError, settle } = renderHandler((field) => field);
 
-    onError(refused("backupCode"));
+    act(() => onError(refused("backupCode")));
 
     expect(form.setValue).toHaveBeenCalledExactlyOnceWith("backupCode", "");
     expect(form.setError).toHaveBeenCalledExactlyOnceWith("backupCode", {
@@ -44,7 +44,7 @@ describe("useTwoFactorErrorHandler", () => {
   test("a refusal goes under the field the form maps it to, with the message for what was refused", () => {
     const { form, onError, settle } = renderHandler(() => "password" as const);
 
-    onError(refused("code"));
+    act(() => onError(refused("code")));
     settle();
 
     expect(form.setValue).toHaveBeenCalledExactlyOnceWith("password", "");
@@ -57,7 +57,7 @@ describe("useTwoFactorErrorHandler", () => {
   test("anything but a 422 is a banner and leaves the form as it is", () => {
     const { form, onBanner, onError, settle } = renderHandler((field) => field);
 
-    onError(new V3ApiError({ status: 429, detail: "", retryAfter: 90 }));
+    act(() => onError(new V3ApiError({ status: 429, detail: "", retryAfter: 90 })));
     settle();
 
     expect(onBanner).toHaveBeenCalledExactlyOnceWith(

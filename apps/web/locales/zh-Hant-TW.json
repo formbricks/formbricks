@@ -4247,6 +4247,7 @@
           "restart_hint": "你之前已開始設定過。繼續的話會產生新的 QR code，舊的將會失效。請記得從驗證器 App 中刪除舊的 Formbricks 項目。",
           "session_ended": "你的工作階段已結束，請重新登入後繼續。",
           "setup_not_started": "這個設定流程已失效，可能是因為你在其他分頁重新開始了。請重新開始以取得新的 QR code。",
+          "sign_in_again_after_saving": "開啟雙重驗證後，你也會在這裡被登出。請先儲存好備用碼，然後再重新登入。",
           "something_went_wrong": "我們這邊發生了一些問題，請再試一次。",
           "start_over": "重新開始",
           "step_of": "第 {step} 步，共 {total} 步",
