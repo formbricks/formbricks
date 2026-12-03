@@ -208,7 +208,7 @@ const translations: Record<TranslationKey, TranslationValue> = {
     "Didn't do this? Someone else may know your password. Contact your administrator.",
   "emails.two_factor_enabled_email_subject": "Two-factor authentication is on for your Formbricks account",
   "emails.two_factor_enabled_email_text":
-    "Two-factor authentication was turned on for your account. Signing in now needs your password and a code from your authenticator app.",
+    "Two-factor authentication was turned on for your account. Signing in now needs your password and a code from your authenticator app or one of your backup codes.",
 };
 
 // Simple string replacement for placeholders like {userName}, {surveyName}, etc.

@@ -75,6 +75,7 @@ checksums:
     auth/login/oauth_signup_not_allowed_description: a03f3faa0668235bcf6f91b861d1df4a
     auth/login/oauth_signup_not_allowed_title: 8afe5de3881de0b4c5d8893ac9ff4a87
     auth/login/sso_sign_in_required: 16afa1c98f740f0c53e4edd353550b27
+    auth/login/two_factor_check_in_progress: 9cf12fd3110574dd045bb49c2ebb65ae
     auth/login/two_factor_locked: ab7ef29638c14e0cc7f4d66edcf1687f
     auth/login/two_factor_rate_limited: 2965dbc99a53467aca2cbcf871c494f6
     auth/login/two_factor_sign_in_expired: af7f948ecac868a6bea0fda577368783
@@ -904,7 +905,7 @@ checksums:
     emails/two_factor_enabled_email_not_you: a3007d897320ede869cb873c1bc8424a
     emails/two_factor_enabled_email_not_you_no_reset: 67a5b8d939a35ffa72408b9242a52100
     emails/two_factor_enabled_email_subject: ea1b8ca92df41acd2b303c6cabbf4dae
-    emails/two_factor_enabled_email_text: fc0f67c1208f435e5072b48b6e651178
+    emails/two_factor_enabled_email_text: 7a1732db3a4b7a358fc8766b02358dcf
     emails/verification_email_click_on_this_link: 3c9ad15bd2e3822d3ecd85a421311ebc
     emails/verification_email_heading: 0f86a46d434bb4595b8753d3cf2524e0
     emails/verification_email_hey: 20c5157a424f7d49ceeb27e6fb13d194
@@ -4081,11 +4082,12 @@ checksums:
     workspace/settings/profile/two_factor/backup_codes_saved: db4343c3502950a438252b31090b2850
     workspace/settings/profile/two_factor/backup_codes_shown_once: 02b26f0d8040dcb1a212647eabcc55bd
     workspace/settings/profile/two_factor/backup_codes_unavailable: 2582c17bd759620697917ae9082d0f71
+    workspace/settings/profile/two_factor/change_in_progress: 194cacfb8431995ec89baa97e4ec6487
     workspace/settings/profile/two_factor/confirmation_incomplete: 1a05f65814442e0ef71e96bb7f8b7c38
     workspace/settings/profile/two_factor/confirmation_unknown: 3fa1e5370ad9f38227cae799def5bb64
     workspace/settings/profile/two_factor/copy_key: 4930a9f1b473f7b072f0c84c63ece133
     workspace/settings/profile/two_factor/disabled_toast: 2291ce64ecdcbd138f53a25e2eacfd75
-    workspace/settings/profile/two_factor/enabled_notice: b570f75c1923673c93e35042d663fead
+    workspace/settings/profile/two_factor/enabled_notice: 1c013ba2efa3d61c69b8f720e7dbcba0
     workspace/settings/profile/two_factor/manual_key_hint: 30a66d713cb581e0ca73449dfd6b2bff
     workspace/settings/profile/two_factor/not_available: 56566202180bcf5e0cd7fb52135c542e
     workspace/settings/profile/two_factor/password_required: 6b04185cb4b878be1bb7fb9cea8363dd

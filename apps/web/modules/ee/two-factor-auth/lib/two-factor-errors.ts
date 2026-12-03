@@ -10,6 +10,7 @@ export type TTwoFactorBannerReason =
   | "already_enabled"
   | "already_disabled"
   | "setup_not_started"
+  | "change_in_progress"
   | "not_available"
   | "rate_limited"
   | "session_ended"
@@ -33,6 +34,7 @@ const CONFLICT_REASONS: Record<string, TTwoFactorBannerReason> = {
   two_factor_already_enabled: "already_enabled",
   two_factor_not_enabled: "already_disabled",
   two_factor_setup_not_started: "setup_not_started",
+  two_factor_change_in_progress: "change_in_progress",
 };
 
 /** The 500 codes that mean more than "try again". */
@@ -112,6 +114,13 @@ export const TWO_FACTOR_BANNERS: Readonly<Record<TTwoFactorBannerReason, TTwoFac
     action: "start_over",
     variant: "error",
     status: { hasPendingSetup: false },
+  },
+  // Another 2FA change on the account held the lock for the whole wait. What that change will do isn't
+  // known, so the switch keeps what it showed, and the form stays for a retry once it finishes.
+  change_in_progress: {
+    message: (t) => t("workspace.settings.profile.two_factor.change_in_progress"),
+    action: null,
+    variant: "error",
   },
   not_available: {
     message: (t) => t("workspace.settings.profile.two_factor.not_available"),

@@ -78,7 +78,7 @@ export const DisplayBackupCodes = ({ backupCodes, email, signInAgain, onDone }: 
           {t("workspace.settings.profile.two_factor.backup_codes_shown_once")}
         </p>
         {signInAgain && (
-          <Alert variant="warning" data-testid="two-factor-sign-in-again-notice">
+          <Alert variant="warning" alertRole="status" data-testid="two-factor-sign-in-again-notice">
             <AlertDescription>
               {t("workspace.settings.profile.two_factor.sign_in_again_after_saving")}
             </AlertDescription>

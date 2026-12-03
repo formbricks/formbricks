@@ -35,6 +35,7 @@ describe("toTwoFactorDialogError", () => {
     ["two_factor_already_enabled", "already_enabled"],
     ["two_factor_not_enabled", "already_disabled"],
     ["two_factor_setup_not_started", "setup_not_started"],
+    ["two_factor_change_in_progress", "change_in_progress"],
     [undefined, "unknown"],
     ["something_else", "unknown"],
   ])("a 409 with code %s is the %s banner", (code, reason) => {
@@ -100,6 +101,7 @@ describe("TWO_FACTOR_BANNERS", () => {
     ["already_enabled", "workspace.settings.profile.two_factor.already_enabled"],
     ["already_disabled", "workspace.settings.profile.two_factor.already_disabled"],
     ["setup_not_started", "workspace.settings.profile.two_factor.setup_not_started"],
+    ["change_in_progress", "workspace.settings.profile.two_factor.change_in_progress"],
     ["not_available", "workspace.settings.profile.two_factor.not_available"],
     ["rate_limited", "workspace.settings.profile.two_factor.rate_limited_later"],
     ["session_ended", "workspace.settings.profile.two_factor.session_ended"],
@@ -133,12 +135,15 @@ describe("TWO_FACTOR_BANNERS", () => {
     expect(TWO_FACTOR_BANNERS[reason].action).toBe("close");
   });
 
-  test.each<TTwoFactorBannerReason>(["rate_limited", "unreadable", "confirmation_incomplete", "unknown"])(
-    "%s leaves the form filled, with no action",
-    (reason) => {
-      expect(TWO_FACTOR_BANNERS[reason].action).toBeNull();
-    }
-  );
+  test.each<TTwoFactorBannerReason>([
+    "change_in_progress",
+    "rate_limited",
+    "unreadable",
+    "confirmation_incomplete",
+    "unknown",
+  ])("%s leaves the form filled, with no action", (reason) => {
+    expect(TWO_FACTOR_BANNERS[reason].action).toBeNull();
+  });
 
   test("only a setting changed elsewhere is a warning; every failure is an error", () => {
     const warnings = Object.entries(TWO_FACTOR_BANNERS)
@@ -179,6 +184,10 @@ describe("getTwoFactorStatusChange", () => {
       getTwoFactorStatusChange(apiError({ status: 422, invalid_params: [{ name: "code", reason: "x" }] }))
     ).toBeUndefined();
     expect(getTwoFactorStatusChange(apiError({ status: 429 }))).toBeUndefined();
+    // Another change still running says nothing about where it will leave the setting.
+    expect(
+      getTwoFactorStatusChange(apiError({ status: 409, code: "two_factor_change_in_progress" }))
+    ).toBeUndefined();
     expect(getTwoFactorStatusChange(new Error("boom"))).toBeUndefined();
   });
 });

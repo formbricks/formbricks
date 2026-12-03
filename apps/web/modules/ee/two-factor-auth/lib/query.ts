@@ -29,8 +29,10 @@ export const answeredAt = (response: Response, now: number = Date.now()): number
 /**
  * Writes what a 2FA response proved into the status entry, keeping the fields it said nothing about. The
  * entry's `readAt` moves up to when the server answered (`answeredAt`), so a page read from before the
- * change, delivered late (a prefetched render, say), is older and can't put the old status back. No entry,
- * no write: the status is seeded from the page, and a response can't stand in for the whole of it.
+ * change, delivered late (a prefetched render, say), is older and can't put the old status back. The same
+ * ordering holds the other way: a response answered before the entry's `readAt` is older than the status
+ * it holds (a page read after the change), so it writes nothing. No entry, no write either: the status is
+ * seeded from the page, and a response can't stand in for the whole of it.
  */
 export const updateTwoFactorStatus = (
   queryClient: QueryClient,
@@ -38,6 +40,6 @@ export const updateTwoFactorStatus = (
   answeredAtMs: number
 ): void => {
   queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), (current) =>
-    current ? { ...current, ...change, readAt: Math.max(current.readAt, answeredAtMs) } : current
+    current && answeredAtMs >= current.readAt ? { ...current, ...change, readAt: answeredAtMs } : current
   );
 };

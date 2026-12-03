@@ -25,7 +25,8 @@ export const twoFactorMutationKeys = {
  * The request and the cache writes every 2FA mutation shares: a success sets what it proves
  * (`onSuccessStatus`), and a failure sets what its banner proves (a 409 saying 2FA is already on, say), so
  * the settings switch follows the server without the dialogs touching it. Each write is stamped with when
- * the server answered (`answeredAt`), so a page read from before the change can't undo it.
+ * the server answered (`answeredAt`), so a page read from before the change can't undo it, and an answer
+ * from before a page read since writes nothing (`updateTwoFactorStatus`).
  */
 const useTwoFactorRequest = <TBody, TData>(
   send: (body: TBody, observer: { onResponse: (response: Response) => void }) => Promise<TData>,

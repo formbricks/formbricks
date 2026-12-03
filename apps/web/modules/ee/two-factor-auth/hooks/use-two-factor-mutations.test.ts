@@ -170,6 +170,30 @@ describe("2FA mutations", () => {
       expect(result.current.status.enabled).toBe(false);
     });
 
+    test("an answer older than the status read since leaves it as it was", async () => {
+      const answered = "Tue, 01 Dec 2026 12:00:05 GMT";
+      const response = json({ data: { backupCodes: ["c"] } });
+      response.headers.set("Date", answered);
+      vi.mocked(fetch).mockResolvedValueOnce(response);
+      const { queryClient, wrapper } = createQueryWrapper();
+      // A page read after the answer's second already says 2FA is off again (turned off in another tab).
+      const newerRead = Date.parse(answered) + 1_000;
+      queryClient.setQueryData(twoFactorKeys.status(), {
+        enabled: false,
+        hasPendingSetup: false,
+        readAt: newerRead,
+      });
+      const { result } = renderHook(() => useConfirmTwoFactorEnrollment(), { wrapper });
+
+      await act(() => result.current.mutateAsync({ code: "123456" }));
+
+      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+        enabled: false,
+        hasPendingSetup: false,
+        readAt: newerRead,
+      });
+    });
+
     test("a refusal that proves nothing leaves it as it was", async () => {
       vi.mocked(fetch).mockResolvedValueOnce(
         json(

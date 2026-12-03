@@ -26,7 +26,17 @@ describe("updateTwoFactorStatus", () => {
     });
   });
 
-  test("never moves readAt back", () => {
+  test("writes nothing when the response is older than the entry", () => {
+    const queryClient = new QueryClient();
+    const newer = { enabled: false, hasPendingSetup: false, readAt: 9_000 };
+    queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), newer);
+
+    updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: true }, 5_000);
+
+    expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual(newer);
+  });
+
+  test("applies a response answered at the entry's readAt", () => {
     const queryClient = new QueryClient();
     queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), {
       enabled: false,
@@ -34,9 +44,13 @@ describe("updateTwoFactorStatus", () => {
       readAt: 9_000,
     });
 
-    updateTwoFactorStatus(queryClient, { enabled: true }, 5_000);
+    updateTwoFactorStatus(queryClient, { enabled: true }, 9_000);
 
-    expect(queryClient.getQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status())?.readAt).toBe(9_000);
+    expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      enabled: true,
+      hasPendingSetup: false,
+      readAt: 9_000,
+    });
   });
 
   test("writes nothing when the page never seeded the status", () => {
