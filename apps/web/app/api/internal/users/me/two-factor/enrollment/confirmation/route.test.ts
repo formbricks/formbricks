@@ -143,6 +143,46 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
+  test("when the verify fails partway with 2FA on and the row pending, turns 2FA back off and fails", async () => {
+    mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(500);
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: USER_ID, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
+      data: { twoFactorEnabled: false },
+    });
+    expect(mocks.loggerWarn).toHaveBeenCalledWith(
+      { userId: USER_ID },
+      "Two-factor verification failed partway; undone"
+    );
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+
+  test("when the verify fails after marking the row verified, finishes the confirmation", async () => {
+    mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).data).toEqual({ backupCodes: BACKUP_CODES });
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID }),
+      "Two-factor verification failed after confirming the setup; finishing it"
+    );
+    expect(prisma.user.updateMany).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { twoFactorEnabled: false } })
+    );
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ change: "enabled" })
+    );
+    expect(lastAudit()).toMatchObject({ status: "success", newObject: { twoFactorAuth: "enabled" } });
+  });
+
   test("when the backup codes can't be read, still signs others out, audits, mails, and answers a coded 500", async () => {
     mocks.viewBackupCodes.mockRejectedValue(new Error("decrypt failed"));
 
@@ -277,7 +317,9 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
   test("answers 429 with when the lock ends while Better Auth has the account locked", async () => {
     mocks.verifyTOTP.mockRejectedValue(betterAuthError("TOO_MANY_REQUESTS", "ACCOUNT_TEMPORARILY_LOCKED"));
-    prisma.twoFactor.findUnique.mockResolvedValue({ lockedUntil: new Date(Date.now() + 120_000) } as never);
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({
+      lockedUntil: new Date(Date.now() + 120_000),
+    } as never);
 
     const response = await confirm({ code: "123456" });
 

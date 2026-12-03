@@ -90,6 +90,36 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     expect(mocks.enableTwoFactor).toHaveBeenCalledTimes(enableCalls);
   });
 
+  test("turns 2FA back off when it is on with only a pending setup (a confirmation that failed partway), then starts over", async () => {
+    mockUserRow(user({ twoFactorEnabled: true, twoFactor: { verified: false } }));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(prisma.user.updateMany).toHaveBeenCalledWith({
+      where: { id: USER_ID, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
+      data: { twoFactorEnabled: false },
+    });
+    expect(mocks.loggerWarn).toHaveBeenCalledWith(
+      { userId: USER_ID },
+      "Two-factor was on with only a pending setup; turned back off"
+    );
+    expect(response.status).toBe(201);
+    expect(mocks.enableTwoFactor).toHaveBeenCalledOnce();
+  });
+
+  test("answers 409 when that repair finds 2FA verified after all, changing nothing", async () => {
+    mockUserRow(user({ twoFactorEnabled: true, twoFactor: { verified: false } }));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(409);
+    expect(prisma.user.updateMany).not.toHaveBeenCalled();
+    expect(mocks.loggerWarn).not.toHaveBeenCalled();
+    expect(mocks.enableTwoFactor).not.toHaveBeenCalled();
+  });
+
   // An account with only old data has no verified row but its factor is active.
   test("answers 409 while 2FA is on, even with no Better Auth row, without calling Better Auth", async () => {
     mockUserRow(user({ twoFactorEnabled: true }));

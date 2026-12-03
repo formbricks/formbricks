@@ -83,7 +83,8 @@ vi.mock("@/lib/constants", async (importOriginal) => {
   };
 });
 
-vi.mock("@formbricks/cache", () => ({
+vi.mock("@formbricks/cache", async (importOriginal) => ({
+  ErrorCode: (await importOriginal<typeof import("@formbricks/cache")>()).ErrorCode,
   createCacheKey: {
     organization: {
       billing: mocks.getBillingCacheKey,

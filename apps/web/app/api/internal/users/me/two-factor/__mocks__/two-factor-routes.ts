@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   revokeUserSessionsExcept: vi.fn(),
   sendTwoFactorChangedEmail: vi.fn(),
   loggerError: vi.fn(),
+  loggerWarn: vi.fn(),
   acquireLock: vi.fn(),
   releaseLock: vi.fn(),
 }));
@@ -81,7 +82,7 @@ vi.mock("@formbricks/logger", () => ({
   logger: {
     withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })),
     error: mocks.loggerError,
-    warn: vi.fn(),
+    warn: mocks.loggerWarn,
     info: vi.fn(),
   },
 }));
