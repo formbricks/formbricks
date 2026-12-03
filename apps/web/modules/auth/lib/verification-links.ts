@@ -104,7 +104,7 @@ export const buildVerificationRequestedPath = ({
 
 /**
  * Where sign-up lands when EMAIL_VERIFICATION_DISABLED=1 — the DEFAULT for self-hosted (.env.example
- * and docker-compose both ship it) and what CI runs.
+ * and docker-compose both ship it). The E2E stack runs with verification on, as Cloud does.
  *
  * It carries `callbackUrl` for the same reason the verification-requested path does: an invited visitor
  * whose address already has an account gets no email and nothing was created for them, so the log-in
