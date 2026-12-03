@@ -1221,7 +1221,7 @@ describe("MCP OAuth JWKS loading against the real Better Auth verifier", () => {
   test.each([
     { failure: "a 403 from the JWKS endpoint", path: "/forbidden", errorName: "Error", errorCode: undefined },
     {
-      // Better Auth 1.7.16 catches the fetch `TypeError` itself, logs it to its own logger, and rethrows a
+      // Better Auth 1.7.29 catches the fetch `TypeError` itself, logs it to its own logger, and rethrows a
       // bare `Error("JWKS fetch failed")` with no `cause`, so the refused-connection code no longer
       // reaches us. `failureSource: "jwks_fetch"` still tells the operator which step failed.
       failure: "an unreachable JWKS endpoint",

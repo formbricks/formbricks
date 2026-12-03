@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Les mots de passe ne correspondent pas",
         "success": {
           "heading": "Mot de passe réinitialisé avec succès",
+          "other_sessions_active": "Ton mot de passe a bien été modifié, mais nous n'avons pas pu déconnecter tous tes autres appareils. Connecte-toi avec ton nouveau mot de passe.",
           "text": "Vous pouvez maintenant vous connecter avec votre nouveau mot de passe."
         }
       },

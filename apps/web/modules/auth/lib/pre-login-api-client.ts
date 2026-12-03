@@ -47,9 +47,15 @@ export const requestPasswordReset = (email: string) =>
 export const resendVerificationEmail = (body: { email: string; callbackUrl?: string }) =>
   sendApiRequest<void>("/api/internal/verification-emails", { method: "POST", body, timeoutMs: null });
 
-/** Set a new password with the token from a reset email. */
+/**
+ * Set a new password with the token from a reset email. Resolves to `{ otherSessionsSignedOut: false }`
+ * when the password changed but other devices couldn't all be signed out; otherwise to nothing (a 204).
+ */
 export const completePasswordReset = (body: { token: string; password: string }) =>
-  sendApiRequest<void>("/api/internal/password-resets", { method: "POST", body });
+  sendApiRequest<{ otherSessionsSignedOut: false } | undefined>("/api/internal/password-resets", {
+    method: "POST",
+    body,
+  });
 
 /** Confirm a new email address with the token from its confirmation email. */
 export const verifyEmailChange = (token: string) =>

@@ -1,8 +1,8 @@
 diff --git a/dist/db/internal-adapter.mjs b/dist/db/internal-adapter.mjs
-index f1da35d..77887b9 100644
+index 1eb3fe1..df7bae0 100644
 --- a/dist/db/internal-adapter.mjs
 +++ b/dist/db/internal-adapter.mjs
-@@ -347,7 +347,13 @@ const createInternalAdapter = (adapter, ctx) => {
+@@ -391,7 +391,13 @@ const createInternalAdapter = (adapter, ctx) => {
  		},
  		findSession: async (token) => {
  			if (secondaryStorage) {

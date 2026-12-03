@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Lösenorden matchar inte",
         "success": {
           "heading": "Lösenordet har återställts",
+          "other_sessions_active": "Ditt lösenord har ändrats, men vi kunde inte logga ut dig från alla dina andra enheter. Logga in med ditt nya lösenord.",
           "text": "Du kan nu logga in med ditt nya lösenord"
         }
       },

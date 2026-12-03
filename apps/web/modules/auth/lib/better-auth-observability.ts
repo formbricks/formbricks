@@ -569,8 +569,8 @@ export const auditVerificationSessionWithheld = async (userId: string, reason: s
 
 /**
  * Audit a completed password reset — parity with the retired `completePasswordReset` action audit
- * (`updated`/`user`). Wired into Better Auth's `emailAndPassword.onPasswordReset` callback (auth.ts),
- * which fires once per successful reset with the user. The prior audit's old/new snapshots only
+ * (`updated`/`user`). Run by the password-reset follow-ups (password-reset-follow-ups.ts, wired in
+ * auth.ts), once per committed reset. The prior audit's old/new snapshots only
  * captured `{id,email,locale,emailVerified}` — none of which change on a reset — so the meaningful
  * signal is just "this user's password was reset", recorded via the marker.
  */
