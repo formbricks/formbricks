@@ -93,7 +93,7 @@ describe("repairStuckTwoFactorAfterHandler", () => {
       expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
       // Exactly the loggable fields: no raw error, whose message (not serialized) names the user.
       expect(logger.error).toHaveBeenCalledExactlyOnceWith(
-        { errName: "Error", errStack: expect.any(String), userId: "user_1" },
+        { errName: "Error", errStack: expect.not.stringContaining("user@example.com"), userId: "user_1" },
         "Two-factor state couldn't be read at sign-in; asking for the second factor"
       );
     }

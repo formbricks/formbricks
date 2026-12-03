@@ -148,8 +148,8 @@ const MISSING_COUNTER_READ_GAP_MS = 100;
  * usually another code for the same challenge in flight (a double submit). It is read again a few times,
  * a few hundred milliseconds in all, so this code is checked once the other one is done instead of being
  * refused and then counted against the attempts that request gives back. A counter still missing after
- * that is gone (Better Auth doesn't put it back after some failures), and Better Auth refuses the code
- * itself, ending the challenge.
+ * that is refused unclaimed: Better Auth's `beginAttempt` then answers 401 `INVALID_TWO_FACTOR_COOKIE` (the
+ * login form's "sign-in expired"), and the challenge itself stays until it expires.
  */
 const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string): Promise<boolean> => {
   for (let read = 0; ; read++) {
@@ -165,8 +165,9 @@ const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string)
 
 /**
  * Whether a sign-in code must be refused unclaimed because its challenge is out of attempts. The attempt
- * is still recorded: Better Auth answers `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits
- * as `locked`.
+ * is still recorded: for a spent or unparsable counter Better Auth answers
+ * `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits as `locked`; for a counter that stayed
+ * missing it answers `INVALID_TWO_FACTOR_COOKIE`, which isn't audited, like any other dead challenge.
  */
 const refusesSpentChallenge = async (
   ctx: AuthHookContext,

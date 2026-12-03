@@ -86,13 +86,19 @@ describe("twoFactorVerifyBeforeHandler", () => {
     });
 
     // A counter Better Auth never put back: the code is refused unclaimed after a bounded wait, and Better
-    // Auth ends the challenge.
+    // Auth answers that the challenge is invalid.
     test("at sign-in, refuses a code unclaimed once a missing counter stays missing", async () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", null);
-      const started = Date.now();
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      try {
+        const refused = twoFactorVerifyBeforeHandler(ctx);
+        // Four gaps of 100 ms between five reads, and no more.
+        await vi.advanceTimersByTimeAsync(400);
 
-      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
-      expect(Date.now() - started).toBeLessThan(2_000);
+        expect((await refused)?.context.body).toEqual({ code: "refused" });
+      } finally {
+        vi.useRealTimers();
+      }
       expect(
         ctx.context.internalAdapter.findVerificationValue.mock.calls.filter(([id]) =>
           id.startsWith("2fa-attempts-")

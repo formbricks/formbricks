@@ -170,6 +170,22 @@ describe("2FA mutations", () => {
       expect(result.current.status.enabled).toBe(false);
     });
 
+    // Without a readable Date the answer's time is unknown: the change applies, and the read time isn't guessed
+    // from the browser's clock.
+    test("an answer without a Date header applies the change and keeps the read time", async () => {
+      vi.mocked(fetch).mockResolvedValueOnce(json({ data: { backupCodes: ["c"] } }));
+      const { queryClient, wrapper } = seededWrapper({ enabled: false, hasPendingSetup: true });
+      const { result } = renderHook(() => useConfirmTwoFactorEnrollment(), { wrapper });
+
+      await act(() => result.current.mutateAsync({ code: "123456" }));
+
+      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+        enabled: true,
+        hasPendingSetup: false,
+        readAt: SEEDED_AT,
+      });
+    });
+
     test("an answer older than the status read since leaves it as it was", async () => {
       const answered = "Tue, 01 Dec 2026 12:00:05 GMT";
       const response = json({ data: { backupCodes: ["c"] } });
