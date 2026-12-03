@@ -6,14 +6,12 @@ packages:
 allowBuilds:
   "@prisma/engines": true
   "@sentry/cli": true
-  better-sqlite3: true
   core-js: true
   esbuild: true
   msgpackr-extract: true
   prisma: true
   protobufjs: true
   sharp: true
-  sqlite3: true
   unrs-resolver: true
   "@prisma/client": true
 
@@ -177,13 +175,18 @@ overrides:
   # 7.6.5 on their own.
   # load-bearing: @opentelemetry/otlp-transformer pins 8.0.0 / 8.0.1.
   protobufjs@8: 8.6.6
-  # sqlite3 / node-gyp chain: tar advisory pins are safe here because sqlite3 is pulled in
-  # transitively by typeorm but the project uses postgres; sqlite3 is never built at runtime.
-  # Therefore node-gyp@8 / http-proxy-agent@4 compatibility is not a concern.
-  # ENG-1379 / GHSA-vpq2-c234-7xj6 (CVE-2026-3449): @tootallnate/once <2.0.1 leaves the promise
-  # permanently pending after an AbortSignal abort; http-proxy-agent@4 pins ^1, so an override is
-  # required. Pinned to the minimal patched version (2.0.1) to stay CJS-compatible with http-proxy-agent@4.
-  "@tootallnate/once": 2.0.1
+  # SQLite drivers removed ("-" drops the dependency everywhere): ENG-7690-ENG-7703 (Dependabot #1030-#1045, sixteen
+  # node-tar advisories) and the older tar / @tootallnate/once pins (ENG-1456, ENG-1396, ENG-1379) existed only for this
+  # chain. @boxyhq/saml-jackson depends on better-sqlite3 and typeorm resolves sqlite3 as an optional peer, both for
+  # jackson's `engine: "sql", type: "sqlite"`. Formbricks configures jackson with postgres only (modules/ee/auth/saml/
+  # lib/jackson.ts) and documents a Postgres SAML_DATABASE_URL, so neither driver is ever loaded. They were also the
+  # only route to node-gyp@8, cacache@15, tar and http-proxy-agent@4. The Docker image installs with --ignore-scripts
+  # and has no compiler, so the drivers were never built in production; CI built them from source (no Node 26 prebuilt
+  # binary), which is where tar 8 broke node-gyp@8. tar 7 cannot be patched in place (the advisories need >=8.0.2) and
+  # node-gyp 8-13 all call tar's 7-and-earlier stream API, so removing the drivers is the only way to drop tar.
+  # Revisit if SAML ever needs an SQLite store.
+  better-sqlite3: "-"
+  sqlite3: "-"
   # SAML and XML processing chains.
   # ENG-2846 / GHSA-6gmq-8vp8-gcm6 (CVE-2026-83610): an EntityReference created via
   # createEntityReference(name) with a name containing `; <tag/> &` breaks out of the `&name;` form when
@@ -305,20 +308,6 @@ overrides:
   # in 7.1.0; 7.1.2 matches docker/cube-image. Stays on 7.x: 8.0.0 is a major.
   # load-bearing: cross-env, dotenv-cli, eslint, foreground-child and @hey-api/shared resolve 7.0.6.
   cross-spawn@7: 7.1.2
-  # ENG-1947 / GHSA-23hp-3jrh-7fpw (CVE-2026-59873): node-tar <=7.5.18 has no hard
-  # upper bound on total decompressed bytes / entry count, so a small gzip bomb can
-  # exhaust disk and CPU (DoS). Patched in 7.5.19.
-  # GHSA-r292-9mhp-454m: node-tar <=7.5.20 has uncontrolled recursion in
-  # mapHas/filesFilter, allowing an uncatchable stack-overflow DoS via a crafted
-  # long-path tar entry during member selection; patched in 7.5.21.
-  # load-bearing: only the sqlite3 / node-gyp@8 / cacache@15 chain pulls tar (declared ^6; this override forces past it).
-  # ENG-7690-ENG-7703 (Dependabot #1030-#1045): sixteen further node-tar advisories (symlink containment bypasses,
-  # PAX header parsing and size handling, NUL-byte name truncation, path-reservation memory exhaustion). Most cover
-  # <8.0.0; #1036 covers <7.5.24 and #1037 (GHSA-7c32-79xj-j3jp, path-reservation bookkeeping) covers <8.0.2, so 8.0.2
-  # is the lowest version that closes all sixteen. tar 8 is ESM-only and needs Node >=22; the tree runs Node 26.
-  # Known gap: node-gyp@8 uses `tar.extract()` as a stream, which tar 8 no longer returns without `file`, so
-  # sqlite3's source-build fallback is unsupported. Installs use sqlite3's prebuilt binaries and never reach it.
-  tar: 8.0.2
   # ENG-1527-batch / GHSA-mh29-5h37-fv8m + GHSA-h67p-54hq-rp68: js-yaml <4.1.2 quadratic-complexity
   # DoS via merge keys / repeated aliases (dev-only, via @redocly/cli). No 4.1.2 published; 4.2.0 is the
   # lowest patched and stays <5. Scoped to the 4.x line so any 3.x consumer is untouched.
@@ -512,8 +501,7 @@ overrides:
   # reaches brace-expansion via minimatch. Pinned to the lowest maintenance release closing both
   # advisories on each line. GHSA-q2hr-2g5m-vwhr is a quadratic-time rewrite of `{a},b}` input (CPU
   # DoS) on every line; it raised the pins to 1.1.21, 2.1.7 and 5.0.12.
-  # load-bearing: @boxyhq/saml-jackson's typeorm>sqlite3>node-gyp chain (runtime) resolves the vulnerable
-  # 1.x line; the eslint plugin graph (dev) is on the same line.
+  # load-bearing: minimatch@3 (the eslint plugin graph, dev) resolves the vulnerable 1.x line.
   brace-expansion@1: 1.1.21
   # ENG-6907 / GHSA-3g3m-2fjr-6pw4 (Dependabot #984): glob 9.0.0-14.0.1 lets an AbortSignal cancellation be
   # bypassed, so the filesystem walk continues after the timeout; patched in 14.0.2. ENG-6986 /
