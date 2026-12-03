@@ -226,6 +226,21 @@ export const cancelSsoRecovery = async (args: TSsoRecoveryAccess): Promise<void>
   }
 
   try {
+    // A Link that committed but could not spend the intent keeps its claim only until the claim's TTL, and
+    // the intent outlives that. The identity it linked is what says the recovery is over: a cancellation
+    // recorded now would contradict the account. No lock is needed for this read: the claim outlasts the
+    // linking transaction's ceiling, so a Link that claimed before this cancel has committed or rolled back.
+    const linked = await prisma.account.findUnique({
+      where: {
+        provider_providerAccountId: { provider, providerAccountId: intent.providerAccountId },
+      },
+      select: { userId: true },
+    });
+    if (linked?.userId === intent.userId) {
+      recordLostSsoRecoveryClaim(intent, provider, "spent");
+      throw new SsoRecoveryError("intent_unusable");
+    }
+
     // A Redis failure on the delete leaves the intent until it expires; the user is told it is unusable.
     if (!(await consumeSsoRecoveryIntent(args.stateId))) {
       throw new SsoRecoveryError("intent_unusable");

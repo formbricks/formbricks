@@ -200,13 +200,61 @@ describe("sso-recovery", () => {
         );
       });
 
-      test("a link whose intent could not be spent keeps the claim, so no cancel can follow it", async () => {
+      test("a link whose intent could not be spent keeps its claim", async () => {
         mocks.consumeSsoRecoveryIntent.mockResolvedValue(false);
 
         await completeSsoRecovery(proven());
 
         expect(syncSsoIdentityForUser).toHaveBeenCalled();
         expect(mocks.releaseClaim).not.toHaveBeenCalled();
+      });
+
+      /**
+       * The kept claim lapses at its TTL; the intent the link could not spend does not. A cancel that claims
+       * it then must not record a cancellation for an identity that is already linked.
+       */
+      test("a cancel after a committed link whose intent survived records no cancellation", async () => {
+        // What the link left: the identity on the intent's user, and the intent still live and claimable.
+        vi.mocked(prisma.account.findUnique).mockResolvedValue({ userId: "user_1" } as never);
+
+        const outcome = cancelSsoRecovery(proven());
+
+        await expect(outcome.catch((error: SsoRecoveryError) => error.failure)).resolves.toBe(
+          "intent_unusable"
+        );
+        expect(prisma.account.findUnique).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: {
+              provider_providerAccountId: { provider: "google", providerAccountId: "provider-account-1" },
+            },
+          })
+        );
+        expect(mocks.consumeSsoRecoveryIntent).not.toHaveBeenCalled();
+        expect(mocks.releaseClaim).toHaveBeenCalledTimes(1);
+        expect(mocks.queueAuditEventBackground).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            newObject: expect.objectContaining({ failureReason: "cancelled_by_user" }),
+          })
+        );
+        expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+          expect.objectContaining({
+            newObject: expect.objectContaining({ failureReason: "intent_already_spent" }),
+          })
+        );
+      });
+
+      // Held by someone else, the identity never came from this recovery, whose link could only fail.
+      test("an identity linked to another account does not stop the cancel", async () => {
+        vi.mocked(prisma.account.findUnique).mockResolvedValue({ userId: "user_2" } as never);
+
+        await cancelSsoRecovery(proven());
+
+        expect(mocks.consumeSsoRecoveryIntent).toHaveBeenCalledWith("test-state");
+        expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+          expect.objectContaining({
+            newObject: expect.objectContaining({ failureReason: "cancelled_by_user" }),
+          })
+        );
       });
 
       /**
@@ -285,34 +333,33 @@ describe("sso-recovery", () => {
       [
         "unproven",
         new SsoRecoveryError("unproven", "http://localhost:3000/secret"),
-        "error=sso_recovery_link_not_opened",
-        false,
+        "sso_recovery_link_not_opened",
+        null,
         false,
       ],
       [
         "intent_unusable",
         new SsoRecoveryError("intent_unusable", "http://localhost:3000/secret"),
-        "error=OAuthAccountNotLinked",
-        false,
+        "OAuthAccountNotLinked",
+        null,
         false,
       ],
       [
         "rejected with its own callback",
         new SsoRecoveryError("rejected", "http://localhost:3000/secret"),
-        "error=OAuthAccountNotLinked",
-        true,
+        "OAuthAccountNotLinked",
+        "http://localhost:3000/secret",
         true,
       ],
-      ["an unexpected error", new Error("boom"), "error=OAuthAccountNotLinked", false, true],
-    ])(
-      "maps %s to its redirect and its session cost",
-      (_label, error, code, carriesCallback, revokesSession) => {
-        const refusal = getSsoRecoveryRefusal(error);
+      ["an unexpected error", new Error("boom"), "OAuthAccountNotLinked", null, true],
+    ])("maps %s to its redirect and its session cost", (_label, error, code, callbackUrl, revokesSession) => {
+      const refusal = getSsoRecoveryRefusal(error);
+      const redirect = new URL(refusal.redirectUrl, "http://localhost:3000");
 
-        expect(refusal.redirectUrl).toContain(code);
-        expect(refusal.redirectUrl.includes("callbackUrl=")).toBe(carriesCallback);
-        expect(refusal.revokesSession).toBe(revokesSession);
-      }
-    );
+      expect(redirect.searchParams.get("error")).toBe(code);
+      // `get` decodes, so this is the callback the login page follows, not a substring of the query.
+      expect(redirect.searchParams.get("callbackUrl")).toBe(callbackUrl);
+      expect(refusal.revokesSession).toBe(revokesSession);
+    });
   });
 });

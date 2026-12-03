@@ -5,7 +5,7 @@ import {
   txTwoFactorDeleteMany,
   withApiKeys,
 } from "./__mocks__/sso-recovery-setup";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { flushAfter } from "@/integration/after";
@@ -17,6 +17,13 @@ import {
 
 /** The mails a completed recovery sends: the factors it removed, or the sign-in it added. */
 describe("sso-recovery", () => {
+  // `vi.clearAllMocks` in the shared setup clears calls, not implementations, so a mailer a test made
+  // reject or return false would otherwise still do so in the next one.
+  beforeEach(() => {
+    vi.mocked(sendSsoRecoveryFactorsRemovedEmail).mockReset();
+    vi.mocked(sendSsoIdentityLinkedEmail).mockReset();
+  });
+
   /**
    * ENG-2633. The strip is correct for a squatter and a silent security downgrade for an owner who
    * never verified their address — and on the shipped self-hosted defaults, where verification blocks
@@ -133,10 +140,13 @@ describe("sso-recovery", () => {
       );
     });
 
-    // Recoveries are not locked against each other, and `user` is read before the transaction opens.
-    // A racing second recovery finds the latch already down, so its filtered write matches nothing and
-    // it must not mail the owner about a factor the first one removed.
-    test("a concurrent recovery that changed nothing reports nothing", async () => {
+    // `user` is read before the transaction opens, so it can say the 2FA latch is up after the account
+    // holder turned 2FA off in another tab. The address is still unverified, so the strip runs, but its
+    // filtered write matches nothing, and the owner must not be mailed about a factor they removed
+    // themselves. (A second recovery racing the first is a different case: it waits on the user row lock
+    // and finds the address verified, so it does not strip at all — "an address verified by a concurrent
+    // recovery is not reclaimed a second time" in sso-recovery-confirmation.test.ts.)
+    test("a latch already cleared since the pre-transaction read reports nothing", async () => {
       // The stale pre-transaction read still says the latch is up — that is the whole trap. Only the
       // filtered write inside the transaction knows this recovery was not the one that flipped it.
       vi.mocked(prisma.user.findUnique).mockResolvedValue({
@@ -149,12 +159,14 @@ describe("sso-recovery", () => {
         identityProviderAccountId: null,
         twoFactorEnabled: true,
       } as never);
-      legacyCleared.twoFactor = 0; // the other transaction got there first
+      legacyCleared.twoFactor = 0; // the owner's own 2FA disable committed first
       txTwoFactorDeleteMany.mockResolvedValue({ count: 0 });
       txAccountUpdateMany.mockResolvedValue({ count: 0 });
 
       await completeRecovery();
 
+      // The strip did run: this is the filtered count deciding, not the reclaim being skipped.
+      expect(txTwoFactorDeleteMany).toHaveBeenCalled();
       expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
     });
 
@@ -170,6 +182,9 @@ describe("sso-recovery", () => {
         expect.objectContaining({ userId: "user_1" }),
         expect.stringContaining("notification email was not sent")
       );
+      // An undelivered removal mail is logged, not replaced by the sign-in-added notice.
+      await flushAfter();
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
     });
 
     // An account with neither factor set has lost nothing, so a removal notice would be noise; the sign-in
@@ -211,6 +226,9 @@ describe("sso-recovery", () => {
 
       await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
       expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+      // A failed removal mail is not replaced by the sign-in-added notice either.
+      await flushAfter();
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
     });
   });
 
@@ -262,6 +280,8 @@ describe("sso-recovery", () => {
         identityProvider: "email",
         identityProviderAccountId: null,
       } as never);
+      // Delivered, so the one mail the user gets is the one that went out.
+      vi.mocked(sendSsoRecoveryFactorsRemovedEmail).mockResolvedValue(true);
 
       await completeRecovery();
       await flushAfter();

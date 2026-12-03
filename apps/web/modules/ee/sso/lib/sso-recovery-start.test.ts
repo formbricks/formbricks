@@ -58,8 +58,10 @@ describe("sso-recovery", () => {
     );
   });
 
-  test("records a failed recovery start when the verification email cannot be sent", async () => {
-    vi.mocked(sendVerificationEmail).mockRejectedValue(new Error("smtp unavailable"));
+  test("records a failed recovery start by its step when the verification email cannot be sent", async () => {
+    // The message of a mailer error can carry the recipient or the SMTP response text.
+    const mailerError = new Error("550 rejected john.doe@example.com");
+    vi.mocked(sendVerificationEmail).mockRejectedValue(mailerError);
 
     await expect(
       startSsoRecovery({
@@ -81,7 +83,7 @@ describe("sso-recovery", () => {
         },
         callbackUrl: "https://evil.example/phish",
       })
-    ).rejects.toThrow("smtp unavailable");
+    ).rejects.toBe(mailerError);
 
     expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -90,8 +92,39 @@ describe("sso-recovery", () => {
         userId: "user_1",
         newObject: expect.objectContaining({
           callbackUrl: "http://localhost:3000",
-          failureReason: "smtp unavailable",
+          failureReason: "verification_email_failed",
         }),
+      })
+    );
+    expect(JSON.stringify(mocks.queueAuditEventBackground.mock.calls)).not.toContain("550 rejected");
+  });
+
+  test("records a failed recovery start by its step when the intent cannot be created", async () => {
+    mocks.createSsoRecoveryIntent.mockRejectedValueOnce(new Error("redis unavailable"));
+
+    await expect(
+      startSsoRecovery({
+        existingUser: {
+          id: "user_1",
+          email: "john.doe@example.com",
+          locale: "en-US",
+          emailVerified: false,
+          isActive: true,
+          identityProvider: "email",
+          identityProviderAccountId: null,
+          twoFactorEnabled: false,
+        },
+        provider: "google",
+        account: { type: "oauth", provider: "google", providerAccountId: "provider-account-1" },
+        callbackUrl: "",
+      })
+    ).rejects.toThrow("redis unavailable");
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+    expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "sso_recovery_failed",
+        newObject: expect.objectContaining({ failureReason: "intent_creation_failed" }),
       })
     );
   });
@@ -104,8 +137,11 @@ describe("sso-recovery", () => {
       error: context.event === "sso_recovery_failed" ? failedLogError : vi.fn(),
       info: vi.fn(),
     })) as never);
-    // The message of a mailer error can carry the recipient or SMTP response text.
-    vi.mocked(sendVerificationEmail).mockRejectedValue(new Error("550 rejected john.doe@example.com"));
+    // The message of a mailer error can carry the recipient or SMTP response text. A known frame below the
+    // header, so the log is shown to keep the frames while dropping the message.
+    const mailerError = new Error("550 rejected john.doe@example.com");
+    mailerError.stack = `Error: 550 rejected john.doe@example.com\n    at sendMail (mailer.ts:42:7)`;
+    vi.mocked(sendVerificationEmail).mockRejectedValue(mailerError);
 
     try {
       await expect(
@@ -130,7 +166,12 @@ describe("sso-recovery", () => {
     }
 
     expect(failedLogError).toHaveBeenCalledWith(
-      expect.objectContaining({ errName: "Error", userId: "user_1", provider: "google" }),
+      expect.objectContaining({
+        errName: "Error",
+        errStack: "    at sendMail (mailer.ts:42:7)",
+        userId: "user_1",
+        provider: "google",
+      }),
       "Failed to start SSO recovery"
     );
     expect(JSON.stringify(failedLogError.mock.calls)).not.toContain("john.doe@example.com");

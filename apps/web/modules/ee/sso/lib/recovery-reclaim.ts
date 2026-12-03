@@ -135,12 +135,14 @@ export const reclaimUnverifiedLocalAuthIfNeeded = async ({
   // The legacy columns: the 2FA pair is load-bearing (see the legacy-copy note above); `password` is a no-op
   // for post-cutover users and kept only so a pre-cutover row cannot survive here.
   // The latch is flipped by its own filtered write so the count reflects what THIS transaction
-  // changed. `user` was read before the transaction opened, and recoveries are deliberately not
-  // locked against each other, so deriving the flag from that stale read lets two concurrent
-  // recoveries both report they disarmed a factor only one of them touched — a duplicate mail and a
-  // false audit record. The unconditional nulls below still run for everyone: a secret left at rest
-  // on an account that changed hands is the thing the strip exists to prevent, and filtering those
-  // on the latch would skip an account whose `twoFactorEnabled` was already false.
+  // changed. Only `emailVerified` comes from the user row `completeSsoRecovery` locks FOR UPDATE; the
+  // rest of `user` was read before the transaction opened. A second recovery waits on that lock and finds
+  // the address verified, so it never gets here, but anything else that clears the latch in between (the
+  // owner turning 2FA off) leaves the stale read saying it is up, and deriving the flag from it would
+  // report — and mail about — a factor this recovery did not remove. The unconditional nulls below still
+  // run for everyone: a secret left at rest on an account that changed hands is the thing the strip
+  // exists to prevent, and filtering those on the latch would skip an account whose `twoFactorEnabled`
+  // was already false.
   const legacyTwoFactorRows = await tx.user.updateMany({
     where: { id: user.id, twoFactorEnabled: true },
     data: { twoFactorEnabled: false },

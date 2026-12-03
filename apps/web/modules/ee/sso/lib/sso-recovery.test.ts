@@ -232,6 +232,8 @@ describe("sso-recovery", () => {
     // The claim has lapsed at its TTL, and a later Link takes a fresh one on the record that is still
     // there. The user row is now proven, exactly as the first completion left it.
     const laterRelease = vi.fn().mockResolvedValue(undefined);
+    // Cleared of the first completion's call, so the assertion below needs a claim by this one.
+    mocks.claimSsoRecoveryIntent.mockClear();
     mocks.claimSsoRecoveryIntent.mockResolvedValue({ kind: "claimed", release: laterRelease });
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       id: "user_1",
@@ -250,7 +252,7 @@ describe("sso-recovery", () => {
       "http://localhost:3000/environments/env_1"
     );
 
-    expect(mocks.claimSsoRecoveryIntent).toHaveBeenLastCalledWith("test-state");
+    expect(mocks.claimSsoRecoveryIntent).toHaveBeenCalledExactlyOnceWith("test-state");
     expect(syncSsoIdentityForUser).toHaveBeenCalledOnce(); // an upsert, so no second identity
     expect(txUserUpdate).not.toHaveBeenCalled(); // nothing left to strip
     expect(revokeUserSessionsExcept).not.toHaveBeenCalled(); // and so no second session sweep

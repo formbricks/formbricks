@@ -76,6 +76,10 @@ export const startSsoRecovery = async ({
   callbackUrl: string;
 }): Promise<string> => {
   const originalCallbackUrl = resolveRecoveryCallbackUrl(callbackUrl);
+  // The step a failed start stopped at, which is what the audit records: never the error's message, since
+  // a mailer error's can carry the recipient address or the SMTP response. The caller still gets the error.
+  let failureReason: "intent_creation_failed" | "verification_email_failed" | "verification_link_failed" =
+    "intent_creation_failed";
 
   try {
     const stateId = await createSsoRecoveryIntent({
@@ -87,6 +91,7 @@ export const startSsoRecovery = async ({
     });
     const completionUrl = createSsoRecoveryCompletionUrl(stateId);
 
+    failureReason = "verification_email_failed";
     await sendVerificationEmail({
       id: existingUser.id,
       email: existingUser.email,
@@ -96,6 +101,7 @@ export const startSsoRecovery = async ({
       ssoRecoveryStateId: stateId,
       ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(provider),
     });
+    failureReason = "verification_link_failed";
 
     getSsoRecoveryLogger("sso_recovery_started").info(
       {
@@ -136,7 +142,7 @@ export const startSsoRecovery = async ({
       email: existingUser.email,
       provider,
       callbackUrl: originalCallbackUrl,
-      failureReason: error instanceof Error ? error.message : "unknown_error",
+      failureReason,
     });
     throw error;
   }
@@ -169,8 +175,9 @@ export const completeSsoRecovery = async ({
     throw new SsoRecoveryError("intent_unusable");
   }
 
-  // Kept when the link committed but the intent could not be spent: released, it would let a later
-  // Cancel claim the still-live intent and record a cancellation for an identity that is linked.
+  // Kept when the link committed but the intent could not be spent, so no Cancel claims the still-live
+  // intent straight away. It lapses at its TTL while the intent may not; from then on `cancelSsoRecovery`
+  // finds the identity linked and records no cancellation.
   let keepClaim = false;
   let reclaimed: Awaited<ReturnType<typeof reclaimUnverifiedLocalAuthIfNeeded>>;
   try {
@@ -221,7 +228,8 @@ export const completeSsoRecovery = async ({
     // a completed recovery into a failure. The record expires on its own.
     keepClaim = !(await consumeSsoRecoveryIntent(stateId));
   } finally {
-    // After a rollback this frees the recovery for a retry; after a link the intent is already gone.
+    // After a rollback this frees the recovery for a retry. After a link it runs only once the intent was
+    // spent; one that could not be spent stays live until it expires, behind the kept claim.
     if (!keepClaim) await claim.release();
   }
 

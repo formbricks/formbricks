@@ -38,6 +38,14 @@ describe("sso-recovery", () => {
       // The attacker's browser starts recovery with an identity claiming the victim's address, and is
       // handed the completion URL. Everything it needs is what the victim's browser then sends.
       vi.mocked(sendVerificationEmail).mockResolvedValue(true);
+      // The completion reads back the intent this start stored, not the shared Google fixture, so the
+      // attacker's provider and subject are what reach the proof check.
+      const intents = new Map<string, unknown>();
+      mocks.createSsoRecoveryIntent.mockImplementation(async (intent: Record<string, unknown>) => {
+        intents.set("attacker-state", { ...intent, createdAt: Date.now() });
+        return "attacker-state";
+      });
+      mocks.readSsoRecoveryIntent.mockImplementation(async (stateId: string) => intents.get(stateId) ?? null);
       await startSsoRecovery({
         existingUser: {
           id: "user_1",
@@ -61,6 +69,14 @@ describe("sso-recovery", () => {
       await expect(outcome).rejects.toThrow("OAuthAccountNotLinked");
       // `unproven`, not a later guard: the session matches the intent, so on main this linked.
       await expect(outcome.catch((error: SsoRecoveryError) => error.failure)).resolves.toBe("unproven");
+      expect(mocks.readSsoRecoveryIntent).toHaveBeenCalledWith("attacker-state");
+      expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "sso_recovery_failed",
+          userId: "user_1",
+          newObject: expect.objectContaining({ provider: "openid", failureReason: "missing_recovery_proof" }),
+        })
+      );
       expect(syncSsoIdentityForUser).not.toHaveBeenCalled();
     });
 

@@ -104,10 +104,10 @@ const seedSquatterAccount = async () => {
 
 /**
  * A 2FA enrolment in both stores, the shape `enableTwoFactorAuth` leaves behind. The `TwoFactor` row's
- * contents never need to verify (assertions only count rows), but the LEGACY columns must be genuinely
- * decryptable: the verify hooks' fallback copies them into a missing row, and a placeholder that can't be
- * decrypted would make the resurrection assertion below pass because the copy failed, not because recovery
- * disarmed it.
+ * contents never need to verify (assertions only count rows). The legacy columns hold real ciphertext so
+ * the fixture is the state production leaves, but no test here submits a second factor, so the verify
+ * hooks' fallback that copies them into a missing row never runs: what disarms it is checked on the
+ * columns themselves.
  */
 const enrollTwoFactor = async (userId: string) => {
   await prisma.twoFactor.create({
@@ -362,15 +362,18 @@ describe("SSO recovery strips the live local auth factors (real Postgres + Redis
     const newPassword = "Passw0rd!rightful-owner";
     await auth.api.resetPassword({ body: { newPassword, token: token! } });
 
-    expect((await signIn(newPassword)).status).toBe(200);
+    // A 2FA challenge also answers 200, with no session cookie. Resolving the session the sign-in set is
+    // what shows the new password alone signs the owner in.
+    const resetSignIn = await signIn(newPassword);
+    expect(resetSignIn.status).toBe(200);
+    const resetSession = await auth.api.getSession({ headers: { cookie: sessionTokenCookie(resetSignIn) } });
+    expect(resetSession?.user.id).toBe(user.id);
     expect((await signIn(ATTACKER_PASSWORD)).status).toBe(401);
 
-    // The resurrection channel: had recovery left `twoFactorEnabled` and the legacy secret set, that
-    // sign-in would challenge for a second factor and the verify hooks' fallback would insert a
-    // `TwoFactor` row from the legacy `User` columns. This counts `TwoFactor` rows only, so it guards
-    // against a row surviving (or coming back) after the reset sign-in. The guard against a refactor that
-    // drops the "redundant" legacy nulls from the strip is the direct column assertions in "the 2FA
-    // enrolment does not survive on an account that changed hands" above.
+    // The `TwoFactor` row is absent after the reset sign-in. No second factor is submitted, so this does
+    // not exercise the verify hooks' fallback that would copy one back from the legacy `User` columns; the
+    // guard on those columns is the direct assertions in "the 2FA enrolment does not survive on an
+    // account that changed hands" above.
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 
