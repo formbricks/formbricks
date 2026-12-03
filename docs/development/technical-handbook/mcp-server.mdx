@@ -130,6 +130,8 @@ Supported scopes:
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
 | `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` |
 | `audience:write`        | `create_contact`, `update_contact`, `create_segment`, `update_segment` (no delete tool) |
+| `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access` |
+| `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
 | `profile`               | User profile claims                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `email`                 | User email claim                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -291,7 +293,7 @@ The authorization server supports all of the above, but the MCP protected-resour
 (`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
 needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
 `feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
-`audience:read`, `audience:write`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+`audience:read`, `audience:write`, `organization:read`, `organization:write`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
 from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
 (`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
 
@@ -912,15 +914,17 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    does. Without it, every client registered before the scope existed requests it and gets `invalid_scope`
    at its next sign-in (see [Authentication](#authentication)).
 
-A family whose tools only read goes in `MCP_READ_ONLY_SCOPE_FAMILIES` instead of `MCP_SCOPE_FAMILIES`: it gets
-`<family>:read` and no write scope, its permissions offer only No access and Read, and both migrations grant only
-the read scope (`organization`, ENG-7479: 20261123130000 and 20261123130001).
+A family whose tools only read used to get `<family>:read` alone, from a separate read-only list, with both
+migrations granting only the read scope (`organization`, ENG-7479: 20261123130000 and 20261123130001). No family
+is read-only now and the list is gone; a new family that opens only reads would bring it back.
 
 A read-only family that gains its first write tool moves to `MCP_SCOPE_FAMILIES` with two more migrations: one
 appends `<family>:write` to the MCP resource's `allowedScopes` (and lists it in `REPAIR_MIGRATIONS`), the other
 appends it to the registered clients that already hold an MCP write scope, skipping `skipConsent` clients. Audience
 did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261203140000 and 20261203140001); its
 permissions that gain a write tool move to `READ_WRITE`, and the rest (Action classes) stay `READ_ONLY`.
+Organization followed in the same ticket (write: 20261203150000 and 20261203150001): Contact directories moved to
+`READ_WRITE`, and Member attributes and Access settings stay `READ_ONLY`.
 
 ### What makes a tool good
 
@@ -2254,7 +2258,7 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` s
 Two read-only, idempotent tools over the v3 Member attribute operations (`modules/mcp/tools/member-attributes.ts`),
 with no write tools: an agent can answer "what is Anna's Country?" but cannot change anyone's attributes or
 access (ENG-7479). Both declare Member attributes: Read, in the Organization category, capped by the read-only
-`organization:read` family (migrations 20261123130000 and 20261123130001).
+`organization:read` scope (migrations 20261123130000 and 20261123130001).
 
 | Tool                         | REST operation                                                  | Permission              |
 | ---------------------------- | --------------------------------------------------------------- | ----------------------- |
@@ -2270,14 +2274,23 @@ access (ENG-7479). Both declare Member attributes: Read, in the Organization cat
 
 ### Contact directory tools
 
-Two read-only, idempotent tools over the v3 contact directory operations
-(`modules/mcp/tools/contact-directories.ts`), with no write tools (ENG-7746, ADR 0065). Both declare Contact
-directories: Read, in the Organization category, capped by `organization:read`.
+Two read-only, idempotent tools and four write tools over the v3 contact directory operations
+(`modules/mcp/tools/contact-directories.ts`, ENG-7746, ADR 0065). The reads declare Contact directories: Read,
+capped by `organization:read`; the writes declare Contact directories: Write, capped by `organization:write`.
+There is no delete tool, and none changes a matching key.
 
-| Tool                       | REST operation                                       | Permission                |
-| -------------------------- | ---------------------------------------------------- | ------------------------- |
-| `list_contact_directories` | `GET /api/v3/contact-directories?organizationId=`    | Contact directories: Read |
-| `get_contact_directory`    | `GET /api/v3/contact-directories/{contactDirectoryId}` | Contact directories: Read |
+| Tool                        | REST operation                                                | Permission                 |
+| --------------------------- | ------------------------------------------------------------- | -------------------------- |
+| `list_contact_directories`  | `GET /api/v3/contact-directories?organizationId=`             | Contact directories: Read  |
+| `get_contact_directory`     | `GET /api/v3/contact-directories/{contactDirectoryId}`        | Contact directories: Read  |
+| `create_contact_directory`  | `POST /api/v3/contact-directories`                            | Contact directories: Write |
+| `update_contact_directory`  | `PATCH /api/v3/contact-directories/{contactDirectoryId}`      | Contact directories: Write |
+| `archive_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/archive` | Contact directories: Write |
+| `restore_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/restore` | Contact directories: Write |
+
+- **Not risky (ENG-7009).** A rename is reversible and archive answers 409 while any workspace uses the
+  directory, so neither loses data; `tool-annotations.test.ts` lists both in `RECOVERABLE`. `update_contact_directory`
+  takes only a name: the matching key never changes, and archive state has its own tools.
 
 - **Whole-organization grants only (ADR 0042).** Contact directories is the one permission a grant that selects
   workspaces can't hold: `isMcpPermissionOfferedForAccess` hides it from the editor for such a grant, the draft

@@ -135,8 +135,8 @@ export const getOAuthUserInfoUrl = (): string => `${getAuthIssuerUrl()}/oauth2/u
  * existed gets `invalid_scope` as its connection re-authorizes. Responses took both steps (ENG-2862,
  * 20260915120000; ENG-3470, 20261005130000), dashboards too (ENG-6581, 20261022120000 and
  * 20261022120001), the `audience` family (read: ENG-7151, 20261112130000 and 20261112130001; write:
- * ENG-7746, 20261203140000 and 20261203140001), and the read-only `organization` family (ENG-7479,
- * 20261123130000 and 20261123130001).
+ * ENG-7746, 20261203140000 and 20261203140001), and the `organization` family (read: ENG-7479,
+ * 20261123130000 and 20261123130001; write: ENG-7746, 20261203150000 and 20261203150001).
  *
  * Never by editing the 20260812110001 seed migration. That one has already run everywhere, so widening
  * its literal repairs nothing and only makes it claim something it never did.
@@ -149,24 +149,20 @@ export const MCP_SCOPE_FAMILIES = [
   "dashboards",
   // ENG-7151 added it read-only; ENG-7746 gave it `audience:write` for the contact write tools.
   "audience",
+  // ENG-7479 added it read-only; ENG-7746 gave it `organization:write` for the contact directory writes.
+  "organization",
 ] as const;
 
-/**
- * Families with a `<family>:read` scope and no write scope, because every tool they open only reads.
- * Added by the same rules and the same two migrations as `MCP_SCOPE_FAMILIES`, with only the read scope
- * in them. ENG-7151 added `audience` (contacts, contact attributes, segments, action classes) here, as
- * personal data needs its own family rather than riding on another one's consent; ENG-7746 moved it to
- * `MCP_SCOPE_FAMILIES` when contacts gained write tools.
- *
- * ENG-7479: `organization` (an organization's settings: Member attributes, and the other Dashboard Access
- * Control settings as they gain read tools), which names people and what decides their access, so it is
- * its own family too.
+/*
+ * No family is read-only today. `audience` (ENG-7151: contacts, contact attributes, segments, action
+ * classes) and `organization` (ENG-7479: Member attributes and the other Dashboard Access Control
+ * settings) each started with a `:read` scope only, in a separate read-only list, and ENG-7746 moved both
+ * here when they gained write tools; the list went with them. Both are their own families because they
+ * name people, so they must not ride on another family's consent. A family whose permissions offer only
+ * Read still gets both scopes here (`organization`'s Member attributes and Access settings stay Read only
+ * in `MCP_PERMISSIONS`).
  */
-export const MCP_READ_ONLY_SCOPE_FAMILIES = ["organization"] as const;
-
-export type TMcpScopeFamily =
-  | (typeof MCP_SCOPE_FAMILIES)[number]
-  | (typeof MCP_READ_ONLY_SCOPE_FAMILIES)[number];
+export type TMcpScopeFamily = (typeof MCP_SCOPE_FAMILIES)[number];
 export type TMcpReadScope = `${TMcpScopeFamily}:read`;
 export type TMcpWriteScope = `${(typeof MCP_SCOPE_FAMILIES)[number]}:write`;
 
@@ -174,7 +170,7 @@ type TNonEmpty<T> = readonly [T, ...T[]];
 
 // Non-empty by construction (the family list is a non-empty literal), which is what lets a scope gate
 // that refuses `[]` take these lists directly.
-export const MCP_READ_SCOPES = [...MCP_SCOPE_FAMILIES, ...MCP_READ_ONLY_SCOPE_FAMILIES].map(
+export const MCP_READ_SCOPES = MCP_SCOPE_FAMILIES.map(
   (family) => `${family}:read` as const
 ) as unknown as TNonEmpty<TMcpReadScope>;
 
@@ -182,14 +178,10 @@ export const MCP_WRITE_SCOPES = MCP_SCOPE_FAMILIES.map(
   (family) => `${family}:write` as const
 ) as unknown as TNonEmpty<TMcpWriteScope>;
 
-/**
- * The resource scopes MCP clients are told about: the read/write pairs in family order, then the
- * read-only families' read scopes.
- */
-export const MCP_RESOURCE_SCOPES: readonly (TMcpReadScope | TMcpWriteScope)[] = [
-  ...MCP_SCOPE_FAMILIES.flatMap((family) => [`${family}:read`, `${family}:write`] as const),
-  ...MCP_READ_ONLY_SCOPE_FAMILIES.map((family) => `${family}:read` as const),
-];
+/** The resource scopes MCP clients are told about: the read/write pairs in family order. */
+export const MCP_RESOURCE_SCOPES: readonly (TMcpReadScope | TMcpWriteScope)[] = MCP_SCOPE_FAMILIES.flatMap(
+  (family) => [`${family}:read`, `${family}:write`] as const
+);
 
 export const MCP_OAUTH_SCOPES = [
   "openid",

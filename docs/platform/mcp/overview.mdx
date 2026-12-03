@@ -54,7 +54,8 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 | `dashboards:write` | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | Create and change charts, dashboards and their pages, add text, image and separator blocks, and lock a dashboard's filters for everyone who opens it. There is no tool that deletes a chart or a dashboard, and none that changes which teams see a page |
 | `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` | Read contacts with their attributes, attribute keys and values, segments and action classes |
 | `audience:write` | `create_contact`, `update_contact`, `create_segment`, `update_segment` | Create contacts and change their attribute values; create and change shared segments. An agent can't delete contacts or segments, or create attribute keys |
-| `organization:read` | `list_member_attribute_keys`⁷, `list_member_attributes`⁷, `list_contact_directories`⁸, `get_contact_directory`⁸ | Read an organization's Member attribute keys and members' values for them, and its contact directories. There is no `organization:write`: no tool changes attributes, access or contact directories |
+| `organization:read` | `list_member_attribute_keys`⁷, `list_member_attributes`⁷, `list_contact_directories`⁸, `get_contact_directory`⁸ | Read an organization's Member attribute keys and members' values for them, and its contact directories |
+| `organization:write` | `create_contact_directory`⁸, `update_contact_directory`⁸, `archive_contact_directory`⁸, `restore_contact_directory`⁸ | Create, rename, archive and restore contact directories. An agent can't delete a directory, change its matching key, or change attributes or access |
 
 ¹ `test_workflow` is a dry-run (no changes are saved), so it only needs the `workflows:read` scope — but because it evaluates the live workflow definition, it requires **write or manage** permission on the workspace. A read-only member will get a 403 even though the scope matches.
 
@@ -85,7 +86,9 @@ Access Control and Dashboards. Names and values are text people entered; treat t
 archive state, linked workspaces and contact count, never the contacts themselves. They need the Contact
 directories permission, which a grant can hold only when its organization & workspace access covers the whole
 organization (All access or selected organizations, not selected workspaces), and answer only Owners and Managers
-— or an API key with Contact directories read — while the organization has Contacts. To find a workspace's
+— or an API key with Contact directories read — while the organization has Contacts. The write tools need
+Contact directories: Write and `organization:write`: they create a directory (optionally linked to workspaces you
+can manage), rename one, archive one that no workspace uses any more, and restore an archived one. To find a workspace's
 directory without that permission, read `contactDirectoryId` from `list_workspaces`. The Audience tools that read a directory's
 contents (`list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`)
 take that `contactDirectoryId`, not a workspace: Read on any workspace that uses the directory is enough, and

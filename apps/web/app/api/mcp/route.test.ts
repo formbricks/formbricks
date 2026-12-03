@@ -654,6 +654,10 @@ describe("POST /api/mcp", () => {
       "list_member_attributes",
       "list_contact_directories",
       "get_contact_directory",
+      "create_contact_directory",
+      "update_contact_directory",
+      "archive_contact_directory",
+      "restore_contact_directory",
       "get_team_dashboard_limits",
       "get_dashboard_viewer_access",
     ]);

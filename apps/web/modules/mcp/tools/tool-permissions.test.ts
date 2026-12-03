@@ -213,6 +213,10 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   // ENG-7746: new tools on the organization family.
   list_contact_directories: ["organization:read"],
   get_contact_directory: ["organization:read"],
+  create_contact_directory: ["organization:write"],
+  update_contact_directory: ["organization:write"],
+  archive_contact_directory: ["organization:write"],
+  restore_contact_directory: ["organization:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
 };
@@ -387,6 +391,10 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   list_member_attributes: ["memberAttributes:read"],
   list_contact_directories: ["contactDirectories:read"],
   get_contact_directory: ["contactDirectories:read"],
+  create_contact_directory: ["contactDirectories:write"],
+  update_contact_directory: ["contactDirectories:write"],
+  archive_contact_directory: ["contactDirectories:write"],
+  restore_contact_directory: ["contactDirectories:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
 };

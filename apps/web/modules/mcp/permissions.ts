@@ -21,8 +21,8 @@ import type { TMcpGrantAccess } from "./grant";
 export type TMcpAccessLevel = "none" | "read" | "write";
 
 /**
- * A scope family that caps a permission. `organization` is read-only (`MCP_READ_ONLY_SCOPE_FAMILIES`): it
- * has `organization:read` and no write scope, so its permissions offer No access and Read only.
+ * A scope family that caps a permission. Every family has a read and a write scope; a permission still
+ * offers only the levels its tools need.
  */
 export type TMcpPermissionScopeFamily = TMcpScopeFamily;
 
@@ -85,7 +85,7 @@ export const MCP_PERMISSIONS = {
   segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: READ_WRITE },
   actionClasses: { name: "Action classes", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
   // ENG-7479: the Organization category holds organization settings an agent may read, capped by the
-  // read-only `organization` family. Owners and Managers only (the v3 operations decide); no writes.
+  // `organization` family. Owners and Managers only (the v3 operations decide); no writes to these.
   // Further organization settings (Access settings: Read) slot in here at READ_ONLY with no migration.
   memberAttributes: {
     name: "Member attributes",
@@ -101,13 +101,14 @@ export const MCP_PERMISSIONS = {
     levels: READ_ONLY,
   },
   // ENG-7746 (ADR 0065): the organization's contact directories themselves, never their contacts. Only
-  // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Read-only until
-  // the directory write tools ship with the `organization:write` scope and its ADR-0040 migrations.
+  // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Write (create,
+  // rename, archive, restore) is the first write in the family, behind `organization:write` and its
+  // ADR-0040 migrations.
   contactDirectories: {
     name: "Contact directories",
     category: "organization",
     scopeFamily: "organization",
-    levels: READ_ONLY,
+    levels: READ_WRITE,
   },
 } as const satisfies Record<string, TMcpPermissionDefinition>;
 

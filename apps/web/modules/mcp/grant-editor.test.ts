@@ -24,7 +24,7 @@ const EVERY_SCOPE = [
   "dashboards:write",
   "feedbackRecords:write",
   "audience:write",
-  "organization:read",
+  "organization:write",
 ];
 const FULL_CAP = getMcpGrantPermissionsForScopes(EVERY_SCOPE);
 const ALL_PERMISSIONS = Object.keys(MCP_PERMISSIONS) as TMcpPermission[];

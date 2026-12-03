@@ -7,6 +7,7 @@ import { grantAudienceScope } from "../../../packages/database/migration/2026111
 import { grantAudienceScopeToClients } from "../../../packages/database/migration/20261112130001_grant_audience_scope_to_clients/migration";
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 import { grantAudienceWriteScope } from "../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
+import { grantOrganizationWriteScope } from "../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
 
 /**
  * ENG-7151 against real Postgres: the two repairs that let upgraded instances grant `audience:read`, the
@@ -78,6 +79,7 @@ describe("ENG-7151 audience scope grant on the MCP resource", () => {
     // Later scope families ship their own repair; run the chain as an upgraded instance runs it.
     await grantOrganizationScope.run!({ prisma, tx: prisma as never });
     await grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
+    await grantOrganizationWriteScope.run!({ prisma, tx: prisma as never });
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

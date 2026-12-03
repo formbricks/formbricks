@@ -2,22 +2,46 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import type { z } from "zod";
 import {
+  archiveV3ContactDirectory,
+  createV3ContactDirectory,
   getV3ContactDirectory,
   listV3ContactDirectories,
+  patchV3ContactDirectory,
+  restoreV3ContactDirectory,
 } from "@/app/api/v3/contact-directories/lib/operations";
-import { successListResponse, successResponse } from "@/app/api/v3/lib/response";
+import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
+import {
+  createdResponse,
+  problemConflict,
+  successListResponse,
+  successResponse,
+} from "@/app/api/v3/lib/response";
+import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { TMcpGrantAccess, TMcpGrantPermissions } from "../grant";
 import { registerContactDirectoryTools } from "./contact-directories";
 import {
   ZMcpContactDirectoryListOutput,
   ZMcpContactDirectoryOutput,
 } from "./contact-directory-output-schemas";
-import { ZMcpListContactDirectoriesInput } from "./contact-directory-schemas";
+import {
+  ZMcpCreateContactDirectoryInput,
+  ZMcpListContactDirectoriesInput,
+  ZMcpUpdateContactDirectoryInput,
+} from "./contact-directory-schemas";
 import { FULL_MCP_GRANT } from "./test-utils";
 
 vi.mock("@/app/api/v3/contact-directories/lib/operations", () => ({
   listV3ContactDirectories: vi.fn(),
   getV3ContactDirectory: vi.fn(),
+  createV3ContactDirectory: vi.fn(),
+  patchV3ContactDirectory: vi.fn(),
+  archiveV3ContactDirectory: vi.fn(),
+  restoreV3ContactDirectory: vi.fn(),
+}));
+
+vi.mock("@/app/api/v3/lib/audit", () => ({
+  buildV3AuditLog: vi.fn(),
+  queueV3AuditLog: vi.fn().mockResolvedValue(undefined),
 }));
 
 const organizationId = "clorg00000000000000000001";
@@ -87,7 +111,7 @@ const HOSTILE_DIRECTORY = {
   updatedAt: "2026-11-02T09:00:00.000Z",
 };
 
-const TOOLS = {
+const READ_TOOLS = {
   list_contact_directories: {
     input: { organizationId },
     operation: listV3ContactDirectories,
@@ -100,8 +124,44 @@ const TOOLS = {
   },
 } as const;
 
+const WRITE_TOOLS = {
+  create_contact_directory: {
+    input: { organizationId, name: "Northwind EU", matchingKey: "email" },
+    operation: createV3ContactDirectory,
+    expectedArgs: { body: { organizationId, name: "Northwind EU", matchingKey: "email" } },
+    audit: { action: "created", targetType: "contactDirectory" },
+  },
+  update_contact_directory: {
+    input: { contactDirectoryId, name: "Northwind Europe" },
+    operation: patchV3ContactDirectory,
+    expectedArgs: { contactDirectoryId, body: { name: "Northwind Europe" } },
+    audit: { action: "updated", targetType: "contactDirectory", targetIdArg: "contactDirectoryId" },
+  },
+  archive_contact_directory: {
+    input: { contactDirectoryId },
+    operation: archiveV3ContactDirectory,
+    expectedArgs: { contactDirectoryId },
+    audit: { action: "archived", targetType: "contactDirectory", targetIdArg: "contactDirectoryId" },
+  },
+  restore_contact_directory: {
+    input: { contactDirectoryId },
+    operation: restoreV3ContactDirectory,
+    expectedArgs: { contactDirectoryId },
+    audit: { action: "restored", targetType: "contactDirectory", targetIdArg: "contactDirectoryId" },
+  },
+} as const;
+
+const WRITE_SCOPES = ["organization:read", "organization:write"];
+
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.mocked(buildV3AuditLog).mockReturnValue({ status: "failure" } as TV3AuditLog);
+  vi.mocked(createV3ContactDirectory).mockResolvedValue(
+    createdResponse(HOSTILE_DIRECTORY, { location: "/x", requestId: "r" })
+  );
+  for (const operation of [patchV3ContactDirectory, archiveV3ContactDirectory, restoreV3ContactDirectory]) {
+    vi.mocked(operation).mockResolvedValue(successResponse(HOSTILE_DIRECTORY, { requestId: "r" }));
+  }
   vi.mocked(listV3ContactDirectories).mockResolvedValue(
     successListResponse([HOSTILE_DIRECTORY], { limit: 20, nextCursor: null }, { requestId: "r" })
   );
@@ -109,10 +169,16 @@ beforeEach(() => {
 });
 
 describe("the registered surface", () => {
-  test("is two read-only tools and no writes", () => {
+  test("is two reads and four writes, and no delete tool", () => {
     const tools = createToolServer();
-    expect([...tools.keys()]).toEqual(Object.keys(TOOLS));
-    for (const [name, { config }] of tools) {
+    expect([...tools.keys()]).toEqual([...Object.keys(READ_TOOLS), ...Object.keys(WRITE_TOOLS)]);
+    expect([...tools.keys()].some((name) => name.startsWith("delete_"))).toBe(false);
+  });
+
+  test("marks the reads read-only and no write risky (spec, ENG-7009)", () => {
+    const tools = createToolServer();
+    for (const name of Object.keys(READ_TOOLS)) {
+      const config = tools.get(name)!.config;
       expect(config.annotations, name).toEqual({
         readOnlyHint: true,
         destructiveHint: false,
@@ -121,16 +187,31 @@ describe("the registered surface", () => {
       });
       expect(config.audit, name).toBeUndefined();
     }
+    for (const name of Object.keys(WRITE_TOOLS)) {
+      expect(tools.get(name)!.config.annotations, name).toMatchObject({
+        readOnlyHint: false,
+        destructiveHint: false,
+        openWorldHint: true,
+      });
+    }
+    // Only the create is not idempotent: a retry is a 409 on the name.
+    expect(
+      (tools.get("create_contact_directory")!.config.annotations as { idempotentHint: boolean })
+        .idempotentHint
+    ).toBe(false);
   });
 
   test("declares output schemas built from the generated v3 resource", () => {
     const tools = createToolServer();
     expect(tools.get("list_contact_directories")?.config.outputSchema).toBe(ZMcpContactDirectoryListOutput);
     expect(tools.get("get_contact_directory")?.config.outputSchema).toBe(ZMcpContactDirectoryOutput);
+    for (const name of Object.keys(WRITE_TOOLS)) {
+      expect(tools.get(name)?.config.outputSchema, name).toBe(ZMcpContactDirectoryOutput);
+    }
   });
 });
 
-describe.each(Object.entries(TOOLS))("%s", (name, { input, operation, expectedArgs }) => {
+describe.each(Object.entries(READ_TOOLS))("%s", (name, { input, operation, expectedArgs }) => {
   test("runs its operation on what was asked for, as the caller", async () => {
     const result = await call(name, input);
     expect(result.isError, textOf(result)).toBeUndefined();
@@ -214,5 +295,121 @@ describe("list_contact_directories", () => {
     expect(listV3ContactDirectories).toHaveBeenCalledTimes(1);
     expect(vi.mocked(listV3ContactDirectories).mock.calls[0][0].query.organizationId).toBe(organizationId);
     expect(getV3ContactDirectory).not.toHaveBeenCalled();
+  });
+});
+
+describe.each(Object.entries(WRITE_TOOLS))("%s", (name, { input, operation, expectedArgs, audit }) => {
+  test("runs its operation as the caller and audits the success", async () => {
+    const result = await call(name, input, oauthAuthInfo(WRITE_SCOPES));
+    expect(result.isError, textOf(result)).toBeUndefined();
+    expect(operation).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(operation).mock.calls[0][0]).toMatchObject({
+      ...expectedArgs,
+      authentication: { user: { id: "user_1" } },
+      instance: "/api/mcp",
+    });
+    expect(buildV3AuditLog).toHaveBeenCalledWith(
+      expect.anything(),
+      audit.action,
+      audit.targetType,
+      expect.any(String)
+    );
+    expect(vi.mocked(queueV3AuditLog).mock.calls.at(-1)?.[0]).toMatchObject({ status: "success" });
+  });
+
+  test("audits a refused attempt as a failure", async () => {
+    await call(name, input, oauthAuthInfo(["organization:read"]));
+    expect(buildV3AuditLog).toHaveBeenCalledWith(
+      expect.anything(),
+      audit.action,
+      audit.targetType,
+      expect.any(String)
+    );
+    expect(vi.mocked(queueV3AuditLog).mock.calls.at(-1)?.[0]).toMatchObject({ status: "failure" });
+  });
+
+  test("is refused with only organization:read", async () => {
+    const result = await call(name, input, oauthAuthInfo(["organization:read", "audience:write"]));
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("organization:write");
+    expect(operation).not.toHaveBeenCalled();
+  });
+
+  test("is not permitted when the grant holds Contact directories at Read", async () => {
+    const result = await call(name, input, oauthAuthInfo(WRITE_SCOPES, { contactDirectories: "read" }));
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("Contact directories: Write");
+    expect(operation).not.toHaveBeenCalled();
+  });
+
+  test("is not permitted on a grant that selects workspaces (ADR 0042)", async () => {
+    const result = await call(
+      name,
+      input,
+      oauthAuthInfo(WRITE_SCOPES, { contactDirectories: "write" }, "workspaces")
+    );
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("Not permitted");
+    expect(operation).not.toHaveBeenCalled();
+  });
+
+  test("relays the operation's conflict unchanged", async () => {
+    vi.mocked(operation).mockResolvedValue(
+      problemConflict("r", "taken", "/api/mcp", { code: "contact_directory_name_taken" })
+    );
+    const result = await call(name, input, oauthAuthInfo(WRITE_SCOPES));
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain("contact_directory_name_taken");
+  });
+});
+
+describe("the write tools' input", () => {
+  test("create passes workspaces on, and a body over the operation's rules never reaches it", async () => {
+    const workspaceIds = ["clws000000000000000000001"];
+    await call(
+      "create_contact_directory",
+      { organizationId, name: "A", matchingKey: "userId", workspaceIds },
+      oauthAuthInfo(WRITE_SCOPES)
+    );
+    expect(vi.mocked(createV3ContactDirectory).mock.calls[0][0].body).toEqual({
+      organizationId,
+      name: "A",
+      matchingKey: "userId",
+      workspaceIds,
+    });
+
+    const blank = await call(
+      "create_contact_directory",
+      { organizationId, name: "   ", matchingKey: "email" },
+      oauthAuthInfo(WRITE_SCOPES)
+    );
+    expect(blank.isError).toBe(true);
+    expect(createV3ContactDirectory).toHaveBeenCalledTimes(1);
+  });
+
+  test("update passes expectedUpdatedAt on, and takes nothing but a name", async () => {
+    const expectedUpdatedAt = "2026-11-20T14:12:00.000Z";
+    await call(
+      "update_contact_directory",
+      { contactDirectoryId, name: "B", expectedUpdatedAt },
+      oauthAuthInfo(WRITE_SCOPES)
+    );
+    expect(vi.mocked(patchV3ContactDirectory).mock.calls[0][0].body).toEqual({
+      name: "B",
+      expectedUpdatedAt,
+    });
+
+    for (const extra of [{ isArchived: true }, { matchingKey: "userId" }, { workspaceIds: [] }]) {
+      expect(
+        ZMcpUpdateContactDirectoryInput.safeParse({ contactDirectoryId, name: "B", ...extra }).success
+      ).toBe(false);
+    }
+    expect(ZMcpUpdateContactDirectoryInput.safeParse({ contactDirectoryId }).success).toBe(false);
+  });
+
+  test("create refuses unknown arguments and a matching key it doesn't know", () => {
+    const base = { organizationId, name: "A", matchingKey: "email" };
+    expect(ZMcpCreateContactDirectoryInput.safeParse({ ...base, isArchived: false }).success).toBe(false);
+    expect(ZMcpCreateContactDirectoryInput.safeParse({ ...base, matchingKey: "phone" }).success).toBe(false);
   });
 });

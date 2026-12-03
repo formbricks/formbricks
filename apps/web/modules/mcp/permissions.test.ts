@@ -112,12 +112,12 @@ const SPEC_CATALOGUE = {
     scopeFamily: "organization",
     levels: ["none", "read"],
   },
-  // ENG-7746 (ADR 0065): the contact directories themselves, read-only until the directory writes ship.
+  // ENG-7746 (ADR 0065): the contact directories themselves, the first organization permission with a write.
   contactDirectories: {
     name: "Contact directories",
     category: "organization",
     scopeFamily: "organization",
-    levels: ["none", "read"],
+    levels: ["none", "read", "write"],
   },
 };
 

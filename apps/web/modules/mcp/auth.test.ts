@@ -298,6 +298,7 @@ describe("authenticateMcpRequest", () => {
           "responses:write",
           "dashboards:write",
           "audience:write",
+          "organization:write",
         ].sort()
       );
     }
@@ -330,6 +331,28 @@ describe("authenticateMcpRequest", () => {
           "audience:read",
           "organization:read",
         ].sort()
+      );
+    }
+  });
+
+  test("grants the write scopes to a key whose only write is Contact directories (ENG-7746)", async () => {
+    vi.mocked(authenticateApiKeyFromHeaders).mockResolvedValue({
+      ...apiKeyAuth,
+      organizationAccess: {
+        accessControl: { read: false, write: false },
+        contactDirectories: { read: true, write: true },
+      },
+      workspacePermissions: [],
+    });
+
+    const result = await authenticateMcpRequest(
+      createRequest("http://localhost/api/mcp", { "x-api-key": "fbk_test" })
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.authInfo.scopes).toEqual(
+        expect.arrayContaining(["organization:read", "organization:write"])
       );
     }
   });
@@ -784,7 +807,7 @@ describe("authenticateMcpRequest", () => {
       // added, the baseline auth gate has been widened and MCP is accepting a token that grants no
       // resource access.
       expect(result.response.headers.get("WWW-Authenticate")).toContain(
-        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write audience:read audience:write organization:read"'
+        'scope="surveys:read surveys:write workflows:read workflows:write feedbackRecords:read feedbackRecords:write responses:read responses:write dashboards:read dashboards:write audience:read audience:write organization:read organization:write"'
       );
     }
     expect(applyRateLimit).not.toHaveBeenCalled();

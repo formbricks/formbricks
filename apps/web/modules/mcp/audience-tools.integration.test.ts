@@ -19,6 +19,8 @@ import { grantOrganizationScope } from "../../../../packages/database/migration/
 import { grantOrganizationScopeToClients } from "../../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
 import { grantAudienceWriteScope } from "../../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
 import { grantAudienceWriteScopeToClients } from "../../../../packages/database/migration/20261203140001_grant_audience_write_scope_to_clients/migration";
+import { grantOrganizationWriteScope } from "../../../../packages/database/migration/20261203150000_grant_organization_write_scope/migration";
+import { grantOrganizationWriteScopeToClients } from "../../../../packages/database/migration/20261203150001_grant_organization_write_scope_to_clients/migration";
 import type { TMcpGrantPermissions } from "./grant";
 import { getMcpGrant, lockMcpGrant, writeMcpGrant } from "./grant-store";
 
@@ -47,8 +49,10 @@ const EMAIL = "mcp-audience@example.com";
 const EVERYTHING = MCP_OAUTH_SCOPES.join(" ");
 
 /** What a client registered, and its user consented to, before ENG-7151: every scope but `audience:read`. */
-// Neither audience scope existed then (`audience:write` came later still, ENG-7746).
-const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter((scope) => !scope.startsWith("audience:"));
+// Neither audience scope existed then (`audience:write` and `organization:write` came later still, ENG-7746).
+const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter(
+  (scope) => !scope.startsWith("audience:") && scope !== "organization:write"
+);
 
 type TSetup = {
   cookie: string;
@@ -331,6 +335,8 @@ describe("a client connected before audience:read existed", () => {
     await grantOrganizationScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
     await grantAudienceWriteScope.run!({ prisma: prisma as never, tx: prisma as never });
     await grantAudienceWriteScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantOrganizationWriteScope.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantOrganizationWriteScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
     const after = await grant(setup.cookie, setup.clientId, EVERYTHING);
 
     expect(after.scope.split(" ")).toContain("audience:read");

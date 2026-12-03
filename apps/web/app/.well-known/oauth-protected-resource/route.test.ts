@@ -60,8 +60,9 @@ describe("OAuth protected resource metadata", () => {
         // ENG-7151 (read) and ENG-7746 (write), each with the migrations that grant it to existing clients.
         "audience:read",
         "audience:write",
-        // ENG-7479: read-only, with the migrations that grant it to existing clients.
+        // ENG-7479 (read) and ENG-7746 (write), each with the migrations that grant it to existing clients.
         "organization:read",
+        "organization:write",
         "offline_access",
       ],
       bearer_methods_supported: ["header"],

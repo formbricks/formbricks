@@ -175,8 +175,9 @@ function isOriginAllowed(request: NextRequest): boolean {
 }
 
 /**
- * Scopes for the API-key path, derived from the key's workspace permissions: every read scope always,
- * and every write scope once the key holds `write` or `manage` on any workspace.
+ * Scopes for the API-key path: every read scope always, and every write scope once the key holds `write`
+ * or `manage` on any workspace, or Contact directories write (an organization-level write, ENG-7746,
+ * which a key with no workspace may hold alone).
  *
  * Every family is granted, `responses:*` (ENG-2862) and `dashboards:*` (ENG-6581) included, because it
  * widens nothing: the scope only opens the tool, and the operation behind it still checks the key's
@@ -186,9 +187,10 @@ function isOriginAllowed(request: NextRequest): boolean {
  * by the scope being separately grantable, not by omitting it here.
  */
 function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
-  const canWrite = authentication.workspacePermissions.some(
-    (permission) => permission.permission === "write" || permission.permission === "manage"
-  );
+  const canWrite =
+    authentication.workspacePermissions.some(
+      (permission) => permission.permission === "write" || permission.permission === "manage"
+    ) || authentication.organizationAccess.contactDirectories?.write === true;
 
   return canWrite ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES] : [...MCP_READ_SCOPES];
 }

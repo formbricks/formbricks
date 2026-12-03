@@ -72,6 +72,10 @@ const READ_VERBS = ["list_", "get_", "count_", "search_", "find_", "preview_"];
 const RECOVERABLE: Record<string, string> = {
   patch_workspace_custom_css: "the replaced CSS stays recoverable as `previous` until the next change",
   set_responses_outcome: "the outcome is Low quality or none, and the same call with the other restores it",
+  // ENG-7746: the spec marks the contact directory writes not risky; they never touch a contact.
+  update_contact_directory:
+    "only the name changes, renaming back restores it, and the audit log keeps the old one",
+  archive_contact_directory: "it needs a directory no workspace uses, unlinks nothing, and restore undoes it",
 };
 
 const loadRegistrations = async (): Promise<TRegistration[]> => {
