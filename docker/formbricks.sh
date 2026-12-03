@@ -8,6 +8,8 @@ multi_arch_valkey_image="valkey/valkey@sha256:169567d6288e5f08aa141847c0c3e0864a
 # docker/traefik-auth-smoke.sh runs this image with the installer's static config and labels.
 traefik_image="traefik:v3.6.25"
 stable_docker_files_url="https://raw.githubusercontent.com/formbricks/formbricks/stable/docker"
+# Says how to prepare an upgrade from a Compose file whose authzed-ops service lacks the app's environment.
+authzed_ops_upgrade_note_url="https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade"
 # Cube reads its model from these files, bind-mounted out of the installation directory.
 bundled_cube_files=("cube/cube.js" "cube/schema/FeedbackRecords.js")
 # Resolved here, before install and update change into formbricks/: started as ./formbricks.sh, BASH_SOURCE holds a
@@ -1709,6 +1711,199 @@ migrate_legacy_valkey_image() {
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
 }
 
+# Accepts the project only when the authzed-ops service renders with its profile on. A plain `config` leaves a
+# service of an inactive profile half-loaded (it never reads its env_file, say), so it would not catch a broken one.
+authzed_ops_service_renders() {
+  local compose_dir
+  compose_dir="$(dirname "$1")"
+  (cd "$compose_dir" && sudo docker compose --profile authzed-ops config --quiet authzed-ops)
+}
+
+# Gives the authzed-ops service of a Compose file from before 6.3 the app's environment and .env, as the
+# docker-compose.yml of 6.3 does (ENG-1825). Upgrade preparation runs in that service, and from 6.3 it runs the
+# app's migrations, which read ENCRYPTION_KEY and the auth secret; before, the service merged only the database URL
+# and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
+# its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition, with a
+# warning. Returns 0 then too, 1 when the rewrite failed and the file is unchanged, 2 when a restore failed.
+migrate_authzed_ops_environment() {
+  local compose_file="${1:-docker-compose.yml}"
+  local backup_file="${compose_file}.before-authzed-ops-environment"
+  local temp_file="${compose_file}.tmp"
+
+  if [[ ! -f "$compose_file" ]]; then
+    echo "❌ Cannot update the authzed-ops service because $compose_file does not exist."
+    return 1
+  fi
+
+  # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when it
+  # is already in the 6.3 shape, 4 when it is in neither shape, and 1 when the rewrite did not come out whole.
+  local rewrite_program='
+    function indentation(line) {
+      match(line, /[^ ]/)
+      return RSTART - 1
+    }
+    function spaces(count,    padding) {
+      padding=""
+      while (count-- > 0) padding=padding " "
+      return padding
+    }
+    # Sets kind to what the line is: "service" (a service header), "ops-child" (a direct key of authzed-ops),
+    # "env-entry" (a direct entry of its environment mapping), "env-comment" (a comment in that mapping) or "".
+    function classify(line,    line_indent) {
+      kind=""
+      if (line ~ /^services:[[:space:]]*(#.*)?\r?$/) {
+        in_services=1
+        in_ops=0
+        in_env=0
+        service_indent=-1
+        return
+      }
+      if (!in_services) return
+      if (line ~ /^[^[:space:]#]/) {
+        in_services=0
+        in_ops=0
+        in_env=0
+        return
+      }
+      if (line ~ /^[ ]*#/) {
+        if (in_env) kind="env-comment"
+        return
+      }
+      if (line !~ /^[ ]*[^[:space:]]/) return
+      line_indent=indentation(line)
+      if (service_indent < 0) service_indent=line_indent
+      if (line_indent <= service_indent) {
+        in_ops=(line ~ /^[ ]+["\047]?authzed-ops["\047]?:[[:space:]]*(&[^[:space:]]+)?[[:space:]]*(#.*)?\r?$/)
+        in_env=0
+        child_indent=-1
+        env_indent=-1
+        kind="service"
+        return
+      }
+      if (!in_ops) return
+      if (child_indent < 0) child_indent=line_indent
+      if (line_indent <= child_indent) {
+        in_env=(line_indent == child_indent && line ~ /^[ ]+environment:[[:space:]]*(#.*)?\r?$/)
+        env_indent=-1
+        kind="ops-child"
+        return
+      }
+      if (!in_env) return
+      if (env_indent < 0) env_indent=line_indent
+      if (line_indent == env_indent) kind="env-entry"
+    }
+    function is_old_comment(line) {
+      sub(/^[ ]*/, "", line)
+      sub(/[[:space:]]*$/, "", line)
+      return line == "# Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are" ||
+        line == "# inert placeholders for the shared server environment validator and are not application secrets."
+    }
+    function decide() {
+      if (ops_services != 1) return 4
+      if (new_merge == 1 && !old_merge && !placeholder) return 3
+      if (old_merge == 1 && placeholder == 1 && !new_merge && !other_merge && !other_key && !list_entries &&
+        env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
+      return 4
+    }
+    FNR == 1 {
+      pass++
+      in_services=0
+      in_ops=0
+      in_env=0
+      if (pass == 2) {
+        status=decide()
+        if (status) exit status
+      }
+    }
+    pass == 1 {
+      classify($0)
+      if (!anchor_line && $0 ~ /&app-environment([[:space:]]|\r?$)/) anchor_line=FNR
+      if (kind == "service" && in_ops) {
+        ops_services++
+        ops_line=FNR
+      }
+      if (kind == "ops-child" && $0 ~ /^[ ]+env_file:/) has_env_file=1
+      if (kind == "ops-child" && in_env) env_blocks++
+      if (kind == "env-entry") {
+        if (!entry_step) entry_step=env_indent - child_indent
+        if ($0 ~ /^[ ]+<<:[[:space:]]*\*formbricks-database[[:space:]]*(#.*)?\r?$/) old_merge++
+        else if ($0 ~ /^[ ]+<<:[[:space:]]*\*app-environment[[:space:]]*(#.*)?\r?$/) new_merge++
+        else if ($0 ~ /^[ ]+<<:/) other_merge++
+        if ($0 ~ /^[ ]+ENCRYPTION_KEY:[[:space:]]*("authzed-ops-unused"|\047authzed-ops-unused\047|authzed-ops-unused)[[:space:]]*(#.*)?\r?$/) placeholder++
+        else if ($0 ~ /^[ ]+["\047]?ENCRYPTION_KEY["\047]?[[:space:]]*:/) other_key++
+        if ($0 ~ /^[ ]*-/) list_entries++
+      }
+      next
+    }
+    {
+      classify($0)
+      eol=($0 ~ /\r$/) ? "\r" : ""
+      if (kind == "ops-child" && in_env && !has_env_file) {
+        print spaces(child_indent) "# Upgrade preparation (`--entrypoint formbricks-authzed-prepare`) runs the app\047s database migrations, and" eol
+        print spaces(child_indent) "# the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore" eol
+        print spaces(child_indent) "# takes the app\047s own environment and .env; only the values below override it." eol
+        print spaces(child_indent) "env_file:" eol
+        print spaces(child_indent + entry_step) "- path: .env" eol
+        print spaces(child_indent + entry_step + 2) "required: false" eol
+        env_file_added++
+      }
+      if (kind == "env-comment" && is_old_comment($0)) {
+        dropped_comments++
+        next
+      }
+      if (kind == "env-entry" && $0 ~ /^[ ]+ENCRYPTION_KEY:/) {
+        removed_keys++
+        next
+      }
+      if (kind == "env-entry" && $0 ~ /^[ ]+<<:/) {
+        sub(/\*formbricks-database/, "*app-environment")
+        merges++
+        print
+        if (dropped_comments) {
+          print spaces(env_indent) "# Inert placeholders for the shared server environment validator: no operation here calls these." eol
+        }
+        next
+      }
+      print
+    }
+    END {
+      if (pass < 2) exit 4
+      if (status) exit status
+      exit (merges == 1 && removed_keys == 1 && (has_env_file || env_file_added == 1)) ? 0 : 1
+    }
+  '
+
+  # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
+  if ! cp -p "$compose_file" "$temp_file"; then
+    rm -f "$temp_file"
+    echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+    return 1
+  fi
+  local status=0
+  awk "$rewrite_program" "$compose_file" "$compose_file" >"$temp_file" || status=$?
+  if [[ $status -ne 0 ]]; then
+    rm -f "$temp_file"
+  fi
+  case "$status" in
+    0) ;;
+    3) return 0 ;;
+    4)
+      echo "⚠️ The authzed-ops service in $compose_file is customized, so the update left it as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+      return 0
+      ;;
+    *)
+      echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+      return 1
+      ;;
+  esac
+
+  replace_compose_files_validated "$compose_file" authzed_ops_service_renders \
+    "$compose_file" "$temp_file" "$backup_file" || return $?
+
+  echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."
+  echo "   Backup: $backup_file"
+}
+
 # Writes <file> to <output> with the formbricks service's bare published `3000:3000` bound to `127.0.0.1`.
 # Returns 0 when it rewrote one, 3 when there was nothing to rewrite, anything else on failure (<output> removed).
 # Only the bare mapping is rewritten, keeping a trailing comment; a host IP or port the operator chose is theirs.
@@ -2283,6 +2478,16 @@ update_formbricks() {
   # Rewrites the operator's Compose file, so it runs only once every check that can stop the update has
   # passed: a failed gate must not leave them a modified file to reason about.
   migrate_legacy_valkey_image docker-compose.yml
+  # After the same gates, and before the check below runs the new image in authzed-ops. A failure has already
+  # restored the file, so it never holds back the update, unless a restore failed too.
+  local ops_status=0
+  migrate_authzed_ops_environment docker-compose.yml || ops_status=$?
+  if [[ $ops_status -eq 2 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Restore the file above, then rerun it."
+    exit 1
+  elif [[ $ops_status -ne 0 ]]; then
+    echo "⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see $authzed_ops_upgrade_note_url"
+  fi
 
   sudo docker compose pull
   # Preparation is an explicit maintenance operation. Never run target-version

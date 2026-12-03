@@ -38,6 +38,10 @@ const dockerComposeOverrideKeys = [
   "AUTHZED_ENDPOINT",
   "AUTHZED_SYSTEM_KEY",
   "FORMBRICKS_UNSET_PASSWORD_SENTINEL",
+  // Compose prefers a shell value over .env, so one exported on the developer's machine would win over a fixture's.
+  "ENCRYPTION_KEY",
+  "BETTER_AUTH_SECRET",
+  "NEXTAUTH_SECRET",
 ];
 const dockerComposeTestTimeout = 30_000;
 // Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
@@ -1405,6 +1409,364 @@ volumes:
     expect(readFileSync(composePath, "utf8")).toBe(legacyCompose);
     expect(readFileSync(`${composePath}.before-valkey-8.1.9`, "utf8")).toBe(legacyCompose);
     expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+});
+
+describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", () => {
+  // The head of the authzed-ops service as docker/docker-compose.yml ships it from 6.3, and verbatim as
+  // release/6.2 shipped it. The rest of the 6.2 file differs only in comments and image pins this step never reads.
+  const authzedOps63Head = `    # Upgrade preparation (\`--entrypoint formbricks-authzed-prepare\`) runs the app's database migrations, and
+    # the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore
+    # takes the app's own environment and .env; only the values below override it.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      <<: *app-environment
+      # Inert placeholders for the shared server environment validator: no operation here calls these.
+`;
+  const authzedOps62Head = `    environment:
+      # Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are
+      # inert placeholders for the shared server environment validator and are not application secrets.
+      <<: *formbricks-database
+      ENCRYPTION_KEY: authzed-ops-unused
+`;
+  const backupSuffix = ".before-authzed-ops-environment";
+  const upgradeNoteUrl =
+    "https://formbricks.com/docs/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade";
+  const appSecrets = {
+    ENCRYPTION_KEY: "a".repeat(64),
+    BETTER_AUTH_SECRET: "b".repeat(64),
+    NEXTAUTH_SECRET: "b".repeat(64),
+  };
+
+  // What the one-click installer's sed writes into x-environment: the generated secrets, as literals.
+  const withOneClickSecrets = (contents: string): string =>
+    Object.entries(appSecrets).reduce(
+      (written, [name, value]) => written.replace(new RegExp(`^( +${name}:)$`, "m"), `$1 ${value}`),
+      contents
+    );
+
+  const template = (): string => readFileSync(dockerComposeTemplatePath, "utf8");
+
+  const asReleased62 = (contents: string): string => {
+    expect(contents).toContain(authzedOps63Head);
+    return contents.replace(authzedOps63Head, authzedOps62Head);
+  };
+
+  const writeCompose = (contents: string): string => {
+    const composePath = join(createTempDir(), "docker-compose.yml");
+    writeFileSync(composePath, contents);
+    chmodSync(composePath, 0o600);
+    return composePath;
+  };
+
+  // "docker" runs the real `docker compose`; the others stub it, failing every call or only the one that renders
+  // authzed-ops with its profile on.
+  const migrateAuthzedOpsEnvironment = (
+    composePath: string,
+    docker: "docker" | "stub" | "stub-failing-profile" = "stub"
+  ) => {
+    const validationLogPath = join(createTempDir(), "validation.log");
+    const sudo =
+      docker === "docker"
+        ? 'sudo() { printf "[%s] %s\\n" "$PWD" "$*" >> "$VALIDATION_LOG_PATH"; "$@"; }'
+        : `sudo() {
+  printf '[%s] %s\\n' "$PWD" "$*" >> "$VALIDATION_LOG_PATH"
+  [[ "$FAIL_PROFILE" != "1" || "$*" != *"--profile authzed-ops"* ]]
+}`;
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"\n${sudo}\nmigrate_authzed_ops_environment "$2"`,
+        "bash",
+        formbricksScriptPath,
+        composePath,
+      ],
+      {
+        encoding: "utf8",
+        env: getDockerComposeProcessEnv({
+          VALIDATION_LOG_PATH: validationLogPath,
+          FAIL_PROFILE: docker === "stub-failing-profile" ? "1" : "0",
+        }),
+        timeout: 20_000,
+      }
+    );
+    const validations = existsSync(validationLogPath) ? readFileSync(validationLogPath, "utf8") : "";
+    return { ...result, validations };
+  };
+
+  const renderComposeFile = (composePath: string): RenderedDockerComposeConfig =>
+    JSON.parse(
+      runDockerCompose([
+        "--profile",
+        "authzed-ops",
+        "-f",
+        composePath,
+        "--project-directory",
+        dirname(composePath),
+        "config",
+        "--format",
+        "json",
+      ])
+    ) as RenderedDockerComposeConfig;
+
+  test("rewrites a 6.2 authzed-ops to the 6.3 service, keeps a backup with the file's mode, and is idempotent", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(original);
+    const directory = dirname(composePath);
+
+    const first = migrateAuthzedOpsEnvironment(composePath);
+
+    expect(first.status).toBe(0);
+    expect(readFileSync(composePath, "utf8")).toBe(template());
+    expect(readFileSync(`${composePath}${backupSuffix}`, "utf8")).toBe(original);
+    expect(statSync(composePath).mode & 0o777).toBe(0o600);
+    expect(statSync(`${composePath}${backupSuffix}`).mode & 0o777).toBe(0o600);
+    expect(existsSync(`${composePath}.tmp`)).toBe(false);
+    expect(first.validations).toBe(
+      `[${directory}] docker compose config\n[${directory}] docker compose --profile authzed-ops config --quiet authzed-ops\n`
+    );
+    // authzed-initialize has the same shape with its own placeholder, and keeps it.
+    const initialize = getServiceBlock(readFileSync(composePath, "utf8"), "authzed-initialize");
+    expect(initialize).toBe(getServiceBlock(original, "authzed-initialize"));
+    expect(initialize).toContain("<<: *formbricks-database");
+    expect(initialize).toContain("ENCRYPTION_KEY: authzed-initialize-unused");
+
+    const second = migrateAuthzedOpsEnvironment(composePath);
+
+    expect(second.status).toBe(0);
+    expect(second.stdout).toBe("");
+    expect(second.validations).toBe("");
+    expect(readFileSync(composePath, "utf8")).toBe(template());
+    expect(readFileSync(`${composePath}${backupSuffix}`, "utf8")).toBe(original);
+  });
+
+  test("touches only authzed-ops, at the file's own indentation", () => {
+    const service = (name: string, header: string) => `    ${name}:
+        image: ghcr.io/formbricks/formbricks:latest
+${header}            REDIS_URL: redis://localhost
+`;
+    const head62 = `        environment:
+            <<: *formbricks-database
+            ENCRYPTION_KEY: authzed-ops-unused
+`;
+    const anchors = `x-formbricks-database: &formbricks-database
+    DATABASE_URL: postgresql://postgres@postgres/formbricks
+x-environment: &environment
+    environment: &app-environment
+        ENCRYPTION_KEY: app-key
+`;
+    const head63 = `        # Upgrade preparation (\`--entrypoint formbricks-authzed-prepare\`) runs the app's database migrations, and
+        # the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore
+        # takes the app's own environment and .env; only the values below override it.
+        env_file:
+            - path: .env
+              required: false
+        environment:
+            <<: *app-environment
+`;
+    const composePath = writeCompose(
+      `${anchors}services:\n${service("authzed-initialize", head62)}${service("authzed-ops", head62)}`
+    );
+
+    expect(migrateAuthzedOpsEnvironment(composePath).status).toBe(0);
+
+    expect(readFileSync(composePath, "utf8")).toBe(
+      `${anchors}services:\n${service("authzed-initialize", head62)}${service("authzed-ops", head63)}`
+    );
+  });
+
+  test.each([
+    ["the one-click installer's literal secrets", true],
+    ["secrets in .env", false],
+  ])(
+    "gives a 6.2 authzed-ops the app's encryption key, auth secrets and .env, from %s",
+    (_name, oneClick) => {
+      const original = asReleased62(template());
+      const composePath = writeCompose(oneClick ? withOneClickSecrets(original) : original);
+      const envFromSecrets = Object.entries(appSecrets)
+        .map(([name, value]) => `${name}=${value}\n`)
+        .join("");
+      writeFileSync(
+        join(dirname(composePath), ".env"),
+        // SMTP_HOST is not in x-environment, so only the env_file entry brings it into a container.
+        withRequiredComposeEnv(
+          `POSTGRES_PASSWORD=password\nSMTP_HOST=smtp.example.com\n${oneClick ? "" : envFromSecrets}`
+        )
+      );
+
+      // The 6.2 service is the broken one this step exists for.
+      expect(
+        getRenderedServiceEnvironment(renderComposeFile(composePath), "authzed-ops").ENCRYPTION_KEY
+      ).toBe("authzed-ops-unused");
+
+      const result = migrateAuthzedOpsEnvironment(composePath, "docker");
+
+      expect(result.status).toBe(0);
+      for (const value of Object.values(appSecrets)) {
+        expect(result.stdout).not.toContain(value);
+        expect(result.stderr).not.toContain(value);
+      }
+      const rendered = renderComposeFile(composePath);
+      const app = getRenderedServiceEnvironment(rendered, "formbricks");
+      const ops = getRenderedServiceEnvironment(rendered, "authzed-ops");
+      for (const [name, value] of Object.entries(appSecrets)) {
+        expect(app[name]).toBe(value);
+        expect(ops[name]).toBe(value);
+      }
+      expect(app.SMTP_HOST).toBe("smtp.example.com");
+      expect(ops.SMTP_HOST).toBe("smtp.example.com");
+      expect(ops.CUBEJS_API_SECRET).toBe("authzed-ops-unused");
+      expect(getRenderedServiceEnvironment(rendered, "authzed-initialize").ENCRYPTION_KEY).toBe(
+        "authzed-initialize-unused"
+      );
+    },
+    dockerComposeTestTimeout
+  );
+
+  test("leaves a file already in the 6.3 shape byte-identical", () => {
+    const composePath = writeCompose(withOneClickSecrets(template()));
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub-failing-profile");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("");
+    expect(result.validations).toBe("");
+    expect(readFileSync(composePath, "utf8")).toBe(withOneClickSecrets(template()));
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(false);
+  });
+
+  test.each([
+    [
+      "sets its own encryption key",
+      (contents: string) =>
+        contents.replace("ENCRYPTION_KEY: authzed-ops-unused", "ENCRYPTION_KEY: ${ENCRYPTION_KEY}"),
+    ],
+    [
+      "lists its environment",
+      (contents: string) =>
+        contents.replace(
+          authzedOps62Head,
+          "    environment:\n      - DATABASE_URL=postgresql://postgres@postgres/formbricks\n      - ENCRYPTION_KEY=authzed-ops-unused\n"
+        ),
+    ],
+    [
+      "merges a second anchor",
+      (contents: string) =>
+        contents.replace(
+          "      <<: *formbricks-database\n      ENCRYPTION_KEY: authzed-ops-unused",
+          "      <<: [*formbricks-database, *hub-runtime-environment]\n      ENCRYPTION_KEY: authzed-ops-unused"
+        ),
+    ],
+    [
+      "has no app-environment anchor to merge",
+      (contents: string) => contents.replaceAll("app-environment", "web-environment"),
+    ],
+  ])("warns and leaves authzed-ops alone when it %s", (_name, customize) => {
+    const original = customize(asReleased62(template()));
+    expect(original).not.toBe(asReleased62(template()));
+    const composePath = writeCompose(original);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub-failing-profile");
+
+    expect(result.status).toBe(0);
+    const lines = result.stdout.trimEnd().split("\n");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(
+      /^⚠️ The authzed-ops service in .* is customized, so the update left it as it was\./
+    );
+    expect(lines[0]).toContain(`6.3 upgrade notes, ${upgradeNoteUrl}`);
+    expect(result.validations).toBe("");
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(false);
+    expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+
+  test("restores the 6.2 file when authzed-ops no longer renders", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(original);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub-failing-profile");
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`Restored ${composePath} from ${composePath}${backupSuffix}.`);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(statSync(composePath).mode & 0o777).toBe(0o600);
+    expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+
+  const runUpdate = (failProfileRender = false) => {
+    const tempDir = createTempDir();
+    const installationDir = join(tempDir, "formbricks");
+    const binDir = join(tempDir, "bin");
+    const commandLog = join(tempDir, "commands.log");
+    const composePath = join(installationDir, "docker-compose.yml");
+    const original = withOneClickSecrets(asReleased62(template()));
+    mkdirSync(installationDir, { recursive: true });
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(composePath, original);
+    writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
+    writeFileSync(
+      join(binDir, "sudo"),
+      `#!/bin/sh
+printf "%s\\n" "$*" >> "$COMMAND_LOG"
+case "$*" in
+  *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
+  *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1 ;;
+esac
+exit 0
+`,
+      { mode: 0o700 }
+    );
+
+    const result = spawnSync("bash", ["-c", updateFormbricksWithoutIpv6, "bash", formbricksScriptPath], {
+      cwd: tempDir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        COMMAND_LOG: commandLog,
+        FAIL_PROFILE: failProfileRender ? "1" : "0",
+        PATH: `${binDir}:${process.env.PATH ?? ""}`,
+      },
+    });
+
+    return { result, composePath, original, commands: readFileSync(commandLog, "utf8").trim().split("\n") };
+  };
+
+  test("the updater rewrites a 6.2 authzed-ops after its gates and before it pulls and checks", () => {
+    const { result, composePath, original, commands } = runUpdate();
+
+    expect(result.status).toBe(0);
+    expect(getServiceBlock(readFileSync(composePath, "utf8"), "authzed-ops")).toBe(
+      getServiceBlock(withOneClickSecrets(template()), "authzed-ops")
+    );
+    expect(readFileSync(`${composePath}${backupSuffix}`, "utf8")).toBe(original);
+    for (const value of Object.values(appSecrets)) expect(result.stdout).not.toContain(value);
+    expect(commands.slice(0, 4)).toEqual([
+      "docker compose config --services",
+      "docker compose config",
+      "docker compose --profile authzed-ops config --quiet authzed-ops",
+      "docker compose pull",
+    ]);
+    expect(commands[4]).toBe(
+      "docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check"
+    );
+  });
+
+  test("the updater restores the file and still updates when authzed-ops does not render", () => {
+    const { result, composePath, original, commands } = runUpdate(true);
+
+    expect(result.status).toBe(0);
+    expect(getServiceBlock(readFileSync(composePath, "utf8"), "authzed-ops")).toBe(
+      getServiceBlock(original, "authzed-ops")
+    );
+    expect(result.stdout).toContain(
+      `⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see ${upgradeNoteUrl}`
+    );
+    expect(commands).toContain("docker compose pull");
+    expect(commands.at(-1)).toBe("docker compose up -d");
   });
 });
 
