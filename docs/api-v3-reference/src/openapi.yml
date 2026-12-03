@@ -87,9 +87,11 @@ info:
     reaches them; a directory with no linked workspace has none reachable. The directories themselves
     (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH
     /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which
-    return the full directory) need the organization-level Contact directories permission: Owners and
-    Managers, or an API key with Contact directories read (to read) or write (to change them); a
-    directory created with workspaces also needs manage on each. There is no delete. That
+    return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink
+    a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the
+    organization-level Contact directories permission: Owners and Managers, or an API key with Contact
+    directories read (to read) or write (to change them); a directory created with workspaces, and a
+    workspace linked or unlinked, also need manage on each workspace. There is no delete. That
     permission never reaches contacts, and workspace permissions never reach the directories. They need
     Contacts on the organization's plan.
 
@@ -576,6 +578,10 @@ paths:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_archive.yml
   /api/v3/contact-directories/{contactDirectoryId}/restore:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_restore.yml
+  /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_workspaces_{workspaceId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_targeted-surveys.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:

@@ -83,6 +83,8 @@ const CONTRACT_IDS = {
   CONTACT_DIRECTORY_PATCH: "clctcontactdirpatch00001",
   CONTACT_DIRECTORY_ARCHIVE: "clctcontactdirarchive001",
   CONTACT_DIRECTORY_RESTORE: "clctcontactdirrestore001",
+  // ENG-7746: the directory the unlink names, which the seed workspace never uses.
+  CONTACT_DIRECTORY_UNLINK: "clctcontactdirunlink0001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
   CHART_PATCH: "clctchartpatch0000000001",
@@ -598,7 +600,9 @@ const CONTRACT_CREATE_CONTACT_DIRECTORY_NAME = "Contract fixture — created dir
  * is the documented 409 for linked workspaces. `patchContactDirectoryV3` renames one put back to its name
  * and the pinned `updatedAt` on every run, so its `expectedUpdatedAt` holds; `archiveContactDirectoryV3`
  * archives one the seed puts back to active, and `restoreContactDirectoryV3` restores one the seed puts
- * back to archived. The directory `createContactDirectoryV3` made last run is deleted (with its default
+ * back to archived. `unlinkContactDirectoryWorkspaceV3` unlinks the seed workspace from one it never
+ * uses, so every run is the documented 204 and the workspace keeps its own directory for the other
+ * operations. The directory `createContactDirectoryV3` made last run is deleted (with its default
  * keys, by cascade), so the create isn't a 409 from the run before.
  */
 async function seedContactDirectoryWrites(): Promise<void> {
@@ -610,6 +614,7 @@ async function seedContactDirectoryWrites(): Promise<void> {
     [CONTRACT_IDS.CONTACT_DIRECTORY_PATCH, "Contract fixture — directory to rename", false],
     [CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE, "Contract fixture — directory to archive", false],
     [CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE, "Contract fixture — directory to restore", true],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_UNLINK, "Contract fixture — directory to unlink from", false],
   ] as const) {
     const fields = { name, isArchived, updatedAt: CONTRACT_FIXTURE_UPDATED_AT };
     await prisma.contactDirectory.upsert({
@@ -1307,6 +1312,16 @@ async function main(): Promise<void> {
       },
       archiveContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE } },
       restoreContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE } },
+      // Link and unlink (ENG-7746). The seed key manages only the seed workspace, so the link names the
+      // directory it already uses (a link of a linked workspace changes nothing: the documented 200 with
+      // the directory), and the unlink names a directory it never uses (the documented 204). Unlinking it
+      // for real would take the contact operations' directory away mid-run.
+      linkContactDirectoryWorkspaceV3: {
+        path: { contactDirectoryId, workspaceId: SEED_IDS.WORKSPACE },
+      },
+      unlinkContactDirectoryWorkspaceV3: {
+        path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_UNLINK, workspaceId: SEED_IDS.WORKSPACE },
+      },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },

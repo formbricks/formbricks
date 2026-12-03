@@ -2,8 +2,10 @@ import { z } from "zod";
 import {
   zCreateContactDirectoryRequest,
   zGetContactDirectoryV3Path,
+  zLinkContactDirectoryWorkspaceV3Path,
   zListContactDirectoriesV3Query,
   zPatchContactDirectoryRequest,
+  zUnlinkContactDirectoryWorkspaceV3Query,
 } from "@formbricks/api-v3-schemas";
 import { hasNoNullByte } from "@formbricks/types/embedded-data";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
@@ -49,3 +51,13 @@ export const ZV3PatchContactDirectoryBody = zPatchContactDirectoryRequest.superR
   refineName(body.name, ctx)
 );
 export type TV3PatchContactDirectoryBody = z.infer<typeof ZV3PatchContactDirectoryBody>;
+
+/** `…/{contactDirectoryId}/workspaces/{workspaceId}`: both ids, and nothing else. */
+export const ZV3ContactDirectoryWorkspaceParams = z.strictObject(zLinkContactDirectoryWorkspaceV3Path.shape);
+export type TV3ContactDirectoryWorkspaceParams = z.infer<typeof ZV3ContactDirectoryWorkspaceParams>;
+
+/** The unlink's query: `targetedSurveys` (pause | keep) at most. */
+export const ZV3UnlinkContactDirectoryWorkspaceQuery = z.strictObject(
+  zUnlinkContactDirectoryWorkspaceV3Query.shape
+);
+export type TV3UnlinkContactDirectoryWorkspaceQuery = z.infer<typeof ZV3UnlinkContactDirectoryWorkspaceQuery>;

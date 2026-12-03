@@ -7,6 +7,7 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
   ContactDirectoryWorkspacesNotMovableError,
@@ -56,6 +57,16 @@ export const contactDirectoryErrorToProblem = (
   if (error instanceof ContactDirectoryArchiveHasWorkspacesError) {
     return problemConflict(requestId, error.message, instance, {
       code: "contact_directory_archive_has_workspaces",
+    });
+  }
+  if (error instanceof ContactDirectoryWorkspaceHasTargetedSurveysError) {
+    return problemConflict(requestId, error.message, instance, {
+      code: "contact_directory_workspace_has_targeted_surveys",
+      details: {
+        workspaceId: error.workspaceId,
+        targetedSurveys: error.surveys,
+        totalCount: error.totalCount,
+      },
     });
   }
   if (error instanceof ContactDirectoryChangedError) {

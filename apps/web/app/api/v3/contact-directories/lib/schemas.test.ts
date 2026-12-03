@@ -1,14 +1,18 @@
 import { createId } from "@paralleldrive/cuid2";
 import { describe, expect, test } from "vitest";
+import { zContactDirectoryWorkspaceTargetedSurveys } from "@formbricks/api-v3-schemas";
 import {
   CONTACT_DIRECTORY_NAME_MAX_LENGTH,
+  CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT,
   CONTACT_DIRECTORY_WORKSPACES_MAX,
 } from "@/modules/ee/contacts/directories/lib/constants";
 import {
   ZV3ContactDirectoryIdParams,
   ZV3ContactDirectoryListQuery,
+  ZV3ContactDirectoryWorkspaceParams,
   ZV3CreateContactDirectoryBody,
   ZV3PatchContactDirectoryBody,
+  ZV3UnlinkContactDirectoryWorkspaceQuery,
 } from "./schemas";
 
 const organizationId = "clorg00000000000000000001";
@@ -103,5 +107,54 @@ describe("ZV3PatchContactDirectoryBody", () => {
     ["a precondition that isn't a date-time", { expectedUpdatedAt: "yesterday" }],
   ])("refuses %s", (_label, body) => {
     expect(ZV3PatchContactDirectoryBody.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("ZV3ContactDirectoryWorkspaceParams", () => {
+  const params = {
+    contactDirectoryId: "clcd000000000000000000001",
+    workspaceId: "clws000000000000000000001",
+  };
+
+  test("takes the directory and the workspace", () => {
+    expect(ZV3ContactDirectoryWorkspaceParams.parse(params)).toEqual(params);
+  });
+
+  test.each([
+    ["an unknown path key", { ...params, x: "y" }],
+    ["a workspace id that isn't one", { ...params, workspaceId: "not-an-id" }],
+    ["no workspace", { contactDirectoryId: params.contactDirectoryId }],
+  ])("refuses %s", (_label, value) => {
+    expect(ZV3ContactDirectoryWorkspaceParams.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("ZV3UnlinkContactDirectoryWorkspaceQuery", () => {
+  test.each([{}, { targetedSurveys: "pause" }, { targetedSurveys: "keep" }])("takes %j", (query) => {
+    expect(ZV3UnlinkContactDirectoryWorkspaceQuery.parse(query)).toEqual(query);
+  });
+
+  test.each([
+    ["another choice", { targetedSurveys: "delete" }],
+    ["an empty choice", { targetedSurveys: "" }],
+    ["an unknown key", { pause: "true" }],
+  ])("refuses %s", (_label, query) => {
+    expect(ZV3UnlinkContactDirectoryWorkspaceQuery.safeParse(query).success).toBe(false);
+  });
+});
+
+describe("the targeted surveys a workspace lists", () => {
+  const surveys = (count: number) =>
+    Array.from({ length: count }, () => ({ id: createId(), name: "Survey", status: "inProgress" }));
+
+  test("are capped in the contract where the service caps them", () => {
+    const at = {
+      workspaceId: createId(),
+      surveys: surveys(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT),
+      totalCount: 101,
+    };
+    expect(zContactDirectoryWorkspaceTargetedSurveys.safeParse(at).success).toBe(true);
+    const over = { ...at, surveys: surveys(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 1) };
+    expect(zContactDirectoryWorkspaceTargetedSurveys.safeParse(over).success).toBe(false);
   });
 });

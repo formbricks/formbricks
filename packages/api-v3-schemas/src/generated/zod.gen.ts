@@ -104,7 +104,9 @@ export const zProblem = z.object({
       "conflict",
       "contact_attribute_value_taken",
       "contact_directory_archive_has_workspaces",
+      "contact_directory_archived",
       "contact_directory_name_taken",
+      "contact_directory_workspace_has_targeted_surveys",
       "contact_directory_workspace_in_other_directory",
       "contact_directory_workspace_not_movable",
       "contact_in_shared_directory",
@@ -1745,6 +1747,39 @@ export const zPatchContactDirectoryRequest = z.strictObject({
 export type PatchContactDirectoryRequestZodType = z.infer<typeof zPatchContactDirectoryRequest>;
 
 /**
+ * A survey that stops reaching anyone when its workspace is unlinked from the contact directory: an app survey, not archived, in progress or scheduled, whose segment (saved or its own) has at least one filter.
+ */
+export const zContactDirectoryTargetedSurvey = z.strictObject({
+  id: z.cuid2(),
+  name: z.string(),
+  status: z.enum(["inProgress", "paused"]),
+});
+
+export type ContactDirectoryTargetedSurveyZodType = z.infer<typeof zContactDirectoryTargetedSurvey>;
+
+/**
+ * One linked workspace's surveys that target the contact directory: the first 100 by name, and how many there are.
+ */
+export const zContactDirectoryWorkspaceTargetedSurveys = z.strictObject({
+  workspaceId: z.cuid2(),
+  surveys: z.array(zContactDirectoryTargetedSurvey).max(100),
+  totalCount: z.int().gte(0),
+});
+
+export type ContactDirectoryWorkspaceTargetedSurveysZodType = z.infer<
+  typeof zContactDirectoryWorkspaceTargetedSurveys
+>;
+
+/**
+ * The surveys that target a contact directory, grouped by linked workspace: what unlinking each workspace would cut off. Every linked workspace has an entry, ordered by workspace name, with an empty list when none of its surveys targets the directory.
+ */
+export const zContactDirectoryTargetedSurveys = z.strictObject({
+  workspaces: z.array(zContactDirectoryWorkspaceTargetedSurveys),
+});
+
+export type ContactDirectoryTargetedSurveysZodType = z.infer<typeof zContactDirectoryTargetedSurveys>;
+
+/**
  * A workspace contact as the Contacts table renders it. `userId`, `email`, `firstName` and `lastName` are lifted out of `attributes` for convenience and are `null` when the contact has no value for them. `attributes` lists every attribute the contact has a value row for, ordered by `key`; a key the contact has no row for is absent.
  *
  */
@@ -1878,11 +1913,25 @@ export const zCreativeIdPath = z.cuid2();
 export type CreativeIdPathZodType = z.infer<typeof zCreativeIdPath>;
 
 /**
+ * Workspace identifier.
+ */
+export const zWorkspaceIdPath = z.cuid2();
+
+export type WorkspaceIdPathZodType = z.infer<typeof zWorkspaceIdPath>;
+
+/**
  * Contact directory identifier.
  */
 export const zContactDirectoryIdPath = z.cuid2();
 
 export type ContactDirectoryIdPathZodType = z.infer<typeof zContactDirectoryIdPath>;
+
+/**
+ * What happens to the workspace's surveys that target the contact directory (in-progress or scheduled app surveys whose segment has filters). `pause` pauses them in the same write (a scheduled one also loses its publish date). `keep` leaves them as they are: they reach nobody until the workspace is linked to the directory again, and then work again unchanged (ADR 0063). Needed only while the workspace has such surveys; without it the request answers **409** listing them.
+ */
+export const zTargetedSurveysQuery = z.enum(["pause", "keep"]);
+
+export type TargetedSurveysQueryZodType = z.infer<typeof zTargetedSurveysQuery>;
 
 /**
  * Contact identifier.
@@ -2090,6 +2139,38 @@ export const zRestoreContactDirectoryV3Path = z.object({
 });
 
 export type RestoreContactDirectoryV3PathZodType = z.infer<typeof zRestoreContactDirectoryV3Path>;
+
+export const zUnlinkContactDirectoryWorkspaceV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  workspaceId: z.cuid2(),
+});
+
+export type UnlinkContactDirectoryWorkspaceV3PathZodType = z.infer<
+  typeof zUnlinkContactDirectoryWorkspaceV3Path
+>;
+
+export const zUnlinkContactDirectoryWorkspaceV3Query = z.object({
+  targetedSurveys: z.enum(["pause", "keep"]).optional(),
+});
+
+export type UnlinkContactDirectoryWorkspaceV3QueryZodType = z.infer<
+  typeof zUnlinkContactDirectoryWorkspaceV3Query
+>;
+
+export const zLinkContactDirectoryWorkspaceV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  workspaceId: z.cuid2(),
+});
+
+export type LinkContactDirectoryWorkspaceV3PathZodType = z.infer<typeof zLinkContactDirectoryWorkspaceV3Path>;
+
+export const zListContactDirectoryTargetedSurveysV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactDirectoryTargetedSurveysV3PathZodType = z.infer<
+  typeof zListContactDirectoryTargetedSurveysV3Path
+>;
 
 export const zListContactsV3Path = z.object({
   contactDirectoryId: z.cuid2(),

@@ -41,6 +41,9 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "patchContactDirectoryV3",
     "archiveContactDirectoryV3",
     "restoreContactDirectoryV3",
+    "linkContactDirectoryWorkspaceV3",
+    "unlinkContactDirectoryWorkspaceV3",
+    "listContactDirectoryTargetedSurveysV3",
   ],
   "V3 Contacts": [
     "listContactsV3",

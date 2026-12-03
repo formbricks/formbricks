@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
-import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
+import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import {
@@ -13,6 +13,7 @@ import { requireV3ContactDirectoriesAccess } from "@/app/api/v3/lib/organization
 import {
   type InvalidParam,
   createdResponse,
+  noContentResponse,
   problemBadRequest,
   problemForbidden,
   problemUnprocessableContent,
@@ -21,19 +22,26 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
+import { ContactDirectoryWorkspacesNotFoundError } from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   type TContactDirectoryPageCursor,
   createContactDirectory,
   getContactDirectory,
   getContactDirectoryOrganizationId,
+  getContactDirectoryTargetedSurveys,
+  linkWorkspaceToContactDirectory,
   listContactDirectoriesPage,
+  unlinkWorkspaceFromContactDirectory,
   updateContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-service";
+import type { TContactDirectoryTargetedSurveys } from "@/modules/ee/contacts/directories/types";
+import { queuePausedSurveyAudits } from "./audit";
 import { contactDirectoryErrorToProblem } from "./errors";
 import type {
   TV3ContactDirectoryListQuery,
   TV3CreateContactDirectoryBody,
   TV3PatchContactDirectoryBody,
+  TV3UnlinkContactDirectoryWorkspaceQuery,
 } from "./schemas";
 
 /**
@@ -64,15 +72,17 @@ const contactDirectoryLocation = (contactDirectoryId: string): string =>
   `/api/v3/contact-directories/${contactDirectoryId}`;
 
 /**
- * The Contact directories permission at `level` in the directory's organization, then the licence. The
- * organization comes from the directory, never from the caller; an unknown directory answers the 403 a
- * refused permission does.
+ * The Contact directories permission at `level` in the directory's organization, then `authorizeMore` (a
+ * further check, such as manage on a workspace), then the licence. The organization comes from the
+ * directory, never from the caller; an unknown directory answers the 403 a refused permission does. The
+ * licence comes last, so a caller refused anywhere before it never learns the organization's plan.
  */
 const authorizeContactDirectory = async (
   contactDirectoryId: string,
   level: "read" | "write",
   { authentication, requestId, instance }: TV3ContactDirectoryOperationContext,
-  log: TLog
+  log: TLog,
+  authorizeMore?: (organizationId: string) => Promise<Response | null>
 ): Promise<Response | { organizationId: string }> => {
   const organizationId = await getContactDirectoryOrganizationId(contactDirectoryId);
   if (!organizationId) {
@@ -88,6 +98,9 @@ const authorizeContactDirectory = async (
     instance
   );
   if (access instanceof Response) return access;
+
+  const refused = authorizeMore ? await authorizeMore(organizationId) : null;
+  if (refused) return refused;
 
   const notEntitled = await assertV3ContactsEnabled(organizationId, requestId, instance);
   if (notEntitled) return notEntitled;
@@ -411,3 +424,171 @@ export const archiveV3ContactDirectory = (
 export const restoreV3ContactDirectory = (
   params: TV3ContactDirectoryOperationContext & { contactDirectoryId: string }
 ): Promise<Response> => runLifecycleOperation(params, "restore");
+
+/**
+ * Manage on the workspace, which must belong to the directory's organization. A workspace the caller
+ * can't manage, an unknown one and one of another organization all answer the same 403, so neither
+ * workspace ids nor their organizations can be probed.
+ */
+const requireWorkspaceToLink =
+  (
+    workspaceId: string,
+    { authentication, requestId, instance }: TV3ContactDirectoryOperationContext,
+    log: TLog
+  ) =>
+  async (organizationId: string): Promise<Response | null> => {
+    const access = await requireV3WorkspaceAccess(authentication, workspaceId, "manage", requestId, instance);
+    if (access instanceof Response) return access;
+    if (access.organizationId !== organizationId) {
+      log.warn({ statusCode: 403 }, "Workspace is in another organization than the contact directory");
+      return problemForbidden(requestId, undefined, instance);
+    }
+    return null;
+  };
+
+type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
+  contactDirectoryId: string;
+  workspaceId: string;
+};
+
+/**
+ * `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` → 200 `{ data }`: links
+ * the workspace, leaving the directory's other workspaces linked, and answers the directory. Needs
+ * Contact directories write and manage on the workspace. A workspace that uses another directory, an
+ * archived directory and a workspace bringing contacts that would merge are the service's 409s; linking a
+ * workspace the directory already has changes nothing, so a retry is safe.
+ */
+export async function linkV3ContactDirectoryWorkspace({
+  contactDirectoryId,
+  workspaceId,
+  ...context
+}: TWorkspaceLinkParams): Promise<Response> {
+  const { requestId, instance, auditLog } = context;
+  const log = logger.withContext({ requestId, contactDirectoryId, workspaceId });
+  if (auditLog) auditLog.targetId = contactDirectoryId;
+
+  try {
+    const authorized = await authorizeContactDirectory(
+      contactDirectoryId,
+      "write",
+      context,
+      log,
+      requireWorkspaceToLink(workspaceId, context, log)
+    );
+    if (authorized instanceof Response) return authorized;
+    const { organizationId } = authorized;
+    if (auditLog) auditLog.organizationId = organizationId;
+
+    const change = await linkWorkspaceToContactDirectory({
+      organizationId,
+      directoryId: contactDirectoryId,
+      workspaceId,
+    });
+    auditChange(auditLog, change);
+
+    return await respondWithDirectory(organizationId, contactDirectoryId, context);
+  } catch (error) {
+    // The workspace was authorized in the directory's organization, so only a workspace deleted since
+    // lands here: the 403 an unknown one answers, not the 422 the app's full-list save gives.
+    if (error instanceof ContactDirectoryWorkspacesNotFoundError) {
+      log.warn({ statusCode: 403 }, "Workspace to link not found");
+      return problemForbidden(requestId, undefined, instance);
+    }
+    return mapWriteError(error, { log, requestId, instance, operation: "contactDirectories.linkWorkspace" });
+  }
+}
+
+/**
+ * `DELETE /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` → 204: unlinks the
+ * workspace, which only clears its link (ADR 0063). While surveys of the workspace target the directory,
+ * `targetedSurveys` decides: `pause` pauses them in the same transaction (each audited as a survey
+ * update), `keep` leaves them; without it the answer is a 409 listing them, checked under the workspace's
+ * lock. Unlinking a workspace the directory doesn't have changes nothing.
+ */
+export async function unlinkV3ContactDirectoryWorkspace({
+  contactDirectoryId,
+  workspaceId,
+  query,
+  ...context
+}: TWorkspaceLinkParams & { query: TV3UnlinkContactDirectoryWorkspaceQuery }): Promise<Response> {
+  const { requestId, instance, auditLog } = context;
+  const log = logger.withContext({ requestId, contactDirectoryId, workspaceId });
+  if (auditLog) auditLog.targetId = contactDirectoryId;
+
+  try {
+    const authorized = await authorizeContactDirectory(
+      contactDirectoryId,
+      "write",
+      context,
+      log,
+      requireWorkspaceToLink(workspaceId, context, log)
+    );
+    if (authorized instanceof Response) return authorized;
+    const { organizationId } = authorized;
+    if (auditLog) auditLog.organizationId = organizationId;
+
+    const change = await unlinkWorkspaceFromContactDirectory({
+      organizationId,
+      directoryId: contactDirectoryId,
+      workspaceId,
+      targetedSurveys: query.targetedSurveys,
+    });
+    auditChange(auditLog, change);
+    await queuePausedSurveyAudits(auditLog, change.next.pausedSurveyIds, requestId, log);
+
+    return noContentResponse({ requestId });
+  } catch (error) {
+    return mapWriteError(error, {
+      log,
+      requestId,
+      instance,
+      operation: "contactDirectories.unlinkWorkspace",
+    });
+  }
+}
+
+/**
+ * The service's list in v3's words: a scheduled survey is `paused`, as v3 surveys report it (only
+ * scheduled ones are listed among the paused).
+ */
+const serializeTargetedSurveys = (targeted: TContactDirectoryTargetedSurveys) => ({
+  workspaces: targeted.workspaces.map(({ workspaceId, surveys, totalCount }) => ({
+    workspaceId,
+    surveys: surveys.map(({ id, name, status }) => ({
+      id,
+      name,
+      status: status === "scheduled" ? ("paused" as const) : status,
+    })),
+    totalCount,
+  })),
+});
+
+/**
+ * `GET /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys` → 200 `{ data }`: for each linked
+ * workspace, the surveys its unlinking would cut off, the first 100 by name and their count. Contact
+ * directories read, as for the directory itself.
+ */
+export async function listV3ContactDirectoryTargetedSurveys({
+  contactDirectoryId,
+  ...context
+}: TV3ContactDirectoryOperationContext & { contactDirectoryId: string }): Promise<Response> {
+  const { requestId, instance } = context;
+  const log = logger.withContext({ requestId, contactDirectoryId });
+
+  try {
+    const authorized = await authorizeContactDirectory(contactDirectoryId, "read", context, log);
+    if (authorized instanceof Response) return authorized;
+
+    const targeted = await getContactDirectoryTargetedSurveys(authorized.organizationId, contactDirectoryId);
+    if (!targeted) return problemForbidden(requestId, undefined, instance);
+
+    return successResponse(serializeTargetedSurveys(targeted), { requestId });
+  } catch (error) {
+    return mapV3ThrownError(error, {
+      log,
+      requestId,
+      instance,
+      operation: "contactDirectories.listTargetedSurveys",
+    });
+  }
+}

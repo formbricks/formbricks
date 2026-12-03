@@ -1,7 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
+import { queuePausedSurveyAudits } from "@/app/api/v3/contact-directories/lib/audit";
 import { contactDirectoryErrorToProblem } from "@/app/api/v3/contact-directories/lib/errors";
-import { queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import { createdResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import {
@@ -140,25 +140,11 @@ export async function updateContactDirectoryOperation({
   if (auditLog) {
     auditLog.oldObject = change.previous;
     auditLog.newObject = change.next;
-    // Each paused survey also gets its own "updated" entry, by the same actor, so its history shows it.
-    const log = logger.withContext({ requestId: context.requestId, directoryId });
-    await Promise.all(
-      change.next.pausedSurveyIds.map((surveyId) =>
-        queueV3AuditLog(
-          {
-            ...auditLog,
-            eventId: undefined,
-            action: "updated",
-            targetType: "survey",
-            targetId: surveyId,
-            status: "success",
-            oldObject: undefined,
-            newObject: { status: "paused", publishOn: null },
-          },
-          context.requestId,
-          log
-        )
-      )
+    await queuePausedSurveyAudits(
+      auditLog,
+      change.next.pausedSurveyIds,
+      context.requestId,
+      logger.withContext({ requestId: context.requestId, directoryId })
     );
   }
 
