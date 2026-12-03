@@ -12,6 +12,7 @@ import {
 } from "@/app/api/v3/surveys/schemas";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import * as audienceSchemas from "./audience-schemas";
+import * as contactAttributeKeySchemas from "./contact-attribute-key-schemas";
 import * as contactDirectorySchemas from "./contact-directory-schemas";
 import * as contactSchemas from "./contact-schemas";
 import * as creativeSchemas from "./creative-schemas";
@@ -143,6 +144,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...contactDirectorySchemas,
   ...contactSchemas,
   ...segmentSchemas,
+  ...contactAttributeKeySchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);

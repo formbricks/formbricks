@@ -1,4 +1,8 @@
-import { zBulkUpsertContactsResult, zContactResource } from "@formbricks/api-v3-schemas";
+import {
+  zBulkUpsertContactsResult,
+  zContactAttributeKeyResource,
+  zContactResource,
+} from "@formbricks/api-v3-schemas";
 import { mcpToolOutput } from "./output-schemas";
 
 /**
@@ -10,3 +14,6 @@ export const ZMcpContactOutput = mcpToolOutput(zContactResource);
 
 /** `bulk_upsert_contacts`: the totals and each row's outcome, from the generated v3 result schema. */
 export const ZMcpBulkUpsertContactsOutput = mcpToolOutput(zBulkUpsertContactsResult);
+
+/** The contact attribute key tools: one key, from the generated v3 resource schema. */
+export const ZMcpContactAttributeKeyOutput = mcpToolOutput(zContactAttributeKeyResource);

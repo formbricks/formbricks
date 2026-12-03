@@ -76,6 +76,9 @@ const RECOVERABLE: Record<string, string> = {
   update_contact_directory:
     "only the name changes, renaming back restores it, and the audit log keeps the old one",
   archive_contact_directory: "it needs a directory no workspace uses, unlinks nothing, and restore undoes it",
+  // ENG-7746: not risky by the spec; a key is a column definition, not anyone's data.
+  update_contact_attribute_key:
+    "only a custom key's name and description change, renaming back restores them, and the audit log keeps the old ones",
 };
 
 const loadRegistrations = async (): Promise<TRegistration[]> => {
@@ -101,6 +104,7 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
   (await import("./contacts")).registerContactTools(server);
+  (await import("./contact-attribute-keys")).registerContactAttributeKeyTools(server);
   (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./contact-directories")).registerContactDirectoryTools(server);

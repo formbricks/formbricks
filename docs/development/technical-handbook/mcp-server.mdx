@@ -128,8 +128,8 @@ Supported scopes:
 | `responses:write`       | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`, `merge_tags`                                                                                                                                                                                                                                                           |
 | `dashboards:read`       | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
-| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` |
-| `audience:write`        | `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment` (no delete tool) |
+| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment`, `get_contact_attribute_key` |
+| `audience:write`        | `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment`, `create_contact_attribute_key`, `update_contact_attribute_key` (no delete tool) |
 | `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access`; with `surveys:read` (it names surveys), `list_contact_directory_targeted_surveys` |
 | `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory`, `link_workspace_to_contact_directory`; with `surveys:write` (it may pause surveys), `unlink_workspace_from_contact_directory` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
@@ -414,6 +414,8 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_contact`, `update_contact`, `bulk_upsert_contacts` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `get_segment` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
+| `get_contact_attribute_key` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
 `feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
@@ -2259,6 +2261,33 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` s
   a 409 `segment_title_taken`; `expectedUpdatedAt` refuses a stale write with a 409.
 - **Untrusted text.** Titles, descriptions and filter values are text people wrote; the descriptions tell the agent
   to treat them as data.
+
+#### Contact attribute key tools
+
+Three tools over the v3 single attribute key operations (`modules/mcp/tools/contact-attribute-keys.ts`,
+ENG-7746). There is no delete tool: an agent never deletes (ENG-7008), and `DELETE …/contact-attribute-keys/{contactAttributeKeyId}`
+stays REST and the app.
+
+| Tool                           | REST operation                                                                                          | Permission                |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------- |
+| `get_contact_attribute_key`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}`   | Contact attributes: Read  |
+| `create_contact_attribute_key` | `POST /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`                          | Contact attributes: Write |
+| `update_contact_attribute_key` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}` | Contact attributes: Write |
+
+- **Not risky.** Both writes carry `WRITE_ANNOTATIONS` (ENG-7009): a key is a column definition, not anyone's data.
+  A create adds an empty attribute, and an update changes only a custom key's name and description, which renaming
+  back restores (`RECOVERABLE` in `tool-annotations.test.ts`). Neither changes who a survey reaches.
+- **The app's rules.** A key the directory has is a 409 `contact_attribute_key_taken`; keys reserved for future
+  default attributes and one past the directory's cap of 150 are a 422. `key` and `dataType` can't change, and a
+  default key (`email`, `userId`, …) can't change at all: the update tool doesn't take them, and over REST a change
+  is a 422 `read_only_field`. `expectedUpdatedAt` refuses a stale update with a 409.
+- **The REST delete.** A default key is a 403; a key any segment filter of the directory names (shared or a survey's
+  own targeting, whichever workspace made it) is a 409 `contact_attribute_key_in_use` naming up to 20 shared
+  segments and counting the rest (`modules/ee/contacts/segments/lib/attribute-key-use.ts`). The delete holds the
+  key row `FOR UPDATE` before it looks; a v3 segment write holds the keys it adds `FOR KEY SHARE`, so whichever
+  comes second sees the other. The app's delete applies the same check.
+- **Untrusted text.** Names and descriptions are text people wrote; the descriptions tell the agent to treat them
+  as data.
 
 ### Member attribute tools
 

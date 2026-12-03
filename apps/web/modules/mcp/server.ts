@@ -10,6 +10,7 @@ import { MCP_REQUEST_MAX_ELEMENTS } from "./request-budget";
 import { mcpRequestStateCodec } from "./request-state";
 import { registerAccessSettingsTools } from "./tools/access-settings";
 import { registerAudienceTools } from "./tools/audience";
+import { registerContactAttributeKeyTools } from "./tools/contact-attribute-keys";
 import { registerContactDirectoryTools } from "./tools/contact-directories";
 import { registerContactTools } from "./tools/contacts";
 import { registerCreativeTools } from "./tools/creatives";
@@ -142,6 +143,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerDashboardTools(server);
   registerAudienceTools(server);
   registerContactTools(server);
+  registerContactAttributeKeyTools(server);
   registerSegmentTools(server);
   registerMemberAttributeTools(server);
   registerContactDirectoryTools(server);
