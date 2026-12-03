@@ -1,6 +1,6 @@
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { removeTwoFactorOperation } from "../lib/operations";
+import { removeTwoFactorOperation } from "../lib/removal";
 import { ZTwoFactorRemovalBody } from "../schemas";
 
 /**
