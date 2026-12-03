@@ -76,6 +76,7 @@ describe("toTwoFactorDialogError", () => {
     ["two_factor_unreadable", "unreadable"],
     ["two_factor_backup_codes_unavailable", "backup_codes_unavailable"],
     ["two_factor_confirmation_incomplete", "confirmation_incomplete"],
+    ["two_factor_confirmation_unknown", "confirmation_unknown"],
     [undefined, "unknown"],
   ])("a 500 with code %s is the %s banner", (code, reason) => {
     expect(toTwoFactorDialogError(apiError({ status: 500, code }))).toEqual({ kind: "banner", reason });
@@ -105,6 +106,7 @@ describe("TWO_FACTOR_BANNERS", () => {
     ["unreadable", "auth.login.two_factor_unreadable"],
     ["backup_codes_unavailable", "workspace.settings.profile.two_factor.backup_codes_unavailable"],
     ["confirmation_incomplete", "workspace.settings.profile.two_factor.confirmation_incomplete"],
+    ["confirmation_unknown", "workspace.settings.profile.two_factor.confirmation_unknown"],
     ["unknown", "workspace.settings.profile.two_factor.something_went_wrong"],
   ])("%s says %s", (reason, key) => {
     expect(TWO_FACTOR_BANNERS[reason].message(t, { reason })).toBe(key);
@@ -126,6 +128,7 @@ describe("TWO_FACTOR_BANNERS", () => {
     "not_available",
     "session_ended",
     "backup_codes_unavailable",
+    "confirmation_unknown",
   ])("%s closes the dialog", (reason) => {
     expect(TWO_FACTOR_BANNERS[reason].action).toBe("close");
   });

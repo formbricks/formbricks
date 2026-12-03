@@ -106,7 +106,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
-  test("when the flag write and the re-read both fail, answers a coded 500 with the new session and signs the others out", async () => {
+  test("when the flag write and the re-read both fail, answers that the outcome is unknown, keeps the new session and signs the others out", async () => {
     prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
     // The route's own read comes first; the re-read after the failed write fails too.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
@@ -115,7 +115,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(500);
-    expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
+    expect((await response.json()).code).toBe("two_factor_confirmation_unknown");
     expect(response.headers.getSetCookie().join(";")).toContain(NEW_TOKEN);
     // Right whether or not 2FA turned on: the other sessions go, this one stays.
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
@@ -158,6 +158,19 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
       { userId: USER_ID },
       "Two-factor verification failed partway; undone"
     );
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+
+  test("when the verify fails before any of its writes landed, fails without undoing anything", async () => {
+    mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(500);
+    expect(mocks.loggerWarn).not.toHaveBeenCalled();
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });

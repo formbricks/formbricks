@@ -17,6 +17,7 @@ import {
 } from "@/modules/auth/lib/better-auth-two-factor-errors";
 import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody } from "../schemas";
+import { serializeTwoFactorConfirmation, serializeTwoFactorEnrollment } from "../serializers";
 import { withTwoFactorOperationLock } from "./operation-lock";
 import { alreadyEnabled, lockedOut, sessionGone, setupNotStarted, unreadable, wrongField } from "./responses";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
@@ -95,7 +96,11 @@ async function startEnrollment({
 
   if (context.auditLog) context.auditLog.newObject = { twoFactorAuth: "setup" };
   return successResponse(
-    { totpUri, qrCodeDataUrl: await qrcode.toDataURL(totpUri), secret: manualEntryKeyOf(totpUri) },
+    serializeTwoFactorEnrollment({
+      totpUri,
+      qrCodeDataUrl: await qrcode.toDataURL(totpUri),
+      secret: manualEntryKeyOf(totpUri),
+    }),
     { requestId: context.requestId, status: 201 }
   );
 }
@@ -187,6 +192,15 @@ const confirmationIncomplete = ({ requestId, instance }: TRequestContext): Respo
     "two_factor_confirmation_incomplete"
   );
 
+// Distinct from `confirmationIncomplete`: 2FA may be on, so the client must not take the setup for pending.
+const confirmationUnknown = ({ requestId, instance }: TRequestContext): Response =>
+  problemInternalError(
+    requestId,
+    "It couldn't be confirmed whether two-factor authentication was turned on. Reload the page to see it.",
+    instance,
+    "two_factor_confirmation_unknown"
+  );
+
 /**
  * `POST /api/internal/users/me/two-factor/enrollment/confirmation`: confirm the pending setup with an
  * authenticator code. Better Auth marks the row verified, turns 2FA on and replaces the session; its
@@ -222,6 +236,7 @@ async function confirmEnrollment({
     // backup codes would claim a change that may not have happened.
     if (turnedOn === null) {
       await signOutOtherSessions(user.id, await readSessionTokenToKeep(user.id, setCookies), "unknown");
+      return withSetCookies(confirmationUnknown(context), setCookies);
     }
     return withSetCookies(confirmationIncomplete(context), setCookies);
   }
@@ -236,7 +251,7 @@ async function confirmEnrollment({
     keepSessionToken: await readSessionTokenToKeep(user.id, setCookies),
   });
   const response = backupCodes
-    ? successResponse({ backupCodes }, { requestId: context.requestId })
+    ? successResponse(serializeTwoFactorConfirmation(backupCodes), { requestId: context.requestId })
     : problemInternalError(
         context.requestId,
         "Two-factor authentication is on, but your backup codes couldn't be shown. Turn it off and on again to get new ones.",

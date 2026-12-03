@@ -3,21 +3,15 @@ import type {
   TTwoFactorEnrollmentBody,
   TTwoFactorRemovalBody,
 } from "@/app/api/internal/users/me/two-factor/schemas";
+import type {
+  TTwoFactorConfirmation,
+  TTwoFactorEnrollment,
+} from "@/app/api/internal/users/me/two-factor/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 
+export type { TTwoFactorConfirmation, TTwoFactorEnrollment };
+
 const BASE_PATH = "/api/internal/users/me/two-factor";
-
-/** A started setup: what the authenticator app needs. `secret` is for typing in by hand, readable only now. */
-export type TTwoFactorEnrollment = {
-  totpUri: string;
-  qrCodeDataUrl: string;
-  secret: string;
-};
-
-/** A confirmed setup's backup codes, as stored. No route returns them again. */
-export type TTwoFactorConfirmation = {
-  backupCodes: string[];
-};
 
 /** Start a setup with the account password. A pending setup is replaced. */
 export const startTwoFactorEnrollment = (body: TTwoFactorEnrollmentBody) =>

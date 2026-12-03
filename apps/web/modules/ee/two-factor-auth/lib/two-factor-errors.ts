@@ -16,6 +16,7 @@ export type TTwoFactorBannerReason =
   | "unreadable"
   | "backup_codes_unavailable"
   | "confirmation_incomplete"
+  | "confirmation_unknown"
   | "unknown";
 
 /** A banner in a 2FA dialog: why it shows, and for a 429 how long to wait. */
@@ -39,6 +40,7 @@ const SERVER_REASONS: Record<string, TTwoFactorBannerReason> = {
   two_factor_unreadable: "unreadable",
   two_factor_backup_codes_unavailable: "backup_codes_unavailable",
   two_factor_confirmation_incomplete: "confirmation_incomplete",
+  two_factor_confirmation_unknown: "confirmation_unknown",
 };
 
 const banner = (reason: TTwoFactorBannerReason): TTwoFactorDialogError => ({ kind: "banner", reason });
@@ -148,6 +150,13 @@ export const TWO_FACTOR_BANNERS: Readonly<Record<TTwoFactorBannerReason, TTwoFac
     action: null,
     variant: "error",
     status: { enabled: false, hasPendingSetup: true },
+  },
+  // The code was right, but whether 2FA ended up on couldn't be read: the switch keeps what it showed, and
+  // only a reload (the page reads the setting) says which.
+  confirmation_unknown: {
+    message: (t) => t("workspace.settings.profile.two_factor.confirmation_unknown"),
+    action: "close",
+    variant: "error",
   },
   unknown: {
     message: (t) => t("workspace.settings.profile.two_factor.something_went_wrong"),
