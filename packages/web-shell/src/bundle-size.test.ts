@@ -1,0 +1,31 @@
+// @vitest-environment node
+import { describe, expect, test } from "vitest";
+import { gzipSync } from "node:zlib";
+import { buildWebShellFile } from "@/tests/build";
+
+/**
+ * `/js/sdk/web.umd.cjs` loads on every page of every customer site that uses it, so its size is held here
+ * rather than noticed in review, like the old JS Core's (`packages/js-core/src/bundle-size.test.ts`). It is
+ * built with this package's own config, minified as the production build is, and measured gzipped.
+ * Raising the budget is a decision: say why in the PR.
+ */
+
+/**
+ * Set from the first build with every web feature in (ENG-7734): 31,109 B gz, plus the old JS Core's
+ * margin (its 21,200 budget over its 21,160 B build: 40 B), rounded up to the next 100. It is ~10 KB more
+ * than the old JS Core: SDK Core's shared part alone is ~16 KB gz (the bridge, the network retries, the
+ * language matcher it now carries itself), and the creatives renderer is ~6 KB of the rest.
+ *
+ * Raised to 31,500 by the SDK Core review fixes (31,441 B gz, same margin and rounding): the saved
+ * workspace's expiry swap for the old JS Core (~150 B), the `var formbricks` guard (~70 B), and SDK Core's
+ * fixed log texts and malformed-command answer (~110 B).
+ */
+const WEB_SHELL_MAX_GZIP_BYTES = 31_500;
+
+describe("bundle size", () => {
+  test("web.umd.cjs stays within its budget", async () => {
+    const file = await buildWebShellFile();
+
+    expect(gzipSync(file).length).toBeLessThanOrEqual(WEB_SHELL_MAX_GZIP_BYTES);
+  }, 60_000);
+});

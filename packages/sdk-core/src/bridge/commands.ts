@@ -1,0 +1,175 @@
+import { sendToShell } from "@/bridge/host";
+import { type TCommandArgs, type TCommandErrorCode, type TCommandName } from "@/bridge/types";
+import * as Appearance from "@/lib/common/appearance";
+import { CommandQueue, CommandType } from "@/lib/common/command-queue";
+import { hasOwn } from "@/lib/common/has-own";
+import { Logger } from "@/lib/common/logger";
+import * as Setup from "@/lib/common/setup";
+import * as Action from "@/lib/survey/action";
+import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
+import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
+import * as Attribute from "@/lib/user/attribute";
+import { UpdateQueue } from "@/lib/user/update-queue";
+import * as User from "@/lib/user/user";
+import { type TConfigInput } from "@/types/config";
+import { type Result, err, okVoid } from "@/types/error";
+
+type TCommandResult = Result<void, unknown>;
+
+const invalidInput = (message: string): TCommandResult => err({ code: "invalid_input", message });
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+/** The command's `args`, or `{}` when the shell sent none. */
+const toArgs = (args: unknown): Record<string, unknown> | null => {
+  if (args === undefined || args === null) return {};
+  return isRecord(args) ? args : null;
+};
+
+const isStringOrNumberRecord = (value: unknown): value is Record<string, string | number> =>
+  isRecord(value) &&
+  Object.values(value).every((entry) => typeof entry === "string" || typeof entry === "number");
+
+/**
+ * A command that queued a user update answers once that update has gone out: the queue coalesces a
+ * burst of them into one `/user` call, so this waits outside the command queue.
+ */
+const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
+  await UpdateQueue.getInstance().whenSettled();
+  return result;
+};
+
+const queue = (): CommandQueue => CommandQueue.getInstance();
+
+type TCommandHandler = (args: Record<string, unknown>) => Promise<TCommandResult> | TCommandResult;
+
+/** The commands only the mobile build answers: the mobile entry adds them with `addMobileCommand`. */
+type TMobileCommandName = "cleanup";
+
+const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandler> &
+  Partial<Record<TMobileCommandName, TCommandHandler>> = {
+  setup: (args) => {
+    // Appearance is local, not part of the saved setup config, and must be in place before the first
+    // survey shows, so it is applied here rather than through the queue.
+    const { appearance, apiHost, ...setupConfig } = args as TCommandArgs["setup"];
+    if (appearance !== undefined) Appearance.setAppearance(appearance);
+    // The old `init` shape named the app URL `apiHost`.
+    const configInput = {
+      ...setupConfig,
+      ...(apiHost !== undefined && setupConfig.appUrl === undefined && { appUrl: apiHost }),
+    } as TConfigInput;
+    return queue().add(Setup.setup, CommandType.Setup, false, configInput);
+  },
+  setUserId: async (args) => {
+    if (typeof args.userId !== "string") return invalidInput("setUserId needs a string `userId`");
+    return afterUserUpdates(await queue().add(User.setUserId, CommandType.UserAction, true, args.userId));
+  },
+  setAttributes: async (args) => {
+    if (!isStringOrNumberRecord(args.attributes)) {
+      return invalidInput("setAttributes needs `attributes` with string or number values");
+    }
+    return afterUserUpdates(
+      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, args.attributes)
+    );
+  },
+  setLanguage: async (args) => {
+    if (typeof args.language !== "string") return invalidInput("setLanguage needs a string `language`");
+    return afterUserUpdates(
+      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, { language: args.language })
+    );
+  },
+  // Not queued, so it works before setup, and an open survey switches in place.
+  setAppearance: (args) => {
+    if (!Appearance.setAppearance(args.appearance)) {
+      Logger.getInstance().warn(`Unknown appearance "${String(args.appearance)}", keeping the current one`);
+      return invalidInput('setAppearance needs `appearance`: "light", "dark" or "system"');
+    }
+    updateOpenSurveyAppearance(Appearance.getAppearance());
+    return okVoid();
+  },
+  track: (args) => {
+    if (typeof args.code !== "string") return invalidInput("track needs a string `code`");
+    const properties = isRecord(args.properties) ? args.properties : undefined;
+    return queue().add(Action.trackCodeAction, CommandType.GeneralAction, true, args.code, properties);
+  },
+  // Synchronous and network-free, and not queued, so it works before setup (ENG-1844).
+  setEmbeddedData: (args) => {
+    if (!isRecord(args.data)) return invalidInput("setEmbeddedData needs `data` as an object");
+    // Values pass through unchecked, as from a host page: the renderer applies the ingest contract.
+    EmbeddedDataStore.getInstance().setEmbeddedData(args.data as TEmbeddedDataInput);
+    return okVoid();
+  },
+  // Without `key`, clears the whole bag.
+  clearEmbeddedData: (args) => {
+    if (args.key === undefined) {
+      EmbeddedDataStore.getInstance().clearEmbeddedData();
+      return okVoid();
+    }
+    if (typeof args.key !== "string") return invalidInput("clearEmbeddedData needs a string `key`, or none");
+    EmbeddedDataStore.getInstance().clearEmbeddedData(args.key);
+    return okVoid();
+  },
+  logout: () => queue().add(User.logout, CommandType.GeneralAction),
+};
+
+const isCommandName = (name: string): name is TCommandName => hasOwn(handlers, name);
+
+/**
+ * Adds a command only the mobile build answers (`src/mobile.ts`), so the web file carries none of its
+ * code and answers it `unsupported`, as the mobile file answers the web-only commands.
+ */
+export const addMobileCommand = (name: TMobileCommandName, handler: TCommandHandler): void => {
+  handlers[name] = handler;
+};
+
+const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
+  not_setup: "not_setup",
+  missing_field: "invalid_input",
+  invalid_code: "invalid_input",
+  invalid_input: "invalid_input",
+  forbidden: "forbidden",
+};
+
+export const toCommandError = (error: unknown): { code: TCommandErrorCode; message: string } => {
+  const { code, message, field } =
+    isRecord(error) || error instanceof Error ? (error as Record<string, unknown>) : {};
+  const errorCode = (typeof code === "string" ? ERROR_CODES[code] : undefined) ?? "network_error";
+  if (typeof message === "string") return { code: errorCode, message };
+  return {
+    code: errorCode,
+    message: typeof field === "string" ? `Missing ${field}` : "Something went wrong",
+  };
+};
+
+/** Runs one `command` and answers it with `command.result` once it has really finished. */
+export const runCommand = async (id: string, name: string, rawArgs: unknown): Promise<void> => {
+  let result: TCommandResult;
+  const args = toArgs(rawArgs);
+
+  const handler = isCommandName(name) ? handlers[name] : undefined;
+  if (!handler) {
+    sendToShell({
+      type: "command.result",
+      id,
+      error: { code: "unsupported", message: `This SDK Core has no command "${name}"` },
+    });
+    return;
+  }
+
+  if (args === null) {
+    result = invalidInput(`${name} needs its arguments as an object`);
+  } else {
+    try {
+      result = await handler(args);
+    } catch (error) {
+      result = err(error);
+    }
+  }
+
+  sendToShell(
+    result.ok
+      ? { type: "command.result", id, ok: true }
+      : { type: "command.result", id, error: toCommandError(result.error) }
+  );
+};

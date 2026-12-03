@@ -92,6 +92,11 @@ const BUNDLE_OUTPUTS: Record<string, string[]> = {
     // The typed-signature font is fetched on demand too, and is a copied artifact for the same reason.
     `${PUBLIC_JS_DIR}/fonts/**`,
   ],
+  // The web shell, `/js/sdk/web.umd.cjs`, with SDK Core's web build inside (ADR 0067).
+  "@formbricks/web-shell#build": [`${PUBLIC_JS_DIR}/sdk/web.*`],
+  // The mobile SDK Core file and the manifest that names it by its SHA-256 (ADR 0066). File prefixes,
+  // not `sdk/**`: the web shell writes into the same directory.
+  "@formbricks/sdk-core#build": [`${PUBLIC_JS_DIR}/sdk/mobile.*`],
 };
 
 describe("turbo.json SDK bundle tasks declare the files they copy into apps/web/public/js", () => {
@@ -194,9 +199,26 @@ describe("turbo.json SDK bundle tasks declare the files they copy into apps/web/
 // Without the edge, a renderer change replays a cached SDK that still asks for the old `?v=`, and the
 // CDN keeps serving the old renderer for up to 30 days. The package block replaces the shared `build`
 // config, so `^build` has to stay beside it (ENG-2925).
-describe("turbo.json builds js-core after the survey renderer whose hash it inlines", () => {
-  test("@formbricks/js-core#build depends on @formbricks/surveys#build", () => {
-    const dependsOn = readTasks(rootTurboJsonPath)["@formbricks/js-core#build"]?.dependsOn ?? [];
-    expect(dependsOn).toEqual(expect.arrayContaining(["^build", "@formbricks/surveys#build"]));
-  });
+describe("turbo.json builds each web SDK script after the survey renderer whose hash it inlines", () => {
+  test.each(["@formbricks/js-core#build", "@formbricks/web-shell#build"])(
+    "%s depends on @formbricks/surveys#build",
+    (task) => {
+      const dependsOn = readTasks(rootTurboJsonPath)[task]?.dependsOn ?? [];
+      expect(dependsOn).toEqual(expect.arrayContaining(["^build", "@formbricks/surveys#build"]));
+    }
+  );
+});
+
+// Docker and the E2E job build `--filter=@formbricks/web...`, so only packages apps/web depends on are
+// built and copied into public/js. Without the edge, a deployed server 404s the bundle and nothing fails.
+describe("apps/web depends on every package that copies a bundle into public/js", () => {
+  test.each(Object.keys(BUNDLE_OUTPUTS).map((task) => task.slice(0, task.indexOf("#"))))(
+    "%s",
+    (packageName) => {
+      const { dependencies = {} } = JSON.parse(
+        fs.readFileSync(path.join(repoRoot, "apps", "web", "package.json"), "utf-8")
+      ) as { dependencies?: Record<string, string> };
+      expect(dependencies[packageName]).toBe("workspace:*");
+    }
+  );
 });
