@@ -7,11 +7,11 @@ import { useEffect } from "react";
 import { Controller, type SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
+import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
 import { copyToClipboard } from "@/lib/utils/clipboard";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
 import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useConfirmTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
-import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 import {
   type TTwoFactorCodeFormData,

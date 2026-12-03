@@ -9,8 +9,6 @@ import type {
 } from "@/app/api/internal/users/me/two-factor/serializers";
 import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
 
-export type { TTwoFactorConfirmation, TTwoFactorEnrollment };
-
 const BASE_PATH = "/api/internal/users/me/two-factor";
 
 /** Start a setup with the account password. A pending setup is replaced. */

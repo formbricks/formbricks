@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
 import { ConfirmAuthenticatorCodeForm } from "@/modules/ee/two-factor-auth/components/confirm-authenticator-code-form";
 import { ConfirmPasswordForm } from "@/modules/ee/two-factor-auth/components/confirm-password-form";
 import { DisplayBackupCodes } from "@/modules/ee/two-factor-auth/components/display-backup-codes";
 import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
 import { useIsTwoFactorChangePending } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
-import type { TTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/lib/api-client";
 import type {
   TTwoFactorBanner,
   TTwoFactorBannerAction,
