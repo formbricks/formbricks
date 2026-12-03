@@ -122,9 +122,10 @@ catalog:
 # override dropped (`pnpm install --lockfile-only`, once per override against the committed
 # lockfile): the natural resolution is a version the advisory covers, so each one is still
 # load-bearing. That says the pin is needed, not that it is high enough: `pnpm audit` still
-# reports findings (ws, fast-xml-parser, i18next) that these checks do not cover. The one exception is `browserslist`, which is
-# redundant but kept because dropping it adds six lockfile entries (browserslist, caniuse-lite,
-# electron-to-chromium, node-releases, update-browserslist-db, baseline-browser-mapping) for no gain.
+# reports findings (ws, fast-xml-parser) that these checks do not cover. The one exception is
+# `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
+# (browserslist, caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db,
+# baseline-browser-mapping) for no gain.
 # The `load-bearing:` notes record the consumer that keeps the vulnerable version in the
 # tree, so the next cleanup can check that single upstream instead of re-deriving it.
 # An entry whose package leaves the lockfile, or whose range now resolves a patched
