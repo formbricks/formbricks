@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
 import { BackupCodeInput } from "@/modules/ee/two-factor-auth/components/backup-code-input";
 import { TwoFactorBanner } from "@/modules/ee/two-factor-auth/components/two-factor-banner";
+import { useOneSubmitAtATime } from "@/modules/ee/two-factor-auth/hooks/use-one-submit-at-a-time";
 import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useRemoveTwoFactor } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -52,6 +53,7 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
     resolver: zodResolver(getTwoFactorRemovalFormSchema(t)),
   });
   const removeTwoFactor = useRemoveTwoFactor();
+  const submitOnce = useOneSubmitAtATime();
   const onRemovalError = useTwoFactorErrorHandler({
     form,
     isPending: removeTwoFactor.isPending,
@@ -61,17 +63,20 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
   const factor = form.watch("factor");
 
   const onSubmit: SubmitHandler<TTwoFactorRemovalFormData> = (data) => {
-    setBanner(null);
     const body =
       data.factor === "code"
         ? { password: data.password, code: data.code }
         : { password: data.password, backupCode: data.backupCode };
-    removeTwoFactor.mutate(body, {
-      onSuccess: () => {
-        toast.success(t("workspace.settings.profile.two_factor.disabled_toast"));
-        onClose();
-      },
-      onError: onRemovalError,
+    submitOnce((settled) => {
+      setBanner(null);
+      removeTwoFactor.mutate(body, {
+        onSuccess: () => {
+          toast.success(t("workspace.settings.profile.two_factor.disabled_toast"));
+          onClose();
+        },
+        onError: onRemovalError,
+        onSettled: settled,
+      });
     });
   };
 
@@ -107,7 +112,7 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
                     <FormControl>
                       <PasswordInput {...field} autoComplete="current-password" disabled={isPending} />
                     </FormControl>
-                    <FormError />
+                    <FormError role="alert" />
                   </FormItem>
                 )}
               />
@@ -140,7 +145,7 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
                       <FormControl>
                         <BackupCodeInput {...field} disabled={isPending} />
                       </FormControl>
-                      <FormError />
+                      <FormError role="alert" />
                     </FormItem>
                   )}
                 />

@@ -10,6 +10,7 @@ import { useTranslation } from "react-i18next";
 import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
 import { copyToClipboard } from "@/lib/utils/clipboard";
 import { AuthenticatorCodeField } from "@/modules/ee/two-factor-auth/components/authenticator-code-field";
+import { useOneSubmitAtATime } from "@/modules/ee/two-factor-auth/hooks/use-one-submit-at-a-time";
 import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useConfirmTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -48,6 +49,7 @@ export const ConfirmAuthenticatorCodeForm = ({
     resolver: zodResolver(getTwoFactorCodeFormSchema(t)),
   });
   const confirmEnrollment = useConfirmTwoFactorEnrollment();
+  const submitOnce = useOneSubmitAtATime();
 
   // The step before is gone, and focus with it: start this one at the code field.
   useEffect(() => {
@@ -61,11 +63,17 @@ export const ConfirmAuthenticatorCodeForm = ({
   });
 
   const onSubmit: SubmitHandler<TTwoFactorCodeFormData> = ({ code }) => {
-    onBanner(null);
-    confirmEnrollment.mutate(
-      { code },
-      { onSuccess: ({ backupCodes }) => onConfirmed(backupCodes), onError: onConfirmationError }
-    );
+    submitOnce((settled) => {
+      onBanner(null);
+      confirmEnrollment.mutate(
+        { code },
+        {
+          onSuccess: ({ backupCodes }) => onConfirmed(backupCodes),
+          onError: onConfirmationError,
+          onSettled: settled,
+        }
+      );
+    });
   };
 
   const copyKey = async () => {

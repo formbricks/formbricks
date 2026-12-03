@@ -4,6 +4,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { FormProvider, type SubmitHandler, useForm } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TTwoFactorEnrollment } from "@/app/api/internal/users/me/two-factor/serializers";
+import { useOneSubmitAtATime } from "@/modules/ee/two-factor-auth/hooks/use-one-submit-at-a-time";
 import { useTwoFactorErrorHandler } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-error-handler";
 import { useStartTwoFactorEnrollment } from "@/modules/ee/two-factor-auth/hooks/use-two-factor-mutations";
 import type { TTwoFactorBanner } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
@@ -40,6 +41,7 @@ export const ConfirmPasswordForm = ({
     resolver: zodResolver(getTwoFactorPasswordFormSchema(t)),
   });
   const startEnrollment = useStartTwoFactorEnrollment();
+  const submitOnce = useOneSubmitAtATime();
   const onEnrollmentError = useTwoFactorErrorHandler({
     form,
     isPending: startEnrollment.isPending,
@@ -48,8 +50,13 @@ export const ConfirmPasswordForm = ({
   });
 
   const onSubmit: SubmitHandler<TTwoFactorPasswordFormData> = ({ password }) => {
-    onBanner(null);
-    startEnrollment.mutate({ password }, { onSuccess: onStarted, onError: onEnrollmentError });
+    submitOnce((settled) => {
+      onBanner(null);
+      startEnrollment.mutate(
+        { password },
+        { onSuccess: onStarted, onError: onEnrollmentError, onSettled: settled }
+      );
+    });
   };
 
   return (
@@ -75,7 +82,7 @@ export const ConfirmPasswordForm = ({
                     disabled={startEnrollment.isPending}
                   />
                 </FormControl>
-                <FormError />
+                <FormError role="alert" />
               </FormItem>
             )}
           />
