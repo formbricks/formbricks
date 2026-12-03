@@ -43,7 +43,10 @@ reconnected.
 Formbricks checks authenticator and backup codes with Better Auth. Some accounts that turned on two-factor
 authentication before Better Auth still have their setup only in the old columns. The 6.3 data migration copies each
 of them into Better Auth, so those users keep their authenticator app and their unused backup codes. Nobody has to set
-two-factor authentication up again, and a backup code that was already used stays used.
+two-factor authentication up again, and a backup code that was already used stays used. That holds only because
+the previous version is stopped before the copy runs, as [preparation](/self-hosting/upgrade/prepare) requires: a
+6.2 pod still serving sign-ins during the copy would mark a code used only in the old column, and 6.3 would accept
+it once more. Keep the previous version stopped until the migration has run.
 
 What users notice:
 
@@ -52,6 +55,10 @@ What users notice:
 - **An authenticator code works once.** Entering the same code again, at sign-in or in the settings, is refused; the
   next code works.
 - **Turning two-factor authentication on or off signs out every other session** and emails the account's own address.
+  If that sign-out fails, the change still stands: Formbricks retries the sign-out in the background for about 20
+  minutes, and the email doesn't claim the other sessions ended. A successful change alone doesn't prove every
+  other session is gone; the log line `Two-factor change: the sign-out retry could not be scheduled` means no
+  retry runs either.
 
 ### Before you upgrade
 
@@ -81,17 +88,24 @@ What users notice:
     ```
 
     Add `--expected-current-digest` as usual when the permission schema changes. From 6.3 the distributed
-    `authzed-ops` service takes the app's environment and `.env`, so later upgrades use the usual command.
+    `authzed-ops` service takes the app's environment and `.env`, so later upgrades use the usual command. The
+    6.3 `./formbricks.sh update` rewrites a 6.2 `authzed-ops` service to that shape, keeping the old file as
+    `docker-compose.yml.before-authzed-ops-environment`. It leaves a service you changed as it is and says so:
+    then, and on a Compose file you maintain yourself, copy the `authzed-ops` service from the 6.3
+    `docker-compose.yml`.
   - **Kubernetes:** use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads
     `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` from the app's Secret. A Job saved from an earlier
     guide sets `ENCRYPTION_KEY` to a placeholder and has no auth secret.
 - **If preparation stops with `upgrade_database_migration_failed`,** keep the app stopped. Preparation hides the
-  migration's own message; to read it, run the migration alone with the app's environment
-  (`docker compose run --rm --no-deps formbricks-migrate` on Compose and one-click, or the preparation Job with
-  `command: ["node"]` and `args: ["/home/nextjs/packages/database/dist/scripts/apply-migrations.js"]` on
-  Kubernetes). Fix the keys the preparation gets, then run preparation again with the same command. On
-  Kubernetes, delete the failed Job first (`kubectl delete job -n formbricks formbricks-v6-prepare`). The copy
-  wrote nothing, so running it again is safe.
+  migration's own message; to read it, run the migration alone with the app's environment. On Compose and
+  one-click, run `docker compose run --rm --no-deps formbricks-migrate`. On Kubernetes, apply a copy of the
+  preparation Job under another name, such as `formbricks-v6-migrate-debug`, with `command: ["node"]` and
+  `args: ["/home/nextjs/packages/database/dist/scripts/apply-migrations.js"]`; read
+  `kubectl logs -n formbricks job/formbricks-v6-migrate-debug`, then delete it
+  (`kubectl delete job -n formbricks formbricks-v6-migrate-debug`). Either way, once the keys are right that run
+  applies the migrations, which is safe. Fix the keys the preparation gets, then run preparation again with the
+  same command. On Kubernetes, delete the failed Job first (`kubectl delete job -n formbricks formbricks-v6-prepare`).
+  The copy wrote nothing, so running it again is safe.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
