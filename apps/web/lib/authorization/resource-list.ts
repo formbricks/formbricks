@@ -11,6 +11,7 @@ import {
   getAuthorizationSurface,
   getMcpGrantForActor,
   recordAuthorizationCheckIssued,
+  recordMcpReachConfirmed,
   recordMcpReachDenied,
 } from "./context";
 import type { TAuthorizationAction, TAuthorizationActor } from "./contract";
@@ -143,6 +144,38 @@ export const lookupAuthorizedWorkspaceIds = (
     "workspace",
     lookupAuthorizationResourceIds(actor.type, actor.id, "workspace", permission)
   );
+
+/**
+ * Of `candidateIds` (a contact directory's linked workspaces, ADR 0065), those `actor` holds `permission`
+ * on, an MCP grant's reach applied, in candidate order. The same two lookups as
+ * {@link lookupAuthorizedWorkspaceIds}, run alongside the query that reads the candidates.
+ *
+ * Under a grant it reports the reach of this one decision, not of the whole list: a reached candidate
+ * confirms it, and held candidates none of which the grant reaches are a denial. A held workspace outside
+ * the candidates says nothing about the call, so a refusal given after the reach was confirmed (the
+ * Contacts plan) reaches the agent unchanged instead of turning into not found.
+ */
+export const lookupAuthorizedWorkspaceIdsAmong = async (
+  actor: TAuthorizationActor,
+  permission: TCurrentListPermission,
+  candidateIds: Promise<ReadonlyArray<string>>
+): Promise<string[]> => {
+  const heldIds = lookupAuthorizationResourceIds(actor.type, actor.id, "workspace", permission);
+  const grant = getMcpGrantForActor(actor);
+  const [candidates, held, reached] = await Promise.all([
+    candidateIds,
+    heldIds,
+    grant ? lookupMcpGrantReachIds(grant.id, "workspace") : null,
+  ]);
+  const heldSet = new Set(held);
+  const heldCandidates = candidates.filter((id) => heldSet.has(id));
+  if (!reached) return heldCandidates;
+
+  const within = heldCandidates.filter((id) => reached.has(id));
+  if (within.length > 0) recordMcpReachConfirmed();
+  else if (heldCandidates.length > 0) recordMcpReachDenied();
+  return within;
+};
 
 /**
  * ADR-0060: every dashboard `actor` can open, across all workspaces — `LookupResources` of
