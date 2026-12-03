@@ -21,8 +21,9 @@ description: "Here is how you can generate an API key which gives you full acces
        - Add each Workspace this key should reach by clicking "Add Permission"
        - Choose the permission level for each (read, write, or manage)
        - There is no "all Workspaces" option — a key can only reach the Workspaces you add here
-    3. Configure **Organization Access** — this controls organization administration (members and teams) and does **not** grant access to Workspace data:
+    3. Configure **Organization Access** — this controls organization administration (members and teams, and contact directories) and does **not** grant access to Workspace data or contacts:
        - Set read and/or write access as needed
+       - **Contact directories** lets the key list, create and change the organization's [contact directories](/platform/features/contact-directories) through API v3. It doesn't reach the contacts in them: those need the key's Workspace Access
   </Step>
 
   <Step title="Copy your key">
@@ -42,6 +43,7 @@ An API key has two independent access scopes. They control different families of
 | --- | --- | --- |
 | **Workspace Access** (per Workspace: read / write / manage) | Access to data and configuration inside the selected Workspaces | `/api/v2/management/surveys`, `/responses`, `/contacts`, `/webhooks` |
 | **Organization Access** (read / write) | Organization administration only | `/api/v2/organizations/{organizationId}/users`, `/teams`, `/api/v2/me` |
+| **Organization Access → Contact directories** (read / write) | The organization's contact directories, not their contacts | `/api/v3/contact-directories` |
 
 <Note>
   **Organization Access is not a shortcut for "all Workspaces".** It only grants access to organization-administration endpoints (members and teams). To read or write survey and response data, add each Workspace explicitly under Workspace Access. A key with only Organization Access and no Workspaces cannot access any Workspace data.

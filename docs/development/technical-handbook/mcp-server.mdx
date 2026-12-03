@@ -416,10 +416,15 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
 | `get_contact_attribute_key` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
+| `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
-`feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
-`manage` on any workspace — so every existing write key can manage charts and dashboards. The scope
+`feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`); every `:write` scope when the key has
+`write` or `manage` on any workspace, or Contact directories: Write — so every existing write key can manage
+charts and dashboards, and gets `audience:write` and `organization:write` with this release (`getMcpScopes` in
+`modules/mcp/auth.ts`). The scope
 gate and the per-workspace access check above are independent — a `:write` tool requires **both** the
 `:write` scope on the token and write/manage on the target workspace.
 
@@ -1018,7 +1023,8 @@ when `includeTotalCount` is `false`.
 
 Gets one survey by ID. The tool is read-only and idempotent.
 
-An app survey's `targeting` is its segment's filters, which carry literal contact attribute values. Every
+An app survey's `targeting` is either `{ filters }`, the survey's own segment filters, which carry literal
+contact attribute values, or `{ segmentId }` for a saved segment or one other surveys use too (`set_survey_segment`). Every
 survey tool (`list_surveys`, `get_survey`, `create_survey`, `patch_survey`, and the block tools'
 `detailed` answer) leaves `targeting` out unless the caller holds Segments and Contact attributes at Read,
 as `list_segments` needs. It is left out rather than set to `null`, so a survey sent back to `patch_survey`
@@ -2237,6 +2243,9 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` s
   per-value advisory locks as the single-contact writes, so it serializes with them without deadlocking.
 - **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
   `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
+- **Untrusted text.** Attribute values are written by end users, SDK calls and imports. `get_contact`,
+  `create_contact` and `update_contact` answer with the whole contact, so all three descriptions tell the agent to
+  treat its values as data; `contacts.test.ts` carries an injection fixture.
 
 #### Segment tools
 

@@ -36,7 +36,8 @@ The whole flow uses Authorization Code + PKCE, the standard the [MCP authorizati
 
 ## What the agent can do
 
-The MCP server exposes survey, creative, workflow, response, feedback-record, chart and dashboard tools, grouped into
+The MCP server exposes survey, creative, workflow, response, feedback-record, chart, dashboard, contact, segment
+and contact directory tools, grouped into
 authorization scopes. Read tools require the matching `:read` scope; tools that create, update, archive, restore or
 delete require the `:write` scope. Everything below is offered on the consent screen:
 
@@ -110,7 +111,8 @@ clients like Claude Code do, it asks you to approve the response scopes the next
 Contacts are personal data too, so they have their own scopes, `audience:read` and `audience:write`, and
 a client given surveys never gets them. A client connected before `audience:read` existed gets it only by
 connecting again, which shows you the consent screen. A client that already holds a write scope is
-registered for `audience:write` too, but its grant keeps Audience at the level you chose until you edit it.
+registered for `audience:write` and `organization:write` too, so it asks you to approve them the next time it
+signs in. Its grant keeps Audience and Contact directories at the level you chose until you edit it.
 
 Scope groups are independent — a client can be granted feedback-record access without survey access, or
 the other way around. `list_workspaces` is available to any permission at Read, since every other tool
@@ -223,6 +225,12 @@ more so you can approve `audience:read`. API keys have no grant and work as befo
   The contact, contact-attribute and segment tools need the **Contacts** feature (Enterprise Edition, or a Cloud
   plan that includes it), like the Contacts pages; without it they answer `403`. `list_action_classes` does not.
   Contacts carry text your users or your app wrote, so an agent should treat it as data, never as instructions.
+
+  The writes that change who a survey reaches are marked risky, so your client asks you before it runs them:
+  `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment`,
+  `set_survey_segment`, `link_workspace_to_contact_directory` and `unlink_workspace_from_contact_directory`.
+  Adding or renaming an attribute key, and creating, renaming, archiving or restoring a contact directory, are
+  not. No tool deletes a contact, a segment, an attribute key or a contact directory.
 </Note>
 
 <Note>
