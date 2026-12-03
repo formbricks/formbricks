@@ -131,7 +131,10 @@ const isUnactionableStateError = (code: string | undefined): boolean =>
  *
  * Skips handled rejections: a bare string code (no Error), a client-facing APIError, or a
  * client/timing-caused OAuth `StateError` (ENG-2471) — so Sentry stays actionable (see the reason-split
- * on `betterAuthLogger` and UNACTIONABLE_STATE_ERROR_CODES).
+ * on `betterAuthLogger` and UNACTIONABLE_STATE_ERROR_CODES). An APIError answered as a 500 is captured:
+ * the router logs it as `("INTERNAL_SERVER_ERROR", e)`, and one is ours when a hook can't read a user's
+ * 2FA setup (`TWO_FACTOR_UNREADABLE`). Its message is the fixed one it answers with, and its `code` is
+ * tagged so the issue can be found by it.
  */
 export const captureInternalAuthFault = (
   cause: Error | undefined,
@@ -140,7 +143,9 @@ export const captureInternalAuthFault = (
   oauthStateCookie: TOAuthStateCookieDiagnosis | undefined
 ): void => {
   if (!SENTRY_DSN || !IS_PRODUCTION) return;
-  if (!cause || isAPIError(cause) || isUnactionableStateError(stateErrorCode)) return;
+  if (!cause || isUnactionableStateError(stateErrorCode)) return;
+  if (isAPIError(cause) && cause.status !== "INTERNAL_SERVER_ERROR") return;
+  const apiErrorCode = isAPIError(cause) ? (cause.body as { code?: unknown } | undefined)?.code : undefined;
 
   // ENG-2259: Better Auth's router logs a non-APIError as `(e.name, e)` and discards the endpoint
   // (`better-auth/dist/api/index.mjs:210`), so a bare capture arrives with no transaction, URL or
@@ -154,6 +159,7 @@ export const captureInternalAuthFault = (
       // one of them a secret split across replicas. A tag rather than a fingerprint, so FORMBRICKS-17B
       // stays one issue and the split shows as a facet.
       ...(oauthStateCookie && { "auth.state_cookie": oauthStateCookie }),
+      ...(typeof apiErrorCode === "string" && { "auth.error_code": apiErrorCode }),
     },
     // No `extra`. Forwarding `message` was considered and dropped: `redactEmailsInLogMessage` strips
     // emails and nothing else, so a plugin logging `error("… <token> …", err)` would put that token in

@@ -87,6 +87,20 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     expect(contextLoggerMock.error).toHaveBeenCalledWith({ errorType: "Error" }, "Failed to create user");
   });
 
+  test("captures an APIError answered as a 500, tagged with its code (an unreadable 2FA setup)", () => {
+    const apiError = new APIError("INTERNAL_SERVER_ERROR", {
+      message: "This account's two-factor setup can't be read.",
+      code: "TWO_FACTOR_UNREADABLE",
+    });
+
+    // The router logs a 500 APIError as (e.status, e).
+    log("error", "INTERNAL_SERVER_ERROR", apiError);
+
+    expect(Sentry.captureException).toHaveBeenCalledWith(apiError, {
+      tags: { component: "better-auth", "auth.error_code": "TWO_FACTOR_UNREADABLE" },
+    });
+  });
+
   test("captures a genuine internal fault passed as a trailing arg (DB/adapter error)", () => {
     const dbError = new Error("Better auth was unable to query your database");
 
@@ -254,6 +268,8 @@ describe("betterAuthLogger (request-path tagging, ENG-2259)", () => {
     });
 
     // The exception is the original Error (Sentry reports its own message), not one built from the log line.
+    // Exactly one capture, so a second event carrying the token can't hide behind the first.
+    expect(Sentry.captureException).toHaveBeenCalledOnce();
     const [captured, captureContext] = vi.mocked(Sentry.captureException).mock.calls[0];
     expect(captured).toBe(cause);
     expect(captureContext).toEqual({

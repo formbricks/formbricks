@@ -9,8 +9,12 @@ import { symmetricDecrypt } from "better-auth/crypto";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { normalizeBackupCodeInput } from "./backup-codes";
-import { LOCKED_ERROR_CODES, WRONG_CODE_ERROR_CODES } from "./better-auth-two-factor-errors";
+import { backupCodeAsTyped, normalizeBackupCodeInput } from "./backup-codes";
+import {
+  LOCKED_ERROR_CODES,
+  TWO_FACTOR_ERROR_CODES,
+  WRONG_CODE_ERROR_CODES,
+} from "./better-auth-two-factor-errors";
 import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE, TWO_FACTOR_UNREADABLE_MESSAGE } from "./two-factor-error-codes";
@@ -67,7 +71,13 @@ interface VerifyingUser {
     twoFactorEnabled: boolean;
     twoFactorSecret: string | null;
     backupCodes: string | null;
-    twoFactor: { id: string; secret: string; verified: boolean; lockedUntil: Date | null } | null;
+    twoFactor: {
+      id: string;
+      secret: string;
+      backupCodes: string;
+      verified: boolean;
+      lockedUntil: Date | null;
+    } | null;
   };
 }
 
@@ -77,24 +87,15 @@ const isLocked = (lockedUntil: Date | null): boolean =>
 /**
  * Whether a code must be refused without evaluating or claiming it.
  *
- * - At sign-in Better Auth refuses a pending setup and a locked challenge before it reads the code, so the
- *   hook mustn't check one there either: a locked challenge would otherwise still answer whether a guess
- *   was right (a correct one claims its step) and spend the real user's current code. A locked attempt is
- *   still recorded, so the after hook audits it as `locked`.
+ * - At sign-in Better Auth refuses a pending setup before it reads the code, so the hook mustn't check one
+ *   there either. A locked account is answered separately (`refuseLocked`).
  * - With a session, a verified row while 2FA is off is a 5.2 leftover that sign-in ignores. Nothing
  *   legitimate checks a code against it, and a claimed step would stop enrollment from clearing it.
  */
 const refusesWithoutChecking = (
-  ctx: AuthHookContext,
   { user, isSignIn }: Pick<VerifyingUser, "user" | "isSignIn">,
   twoFactor: NonNullable<VerifyingUser["user"]["twoFactor"]>
-): boolean => {
-  if (!isSignIn) return twoFactor.verified && !user.twoFactorEnabled;
-  if (!twoFactor.verified) return true;
-  if (!isLocked(twoFactor.lockedUntil)) return false;
-  signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "authenticatorCode" });
-  return true;
-};
+): boolean => (isSignIn ? !twoFactor.verified : twoFactor.verified && !user.twoFactorEnabled);
 
 const loadUser = (userId: string) =>
   prisma.user.findUnique({
@@ -105,7 +106,7 @@ const loadUser = (userId: string) =>
       twoFactorEnabled: true,
       twoFactorSecret: true,
       backupCodes: true,
-      twoFactor: { select: { id: true, secret: true, verified: true, lockedUntil: true } },
+      twoFactor: { select: { id: true, secret: true, backupCodes: true, verified: true, lockedUntil: true } },
     },
   });
 
@@ -230,6 +231,55 @@ const refuseUnreadable = async (
 };
 
 /**
+ * Answers a sign-in on a locked account with Better Auth's own lock error, audited as `locked`, without
+ * checking the code. Checking it would still tell a guesser whether it was right (a correct one claims its
+ * step) and spend the real user's current code. Rewriting it instead would charge a valid code if the lock
+ * ran out before Better Auth looks: Better Auth clears an expired lock and then checks the code it is given.
+ * Better Auth enforces the lock only at sign-in, so this does too.
+ */
+const refuseLocked = async (
+  verifying: { userId: string; email: string },
+  verifiedWith: SignInAttempt["verifiedWith"]
+): Promise<never> => {
+  await auditSignInFailure({ ...verifying, verifiedWith }, "locked");
+  throw APIError.from("TOO_MANY_REQUESTS", TWO_FACTOR_ERROR_CODES.ACCOUNT_TEMPORARILY_LOCKED);
+};
+
+/**
+ * Finds the step `code` matches with the row's secret and claims it, recording the sign-in attempt; `true`
+ * when this request now owns the step. A secret the configured auth secret can't read is refused here with
+ * the coded error, before Better Auth runs, so it doesn't count toward the attempt budget or the lockout.
+ */
+const claimCodeStep = async (
+  ctx: AuthHookContext,
+  { user, isSignIn }: VerifyingUser,
+  twoFactor: { id: string; secret: string },
+  code: string
+): Promise<boolean> => {
+  let key: string | Uint8Array;
+  try {
+    key = totpKeyFromDecryptedSecret(
+      await symmetricDecrypt({ key: ctx.context.secretConfig, data: twoFactor.secret })
+    );
+  } catch (error) {
+    return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error);
+  }
+
+  const step = await findTotpStep(key, code);
+  const claimed = step !== null && (await claimTotpStep(twoFactor.id, step));
+
+  if (isSignIn) {
+    signInAttempts.set(ctx.context, {
+      userId: user.id,
+      email: user.email,
+      verifiedWith: "authenticatorCode",
+      ...(claimed ? {} : { reason: step === null ? "invalid" : "replayed" }),
+    });
+  }
+  return claimed;
+};
+
+/**
  * `/two-factor/verify-totp`: copy an old setup if the row is missing, refuse an unreadable setup with a
  * coded error, and refuse a code that was already accepted (ENG-7599, ADR 0065).
  *
@@ -261,38 +311,42 @@ const verifyTotpBeforeHandler = async (
   const twoFactor = user.twoFactor;
   if (!twoFactor) return refused;
 
-  if (refusesWithoutChecking(ctx, { user, isSignIn }, twoFactor)) return refused;
+  if (refusesWithoutChecking({ user, isSignIn }, twoFactor)) return refused;
+  if (isSignIn && isLocked(twoFactor.lockedUntil)) {
+    return refuseLocked({ userId: user.id, email: user.email }, "authenticatorCode");
+  }
   if (await refusesSpentChallenge(ctx, verifying)) return refused;
 
-  let key: string | Uint8Array;
-  try {
-    key = totpKeyFromDecryptedSecret(
-      await symmetricDecrypt({ key: ctx.context.secretConfig, data: twoFactor.secret })
-    );
-  } catch (error) {
-    // Unreadable with the configured auth secret: answered before Better Auth runs, so it doesn't count
-    // toward the attempt budget or the lockout.
-    return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error);
-  }
-
-  const step = await findTotpStep(key, code);
-  const claimed = step !== null && (await claimTotpStep(twoFactor.id, step));
-
-  if (isSignIn) {
-    signInAttempts.set(ctx.context, {
-      userId: user.id,
-      email: user.email,
-      verifiedWith: "authenticatorCode",
-      ...(claimed ? {} : { reason: step === null ? "invalid" : "replayed" }),
-    });
-  }
-
-  return claimed ? undefined : refused;
+  return (await claimCodeStep(ctx, verifying, twoFactor, code)) ? undefined : refused;
 };
 
 /**
- * `/two-factor/verify-backup-code`: copy an old setup if the row is missing, and clean the typed code up
- * (`normalizeBackupCodeInput`), so sign-in and turning 2FA off share one rule. Backup codes are already
+ * A verified row's stored backup codes, decrypted the way Better Auth stores them
+ * (`storeBackupCodes: "encrypted"`). Throws when they can't be read with the configured auth secret.
+ */
+const readStoredBackupCodes = async (ctx: AuthHookContext, encrypted: string): Promise<string[]> => {
+  const codes: unknown = JSON.parse(
+    await symmetricDecrypt({ key: ctx.context.secretConfig, data: encrypted })
+  );
+  if (!Array.isArray(codes)) throw new TypeError("The stored backup codes are not a list");
+  return codes.filter((code): code is string => typeof code === "string");
+};
+
+/**
+ * The form of a typed backup code to check: `normalizeBackupCodeInput`, unless the code as typed (case
+ * kept) is stored that way. Only a code that is all hex with an uppercase letter reads differently either
+ * way: a Better Auth mixed-case default that happens to be hex.
+ */
+const backupCodeToCheck = (code: string, stored: readonly string[] | null): string => {
+  const normalized = normalizeBackupCodeInput(code);
+  const asTyped = backupCodeAsTyped(code);
+  return asTyped !== normalized && stored?.includes(asTyped) ? asTyped : normalized;
+};
+
+/**
+ * `/two-factor/verify-backup-code`: copy an old setup if the row is missing, refuse codes that can't be
+ * read with a coded error, and clean the typed code up (`backupCodeToCheck`), so sign-in and turning 2FA
+ * off share one rule. Backup codes are already
  * single-use in Better Auth (a compare-and-swap on the stored list).
  */
 const verifyBackupCodeBeforeHandler = async (
@@ -314,6 +368,19 @@ const verifyBackupCodeBeforeHandler = async (
       "backupCode"
     );
   }
+  // A verified row's codes are read here, so codes the auth secret can't decrypt get the same coded error
+  // as an unreadable authenticator secret, before Better Auth counts an attempt. A pending row is refused
+  // by Better Auth at sign-in, and can't be checked with a session, without reading them.
+  let stored: string[] | null = null;
+  const twoFactor = verifying?.user.twoFactor;
+  if (verifying && twoFactor?.verified) {
+    const { user, isSignIn } = verifying;
+    try {
+      stored = await readStoredBackupCodes(ctx, twoFactor.backupCodes);
+    } catch (error) {
+      return refuseUnreadable(ctx, { userId: user.id, email: user.email, isSignIn }, error, "backupCode");
+    }
+  }
   if (verifying?.isSignIn) {
     signInAttempts.set(ctx.context, {
       userId: verifying.user.id,
@@ -322,7 +389,7 @@ const verifyBackupCodeBeforeHandler = async (
     });
   }
 
-  const normalized = normalizeBackupCodeInput(code);
+  const normalized = backupCodeToCheck(code, stored);
   return normalized === code ? undefined : { context: { body: { ...body, code: normalized } } };
 };
 

@@ -36,7 +36,17 @@ type THookContext = Parameters<typeof twoFactorVerifyBeforeHandler>[0];
 const SECRET = "y".repeat(20);
 const currentCode = () => createOTP(SECRET, TOTP_OPTIONS).totp();
 
-const twoFactorRow = { id: "tf_1", secret: "encrypted", verified: true, lockedUntil: null as Date | null };
+const twoFactorRow = {
+  id: "tf_1",
+  secret: "encrypted",
+  backupCodes: "encrypted-codes",
+  verified: true,
+  lockedUntil: null as Date | null,
+};
+/** The row's secret decrypts to `SECRET`, its backup codes to one stored code. */
+const decryptStored = async ({ data }: { data: unknown }) =>
+  data === "encrypted-codes" ? JSON.stringify(["abcde-12345"]) : SECRET;
+
 const userRow = (overrides: Record<string, unknown> = {}) => ({
   id: "user_1",
   email: "ada@example.com",
@@ -88,7 +98,7 @@ const withSession = () =>
 describe("twoFactorVerifyBeforeHandler", () => {
   beforeEach(() => {
     vi.mocked(getAuthoritativeSessionFromCtx).mockResolvedValue(null);
-    vi.mocked(symmetricDecrypt).mockResolvedValue(SECRET);
+    vi.mocked(symmetricDecrypt).mockImplementation(decryptStored);
     vi.mocked(claimTotpStep).mockResolvedValue(true);
     vi.mocked(shouldLogAuthFailure).mockResolvedValue(true);
     prisma.user.findUnique.mockResolvedValue(userRow() as never);
@@ -116,15 +126,31 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(patch?.context.body).toEqual({ code: "refused", other: 1 });
     });
 
-    test("at sign-in, neither evaluates nor claims a code while the challenge is locked", async () => {
+    test("at sign-in, answers a locked account with Better Auth's lock error, audited, without checking the code", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
       );
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
-      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 429,
+        body: { code: "ACCOUNT_TEMPORARILY_LOCKED" },
+      });
       expect(symmetricDecrypt).not.toHaveBeenCalled();
       expect(claimTotpStep).not.toHaveBeenCalled();
+      expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
+        verifiedWith: "authenticatorCode",
+      });
+    });
+
+    test("at sign-in, checks and claims a code once the lock has run out", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() - 1) } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(claimTotpStep).toHaveBeenCalledOnce();
     });
 
     test.each([
@@ -336,6 +362,51 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
     });
 
+    test("keeps the case of an all-hex code that is stored with it (a Better Auth mixed-case default)", async () => {
+      vi.mocked(symmetricDecrypt).mockResolvedValueOnce(JSON.stringify(["ABCDE-12345", "fghij-klmno"]));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE12345" });
+
+      const patch = await twoFactorVerifyBeforeHandler(ctx);
+
+      expect(patch?.context.body.code).toBe("ABCDE-12345");
+      expect(symmetricDecrypt).toHaveBeenCalledWith({ key: "auth-secret", data: "encrypted-codes" });
+    });
+
+    test("lowercases an all-hex code that isn't stored as typed", async () => {
+      vi.mocked(symmetricDecrypt).mockResolvedValueOnce(JSON.stringify(["abcde-12345"]));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE-12345" });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body.code).toBe("abcde-12345");
+    });
+
+    test("refuses stored codes the auth secret can't decrypt with the coded error, audited as a backup code", async () => {
+      vi.mocked(symmetricDecrypt).mockRejectedValueOnce(new Error("bad decrypt"));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 500,
+        body: { code: TWO_FACTOR_UNREADABLE_CODE },
+      });
+      expect(logTwoFactorAttempt).toHaveBeenCalledWith(
+        false,
+        "backup_code",
+        "user_1",
+        "ada@example.com",
+        "unreadable",
+        { verifiedWith: "backupCode" }
+      );
+    });
+
+    test("doesn't read a pending row's codes: Better Auth refuses it at sign-in", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(
+        userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
+      );
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE12345" });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body.code).toBe("abcde-12345");
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
     test("refuses an old setup that doesn't decrypt with the coded error, audited as a backup code", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: null, twoFactorSecret: "old" }) as never
@@ -382,7 +453,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
 describe("auditTwoFactorFailureAfterHandler", () => {
   beforeEach(() => {
     vi.mocked(getAuthoritativeSessionFromCtx).mockResolvedValue(null);
-    vi.mocked(symmetricDecrypt).mockResolvedValue(SECRET);
+    vi.mocked(symmetricDecrypt).mockImplementation(decryptStored);
     vi.mocked(claimTotpStep).mockResolvedValue(true);
     vi.mocked(shouldLogAuthFailure).mockResolvedValue(true);
     prisma.user.findUnique.mockResolvedValue(userRow() as never);
@@ -408,20 +479,18 @@ describe("auditTwoFactorFailureAfterHandler", () => {
     });
   });
 
-  test("audits a refused attempt on a locked challenge as locked, though the hook claimed nothing", async () => {
+  test("audits a locked account once: the before hook's refusal leaves the after hook nothing to record", async () => {
     prisma.user.findUnique.mockResolvedValueOnce(
       userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
     );
     const ctx = hookContext("/two-factor/verify-totp", { code: "123456" });
-    await twoFactorVerifyBeforeHandler(ctx);
+    await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({ statusCode: 429 });
     failWith(ctx, "ACCOUNT_TEMPORARILY_LOCKED");
 
     await auditTwoFactorFailureAfterHandler(ctx);
 
     expect(claimTotpStep).not.toHaveBeenCalled();
-    expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
-      verifiedWith: "authenticatorCode",
-    });
+    expect(logTwoFactorAttempt).toHaveBeenCalledOnce();
   });
 
   test("audits a code refused on a challenge out of attempts as locked", async () => {

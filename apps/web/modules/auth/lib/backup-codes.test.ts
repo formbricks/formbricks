@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { generateBackupCodes, normalizeBackupCodeInput } from "./backup-codes";
+import { backupCodeAsTyped, generateBackupCodes, normalizeBackupCodeInput } from "./backup-codes";
 
 describe("normalizeBackupCodeInput", () => {
   test.each([
@@ -24,6 +24,18 @@ describe("normalizeBackupCodeInput", () => {
       expect(normalizeBackupCodeInput(input)).toBe(input);
     }
   );
+});
+
+describe("backupCodeAsTyped", () => {
+  test.each([
+    ["ABCDE12345", "ABCDE-12345"],
+    [" ABCDE 12345 ", "ABCDE-12345"],
+    ["abcde-12345", "abcde-12345"],
+    ["0123456789ABCDEF", "0123-4567-89AB-CDEF"],
+    ["abc", "abc"],
+  ])("shapes %j as %j, keeping its case", (input, stored) => {
+    expect(backupCodeAsTyped(input)).toBe(stored);
+  });
 });
 
 describe("generateBackupCodes", () => {
