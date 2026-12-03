@@ -36,6 +36,7 @@ import {
   V3_SURVEY_MAX_START_LOGIC_RULES,
   V3_SURVEY_MAX_VARIABLES,
   ZV3EditSurveyBlocksBody,
+  ZV3ExpectedUpdatedAt,
   ZV3SetSurveyBlockOrderBody,
   ZV3SurveyCustomCss,
 } from "@/app/api/v3/surveys/schemas";
@@ -498,6 +499,23 @@ export const ZMcpPatchSurveyInput = z
   .strict();
 
 /**
+ * ENG-7746: target an app survey at a saved segment, a thin adapter over the v3 survey PATCH with
+ * `targeting.segmentId`. Takes no workspace or directory: the operation resolves both from the survey.
+ */
+export const ZMcpSetSurveySegmentInput = z
+  .object({
+    surveyId: z.cuid2().describe("The app survey to target."),
+    segmentId: z
+      .cuid2()
+      .describe(
+        "A saved segment of the contact directory the survey's workspace uses (list_segments with the contactDirectoryId from list_workspaces)."
+      ),
+    expectedUpdatedAt: ZV3ExpectedUpdatedAt.optional(),
+    confirm: ZMcpSurveyWriteConfirm,
+  })
+  .strict();
+
+/**
  * Block-level editing (ENG-3069). The bodies are the v3 REST schemas plus `surveyId`, so the two
  * surfaces cannot drift: one Zod definition, one set of messages.
  */
@@ -801,6 +819,7 @@ export type TMcpListWorkspacesInput = z.infer<typeof ZMcpListWorkspacesInput>;
 export type TMcpGetSurveyInput = z.infer<typeof ZMcpGetSurveyInput>;
 export type TMcpCreateSurveyInput = z.infer<typeof ZMcpCreateSurveyInput>;
 export type TMcpPatchSurveyInput = z.infer<typeof ZMcpPatchSurveyInput>;
+export type TMcpSetSurveySegmentInput = z.infer<typeof ZMcpSetSurveySegmentInput>;
 export type TMcpEditSurveyBlocksInput = z.infer<typeof ZMcpEditSurveyBlocksInput>;
 export type TMcpSetSurveyBlockOrderInput = z.infer<typeof ZMcpSetSurveyBlockOrderInput>;
 export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;

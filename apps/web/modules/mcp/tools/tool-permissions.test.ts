@@ -60,6 +60,8 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
+  // ENG-7746: targets a survey at a saved segment; Surveys: Write on that survey is all it needs (ENG-7269).
+  set_survey_segment: ["surveys:write"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -220,6 +222,8 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
+  // ENG-7746: targets a survey at a saved segment; Surveys: Write on that survey is all it needs (ENG-7269).
+  set_survey_segment: ["surveys:write"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],

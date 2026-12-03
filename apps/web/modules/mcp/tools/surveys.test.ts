@@ -231,7 +231,7 @@ describe("registerSurveyTools", () => {
   test("registers survey tools with planning annotations", () => {
     const { server, tools } = createToolServer();
 
-    expect(server.registerTool).toHaveBeenCalledTimes(13);
+    expect(server.registerTool).toHaveBeenCalledTimes(14);
     expect(tools.get("list_surveys")?.config).toMatchObject({
       title: "List surveys",
       annotations: {
@@ -805,6 +805,12 @@ describe("registerSurveyTools", () => {
         setV3SurveyBlockOrderResponse,
         { body: { order: ["blk_a"] } },
       ],
+      [
+        "set_survey_segment",
+        { surveyId, segmentId: "clsgshared0000000000000001" },
+        patchV3SurveyResponse,
+        { body: { targeting: { segmentId: "clsgshared0000000000000001" } } },
+      ],
     ];
 
     test("every tool that changes a survey takes `confirm` and hands it to the operation, not the body", async () => {
@@ -846,6 +852,85 @@ describe("registerSurveyTools", () => {
         status: 428,
         detail: "This survey has responses. Pass confirm: true after the user agrees.",
       });
+    });
+  });
+
+  describe("set_survey_segment (ENG-7746)", () => {
+    const surveyId = "clxx1234567890123456789012";
+    const segmentId = "clsgshared0000000000000001";
+
+    test("is a destructive, risky write gated on Surveys: Write that takes no workspace or directory", () => {
+      const { tools } = createToolServer();
+      const tool = tools.get("set_survey_segment")!;
+
+      expect(tool.config).toMatchObject({
+        title: "Target survey at saved segment",
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: true,
+          idempotentHint: false,
+          openWorldHint: true,
+        },
+      });
+      expect(String(tool.config.description)).toMatch(/Risky/);
+      const schema = tool.config.inputSchema as z.ZodObject<z.ZodRawShape>;
+      expect(Object.keys(schema.shape).sort()).toEqual([
+        "confirm",
+        "expectedUpdatedAt",
+        "segmentId",
+        "surveyId",
+      ]);
+      expect(schema.safeParse({ surveyId, segmentId, workspaceId: surveyId }).success).toBe(false);
+      expect(schema.safeParse({ surveyId, segmentId: "not-a-cuid" }).success).toBe(false);
+    });
+
+    test("PATCHes targeting.segmentId, with expectedUpdatedAt as the round-tripped precondition", async () => {
+      const { tools } = createToolServer();
+      const auditLog = { status: "failure" as const };
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue(auditLog);
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(
+          { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [{}], targeting: { segmentId } },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler(
+          { surveyId, segmentId, expectedUpdatedAt: "2026-12-03T09:00:00.000Z" },
+          { http: { authInfo } }
+        );
+
+      expect(patchV3SurveyResponse).toHaveBeenCalledWith({
+        surveyId,
+        body: { targeting: { segmentId }, updatedAt: "2026-12-03T09:00:00.000Z" },
+        authentication: apiKeyAuth,
+        requestId: "req_tool",
+        instance: "/api/mcp",
+        auditLog,
+        writeConfirmation: { confirmed: false },
+      });
+      expect(auditLog.status).toBe("success");
+      expect(result.structuredContent).toEqual({
+        data: { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blockCount: 1, segmentId },
+        requestId: "req_tool",
+      });
+    });
+
+    test("relays the operation's refusal unchanged", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        problemForbidden("req_tool", "You are not authorized to access this resource")
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatchObject({ status: 403 });
     });
   });
 

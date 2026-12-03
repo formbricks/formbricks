@@ -553,6 +553,7 @@ describe("POST /api/mcp", () => {
       "generate_survey",
       "validate_survey",
       "patch_survey",
+      "set_survey_segment",
       "edit_survey_blocks",
       "set_survey_block_order",
       "get_survey_visibility",
