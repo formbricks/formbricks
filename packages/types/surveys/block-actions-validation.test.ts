@@ -387,9 +387,13 @@ describe("a condition's fixed value", () => {
         [...actionPath, "value", "value"],
         "Enter the answer to pre-select"
       );
-      expect(
-        issuesOf(withConceptActions([preselect("email", { type: "static", value: "x", label: "y" })])).length
-      ).toBeGreaterThan(0);
+      // A valid email, so the unknown key is the only thing wrong with it.
+      const unknownKey = issuesOf(
+        withConceptActions([preselect("email", { type: "static", value: "a@b.co", label: "y" })])
+      );
+      expect(unknownKey).toHaveLength(1);
+      expect(unknownKey[0]?.path).toEqual([...actionPath, "value"]);
+      expect(unknownKey[0]?.message).toContain("label");
     });
   });
 });
