@@ -1,6 +1,6 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
-import type { CacheKey } from "@formbricks/cache";
+import { type CacheKey, ErrorCode } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
 import { cache } from "./index";
 
@@ -53,7 +53,15 @@ export const acquireLock = async (
 
   for (;;) {
     const result = await cache.tryLock(key, token, ttlMs);
-    if (!result.ok) return { status: "unavailable" };
+    if (!result.ok) {
+      // A `SET` that was sent but answered after the command deadline may still land, holding the lock until
+      // its TTL with nobody to give it back. Commands on one connection run in order, and the client stays up
+      // for a grace period after a deadline, so this delete queues behind that `SET` and frees it; when the
+      // `SET` never landed it deletes nothing. Past the grace period the client is dropped and the TTL frees it.
+      // A `SET` never sent (no connection) needs nothing.
+      if (result.error.code === ErrorCode.RedisOperationError) await releaseLock(key, token, label);
+      return { status: "unavailable" };
+    }
     if (result.data) return { status: "acquired", release: () => releaseLock(key, token, label) };
 
     const remainingMs = deadline - Date.now();
