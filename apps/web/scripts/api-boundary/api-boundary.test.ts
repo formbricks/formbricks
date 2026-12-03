@@ -155,6 +155,15 @@ export async function save(value: string) {
     expect(readServerActions(source)).toEqual(["save"]);
   });
 
+  test("a comment between an operator and a regular expression doesn't hide it", () => {
+    expect(
+      readServerActions(`"use server";\nconst p = /* c */ /[/*]/;\nexport async function save() {}`)
+    ).toEqual(["save"]);
+    expect(
+      readServerActions(`"use server";\nconst p = // c\n  /[/*]/;\nexport async function save() {}`)
+    ).toEqual(["save"]);
+  });
+
   test("a division is not a regular expression: a comment after it is still stripped", () => {
     expect(stripComments(`const half = total / 2; // /* not a comment opener\nexport const x = 1;`)).toBe(
       `const half = total / 2;  \nexport const x = 1;`

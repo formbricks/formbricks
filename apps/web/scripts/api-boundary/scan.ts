@@ -100,16 +100,17 @@ const REGEX_AFTER_KEYWORD =
   /\b(?:return|typeof|instanceof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
 
 /**
- * Whether a `/` at `i` (not `//` or `/*`) opens a regular-expression literal: it does at the start of an
- * expression, so after an operator, an opening bracket, a separator or one of the keywords above, and
- * never after a value (`a / b`, `f() / 2`).
+ * Whether a `/` (not `//` or `/*`) after `before` opens a regular-expression literal: it does at the start
+ * of an expression, so after an operator, an opening bracket, a separator or one of the keywords above, and
+ * never after a value (`a / b`, `f() / 2`). `before` is the source up to the `/` with its comments already
+ * blanked, so a comment between the two (`= /* c *\/ /[/*]/`) is skipped like whitespace.
  */
-const opensRegex = (source: string, i: number): boolean => {
-  let j = i - 1;
-  while (j >= 0 && /\s/.test(source[j])) j--;
+const opensRegex = (before: string): boolean => {
+  let j = before.length - 1;
+  while (j >= 0 && /\s/.test(before[j])) j--;
   if (j < 0) return true;
-  if ("([{,;:=!&|?+-*%<>^~".includes(source[j])) return true;
-  return /[\w$]/.test(source[j]) && REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, j - 15), j + 1));
+  if ("([{,;:=!&|?+-*%<>^~".includes(before[j])) return true;
+  return /[\w$]/.test(before[j]) && REGEX_AFTER_KEYWORD.test(before.slice(Math.max(0, j - 15), j + 1));
 };
 
 /** Where the regular-expression literal opening at `i` ends, flags included, or `null` if it doesn't close. */
@@ -140,7 +141,7 @@ const isComment = (token: string): boolean => token.startsWith("//") || token.st
  * Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. Regular
  * expressions count as literals, so the `/*` in `/[/*]/` doesn't open a comment.
  */
-const tokenEnd = (source: string, i: number): number | null => {
+const tokenEnd = (source: string, i: number, before: string): number | null => {
   const char = source[i];
   const pair = source.slice(i, i + 2);
   if (pair === "//") {
@@ -151,7 +152,7 @@ const tokenEnd = (source: string, i: number): number | null => {
     const close = source.indexOf("*/", i + 2);
     return close === -1 ? source.length : close + 2;
   }
-  if (char === "/") return opensRegex(source, i) ? regexEnd(source, i) : null;
+  if (char === "/") return opensRegex(before) ? regexEnd(source, i) : null;
   if (char !== '"' && char !== "'" && char !== "`") return null;
   let j = i + 1;
   while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
@@ -170,7 +171,7 @@ export const stripComments = (source: string): string => {
   let out = "";
   let i = 0;
   while (i < source.length) {
-    const end = tokenEnd(source, i);
+    const end = tokenEnd(source, i, out);
     if (end === null) {
       out += source[i];
       i++;
