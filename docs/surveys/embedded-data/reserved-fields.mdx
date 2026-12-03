@@ -93,9 +93,9 @@ Mobile SDKs render the survey in a WebView with no host page, so the page and ca
 
 ## Name Collisions
 
-A survey may already declare a hidden field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
+A survey may already declare a passed-in field called `url`, `country` or `source`. When it does, that name **resolves to the survey's own field** everywhere: in recall, in logic, in the response table and in exports. The reserved field of the same name is not offered and not exported for that survey, so there is never a column that could mean two things.
 
-New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Hidden Fields](/surveys/general-features/hidden-fields#naming) page.
+New fields cannot be created under a reserved name in any casing, which is what keeps this to the surveys that already had one. The rule and the full refused list live on the [Passed-in Fields](/surveys/general-features/hidden-fields#naming) page.
 
 For filling from the URL, the spelling decides:
 

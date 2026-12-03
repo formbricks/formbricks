@@ -34,7 +34,7 @@ as the survey editor's pickers:
 | Group             | What it holds                                                                                   | Path                  |
 | ----------------- | ----------------------------------------------------------------------------------------------- | --------------------- |
 | **Questions**     | Each question's answer, shown as `code · question`. A question without a code shows its ID.     | `response.<questionId>` |
-| **Hidden fields** | Embedded Data passed in with the response: by a link, a URL parameter or the SDK.               | `response.<key>`      |
+| **Passed-in fields** | Embedded Data passed in with the response: by a link, a URL parameter or the SDK.               | `response.<key>`      |
 | **Embedded Data** | Embedded Data the survey computed with Set value rules, such as a score.                        | `response.<key>`      |
 | **Survey info**   | Values Formbricks records with every response, such as the page URL, language, country, device type and UTM parameters. | `response.<name>`, such as `response.url`, `response.language`, `response.utmSource` |
 

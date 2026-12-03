@@ -11,7 +11,7 @@ You can recall data from the following sources:
 - From a previous question
 
 - From your [Embedded Data](/surveys/embedded-data/overview) — both the fields you declare yourself
-  ([Hidden Fields](/surveys/general-features/hidden-fields) and
+  ([Passed-in Fields](/surveys/general-features/hidden-fields) and
   [Variables](/surveys/general-features/variables)) and the
   [auto-captured](/surveys/embedded-data/reserved-fields) ones such as URL or Device
 
@@ -30,20 +30,20 @@ Type **`@`** in the question or description where the value should appear. A men
 
 ### Step 2: Set a fallback
 
-Pick a source and the editor asks for a fallback: the text to show when there is nothing to recall. An optional question that was skipped, or a hidden field the URL never filled, would otherwise leave a gap in the sentence.
+Pick a source and the editor asks for a fallback: the text to show when there is nothing to recall. An optional question that was skipped, or a passed-in field the URL never filled, would otherwise leave a gap in the sentence.
 
 ![The fallback prompt that opens after picking a recall source](/images/surveys/general-features/recall/fallback.webp)
 
 
 ## Recalling from the URL
 
-1. Create a hidden field, [here is how →](/surveys/general-features/hidden-fields)
+1. Create a passed-in field, [here is how →](/surveys/general-features/hidden-fields)
 
-2. Use the `@` symbol in a question or description to recall the value of the hidden field
+2. Use the `@` symbol in a question or description to recall the value of the passed-in field
 
-3. Set a fallback in case the hidden field is not being filled by a URL parameter
+3. Set a fallback in case the passed-in field is not being filled by a URL parameter
 
-4. Use [Data Prefilling](/surveys/link-surveys/data-prefilling) to set the hidden field value when the survey is accessed
+4. Use [Data Prefilling](/surveys/link-surveys/data-prefilling) to set the passed-in field value when the survey is accessed
 
 ## Recalling from a Variable
 
