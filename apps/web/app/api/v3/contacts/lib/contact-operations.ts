@@ -4,10 +4,9 @@ import { logger } from "@formbricks/logger";
 import {
   type TV3ContactDirectoryContents,
   type TV3ContactDirectoryContentsAccessLevel,
-  requireV3ContactDirectoryContents,
+  requireV3ContactDirectoryContentsWrite,
 } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   type InvalidParam,
   createdResponse,
@@ -19,7 +18,6 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
-import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getReservedFutureDefaultAttributeKeyIssue } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -86,31 +84,13 @@ const recordAudit = (
   if (objects.newObject !== undefined) auditLog.newObject = objects.newObject;
 };
 
-/** The gate, and for a write the per-workspace budget, charged once the caller is known to be allowed. */
-const authorize = async (
+/** The gate, and for a write the per-workspace budget (`requireV3ContactDirectoryContentsWrite`). */
+const authorize = (
   contactDirectoryId: string,
   level: TV3ContactDirectoryContentsAccessLevel,
   { authentication, requestId, instance }: TV3ContactOperationContext
-): Promise<Response | TV3ContactDirectoryContents> => {
-  const access = await requireV3ContactDirectoryContents(
-    authentication,
-    contactDirectoryId,
-    level,
-    requestId,
-    instance
-  );
-  if (access instanceof Response || level === "read") return access;
-
-  const limited = await applyRateLimitOrRespond(
-    rateLimitConfigs.actions.stateMutation,
-    access.workspaceIds[0],
-    {
-      requestId,
-      instance,
-    }
-  );
-  return limited ?? access;
-};
+): Promise<Response | TV3ContactDirectoryContents> =>
+  requireV3ContactDirectoryContentsWrite(authentication, contactDirectoryId, level, requestId, instance);
 
 const attributeParam = (key: string): string => `attributes.${key}`;
 

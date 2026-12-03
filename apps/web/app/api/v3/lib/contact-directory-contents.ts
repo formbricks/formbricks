@@ -3,8 +3,10 @@ import { prisma } from "@formbricks/database";
 import type { ContactDirectoryMatchingKey } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getV3AuthorizationActor } from "./auth";
 import { assertV3ContactsEnabled } from "./contacts-entitlement";
+import { applyRateLimitOrRespond } from "./operation-rate-limit";
 import { problemForbidden, problemUnauthorized } from "./response";
 import type { TV3Authentication } from "./types";
 
@@ -88,4 +90,33 @@ export async function requireV3ContactDirectoryContents(
     matchingKey: directory.matchingKey,
     workspaceIds: [first, ...rest],
   };
+}
+
+/**
+ * The gate, and for a write the per-workspace budget the app charges contact, attribute key and segment
+ * writes (`actions.stateMutation`), on the linked workspace the write goes through, so the API can't get
+ * round the app's limit. Charged once the caller is known to be allowed.
+ */
+export async function requireV3ContactDirectoryContentsWrite(
+  authentication: TV3Authentication,
+  contactDirectoryId: string,
+  level: TV3ContactDirectoryContentsAccessLevel,
+  requestId: string,
+  instance: string
+): Promise<Response | TV3ContactDirectoryContents> {
+  const access = await requireV3ContactDirectoryContents(
+    authentication,
+    contactDirectoryId,
+    level,
+    requestId,
+    instance
+  );
+  if (access instanceof Response || level === "read") return access;
+
+  const limited = await applyRateLimitOrRespond(
+    rateLimitConfigs.actions.stateMutation,
+    access.workspaceIds[0],
+    { requestId, instance }
+  );
+  return limited ?? access;
 }

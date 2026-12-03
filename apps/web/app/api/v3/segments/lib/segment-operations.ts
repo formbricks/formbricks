@@ -9,10 +9,9 @@ import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import {
   type TV3ContactDirectoryContents,
   type TV3ContactDirectoryContentsAccessLevel,
-  requireV3ContactDirectoryContents,
+  requireV3ContactDirectoryContentsWrite,
 } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
-import { applyRateLimitOrRespond } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   type InvalidParam,
   createdResponse,
@@ -27,7 +26,6 @@ import { resolveV3SurveyTargetingActor } from "@/app/api/v3/surveys/visibility-c
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
-import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   ContactDirectoryMissingError,
   withWorkspaceDirectory,
@@ -113,28 +111,13 @@ const recordAudit = (
   if (objects.newObject !== undefined) auditLog.newObject = objects.newObject;
 };
 
-/** The gate, and for a write the per-workspace budget, charged once the caller is known to be allowed. */
-const authorize = async (
+/** The gate, and for a write the per-workspace budget (`requireV3ContactDirectoryContentsWrite`). */
+const authorize = (
   contactDirectoryId: string,
   level: TV3ContactDirectoryContentsAccessLevel,
   { authentication, requestId, instance }: TV3SegmentOperationContext
-): Promise<Response | TV3ContactDirectoryContents> => {
-  const access = await requireV3ContactDirectoryContents(
-    authentication,
-    contactDirectoryId,
-    level,
-    requestId,
-    instance
-  );
-  if (access instanceof Response || level === "read") return access;
-
-  const limited = await applyRateLimitOrRespond(
-    rateLimitConfigs.actions.stateMutation,
-    access.workspaceIds[0],
-    { requestId, instance }
-  );
-  return limited ?? access;
-};
+): Promise<Response | TV3ContactDirectoryContents> =>
+  requireV3ContactDirectoryContentsWrite(authentication, contactDirectoryId, level, requestId, instance);
 
 /** The caller in visibility terms, and the surveys it may see. */
 const resolveActor = async (
