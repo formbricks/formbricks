@@ -6,6 +6,7 @@ import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { timeSince } from "@/lib/time";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
@@ -16,16 +17,18 @@ import {
   SHOW_TEST_RUNS_PROPERTY,
   getRunFilterProperties,
   isShowingTestRuns,
-  setHideTestRuns,
+  setShowTestRuns,
   toRunListFilters,
 } from "@/modules/ee/workflows/lib/run-table-filters";
 import { type TWorkflowRunListItem } from "@/modules/ee/workflows/types";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
+import { TabToggle } from "@/modules/ui/components/tab-toggle";
 import { ListTable, TableToolbar } from "@/modules/ui/components/table-toolbar";
 import { useTableColumnState } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { useTableUrlState } from "@/modules/ui/components/table-toolbar/hooks/use-table-url-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { TestRunFlask } from "./test-run-flask";
 import { WorkflowRunDetailDrawer } from "./workflow-run-detail-drawer";
 
 const RUNS_PER_PAGE = 20;
@@ -37,12 +40,8 @@ interface WorkflowRunsTableProps {
   workflowId?: string;
 }
 
-const TestBadge = ({ run }: Readonly<{ run: TWorkflowRunListItem }>) => {
-  const { t } = useTranslation();
-  return run.isDryRun ? (
-    <Badge text={t("workspace.workflows.run_test_badge")} type="gray" size="tiny" />
-  ) : null;
-};
+const TestBadge = ({ run }: Readonly<{ run: TWorkflowRunListItem }>) =>
+  run.isDryRun ? <TestRunFlask /> : null;
 
 const formatTime = (value: string | null, locale: string, t: TFunction) =>
   value ? timeSince(value, locale) : t("common.not_set");
@@ -64,7 +63,12 @@ const getRunColumns = (
       const badge = getWorkflowRunStatusBadge(row.original.status, t);
       return (
         <span className="flex items-center gap-2">
-          <Badge text={badge.label} type={badge.type} size="tiny" />
+          <Badge
+            text={badge.label}
+            type={badge.type}
+            size="tiny"
+            icon={badge.tick ? <RunBadgeTick tick={badge.tick} /> : undefined}
+          />
           {isWorkspaceScope ? null : <TestBadge run={row.original} />}
         </span>
       );
@@ -118,7 +122,7 @@ const getRunColumns = (
 
 /**
  * A runs list on the shared table toolbar, as the Workflows list has it (ENG review of #10010): Status,
- * and across workflows Trigger, as filters; "Hide test runs" in the gear, on by default. A row opens the
+ * and across workflows Trigger, as filters; Runs | Test runs above it, Runs by default. A row opens the
  * run's detail drawer.
  */
 export const WorkflowRunsTable = ({ workspaceId, workflowId }: Readonly<WorkflowRunsTableProps>) => {
@@ -188,17 +192,23 @@ export const WorkflowRunsTable = ({ workspaceId, workflowId }: Readonly<Workflow
 
   return (
     <div className="space-y-3">
+      {/* Two lists, as on a workflow's Runs view: Runs, and Test runs. */}
+      <div className="w-64">
+        <span id="workspace-runs-kind-toggle-label" className="sr-only">
+          {t("workspace.workflows.runs_filter")}
+        </span>
+        <TabToggle
+          id="workspace-runs-kind"
+          value={isShowingTestRuns(tableState.filters) ? "test" : "runs"}
+          onChange={(kind) => tableState.setFilters(setShowTestRuns(tableState.filters, kind === "test"))}
+          options={[
+            { value: "runs", label: t("common.runs") },
+            { value: "test", label: t("workspace.workflows.runs_filter_test_runs") },
+          ]}
+        />
+      </div>
       <TableToolbar
         settings={{
-          toggles: [
-            {
-              id: "hide-test-runs",
-              label: t("workspace.workflows.hide_test_runs"),
-              checked: !isShowingTestRuns(tableState.filters),
-              onCheckedChange: (checked) =>
-                tableState.setFilters(setHideTestRuns(tableState.filters, checked)),
-            },
-          ],
           columns: {
             items: buildColumnSettings(columnLabels, columnState.columnOrder, columnState.columnVisibility, [
               isWorkspaceScope ? "workflow" : "status",

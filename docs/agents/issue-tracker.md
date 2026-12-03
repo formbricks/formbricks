@@ -58,9 +58,10 @@ An `ENG-1234` identifier: `get_issue`. A local ticket (a `.scratch/<feature-slug
 
 ## Wayfinding operations
 
-- **Map**: one parent issue holding the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: a sub-issue of the map. Its type goes in a title prefix (`Research:`, `Prototype:`, `Grill:`, `Task:`), not a label.
-- **Blocking**: Linear `blockedBy` relations. A ticket is unblocked when every blocker is Done or Canceled.
+- **Map**: one parent issue labelled `wayfinder:map`, holding the Destination / Notes / Decisions-so-far / Not-yet-specified / Out-of-scope body.
+- **Child ticket**: a sub-issue of the map (`save_issue` with `parentId`), labelled with its type: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` or `wayfinder:task`. The label is the type; a session reads it to know how to resolve the ticket. A title prefix (`Research:`, `Grill:`) may stay for readability but never replaces the label.
+- **Labels**: the `Wayfinder` group is single-select, so each map or ticket carries exactly one `wayfinder:*` label and no other labels. The `Create` rules above (`Type`, `Source`, estimate) are for implementation work and do not apply here.
+- **Blocking**: Linear `blockedBy` relations, wired in a second pass once every ticket has an id. A ticket is unblocked when every blocker is Done or Canceled.
 - **Frontier**: children in Todo with no open blocker and no assignee; first in map order wins. Children waiting on information stay in Backlog, so they are never picked.
 - **Claim**: assign to yourself, as the session's first write.
 - **Resolve**: comment the answer, set Done, and append a gist plus link to the map's Decisions-so-far.

@@ -19,6 +19,7 @@ import {
   seedAccessibilitySurveys,
 } from "./utils/accessibility";
 import { mockStorageUploads } from "./utils/helper";
+import { configuredAppUrl } from "./utils/sdk-host-page";
 
 /**
  * Accessibility gate for the rendered link survey (axe-core).
@@ -556,9 +557,9 @@ test.describe("Survey accessibility (axe-core) @slow", () => {
     return seeded;
   };
 
-  test.beforeEach(async ({ page, users, baseURL }) => {
+  test.beforeEach(async ({ page, users }) => {
     await mockStorageUploads(page);
-    seeded ??= await seedAccessibilitySurveys(users, baseURL ?? "http://localhost:3000");
+    seeded ??= await seedAccessibilitySurveys(users, configuredAppUrl());
   });
 
   test("desktop: full walk has no WCAG AA violations", async ({ page }) => {

@@ -1,18 +1,11 @@
 "use client";
 
-import {
-  CopyIcon,
-  EyeIcon,
-  EyeOffIcon,
-  InfoIcon,
-  LockIcon,
-  MoreHorizontalIcon,
-  RefreshCwIcon,
-} from "lucide-react";
+import { CopyIcon, EyeIcon, EyeOffIcon, LockIcon, MoreHorizontalIcon, RefreshCwIcon } from "lucide-react";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import { useWorkflowWebhookMutations } from "@/modules/ee/workflows/hooks/use-workflow-webhook";
 import { maskWebhookSecretUrl } from "@/modules/ee/workflows/lib/webhook-trigger-panel";
 import { Button } from "@/modules/ui/components/button";
@@ -24,15 +17,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { InfoTooltip, InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 
 const SECRET_URL_FIELD_ID = "workflow-webhook-secret-url";
 
 /**
  * The Webhook Secret URL as one compact card (redesign prototype): the masked URL, Copy, and a menu
  * for the rarer actions (show, regenerate). The URL is a credential (ADR 0057), so the card keeps one
- * line about keeping it private; the rest lives in the docs linked from the panel header.
+ * line about keeping it private; the rest lives in the Workflows docs (the header's “?”).
  */
 // About how many monospace characters fit on one row of the narrowest panel.
 const SECRET_URL_CHARS_PER_ROW = 44;
@@ -61,32 +54,45 @@ export const WebhookSecretUrlSection = ({
   };
 
   return (
-    <section className="rounded-lg border border-slate-200 bg-white">
-      <div className="flex items-center justify-between gap-2 px-3 pt-2.5">
-        <div className="flex items-center gap-1.5">
-          <Label htmlFor={SECRET_URL_FIELD_ID} className="font-semibold">
+    <InspectorCard
+      title={
+        <span className="flex items-center gap-1.5">
+          <Label htmlFor={SECRET_URL_FIELD_ID} className="text-sm font-semibold">
             {t("workspace.workflows.webhook_secret_url")}
           </Label>
-          <TooltipRenderer
-            className="max-w-72"
-            tooltipContent={t("workspace.workflows.webhook_secret_url_tooltip")}>
-            <InfoIcon
-              className="size-3.5 text-slate-500"
-              aria-label={t("workspace.workflows.webhook_secret_url_tooltip")}
-            />
-          </TooltipRenderer>
-        </div>
+          <InfoTooltip label={t("workspace.workflows.webhook_secret_url_about")}>
+            {t("workspace.workflows.webhook_secret_url_tooltip")}
+          </InfoTooltip>
+        </span>
+      }
+      headerDivider={false}
+      bodyClassName="p-0"
+      footer={
+        <span className="flex items-center gap-1.5">
+          <LockIcon className="size-3.5 shrink-0" aria-hidden />
+          {t("workspace.workflows.webhook_secret_url_private")}
+        </span>
+      }
+      aside={
         <div className="flex items-center gap-1">
-          <Button type="button" variant="secondary" size="sm" onClick={() => void copy()}>
-            <CopyIcon />
-            {t("common.copy")}
-          </Button>
+          <InfoTooltipRenderer tooltipContent={t("workspace.workflows.webhook_url_copy")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              className="text-slate-500"
+              aria-label={t("workspace.workflows.webhook_url_copy")}
+              onClick={() => void copy()}>
+              <CopyIcon />
+            </Button>
+          </InfoTooltipRenderer>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 type="button"
                 variant="ghost"
-                size="icon"
+                size="icon-sm"
+                className="text-slate-500"
                 aria-label={t("workspace.workflows.webhook_url_actions")}>
                 <MoreHorizontalIcon />
               </Button>
@@ -108,9 +114,9 @@ export const WebhookSecretUrlSection = ({
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
-      </div>
+      }>
       {/* ph-no-capture keeps the URL out of PostHog session recordings. */}
-      <div className="ph-no-capture px-3 pt-1.5 pb-2.5">
+      <div className="ph-no-capture px-3 pb-2.5">
         {/* Wrapped, never cut off: the token is at the end of the URL, so a one-line field hid the
             only part Show changes. */}
         <textarea
@@ -124,10 +130,6 @@ export const WebhookSecretUrlSection = ({
           onFocus={(event) => event.currentTarget.select()}
         />
       </div>
-      <p className="flex items-center gap-1.5 border-t border-slate-100 px-3 py-2 text-xs text-slate-500">
-        <LockIcon className="size-3.5 shrink-0" aria-hidden />
-        {t("workspace.workflows.webhook_secret_url_private")}
-      </p>
       <ConfirmationModal
         open={isConfirmOpen}
         setOpen={setIsConfirmOpen}
@@ -149,6 +151,6 @@ export const WebhookSecretUrlSection = ({
         }
         Icon={RefreshCwIcon}
       />
-    </section>
+    </InspectorCard>
   );
 };

@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/lib/cn";
+import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import {
   type TWorkflowCanvasDirection,
   WORKFLOW_CANVAS_HORIZONTAL,
@@ -107,7 +108,7 @@ export const WorkflowNodeCard = ({
         // On the Runs view's canvas, the shown run's result for this step sits above the card.
         data.runBadge && "relative"
       )}
-      style={isHorizontal ? { height: WORKFLOW_CANVAS_HORIZONTAL.cardHeight } : undefined}>
+      style={isHorizontal ? { minHeight: WORKFLOW_CANVAS_HORIZONTAL.cardHeight } : undefined}>
       <Handle
         type="target"
         position={isHorizontal ? Position.Left : Position.Top}
@@ -150,8 +151,14 @@ export const WorkflowNodeCard = ({
       {menu}
       {children}
       {data.runBadge ? (
-        <span className="absolute -top-6 right-0">
-          <Badge text={data.runBadge.label} type={data.runBadge.type} size="tiny" />
+        // A small gap above the card, so the badge doesn't sit on its border or focus ring.
+        <span className="absolute -top-8 right-0">
+          <Badge
+            text={data.runBadge.label}
+            type={data.runBadge.type}
+            size="tiny"
+            icon={data.runBadge.tick ? <RunBadgeTick tick={data.runBadge.tick} /> : undefined}
+          />
         </span>
       ) : null}
     </div>

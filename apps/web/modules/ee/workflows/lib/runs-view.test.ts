@@ -29,9 +29,8 @@ describe("getWorkflowRunsPath", () => {
 });
 
 describe("toRunsViewListFilters", () => {
-  test("lists every run of the workflow, or only live or only Test runs", () => {
-    expect(toRunsViewListFilters("wf1", "all")).toEqual({ workflowId: "wf1" });
-    expect(toRunsViewListFilters("wf1", "live")).toEqual({ workflowId: "wf1", isDryRun: false });
+  test("lists the workflow's Runs, or its Test runs", () => {
+    expect(toRunsViewListFilters("wf1", "runs")).toEqual({ workflowId: "wf1", isDryRun: false });
     expect(toRunsViewListFilters("wf1", "test")).toEqual({ workflowId: "wf1", isDryRun: true });
   });
 });

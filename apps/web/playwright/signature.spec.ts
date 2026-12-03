@@ -15,6 +15,7 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * **Signature element, end to end (ENG-6810).**
@@ -76,20 +77,18 @@ const createSurvey = async (
 ): Promise<string> => {
   if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
 
-  const survey = await prisma.survey.create({
+  const survey = await seedPublishedSurvey({
+    workspaceId: owner.workspaceId,
+    userId: owner.id,
+    name: data.name,
+    elements: "none",
     data: {
-      workspaceId: owner.workspaceId,
-      createdBy: owner.id,
-      name: data.name,
-      type: "link",
-      status: "inProgress",
       welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
       blocks: data.blocks as unknown as Prisma.InputJsonValue[],
       endings: [
         { id: createId(), type: "endScreen", headline: i18nValue("Thank you!") },
       ] as unknown as Prisma.InputJsonValue[],
     },
-    select: { id: true },
   });
 
   return survey.id;

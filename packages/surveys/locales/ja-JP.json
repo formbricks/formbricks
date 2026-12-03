@@ -79,6 +79,7 @@
     "max_length": "{max}文字以内で入力してください",
     "max_selections": "{max}個以内のオプションを選択してください",
     "max_value": "{max}以下の値を入力してください",
+    "maximum_options_ranked": "順位付けできる選択肢は{max}個までです",
     "min_length": "{min}文字以上入力してください",
     "min_selections": "{min}個以上のオプションを選択してください",
     "min_value": "{min}以上の値を入力してください",

@@ -230,6 +230,45 @@ export const buildTestRequestInput = (
   return { config, ...(payload ? { variables: { payload } } : {}) };
 };
 
+export type TTestRequestBlocker = "url" | "body_method" | "body_json" | "secret_value";
+
+const isAbsoluteHttpUrl = (url: string): boolean => {
+  try {
+    const { protocol } = new URL(url);
+    return protocol === "https:" || protocol === "http:";
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * What a Send test request still needs, first problem only, or null when it can be sent: the same
+ * checks Enable makes for this step (`checkHttpRequest`) — an absolute http(s) URL, a body only on a
+ * method that sends one and then valid JSON, and a value for every locked header (stored, or typed).
+ */
+export const getTestRequestBlocker = (
+  config: TWorkflowHttpRequestActionConfig
+): TTestRequestBlocker | null => {
+  if (!isAbsoluteHttpUrl(config.url.trim())) return "url";
+  const body = typeof config.body === "string" ? config.body.trim() : "";
+  if (body !== "") {
+    if (!WORKFLOW_HTTP_METHODS_WITH_BODY.has(config.method)) return "body_method";
+    try {
+      JSON.parse(body);
+    } catch {
+      return "body_json";
+    }
+  }
+  const missingSecret = config.headers.some(
+    (header) =>
+      header.secret === true &&
+      !header.secretId &&
+      header.isSet !== true &&
+      (header.value === undefined || header.value === "")
+  );
+  return missingSecret ? "secret_value" : null;
+};
+
 /**
  * The definition as the server will hold it, for the editor's live readiness check. The API reads a
  * stored secret back as `{secret: true, isSet: true}` with no `secretId`, and a typed value gets one

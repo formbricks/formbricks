@@ -1,9 +1,14 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getSessionTokensByUserId } from "@/modules/auth/lib/auth-session-repository";
-import { revokeSessionByToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
+import {
+  retrySessionCacheCleanup,
+  revokeSessionByToken,
+  revokeUserSessionsExcept,
+} from "@/modules/auth/lib/session-revocation";
 
 const mocks = vi.hoisted(() => ({
   deleteSessions: vi.fn(),
+  deleteUserSessions: vi.fn(),
 }));
 
 vi.mock("@/modules/auth/lib/auth-session-repository", () => ({
@@ -13,7 +18,7 @@ vi.mock("@/modules/auth/lib/auth-session-repository", () => ({
 vi.mock("@/modules/auth/lib/auth", () => ({
   auth: {
     $context: Promise.resolve({
-      internalAdapter: { deleteSessions: mocks.deleteSessions },
+      internalAdapter: { deleteSessions: mocks.deleteSessions, deleteUserSessions: mocks.deleteUserSessions },
     }),
   },
 }));
@@ -124,5 +129,30 @@ describe("revokeSessionByToken", () => {
     await expect(revokeSessionByToken(token)).rejects.toThrow();
 
     expect(mocks.deleteSessions).not.toHaveBeenCalled();
+  });
+});
+
+describe("retrySessionCacheCleanup", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test("reruns Better Auth's cleanup for the user and reports success", async () => {
+    mocks.deleteUserSessions.mockResolvedValue(undefined);
+
+    expect(await retrySessionCacheCleanup("user_1")).toBe(true);
+    expect(mocks.deleteUserSessions).toHaveBeenCalledWith("user_1");
+  });
+
+  test("reports failure without throwing when the store is still failing, logging no message", async () => {
+    mocks.deleteUserSessions.mockRejectedValue(new Error("Socket closed for revoked-sessions-before-user_1"));
+    const { logger } = await import("@formbricks/logger");
+
+    expect(await retrySessionCacheCleanup("user_1")).toBe(false);
+    expect(logger.error).toHaveBeenCalledWith(
+      { userId: "user_1", err: expect.objectContaining({ errName: "Error" }) },
+      expect.any(String)
+    );
+    expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("Socket closed");
   });
 });

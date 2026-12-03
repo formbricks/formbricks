@@ -92,6 +92,7 @@ import {
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
 } from "./validation";
+import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
 const ZSurveyEndingBase = z.object({
   id: z.cuid2(),
@@ -1492,6 +1493,21 @@ const validateCtaElement = (
   );
 };
 
+/** A Maximum ranked rule has to fit the question's other rules and its options (ENG-7428). */
+const validateRankingRules = (
+  element: TElementOfType<TSurveyElementTypeEnum.Ranking>,
+  loc: TElementLocation
+): void => {
+  const rules = element.validation?.rules ?? [];
+  getMaxRankedIssues(rules, element.choices.length).forEach(({ ruleIndex, issue }) => {
+    loc.ctx.addIssue({
+      code: "custom",
+      message: `${MAX_RANKED_ISSUE_MESSAGES[issue]} in question ${String(loc.elementIndex + 1)} of block ${String(loc.blockIndex + 1)}`,
+      path: elementPath(loc, "validation", "rules", ruleIndex, "params", "max"),
+    });
+  });
+};
+
 const validateMatrixElement = (
   element: TElementOfType<TSurveyElementTypeEnum.Matrix>,
   loc: TElementLocation
@@ -1570,8 +1586,11 @@ const validateElementByType = (element: TSurveyElement, loc: TElementLocation): 
       break;
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
+      validateElementChoices(element, loc);
+      break;
     case TSurveyElementTypeEnum.Ranking:
       validateElementChoices(element, loc);
+      validateRankingRules(element, loc);
       break;
     case TSurveyElementTypeEnum.Consent:
       addElementLabelIssueAt(
@@ -4608,6 +4627,18 @@ export type TSurveyCreateInput = z.input<typeof ZSurveyCreateInput>;
 
 export type TSurveyEditorTabs = "elements" | "flow" | "styling" | "language" | "settings" | "followUps";
 
+/**
+ * The respondent a summary sample links to. `unavailable`: the workspace no longer reaches the contact
+ * (another contact directory, or none), so the sample shows the identifier saved on the response, unlinked.
+ */
+const ZSurveySummaryContact = z
+  .object({
+    id: ZId,
+    userId: z.string().optional(),
+    unavailable: z.boolean().optional(),
+  })
+  .nullable();
+
 export const ZSurveyElementSummaryOpenText = z.object({
   type: z.literal(TSurveyElementTypeEnum.OpenText),
   element: ZSurveyOpenTextElement,
@@ -4617,12 +4648,7 @@ export const ZSurveyElementSummaryOpenText = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4658,12 +4684,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )
@@ -4826,12 +4847,7 @@ export const ZSurveyElementSummaryDate = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4848,12 +4864,7 @@ export const ZSurveyElementSummaryFileUpload = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4872,12 +4883,7 @@ export const ZSurveyElementSummarySignature = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4933,12 +4939,7 @@ export const ZSurveyElementSummaryHiddenFields = z.object({
     z.object({
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4955,12 +4956,7 @@ export const ZSurveyElementSummaryAddress = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4977,12 +4973,7 @@ export const ZSurveyElementSummaryContactInfo = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -5004,12 +4995,7 @@ export const ZSurveyElementSummaryRanking = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )

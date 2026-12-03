@@ -10,13 +10,18 @@ import {
 } from "@formbricks/types/segment";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { andVisibleSurveys, buildHiddenSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { getWorkspaceContactDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import {
+  collectChangedFilterSurveyIds,
   collectSegmentFilterSurveyIds,
+  findBlockedHiddenFilterIds,
+  findUnchangedSurveyFilterIds,
   restoreHiddenSurveyIds,
 } from "@/modules/ee/contacts/segments/lib/filter-survey-ids";
 import { PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
-  getSegment,
+  getOtherWorkspaceSurveyIds,
+  getSegmentInWorkspace,
   getSegmentsByIds,
   isNestedByAnotherSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
@@ -24,6 +29,7 @@ import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
   isResourceFilter,
 } from "@/modules/ee/contacts/segments/lib/utils";
+import { whereSegmentsOfWorkspace } from "./segment-scope";
 
 /**
  * Collects the segment ids a parsed filter tree references, at any depth. Iterative: this also runs on
@@ -83,13 +89,10 @@ export const PRIVATE_SEGMENT_NESTED_MESSAGE = "A segment filter can't use a surv
  * a private segment are refused, but data written before that rule can hold one, and the private segment's
  * own survey save (with `survey.write` on that survey alone) would then change the nesting surveys' audience.
  * The nesting set can only shrink now, so a read before the write is not a race an attacker can start.
- * @throws {InvalidInputError} When another segment of the workspace nests `segmentId`
+ * @throws {InvalidInputError} When another segment of its directory nests `segmentId`
  */
-export const assertPrivateSegmentNotNestedElsewhere = async (
-  segmentId: string,
-  workspaceId: string
-): Promise<void> => {
-  if (await isNestedByAnotherSegment(workspaceId, segmentId)) {
+export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string): Promise<void> => {
+  if (await isNestedByAnotherSegment(segmentId)) {
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
   }
 };
@@ -259,9 +262,71 @@ export const assertSurveyInteractionSurveyIds = (
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => assertSurveysInWorkspace(collectSurveyIdsFromSegmentFilters(filters), workspaceId, visibleSurveyWhere);
 
+/** Which of `surveyIds` a segment `workspaceId` reaches (`whereSegmentsOfWorkspace`) already names. */
+const getSurveyIdsNamedBySegmentsOfWorkspace = async (
+  workspaceId: string,
+  surveyIds: string[]
+): Promise<Set<string>> => {
+  const directory = await getWorkspaceContactDirectory(workspaceId);
+  if (!directory) return new Set();
+  const segments = await prisma.segment.findMany({
+    where: whereSegmentsOfWorkspace(workspaceId, directory.id),
+    select: { filters: true },
+  });
+  const named = new Set(segments.flatMap(({ filters }) => collectSegmentFilterSurveyIds(filters)));
+  return new Set(surveyIds.filter((surveyId) => named.has(surveyId)));
+};
+
+/**
+ * `assertSurveyInteractionSurveyIds` for a new segment, whose filters may be copied from a segment the
+ * workspace reaches ("Save as new segment", decision 24). Like an edit, an id copied that way may name a
+ * survey of another workspace on the directory and stays; any other id must be a survey of `workspaceId`
+ * the caller sees. A survey outside the directory is never allowed.
+ * @throws {InvalidInputError} When a survey is neither copied nor found in the workspace for the caller
+ */
+export const assertNewSegmentSurveyInteractionSurveyIds = async (
+  filters: TBaseFilters,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput = {}
+) => {
+  const surveyIds = collectSurveyIdsFromSegmentFilters(filters);
+  const otherWorkspaceIds = await getOtherWorkspaceSurveyIds(
+    workspaceId,
+    surveyIds.filter((surveyId) => ZId.safeParse(surveyId).success)
+  );
+  const copiedIds =
+    otherWorkspaceIds.length > 0
+      ? await getSurveyIdsNamedBySegmentsOfWorkspace(workspaceId, otherWorkspaceIds)
+      : new Set<string>();
+  return assertSurveysInWorkspace(
+    surveyIds.filter((surveyId) => !copiedIds.has(surveyId)),
+    workspaceId,
+    visibleSurveyWhere
+  );
+};
+
+/**
+ * `assertSurveyInteractionSurveyIds` for an edit of a stored tree: only the ids the edit adds must be
+ * surveys of `workspaceId` the caller sees. A shared segment is edited from every workspace of its
+ * directory (decision 24), so a stored id can name a survey of another workspace; it was checked when it
+ * was added there, and it stays.
+ * @throws {InvalidInputError} When an added survey is not found in the workspace or not visible to the caller
+ */
+export const assertAddedSurveyInteractionSurveyIds = (
+  filters: TBaseFilters,
+  storedFilters: TBaseFilters,
+  workspaceId: string,
+  visibleSurveyWhere: Prisma.SurveyWhereInput = {}
+) => {
+  const storedIds = new Set(collectSegmentFilterSurveyIds(storedFilters));
+  const addedIds = collectSurveyIdsFromSegmentFilters(filters).filter((surveyId) => !storedIds.has(surveyId));
+  return assertSurveysInWorkspace(addedIds, workspaceId, visibleSurveyWhere);
+};
+
 /**
  * `filters` as saved, with the stored survey ids this caller may not see put back into the filters
- * they came from (see `restoreHiddenSurveyIds`). One query over the stored tree's ids.
+ * they came from (see `restoreHiddenSurveyIds`). A survey of another workspace on the directory is not
+ * hidden: the editor shows it as "Survey in another workspace" (decision 24), so removing it there sticks.
  */
 export const restoreHiddenSegmentSurveyIds = async (
   filters: TBaseFilters,
@@ -271,17 +336,30 @@ export const restoreHiddenSegmentSurveyIds = async (
 ): Promise<TBaseFilters> => {
   const storedIds = [...new Set(collectSegmentFilterSurveyIds(storedFilters))];
   if (storedIds.length === 0) return filters;
-  const visible = await prisma.survey.findMany({
-    where: { AND: [{ workspaceId, id: { in: storedIds } }, visibleSurveyWhere] },
-    select: { id: true },
-  });
-  return restoreHiddenSurveyIds(filters, storedFilters, new Set(visible.map((survey) => survey.id)));
+  const [visible, otherWorkspaceIds] = await Promise.all([
+    prisma.survey.findMany({
+      where: { AND: [{ workspaceId, id: { in: storedIds } }, visibleSurveyWhere] },
+      select: { id: true },
+    }),
+    // A draft may have stored a value that is not an id: it names no survey anywhere.
+    getOtherWorkspaceSurveyIds(
+      workspaceId,
+      storedIds.filter((surveyId) => ZId.safeParse(surveyId).success)
+    ),
+  ]);
+  const visibleIds = new Set([...visible.map((survey) => survey.id), ...otherWorkspaceIds]);
+  // ENG-6955: a filter that holds a hidden survey and was edited or duplicated cannot take it back.
+  const unchanged = findUnchangedSurveyFilterIds(filters, storedFilters, visibleIds);
+  if (findBlockedHiddenFilterIds(filters, storedFilters, visibleIds, unchanged).length > 0) {
+    throw new InvalidInputError(SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE);
+  }
+  return restoreHiddenSurveyIds(filters, storedFilters, visibleIds, unchanged);
 };
 
 /**
  * Every survey id the tree's `specific` survey-interaction filters name, at any depth and through nested
  * segment filters, the way evaluation resolves them (`buildSegmentFilterWhereClause`): a segment is
- * followed once, and a missing one or another workspace's reads nothing.
+ * followed once, and a missing one or another directory's reads nothing.
  */
 /** The survey ids a `specific` survey-interaction filter names; none for `any` or a half-built node. */
 const specificSurveyIdsOf = (resource: TSegmentFilter): string[] => {
@@ -295,7 +373,7 @@ const specificSurveyIdsOf = (resource: TSegmentFilter): string[] => {
 
 /**
  * The filters of a nested segment as evaluation reads them, or `null` when it reads nothing: a dangling or
- * malformed reference matches nobody, and another workspace's segment is ignored
+ * malformed reference matches nobody, and a segment of another directory than the workspace's is ignored
  * (`buildSegmentFilterWhereClause`).
  */
 const getNestedSegmentFilters = async (
@@ -303,8 +381,7 @@ const getNestedSegmentFilters = async (
   workspaceId: string
 ): Promise<TBaseFilters | null> => {
   try {
-    const nested = await getSegment(segmentId);
-    return nested.workspaceId === workspaceId ? nested.filters : null;
+    return (await getSegmentInWorkspace(segmentId, workspaceId)).filters;
   } catch (error) {
     if (error instanceof ResourceNotFoundError || error instanceof ValidationError) return null;
     throw error;
@@ -315,7 +392,8 @@ const collectReachableSurveyIds = async (
   filters: TBaseFilters,
   workspaceId: string,
   surveyIds: Set<string>,
-  visitedSegmentIds: Set<string>
+  visitedSegmentIds: Set<string>,
+  includeDirect = true
 ): Promise<void> => {
   // Draft saves skip filter validation (`updateSurveyDraft`), so every node is read defensively: a
   // half-built one names no survey.
@@ -323,9 +401,9 @@ const collectReachableSurveyIds = async (
   for (const filter of filters) {
     const resource = filter?.resource;
     if (Array.isArray(resource)) {
-      await collectReachableSurveyIds(resource, workspaceId, surveyIds, visitedSegmentIds);
+      await collectReachableSurveyIds(resource, workspaceId, surveyIds, visitedSegmentIds, includeDirect);
     } else if (resource && isResourceFilter(resource)) {
-      await collectFromLeaf(resource, workspaceId, surveyIds, visitedSegmentIds);
+      await collectFromLeaf(resource, workspaceId, surveyIds, visitedSegmentIds, includeDirect);
     }
   }
 };
@@ -334,10 +412,11 @@ const collectFromLeaf = async (
   resource: TSegmentFilter,
   workspaceId: string,
   surveyIds: Set<string>,
-  visitedSegmentIds: Set<string>
+  visitedSegmentIds: Set<string>,
+  includeDirect: boolean
 ): Promise<void> => {
   if (resource.root?.type === "surveyInteraction") {
-    for (const surveyId of specificSurveyIdsOf(resource)) surveyIds.add(surveyId);
+    if (includeDirect) for (const surveyId of specificSurveyIdsOf(resource)) surveyIds.add(surveyId);
     return;
   }
   if (resource.root?.type !== "segment") return;
@@ -358,23 +437,33 @@ const findHiddenSurvey = (where: Prisma.SurveyWhereInput) =>
 const getReachableSurveyIds = async (
   filters: TBaseFilters,
   workspaceId: string,
-  segmentId?: string
+  segmentId?: string,
+  includeDirect = true
 ): Promise<Set<string>> => {
   const reachable = new Set<string>();
-  await collectReachableSurveyIds(filters, workspaceId, reachable, new Set(segmentId ? [segmentId] : []));
+  await collectReachableSurveyIds(
+    filters,
+    workspaceId,
+    reachable,
+    new Set(segmentId ? [segmentId] : []),
+    includeDirect
+  );
   return reachable;
 };
 
-/** Whether any of `surveyIds` is a survey of `workspaceId` that `buildHiddenSurveyWhere` hides from `actor`. */
+/**
+ * Whether any of `surveyIds` is a survey `buildHiddenSurveyWhere` hides from `actor`, in whichever
+ * workspace it is. A shared segment can name surveys of the directory's other workspaces, and a filter
+ * that names one matches on its responses and displays all the same.
+ */
 const anySurveyHiddenFrom = async (
   surveyIds: ReadonlyArray<string>,
-  workspaceId: string,
   hiddenSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<boolean> => {
   for (let i = 0; i < surveyIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
     const batch = surveyIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
     // Sequential on purpose: the first hidden survey decides, and no further query runs.
-    const batchWhere: Prisma.SurveyWhereInput = { id: { in: batch }, workspaceId, AND: [hiddenSurveyWhere] };
+    const batchWhere: Prisma.SurveyWhereInput = { id: { in: batch }, AND: [hiddenSurveyWhere] };
     if (await findHiddenSurvey(batchWhere)) return true; // NOSONAR
   }
   return false;
@@ -401,7 +490,7 @@ export const segmentFiltersReadHiddenSurvey = async (
   const hiddenSurveyWhere = buildHiddenSurveyWhere(actor);
   if (!hiddenSurveyWhere) return false;
   const reachable = await getReachableSurveyIds(filters, workspaceId, segmentId);
-  return anySurveyHiddenFrom([...reachable], workspaceId, hiddenSurveyWhere);
+  return anySurveyHiddenFrom([...reachable], hiddenSurveyWhere);
 };
 
 /**
@@ -412,14 +501,14 @@ export const segmentFiltersReadHiddenSurvey = async (
  * or manager, cost no query.
  */
 export const isPrivateSegmentOfHiddenSurvey = async (
-  segment: Pick<TSegment, "isPrivate" | "surveys" | "workspaceId">,
+  segment: Pick<TSegment, "isPrivate" | "surveys">,
   actor: TSurveyActorContext
 ): Promise<boolean> => {
   if (!segment.isPrivate) return false;
   const hiddenSurveyWhere = buildHiddenSurveyWhere(actor);
   if (!hiddenSurveyWhere) return false;
   if (segment.surveys.length === 0) return true;
-  return anySurveyHiddenFrom(segment.surveys, segment.workspaceId, hiddenSurveyWhere);
+  return anySurveyHiddenFrom(segment.surveys, hiddenSurveyWhere);
 };
 
 export const SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE =
@@ -459,18 +548,31 @@ export const getSurveyIdsReadBySegments = async (
   return reachable;
 };
 
-/** The survey ids `filters` reads that `storedFilters` did not, nested segments followed in both. */
+/**
+ * The survey ids `filters` reads that `storedFilters` did not (ENG-6955). Judged per filter, not by a set
+ * difference: every survey a `specific` survey-interaction filter names counts as added unless that filter
+ * carries its stored ids over unchanged (`findUnchangedSurveyFilterIds`), so a survey the stored tree also
+ * reads elsewhere does not excuse an edited or duplicated filter. Only the surveys reached through nested
+ * segments keep the set difference, followed in both trees.
+ */
 export const getAddedSegmentSurveyIds = async (
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
   workspaceId: string,
   segmentId?: string
 ): Promise<string[]> => {
-  const [next, stored] = await Promise.all([
-    getReachableSurveyIds(filters, workspaceId, segmentId),
-    getReachableSurveyIds(storedFilters, workspaceId, segmentId),
+  const [nextViaSegments, storedViaSegments] = await Promise.all([
+    getReachableSurveyIds(filters, workspaceId, segmentId, false),
+    getReachableSurveyIds(storedFilters, workspaceId, segmentId, false),
   ]);
-  return [...next].filter((surveyId) => !stored.has(surveyId));
+  const unchanged = findUnchangedSurveyFilterIds(filters, storedFilters);
+  // A value that is not an id can name no survey (a draft may have stored one), as in `specificSurveyIdsOf`.
+  const changedIds = collectChangedFilterSurveyIds(filters, unchanged).filter(
+    (surveyId) => ZId.safeParse(surveyId).success
+  );
+  const added = new Set(changedIds);
+  for (const surveyId of nextViaSegments) if (!storedViaSegments.has(surveyId)) added.add(surveyId);
+  return [...added];
 };
 
 /**
@@ -490,7 +592,7 @@ export const assertAddedSegmentSurveyFiltersVisible = async (
   const hiddenSurveyWhere = buildHiddenSurveyWhere(actor);
   if (!hiddenSurveyWhere) return;
   const added = await getAddedSegmentSurveyIds(filters, storedFilters, workspaceId, segmentId);
-  if (await anySurveyHiddenFrom(added, workspaceId, hiddenSurveyWhere)) {
+  if (await anySurveyHiddenFrom(added, hiddenSurveyWhere)) {
     throw new InvalidInputError(SEGMENT_FILTERS_READ_HIDDEN_SURVEY_MESSAGE);
   }
 };

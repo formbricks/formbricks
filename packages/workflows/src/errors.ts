@@ -37,6 +37,10 @@ export type WorkflowProblemCode = (typeof WORKFLOW_PROBLEM_CODES)[number];
 export interface WorkflowInvalidParam {
   name: string;
   reason: string;
+  /** Machine-readable issue code from `InvalidParam.yml`, e.g. `read_only_field`. */
+  code?: string;
+  /** The submitted value the issue is about. Kept out of `reason` so it is never interpolated. */
+  identifier?: string;
 }
 
 const PROBLEM_JSON = "application/problem+json";
@@ -121,6 +125,26 @@ export class WorkflowConflictError extends WorkflowApiError {
 export class WorkflowInvalidStateError extends WorkflowApiError {
   readonly status = 422;
   readonly code = "invalid_workflow_state" as const;
+}
+
+/** 409 for an `updatedAt` precondition the stored workflow no longer meets (ENG-3080). */
+export const staleWorkflowError = (currentUpdatedAt: Date): WorkflowConflictError =>
+  new WorkflowConflictError(
+    `The workflow was modified since it was last read; updatedAt is now ${currentUpdatedAt.toISOString()}. Re-read the workflow and retry.`
+  );
+
+/**
+ * 422 when a patch changes a server-owned field the resource returns (ENG-3080). Echoing the value GET
+ * returned is accepted, so a fetched workflow can be sent straight back; a different value is refused
+ * per field with `read_only_field` rather than silently ignored, so a genuine mistake still surfaces.
+ */
+export class WorkflowReadOnlyFieldError extends WorkflowApiError {
+  readonly status = 422;
+  readonly code = "unprocessable_content" as const;
+
+  constructor(invalidParams: WorkflowInvalidParam[]) {
+    super("The request changes fields that are read-only.", invalidParams);
+  }
 }
 
 /**

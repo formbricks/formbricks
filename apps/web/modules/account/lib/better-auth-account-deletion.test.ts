@@ -8,6 +8,7 @@ import { markInstanceSetupCompleted } from "@/lib/instance/service";
 import { deleteOrganization, getOrganizationsWhereUserIsSingleOwner } from "@/lib/organization/service";
 import { capturePostHogEvent } from "@/lib/posthog";
 import { deleteBrevoCustomerByEmail } from "@/modules/auth/lib/brevo";
+import { trackPostCommit } from "@/modules/auth/lib/post-commit-outcome";
 import { getIsMultiOrgEnabled } from "@/modules/ee/license-check/lib/utils";
 import { sendAccountDeletedEmail } from "@/modules/email";
 import {
@@ -17,12 +18,16 @@ import {
 import { queueAccountDeletionAuditEvent } from "./account-deletion-audit";
 import {
   accountDeletionAfterDelete,
+  accountDeletionAfterUserDelete,
   accountDeletionBeforeDelete,
   accountDeletionConfig,
   requireDeletionConfirmationBeforeHandler,
+  settleAccountDeletionWithoutHook,
 } from "./better-auth-account-deletion";
 
-vi.mock("@formbricks/database", () => ({ prisma: { invite: { deleteMany: vi.fn() } } }));
+vi.mock("@formbricks/database", () => ({
+  prisma: { invite: { deleteMany: vi.fn() }, user: { findUnique: vi.fn() } },
+}));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
 vi.mock("@/lib/authzed/organization-membership", () => ({
   deleteUserOrganizationRelationships: vi.fn(),
@@ -151,6 +156,95 @@ describe("accountDeletionBeforeDelete", () => {
   });
 });
 
+describe("accountDeletionBeforeDelete deletion candidate", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(prisma.invite.deleteMany).mockResolvedValue({ count: 0 });
+    vi.mocked(requestEmailAuditErasureBeforeUserDeletion).mockResolvedValue(undefined);
+    vi.mocked(markInstanceSetupCompleted).mockResolvedValue(undefined);
+  });
+
+  test("records the user as this request's deletion candidate once every guard has passed", async () => {
+    vi.mocked(getOrganizationsWhereUserIsSingleOwner).mockResolvedValue([]);
+
+    const outcome = await trackPostCommit(() => accountDeletionBeforeDelete(user));
+
+    expect(outcome.deletionCandidate).toBe(user);
+  });
+
+  test("records no candidate for a deletion the sole-owner guard blocks", async () => {
+    vi.mocked(getOrganizationsWhereUserIsSingleOwner).mockResolvedValue([{ id: "org-1" }] as never);
+    vi.mocked(getIsMultiOrgEnabled).mockResolvedValue(false);
+
+    const outcome = await trackPostCommit(() => accountDeletionBeforeDelete(user));
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.deletionCandidate).toBeUndefined();
+  });
+});
+
+describe("settleAccountDeletionWithoutHook", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.useFakeTimers();
+    vi.mocked(deleteBrevoCustomerByEmail).mockResolvedValue(undefined);
+    vi.mocked(queueAccountDeletionAuditEvent).mockResolvedValue(undefined);
+    vi.mocked(sendAccountDeletedEmail).mockResolvedValue(true);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("runs the follow-ups and reports the deletion when the user's row is gone", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+
+    expect(await settleAccountDeletionWithoutHook(user)).toEqual({
+      kind: "account-deletion",
+      userId: "user-1",
+    });
+
+    expect(deleteBrevoCustomerByEmail).toHaveBeenCalledOnce();
+    expect(queueAccountDeletionAuditEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "success", targetUserId: "user-1" })
+    );
+    await vi.runAllTimersAsync();
+    expect(sendAccountDeletedEmail).toHaveBeenCalledOnce();
+  });
+
+  test("leaves the failure standing when the user's row is still there", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({ id: "user-1" } as never);
+
+    expect(await settleAccountDeletionWithoutHook(user)).toBeUndefined();
+
+    expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();
+    expect(queueAccountDeletionAuditEvent).not.toHaveBeenCalled();
+  });
+
+  test("still reports the deletion when a follow-up throws, logged", async () => {
+    vi.mocked(prisma.user.findUnique).mockResolvedValue(null);
+    vi.mocked(queueAccountDeletionAuditEvent).mockRejectedValue(new Error("audit down"));
+
+    expect(await settleAccountDeletionWithoutHook(user)).toEqual({
+      kind: "account-deletion",
+      userId: "user-1",
+    });
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Account deletion follow-ups failed"
+    );
+  });
+
+  test("leaves the failure standing, logged, when the row can't be checked", async () => {
+    vi.mocked(prisma.user.findUnique).mockRejectedValue(new Error("db down"));
+
+    expect(await settleAccountDeletionWithoutHook(user)).toBeUndefined();
+
+    expect(logger.error).toHaveBeenCalled();
+    expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();
+  });
+});
+
 describe("accountDeletionAfterDelete", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -267,11 +361,51 @@ afterEach(() => {
 });
 
 describe("accountDeletionConfig", () => {
-  test("is enabled, wires both hooks, and sets no global delete-verification email", () => {
+  test("is enabled, wires the guard, and sets no afterDelete or global delete-verification email", () => {
     expect(accountDeletionConfig.enabled).toBe(true);
     expect(accountDeletionConfig.beforeDelete).toBe(accountDeletionBeforeDelete);
-    expect(accountDeletionConfig.afterDelete).toBe(accountDeletionAfterDelete);
+    // The post-commit cleanup runs from `databaseHooks.user.delete.after` instead, so it can't run twice.
+    expect("afterDelete" in accountDeletionConfig).toBe(false);
     expect("sendDeleteAccountVerification" in accountDeletionConfig).toBe(false);
+  });
+});
+
+describe("accountDeletionAfterUserDelete", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(deleteBrevoCustomerByEmail).mockResolvedValue(undefined);
+    vi.mocked(queueAccountDeletionAuditEvent).mockResolvedValue(undefined);
+    vi.mocked(sendAccountDeletedEmail).mockResolvedValue(true);
+  });
+
+  // `isBootstrapAdmin` is declared `returned: false` in auth.ts, like here: never audited.
+  const row = { ...user, isBootstrapAdmin: "marker" };
+  const options = {
+    user: { additionalFields: { isBootstrapAdmin: { type: "string", required: false, returned: false } } },
+  } as const;
+  const context = (path: string | undefined) => (path ? { path, context: { options } } : null);
+
+  test.each(["/delete-user", "/delete-user/callback"])(
+    "runs the cleanup once for %s, auditing Better Auth's user output",
+    async (path) => {
+      await accountDeletionAfterUserDelete(row, context(path));
+
+      expect(deleteBrevoCustomerByEmail).toHaveBeenCalledOnce();
+      expect(queueAccountDeletionAuditEvent).toHaveBeenCalledOnce();
+      const { oldUser } = vi.mocked(queueAccountDeletionAuditEvent).mock.calls[0][0];
+      expect(oldUser).toMatchObject({ id: user.id, email: user.email });
+      expect(oldUser).not.toHaveProperty("isBootstrapAdmin");
+    }
+  );
+
+  test.each([
+    ["another route", "/admin/remove-user"],
+    ["no request (a background sweep)", undefined],
+  ])("does nothing for a deletion from %s", async (_, path) => {
+    await accountDeletionAfterUserDelete(row, context(path));
+
+    expect(deleteBrevoCustomerByEmail).not.toHaveBeenCalled();
+    expect(queueAccountDeletionAuditEvent).not.toHaveBeenCalled();
   });
 });
 

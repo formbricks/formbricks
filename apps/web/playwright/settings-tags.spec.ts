@@ -40,7 +40,6 @@ test.describe("Workspace tags settings @slow", () => {
     const doomed = await prisma.tag.create({ data: { workspaceId, name: `Doomed ${run}` } });
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     await page.goto(`/workspaces/${workspaceId}/settings/workspace/tags`, {
       waitUntil: "domcontentloaded",
     });

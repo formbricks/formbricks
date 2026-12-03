@@ -79,6 +79,7 @@
     "max_length": "Ne adjon meg többet {max} karakternél",
     "max_selections": "Ne válasszon {max} lehetőségnél többet",
     "max_value": "Adjon meg olyan értéket, amely nem nagyobb mint {max}",
+    "maximum_options_ranked": "Kérjük, hogy legfeljebb {max} lehetőséget szíveskedjék rangsorolni.",
     "min_length": "Adjon meg legalább {min} karaktert",
     "min_selections": "Válasszon legalább {min} lehetőséget",
     "min_value": "Adjon meg olyan értéket, amely legalább {min}",

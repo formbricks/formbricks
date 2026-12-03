@@ -1,24 +1,8 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey } from "./utils/seed";
 import { clearAllFilters, setTableSort, tableRow, toggleQuickFilter } from "./utils/table-toolbar";
-
-const getUserIdForEmail = async (email: string) => {
-  const user = await prisma.user.findUnique({
-    where: {
-      email,
-    },
-    select: {
-      id: true,
-    },
-  });
-
-  if (!user) {
-    throw new Error(`User not found for email: ${email}`);
-  }
-
-  return user.id;
-};
 
 const getWorkspaceIdsForEmail = async (email: string) => {
   const user = await prisma.user.findUnique({
@@ -60,30 +44,6 @@ const getWorkspaceIdsForEmail = async (email: string) => {
   };
 };
 
-const createSurveySeed = async ({
-  workspaceId,
-  userId,
-  name,
-  status = "draft",
-  type = "link",
-}: {
-  workspaceId: string;
-  userId: string;
-  name: string;
-  status?: "draft" | "inProgress" | "paused" | "completed";
-  type?: "link" | "app";
-}) => {
-  return prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy: userId,
-      name,
-      status,
-      type,
-    },
-  });
-};
-
 test.describe("Survey overview", () => {
   test("loads surveys, applies filters and sort, and paginates with load more", async ({ page, users }) => {
     const timestamp = Date.now();
@@ -98,15 +58,10 @@ test.describe("Survey overview", () => {
       name,
       workspaceName: "Overview Workspace",
     });
-    const userId = await getUserIdForEmail(email);
+    const { id: userId, workspaceId } = user;
+    if (!workspaceId) throw new Error("Workspace not seeded for the test user");
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId =
-      /\/workspaces\/([^/]+)\/surveys/.exec(page.url())?.[1] ??
-      (() => {
-        throw new Error("Unable to determine workspace id from surveys URL");
-      })();
 
     const surveyDefinitions: Array<{
       name: string;
@@ -129,16 +84,17 @@ test.describe("Survey overview", () => {
     ];
 
     for (const surveyDefinition of surveyDefinitions) {
-      await createSurveySeed({
+      await seedPublishedSurvey({
         workspaceId,
         userId,
         name: surveyDefinition.name,
         status: surveyDefinition.status,
         type: surveyDefinition.type,
+        elements: "none",
       });
     }
 
-    await page.reload();
+    await page.goto(`/workspaces/${workspaceId}/surveys`);
     await expect(page.getByText(targetSurveyName, { exact: true })).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(pausedSurveyName, { exact: true })).toBeVisible();
     await expect(page.getByText(appSurveyName, { exact: true })).toBeVisible();
@@ -196,34 +152,23 @@ test.describe("Survey overview", () => {
       email,
       name,
       workspaceName: "Delete Workspace",
+      skipSurveySeed: true,
     });
-    const userId = await getUserIdForEmail(email);
+    const { id: userId, workspaceId } = user;
+    if (!workspaceId) throw new Error("Workspace not seeded for the test user");
 
-    await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
-    const workspaceId =
-      /\/workspaces\/([^/]+)\/surveys/.exec(page.url())?.[1] ??
-      (() => {
-        throw new Error("Unable to determine workspace id from surveys URL");
-      })();
-    const survey = await createSurveySeed({
+    // The workspace's only survey, so deleting it empties the list. List rows only: the overview never
+    // opens these surveys, so they carry no elements.
+    const survey = await seedPublishedSurvey({
       workspaceId,
       userId,
       name: surveyName,
       status: "draft",
-      type: "link",
+      elements: "none",
     });
 
-    await prisma.survey.deleteMany({
-      where: {
-        workspaceId,
-        id: {
-          not: survey.id,
-        },
-      },
-    });
-
-    await page.reload();
+    await user.login();
+    await page.goto(`/workspaces/${workspaceId}/surveys`);
     await expect(page.getByText(surveyName, { exact: true })).toBeVisible({ timeout: 10000 });
 
     let releaseDeleteRequest: (() => void) | undefined;
@@ -311,25 +256,27 @@ test.describe("Survey overview", () => {
       },
     });
 
-    await user.login();
-    await page.goto(`/workspaces/${workspaceId}/surveys`);
-
-    await createSurveySeed({
+    // Unowned: an owner may manage their own survey, and the read-only role is what this test is about.
+    await seedPublishedSurvey({
       workspaceId,
       userId,
+      ownerId: null,
       name: linkSurveyName,
       status: "paused",
-      type: "link",
+      elements: "none",
     });
-    await createSurveySeed({
+    await seedPublishedSurvey({
       workspaceId,
       userId,
+      ownerId: null,
       name: appSurveyName,
       status: "completed",
       type: "app",
+      elements: "none",
     });
 
-    await page.reload();
+    await user.login();
+    await page.goto(`/workspaces/${workspaceId}/surveys`);
     const linkRow = tableRow(page, "survey-list-table", linkSurveyName);
     await linkRow.locator("[data-testid='survey-dropdown-trigger']").click();
     await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeVisible();

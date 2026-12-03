@@ -1038,6 +1038,67 @@ describe("validateElementResponse", () => {
       expect(validateElementResponse(element, ["Price"], "en").valid).toBe(false);
     });
 
+    test("Minimum ranked 1 with Maximum ranked 3 accepts 1 to 3 ranked and refuses 0 or 4 (ENG-7428)", () => {
+      const element = {
+        id: "brands",
+        type: TSurveyElementTypeEnum.Ranking,
+        headline: { default: "Rank up to three brands" },
+        required: true,
+        shuffleOption: "none",
+        choices: ["A", "B", "C", "D", "E"].map((label) => ({
+          id: label.toLowerCase(),
+          label: { default: label },
+        })),
+        validation: {
+          logic: "and",
+          rules: [
+            { id: "min", type: "minRanked", params: { min: 1 } },
+            { id: "max", type: "maxRanked", params: { max: 3 } },
+          ],
+        },
+      } as unknown as TSurveyRankingElement;
+
+      for (const answer of [["A"], ["A", "B"], ["A", "B", "C"]]) {
+        expect(validateElementResponse(element, answer, "en").valid).toBe(true);
+      }
+      expect(validateElementResponse(element, [], "en").errors.map((error) => error.ruleId)).toEqual([
+        "required",
+      ]);
+      expect(
+        validateElementResponse(element, ["A", "B", "C", "D"], "en").errors.map((error) => error.ruleType)
+      ).toEqual(["maxRanked"]);
+    });
+
+    test('Maximum ranked holds under "any is true" logic too, while the other rules stay alternatives', () => {
+      const element = {
+        id: "brands",
+        type: TSurveyElementTypeEnum.Ranking,
+        headline: { default: "Rank up to three brands" },
+        required: true,
+        shuffleOption: "none",
+        choices: ["A", "B", "C", "D", "E"].map((label) => ({
+          id: label.toLowerCase(),
+          label: { default: label },
+        })),
+        validation: {
+          logic: "or",
+          rules: [
+            { id: "min", type: "minRanked", params: { min: 2 } },
+            { id: "max", type: "maxRanked", params: { max: 3 } },
+          ],
+        },
+      } as unknown as TSurveyRankingElement;
+
+      expect(
+        validateElementResponse(element, ["A", "B", "C", "D"], "en").errors.map((error) => error.ruleType)
+      ).toEqual(["maxRanked"]);
+      expect(validateElementResponse(element, ["A", "B", "C"], "en").valid).toBe(true);
+      // Minimum ranked is still one alternative among the rest: alone, it fails, and nothing else passes.
+      expect(validateElementResponse(element, ["A"], "en").errors.map((error) => error.ruleType)).toEqual([
+        "minRanked",
+      ]);
+    });
+
     test("answers naming a Hidden row or choice by id are left out too, as API callers may send them", () => {
       const matrixAnswer = { flights: "great", hotel: "okay", visa: "okay" };
       expect(validateElementResponse(tripMatrix({ hidden: true }), matrixAnswer, "en").valid).toBe(true);

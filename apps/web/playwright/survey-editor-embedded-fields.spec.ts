@@ -1,6 +1,7 @@
 import { type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
 import {
   addEmbeddedField,
@@ -144,7 +145,7 @@ test.describe("Survey editor Embedded Data definitions @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
     const surveyId = await createSurveyFromScratch(page);
 
     await openQuestionCard(page, "What would you like to know?");
@@ -279,7 +280,6 @@ test.describe("Embedded Data library @slow", () => {
 
     const user = await users.create();
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
     const { workspaceId } = user;
     if (!workspaceId) throw new Error("Workspace not seeded for the test user");
     const libraryUrl = `/workspaces/${workspaceId}/settings/workspace/embedded-data`;
@@ -287,10 +287,13 @@ test.describe("Embedded Data library @slow", () => {
     const storedField = (key: string) => prisma.embeddedData.findFirst({ where: { workspaceId, key } });
 
     const createLibraryField = async (name: string) => {
-      await page.getByRole("button", { name: "New field" }).click();
+      // Retried: the first call is the first click on the page, and one that lands before hydration is
+      // dropped.
       const dialog = page.getByRole("dialog");
+      const nameInput = dialog.getByRole("textbox", { name: "Name" });
+      await clickUntilVisible(page.getByRole("button", { name: "New field" }), nameInput);
       // The key writes itself from the name.
-      await dialog.getByRole("textbox", { name: "Name" }).fill(name);
+      await nameInput.fill(name);
       await dialog.getByRole("button", { name: "Create field" }).click();
       await expect(libraryRow(name)).toBeVisible();
     };

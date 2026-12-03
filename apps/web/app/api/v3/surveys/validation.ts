@@ -4,6 +4,7 @@ import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { type TCodeIssue, validateSurveyCodes } from "@formbricks/types/surveys/codes";
 import { validateStartLogic } from "@formbricks/types/surveys/start-logic-validation";
 import { getTextContent } from "@formbricks/types/surveys/validation";
+import { getSurveyMaxRankedIssues } from "@formbricks/types/surveys/validation-rules";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { checkForInvalidMediaInBlocks } from "@/lib/survey/utils";
 import { isInternalI18nString, isPlainObject } from "./guards";
@@ -386,6 +387,16 @@ function toCodeInvalidParam(issue: TCodeIssue): InvalidParam {
 }
 
 /**
+ * ENG-7428: a ranking's Maximum ranked rule against its other rules and options, for the write paths
+ * that skip `surveyRefinement` (PATCH, block routes, MCP). Same checks and wording as the refinement.
+ */
+export function getV3SurveyMaxRankedInvalidParams(document: TV3SurveyDocument): InvalidParam[] {
+  return getSurveyMaxRankedIssues(
+    document.blocks as unknown as Parameters<typeof getSurveyMaxRankedIssues>[0]
+  ).map(({ path, message }) => ({ name: path.join("."), reason: message }));
+}
+
+/**
  * ENG-6932: rules before the first question, judged by the same validator the editor and
  * `surveyRefinement` use (D3), since PATCH, the block routes and MCP skip the refinement. A jump to a
  * block or ending that does not exist is a `dangling_reference` on the action's `target`, like a
@@ -530,7 +541,8 @@ export function validateV3SurveyDocument(
   invalidParams.push(
     ...getV3SurveyCyclicLogicInvalidParams(document.blocks, precedence),
     ...getV3SurveyCodeInvalidParams(document),
-    ...getV3SurveyStartLogicInvalidParams(document, storedEmbeddedFields)
+    ...getV3SurveyStartLogicInvalidParams(document, storedEmbeddedFields),
+    ...getV3SurveyMaxRankedInvalidParams(document)
   );
 
   if (invalidParams.length > 0) {

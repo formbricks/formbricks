@@ -11,6 +11,7 @@ import {
   getSavedSecretHeaderNames,
   getSecretBoundHostMismatch,
   getSecretReplaceMode,
+  getTestRequestBlocker,
   getUrlVariableIssue,
   isPlainHttpUrl,
   methodSendsBody,
@@ -373,5 +374,41 @@ describe("settleUnstoredSecrets", () => {
 
     const typed = withHeaders([{ name: "Authorization", secret: true, value: "Bearer new" }]);
     expect(settleUnstoredSecrets(typed, withHeaders([]))).toBe(typed);
+  });
+});
+
+describe("getTestRequestBlocker", () => {
+  const ready = {
+    method: "POST" as const,
+    url: "https://api.example.com/tickets",
+    queryParameters: [],
+    headers: [],
+    body: '{"plan":"pro"}',
+    responseMode: "wait" as const,
+    continueOnError: false,
+  };
+
+  test("lets a complete request be sent", () => {
+    expect(getTestRequestBlocker(ready)).toBeNull();
+    expect(getTestRequestBlocker({ ...ready, body: null })).toBeNull();
+  });
+
+  test("needs an absolute http(s) URL", () => {
+    expect(getTestRequestBlocker({ ...ready, url: "" })).toBe("url");
+    expect(getTestRequestBlocker({ ...ready, url: "api.example.com/tickets" })).toBe("url");
+    expect(getTestRequestBlocker({ ...ready, url: "ftp://files.example.com" })).toBe("url");
+  });
+
+  test("refuses a body on a method that sends none, and a body that isn't JSON", () => {
+    expect(getTestRequestBlocker({ ...ready, method: "GET" })).toBe("body_method");
+    expect(getTestRequestBlocker({ ...ready, body: "{ not json" })).toBe("body_json");
+  });
+
+  test("needs a value for every locked header, stored or typed", () => {
+    const locked = { name: "Authorization", secret: true as const };
+    expect(getTestRequestBlocker({ ...ready, headers: [locked] })).toBe("secret_value");
+    expect(getTestRequestBlocker({ ...ready, headers: [{ ...locked, value: "" }] })).toBe("secret_value");
+    expect(getTestRequestBlocker({ ...ready, headers: [{ ...locked, value: "Bearer x" }] })).toBeNull();
+    expect(getTestRequestBlocker({ ...ready, headers: [{ ...locked, isSet: true }] })).toBeNull();
   });
 });

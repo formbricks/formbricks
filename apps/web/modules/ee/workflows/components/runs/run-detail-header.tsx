@@ -3,8 +3,8 @@
 import { useTranslation } from "react-i18next";
 import type { TWorkflowTriggerType } from "@formbricks/workflows";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
-import { Badge } from "@/modules/ui/components/badge";
 import { SheetDescription, SheetHeader, SheetTitle } from "@/modules/ui/components/sheet";
+import { TestRunFlask } from "./test-run-flask";
 
 interface RunDetailHeaderProps {
   workflowName: string | null;
@@ -37,7 +37,7 @@ export const RunDetailHeader = ({
             ? t("workspace.workflows.run_title", { name: workflowName })
             : t("common.workflow_runs")}
         </span>
-        {isDryRun ? <Badge text={t("workspace.workflows.run_test_badge")} type="gray" size="tiny" /> : null}
+        {isDryRun ? <TestRunFlask /> : null}
       </SheetTitle>
       <SheetDescription>{[trigger, source].filter(Boolean).join(" · ")}</SheetDescription>
       {children}

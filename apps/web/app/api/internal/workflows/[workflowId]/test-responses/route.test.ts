@@ -97,7 +97,16 @@ beforeEach(() => {
     definition: { schemaVersion: 1, trigger: responseTrigger, nodes: [], edges: [] },
   });
   mocks.surveyFindUnique.mockResolvedValue({
-    blocks: [{ id: "b1", elements: [{ id: "q1" }, { id: "q2" }] }],
+    name: "Customer NPS",
+    blocks: [
+      {
+        id: "b1",
+        elements: [
+          { id: "q1", type: "nps" },
+          { id: "q2", type: "openText", headline: { default: "<p>What should we <b>improve</b>?</p>" } },
+        ],
+      },
+    ],
   });
   mocks.surveyFindMany.mockResolvedValue([]);
   mocks.queryRaw.mockResolvedValue(makeRows(21));
@@ -119,9 +128,13 @@ describe("GET /api/internal/workflows/{workflowId}/test-responses", () => {
       finished: true,
       endingId: null,
       firstAnswer: "answer 0",
+      firstAnswerQuestion: "What should we improve?",
+      firstAnswerQuestionType: "openText",
     });
     expect(body.data[1]).toMatchObject({ finished: false });
     expect(body.meta.nextCursor).toEqual(expect.any(String));
+    // The survey's name, so the picker can say whose responses these are.
+    expect((body.meta as Record<string, unknown>).surveyName).toBe("Customer NPS");
 
     // The survey is the trigger's, looked up within the workflow's workspace.
     expect(mocks.surveyFindUnique).toHaveBeenCalledWith(
@@ -140,7 +153,10 @@ describe("GET /api/internal/workflows/{workflowId}/test-responses", () => {
     const response = await get(`?cursor=${first.meta.nextCursor}`);
 
     expect(response.status).toBe(200);
-    expect(((await response.json()) as { meta: unknown }).meta).toEqual({ nextCursor: null });
+    expect(((await response.json()) as { meta: unknown }).meta).toEqual({
+      nextCursor: null,
+      surveyName: "Customer NPS",
+    });
     expect(lastQuery().values).toEqual([
       SURVEY_ID,
       new Date("2026-11-16T12:00:40.000Z"),

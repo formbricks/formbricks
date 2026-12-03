@@ -34,7 +34,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { CATEGORY_CHIP_CLASS_NAMES } from "./workflow-node-card";
 
 interface WorkflowAddStepMenuProps {
@@ -78,18 +78,18 @@ export const WorkflowStepPickerItems = ({
 
   const logic: TStepOption[] = [
     {
-      stepType: "if_else",
-      category: "flow",
-      icon: GitBranchIcon,
-      label: t("workspace.workflows.if_else"),
-      description: t("workspace.workflows.if_else_description"),
-    },
-    {
       stepType: "filter",
       category: "flow",
       icon: FilterIcon,
       label: t("workspace.workflows.filter"),
       description: t("workspace.workflows.filter_description"),
+    },
+    {
+      stepType: "if_else",
+      category: "flow",
+      icon: GitBranchIcon,
+      label: t("workspace.workflows.if_else"),
+      description: t("workspace.workflows.if_else_description"),
     },
     {
       stepType: "switch",
@@ -202,11 +202,11 @@ export const WorkflowAddStepMenu = ({
   if (!canAddStep && !onPaste) {
     return (
       // A disabled button gets no pointer events; the renderer's wrapping span carries the tooltip.
-      <TooltipRenderer
+      <InfoTooltipRenderer
         triggerClass="inline-flex"
         tooltipContent={t("workspace.workflows.step_limit_reached", { count: WORKFLOW_LIMITS.maxSteps })}>
         {trigger}
-      </TooltipRenderer>
+      </InfoTooltipRenderer>
     );
   }
 

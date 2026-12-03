@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import { AuthenticationError } from "@formbricks/types/errors";
 import { WorkspaceContextWrapper } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
-import { SurveysQueryClientProvider } from "@/app/(app)/workspaces/[workspaceId]/surveys/query-client-provider";
 import { ENTERPRISE_LICENSE_REQUEST_FORM_URL, IS_FORMBRICKS_CLOUD } from "@/lib/constants";
+import { ApiQueryClientProvider } from "@/modules/api/components/api-query-client-provider";
 import { CreativesAccessProvider } from "@/modules/ee/creatives/components/creatives-access-provider";
 import { getCreativesAccess } from "@/modules/ee/creatives/lib/access";
 import { getWorkspaceAuth, workspaceIdLayoutChecks } from "@/modules/workspaces/lib/utils";
@@ -48,9 +48,10 @@ const SurveyEditorWorkspaceLayout = async (props: {
       }}>
       <div className="flex h-screen flex-col">
         <div className="h-full overflow-y-auto bg-slate-50">
-          <SurveysQueryClientProvider>
+          {/* Nothing here is prefetched on the server, so queries keep refetching on mount (staleTime 0). */}
+          <ApiQueryClientProvider staleTime={0}>
             <CreativesAccessProvider access={creativesAccess}>{children}</CreativesAccessProvider>
-          </SurveysQueryClientProvider>
+          </ApiQueryClientProvider>
         </div>
       </div>
     </WorkspaceContextWrapper>

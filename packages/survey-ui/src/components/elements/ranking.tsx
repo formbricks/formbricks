@@ -61,6 +61,11 @@ interface RankingProps {
   otherValue?: string;
   /** Callback when the 'other' input value changes */
   onOtherValueChange?: (value: string) => void;
+  /**
+   * The most options the respondent may rank. Once that many are ranked, the unranked options can't be
+   * picked until one is un-ranked; ranked ones stay movable and removable.
+   */
+  maxRanked?: number;
 }
 
 interface RankingOtherInputProps {
@@ -80,6 +85,8 @@ interface RankingItemProps {
   onItemClick: (item: RankingOption) => void;
   onMove: (itemId: string, direction: "up" | "down") => void;
   disabled: boolean;
+  /** This item is unranked and the ranking is full: it can't be added until another is un-ranked. */
+  isAddBlocked?: boolean;
   dir?: TextDirection;
   otherInput?: RankingOtherInputProps;
 }
@@ -138,10 +145,13 @@ function RankingItem({
   onItemClick,
   onMove,
   disabled,
+  isAddBlocked,
   dir,
   otherInput,
 }: Readonly<RankingItemProps>): React.ReactNode {
   const isRanked = rankedIds.includes(item.id);
+  // Disabled outright, or unranked while the ranking is full: either way it can't be picked now.
+  const isInactive = disabled || isAddBlocked;
   const rankIndex = rankedIds.indexOf(item.id);
   const isFirst = isRanked && rankIndex === 0;
   const isLast = isRanked && rankIndex === rankedIds.length - 1;
@@ -162,7 +172,7 @@ function RankingItem({
         // ring, painted on the item's button by survey-ui's globals.css.
         "hover:bg-option-hover-bg",
         isRanked && "bg-option-selected-bg border-brand",
-        disabled && "cursor-not-allowed opacity-50"
+        isInactive && "hover:bg-option-bg cursor-not-allowed opacity-50"
       )}>
       <div className="flex h-12 items-center">
         <button
@@ -170,15 +180,15 @@ function RankingItem({
           onClick={() => {
             onItemClick(item);
           }}
-          disabled={disabled}
+          disabled={isInactive}
+          // A disabled button receives no key events, so no inactive check is needed here.
           onKeyDown={(e) => {
-            if (disabled) return;
             if (e.key === " " || e.key === "Enter") {
               e.preventDefault();
               onItemClick(item);
             }
           }}
-          className="group flex h-full grow items-center gap-4 text-start focus:outline-none"
+          className="group flex h-full grow items-center gap-4 text-start focus:outline-none disabled:cursor-not-allowed"
           aria-label={isRanked ? `Remove ${item.label} from ranking` : `Add ${item.label} to ranking`}>
           <span
             data-fb-part={FB_PART.optionControl}
@@ -260,6 +270,7 @@ function Ranking({
   otherOptionPlaceholder = "Please specify",
   otherValue = "",
   onOtherValueChange,
+  maxRanked,
 }: Readonly<RankingProps>): React.JSX.Element {
   const errorAria = getElementErrorAria(inputId, errorMessage);
 
@@ -277,11 +288,14 @@ function Ranking({
     return options.filter((opt) => !rankedIds.includes(opt.id));
   }, [options, rankedIds]);
 
+  const isRankingFull = maxRanked !== undefined && rankedIds.length >= maxRanked;
+
   // Handle item click (add to ranking or remove from ranking)
   const handleItemClick = (item: RankingOption): void => {
     if (disabled) return;
 
     const isAlreadyRanked = rankedIds.includes(item.id);
+    if (!isAlreadyRanked && isRankingFull) return;
     const newRankedIds = isAlreadyRanked ? rankedIds.filter((id) => id !== item.id) : [...rankedIds, item.id];
 
     onChange(newRankedIds);
@@ -350,6 +364,7 @@ function Ranking({
                 onItemClick={handleItemClick}
                 onMove={handleMove}
                 disabled={disabled}
+                isAddBlocked={isRankingFull && !rankedIds.includes(item.id)}
                 dir={dir}
                 otherInput={
                   item.id === otherOptionId && onOtherValueChange

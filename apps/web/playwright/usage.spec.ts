@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 /**
  * The organization Usage page end to end: sidebar → page → the internal usage route → counts. The counting
@@ -21,24 +22,17 @@ test.describe("Organization usage", () => {
 
     const northAmerica = await prisma.workspace.create({ data: { name: "North America", organizationId } });
     const seedResponses = async (surveyWorkspaceId: string, count: number, createdAt: Date) => {
-      const survey = await prisma.survey.create({
-        data: {
-          workspaceId: surveyWorkspaceId,
-          createdBy: user.id,
-          name: "Usage survey",
-          status: "inProgress",
-          type: "link",
-        },
+      const survey = await seedPublishedSurvey({
+        workspaceId: surveyWorkspaceId,
+        userId: user.id,
+        name: "Usage survey",
       });
-      await prisma.response.createMany({
-        data: Array.from({ length: count }, (_, n) => ({
-          surveyId: survey.id,
-          // Partial responses count too.
-          finished: n % 2 === 0,
-          data: {},
-          createdAt,
-        })),
-      });
+      // Partial responses count too.
+      await Promise.all(
+        Array.from({ length: count }, (_, n) =>
+          seedResponse({ surveyId: survey.id, finished: n % 2 === 0, extra: { createdAt } })
+        )
+      );
     };
     const now = new Date();
     const twoYearsAgo = new Date(Date.UTC(now.getUTCFullYear() - 2, 5, 1));
@@ -47,7 +41,6 @@ test.describe("Organization usage", () => {
     await seedResponses(northAmerica.id, 3, now);
 
     await user.login();
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
 
     const total = page.getByTestId("usage-total-row");
     const rowFor = (name: string) => page.getByTestId("usage-workspaces-table").getByRole("row", { name });
