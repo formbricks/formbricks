@@ -1,5 +1,5 @@
 import "server-only";
-import { APIError, type createAuthMiddleware, getAuthoritativeSessionFromCtx } from "better-auth/api";
+import { APIError, type createAuthMiddleware } from "better-auth/api";
 
 type AuthHookContext = Parameters<Parameters<typeof createAuthMiddleware>[0]>[0];
 
@@ -24,12 +24,19 @@ export const TWO_FACTOR_VERIFY_SIGN_IN_ONLY_CODE = "TWO_FACTOR_VERIFY_SIGN_IN_ON
  * (`/api/internal/users/me/two-factor/*`) call `auth.api.verifyTOTP` and `verifyBackupCode` in-process,
  * which carries no `request`, behind their own password check, rate limit and audit. A new in-process
  * caller with a session gets no such check from here, so it has to bring its own.
+ *
+ * A session is recognised by its signed cookie, not by looking it up: Better Auth turns a failed session
+ * read into "no session", so a lookup would let the request through whenever the store hiccups. Sessions
+ * only ever arrive as that cookie here (no bearer plugin), and the login form never carries one.
  */
 export const refuseHttpVerifyWithSessionBeforeHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (!VERIFY_PATHS.has(ctx.path) || !ctx.request) return;
 
-  const session = await getAuthoritativeSessionFromCtx(ctx);
-  if (!session?.user?.id) return;
+  const sessionToken = await ctx.getSignedCookie(
+    ctx.context.authCookies.sessionToken.name,
+    ctx.context.secret
+  );
+  if (!sessionToken) return;
 
   throw new APIError("FORBIDDEN", {
     message: "Manage two-factor authentication in your account settings.",
