@@ -8041,11 +8041,21 @@ paths:
       operationId: listWorkspacesV3
       summary: List workspaces
       description: |
-        Returns every workspace the caller can access, ordered by name, each with the contact directory it uses (`contactDirectoryId`, `null` when it has none). For a session, the workspaces of every organization the user belongs to that they can read, plus those where they are a Dashboard Viewer; for an API key, the workspaces of its organization it holds a permission on. Takes no input: any query parameter answers **400**.
+        Returns every workspace the caller can access, ordered by name, each with the contact directory it uses (`contactDirectoryId`, `null` when it has none). For a session, the workspaces of every organization the user belongs to that they can read, plus those where they are a Dashboard Viewer; for an API key, the workspaces of its organization it holds a permission on. Takes only `limit` and `cursor`: any other query parameter answers **400**.
 
-        **Not paginated.** A caller's workspaces are bounded by its memberships or key grants, so the whole list comes back at once: `meta.nextCursor` is always `null` and `meta.totalCount` counts the list.
+        **Pagination** orders by name (case-insensitive), then id. The `cursor` is opaque and bound to the caller it was issued to; another caller's cursor, or a forged one, answers **400** naming `cursor`. `meta.nextCursor` being `null` is the only end-of-collection signal.
       tags:
         - V3 Workspaces
+      parameters:
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250). Treat `meta.nextCursor` as the only end-of-collection signal.
+        - $ref: '#/components/parameters/CursorQuery'
       responses:
         '200':
           description: Workspaces retrieved successfully
@@ -8071,18 +8081,7 @@ paths:
                     items:
                       $ref: '#/components/schemas/WorkspaceListItem'
                   meta:
-                    type: object
-                    additionalProperties: false
-                    required:
-                      - nextCursor
-                      - totalCount
-                    properties:
-                      nextCursor:
-                        type: 'null'
-                        description: Always `null`; the list is not paginated.
-                      totalCount:
-                        type: integer
-                        minimum: 0
+                    $ref: '#/components/schemas/WorkspaceListMeta'
               examples:
                 workspaces:
                   summary: Two workspaces sharing a contact directory, and one without
@@ -8101,8 +8100,8 @@ paths:
                         organizationId: clorg123456789012345678901
                         contactDirectoryId: clcd1234567890123456789012
                     meta:
+                      limit: 50
                       nextCursor: null
-                      totalCount: 3
         '400':
           $ref: '#/components/responses/V3BadRequest'
         '401':
@@ -20076,6 +20075,11 @@ components:
             - 'null'
           format: cuid2
           description: The contact directory the workspace uses, or `null` when it has none. Its contacts, attribute keys and segments are shared with every other workspace linked to the same directory.
+    WorkspaceListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for workspaces — pagination only.
     WorkspaceCustomCssResource:
       type: object
       description: 'A workspace''s shared survey CSS (ENG-3641): editable source for authorized readers, never compiled output. It applies to every survey in the workspace, beneath each survey''s own CSS.'

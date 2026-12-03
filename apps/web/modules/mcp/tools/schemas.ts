@@ -40,6 +40,7 @@ import {
   ZV3SurveyCustomCss,
 } from "@/app/api/v3/surveys/schemas";
 import { ZV3WorkspaceCustomCssPatchBody } from "@/app/api/v3/workspaces/lib/custom-css-schemas";
+import { MCP_MAX_CURSOR_LENGTH } from "./audience-schemas";
 import { confirmArgument, confirmArgumentFor } from "./confirm-argument";
 
 /**
@@ -606,18 +607,33 @@ export const ZMcpDeleteSurveyInput = z
   })
   .strict();
 
-// list_workspaces takes no arguments — it returns the workspaces the authenticated caller can access.
-//
-// The one schema where `.strict()` buys no ENG-2256 protection: with no declared keys there is nothing to
-// misspell, so this is uniformity rather than a fix. Kept strict anyway, as a deliberate call rather than an
-// oversight, but the asymmetry is worth knowing if a client ever trips on it. It advertises
-// `{"type":"object","properties":{},"additionalProperties":false}`, and a client that pads a zero-argument
-// call with a placeholder key would now fail here where v1 dropped it — costly out of proportion, because
-// this is the discovery tool every workspace-scoped tool takes its `workspaceId` from, so losing it looks
-// like the whole server being broken. Raised in review on #8859; no such client is confirmed, and our own
-// QA only exercises Claude Code, so treat a report of "the Formbricks MCP server won't connect" from
-// another client as a reason to look here first.
-export const ZMcpListWorkspacesInput = z.object({}).strict();
+// list_workspaces takes only a page: it returns the workspaces the authenticated caller can access. Both
+// fields are optional, so a zero-argument call (every client's first) keeps working. Strict, so a
+// misspelled key is refused rather than ignored (ENG-2256). The default page is larger than the other
+// lists': this is the discovery tool every workspace-scoped tool takes its `workspaceId` from, and each
+// item is four short fields.
+export const MCP_LIST_WORKSPACES_MAX_LIMIT = 100;
+const MCP_LIST_WORKSPACES_DEFAULT_LIMIT = 50;
+
+export const ZMcpListWorkspacesInput = z
+  .object({
+    limit: z
+      .number()
+      .int()
+      .min(1)
+      .max(MCP_LIST_WORKSPACES_MAX_LIMIT)
+      .default(MCP_LIST_WORKSPACES_DEFAULT_LIMIT)
+      .describe(
+        `Maximum number of workspaces to return. Defaults to ${String(MCP_LIST_WORKSPACES_DEFAULT_LIMIT)}.`
+      ),
+    cursor: z
+      .string()
+      .min(1)
+      .max(MCP_MAX_CURSOR_LENGTH)
+      .optional()
+      .describe("Opaque pagination cursor (meta.nextCursor) from a previous list_workspaces response."),
+  })
+  .strict();
 
 // Feedback records live in the Hub, addressed by a tenant that is always resolved server-side from the
 // caller's workspace + feedback dataset. No schema here accepts a tenant_id; the Hub's `tenant_id` is

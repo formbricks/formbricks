@@ -2,7 +2,7 @@ import "server-only";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { computeFilterFingerprint } from "@/app/api/v3/lib/keyset-cursor";
-import { buildSortCursorPage, decodeSortCursor } from "@/app/api/v3/lib/sort-cursor";
+import { decodeSortCursor, pageBySortCursor } from "@/app/api/v3/lib/sort-cursor";
 import type { TV3ContactAttributeKeysListQuery } from "./parse-v3-contact-attribute-keys-list-query";
 
 /**
@@ -31,18 +31,6 @@ const SORTS: Record<TV3ContactAttributeKeysListQuery["sortBy"], TSortSpec> = {
   updatedAt: { value: (key) => key.updatedAt.toISOString(), direction: 1 },
   "-updatedAt": { value: (key) => key.updatedAt.toISOString(), direction: -1 },
 };
-
-/** Code-unit comparison: locale-independent, so every replica orders (and pages) identically. */
-const byCodeUnit = (a: string, b: string): number => {
-  if (a < b) return -1;
-  return a > b ? 1 : 0;
-};
-
-const comparePositions = (
-  a: { value: string; id: string },
-  b: { value: string; id: string },
-  direction: 1 | -1
-): number => (byCodeUnit(a.value, b.value) || byCodeUnit(a.id, b.id)) * direction;
 
 export const matchesContactAttributeKeyFilters = (
   key: TContactAttributeKey,
@@ -104,30 +92,17 @@ export function listContactAttributeKeysPage(
 ): { page: TContactAttributeKey[]; nextCursor: string | null; totalCount: number } {
   const sort = SORTS[query.sortBy];
   const fp = computeContactAttributeKeysFingerprint(workspaceId, query);
-  const position = (key: TContactAttributeKey) => ({ value: sort.value(key), id: key.id });
-
-  const matching = keys
-    .filter((key) => matchesContactAttributeKeyFilters(key, query))
-    .sort((a, b) => comparePositions(position(a), position(b), sort.direction));
-
-  let remaining = matching;
-  if (query.cursor) {
-    const decoded = decodeCursor(query.cursor, query.sortBy, fp);
-    // A name too long to carry in the token is re-read from the key it names.
-    const anchor = decoded.value === null ? keys.find((key) => key.id === decoded.id) : undefined;
-    if (decoded.value === null && !anchor) throw new InvalidInputError("The cursor is invalid.");
-    const cursor = anchor ? position(anchor) : { value: decoded.value as string, id: decoded.id };
-    remaining = matching.filter((key) => comparePositions(position(key), cursor, sort.direction) > 0);
-  }
-
-  const { page, nextCursor } = buildSortCursorPage({
-    rows: remaining.slice(0, query.limit + 1),
-    limit: query.limit,
-    kind: CONTACT_ATTRIBUTE_KEYS_CURSOR_KIND,
-    sortBy: query.sortBy,
-    fp,
-    sortValue: sort.value,
-  });
-
-  return { page, nextCursor, totalCount: matching.length };
+  return pageBySortCursor(
+    keys.filter((key) => matchesContactAttributeKeyFilters(key, query)),
+    {
+      limit: query.limit,
+      cursor: query.cursor,
+      kind: CONTACT_ATTRIBUTE_KEYS_CURSOR_KIND,
+      sortBy: query.sortBy,
+      fp,
+      sortValue: sort.value,
+      direction: sort.direction,
+      decodeCursor: (raw) => decodeCursor(raw, query.sortBy, fp),
+    }
+  );
 }

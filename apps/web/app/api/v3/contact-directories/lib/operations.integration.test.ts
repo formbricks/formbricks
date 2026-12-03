@@ -318,7 +318,10 @@ describe("what a contact directory reads as", () => {
 
 describe("GET /api/v3/workspaces", () => {
   test("lists the workspaces a key can access, each with the contact directory it uses", async () => {
-    const response = await listV3Workspaces(context(apiKeyAuth(layout.keys.workspaceOnly)));
+    const response = await listV3Workspaces({
+      ...context(apiKeyAuth(layout.keys.workspaceOnly)),
+      query: { limit: 50 },
+    });
     const body = (await response.json()) as { data: unknown[] };
     expect(body.data).toEqual([
       {
@@ -336,7 +339,10 @@ describe("GET /api/v3/workspaces", () => {
     });
     await synchronizeAuthzedIntegrationFixture();
 
-    const response = await listV3Workspaces(context(sessionOf(layout.users.owner)));
+    const response = await listV3Workspaces({
+      ...context(sessionOf(layout.users.owner)),
+      query: { limit: 50 },
+    });
     const body = (await response.json()) as { data: { id: string; contactDirectoryId: string | null }[] };
     expect(
       Object.fromEntries(body.data.map(({ id, contactDirectoryId }) => [id, contactDirectoryId]))
@@ -346,5 +352,31 @@ describe("GET /api/v3/workspaces", () => {
       [layout.workspaceC]: layout.directory3,
       [withoutDirectory.id]: null,
     });
+  });
+
+  test("pages a session's workspaces by name with a cursor bound to the caller", async () => {
+    const owner = sessionOf(layout.users.owner);
+    const walk: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const response = await listV3Workspaces({ ...context(owner), query: { limit: 2, cursor } });
+      const body = (await response.json()) as {
+        data: { name: string }[];
+        meta: { limit: number; nextCursor: string | null };
+      };
+      expect(body.meta.limit).toBe(2);
+      walk.push(...body.data.map(({ name }) => name));
+      cursor = body.meta.nextCursor ?? undefined;
+    } while (cursor);
+    expect(walk).toEqual(["A", "B", "C", "No directory"]);
+
+    const first = (await (await listV3Workspaces({ ...context(owner), query: { limit: 1 } })).json()) as {
+      meta: { nextCursor: string };
+    };
+    const rebound = await listV3Workspaces({
+      ...context(sessionOf(layout.users.manager)),
+      query: { limit: 1, cursor: first.meta.nextCursor },
+    });
+    expect(rebound.status).toBe(400);
   });
 });

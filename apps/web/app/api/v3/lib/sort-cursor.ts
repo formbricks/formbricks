@@ -139,3 +139,69 @@ export const buildSortCursorPage = <T extends { id: string }>({
     }),
   };
 };
+
+/** Code-unit comparison: locale-independent, so every replica orders (and pages) identically. */
+const byCodeUnit = (a: string, b: string): number => {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+};
+
+type TSortPosition = { value: string; id: string };
+
+/**
+ * Sort and page a collection already read whole, for a v3 list over a bounded reference set (a
+ * workspace's attribute keys, a caller's workspaces). Rows order by `sortValue`, then `id`, both by
+ * code unit, in `direction`; the cursor is the sort-bound kind above, so a page stays correct when
+ * the row it names is deleted or renamed between requests. A value too long for the token is re-read
+ * from the row it names.
+ *
+ * Throws `InvalidInputError` for a cursor that is malformed, was issued for another sort or filter set,
+ * or names a long-valued row that is gone; the operation answers it with a 400 naming `cursor`.
+ * `decodeCursor` replaces the sort-cursor decoding, for a list that still honours an older token.
+ */
+export const pageBySortCursor = <T extends { id: string }>(
+  rows: readonly T[],
+  options: {
+    limit: number;
+    cursor?: string;
+    kind: string;
+    sortBy: string;
+    fp: string;
+    sortValue: (row: T) => string;
+    direction?: 1 | -1;
+    decodeCursor?: (raw: string) => { value: string | null; id: string };
+  }
+): { page: T[]; nextCursor: string | null; totalCount: number } => {
+  const { limit, cursor, kind, sortBy, fp, sortValue, direction = 1 } = options;
+  const position = (row: T): TSortPosition => ({ value: sortValue(row), id: row.id });
+  const compare = (a: TSortPosition, b: TSortPosition): number =>
+    (byCodeUnit(a.value, b.value) || byCodeUnit(a.id, b.id)) * direction;
+
+  const ordered = [...rows].sort((a, b) => compare(position(a), position(b)));
+
+  let remaining = ordered;
+  if (cursor) {
+    const decoded = options.decodeCursor
+      ? options.decodeCursor(cursor)
+      : decodeSortCursor(cursor, { kind, sortBy, fp });
+    let after: TSortPosition;
+    if (decoded.value === null) {
+      const anchor = rows.find((row) => row.id === decoded.id);
+      if (!anchor) throw new InvalidInputError("The cursor is invalid.");
+      after = position(anchor);
+    } else {
+      after = { value: decoded.value, id: decoded.id };
+    }
+    remaining = ordered.filter((row) => compare(position(row), after) > 0);
+  }
+
+  const { page, nextCursor } = buildSortCursorPage({
+    rows: remaining.slice(0, limit + 1),
+    limit,
+    kind,
+    sortBy,
+    fp,
+    sortValue,
+  });
+  return { page, nextCursor, totalCount: ordered.length };
+};
