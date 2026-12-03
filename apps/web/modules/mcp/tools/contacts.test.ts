@@ -288,24 +288,28 @@ describe("scope and grant gating", () => {
   });
 
   test.each([
-    ["create_contact", "created", undefined],
-    ["update_contact", "updated", contactId],
-    ["bulk_upsert_contacts", "bulkCreated", contactDirectoryId],
-  ] as const)("a refused %s is audited as a failed %s attempt", async (name, action, targetId) => {
-    const auditLog = { status: "failure" } as { status: string; targetId?: string };
-    vi.mocked(buildV3AuditLog).mockReturnValue(auditLog as unknown as TV3AuditLog);
+    ["create_contact", "created", "contact", undefined],
+    ["update_contact", "updated", "contact", contactId],
+    // One audit for the whole batch, so its target is the directory the contacts were written to.
+    ["bulk_upsert_contacts", "bulkCreated", "contactDirectory", contactDirectoryId],
+  ] as const)(
+    "a refused %s is audited as a failed %s attempt",
+    async (name, action, targetType, targetId) => {
+      const auditLog = { status: "failure" } as { status: string; targetId?: string };
+      vi.mocked(buildV3AuditLog).mockReturnValue(auditLog as unknown as TV3AuditLog);
 
-    await call(name, INPUTS[name], oauthAuthInfo(["audience:read"]));
+      await call(name, INPUTS[name], oauthAuthInfo(["audience:read"]));
 
-    expect(buildV3AuditLog).toHaveBeenCalledWith(
-      expect.anything(),
-      action,
-      "contact",
-      ABSOLUTE_MCP_AUDIT_URL
-    );
-    expect(auditLog.targetId).toBe(targetId);
-    expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
-  });
+      expect(buildV3AuditLog).toHaveBeenCalledWith(
+        expect.anything(),
+        action,
+        targetType,
+        ABSOLUTE_MCP_AUDIT_URL
+      );
+      expect(auditLog.targetId).toBe(targetId);
+      expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
+    }
+  );
 
   test("bulk_upsert_contacts needs Contact attributes: Write too, since it creates missing keys", async () => {
     const result = await call(

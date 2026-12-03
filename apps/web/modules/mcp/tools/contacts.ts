@@ -174,7 +174,8 @@ export function registerContactTools(server: McpServer): void {
       ].join(" "),
       inputSchema: ZMcpBulkUpsertContactsInput,
       outputSchema: ZMcpBulkUpsertContactsOutput,
-      audit: { action: "bulkCreated", targetType: "contact", targetIdArg: "contactDirectoryId" },
+      // One audit for the whole batch: its target is the directory, the contact ids are in newObject.
+      audit: { action: "bulkCreated", targetType: "contactDirectory", targetIdArg: "contactDirectoryId" },
       // Overwritten values are gone; and risky (ENG-7009).
       annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
     },
@@ -186,7 +187,7 @@ export function registerContactTools(server: McpServer): void {
     async ({ contactDirectoryId, contacts }: TMcpBulkUpsertContactsInput, ctx) =>
       runMcpMutation(
         ctx,
-        { action: "bulkCreated", resource: "contact", logContext: { contactDirectoryId } },
+        { action: "bulkCreated", resource: "contactDirectory", logContext: { contactDirectoryId } },
         async ({ authentication, requestId, auditLog }) => {
           const body = parseOperationBody(ZV3BulkUpsertContactsBody, { contacts }, requestId);
           if (!body.ok) return body.response;

@@ -132,7 +132,8 @@ const toResultRow = (outcome: TBulkContactRowOutcome, index: number): TV3BulkUps
  * each row. A batch the rows can't all pass answers 422 and writes nothing: too many rows, a missing or
  * invalid matching key, a value repeated across rows, then (in the write's transaction) a bad new key,
  * a mistyped value or the directory's key cap. Charged once to the per-workspace write budget. Audited
- * once (`bulkCreated`), with the ids of the contacts created and updated, never their values.
+ * once (`bulkCreated` on the contact directory), with the ids of the contacts created and updated, never
+ * their values.
  */
 export async function bulkUpsertV3Contacts({
   contactDirectoryId,
