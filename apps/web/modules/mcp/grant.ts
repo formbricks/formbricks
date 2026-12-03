@@ -131,9 +131,11 @@ export const getMcpGrantPermissionsForScopes = (scopes: readonly string[]): TMcp
 };
 
 /**
- * The permissions that came with grants (Tags, and the Audience category). A grant nobody chose on a
- * consent screen never gives them, whatever the scopes (spec stories 40-41): the migration's grants for
- * connections made before grants, and the grants of `skipConsent` clients, which are never shown one.
+ * The permissions that came with grants (Tags, and the Audience category), and Contact directories. A
+ * grant nobody chose on a consent screen never gives them, whatever the scopes (spec stories 40-41): the
+ * migration's grants for connections made before grants, and the grants of `skipConsent` clients, which are
+ * never shown one. Such a grant is All access, so Contact directories on it would reach every directory of
+ * every organization of the user's (ENG-7746).
  */
 const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
   "tags",
@@ -141,12 +143,13 @@ const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
   "contactAttributes",
   "segments",
   "actionClasses",
+  "contactDirectories",
 ]);
 
 /**
  * The grant a connection gets without a consent screen: what its scopes give
- * ({@link getMcpGrantPermissionsForScopes}), with Tags and Audience at No access. The rule the grant
- * migration applied to every connection made before grants.
+ * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience and Contact directories at No access. The
+ * rule the grant migration applied to every connection made before grants.
  */
 export const getUnconsentedMcpGrantPermissions = (scopes: readonly string[]): TMcpGrantPermissions =>
   Object.fromEntries(

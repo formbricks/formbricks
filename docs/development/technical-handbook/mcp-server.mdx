@@ -158,7 +158,8 @@ minted while its user had no grant to the client), set when it is minted (`modul
 alone. Allow on the consent screen saves the grant; a client registered with `skipConsent` never sees that
 screen, so the same claim contributor gives the client one when it exchanges an authorization code, before
 the token is minted, by the migration's rule: All access, each permission at its scope family's level,
-Tags and Audience at No access. It creates one only when a permission remains after those exclusions (and a
+Tags, Audience and Contact directories at No access (an All access grant would otherwise reach every
+directory of every organization of the user's). It creates one only when a permission remains after those exclusions (and a
 Dashboard viewer's trimming): scopes that give nothing else mint a token without a grant, which `/api/mcp`
 refuses, and exchanging again with the same scopes gives the same. A sign-in code issued before a Revoke is refused at the exchange
 (`modules/auth/lib/oauth-revocation-marker.ts`), counting a code issued up to `REVOCATION_CLOCK_SKEW_MS` (5 s) after

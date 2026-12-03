@@ -4,6 +4,7 @@ import {
   MAX_MCP_GRANT_SELECTION_ID_LENGTH,
   capMcpGrantPermissions,
   getMcpGrantPermissionsForScopes,
+  getUnconsentedMcpGrantPermissions,
   isMcpGrantEmpty,
   isMcpGrantWithinCap,
   mcpGrantAllows,
@@ -147,6 +148,31 @@ describe("MAX_MCP_GRANT_SELECTION_ID_LENGTH", () => {
         parseRequestedMcpGrant({ permissions: { surveys: "read" }, access, [field]: [tooLong] })
       ).toBeNull();
     }
+  });
+});
+
+describe("getUnconsentedMcpGrantPermissions", () => {
+  // A grant nobody chose on a consent screen (a skipConsent client's) is All access: it would reach every
+  // directory of every organization of the user's, so Contact directories needs a user's choice (ENG-7746).
+  test("leaves Tags, Audience and Contact directories at No access, whatever the scopes", () => {
+    const permissions = getUnconsentedMcpGrantPermissions([
+      "surveys:read",
+      "tags:write",
+      "audience:write",
+      "organization:write",
+    ]);
+
+    for (const permission of [
+      "tags",
+      "contacts",
+      "contactAttributes",
+      "segments",
+      "actionClasses",
+      "contactDirectories",
+    ]) {
+      expect(permissions, permission).not.toHaveProperty(permission);
+    }
+    expect(permissions).toMatchObject({ surveys: "read", memberAttributes: "read", accessSettings: "read" });
   });
 });
 
