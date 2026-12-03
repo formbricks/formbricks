@@ -222,7 +222,6 @@ overrides:
   browserslist: 4.28.7
   '@faker-js/faker': 10.5.0
   '@ai-sdk/provider-utils': 4.0.33
-  engine.io@6: 6.6.12
   glob@10: 14.0.6
   glob@13: 14.0.6
 
