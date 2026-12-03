@@ -61,6 +61,31 @@ describe("acquireLock", () => {
     expect(mocks.tryLock.mock.calls.length).toBeGreaterThan(2);
   });
 
+  test("starts no attempt once the wait is over, even when the key has just been freed", async () => {
+    vi.useFakeTimers();
+    mocks.tryLock
+      .mockResolvedValueOnce({ ok: true, data: false })
+      .mockResolvedValue({ ok: true, data: true });
+
+    const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 250 }, LABEL);
+    await vi.advanceTimersByTimeAsync(260);
+
+    expect(await pending).toEqual({ status: "busy" });
+    expect(mocks.tryLock).toHaveBeenCalledOnce();
+  });
+
+  test("measures the wait on the monotonic clock, not the wall clock", async () => {
+    vi.useFakeTimers();
+    mocks.tryLock.mockResolvedValue({ ok: true, data: false });
+
+    const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 1_000 }, LABEL);
+    // The wall clock jumps back a minute; the wait still ends after one second.
+    vi.setSystemTime(Date.now() - 60_000);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    expect(await pending).toEqual({ status: "busy" });
+  });
+
   test("takes the lock once the holder gives it back within the wait", async () => {
     vi.useFakeTimers();
     mocks.tryLock

@@ -3685,7 +3685,7 @@ describe("organization-billing", () => {
       };
 
       beforeEach(() => {
-        vi.useFakeTimers({ toFake: ["setTimeout", "Date"] });
+        vi.useFakeTimers({ toFake: ["setTimeout", "Date", "performance"] });
       });
 
       afterEach(() => {

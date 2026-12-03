@@ -49,7 +49,8 @@ export const acquireLock = async (
   label: TLockLabel
 ): Promise<TLockAcquisition> => {
   const token = randomUUID();
-  const deadline = Date.now() + waitMs;
+  // Monotonic: a wall clock set back would stretch the wait.
+  const deadline = performance.now() + waitMs;
 
   for (;;) {
     const result = await cache.tryLock(key, token, ttlMs);
@@ -64,8 +65,10 @@ export const acquireLock = async (
     }
     if (result.data) return { status: "acquired", release: () => releaseLock(key, token, label) };
 
-    const remainingMs = deadline - Date.now();
+    const remainingMs = deadline - performance.now();
     if (remainingMs <= 0) return { status: "busy" };
     await sleep(Math.min(LOCK_RETRY_INTERVAL_MS, remainingMs));
+    // A timer can fire late: no attempt starts once the wait is over.
+    if (performance.now() >= deadline) return { status: "busy" };
   }
 };
