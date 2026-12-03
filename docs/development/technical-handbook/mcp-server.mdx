@@ -128,7 +128,8 @@ Supported scopes:
 | `responses:write`       | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`, `merge_tags`                                                                                                                                                                                                                                                           |
 | `dashboards:read`       | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
-| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` (read-only family: there is no `audience:write`)                                                                                                                                                                                                                                              |
+| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact` |
+| `audience:write`        | `create_contact`, `update_contact` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
 | `profile`               | User profile claims                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `email`                 | User email claim                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -290,7 +291,7 @@ The authorization server supports all of the above, but the MCP protected-resour
 (`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
 needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
 `feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
-`audience:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+`audience:read`, `audience:write`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
 from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
 (`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
 
@@ -407,6 +408,8 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_chart`, `duplicate_chart`                                                                                                                                                                           | `write` or `manage`, and write access to the feedback dataset                                                                                                                 |
 | `update_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | `write` or `manage`                                                                                                                                                           |
 | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`                                                                                     | `read`; all but `list_action_classes` also need the Contacts entitlement                                                                                                      |
+| `get_contact` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact`, `update_contact` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
 `feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
@@ -909,7 +912,13 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
 
 A family whose tools only read goes in `MCP_READ_ONLY_SCOPE_FAMILIES` instead of `MCP_SCOPE_FAMILIES`: it gets
 `<family>:read` and no write scope, its permissions offer only No access and Read, and both migrations grant only
-the read scope (`audience`, ENG-7151: 20261112130000 and 20261112130001).
+the read scope (`organization`, ENG-7479: 20261123130000 and 20261123130001).
+
+A read-only family that gains its first write tool moves to `MCP_SCOPE_FAMILIES` with two more migrations: one
+appends `<family>:write` to the MCP resource's `allowedScopes` (and lists it in `REPAIR_MIGRATIONS`), the other
+appends it to the registered clients that already hold an MCP write scope, skipping `skipConsent` clients. Audience
+did this in ENG-7746 (read: 20261112130000 and 20261112130001; write: 20261203140000 and 20261203140001); its
+permissions that gain a write tool move to `READ_WRITE`, and the rest (Action classes) stay `READ_ONLY`.
 
 ### What makes a tool good
 
@@ -2168,7 +2177,7 @@ Every write runs through `runMcpMutation`, so it leaves the same audit event as 
 ### Audience tools
 
 Five read-only, idempotent tools over the v3 Audience list operations (`modules/mcp/tools/audience.ts`), one per
-operation, with no write tools. Each declares its Audience permission at Read — Contacts, Contact attributes
+operation, and the single-contact tools below. Each list tool declares its Audience permission at Read — Contacts, Contact attributes
 (keys and values), Segments, Action classes — capped by `audience:read`. The operations own the access check
 and the Contacts entitlement (all but action classes), exactly as over REST.
 
@@ -2193,6 +2202,26 @@ directories permission is not needed and does not reach them. `list_action_class
   `isNotSet` take none, so a filter is never dropped silently.
 - **Untrusted text.** Contact attribute values are written by end users and SDK calls. The descriptions tell the
   agent to treat them as data; nothing on our side acts on them.
+
+#### Contact tools
+
+Three tools over the v3 single-contact operations (`modules/mcp/tools/contacts.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` stays REST and the app.
+
+| Tool             | REST operation                                                                  | Permission                                  |
+| ---------------- | ------------------------------------------------------------------------------- | ------------------------------------------- |
+| `get_contact`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`     | Contacts: Read and Contact attributes: Read |
+| `create_contact` | `POST /api/v3/contact-directories/{contactDirectoryId}/contacts`                | Contacts: Write and Contact attributes: Read |
+| `update_contact` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`   | Contacts: Write and Contact attributes: Read |
+
+- **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009), as
+  `set_survey_segment` does: they change real people's data and who surveys reach, so a client asks first.
+- **The shared rules.** The operations call `modules/ee/contacts/lib/directory-contact-writes.ts`, which the v2
+  management create calls too: the directory's matching key is required (422), an email or userId another contact
+  holds is a 409 naming it, keys must already exist (the tools never create keys), and the uniqueness check runs
+  under a transaction-scoped advisory lock per value.
+- **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
+  `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
 
 ### Member attribute tools
 

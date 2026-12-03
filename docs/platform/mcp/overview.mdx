@@ -52,7 +52,8 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 | `responses:write` | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`⁵, `merge_tags`⁵ | Record, correct and delete survey responses, mark them Low quality, and rename and merge tags |
 | `dashboards:read` | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read` also `list_chart_fields`, `get_chart_data`³, `list_dashboard_filter_fields`³, `list_dashboard_filter_values`³, `preview_chart`³, `list_chart_field_values`³ | Read dashboards and charts, and — with feedback-record access — the fields a chart can use, the numbers dashboards show and the numbers of any query |
 | `dashboards:write` | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | Create and change charts, dashboards and their pages, add text, image and separator blocks, and lock a dashboard's filters for everyone who opens it. There is no tool that deletes a chart or a dashboard, and none that changes which teams see a page |
-| `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes` | Read contacts with their attributes, attribute keys and values, segments and action classes. There is no `audience:write`: these tools only read |
+| `audience:read` | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact` | Read contacts with their attributes, attribute keys and values, segments and action classes |
+| `audience:write` | `create_contact`, `update_contact` | Create contacts and change their attribute values. An agent can't delete contacts or create attribute keys |
 | `organization:read` | `list_member_attribute_keys`⁷, `list_member_attributes`⁷, `list_contact_directories`⁸, `get_contact_directory`⁸ | Read an organization's Member attribute keys and members' values for them, and its contact directories. There is no `organization:write`: no tool changes attributes, access or contact directories |
 
 ¹ `test_workflow` is a dry-run (no changes are saved), so it only needs the `workflows:read` scope — but because it evaluates the live workflow definition, it requires **write or manage** permission on the workspace. A read-only member will get a 403 even though the scope matches.
@@ -99,9 +100,10 @@ data, which `surveys:read` never exposes. An integration you connected before th
 keeps working with the access it already has. If it requests the scopes the server advertises, as MCP
 clients like Claude Code do, it asks you to approve the response scopes the next time it signs in.
 
-Contacts are personal data too, so they have their own scope, `audience:read`, and a client given
-surveys never gets them. A client connected before the scope existed gets it only by connecting again,
-which shows you the consent screen.
+Contacts are personal data too, so they have their own scopes, `audience:read` and `audience:write`, and
+a client given surveys never gets them. A client connected before `audience:read` existed gets it only by
+connecting again, which shows you the consent screen. A client that already holds a write scope is
+registered for `audience:write` too, but its grant keeps Audience at the level you chose until you edit it.
 
 Scope groups are independent — a client can be granted feedback-record access without survey access, or
 the other way around. `list_workspaces` is available to any permission at Read, since every other tool
@@ -116,8 +118,8 @@ What you allow a client is stored by Formbricks as its **grant**: an access leve
 group of its category: Surveys, Creatives and Survey styling to `surveys`; Responses and Tags to
 `responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
 records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
-(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`. Workflow runs, Feedback datasets, the four Audience permissions and
-the Organization permissions only offer Read. Contact directories is offered only to a grant whose organization & workspace access covers whole organizations. Some tools need a second permission because they return its data: `list_contacts` and
+(the Audience category) to `audience`; Member attributes, Access settings and Contact directories (the Organization category) to `organization`. Workflow runs, Feedback datasets, Action classes and
+the Organization permissions only offer Read; Contacts, Contact attributes and Segments offer Write too. Contact directories is offered only to a grant whose organization & workspace access covers whole organizations. Some tools need a second permission because they return its data: `list_contacts` and
 `list_segments` need Contact attributes: Read (contacts carry their attribute values, and segment filters name
 them). The consent screen shows these as hints. `get_workflow_run` needs only Workflow runs: Read, but leaves
 out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
