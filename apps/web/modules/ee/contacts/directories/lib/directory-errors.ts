@@ -71,3 +71,19 @@ export class ContactDirectoryArchiveHasWorkspacesError extends Error {
     this.name = "ContactDirectoryArchiveHasWorkspacesError";
   }
 }
+
+/**
+ * A save sent the directory's `updatedAt` from an earlier read (`expectedUpdatedAt`, ADR 0035), and the
+ * directory changed since: nothing was written.
+ */
+export class ContactDirectoryChangedError extends Error {
+  readonly expectedUpdatedAt: Date;
+  readonly currentUpdatedAt: Date;
+
+  constructor(expectedUpdatedAt: Date, currentUpdatedAt: Date) {
+    super("The contact directory changed since it was last read");
+    this.name = "ContactDirectoryChangedError";
+    this.expectedUpdatedAt = expectedUpdatedAt;
+    this.currentUpdatedAt = currentUpdatedAt;
+  }
+}

@@ -11,6 +11,7 @@ import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
 import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,
+  ContactDirectoryChangedError,
   ContactDirectoryNameTakenError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotMovableError,
@@ -783,5 +784,83 @@ describe("directory names", () => {
     await otherSave;
 
     await expect(rename).rejects.toBeInstanceOf(ContactDirectoryNameTakenError);
+  });
+});
+
+// ADR 0035: `updatedAt` is the precondition a v3 PATCH sends, so it must move whenever the resource does.
+describe("a directory's updatedAt", () => {
+  const updatedAtOf = async (directoryId: string) =>
+    (await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).updatedAt;
+
+  /** Backdates the directory, so a write in the same millisecond as the setup still shows. */
+  const backdate = async (directoryId: string) => {
+    const past = new Date("2026-01-01T00:00:00.000Z");
+    await prisma.$executeRaw`UPDATE "ContactDirectory" SET "updated_at" = ${past} WHERE "id" = ${directoryId}`;
+    return past;
+  };
+
+  test("moves when only its workspaces change, adding one or removing one", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const extraId = await createWorkspaceWithoutDirectory(organizationId, "Extra");
+
+    const past = await backdate(directoryId);
+    await updateContactDirectory({ organizationId, directoryId, workspaceIds: [workspaceId, extraId] });
+    expect((await updatedAtOf(directoryId)).getTime()).toBeGreaterThan(past.getTime());
+
+    await backdate(directoryId);
+    await updateContactDirectory({ organizationId, directoryId, workspaceIds: [workspaceId] });
+    expect((await updatedAtOf(directoryId)).getTime()).toBeGreaterThan(past.getTime());
+  });
+
+  test("stays when a save changes nothing", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const past = await backdate(directoryId);
+
+    await updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: " Customers ",
+      workspaceIds: [workspaceId],
+    });
+    await updateContactDirectory({ organizationId, directoryId, isArchived: false });
+
+    expect(await updatedAtOf(directoryId)).toEqual(past);
+  });
+
+  test("a stale expectedUpdatedAt writes nothing; the current one lets the save through", async () => {
+    const organizationId = await createOrganization();
+    const { directoryId } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const current = await backdate(directoryId);
+    const stale = new Date(current.getTime() - 1);
+
+    const refused = updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: "Renamed",
+      expectedUpdatedAt: stale,
+    });
+    await expect(refused).rejects.toBeInstanceOf(ContactDirectoryChangedError);
+    await expect(refused).rejects.toMatchObject({ expectedUpdatedAt: stale, currentUpdatedAt: current });
+    expect((await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).name).toBe(
+      "Customers"
+    );
+
+    await updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: "Renamed",
+      expectedUpdatedAt: current,
+    });
+    expect((await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).name).toBe(
+      "Renamed"
+    );
   });
 });

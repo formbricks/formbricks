@@ -17,6 +17,7 @@ import {
 import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,
+  ContactDirectoryChangedError,
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
@@ -330,8 +331,8 @@ const assertDirectoryNameFree = async (
 
 /**
  * Creates a directory with its default keys (spec decision 25) and adds the picked workspaces to it, all in
- * one transaction. Each must have no directory (decision 3). An active directory always has at least one
- * workspace: the route's schema requires one.
+ * one transaction. Each must have no directory (decision 3). The app's route asks for at least one
+ * workspace; v3 may create a directory with none, as an active directory may be left with none (ADR 0064).
  */
 export const createContactDirectory = async ({
   organizationId,
@@ -422,6 +423,11 @@ const pauseTargetedSurveys = async (tx: TClient, workspaceIds: string[]): Promis
  * Runs under the directory's row lock, then the affected workspaces' row locks in id order, so two saves
  * of one directory run one after the other and a workspace can't join two directories at once. Returns
  * the directory before and after, read under its lock, for the audit log.
+ *
+ * `expectedUpdatedAt` (ADR 0035) is checked under that lock: a directory whose `updatedAt` differs throws
+ * {@link ContactDirectoryChangedError} before anything is written. Every save that changes the directory
+ * moves its `updatedAt`, a change of its workspaces included, since they are part of the resource; a save
+ * that changes nothing leaves it.
  */
 export const updateContactDirectory = async ({
   organizationId,
@@ -430,6 +436,7 @@ export const updateContactDirectory = async ({
   workspaceIds,
   isArchived,
   pauseSurveysInWorkspaceIds = [],
+  expectedUpdatedAt,
 }: {
   organizationId: string;
   directoryId: string;
@@ -437,6 +444,7 @@ export const updateContactDirectory = async ({
   workspaceIds?: string[];
   isArchived?: boolean;
   pauseSurveysInWorkspaceIds?: string[];
+  expectedUpdatedAt?: Date;
 }): Promise<{
   previous: TDirectorySnapshot;
   next: TDirectorySnapshot & { pausedSurveyIds: string[] };
@@ -445,12 +453,17 @@ export const updateContactDirectory = async ({
 
   return runDirectoryTransaction(async (tx) => {
     if (nameChange !== undefined) await lockDirectoryNames(tx, organizationId);
-    const [directory] = await tx.$queryRaw<{ id: string; name: string; isArchived: boolean }[]>`
-      SELECT "id", "name", "isArchived" FROM "ContactDirectory"
+    const [directory] = await tx.$queryRaw<
+      { id: string; name: string; isArchived: boolean; updatedAt: Date }[]
+    >`
+      SELECT "id", "name", "isArchived", "updated_at" AS "updatedAt" FROM "ContactDirectory"
       WHERE "organizationId" = ${organizationId} AND "id" = ${directoryId}
       FOR UPDATE
     `;
     if (!directory) throw new ContactDirectoryNotFoundError();
+    if (expectedUpdatedAt && expectedUpdatedAt.getTime() !== directory.updatedAt.getTime()) {
+      throw new ContactDirectoryChangedError(expectedUpdatedAt, directory.updatedAt);
+    }
 
     const current = await tx.workspace.findMany({
       where: { contactDirectoryId: directoryId, organizationId },
@@ -487,10 +500,16 @@ export const updateContactDirectory = async ({
     }
     await addWorkspacesToDirectory(tx, { organizationId, directoryId, workspaceIds: adding, locked });
 
-    if (nextName !== directory.name || nextArchived !== directory.isArchived) {
+    const changed =
+      nextName !== directory.name ||
+      nextArchived !== directory.isArchived ||
+      adding.length > 0 ||
+      removing.length > 0;
+    if (changed) {
+      // `updatedAt` is set even when only the workspaces changed, which writes no other column.
       await tx.contactDirectory.update({
         where: { id: directoryId },
-        data: { name: nextName, isArchived: nextArchived },
+        data: { name: nextName, isArchived: nextArchived, updatedAt: new Date() },
       });
     }
 
