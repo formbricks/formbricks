@@ -51,7 +51,7 @@ import {
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import type { TV3SegmentResource } from "../serializers";
-import { findV3SegmentFilterReferenceIssues } from "./filter-references";
+import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterAttributeKeys } from "./filter-references";
 import { serializeV3SegmentsForReader } from "./visible-segments";
 import type { TV3CreateSegmentBody, TV3PatchSegmentBody } from "./write-schemas";
 
@@ -184,9 +184,34 @@ const invalidSegment = (
     instance,
   });
 
+/** An attribute key the filters add was deleted between the reference check and the write. */
+class SegmentFilterKeyGoneError extends Error {
+  constructor(readonly issues: InvalidParam[]) {
+    super("The segment's filters failed validation");
+    this.name = "SegmentFilterKeyGoneError";
+  }
+}
+
+/**
+ * ENG-7746: in the write's transaction, holds the attribute keys the filters add, so a concurrent key
+ * delete waits and then refuses (409), or the write sees the key gone (422).
+ */
+const lockAddedAttributeKeys = async (
+  tx: Prisma.TransactionClient,
+  filters: TBaseFilters,
+  storedFilters: TBaseFilters,
+  directoryId: string
+): Promise<void> => {
+  const issues = await lockV3SegmentFilterAttributeKeys(tx, filters, storedFilters, directoryId);
+  if (issues.length > 0) throw new SegmentFilterKeyGoneError(issues);
+};
+
 /** A write's expected refusal as this API answers it; anything else is rethrown. */
 const refusalResponse = (error: unknown, context: TV3SegmentOperationContext): Response => {
   const { requestId, instance } = context;
+  if (error instanceof SegmentFilterKeyGoneError) {
+    return invalidSegment(context, error.message, error.issues);
+  }
   if (error instanceof InvalidInputError) {
     if (error.message === SEGMENT_TITLE_TAKEN_ERROR_MESSAGE) {
       return problemConflict(
@@ -297,14 +322,16 @@ export async function createV3Segment({
       });
       created = await withWorkspaceDirectory(
         access.workspaceIds[0],
-        (tx) =>
-          createSharedSegment(tx, {
+        async (tx) => {
+          await lockAddedAttributeKeys(tx, body.filters, [], directoryId);
+          return createSharedSegment(tx, {
             directoryId,
             workspaceId: access.workspaceIds[0],
             title: body.title,
             description: body.description ?? undefined,
             filters: body.filters,
-          }),
+          });
+        },
         { expectedDirectoryId: directoryId }
       );
     } catch (error) {
@@ -375,7 +402,8 @@ const staleSegmentProblem = (
 };
 
 /**
- * The update, in a transaction that holds the workspace on the directory and the segment `FOR UPDATE`. The
+ * The update, in a transaction that holds the workspace on the directory and the segment `FOR UPDATE`, and
+ * for a filter change the attribute keys it adds (`FOR KEY SHARE`, against a concurrent key delete). The
  * checks before it covered the surveys connected when they ran and, for a filter change, the filters
  * stored then: the write lands only while both still hold (and, when the caller sent it, `updatedAt`).
  */
@@ -392,6 +420,7 @@ const writeGuardedSegmentUpdate = (
       if (!(await lockSharedSegmentOfDirectory(tx, stored.id, directoryId))) {
         throw new SegmentSurveysChangedError();
       }
+      if (data.filters) await lockAddedAttributeKeys(tx, data.filters, stored.filters, directoryId);
       return updateSegment(
         stored.id,
         data,

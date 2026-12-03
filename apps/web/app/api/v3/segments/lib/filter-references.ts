@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import {
@@ -8,7 +9,31 @@ import {
   collectV3TargetingFilterReferences,
 } from "@/app/api/v3/surveys/targeting-references";
 import { whereAttributeKeysOfDirectory } from "@/modules/ee/contacts/lib/attribute-key-scope";
+import { lockDirectoryAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import { PRIVATE_SEGMENT_NESTED_MESSAGE } from "@/modules/ee/contacts/segments/lib/helper";
+
+/** What `filters` names that `storedFilters` doesn't: only those are checked. */
+const addedReferences = (
+  filters: TBaseFilters,
+  storedFilters: TBaseFilters
+): TV3TargetingFilterReference[] => {
+  const stored = new Set(
+    collectV3TargetingFilterReferences(storedFilters, "filters").map((ref) => `${ref.kind}:${ref.value}`)
+  );
+  return collectV3TargetingFilterReferences(filters, "filters").filter(
+    (ref) => !stored.has(`${ref.kind}:${ref.value}`)
+  );
+};
+
+const issue = (reference: TV3TargetingFilterReference, reason: string): InvalidParam => ({
+  name: reference.path,
+  reason,
+  code: "invalid_reference",
+  identifier: reference.value,
+});
+
+const unknownAttributeKeyIssue = (reference: TV3TargetingFilterReference): InvalidParam =>
+  issue(reference, `Contact attribute key '${reference.value}' was not found in this contact directory`);
 
 /**
  * ENG-7746: what a v3 segment write's filters name that must be the contact directory's, as the survey
@@ -29,20 +54,9 @@ export async function findV3SegmentFilterReferenceIssues(
   storedFilters: TBaseFilters,
   directoryId: string
 ): Promise<InvalidParam[]> {
-  const stored = new Set(
-    collectV3TargetingFilterReferences(storedFilters, "filters").map((ref) => `${ref.kind}:${ref.value}`)
-  );
-  const added = collectV3TargetingFilterReferences(filters, "filters").filter(
-    (ref) => !stored.has(`${ref.kind}:${ref.value}`)
-  );
+  const added = addedReferences(filters, storedFilters);
   if (added.length === 0) return [];
 
-  const issue = (reference: TV3TargetingFilterReference, reason: string): InvalidParam => ({
-    name: reference.path,
-    reason,
-    code: "invalid_reference",
-    identifier: reference.value,
-  });
   const ofKind = (kind: TV3TargetingFilterReference["kind"]) => added.filter((ref) => ref.kind === kind);
 
   const attributeKeyRefs = ofKind("attributeKey");
@@ -78,11 +92,7 @@ export async function findV3SegmentFilterReferenceIssues(
         `Unsupported device '${ref.value}'; expected one of: ${V3_TARGETING_DEVICE_VALUES.join(", ")}`
       )
     ),
-    ...attributeKeyRefs
-      .filter((ref) => !knownKeys.has(ref.value))
-      .map((ref) =>
-        issue(ref, `Contact attribute key '${ref.value}' was not found in this contact directory`)
-      ),
+    ...attributeKeyRefs.filter((ref) => !knownKeys.has(ref.value)).map(unknownAttributeKeyIssue),
     ...segmentRefs.flatMap((ref) => {
       const segment = segmentsById.get(ref.value);
       if (!segment) return [issue(ref, `Segment '${ref.value}' was not found in this contact directory`)];
@@ -91,4 +101,28 @@ export async function findV3SegmentFilterReferenceIssues(
       return segment.isPrivate ? [issue(ref, PRIVATE_SEGMENT_NESTED_MESSAGE)] : [];
     }),
   ];
+}
+
+/**
+ * ENG-7746: inside the write's transaction, holds the attribute keys `filters` adds `FOR KEY SHARE`
+ * (`lockDirectoryAttributeKeys`), so a key delete waits for the write and then sees the segment using the
+ * key (409 `contact_attribute_key_in_use`), and answers the keys deleted since the check above
+ * ({@link findV3SegmentFilterReferenceIssues}), each as the 422 `invalid_reference` it would have been.
+ */
+export async function lockV3SegmentFilterAttributeKeys(
+  tx: Prisma.TransactionClient,
+  filters: TBaseFilters,
+  storedFilters: TBaseFilters,
+  directoryId: string
+): Promise<InvalidParam[]> {
+  const attributeKeyRefs = addedReferences(filters, storedFilters).filter(
+    (ref) => ref.kind === "attributeKey"
+  );
+  if (attributeKeyRefs.length === 0) return [];
+  const present = await lockDirectoryAttributeKeys(
+    tx,
+    directoryId,
+    attributeKeyRefs.map((ref) => ref.value)
+  );
+  return attributeKeyRefs.filter((ref) => !present.has(ref.value)).map(unknownAttributeKeyIssue);
 }

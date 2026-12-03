@@ -10,6 +10,10 @@ import {
   whereAttributeKeysOfWorkspace,
 } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import {
+  type TAttributeKeySegmentUse,
+  findSegmentsUsingAttributeKey,
+} from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
 } from "./attribute-key-policy";
@@ -80,72 +84,164 @@ export const getContactAttributeKeyById = async (
   return key ? withCallerWorkspace(key, workspaceId) : null;
 };
 
-export const createContactAttributeKey = async (data: {
-  workspaceId: string;
-  key: string;
-  name?: string;
-  description?: string;
-  dataType?: TContactAttributeDataType;
-}): Promise<TContactAttributeKey> => {
+/**
+ * The directory already has a key with this `key`. An `InvalidInputError` with the message the app has
+ * always answered, so callers that map every invalid input keep doing so; the v3 API answers it 409.
+ */
+export class ContactAttributeKeyTakenError extends InvalidInputError {
+  constructor(readonly key: string) {
+    super("Attribute key already exists");
+  }
+}
+
+/** The directory holds `max` keys already, so a create would pass the cap. */
+export class ContactAttributeKeyLimitError extends Error {
+  constructor(readonly max: number) {
+    super(`A contact directory can have at most ${max} attribute keys`);
+    this.name = "ContactAttributeKeyLimitError";
+  }
+}
+
+/** A write's `expectedUpdatedAt` no longer holds: the key changed since the caller read it. */
+export class ContactAttributeKeyStaleError extends Error {
+  constructor(readonly currentUpdatedAt: Date) {
+    super("The contact attribute key changed since it was read");
+    this.name = "ContactAttributeKeyStaleError";
+  }
+}
+
+/**
+ * ENG-7746: a key segment filters use can't be deleted: every segment naming it, a survey's own targeting
+ * included, would silently match differently. Names the shared segments; counts the private ones.
+ */
+export class ContactAttributeKeyInUseError extends Error {
+  constructor(readonly use: TAttributeKeySegmentUse) {
+    super(describeAttributeKeyUse(use));
+    this.name = "ContactAttributeKeyInUseError";
+  }
+}
+
+const describeAttributeKeyUse = ({
+  segments,
+  segmentCount,
+  surveyTargetingCount,
+}: TAttributeKeySegmentUse) => {
+  const parts: string[] = [];
+  if (segmentCount > 0) {
+    const named = segments.map(({ title }) => `"${title}"`).join(", ");
+    const more = segmentCount > segments.length ? ` and ${segmentCount - segments.length} more` : "";
+    parts.push(`the segment${segmentCount === 1 ? "" : "s"} ${named}${more}`);
+  }
+  if (surveyTargetingCount > 0) {
+    parts.push(`the targeting of ${surveyTargetingCount} survey${surveyTargetingCount === 1 ? "" : "s"}`);
+  }
+  return `This attribute key is used by ${parts.join(" and ")}, so it was not deleted. Remove it from their filters first.`;
+};
+
+export const createContactAttributeKey = async (
+  data: {
+    workspaceId: string;
+    key: string;
+    name?: string;
+    description?: string | null;
+    dataType?: TContactAttributeDataType;
+  },
+  /**
+   * `expectedDirectoryId`: the directory the caller authorized, which the workspace must still use.
+   * `maxKeys`: the directory's key cap, counted in the write's transaction.
+   */
+  { expectedDirectoryId, maxKeys }: { expectedDirectoryId?: string; maxKeys?: number } = {}
+): Promise<TContactAttributeKey> => {
   if (isReservedFutureDefaultAttributeKey(data.key)) {
     throw new InvalidInputError(getReservedFutureDefaultAttributeKeyIssue([data.key]));
   }
 
   try {
     // Under the workspace's lock: a workspace with no directory, or one just removed from it, creates nothing.
-    const contactAttributeKey = await withWorkspaceDirectory(data.workspaceId, (tx, directory) =>
-      tx.contactAttributeKey.create({
-        data: {
-          key: data.key,
-          name: data.name ?? formatSnakeCaseToTitleCase(data.key),
-          description: data.description ?? null,
-          directoryId: directory.id,
-          workspaceId: data.workspaceId,
-          type: "custom",
-          ...(data.dataType && { dataType: data.dataType }),
-        },
-        select: selectContactAttributeKey,
-      })
+    const contactAttributeKey = await withWorkspaceDirectory(
+      data.workspaceId,
+      async (tx, directory) => {
+        if (maxKeys !== undefined) {
+          const count = await tx.contactAttributeKey.count({
+            where: whereAttributeKeysOfDirectory(directory.id),
+          });
+          if (count >= maxKeys) throw new ContactAttributeKeyLimitError(maxKeys);
+        }
+        return tx.contactAttributeKey.create({
+          data: {
+            key: data.key,
+            name: data.name ?? formatSnakeCaseToTitleCase(data.key),
+            description: data.description ?? null,
+            directoryId: directory.id,
+            workspaceId: data.workspaceId,
+            type: "custom",
+            ...(data.dataType && { dataType: data.dataType }),
+          },
+          select: selectContactAttributeKey,
+        });
+      },
+      { expectedDirectoryId }
     );
 
     return withCallerWorkspace(contactAttributeKey, data.workspaceId);
   } catch (error) {
     if (error instanceof Error && "code" in error) {
       if (error.code === PrismaErrorType.UniqueConstraintViolation) {
-        throw new InvalidInputError("Attribute key already exists");
+        throw new ContactAttributeKeyTakenError(data.key);
       }
     }
     throw error;
   }
 };
 
+/** The key a write holds locked. */
+type TLockedKey = { key: string; type: string; updatedAt: Date; directoryId: string };
+
 /**
  * Runs `write` on a custom key of the workspace's contact directory, in one transaction with the check and
- * under the workspace's lock (`withWorkspaceDirectory`), so a directory removal can't land in between.
- * `ResourceNotFoundError` for any other key; `OperationNotAllowedError` for a default key.
+ * under the workspace's lock (`withWorkspaceDirectory`), so a directory removal can't land in between. The
+ * key row is held `FOR UPDATE` before the checks, so a concurrent write to it waits.
+ * `ResourceNotFoundError` for any other key; `OperationNotAllowedError` for a default key;
+ * `ContactAttributeKeyStaleError` when `expectedUpdatedAt` no longer holds.
  */
 const writeCustomKeyOfWorkspace = <T>(
   id: string,
   workspaceId: string,
   verb: "update" | "delete",
-  write: (tx: Prisma.TransactionClient) => Promise<T>
+  write: (tx: Prisma.TransactionClient, key: TLockedKey) => Promise<T>,
+  { expectedDirectoryId, expectedUpdatedAt }: TKeyWriteOptions = {}
 ): Promise<T> =>
-  withWorkspaceDirectory(workspaceId, async (tx, directory) => {
-    const existingKey = await tx.contactAttributeKey.findFirst({
-      where: { id, ...whereAttributeKeysOfDirectory(directory.id) },
-      select: { type: true },
-    });
-    if (!existingKey) throw new ResourceNotFoundError("contactAttributeKey", id);
-    if (existingKey.type === "default") {
-      throw new OperationNotAllowedError(`Cannot ${verb} default contact attribute key`);
-    }
-    return write(tx);
-  }).catch((error: unknown) => {
-    // A workspace with no directory reaches no key.
+  withWorkspaceDirectory(
+    workspaceId,
+    async (tx, directory) => {
+      const [existingKey] = await tx.$queryRaw<Omit<TLockedKey, "directoryId">[]>`
+        SELECT "key", "type"::text AS "type", "updated_at" AS "updatedAt"
+        FROM "ContactAttributeKey"
+        WHERE "id" = ${id} AND "directoryId" = ${directory.id}
+        FOR UPDATE`;
+      if (!existingKey) throw new ResourceNotFoundError("contactAttributeKey", id);
+      if (existingKey.type === "default") {
+        throw new OperationNotAllowedError(`Cannot ${verb} default contact attribute key`);
+      }
+      if (expectedUpdatedAt && existingKey.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
+        throw new ContactAttributeKeyStaleError(existingKey.updatedAt);
+      }
+      return write(tx, { ...existingKey, directoryId: directory.id });
+    },
+    { expectedDirectoryId }
+  ).catch((error: unknown) => {
+    // A workspace with no directory (or no longer the expected one) reaches no key.
     if (error instanceof ContactDirectoryMissingError)
       throw new ResourceNotFoundError("contactAttributeKey", id);
     throw error;
   });
+
+type TKeyWriteOptions = {
+  /** The directory the caller authorized, which the workspace must still use. */
+  expectedDirectoryId?: string;
+  /** The `updatedAt` the caller read (ADR 0035); the write lands only while it is still stored. */
+  expectedUpdatedAt?: Date;
+};
 
 /** Updates a key of the workspace's contact directory; `ResourceNotFoundError` for any other key. */
 export const updateContactAttributeKey = async (
@@ -153,27 +249,46 @@ export const updateContactAttributeKey = async (
   workspaceId: string,
   data: {
     name?: string;
-    description?: string;
-  }
+    description?: string | null;
+  },
+  options: TKeyWriteOptions = {}
 ): Promise<TContactAttributeKey> => {
-  const updatedKey = await writeCustomKeyOfWorkspace(id, workspaceId, "update", (tx) =>
-    tx.contactAttributeKey.update({
-      where: { id },
-      data: { name: data.name, description: data.description },
-      select: selectContactAttributeKey,
-    })
+  const updatedKey = await writeCustomKeyOfWorkspace(
+    id,
+    workspaceId,
+    "update",
+    (tx) =>
+      tx.contactAttributeKey.update({
+        where: { id },
+        data: { name: data.name, description: data.description },
+        select: selectContactAttributeKey,
+      }),
+    options
   );
 
   return withCallerWorkspace(updatedKey, workspaceId);
 };
 
-/** Deletes a key of the workspace's contact directory; `ResourceNotFoundError` for any other key. */
+/**
+ * Deletes a key of the workspace's contact directory; `ResourceNotFoundError` for any other key, and
+ * (ENG-7746) `ContactAttributeKeyInUseError` while a segment of the directory names it in its filters,
+ * checked under the key's lock (`attribute-key-use.ts`).
+ */
 export const deleteContactAttributeKey = async (
   id: string,
-  workspaceId: string
+  workspaceId: string,
+  options: Pick<TKeyWriteOptions, "expectedDirectoryId"> = {}
 ): Promise<TContactAttributeKey> => {
-  const deletedKey = await writeCustomKeyOfWorkspace(id, workspaceId, "delete", (tx) =>
-    tx.contactAttributeKey.delete({ where: { id }, select: selectContactAttributeKey })
+  const deletedKey = await writeCustomKeyOfWorkspace(
+    id,
+    workspaceId,
+    "delete",
+    async (tx, key) => {
+      const use = await findSegmentsUsingAttributeKey(tx, key.directoryId, key.key);
+      if (use) throw new ContactAttributeKeyInUseError(use);
+      return tx.contactAttributeKey.delete({ where: { id }, select: selectContactAttributeKey });
+    },
+    options
   );
 
   return withCallerWorkspace(deletedKey, workspaceId);

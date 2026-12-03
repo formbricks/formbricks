@@ -102,6 +102,8 @@ export const zProblem = z.object({
       "bad_request",
       "chart_in_use",
       "conflict",
+      "contact_attribute_key_in_use",
+      "contact_attribute_key_taken",
       "contact_attribute_value_taken",
       "contact_directory_archive_has_workspaces",
       "contact_directory_archived",
