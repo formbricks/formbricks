@@ -107,7 +107,7 @@ describe("turnOnForSignIn", () => {
 
   test("waits for a start-over that holds the user, then leaves 2FA off once the row is gone", async () => {
     const userId = await seed(false, true);
-    let turnedOn: Promise<boolean> | undefined;
+    let turnedOn: Promise<boolean | null> | undefined;
 
     await prisma.$transaction(
       async (tx) => {

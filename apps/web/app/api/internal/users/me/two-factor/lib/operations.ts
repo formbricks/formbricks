@@ -40,8 +40,14 @@ import { getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils"
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody, TTwoFactorRemovalBody } from "../schemas";
 import { withTwoFactorOperationLock } from "./operation-lock";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
-import { afterTwoFactorChange } from "./side-effects";
-import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
+import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
+import {
+  clearInertTwoFactorRow,
+  finishTwoFactorRemoval,
+  settleFailedRemoval,
+  turnOnForSignIn,
+  undoPartialTurnOn,
+} from "./two-factor-row";
 
 /** Where a user's 2FA stands, as the audit log records it. */
 type TTwoFactorState = "disabled" | "setup" | "enabled";
@@ -186,6 +192,8 @@ const startSetup = async (
   } catch (error) {
     const code = betterAuthErrorCode(error);
     if (code === BASE_ERROR_CODES.INVALID_PASSWORD.code) return wrongField(context, "password");
+    // The session ended before Better Auth read it: a removal this request waited for replaced it.
+    if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
     if (code !== TWO_FACTOR_ERROR_CODES.TOTP_ALREADY_ENABLED.code) throw error;
     if (retried || !(await clearInertTwoFactorRow(userId))) return alreadyEnabled(context);
     return startSetup(userId, password, context, true);
@@ -263,6 +271,31 @@ const confirmPendingSetup = async (
 };
 
 /**
+ * `confirmPendingSetup`, undoing a partial turn-on when Better Auth's verify throws something it doesn't
+ * answer with (`undoPartialTurnOn`). The undo is best effort: its failure is logged, and the original error
+ * is what the request fails with.
+ */
+const confirmPendingSetupOrUndo = async (
+  userId: string,
+  code: string,
+  context: TRequestContext
+): Promise<Headers | Response> => {
+  try {
+    return await confirmPendingSetup(userId, code, context);
+  } catch (error) {
+    try {
+      await undoPartialTurnOn(userId);
+    } catch (undoError) {
+      logger.error(
+        { ...loggableError(undoError), userId },
+        "Two-factor verification failed, and a partial turn-on couldn't be undone"
+      );
+    }
+    throw error;
+  }
+};
+
+/**
  * The backup codes of a setup just confirmed, read once (`viewBackupCodes`, its only caller), or `null`
  * when they can't be read. 2FA is already on by then, so a failure here must not skip what follows.
  */
@@ -308,11 +341,17 @@ async function confirmEnrollment({
   if (user.twoFactorEnabled) return alreadyEnabled(context);
   if (!user.twoFactor || user.twoFactor.verified) return setupNotStarted(context);
 
-  const verified = await confirmPendingSetup(user.id, body.code, context);
+  const verified = await confirmPendingSetupOrUndo(user.id, body.code, context);
   if (verified instanceof Response) return verified;
   const setCookies = verified;
 
-  if (!(await turnOnForSignIn(user.id))) {
+  const turnedOn = await turnOnForSignIn(user.id);
+  if (turnedOn !== true) {
+    // Unknown whether 2FA is on: signing the other sessions out is right either way, while the mail and the
+    // backup codes would claim a change that may not have happened.
+    if (turnedOn === null) {
+      await signOutOtherSessions(user.id, await readSessionTokenToKeep(user.id, setCookies), "unknown");
+    }
     return withSetCookies(confirmationIncomplete(context), setCookies);
   }
 
@@ -394,6 +433,40 @@ const verifySecondFactor = async (
  * turns the flag back off should a verified row be missing (a backstop: the operation lock keeps
  * confirmations out).
  */
+/**
+ * Better Auth's disable: the `Set-Cookie` headers of the session it replaced, or the response to answer with.
+ * When it fails after turning 2FA off (`settleFailedRemoval`), the removal stands and is finished by the
+ * caller, with no new session to pass through.
+ */
+const disableWithBetterAuth = async (
+  userId: string,
+  password: string,
+  context: TRequestContext
+): Promise<Headers | Response> => {
+  try {
+    const { headers: setCookies } = await auth.api.disableTwoFactor({
+      body: { password },
+      headers: await headers(),
+      returnHeaders: true,
+    });
+    return setCookies;
+  } catch (error) {
+    // The password changed between the two checks.
+    if (betterAuthErrorCode(error) === BASE_ERROR_CODES.INVALID_PASSWORD.code) {
+      return wrongField(context, "password");
+    }
+    // The session ended after the factor was checked (a concurrent removal replaced it).
+    if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
+    // A partial write: 2FA is off already, so the removal is finished rather than failed.
+    if (!(await settleFailedRemoval(userId))) throw error;
+    logger.error(
+      { ...loggableError(error), userId },
+      "Two-factor removal failed after turning 2FA off; finishing it"
+    );
+    return new Headers();
+  }
+};
+
 export const removeTwoFactorOperation = (
   request: TRequestContext & { body: TTwoFactorRemovalBody }
 ): Promise<Response> => withTwoFactorOperationLock(request, () => removeTwoFactor(request));
@@ -417,22 +490,9 @@ async function removeTwoFactor({
   const refused = await verifySecondFactor(user.id, body, context);
   if (refused) return refused;
 
-  let setCookies: Headers;
-  try {
-    ({ headers: setCookies } = await auth.api.disableTwoFactor({
-      body: { password: body.password },
-      headers: await headers(),
-      returnHeaders: true,
-    }));
-  } catch (error) {
-    // The password changed between the two checks.
-    if (betterAuthErrorCode(error) === BASE_ERROR_CODES.INVALID_PASSWORD.code) {
-      return wrongField(context, "password");
-    }
-    // The session ended after the factor was checked (a concurrent removal replaced it).
-    if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
-    throw error;
-  }
+  const disabled = await disableWithBetterAuth(user.id, body.password, context);
+  if (disabled instanceof Response) return disabled;
+  const setCookies = disabled;
 
   try {
     await finishTwoFactorRemoval(user.id);

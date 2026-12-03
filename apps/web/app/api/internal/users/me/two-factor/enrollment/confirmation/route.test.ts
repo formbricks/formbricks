@@ -105,7 +105,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
-  test("when the flag write and the re-read both fail, answers a coded 500 with the new session, claiming no change", async () => {
+  test("when the flag write and the re-read both fail, answers a coded 500 with the new session and signs the others out", async () => {
     prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
     // The route's own read comes first; the re-read after the failed write fails too.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
@@ -116,8 +116,13 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(response.status).toBe(500);
     expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
     expect(response.headers.getSetCookie().join(";")).toContain(NEW_TOKEN);
-    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    // Right whether or not 2FA turned on: the other sessions go, this one stays.
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: NEW_TOKEN,
+    });
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 

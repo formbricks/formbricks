@@ -27,24 +27,34 @@ export const afterTwoFactorChange = async ({
   change: "enabled" | "disabled";
   keepSessionToken: string | null;
 }): Promise<void> => {
-  if (!keepSessionToken) {
-    logger.error(
-      { userId: user.id, change },
-      "Two-factor change set no session cookie; signing out every session"
-    );
-  }
-  try {
-    await revokeUserSessionsExcept({ userId: user.id, keepSessionToken: keepSessionToken ?? undefined });
-  } catch (error) {
-    logger.error(
-      { ...loggableError(error), userId: user.id, change },
-      "Two-factor change committed but other sessions were not signed out"
-    );
-  }
+  await signOutOtherSessions(user.id, keepSessionToken, change);
 
   // The email goes out after the response: the confirmation's answer carries the only copy of the backup
   // codes, and a slow mail server must not hold it until a proxy or the client gives up.
   after(() => notifyTwoFactorChange(user, change));
+};
+
+/**
+ * Signs out every session of the user but `keepSessionToken` (every session when it is unknown). It never
+ * throws: a failure is logged by user id. Also run on its own when a confirmation can't tell whether 2FA
+ * turned on, since signing the other sessions out is right either way.
+ */
+export const signOutOtherSessions = async (
+  userId: string,
+  keepSessionToken: string | null,
+  change: "enabled" | "disabled" | "unknown"
+): Promise<void> => {
+  if (!keepSessionToken) {
+    logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
+  }
+  try {
+    await revokeUserSessionsExcept({ userId, keepSessionToken: keepSessionToken ?? undefined });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId, change },
+      "Two-factor change committed but other sessions were not signed out"
+    );
+  }
 };
 
 /**

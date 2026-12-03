@@ -113,6 +113,15 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     expect(lastAudit()).toMatchObject({ status: "failure", targetId: USER_ID });
   });
 
+  test("answers 401 when Better Auth finds the session gone (a removal it waited for replaced it)", async () => {
+    mocks.enableTwoFactor.mockRejectedValue(betterAuthError("UNAUTHORIZED", "UNAUTHORIZED"));
+
+    const response = await enroll({ password: "Correct-horse-1" });
+
+    expect(response.status).toBe(401);
+    expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+
   test("answers 403 without the licence", async () => {
     mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(false);
 

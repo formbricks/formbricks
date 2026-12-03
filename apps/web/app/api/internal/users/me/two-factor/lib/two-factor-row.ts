@@ -21,6 +21,12 @@ import { loggableError } from "@/lib/utils/loggable-error";
 export const lockUser = (tx: Prisma.TransactionClient, userId: string) =>
   tx.$queryRaw`SELECT 1 FROM "User" WHERE "id" = ${userId} FOR NO KEY UPDATE`;
 
+/** The user, while no verified `TwoFactor` row backs a 2FA flag. */
+const withoutVerifiedRow = (userId: string) => ({
+  id: userId,
+  NOT: { twoFactor: { is: { verified: true } } },
+});
+
 /**
  * Deletes a verified row while 2FA is off, and says whether there was one. Sign-in ignores such a row,
  * since it reads `User.twoFactorEnabled`, but Better Auth's enable refuses to replace it, so the user could
@@ -50,13 +56,11 @@ export const clearInertTwoFactorRow = (userId: string): Promise<boolean> =>
  * goes back to pending and the next code confirms it again. If that fails too, the verified row stays with
  * 2FA off, and starting over clears it (`clearInertTwoFactorRow`).
  *
- * When even that re-read fails (the database gone for both), whether Better Auth set the flag is unknown, so
- * this answers "not on": the caller then skips the "2FA is on" mail and sign-out rather than claim a change
- * that may not have happened, and still passes the new session's cookie through. Either way nothing is left
- * that locks the user out: off, the row is inert and starting over clears it; on, the authenticator just
- * confirmed signs in. The failure is logged by user id.
+ * When even that re-read fails (the database gone for both), whether Better Auth set the flag is unknown:
+ * this answers `null`, logged by user id. Nothing is left that locks the user out either way: off, the row
+ * is inert and starting over clears it; on, the authenticator just confirmed signs in.
  */
-export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
+export const turnOnForSignIn = async (userId: string): Promise<boolean | null> => {
   try {
     return await prisma.$transaction(async (tx) => {
       await lockUser(tx, userId);
@@ -77,7 +81,7 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
       { ...loggableError(error), userId },
       "2FA confirmed, but whether User.twoFactorEnabled is set couldn't be read"
     );
-    return false;
+    return null;
   }
 };
 
@@ -132,7 +136,49 @@ export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
   prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     await tx.user.updateMany({
-      where: { id: userId, NOT: { twoFactor: { is: { verified: true } } } },
+      where: withoutVerifiedRow(userId),
       data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+    });
+  });
+
+/**
+ * After Better Auth's `disableTwoFactor` threw something it doesn't answer with, says whether the removal
+ * took effect. Its writes aren't atomic: it turns the flag off, deletes the row, then replaces the session.
+ * The removal only runs while 2FA is on, and the operation lock keeps every other change out, so the flag
+ * off now means its first write committed: 2FA is off, and the row it didn't get to is deleted here, so the
+ * caller finishes the removal (cleanup, sign-out, mail) instead of leaving it half done with no retry
+ * possible. `false` when the flag is still on, or when this can't be read (logged); nothing is changed then.
+ */
+export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
+  try {
+    return await prisma.$transaction(async (tx) => {
+      await lockUser(tx, userId);
+      const user = await tx.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
+      if (user?.twoFactorEnabled !== false) return false;
+      await tx.twoFactor.deleteMany({ where: { userId } });
+      return true;
+    });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId },
+      "Two-factor removal failed and its state couldn't be read"
+    );
+    return false;
+  }
+};
+
+/**
+ * After Better Auth's `verifyTOTP` threw during a confirmation. Its writes aren't atomic: it sets the flag,
+ * replaces the session, then marks the row verified, so a failure between them leaves 2FA on with a pending
+ * row, which sign-in refuses: the user would be locked out. The confirmation only runs while 2FA is off, and
+ * the operation lock keeps every other change out, so a flag on without a verified row here is that partial
+ * write: it is turned back off under the user's lock, and the next code confirms the setup again.
+ */
+export const undoPartialTurnOn = (userId: string): Promise<void> =>
+  prisma.$transaction(async (tx) => {
+    await lockUser(tx, userId);
+    await tx.user.updateMany({
+      where: { ...withoutVerifiedRow(userId), twoFactorEnabled: true },
+      data: { twoFactorEnabled: false },
     });
   });
