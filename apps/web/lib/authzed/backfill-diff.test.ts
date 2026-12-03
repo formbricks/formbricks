@@ -62,15 +62,17 @@ describe("toSourceRef", () => {
     }
   );
 
-  test.each(["api_key_reader", "api_key_writer"])(
-    "maps organization#%s@api_key to the API key, since the flags live on the key's record",
-    (relation) => {
-      expect(toSourceRef(tuple("organization", "org-1", relation, "api_key", "key-1"))).toEqual({
-        apiKeyId: "key-1",
-        kind: "apiKey",
-      });
-    }
-  );
+  test.each([
+    "api_key_reader",
+    "api_key_writer",
+    "api_key_contact_directory_reader",
+    "api_key_contact_directory_writer",
+  ])("maps organization#%s@api_key to the API key, since the flags live on the key's record", (relation) => {
+    expect(toSourceRef(tuple("organization", "org-1", relation, "api_key", "key-1"))).toEqual({
+      apiKeyId: "key-1",
+      kind: "apiKey",
+    });
+  });
 
   test("maps team#organization to the team row", () => {
     expect(toSourceRef(tuple("team", "team-1", "organization", "organization", "org-1"))).toEqual({

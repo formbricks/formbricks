@@ -237,7 +237,7 @@ const authentication: TV3Authentication = {
   apiKeyId: "api_key_1",
   organizationId: "org_1",
   workspacePermissions: [],
-  organizationAccess: { accessControl: {} },
+  organizationAccess: { accessControl: { read: false, write: false } },
 };
 const sessionAuthentication = {
   user: { id: "user_1", email: "user@example.com", name: "User" },

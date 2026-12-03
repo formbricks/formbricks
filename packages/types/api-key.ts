@@ -5,30 +5,32 @@ export enum OrganizationAccessType {
   Write = "write",
 }
 
+/**
+ * The organization-level permissions an API key can hold, each with its own read and write flag.
+ *
+ * - `accessControl`: members, invites, teams and workspace-team access.
+ * - `contactDirectories`: the organization's contact directories themselves (ADR 0065), never the
+ *   contacts in them, which follow the key's workspace permissions.
+ */
 export enum OrganizationAccess {
   AccessControl = "accessControl",
+  ContactDirectories = "contactDirectories",
 }
 
-const organizationAccessTypeValues = Object.values(OrganizationAccessType);
+const ZOrganizationAccessFlags = z.strictObject({
+  [OrganizationAccessType.Read]: z.boolean(),
+  [OrganizationAccessType.Write]: z.boolean(),
+});
 
-const organizationAccessTypeShape = organizationAccessTypeValues.reduce<Record<string, z.ZodBoolean>>(
-  (acc, enumKey) => {
-    acc[enumKey] = z.boolean();
-    return acc;
-  },
-  {}
-);
+export type TOrganizationAccessFlags = z.infer<typeof ZOrganizationAccessFlags>;
 
-const organizationAccessValues = Object.values(OrganizationAccess);
-
-export const ZOrganizationAccess = z.object(
-  organizationAccessValues.reduce<Record<string, z.ZodObject<Record<string, z.ZodBoolean>>>>(
-    (acc, access) => {
-      acc[access] = z.strictObject(organizationAccessTypeShape);
-      return acc;
-    },
-    {}
-  )
-);
+/**
+ * `ApiKey.organizationAccess`. `contactDirectories` is optional because keys minted before it existed
+ * don't carry it: a missing entry is no access, never a default grant.
+ */
+export const ZOrganizationAccess = z.object({
+  [OrganizationAccess.AccessControl]: ZOrganizationAccessFlags,
+  [OrganizationAccess.ContactDirectories]: ZOrganizationAccessFlags.optional(),
+});
 
 export type TOrganizationAccess = z.infer<typeof ZOrganizationAccess>;

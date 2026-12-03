@@ -49,7 +49,7 @@ describe("checkAuth", () => {
       apiKeyId: "hashed-key",
       organizationId: "org-id",
       organizationAccess: {
-        accessControl: {},
+        accessControl: { read: false, write: false },
       },
     };
 
@@ -78,7 +78,7 @@ describe("checkAuth", () => {
       apiKeyId: "hashed-key",
       organizationId: "org-id",
       organizationAccess: {
-        accessControl: {},
+        accessControl: { read: false, write: false },
       },
     };
 

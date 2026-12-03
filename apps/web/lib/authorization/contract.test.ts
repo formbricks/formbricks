@@ -13,6 +13,8 @@ describe("current authorization vocabulary", () => {
         "read_access",
         "manage_access",
         "manage_api_keys",
+        "read_contact_directories",
+        "manage_contact_directories",
       ],
       team: ["read", "manage", "delete"],
       workspace: ["read", "write", "manage", "share", "dashboard_read"],
@@ -34,12 +36,12 @@ describe("current authorization vocabulary", () => {
     });
   });
 
-  test("contains 40 actions and no deferred capabilities", () => {
+  test("contains 42 actions and no deferred capabilities", () => {
     const actions = Object.entries(AUTHORIZATION_PERMISSION_MAP).flatMap(([resourceType, permissions]) =>
       permissions.map((permission) => `${resourceType}.${permission}`)
     );
 
-    expect(actions).toHaveLength(40);
+    expect(actions).toHaveLength(42);
     expect(actions).not.toContain("survey.share");
     expect(actions).not.toContain("dashboard.manage");
     expect(actions).not.toContain("auditLog.read");
