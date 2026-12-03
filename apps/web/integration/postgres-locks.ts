@@ -2,21 +2,30 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 
 /**
- * Waits until another session is blocked on the locks `tx` holds, so a race test can prove the competing
- * work actually reached the lock instead of relying on a sleep: `pg_blocking_pids` names, for a waiting
- * backend, the backends blocking it, so a row for `tx`'s pid means something is queued behind it.
+ * Waits until `waiters` other sessions are queued behind the locks `tx` holds, so a race test can prove the
+ * competing work actually reached the lock instead of relying on a sleep. `pg_blocking_pids` names, for a
+ * waiting backend, the backends blocking it. The count follows that chain: of two updates to a row `tx`
+ * holds, only the first waits on `tx` itself, and the second waits on the first's tuple lock.
+ * The deadline is on the monotonic clock, so a test that fakes `Date` still times out.
  */
-export const waitForBlockOn = async (tx: Prisma.TransactionClient, timeoutMs = 8_000): Promise<void> => {
+export const waitForBlockOn = async (
+  tx: Prisma.TransactionClient,
+  { timeoutMs = 8_000, waiters = 1 }: { timeoutMs?: number; waiters?: number } = {}
+): Promise<void> => {
   const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`;
-  const deadline = Date.now() + timeoutMs;
-  while (Date.now() < deadline) {
+  const deadline = performance.now() + timeoutMs;
+  while (performance.now() < deadline) {
     const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
-      SELECT count(*)::int AS "waiting" FROM pg_stat_activity
-      WHERE ${pid}::int = ANY(pg_blocking_pids("pid"))`;
-    if (waiting > 0) return;
+      WITH RECURSIVE queued("pid") AS (
+        SELECT a."pid" FROM pg_stat_activity a WHERE ${pid}::int = ANY(pg_blocking_pids(a."pid"))
+        UNION
+        SELECT a."pid" FROM pg_stat_activity a JOIN queued q ON q."pid" = ANY(pg_blocking_pids(a."pid"))
+      )
+      SELECT count(*)::int AS "waiting" FROM queued`;
+    if (waiting >= waiters) return;
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
-  throw new Error("nothing blocked on the transaction's lock");
+  throw new Error(`fewer than ${waiters} blocked on the transaction's lock`);
 };
 
 /**

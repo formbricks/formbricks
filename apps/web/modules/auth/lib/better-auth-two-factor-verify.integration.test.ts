@@ -137,6 +137,26 @@ const createLegacyUser = async (
   return { userId: user.id, secret };
 };
 
+/**
+ * Sends `requests` while the user's `TwoFactor` row is held `FOR UPDATE`, and lets them go only once both
+ * are queued on it. The first write either makes to that row spends the code (the step claim, or the
+ * backup-code compare-and-swap), so both have passed every check before either can spend it: which one
+ * wins is decided by the conditional write, never by one request finishing before the other starts.
+ */
+const atTheSpendTogether = async (userId: string, requests: () => Promise<Response>[]) => {
+  let sent: Promise<Response[]> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT 1 FROM "TwoFactor" WHERE "userId" = ${userId} FOR UPDATE`;
+      sent = Promise.all(requests());
+      await waitForBlockOn(tx, { waiters: 2 });
+    },
+    { timeout: 15_000 }
+  );
+  if (!sent) throw new Error("the requests were not sent");
+  return sent;
+};
+
 beforeEach(async () => {
   await resetDb();
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -181,12 +201,12 @@ describe("reused authenticator codes (ENG-7599)", () => {
   });
 
   test("of two concurrent challenges with the same code, exactly one signs in", async () => {
-    await createUser("race@example.com");
+    const userId = await createUser("race@example.com");
     const secret = await enrol("race@example.com");
     advanceSteps(1);
     const [first, second] = [await challenge("race@example.com"), await challenge("race@example.com")];
 
-    const results = await Promise.all([
+    const results = await atTheSpendTogether(userId, () => [
       verifyTotp(first, codeAt(secret)),
       verifyTotp(second, codeAt(secret)),
     ]);
@@ -204,19 +224,35 @@ describe("reused authenticator codes (ENG-7599)", () => {
       await challenge("backup-race@example.com"),
     ];
 
-    const results = await Promise.all([
+    const results = await atTheSpendTogether(userId, () => [
       verifyBackupCode(first, backupCodes[0]),
       verifyBackupCode(second, backupCodes[0]),
     ]);
 
-    const statuses = results.map((res) => res.status);
-    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
-    // The other is refused, as spent (401) or as losing the write (409), never a 500.
-    expect([401, 409]).toContain(statuses.find((status) => status !== 200));
+    // Both decrypted the same codes, so the other loses the compare-and-swap: refused, never a 500.
+    expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
     expect(await prisma.session.count()).toBe(1);
     const { backupCodes: left } = await auth.api.viewBackupCodes({ body: { userId } });
     expect(left).toHaveLength(backupCodes.length - 1);
     expect(left).not.toContain(backupCodes[0]);
+  });
+
+  test("a stored mixed-case code that happens to be all hex signs in typed as it is shown", async () => {
+    const userId = await createUser("mixed-case@example.com");
+    await enrol("mixed-case@example.com");
+    // A Better Auth default code, as its raw enable route wrote them on releases that left it open.
+    const { secretConfig } = await auth.$context;
+    await prisma.twoFactor.update({
+      where: { userId },
+      data: {
+        backupCodes: await betterAuthEncrypt({ key: secretConfig, data: JSON.stringify(["ABCDE-12345"]) }),
+      },
+    });
+
+    const res = await verifyBackupCode(await challenge("mixed-case@example.com"), "ABCDE12345");
+
+    expect(res.status).toBe(200);
+    expect((await auth.api.viewBackupCodes({ body: { userId } })).backupCodes).toEqual([]);
   });
 
   test("a code used to sign in can't be used again at step-up with the session it created", async () => {
@@ -261,8 +297,18 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
       const code = codeAt(secret, offset);
       const found = (await findTotpStep(key, code)) !== null;
       const primitive = await betterAuthAccepts(code);
-      const accepted = (await verifyTotp(cookie, code)).status === 200;
+      const res = await verifyTotp(cookie, code);
+      const accepted = res.status === 200;
       expect({ offset, accepted }).toEqual({ offset, accepted: Math.abs(offset) <= 1 });
+      // A refusal is the wrong-code answer, never an endpoint failure.
+      if (!accepted) {
+        const { code: errorCode } = (await res.json()) as { code?: string };
+        expect({ offset, status: res.status, errorCode }).toEqual({
+          offset,
+          status: 401,
+          errorCode: "INVALID_CODE",
+        });
+      }
       expect({ offset, found }).toEqual({ offset, found: primitive });
       expect({ offset, primitive }).toEqual({ offset, primitive: accepted });
     }
@@ -271,6 +317,34 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
 
 // Same length and encoding as the configured key (32 Latin-1 characters or 64 hex), every character changed.
 const WRONG_KEY = ENCRYPTION_KEY.replaceAll(/./g, (char) => (char === "0" ? "1" : "0"));
+
+describe("a locked account (ENG-7599)", () => {
+  test("is answered with the lock error without checking the code, and a valid code works once the lock runs out", async () => {
+    const userId = await createUser("locked@example.com");
+    const secret = await enrol("locked@example.com");
+    advanceSteps(1);
+    const { lastAcceptedStep } = await prisma.twoFactor.update({
+      where: { userId },
+      data: { lockedUntil: new Date(Date.now() + 60_000) },
+    });
+
+    const locked = await verifyTotpOverHttp(await challenge("locked@example.com"), codeAt(secret));
+
+    expect(locked.status).toBe(429);
+    expect(await locked.json()).toMatchObject({ code: "ACCOUNT_TEMPORARILY_LOCKED" });
+    // The code wasn't checked, so its step is still free.
+    expect((await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).lastAcceptedStep).toEqual(
+      lastAcceptedStep
+    );
+    expect(twoFactorAudits()).toEqual([
+      expect.objectContaining({ newObject: expect.objectContaining({ failureReason: "locked" }) }),
+    ]);
+
+    await prisma.twoFactor.update({ where: { userId }, data: { lockedUntil: new Date(Date.now() - 1) } });
+    const res = await verifyTotpOverHttp(await challenge("locked@example.com"), codeAt(secret));
+    expect(res.status).toBe(200);
+  });
+});
 
 describe("unreadable setups", () => {
   test("a row the auth secret can't decrypt gets the coded error, audited, without counting an attempt", async () => {
@@ -289,6 +363,31 @@ describe("unreadable setups", () => {
     expect(await failedCount(userId)).toBe(0);
     expect(twoFactorAudits()).toEqual([
       expect.objectContaining({ newObject: expect.objectContaining({ failureReason: "unreadable" }) }),
+    ]);
+  });
+
+  test("backup codes the auth secret can't decrypt get the same coded error, without counting an attempt", async () => {
+    const userId = await createUser("unreadable-codes@example.com");
+    await enrol("unreadable-codes@example.com");
+    await prisma.twoFactor.update({
+      where: { userId },
+      data: {
+        backupCodes: await betterAuthEncrypt({ key: "a-different-auth-secret-".repeat(2), data: "[]" }),
+      },
+    });
+
+    const res = await verifyBackupCodeOverHttp(
+      await challenge("unreadable-codes@example.com"),
+      "abcd-ef01-2345-6789"
+    );
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
+    expect(await failedCount(userId)).toBe(0);
+    expect(twoFactorAudits()).toEqual([
+      expect.objectContaining({
+        newObject: expect.objectContaining({ failureReason: "unreadable", verifiedWith: "backupCode" }),
+      }),
     ]);
   });
 
@@ -311,8 +410,89 @@ describe("unreadable setups", () => {
     expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
     expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
     expect(twoFactorAudits()).toEqual([
-      expect.objectContaining({ newObject: expect.objectContaining({ failureReason: "unreadable" }) }),
+      expect.objectContaining({
+        newObject: expect.objectContaining({
+          authMethod: "backup_code",
+          failureReason: "unreadable",
+          verifiedWith: "backupCode",
+        }),
+      }),
     ]);
+  });
+});
+
+describe("a turn-on left on over a pending setup (ENG-7727)", () => {
+  /** What a confirmation that failed after Better Auth set the flag, and whose undo failed too, leaves. */
+  const stuckUser = async (email: string) => {
+    const userId = await createUser(email);
+    const secret = await enrol(email);
+    await prisma.twoFactor.update({ where: { userId }, data: { verified: false } });
+    return { userId, secret };
+  };
+
+  const signIn = (email: string, password = PASSWORD) =>
+    auth.api.signInEmail({ body: { email, password }, asResponse: true });
+
+  test("the password sign-in turns it back off and signs in; the last code can't confirm it again", async () => {
+    const { userId, secret } = await stuckUser("stuck@example.com");
+
+    const res = await signIn("stuck@example.com");
+
+    expect(res.status).toBe(200);
+    expect(await res.clone().json()).not.toHaveProperty("twoFactorRedirect");
+    expect(await prisma.session.count({ where: { userId } })).toBe(1);
+    const user = await prisma.user.findUniqueOrThrow({ where: { id: userId }, include: { twoFactor: true } });
+    expect(user.twoFactorEnabled).toBe(false);
+    expect(user.twoFactor?.verified).toBe(false);
+
+    // The pending setup and the step its last code claimed are kept: that code is refused, the next confirms.
+    const cookie = cookiesOf(res);
+    const replayed = await auth.api.verifyTOTP({
+      body: { code: codeAt(secret) },
+      headers: { cookie },
+      asResponse: true,
+    });
+    expect(replayed.status).toBe(401);
+    advanceSteps(1);
+    const next = await auth.api.verifyTOTP({
+      body: { code: codeAt(secret) },
+      headers: { cookie },
+      asResponse: true,
+    });
+    expect(next.status).toBe(200);
+    expect((await prisma.twoFactor.findUniqueOrThrow({ where: { userId } })).verified).toBe(true);
+  });
+
+  test("a wrong password changes nothing", async () => {
+    const { userId } = await stuckUser("stuck-wrong@example.com");
+
+    const res = await signIn("stuck-wrong@example.com", `${PASSWORD}x`);
+
+    expect(res.status).toBe(401);
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).twoFactorEnabled).toBe(true);
+  });
+
+  test("a verified setup is still challenged", async () => {
+    const userId = await createUser("verified@example.com");
+    await enrol("verified@example.com");
+
+    await challenge("verified@example.com");
+
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).twoFactorEnabled).toBe(true);
+    expect(await prisma.session.count({ where: { userId } })).toBe(0);
+  });
+
+  test("a setup from before 6.3 is still challenged, with or without a pending row beside it", async () => {
+    const { userId } = await createLegacyUser("legacy-stuck@example.com", ENCRYPTION_KEY);
+    await challenge("legacy-stuck@example.com");
+
+    await prisma.twoFactor.create({
+      data: { userId, secret: "pending", backupCodes: "pending", verified: false },
+    });
+    await challenge("legacy-stuck@example.com");
+
+    expect((await prisma.user.findUniqueOrThrow({ where: { id: userId } })).twoFactorEnabled).toBe(true);
+    expect(await prisma.session.count({ where: { userId } })).toBe(0);
   });
 });
 

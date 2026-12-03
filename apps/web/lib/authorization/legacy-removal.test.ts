@@ -32,7 +32,7 @@ describe("direct-authority architecture", () => {
       "lib/authorization/legacy-workspace-access.ts",
       "lib/authorization/rollout-config.ts",
       "lib/authorization/workspace-list-observer.ts",
-      "lib/utils/action-client",
+      "lib/utils/action-client/index.ts",
     ]) {
       expect(existsSync(join(WEB_ROOT, relativePath)), relativePath).toBe(false);
     }

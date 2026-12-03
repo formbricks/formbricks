@@ -153,6 +153,7 @@ describe("recordSsoCallbackOutcome — a real gate rejection through Better Auth
         ssoProvider: "openid",
         ssoCallbackReason: reason,
       });
+      expect(contextLoggerMock.warn).toHaveBeenCalledWith("SSO callback failed");
     }
   );
 });
