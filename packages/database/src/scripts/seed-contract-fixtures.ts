@@ -76,6 +76,9 @@ const CONTRACT_IDS = {
   // example moves it to.
   SEGMENT_TARGETING: "clctsegmenttargeting0001",
   SEGMENT_ATTACH: "clctsegmentattach0000001",
+  // ENG-7746: the shared segments the single-segment writes change and delete.
+  SEGMENT_PATCH: "clctsegmentpatch00000001",
+  SEGMENT_DELETE: "clctsegmentdelete0000001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
   CHART_PATCH: "clctchartpatch0000000001",
@@ -540,6 +543,49 @@ async function seedContactWrites(contactDirectoryId: string): Promise<void> {
   }
 }
 
+/** The title `createSegmentV3` creates a segment with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_SEGMENT_TITLE = "Contract fixture — created segment";
+
+/**
+ * ENG-7746: the single-segment writes. `patchSegmentV3` changes a shared segment of its own, put back to its
+ * title and the pinned `updatedAt` on every run so its `expectedUpdatedAt` holds; `deleteSegmentV3` removes
+ * one the seed recreates, used by no survey and nested in no segment, so the delete is not refused as in use;
+ * and `createSegmentV3`'s title is freed, so the create isn't a 409 from the run before. Each filters on the
+ * contract attribute key, which the directory has, or every write is the documented 422.
+ */
+async function seedSegmentWrites(contactDirectoryId: string): Promise<void> {
+  await prisma.segment.deleteMany({
+    where: { directoryId: contactDirectoryId, title: CONTRACT_CREATE_SEGMENT_TITLE },
+  });
+
+  for (const [id, title] of [
+    [CONTRACT_IDS.SEGMENT_PATCH, "Contract fixture — segment to patch"],
+    [CONTRACT_IDS.SEGMENT_DELETE, "Contract fixture — segment to delete"],
+  ] as const) {
+    const fields = {
+      title,
+      description: "Disposable fixture for the v3 API contract tests.",
+      isPrivate: false,
+      filters: [
+        {
+          id: `${id}f`,
+          connector: null,
+          resource: {
+            id: `${id}r`,
+            root: { type: "attribute", contactAttributeKey: CONTRACT_ATTRIBUTE_KEY },
+            qualifier: { operator: "equals" },
+            value: "Enterprise",
+          },
+        },
+      ] satisfies TBaseFilters,
+      workspaceId: SEED_IDS.WORKSPACE,
+      directoryId: contactDirectoryId,
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    };
+    await prisma.segment.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+}
+
 /**
  * ENG-7746: the patch survey is an app survey on a shared segment, so `PATCH /api/v3/surveys/{surveyId}`
  * answers with both `targeting` shapes: `{ segmentId }` while the survey is on a saved segment (every
@@ -973,6 +1019,7 @@ async function main(): Promise<void> {
 
   await seedContactsAndSegment();
   await seedContactWrites(contactDirectoryId);
+  await seedSegmentWrites(contactDirectoryId);
   await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
@@ -1099,6 +1146,7 @@ async function main(): Promise<void> {
       // and values, segments), which follow workspace access (ADR 0065).
       contactDirectoryId,
       contactId: CONTRACT_IDS.CONTACT_READ,
+      segmentId: CONTRACT_IDS.SEGMENT_READ,
     },
     operations: {
       getResponseV3: { path: { responseId: CONTRACT_IDS.RESPONSE_READ } },
@@ -1177,6 +1225,34 @@ async function main(): Promise<void> {
         },
       },
       deleteContactV3: { path: { contactId: CONTRACT_IDS.CONTACT_DELETE } },
+      // ENG-7746: the single-segment writes, each on its own segment (seedSegmentWrites). The filters name
+      // only the contract attribute key; the patch pins the seeded `updatedAt`.
+      createSegmentV3: {
+        body: {
+          title: CONTRACT_CREATE_SEGMENT_TITLE,
+          description: "Created by the v3 API contract tests.",
+          filters: [
+            {
+              id: "clctsegcreatefilter00001",
+              connector: null,
+              resource: {
+                id: "clctsegcreatefilterres01",
+                root: { type: "attribute", contactAttributeKey: CONTRACT_ATTRIBUTE_KEY },
+                qualifier: { operator: "equals" },
+                value: "Starter",
+              },
+            },
+          ],
+        },
+      },
+      patchSegmentV3: {
+        path: { segmentId: CONTRACT_IDS.SEGMENT_PATCH },
+        body: {
+          description: "Patched by the v3 API contract tests.",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteSegmentV3: { path: { segmentId: CONTRACT_IDS.SEGMENT_DELETE } },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },

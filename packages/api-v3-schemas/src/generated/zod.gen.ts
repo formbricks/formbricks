@@ -117,6 +117,8 @@ export const zProblem = z.object({
       "not_found",
       "payload_too_large",
       "projection_pending",
+      "segment_in_use",
+      "segment_title_taken",
       "service_unavailable",
       "stored_survey_invalid",
       "survey_has_linked_creatives",

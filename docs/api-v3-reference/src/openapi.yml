@@ -80,7 +80,9 @@ info:
     directory holds the contacts, attribute keys and segments that every workspace linked to it shares,
     read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**,
     **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and
-    read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Those follow
+    read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
+    changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
+    rules (advanced targeting, and write on every survey a changed segment targets). Those follow
     workspace permissions, as in the app: read (or write) on any workspace linked to the directory
     reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET
     /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories
@@ -577,6 +579,8 @@ paths:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys.yml
   /api/v3/contact-directories/{contactDirectoryId}/segments:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments.yml
+  /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments_{segmentId}.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:

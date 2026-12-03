@@ -81,6 +81,8 @@ export const V3_PROBLEM_CODES = [
   "not_found",
   "payload_too_large",
   "projection_pending",
+  "segment_in_use",
+  "segment_title_taken",
   "service_unavailable",
   "stored_survey_invalid",
   "survey_has_linked_creatives",

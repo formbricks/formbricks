@@ -97,3 +97,71 @@ get:
     - sessionAuth: []
     - apiKeyAuth: []
     - bearerAuth: []
+post:
+  operationId: createSegmentV3
+  summary: Create a segment
+  description: >
+    Creates a shared segment in the contact directory (see `CreateSegmentRequest`); every workspace
+    linked to the directory can target surveys with it. Write on any workspace linked to the directory;
+    an unknown directory, a directory with no linked workspace and one you can't write all answer
+    **403**. Requires the Contacts entitlement, which is the app's advanced targeting (**403** without
+    it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+
+    A title another segment of the directory holds answers **409** `segment_title_taken`. Filters that
+    name an attribute key or segment that isn't the directory's answer **422** `invalid_reference`, and
+    filters naming a survey you can't use, or reading one hidden from you, **422**. Not idempotent: a
+    retry after a lost response answers that **409**, which tells you the first request went through.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateSegmentRequest.yml
+  responses:
+    "201":
+      description: Segment created
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Location:
+          schema:
+            type: string
+          description: The new segment's URL.
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SegmentResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3SegmentTitleTaken.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
