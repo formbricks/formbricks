@@ -784,18 +784,24 @@ describe("storage service", () => {
       ]);
     });
 
-    // The route authorizes the survey scope it reads from the name as given; a retry that turned `%2F` into
-    // `/` would reach `surveys/<id>/…` without that check.
+    // A private download is authorized on the survey scope read from the name as given; a decoded retry could
+    // name another scope (`%73urveys` → `surveys`, `%2F` → `/`) that check never saw.
     test.each([
-      ["an encoded separator", "surveys%2Fsrv-1%2Felements%2Fel-1%2Ffile--fid--1.png"],
-      ["a twice-encoded dot segment", "%252e%252e/file--fid--1.png"],
-    ])("should not retry a decoded name with %s", async (_label, fileName) => {
+      ["a private name with an encoded scope", "private", "%73urveys/srv-1/elements/el-1/file--fid--1.png"],
+      [
+        "a private name with an encoded separator",
+        "private",
+        "surveys%2Fsrv-1%2Felements%2Fel-1%2Ff--fid--1.png",
+      ],
+      ["a private name with an encoded space", "private", "My%20logo--fid--1.png"],
+      ["a public twice-encoded dot segment", "public", "%252e%252e/file--fid--1.png"],
+    ] as const)("should not retry %s", async (_label, accessType, fileName) => {
       vi.mocked(getFileStream).mockResolvedValue({
         ok: false,
         error: { code: StorageErrorCode.FileNotFoundError },
       });
 
-      await getFileStreamForDownload(fileName, "ws-456", "private");
+      await getFileStreamForDownload(fileName, "ws-456", accessType);
 
       expect(
         vi

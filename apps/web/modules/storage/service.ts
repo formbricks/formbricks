@@ -142,15 +142,11 @@ export const getFileStreamForDownload = async (
     // Until ENG-7751 the editor's file input ran `encodeURI` over the already-encoded upload URL, and
     // surveys store those links: `My logo.png` is linked as `My%2520logo.png`, which reaches here as
     // `My%20logo.png`. The name decoded once more is tried last, so those links keep working.
-    // It must name the same path: a decode that adds a `/` (from `%252F`) would reach a key whose survey
-    // scope the route's authorization never saw.
-    const legacyName = decodeStorageUrlFileName(fileName);
-    if (
-      legacyName !== null &&
-      legacyName !== fileName &&
-      legacyName.split("/").length === fileName.split("/").length &&
-      !hasTraversalSegmentOrEncodedForm(legacyName)
-    ) {
+    // Editor uploads are public, so only public names are retried. A private download is authorized on
+    // the survey scope read from the name as given, and a decoded name (`%2573urveys`, `%252F`) could name
+    // a scope that check never saw; a public download has no such check to get past.
+    const legacyName = accessType === "public" ? decodeStorageUrlFileName(fileName) : null;
+    if (legacyName !== null && legacyName !== fileName && !hasTraversalSegmentOrEncodedForm(legacyName)) {
       keys.push(...ids.map((id) => `${id}/${accessType}/${legacyName}`));
     }
 
