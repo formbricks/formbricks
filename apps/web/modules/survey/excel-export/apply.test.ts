@@ -952,4 +952,43 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
       ])
     );
   });
+
+  test("never writes a Text column a reviewer put in front of the marked default, and reports it", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, 3),
+          index === 0 ? "Text" : "Check the wording",
+          ...row.slice(3),
+        ]),
+      { bytes: earlier() }
+    );
+
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(JSON.stringify(applied.survey)).not.toContain("Check the wording");
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "default", cause: "duplicate" },
+        },
+      ])
+    );
+  });
+
+  test("reports a second column for a language rather than ignoring its edits silently", async () => {
+    const applied = await importSheet(
+      (rows) => rows.map((row, index) => [...row, index === 0 ? `${row[DE]} – geprüft` : "geprüft"]),
+      { bytes: earlier() }
+    );
+
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(JSON.stringify(applied.survey)).not.toContain("geprüft");
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        { code: "sheet_language_skipped", severity: "warning", params: { code: "de", cause: "duplicate" } },
+      ])
+    );
+  });
 });

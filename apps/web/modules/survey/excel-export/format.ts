@@ -147,14 +147,16 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  * only a header 6.2 wrote marks the default text's column, never its place:
  *
  * - a survey without languages: column D while its header is still 6.2's for it (`Text`, in the export's
- *   language), read as `default`. Checked first, since 6.2 wrote no such header for a survey with
- *   languages: every column naming a code is then one a reviewer added;
+ *   language), read as `default`, when no header carries the default marker: 6.2 wrote one or the other,
+ *   so a `Text` column beside a marked one is a reviewer's, left unread. Every column naming a code is
+ *   then one a reviewer added;
  * - a survey with languages: the one header ending in 6.2's default marker (` — default`, in the export's
  *   language), then every other header naming a code.
  *
  * A code is read from one column only, its first as this version's headers are, or the one 6.2 marked as
  * the default text's: another, such as a reviewer's `Deutsch (de) – geprüft` beside the exported
- * `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts.
+ * `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts: its code is
+ * returned in `ignored`, for the import to report.
  * `(default)` names no language: 6.2 never wrote it, and read as a code it would write over the default
  * text. A code is only checked against the survey's languages when the sheet is applied, so a column
  * naming none of them is reported, never written. The one rule the server's reader and the import
@@ -162,24 +164,29 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  */
 export const findEarlierLanguageColumns = (
   header: readonly string[]
-): { code: string; column: number }[] | null => {
+): { languages: { code: string; column: number }[]; ignored: string[] } | null => {
   const coded = new Map<string, { code: string; column: number; isDefault: boolean }>();
+  const ignored: string[] = [];
   for (let column = EARLIER_FIRST_LANGUAGE_COLUMN; column < header.length; column += 1) {
     const read = readEarlierLanguageHeader(header[column] ?? "");
     if (!read || read.code === "default") continue;
     // A code's first column, unless a later one is the one 6.2 marked as the default text's.
     const taken = coded.get(read.code);
+    if (taken) ignored.push(read.code);
     if (!taken || (read.isDefault && !taken.isDefault)) coded.set(read.code, { ...read, column });
   }
   const columns = [...coded.values()];
-  const others = columns.filter(({ isDefault }) => !isDefault).map(({ code, column }) => ({ code, column }));
-  if (EXCEL_EXPORT_EARLIER_TEXT_HEADERS.has((header[EARLIER_FIRST_LANGUAGE_COLUMN] ?? "").trim())) {
-    return [
-      { code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN },
-      ...columns.map(({ code, column }) => ({ code, column })),
-    ];
-  }
   const defaults = columns.filter(({ isDefault }) => isDefault);
+  const others = columns.filter(({ isDefault }) => !isDefault).map(({ code, column }) => ({ code, column }));
+  const hasTextColumn = EXCEL_EXPORT_EARLIER_TEXT_HEADERS.has(
+    (header[EARLIER_FIRST_LANGUAGE_COLUMN] ?? "").trim()
+  );
+  // 6.2 wrote either the Text header or one default marker, never both: with both, the marker is the
+  // export's own and the Text column one a reviewer put in front of it, left unread.
+  if (hasTextColumn && defaults.length === 0) {
+    return { languages: [{ code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN }, ...others], ignored };
+  }
   if (defaults.length !== 1) return null;
-  return [{ code: defaults[0].code, column: defaults[0].column }, ...others];
+  if (hasTextColumn) ignored.push("default");
+  return { languages: [{ code: defaults[0].code, column: defaults[0].column }, ...others], ignored };
 };

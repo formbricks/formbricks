@@ -61,6 +61,11 @@ export interface TExcelExportRead {
   rows: TExcelExportRow[];
   /** Rows whose key an earlier row already has: the first one is read. 1-based. */
   duplicateRows: number[];
+  /**
+   * The codes of language columns left unread because another column names the same language (a 6.2
+   * export only: this version's meta sheet names each column once), for the import to report.
+   */
+  ignoredLanguages: string[];
 }
 
 /**
@@ -98,6 +103,7 @@ interface TMeta {
 /** The columns `readTextRows` reads, found in the texts sheet's header row. */
 interface TColumns {
   languages: TExcelExportLanguageColumn[];
+  ignoredLanguages: string[];
   questionIdColumn: number | null;
   typeColumn: number | null;
 }
@@ -168,9 +174,14 @@ const findColumn = (header: readonly string[], text: string): number | null => {
  * columns as `findEarlierLanguageColumns` tells them from the header. Anything else is no export this reads.
  */
 const findEarlierColumns = (header: readonly string[]): TColumns => {
-  const languages = findEarlierLanguageColumns(header);
-  if (!languages) throw excelExportNotRecognized("The texts sheet's header names no default text column");
-  return { languages, questionIdColumn: EARLIER_QUESTION_ID_COLUMN, typeColumn: EARLIER_TYPE_COLUMN };
+  const found = findEarlierLanguageColumns(header);
+  if (!found) throw excelExportNotRecognized("The texts sheet's header names no default text column");
+  return {
+    languages: found.languages,
+    ignoredLanguages: found.ignored,
+    questionIdColumn: EARLIER_QUESTION_ID_COLUMN,
+    typeColumn: EARLIER_TYPE_COLUMN,
+  };
 };
 
 /** The texts sheet's columns, as the meta sheet says to find them. */
@@ -181,6 +192,7 @@ const findColumns = (header: readonly string[], layout: TColumnLayout): TColumns
       code,
       column: findColumn(header, exported),
     })),
+    ignoredLanguages: [],
     questionIdColumn: findColumn(header, layout.questionIdHeader),
     typeColumn: findColumn(header, layout.typeHeader),
   };
@@ -220,6 +232,7 @@ export const excelExportFromBook = (book: XLSX.WorkBook): TExcelExportRead => {
   const columns = findColumns(rows[headerIndex], meta.columns);
   return {
     languages: columns.languages,
+    ignoredLanguages: columns.ignoredLanguages,
     locale: meta.locale,
     surveyId: meta.surveyId,
     updatedAt: meta.updatedAt,

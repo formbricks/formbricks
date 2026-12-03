@@ -325,6 +325,27 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
     );
 
     expect(read(twice).languages).toEqual(languages);
+    expect(read(twice).ignoredLanguages).toEqual(["de"]);
+    expect(read(earlier()).ignoredLanguages).toEqual([]);
+  });
+
+  test("reads the default text from the column 6.2 marked, never from a Text column a reviewer put in front", () => {
+    const noted = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, 3),
+          index === 0 ? "Text" : "Check the wording",
+          ...row.slice(3),
+        ])
+      )
+    );
+
+    const sheet = read(noted);
+    expect(sheet.languages).toEqual([
+      { code: "en", column: 4 },
+      { code: "de", column: 5 },
+    ]);
+    expect(sheet.ignoredLanguages).toEqual(["default"]);
   });
 
   test("reads the default language from the column 6.2 marked, past a plain copy of it", () => {

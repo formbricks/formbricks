@@ -147,6 +147,13 @@ class ExcelExportApplication {
         this.issues.push({ code: "sheet_language_skipped", severity: "warning", params: { code, cause } });
       }
     }
+    for (const code of read.ignoredLanguages) {
+      this.issues.push({
+        code: "sheet_language_skipped",
+        severity: "warning",
+        params: { code, cause: "duplicate" },
+      });
+    }
     for (const row of read.duplicateRows) this.skip(row, "duplicate_key");
 
     // The merge runs on the server's thread, and a row can cost a markup parse per language: it yields
