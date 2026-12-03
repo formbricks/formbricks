@@ -339,7 +339,8 @@ describe("a condition's fixed value", () => {
 
     // CODING_STANDARDS "Input Limits": each cap at its boundary.
     test("caps the options, an option id and a free text answer, and refuses a null character", () => {
-      const ok = (value: unknown, target = "email") =>
+      // A plain text question: an email question would refuse these values as not an address.
+      const ok = (value: unknown, target = "apple_reason") =>
         issuesOf(withConceptActions([preselect(target, value)])).filter(({ path }) =>
           String(path).includes("value")
         );

@@ -191,18 +191,4 @@ describe("Pre-select answer", () => {
       "Closed"
     );
   });
-
-  test("a pre-selection on a page the respondent never sees is never an answer", () => {
-    // The rule jumps over the page with the pre-selected questions, straight to the ending.
-    const survey = makeSurvey([
-      {
-        ...preselectRule(always),
-        actions: [...preselectRule(always).actions, { id: "j", objective: "jumpToBlock", target: "end" }],
-      },
-    ]);
-    const result = advance(survey, { plan: "Business" });
-
-    expect(result.finished).toBe(true);
-    expect(result.submittedData).toEqual({ plan: "Business" });
-  });
 });

@@ -999,8 +999,9 @@ export const getPreselectTargetOptions = (
  */
 export const getPreselectChoiceOptions = (element: TSurveyElement | undefined): TComboboxOption[] => {
   if (!element || !("choices" in element)) return [];
+  // "Other" takes the respondent's own text, and a hidden (retired) option is never shown.
   return element.choices
-    .filter((choice) => choice.id !== OTHER_OPTION_ID && "label" in choice)
+    .filter((choice) => choice.id !== OTHER_OPTION_ID && !choice.hidden && "label" in choice)
     .map((choice) => ({
       label: getTextContent(getLocalizedValue("label" in choice ? choice.label : undefined, "default")),
       value: choice.id,

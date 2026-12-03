@@ -1,6 +1,7 @@
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "./codes";
 import { TSurveyElementTypeEnum } from "./constants";
 import { getLabelInLanguage } from "./localized-label";
+import { validateEmail, validatePhone, validateUrl } from "./text-formats";
 
 /**
  * Pre-select answer (ENG-7437): a rule action that puts an answer into a later question before the
@@ -47,7 +48,8 @@ export interface TPreselectableElement {
   id: string;
   type: string;
   inputType?: string;
-  choices?: readonly { id: string; label?: Record<string, string> }[];
+  charLimit?: { enabled?: boolean; min?: number; max?: number };
+  choices?: readonly { id: string; label?: Record<string, string>; hidden?: boolean }[];
 }
 
 export const isPreselectableElement = (element: { type: string }): boolean =>
@@ -61,7 +63,32 @@ export const isPreselectableElement = (element: { type: string }): boolean =>
 const NUMBER_INPUT_VALUE = /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?$/;
 const isNumeric = (value: string): boolean => NUMBER_INPUT_VALUE.test(value);
 
-/** Why a free text question can't open with `value`, or `undefined`. */
+/** The input types whose format the survey checks on submit, with what each takes. */
+const TEXT_FORMATS: Record<string, { isValid: (value: string) => boolean; takes: string }> = {
+  number: { isValid: isNumeric, takes: "a number" },
+  email: { isValid: validateEmail, takes: "an email address" },
+  url: { isValid: validateUrl, takes: "a URL" },
+  phone: { isValid: validatePhone, takes: "a phone number" },
+};
+
+/** Why a free text question's character limit refuses `text`, or `undefined`. */
+const getCharLimitIssue = (element: TPreselectableElement, text: string): string | undefined => {
+  // The survey applies the limit to plain text input only (`open-text-element.tsx`).
+  const limit = element.charLimit;
+  if ((element.inputType ?? "text") !== "text" || !limit?.enabled) return undefined;
+  if (limit.max !== undefined && text.length > limit.max) {
+    return `Question ${element.id} takes at most ${String(limit.max)} characters; the value has ${String(text.length)}.`;
+  }
+  if (limit.min !== undefined && text.length < limit.min) {
+    return `Question ${element.id} takes at least ${String(limit.min)} characters; the value has ${String(text.length)}.`;
+  }
+  return undefined;
+};
+
+/**
+ * Why a free text question can't open with `value`, or `undefined`: what its input type or character
+ * limit refuses, so the respondent never gets an error on text they did not type.
+ */
 const getTextValueIssue = (
   element: TPreselectableElement,
   value: TPreselectAnswerValue
@@ -69,10 +96,11 @@ const getTextValueIssue = (
   if (value.type !== "static") {
     return `Question ${element.id} is a free text question: pre-select a value, not options.`;
   }
-  if (element.inputType === "number" && !isNumeric(value.value)) {
-    return `Question ${element.id} takes a number: "${value.value}" is not one.`;
+  const format = element.inputType === undefined ? undefined : TEXT_FORMATS[element.inputType];
+  if (format && !format.isValid(value.value)) {
+    return `Question ${element.id} takes ${format.takes}: "${value.value}" is not one.`;
   }
-  return undefined;
+  return getCharLimitIssue(element, value.value);
 };
 
 /** Why a select question can't open with these options, or `undefined`. */
@@ -97,11 +125,16 @@ const getChoicesIssue = (
   if (choiceIds.includes(NONE_OPTION_ID) && choiceIds.length > 1) {
     return `Question ${element.id}: "None of these" is picked alone, so it can't be pre-selected with other options.`;
   }
-  const known = new Set((element.choices ?? []).map((choice) => choice.id));
-  const missing = choiceIds.find((choiceId) => !known.has(choiceId));
-  return missing === undefined
+  const choices = new Map((element.choices ?? []).map((choice) => [choice.id, choice]));
+  const missing = choiceIds.find((choiceId) => !choices.has(choiceId));
+  if (missing !== undefined) {
+    return `Question ${element.id} has no option ${missing}. Choose one of its options.`;
+  }
+  // A hidden (retired) option is never shown, so the page would open with nothing selected.
+  const hidden = choiceIds.find((choiceId) => choices.get(choiceId)?.hidden === true);
+  return hidden === undefined
     ? undefined
-    : `Question ${element.id} has no option ${missing}. Choose one of its options.`;
+    : `Question ${element.id}: option ${hidden} is hidden, so it can't be pre-selected. Choose a shown option.`;
 };
 
 /**

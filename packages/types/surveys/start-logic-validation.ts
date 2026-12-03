@@ -243,6 +243,8 @@ const validateAction = (
         code: "custom",
         message: `Conditional Logic: Element ID ${action.target} does not exist for the pre-select answer action in ${ruleLabel(ruleIdx)}`,
         path: [...path, "target"],
+        // Lets v3 report it as a `dangling_reference`, as it does a block rule's.
+        params: { missingLogicDestination: "preselect" },
       };
     }
     const valueIssue = getPreselectAnswerValueIssue(element, action.value);

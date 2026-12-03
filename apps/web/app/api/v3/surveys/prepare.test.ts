@@ -2470,6 +2470,21 @@ describe("Pre-select answer on the v3 survey document (ENG-7437)", () => {
       "blocks.2.logic.1.actions.0.target",
     ]);
   });
+
+  test("reports a question that doesn't exist as a dangling reference in a start rule too", () => {
+    for (const at of ["block", "start"] as const) {
+      const preparation = withAction(preselect({ type: "static", value: "x" }, "gone"), at);
+      const params = preparation.ok ? [] : preparation.validation.invalidParams;
+      expect(params).toEqual([
+        expect.objectContaining({
+          code: "dangling_reference",
+          referenceType: "element",
+          identifier: "gone",
+          missingId: "gone",
+        }),
+      ]);
+    }
+  });
 });
 
 describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {

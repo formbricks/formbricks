@@ -964,11 +964,13 @@ describe("getActionObjectiveOptions", () => {
       choices: [
         ...("choices" in fav ? fav.choices : []),
         { id: "other", label: { default: "Other" }, code: "9" },
+        { id: "retired", label: { default: "Retired" }, code: "8", hidden: true },
       ],
     };
-    expect(getPreselectChoiceOptions(withOther as typeof fav).map((option) => option.value)).not.toContain(
-      "other"
-    );
+    const offered = getPreselectChoiceOptions(withOther as typeof fav).map((option) => option.value);
+    expect(offered).not.toContain("other");
+    // A hidden (retired) option is never shown, so it is not offered either.
+    expect(offered).not.toContain("retired");
     expect(getPreselectChoiceOptions(undefined)).toEqual([]);
   });
 
