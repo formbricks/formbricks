@@ -194,11 +194,8 @@ catalogs:
       version: 5.4.6
 
 overrides:
-  follow-redirects: 1.16.2
   '@grpc/grpc-js': 1.14.5
   effect: 3.22.1
-  '@hono/node-server': 2.0.10
-  hono: 4.13.7
   protobufjs@8: 8.6.6
   better-sqlite3: '-'
   sqlite3: '-'
@@ -206,51 +203,31 @@ overrides:
   xml-crypto@6>@xmldom/xmldom: 0.8.15
   xml-encryption@3>@xmldom/xmldom: 0.8.15
   axios: 1.20.0
-  '@modelcontextprotocol/sdk@1': 1.31.0
   postcss-selector-parser: 7.1.6
-  fast-copy: 4.1.0
   lodash: 4.18.1
   node-forge: 1.4.4
   minimatch@10: 11.0.8
   minimatch@9: 11.0.8
   postcss: 8.5.23
-  source-map-js: 1.2.2
-  dompurify: 3.4.17
   fast-xml-parser: 5.12.0
-  ip-address@10: 10.7.5
-  nanoid@3: 3.3.18
   typeorm: 0.3.31
   uuid@8: 11.1.1
-  uuid@9: 11.1.1
   ws@8: 8.21.0
   '@opentelemetry/core': 2.11.0
-  esbuild: 0.28.1
   cross-spawn@7: 7.1.2
   js-yaml@4: 4.3.2
   handlebars: 4.7.10
   shell-quote: 1.12.0
   undici@6: 6.29.1
-  undici@7: 7.30.1
-  sharp: 0.35.5
   '@opentelemetry/propagator-jaeger': 2.11.0
-  valibot: 1.4.2
-  socket.io-parser@4: 4.2.7
-  fast-uri@3: 3.1.9
   deepmerge-ts@7: 8.0.1
   mysql2: 3.23.1
   browserslist: 4.28.7
-  qs: 6.16.1
   '@faker-js/faker': 10.5.0
-  fflate@0.4: 0.4.9
-  baseline-browser-mapping: 2.11.20
   '@ai-sdk/provider-utils': 4.0.33
   engine.io@6: 6.6.12
-  brace-expansion@1: 1.1.21
   glob@10: 14.0.6
   glob@13: 14.0.6
-  brace-expansion@2: 2.1.7
-  brace-expansion@5: 5.0.12
-  terser@5: 5.51.3
 
 patchedDependencies:
   better-auth@1.7.29: 4c2bd3127dac6a21e798e2df85c69136667577fe9ad3be44a4494a38cb27de41
@@ -4654,7 +4631,7 @@ packages:
     resolution: {integrity: sha512-ff3GtsYAPX05WjeJ8NX6NtYbtWlXwwjnhcuGq0YyfJX9tmkem5tzldp0LIquWCqpaeJVjiz80GRWTCofvAAveA==}
     engines: {node: ^20.20.0 || >=22.22.0}
     peerDependencies:
-      '@modelcontextprotocol/sdk': 1.31.0
+      '@modelcontextprotocol/sdk': '>=1.26.0'
       '@modelcontextprotocol/server': '>=2.0.0'
       posthog-node: ^5.0.0
     peerDependenciesMeta:
@@ -6369,7 +6346,7 @@ packages:
     peerDependencies:
       arktype: ^2.1.0
       typescript: '>=5.0.0'
-      valibot: 1.4.2
+      valibot: ^1.0.0-beta.7 || ^1.0.0
       zod: ^3.24.0 || ^4.0.0
     peerDependenciesMeta:
       arktype:
@@ -6386,7 +6363,7 @@ packages:
     peerDependencies:
       arktype: ^2.1.0
       typescript: '>=5.0.0'
-      valibot: 1.4.2
+      valibot: ^1.0.0-beta.7 || ^1.0.0
       zod: ^3.24.0 || ^4.0.0
     peerDependenciesMeta:
       arktype:
@@ -11640,7 +11617,7 @@ packages:
       sass-embedded: ^1.70.0
       stylus: '>=0.54.8'
       sugarss: ^5.0.0
-      terser: 5.51.3
+      terser: ^5.16.0
       tsx: ^4.8.1
       yaml: ^2.4.2
     peerDependenciesMeta:
