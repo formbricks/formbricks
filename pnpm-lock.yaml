@@ -103,8 +103,8 @@ catalogs:
       specifier: 14.0.6
       version: 14.0.6
     i18next:
-      specifier: 25.8.20
-      version: 25.8.20
+      specifier: 26.7.2
+      version: 26.7.2
     i18next-icu:
       specifier: 2.4.3
       version: 2.4.3
@@ -708,7 +708,7 @@ importers:
         version: 2.1.0
       i18next:
         specifier: 'catalog:'
-        version: 25.8.20(typescript@5.9.3)
+        version: 26.7.2(typescript@5.9.3)
       i18next-icu:
         specifier: 'catalog:'
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -807,7 +807,7 @@ importers:
         version: 2.6.0(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
       react-i18next:
         specifier: 'catalog:'
-        version: 16.5.8(i18next@25.8.20(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3)
+        version: 16.5.8(i18next@26.7.2(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3)
       react-turnstile:
         specifier: 1.1.5
         version: 1.1.5(react-dom@19.2.6(react@19.2.6))(react@19.2.6)
@@ -1683,7 +1683,7 @@ importers:
         version: 1.0.1
       i18next:
         specifier: 'catalog:'
-        version: 25.8.20(typescript@5.9.3)
+        version: 26.7.2(typescript@5.9.3)
       i18next-icu:
         specifier: 'catalog:'
         version: 2.4.3(intl-messageformat@10.7.18)
@@ -1695,7 +1695,7 @@ importers:
         version: 10.29.1
       react-i18next:
         specifier: 'catalog:'
-        version: 16.5.8(i18next@25.8.20(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3)
+        version: 16.5.8(i18next@26.7.2(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3)
       tailwind-merge:
         specifier: 'catalog:'
         version: 3.5.0
@@ -8803,10 +8803,10 @@ packages:
   i18next-resources-to-backend@1.2.1:
     resolution: {integrity: sha512-okHbVA+HZ7n1/76MsfhPqDou0fptl2dAlhRDu2ideXloRRduzHsqDOznJBef+R3DFZnbvWoBW+KxJ7fnFjd6Yw==}
 
-  i18next@25.8.20:
-    resolution: {integrity: sha512-xjo9+lbX/P1tQt3xpO2rfJiBppNfUnNIPKgCvNsTKsvTOCro1Qr/geXVg1N47j5ScOSaXAPq8ET93raK3Rr06A==}
+  i18next@26.7.2:
+    resolution: {integrity: sha512-RsOY3BeaCDdkk52NeJSFAXELQ2rQXBO/tOub6L8ue2ICPfR/FRDWDOfEDg4xMPd1SqO5goVYQ6i72qWEUB/PPw==}
     peerDependencies:
-      typescript: ^5
+      typescript: ^5 || ^6 || ^7
     peerDependenciesMeta:
       typescript:
         optional: true
@@ -20170,9 +20170,7 @@ snapshots:
     dependencies:
       '@babel/runtime': 7.28.6
 
-  i18next@25.8.20(typescript@5.9.3):
-    dependencies:
-      '@babel/runtime': 7.28.6
+  i18next@26.7.2(typescript@5.9.3):
     optionalDependencies:
       typescript: 5.9.3
 
@@ -21809,11 +21807,11 @@ snapshots:
       react: 19.2.6
       react-dom: 19.2.6(react@19.2.6)
 
-  react-i18next@16.5.8(i18next@25.8.20(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3):
+  react-i18next@16.5.8(i18next@26.7.2(typescript@5.9.3))(react-dom@19.2.6(react@19.2.6))(react@19.2.6)(typescript@5.9.3):
     dependencies:
       '@babel/runtime': 7.28.6
       html-parse-stringify: 3.0.1
-      i18next: 25.8.20(typescript@5.9.3)
+      i18next: 26.7.2(typescript@5.9.3)
       react: 19.2.6
       use-sync-external-store: 1.6.0(react@19.2.6)
     optionalDependencies:
