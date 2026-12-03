@@ -5659,6 +5659,7 @@
           "sheet_text_not_imported_recalls": "Rij {row} ({language}) herhaalt meer dan {max} verschillende antwoorden, dus je bewerking is weggelaten. Bewerk de rij in de vragenlijsteditor.",
           "sheets_skipped": "Alleen het eerste werkblad is gelezen. Niet gelezen: {sheets}.",
           "table_as_matrix": "Deze vraag is een tabel in het bestand en is geïmporteerd als matrix. Controleer de rijen en kolommen.",
+          "targeting_detached": "De enquête verlaat het segment “{segment}”: de filters in het bestand zijn anders, dus de enquête krijgt een eigen segment met die filters. “{segment}” zelf wordt niet gewijzigd.",
           "targeting_filter_removed": "{count, plural, one {# targetingfilter is} other {# targetingfilters zijn}} verwijderd: segmenten en enquêtes in filters horen bij de workspace waaruit het bestand afkomstig is.",
           "targeting_removed": "Targeting is verwijderd: contacttargeting zit niet in je abonnement.",
           "text_not_split": "De vraag en de antwoordopties in cel {cell} konden niet woord voor woord van elkaar worden onderscheiden, dus de hele cel is de vraag. Pas dit aan in de editor.",

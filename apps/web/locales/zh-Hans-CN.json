@@ -5659,6 +5659,7 @@
           "sheet_text_not_imported_recalls": "第 {row} 行（{language}）引用了超过 {max} 个不同的答案，因此未导入对该行的修改。请在问卷编辑器中进行编辑。",
           "sheets_skipped": "仅读取了第一个工作表。未读取:{sheets}。",
           "table_as_matrix": "此问题在文件中是表格,已作为矩阵导入。请检查其行和列。",
+          "targeting_detached": "该问卷将脱离受众分群“{segment}”：文件中的筛选条件与该分群不同，因此会为问卷创建一个使用这些条件的专属分群。“{segment}”本身不会被更改。",
           "targeting_filter_removed": "{count, plural, other {# 个定向筛选条件已被移除}}:筛选条件中的细分和问卷属于文件来源的工作区。",
           "targeting_removed": "定向已被移除:您的套餐不支持联系人定向。",
           "text_not_split": "单元格 {cell} 中的问题和选项无法逐字区分,因此整个单元格都被当作问题。请在编辑器中修正。",

@@ -5659,6 +5659,7 @@
           "sheet_text_not_imported_recalls": "A linha {row} ({language}) recupera mais de {max} respostas diferentes, então a edição dela foi deixada de fora. Edite-a no editor de pesquisas.",
           "sheets_skipped": "Apenas a primeira planilha foi lida. Não lidas: {sheets}.",
           "table_as_matrix": "Esta pergunta é uma tabela no arquivo e foi importada como matriz. Confira as linhas e colunas dela.",
+          "targeting_detached": "A pesquisa sai do segmento “{segment}”: os filtros do arquivo são diferentes, então a pesquisa ganha um segmento próprio com eles. O segmento “{segment}” em si não é alterado.",
           "targeting_filter_removed": "{count, plural, one {# filtro de segmentação foi removido} many {# de filtros de segmentação foram removidos} other {# filtros de segmentação foram removidos}}: segmentos e pesquisas em filtros pertencem ao workspace de onde o arquivo veio.",
           "targeting_removed": "A segmentação foi removida: a segmentação de contatos não está incluída no seu plano.",
           "text_not_split": "Não foi possível distinguir, palavra por palavra, a pergunta e as opções dela na célula {cell}, então a célula inteira é tratada como a pergunta. Corrija no editor.",

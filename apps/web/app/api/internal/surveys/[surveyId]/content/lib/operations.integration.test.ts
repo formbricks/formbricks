@@ -981,6 +981,94 @@ describe("what an Update removes", () => {
   });
 });
 
+describe("an app survey targeted with a saved segment (ENG-7746)", () => {
+  const TIER = "tier";
+  const tierIs = (value: string) => [
+    {
+      id: createId(),
+      connector: null,
+      resource: {
+        id: createId(),
+        root: { type: "attribute", contactAttributeKey: TIER },
+        value,
+        qualifier: { operator: "equals" },
+      },
+    },
+  ];
+
+  /** A paused app survey on a shared segment of the workspace's directory. */
+  const seedOnSavedSegment = async () => {
+    const surveyId = await seedSurvey({ status: "paused", type: "app", triggerIds: [checkoutId] });
+    const { contactDirectoryId } = await prisma.workspace.findUniqueOrThrow({
+      where: { id: fixture.workspaceId },
+      select: { contactDirectoryId: true },
+    });
+    if (!contactDirectoryId) throw new Error("The fixture's workspace has no contact directory");
+    await prisma.contactAttributeKey.upsert({
+      where: { directoryId_key: { directoryId: contactDirectoryId, key: TIER } },
+      create: { key: TIER, name: "Tier", workspaceId: fixture.workspaceId, directoryId: contactDirectoryId },
+      update: {},
+    });
+    const segment = await prisma.segment.create({
+      data: {
+        title: `Customers ${createId()}`,
+        isPrivate: false,
+        filters: tierIs("vip@example.com"),
+        workspaceId: fixture.workspaceId,
+        directoryId: contactDirectoryId,
+      },
+      select: { id: true, title: true, filters: true },
+    });
+    await prisma.survey.update({ where: { id: surveyId }, data: { segmentId: segment.id } });
+    return { surveyId, segment };
+  };
+
+  const segmentOf = (surveyId: string) =>
+    prisma.survey.findUniqueOrThrow({
+      where: { id: surveyId },
+      select: { segment: { select: { id: true, isPrivate: true, filters: true } } },
+    });
+
+  test("its exported file updates the content and keeps the survey on the saved segment", async () => {
+    const { surveyId, segment } = await seedOnSavedSegment();
+    const done = await preview(reworded(await exportFile(surveyId)));
+
+    expect(done.match?.issues).toEqual([]);
+    expect(done.match?.updateRefusal).toEqual([]);
+    const response = await update(surveyId, done, { updatedAt: done.match!.exportedUpdatedAt });
+
+    expect(response.status).toBe(200);
+    expect(headlineOf(await storedSurvey(surveyId))).toBe("Which colour do you like?");
+    expect((await segmentOf(surveyId)).segment).toEqual({
+      id: segment.id,
+      isPrivate: false,
+      filters: segment.filters,
+    });
+  });
+
+  test("a file with other filters moves it to its own segment, which the preview warns about first", async () => {
+    const { surveyId, segment } = await seedOnSavedSegment();
+    const edited = editFile(await exportFile(surveyId), (survey) => {
+      survey.targeting = { filters: tierIs("someone-else@example.com") };
+    });
+    const done = await preview(edited);
+
+    expect(done.match?.issues).toEqual([
+      { code: "targeting_detached", severity: "warning", params: { segment: segment.title } },
+    ]);
+    expect((await update(surveyId, done, { updatedAt: done.match!.exportedUpdatedAt })).status).toBe(200);
+
+    const after = (await segmentOf(surveyId)).segment;
+    expect(after?.id).not.toBe(segment.id);
+    expect(after?.isPrivate).toBe(true);
+    expect(after?.filters).toMatchObject([{ resource: { value: "someone-else@example.com" } }]);
+    // The saved segment itself is never edited.
+    expect(
+      await prisma.segment.findUniqueOrThrow({ where: { id: segment.id }, select: { filters: true } })
+    ).toEqual({ filters: segment.filters });
+  });
+});
+
 describe("a failure in the work after an Update commits", () => {
   test("is answered as done, and the retry is refused as stale rather than writing twice", async () => {
     const surveyId = await seedSurvey({ status: "draft" });

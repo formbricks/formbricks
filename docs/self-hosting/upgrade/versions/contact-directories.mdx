@@ -87,7 +87,9 @@ workspace you asked about.
   120 such changes per minute, as **Load segment** and **Reset** in the app do. Over the limit, the answer is
   `429` with `Retry-After`.
 - The Formbricks survey export still writes `targeting.filters`, with the saved segment's filters, so an export
-  stays portable.
+  stays portable. Updating a survey from its own file keeps it on its saved segment when the file's filters are
+  still the segment's. When they differ, the survey moves onto filters of its own, the saved segment stays as
+  it is, and the import preview warns about it before the update.
 
 **API v3: new operations.** Contact directories (list, read, create, rename, archive, restore, link and unlink a
 workspace, and list the surveys that target a directory), single contacts (create, read, update, delete), a bulk
