@@ -97,14 +97,20 @@ export type TContactDirectoryUnlinkTargetedSurvey = {
 
 /**
  * An unlink that named no choice for the workspace's targeted surveys (pause or keep), while it has some:
- * nothing was written. Carries the first of them by name and how many there are.
+ * nothing was written. Carries the first of them by name among those the caller can read, how many there
+ * are, and how many of them the caller can't read (counted, never named).
  */
 export class ContactDirectoryWorkspaceHasTargetedSurveysError extends Error {
   readonly workspaceId: string;
   readonly surveys: TContactDirectoryUnlinkTargetedSurvey[];
   readonly totalCount: number;
+  readonly hiddenCount: number;
 
-  constructor(workspaceId: string, surveys: TContactDirectoryUnlinkTargetedSurvey[], totalCount: number) {
+  constructor(
+    workspaceId: string,
+    surveys: TContactDirectoryUnlinkTargetedSurvey[],
+    { totalCount, hiddenCount }: { totalCount: number; hiddenCount: number }
+  ) {
     super(
       "Surveys of this workspace target the contact directory. Choose whether to pause or keep them to unlink it"
     );
@@ -112,5 +118,6 @@ export class ContactDirectoryWorkspaceHasTargetedSurveysError extends Error {
     this.workspaceId = workspaceId;
     this.surveys = surveys;
     this.totalCount = totalCount;
+    this.hiddenCount = hiddenCount;
   }
 }

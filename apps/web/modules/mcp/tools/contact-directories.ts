@@ -273,7 +273,7 @@ export function registerContactDirectoryTools(server: McpServer): void {
     {
       title: "List a contact directory's targeted surveys",
       description: [
-        "For each workspace linked to a contact directory, list the surveys that would stop reaching anyone if that workspace were unlinked: in-progress or scheduled (status paused) app surveys whose segment has filters. Each workspace lists its first 100 by name and counts them all.",
+        "For each workspace linked to a contact directory, list the surveys that would stop reaching anyone if that workspace were unlinked: in-progress or scheduled (status paused) app surveys whose segment has filters. Each workspace lists its first 100 by name among those the user can read and counts them all (totalCount); the ones the user can't read are only counted (hiddenCount), never named.",
         "Read it before unlink_workspace_from_contact_directory to choose pause or keep.",
         SURVEY_NAMES_NOTE,
       ].join(" "),
@@ -334,7 +334,7 @@ export function registerContactDirectoryTools(server: McpServer): void {
       title: "Unlink a workspace from a contact directory",
       description: [
         "Unlink a workspace from a contact directory. Only the link goes: contacts, keys and segments stay in the directory, and linking the workspace again restores its targeting. Unlinking one the directory doesn't have changes nothing.",
-        "Once unlinked, the workspace's in-progress or scheduled app surveys with filtered segments reach nobody: while it has any, pass targetedSurveys (pause or keep), or the answer is 409 listing them. Needs manage on the workspace.",
+        "Once unlinked, the workspace's in-progress or scheduled app surveys with filtered segments reach nobody: while it has any, pass targetedSurveys (pause or keep), or the answer is 409 listing the ones the user can read and counting the rest. Needs manage on the workspace.",
         "Risky: it stops surveys reaching people, so confirm with the user first, naming the surveys.",
         SURVEY_NAMES_NOTE,
       ].join(" "),

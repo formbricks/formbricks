@@ -1760,12 +1760,13 @@ export const zContactDirectoryTargetedSurvey = z.strictObject({
 export type ContactDirectoryTargetedSurveyZodType = z.infer<typeof zContactDirectoryTargetedSurvey>;
 
 /**
- * One linked workspace's surveys that target the contact directory: the first 100 by name, and how many there are.
+ * One linked workspace's surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read access to, or a restricted survey you don't own) is never listed or named; it is only counted, in `hiddenCount`.
  */
 export const zContactDirectoryWorkspaceTargetedSurveys = z.strictObject({
   workspaceId: z.cuid2(),
   surveys: z.array(zContactDirectoryTargetedSurvey).max(100),
   totalCount: z.int().gte(0),
+  hiddenCount: z.int().gte(0),
 });
 
 export type ContactDirectoryWorkspaceTargetedSurveysZodType = z.infer<

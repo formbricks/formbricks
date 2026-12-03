@@ -90,16 +90,28 @@ const setup = ({
   db.$queryRaw.mockImplementation(async (...args: unknown[]) => {
     const { text, values } = statement(args);
     if (text.includes('FROM "Survey"')) {
-      // The confirm step's capped list: the last value is the per-workspace limit.
-      const workspaceIds = values.slice(0, -1);
-      const limit = Number(values.at(-1));
+      // The confirm step's capped list: the readable workspaces first (an administrator's predicate adds
+      // no value), then the directory's workspaces, and last the per-workspace limit.
+      const [readable, ...rest] = values as [string[], ...unknown[]];
+      const workspaceIds = rest.slice(0, -1) as string[];
+      const limit = Number(rest.at(-1));
       return workspaceIds.flatMap((workspaceId) => {
         const ofWorkspace = surveys
           .filter((s) => s.targeted && s.workspaceId === workspaceId)
           .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
+        const visible = readable.includes(workspaceId);
+        const counts = {
+          totalCount: ofWorkspace.length,
+          hiddenCount: visible ? 0 : ofWorkspace.length,
+        };
+        if (!visible) {
+          return ofWorkspace
+            .slice(0, 1)
+            .map(({ status }) => ({ id: null, name: null, workspaceId, status, visible, ...counts }));
+        }
         return ofWorkspace
           .slice(0, limit)
-          .map(({ id, name, status }) => ({ id, name, workspaceId, status, totalCount: ofWorkspace.length }));
+          .map(({ id, name, status }) => ({ id, name, workspaceId, status, visible, ...counts }));
       });
     }
     const [organizationId, ...ids] = values;
@@ -297,6 +309,12 @@ describe("getContactDirectory", () => {
   });
 });
 
+/** An organization administrator, who sees every survey, reading `readableWorkspaceIds`. */
+const viewerOf = (readableWorkspaceIds: string[]) => ({
+  actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
+  readableWorkspaceIds,
+});
+
 describe("getContactDirectoryTargetedSurveys", () => {
   test("lists each workspace of the directory with its targeted surveys, scheduled ones named so", async () => {
     setup({
@@ -310,7 +328,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
       ],
     });
 
-    await expect(getContactDirectoryTargetedSurveys(ORG, "d1")).resolves.toEqual({
+    await expect(getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1", "w2"]))).resolves.toEqual({
       workspaces: [
         {
           workspaceId: "w1",
@@ -319,9 +337,22 @@ describe("getContactDirectoryTargetedSurveys", () => {
             { id: "s2", name: "Survey s2", status: "scheduled" },
           ],
           totalCount: 2,
+          hiddenCount: 0,
         },
-        { workspaceId: "w2", surveys: [], totalCount: 0 },
+        { workspaceId: "w2", surveys: [], totalCount: 0, hiddenCount: 0 },
       ],
+    });
+  });
+
+  test("names no survey of a workspace the viewer can't read, and counts them", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w1")],
+    });
+
+    await expect(getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf([]))).resolves.toEqual({
+      workspaces: [{ workspaceId: "w1", surveys: [], totalCount: 2, hiddenCount: 2 }],
     });
   });
 
@@ -331,7 +362,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
     );
     setup({ ws: [ws("w1", "d1")], dirs: [dir("d1")], srv: many });
 
-    const targeted = await getContactDirectoryTargetedSurveys(ORG, "d1");
+    const targeted = await getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"]));
 
     expect(targeted?.workspaces[0].surveys).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
     expect(targeted?.workspaces[0].totalCount).toBe(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 3);
@@ -340,7 +371,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
   test("answers nothing for another organization's directory", async () => {
     setup({ ws: [], dirs: [dir("dx", { organizationId: OTHER_ORG })] });
 
-    await expect(getContactDirectoryTargetedSurveys(ORG, "dx")).resolves.toBeNull();
+    await expect(getContactDirectoryTargetedSurveys(ORG, "dx", viewerOf([]))).resolves.toBeNull();
   });
 });
 

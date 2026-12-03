@@ -240,6 +240,12 @@ const createDirectoryWith = async (organizationId: string, name: string, workspa
   return { directoryId, workspaceIds };
 };
 
+/** An organization administrator reading `readableWorkspaceIds`: every survey of them is named. */
+const seeingEverything = (readableWorkspaceIds: string[]) => ({
+  actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
+  readableWorkspaceIds,
+});
+
 const directoryOf = async (workspaceId: string) =>
   (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } })).contactDirectoryId;
 
@@ -389,7 +395,11 @@ describe("removing a workspace from a directory", () => {
     const before = await statuses();
 
     // The confirm step lists exactly the surveys the save would pause.
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId);
+    const targeted = await getContactDirectoryTargetedSurveys(
+      organizationId,
+      directoryId,
+      seeingEverything([removedId, keptId])
+    );
     expect(targeted?.workspaces.find((w) => w.workspaceId === removedId)?.surveys).toEqual([
       { id: running, name: "Running", status: "inProgress" },
       { id: scheduled, name: "Scheduled", status: "scheduled" },
@@ -431,7 +441,11 @@ describe("removing a workspace from a directory", () => {
       })),
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId);
+    const targeted = await getContactDirectoryTargetedSurveys(
+      organizationId,
+      directoryId,
+      seeingEverything([workspaceId])
+    );
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(total);
@@ -440,6 +454,41 @@ describe("removing a workspace from a directory", () => {
     expect(entry.surveys.at(-1)?.name).toBe(
       `Survey ${String(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT).padStart(3, "0")}`
     );
+  });
+
+  test("caps the surveys an API key can read, and only counts the restricted ones, whatever their name", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Busy"]);
+    const segment = await prisma.segment.create({
+      data: { title: "VIP", isPrivate: false, filters: filterOn("email"), workspaceId, directoryId },
+    });
+    const visible = CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 1;
+    const app = { workspaceId, type: "app" as const, status: "inProgress" as const, segmentId: segment.id };
+    await prisma.survey.createMany({
+      data: [
+        ...Array.from({ length: visible }, (_, index) => ({
+          ...app,
+          name: `Shared ${String(index).padStart(3, "0")}`,
+        })),
+        // Named to sort first: a hidden survey must not take a listed one's place.
+        { ...app, name: "A restricted", visibility: "restricted" as const },
+        { ...app, name: "B restricted", visibility: "restricted" as const },
+      ],
+    });
+
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, {
+      actor: { enforced: true, kind: "apiKey" },
+      readableWorkspaceIds: [workspaceId],
+    });
+
+    const [entry] = targeted?.workspaces ?? [];
+    expect(entry.totalCount).toBe(visible + 2);
+    expect(entry.hiddenCount).toBe(2);
+    expect(entry.surveys).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
+    expect(entry.surveys.every(({ name }) => name.startsWith("Shared"))).toBe(true);
   });
 
   test("pauses nothing without the option", async () => {

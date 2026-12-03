@@ -193,6 +193,10 @@ const createTargetedSurvey = async (
   return { surveyId: survey.id, segmentId: segment.id };
 };
 
+/** ENG-3282: a restricted survey, which only its owner and the organization's Owners and Managers see. */
+const restrict = (id: string) =>
+  prisma.survey.update({ where: { id }, data: { visibility: "restricted" }, select: { id: true } });
+
 const surveyOf = (id: string) =>
   prisma.survey.findUniqueOrThrow({
     where: { id },
@@ -418,9 +422,37 @@ describe("unlinking a workspace", () => {
         { id: running.surveyId, name: "B running", status: "inProgress" },
       ],
       totalCount: 2,
+      hiddenCount: 0,
     });
     expect(await directoryOf(workspaceId)).toBe(directory.id);
     expect((await surveyOf(running.surveyId)).status).toBe("inProgress");
+  });
+
+  test("an API key's 409 names only the surveys it could read: a restricted one is counted, never named", async () => {
+    const workspaceId = await createWorkspace();
+    const directory = await createDirectory([workspaceId]);
+    const shared = await createTargetedSurvey(workspaceId, directory.id, "Shared");
+    const restricted = await createTargetedSurvey(workspaceId, directory.id, "Restricted secret");
+    await restrict(restricted.surveyId);
+    const writer = apiKeyAuth(await makeKey("unlinker", WRITE, [{ workspaceId, permission: "manage" }]));
+
+    const response = await unlink(writer, directory.id, workspaceId);
+
+    expect(response.status).toBe(409);
+    const body = await response.clone().text();
+    expect(body).not.toContain("Restricted secret");
+    expect(body).not.toContain(restricted.surveyId);
+    expect((await problemOf(response)).details).toEqual({
+      workspaceId,
+      targetedSurveys: [{ id: shared.surveyId, name: "Shared", status: "inProgress" }],
+      totalCount: 2,
+      hiddenCount: 1,
+    });
+    // An Owner sees every survey of the organization, the restricted one included.
+    expect((await problemOf(await unlink(owner(), directory.id, workspaceId))).details).toMatchObject({
+      totalCount: 2,
+      hiddenCount: 0,
+    });
   });
 
   test("pause pauses the targeted surveys in the same write and audits each as a survey update", async () => {
@@ -571,8 +603,12 @@ describe("the surveys that target a directory", () => {
       status: "paused",
       publishOn: new Date(Date.now() + 86_400_000),
     });
+    const reader = await makeKey("reader", READ, [
+      { workspaceId: busy, permission: "read" },
+      { workspaceId: quiet, permission: "read" },
+    ]);
 
-    const response = await targetedSurveysOf(apiKeyAuth(await makeKey("reader", READ)), directory.id);
+    const response = await targetedSurveysOf(apiKeyAuth(reader), directory.id);
 
     expect(response.status).toBe(200);
     const { data } = (await response.json()) as { data: unknown };
@@ -585,10 +621,64 @@ describe("the surveys that target a directory", () => {
             { id: scheduled.surveyId, name: "Scheduled", status: "paused" },
           ],
           totalCount: 2,
+          hiddenCount: 0,
         },
-        { workspaceId: quiet, surveys: [], totalCount: 0 },
+        { workspaceId: quiet, surveys: [], totalCount: 0, hiddenCount: 0 },
       ],
     });
+  });
+
+  test("name only surveys the caller could read elsewhere: the rest are counted per workspace", async () => {
+    const [readable, unreadable] = [await createWorkspace("Readable"), await createWorkspace("Unreadable")];
+    const directory = await createDirectory([readable, unreadable]);
+    const shared = await createTargetedSurvey(readable, directory.id, "Shared");
+    const restricted = await createTargetedSurvey(readable, directory.id, "Restricted secret");
+    await restrict(restricted.surveyId);
+    const elsewhere = await createTargetedSurvey(unreadable, directory.id, "Unreadable secret");
+    await createTargetedSurvey(unreadable, directory.id, "Unreadable secret 2");
+
+    const directoryOnly = apiKeyAuth(await makeKey("directory-only", READ));
+    const oneWorkspace = apiKeyAuth(
+      await makeKey("one-workspace", READ, [{ workspaceId: readable, permission: "manage" }])
+    );
+
+    const onlyDirectory = await targetedSurveysOf(directoryOnly, directory.id);
+    expect(onlyDirectory.status).toBe(200);
+    const text = await onlyDirectory.clone().text();
+    for (const secret of ["Shared", "Restricted secret", "Unreadable secret", elsewhere.surveyId]) {
+      expect(text).not.toContain(secret);
+    }
+    const counts = (await onlyDirectory.json()) as { data: unknown };
+    expect(zContactDirectoryTargetedSurveys.parse(counts.data)).toEqual({
+      workspaces: expect.arrayContaining([
+        { workspaceId: readable, surveys: [], totalCount: 2, hiddenCount: 2 },
+        { workspaceId: unreadable, surveys: [], totalCount: 2, hiddenCount: 2 },
+      ]),
+    });
+
+    const withWorkspace = (await (await targetedSurveysOf(oneWorkspace, directory.id)).json()) as {
+      data: unknown;
+    };
+    expect(zContactDirectoryTargetedSurveys.parse(withWorkspace.data)).toEqual({
+      workspaces: expect.arrayContaining([
+        {
+          workspaceId: readable,
+          surveys: [{ id: shared.surveyId, name: "Shared", status: "inProgress" }],
+          totalCount: 2,
+          hiddenCount: 1,
+        },
+        { workspaceId: unreadable, surveys: [], totalCount: 2, hiddenCount: 2 },
+      ]),
+    });
+
+    // An Owner reads every workspace and every survey of the organization: nothing is hidden.
+    const asOwner = (await (await targetedSurveysOf(owner(), directory.id)).json()) as {
+      data: { workspaces: { hiddenCount: number; surveys: unknown[] }[] };
+    };
+    expect(asOwner.data.workspaces.map(({ hiddenCount, surveys }) => [hiddenCount, surveys.length])).toEqual([
+      [0, 2],
+      [0, 2],
+    ]);
   });
 
   test("need Contact directories read: workspace permissions alone are refused, like an unknown directory", async () => {

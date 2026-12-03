@@ -93,7 +93,8 @@ can manage), rename one, archive one that no workspace uses any more, and restor
 unlinking a workspace need manage on it too, and are marked risky, so your client asks before running them: a link
 decides whose contacts the workspace's surveys reach, and an unlink stops its targeted surveys reaching anyone.
 While a workspace has such surveys, the unlink needs `targetedSurveys` (`pause` or `keep`);
-`list_contact_directory_targeted_surveys` shows them first. To find a workspace's
+`list_contact_directory_targeted_surveys` shows them first, naming only the surveys you can read and counting
+the others. To find a workspace's
 directory without that permission, read `contactDirectoryId` from `list_workspaces`. The Audience tools that read a directory's
 contents (`list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`)
 take that `contactDirectoryId`, not a workspace: Read on any workspace that uses the directory is enough, and

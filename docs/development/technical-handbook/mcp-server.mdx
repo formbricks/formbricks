@@ -2324,6 +2324,8 @@ Three read-only, idempotent tools and six write tools over the v3 contact direct
 capped by `organization:read`; the writes declare Contact directories: Write, capped by `organization:write`.
 `list_contact_directory_targeted_surveys` also declares Surveys: Read, since it returns survey names, and
 `unlink_workspace_from_contact_directory` Surveys: Write, since it may pause surveys and its 409 names them.
+Both name only surveys the user could read anyway (a linked workspace they can read, and survey visibility,
+ENG-3282) and count the rest in `hiddenCount`: Contact directories alone is not survey read.
 There is no delete tool, and none changes a matching key.
 
 | Tool                        | REST operation                                                | Permission                 |

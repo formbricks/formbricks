@@ -66,6 +66,7 @@ export const contactDirectoryErrorToProblem = (
         workspaceId: error.workspaceId,
         targetedSurveys: error.surveys,
         totalCount: error.totalCount,
+        hiddenCount: error.hiddenCount,
       },
     });
   }

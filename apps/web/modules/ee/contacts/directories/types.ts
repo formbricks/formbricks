@@ -67,8 +67,14 @@ export type TContactDirectoryTargetedSurvey = {
 
 /**
  * `GET /api/internal/contact-directories/{directoryId}/targeted-surveys`: one entry per workspace, with at
- * most `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT` surveys and the count of all of them.
+ * most `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT` of the surveys the caller can read, the count of all of
+ * them, and how many of those the caller can't read (counted, never named).
  */
 export type TContactDirectoryTargetedSurveys = {
-  workspaces: { workspaceId: string; surveys: TContactDirectoryTargetedSurvey[]; totalCount: number }[];
+  workspaces: {
+    workspaceId: string;
+    surveys: TContactDirectoryTargetedSurvey[];
+    totalCount: number;
+    hiddenCount: number;
+  }[];
 };

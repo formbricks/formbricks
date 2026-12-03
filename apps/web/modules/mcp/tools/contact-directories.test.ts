@@ -134,6 +134,7 @@ const HOSTILE_TARGETED_SURVEYS = {
         },
       ],
       totalCount: 1,
+      hiddenCount: 0,
     },
   ],
 };
@@ -541,6 +542,7 @@ describe("linking and unlinking a workspace", () => {
           workspaceId,
           targetedSurveys: HOSTILE_TARGETED_SURVEYS.workspaces[0].surveys,
           totalCount: 1,
+          hiddenCount: 0,
         },
       })
     );

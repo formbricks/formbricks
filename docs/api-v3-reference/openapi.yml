@@ -8385,7 +8385,7 @@ paths:
       description: |
         Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts, attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so linking the workspace again restores everything. Unlinking a workspace the directory doesn't have changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays active; archive it with **POST …/archive**.
 
-        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`). **GET …/targeted-surveys** lists them beforehand.
+        Once unlinked, the workspace can identify no one, so its in-progress or scheduled app surveys whose segment has filters reach nobody. While it has such surveys, say what happens to them with `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. Without it the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes; `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`, `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them beforehand.
 
         Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
       tags:
@@ -8409,7 +8409,7 @@ paths:
         '403':
           $ref: '#/components/responses/V3ContactDirectoriesForbidden'
         '409':
-          description: 'Conflict, `contact_directory_workspace_has_targeted_surveys`: surveys of the workspace target the directory and `targetedSurveys` was not given. `details` carries `workspaceId`, `targetedSurveys` (the first 100 by name, each `id`, `name` and `status`) and `totalCount`. Nothing changed.'
+          description: 'Conflict, `contact_directory_workspace_has_targeted_surveys`: surveys of the workspace target the directory and `targetedSurveys` was not given. `details` carries `workspaceId`, `targetedSurveys` (the first 100 by name of those you can read, each `id`, `name` and `status`), `totalCount` (all of them) and `hiddenCount` (those you can''t read, counted but not named). Nothing changed.'
           headers:
             X-Request-Id:
               schema:
@@ -8434,7 +8434,8 @@ paths:
                     - id: clsv1234567890123456789012
                       name: Onboarding NPS
                       status: inProgress
-                  totalCount: 1
+                  totalCount: 2
+                  hiddenCount: 1
                 requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
@@ -8450,6 +8451,8 @@ paths:
       summary: List the surveys that target a contact directory
       description: |
         Lists, for each workspace linked to the contact directory, the surveys that would stop reaching anyone if that workspace were unlinked: app surveys, not archived, in progress or scheduled, whose segment (saved or their own) has at least one filter. Each workspace lists its first 100 such surveys by name and counts them all. Read it before **DELETE …/workspaces/{workspaceId}** to choose `pause` or `keep`.
+
+        Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and, of those, the ones survey visibility shows you (a restricted survey only to its owner and the organization's Owners and Managers; an API key never sees one). The others are counted, per workspace, in `hiddenCount`, never named.
 
         Needs the Contact directories permission (read) in the directory's organization. An unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no query parameters: any query parameter answers **400**.
       tags:
@@ -8489,9 +8492,20 @@ paths:
                               name: Onboarding NPS
                               status: inProgress
                           totalCount: 1
+                          hiddenCount: 0
                         - workspaceId: clws2234567890123456789012
                           surveys: []
                           totalCount: 0
+                          hiddenCount: 0
+                hidden:
+                  summary: A workspace whose targeted surveys you can't read, only counted
+                  value:
+                    data:
+                      workspaces:
+                        - workspaceId: clws3234567890123456789012
+                          surveys: []
+                          totalCount: 2
+                          hiddenCount: 2
         '400':
           $ref: '#/components/responses/V3BadRequest'
         '401':
@@ -21522,11 +21536,12 @@ components:
     ContactDirectoryWorkspaceTargetedSurveys:
       type: object
       additionalProperties: false
-      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name, and how many there are.'
+      description: 'One linked workspace''s surveys that target the contact directory: the first 100 by name among those you can read, and how many there are. A survey you can''t read elsewhere (in a workspace you have no read access to, or a restricted survey you don''t own) is never listed or named; it is only counted, in `hiddenCount`.'
       required:
         - workspaceId
         - surveys
         - totalCount
+        - hiddenCount
       properties:
         workspaceId:
           type: string
@@ -21534,12 +21549,17 @@ components:
         surveys:
           type: array
           maxItems: 100
+          description: The targeting surveys you can read, the first 100 by name.
           items:
             $ref: '#/components/schemas/ContactDirectoryTargetedSurvey'
         totalCount:
           type: integer
           minimum: 0
-          description: How many surveys of the workspace target the directory, those not listed included.
+          description: 'How many surveys of the workspace target the directory, those not listed included: the ones past the first 100 and the hidden ones.'
+        hiddenCount:
+          type: integer
+          minimum: 0
+          description: 'How many of them you can''t read, so they are counted but never listed: surveys of a workspace you have no read access to, or restricted surveys you don''t own. Always 0 for an organization Owner or Manager.'
     ContactDirectoryTargetedSurveys:
       type: object
       additionalProperties: false

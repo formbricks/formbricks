@@ -117,8 +117,10 @@ delete:
     segment has filters reach nobody. While it has such surveys, say what happens to them with
     `targetedSurveys`: `pause` pauses them in the same write, `keep` leaves them as they are. Without it
     the request answers **409** `contact_directory_workspace_has_targeted_surveys` and nothing changes;
-    `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`).
-    **GET …/targeted-surveys** lists them beforehand.
+    `details` lists those surveys (`workspaceId`, `targetedSurveys`: the first 100 by name, `totalCount`,
+    `hiddenCount`). Only surveys you could read anyway are named; a restricted survey you don't own (an API
+    key never sees one) is counted in `hiddenCount` instead. **GET …/targeted-surveys** lists them
+    beforehand.
 
 
     Needs the Contact directories permission (write) in the directory's organization, and manage on the
@@ -149,7 +151,8 @@ delete:
       description: >-
         Conflict, `contact_directory_workspace_has_targeted_surveys`: surveys of the workspace target the
         directory and `targetedSurveys` was not given. `details` carries `workspaceId`, `targetedSurveys`
-        (the first 100 by name, each `id`, `name` and `status`) and `totalCount`. Nothing changed.
+        (the first 100 by name of those you can read, each `id`, `name` and `status`), `totalCount` (all
+        of them) and `hiddenCount` (those you can't read, counted but not named). Nothing changed.
       headers:
         X-Request-Id:
           schema:
@@ -176,7 +179,8 @@ delete:
                 - id: clsv1234567890123456789012
                   name: Onboarding NPS
                   status: inProgress
-              totalCount: 1
+              totalCount: 2
+              hiddenCount: 1
             requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
     "429":
       $ref: ../components/responses/V3TooManyRequests.yml

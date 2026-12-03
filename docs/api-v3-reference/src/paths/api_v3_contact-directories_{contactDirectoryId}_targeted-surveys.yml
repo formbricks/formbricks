@@ -8,6 +8,12 @@ get:
     and counts them all. Read it before **DELETE …/workspaces/{workspaceId}** to choose `pause` or `keep`.
 
 
+    Only surveys you could read anyway are listed: ones in a linked workspace you have read access to, and,
+    of those, the ones survey visibility shows you (a restricted survey only to its owner and the
+    organization's Owners and Managers; an API key never sees one). The others are counted, per workspace,
+    in `hiddenCount`, never named.
+
+
     Needs the Contact directories permission (read) in the directory's organization. An unknown or
     unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no
     query parameters: any query parameter answers **400**.
@@ -48,9 +54,20 @@ get:
                           name: Onboarding NPS
                           status: inProgress
                       totalCount: 1
+                      hiddenCount: 0
                     - workspaceId: clws2234567890123456789012
                       surveys: []
                       totalCount: 0
+                      hiddenCount: 0
+            hidden:
+              summary: A workspace whose targeted surveys you can't read, only counted
+              value:
+                data:
+                  workspaces:
+                    - workspaceId: clws3234567890123456789012
+                      surveys: []
+                      totalCount: 2
+                      hiddenCount: 2
     "400":
       $ref: ../components/responses/V3BadRequest.yml
     "401":

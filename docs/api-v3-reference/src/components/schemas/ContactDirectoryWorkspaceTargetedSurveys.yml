@@ -1,12 +1,15 @@
 type: object
 additionalProperties: false
 description: >-
-  One linked workspace's surveys that target the contact directory: the first 100 by name, and how many
-  there are.
+  One linked workspace's surveys that target the contact directory: the first 100 by name among those you
+  can read, and how many there are. A survey you can't read elsewhere (in a workspace you have no read
+  access to, or a restricted survey you don't own) is never listed or named; it is only counted, in
+  `hiddenCount`.
 required:
   - workspaceId
   - surveys
   - totalCount
+  - hiddenCount
 properties:
   workspaceId:
     type: string
@@ -14,9 +17,19 @@ properties:
   surveys:
     type: array
     maxItems: 100
+    description: The targeting surveys you can read, the first 100 by name.
     items:
       $ref: ./ContactDirectoryTargetedSurvey.yml
   totalCount:
     type: integer
     minimum: 0
-    description: How many surveys of the workspace target the directory, those not listed included.
+    description: >-
+      How many surveys of the workspace target the directory, those not listed included: the ones past the
+      first 100 and the hidden ones.
+  hiddenCount:
+    type: integer
+    minimum: 0
+    description: >-
+      How many of them you can't read, so they are counted but never listed: surveys of a workspace you
+      have no read access to, or restricted surveys you don't own. Always 0 for an organization Owner or
+      Manager.

@@ -43,6 +43,7 @@ import type {
   TV3PatchContactDirectoryBody,
   TV3UnlinkContactDirectoryWorkspaceQuery,
 } from "./schemas";
+import { linkedWorkspaceIds, resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 
 /**
  * The v3 contact directory operations (ADR 0065). The REST routes and the MCP tools both call them, so
@@ -532,6 +533,11 @@ export async function unlinkV3ContactDirectoryWorkspace({
       directoryId: contactDirectoryId,
       workspaceId,
       targetedSurveys: query.targetedSurveys,
+      viewer: await resolveV3TargetedSurveysViewer(
+        context.authentication,
+        organizationId,
+        Promise.resolve([workspaceId])
+      ),
     });
     auditChange(auditLog, change);
     await queuePausedSurveyAudits(auditLog, change.next.pausedSurveyIds, requestId, log);
@@ -552,7 +558,7 @@ export async function unlinkV3ContactDirectoryWorkspace({
  * scheduled ones are listed among the paused).
  */
 const serializeTargetedSurveys = (targeted: TContactDirectoryTargetedSurveys) => ({
-  workspaces: targeted.workspaces.map(({ workspaceId, surveys, totalCount }) => ({
+  workspaces: targeted.workspaces.map(({ workspaceId, surveys, totalCount, hiddenCount }) => ({
     workspaceId,
     surveys: surveys.map(({ id, name, status }) => ({
       id,
@@ -560,13 +566,15 @@ const serializeTargetedSurveys = (targeted: TContactDirectoryTargetedSurveys) =>
       status: status === "scheduled" ? ("paused" as const) : status,
     })),
     totalCount,
+    hiddenCount,
   })),
 });
 
 /**
  * `GET /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys` → 200 `{ data }`: for each linked
  * workspace, the surveys its unlinking would cut off, the first 100 by name and their count. Contact
- * directories read, as for the directory itself.
+ * directories read, as for the directory itself; only surveys the caller could read anyway are named
+ * (`resolveV3TargetedSurveysViewer`), the others counted in `hiddenCount`.
  */
 export async function listV3ContactDirectoryTargetedSurveys({
   contactDirectoryId,
@@ -579,7 +587,13 @@ export async function listV3ContactDirectoryTargetedSurveys({
     const authorized = await authorizeContactDirectory(contactDirectoryId, "read", context, log);
     if (authorized instanceof Response) return authorized;
 
-    const targeted = await getContactDirectoryTargetedSurveys(authorized.organizationId, contactDirectoryId);
+    const { organizationId } = authorized;
+    const viewer = await resolveV3TargetedSurveysViewer(
+      context.authentication,
+      organizationId,
+      linkedWorkspaceIds(organizationId, contactDirectoryId)
+    );
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, contactDirectoryId, viewer);
     if (!targeted) return problemForbidden(requestId, undefined, instance);
 
     return successResponse(serializeTargetedSurveys(targeted), { requestId });
