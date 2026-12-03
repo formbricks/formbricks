@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Ton fournisseur d'identité t'a authentifié, mais cette instance Formbricks n'est pas configurée pour créer de nouveaux comptes de cette façon. Demande à un administrateur de t'inviter, puis réessaye.",
       "oauth_signup_not_allowed_title": "Nous n'avons pas pu créer ton compte",
       "sso_sign_in_required": "Ton compte utilise l'authentification unique. Connecte-toi avec {providers}.",
+      "two_factor_locked": "Trop de codes erronés. La connexion avec un code est suspendue pour ce compte. Réessaie plus tard.",
+      "two_factor_rate_limited": "Trop de tentatives. Patiente un instant et réessaie.",
+      "two_factor_sign_in_expired": "Cette connexion a expiré. Connecte-toi à nouveau avec ton e-mail et ton mot de passe.",
+      "two_factor_too_many_attempts": "Trop de codes erronés pour cette connexion. Connecte-toi à nouveau avec ton e-mail et ton mot de passe.",
       "two_factor_unreadable": "Nous ne parvenons pas à vérifier ton code d'authentification ou ton code de secours. Contacte ton administrateur.",
+      "two_factor_wrong_backup_code": "Ce code de secours n'a pas fonctionné. Chaque code de secours ne peut être utilisé qu'une seule fois.",
+      "two_factor_wrong_code": "Ce code n'a pas fonctionné. Attends le prochain code dans ton appli et réessaie.",
       "use_a_backup_code": "Utiliser un code de secours"
     },
     "oauth": {

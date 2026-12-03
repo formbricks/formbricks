@@ -95,7 +95,7 @@ export const DisableTwoFactorModal = ({ onClose }: DisableTwoFactorModalProps) =
           </DialogDescription>
         </DialogHeader>
         <FormProvider {...form}>
-          <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+          <form className="flex min-h-0 flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
             <DialogBody className="flex flex-col gap-y-4">
               {banner && <TwoFactorBanner banner={banner} onAction={onClose} />}
               <FormField

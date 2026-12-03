@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Seu provedor de identidade fez seu login, mas esta instância do Formbricks não está configurada para criar novas contas dessa forma. Peça a um administrador para convidar você e então tente novamente.",
       "oauth_signup_not_allowed_title": "Não conseguimos criar sua conta",
       "sso_sign_in_required": "Sua conta usa login único (SSO). Entre com {providers}.",
+      "two_factor_locked": "Muitos códigos incorretos. O login com código está temporariamente bloqueado para esta conta. Tente novamente mais tarde.",
+      "two_factor_rate_limited": "Muitas tentativas. Aguarde um instante e tente novamente.",
+      "two_factor_sign_in_expired": "Este login expirou. Entre novamente com seu e-mail e sua senha.",
+      "two_factor_too_many_attempts": "Muitos códigos incorretos neste login. Entre novamente com seu e-mail e sua senha.",
       "two_factor_unreadable": "Não conseguimos verificar o código do seu autenticador ou o código de backup. Entre em contato com o administrador.",
+      "two_factor_wrong_backup_code": "Esse código de backup não funcionou. Cada código de backup só pode ser usado uma vez.",
+      "two_factor_wrong_code": "Esse código não funcionou. Aguarde o próximo código no seu app e tente novamente.",
       "use_a_backup_code": "Usar um código de backup"
     },
     "oauth": {

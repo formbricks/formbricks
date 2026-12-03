@@ -7,11 +7,13 @@ import {
 import { AUTHENTICATOR_CODE_PATTERN } from "@/modules/auth/lib/authenticator-code";
 import type { TTwoFactorField } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 
+// Past the routes' input caps nothing typed can be right (an account password is at most 128 characters,
+// a backup code far shorter), so the form says so in the words the server's refusal would use.
 const passwordSchema = (t: TFunction) =>
   z
     .string()
     .min(1, t("workspace.settings.profile.two_factor.password_required"))
-    .max(TWO_FACTOR_PASSWORD_MAX_LENGTH);
+    .max(TWO_FACTOR_PASSWORD_MAX_LENGTH, t("workspace.settings.profile.two_factor.wrong_password"));
 
 const authenticatorCodeSchema = (t: TFunction) =>
   z
@@ -49,7 +51,7 @@ export const getTwoFactorRemovalFormSchema = (t: TFunction) =>
         .string()
         .trim()
         .min(1, t("workspace.settings.profile.two_factor.backup_code_required"))
-        .max(TWO_FACTOR_CODE_MAX_LENGTH),
+        .max(TWO_FACTOR_CODE_MAX_LENGTH, t("workspace.settings.profile.two_factor.wrong_backup_code")),
     }),
   ]);
 export type TTwoFactorRemovalFormData = z.infer<ReturnType<typeof getTwoFactorRemovalFormSchema>>;

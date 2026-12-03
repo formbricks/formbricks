@@ -63,10 +63,15 @@ export const login = async (page: Page, email: string, password: string): Promis
 /**
  * Waits until the page shows a licence-gated feature or its upgrade prompt, and stops the test on the
  * prompt: a skip on a local machine whose licence may lack the feature, a failure in CI, whose Enterprise
- * licence must include it — a silent skip there would turn a broken gate into a green run.
+ * licence must include it — a silent skip there would turn a broken gate into a green run. `upgradePrompt`
+ * is the page's own prompt when it isn't the usual "Upgrade to unlock …" heading.
  */
-export const requireLicensedFeature = async (page: Page, feature: Locator, name: string): Promise<void> => {
-  const upgradePrompt = page.getByRole("heading", { name: /^Upgrade to unlock/ });
+export const requireLicensedFeature = async (
+  page: Page,
+  feature: Locator,
+  name: string,
+  upgradePrompt: Locator = page.getByRole("heading", { name: /^Upgrade to unlock/ })
+): Promise<void> => {
   await expect(feature.or(upgradePrompt).first()).toBeVisible();
   if (!(await upgradePrompt.isVisible())) return;
 

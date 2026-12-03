@@ -77,7 +77,7 @@ export const ConfirmAuthenticatorCodeForm = ({
   };
 
   return (
-    <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+    <form className="flex min-h-0 flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
       <DialogBody className="flex flex-col gap-y-5">
         {banner}
         <div className="flex flex-wrap items-center gap-4">

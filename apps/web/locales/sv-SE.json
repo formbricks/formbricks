@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Din identitetsleverantör loggade in dig, men denna Formbricks-instans är inte konfigurerad för att skapa nya konton på detta sätt. Be en administratör att bjuda in dig och försök sedan igen.",
       "oauth_signup_not_allowed_title": "Vi kunde inte skapa ditt konto",
       "sso_sign_in_required": "Ditt konto använder enkel inloggning (SSO). Logga in med {providers}.",
+      "two_factor_locked": "För många felaktiga koder. Inloggning med kod är pausad för det här kontot. Försök igen senare.",
+      "two_factor_rate_limited": "För många försök. Vänta en stund och försök igen.",
+      "two_factor_sign_in_expired": "Den här inloggningen har gått ut. Logga in igen med din e-postadress och ditt lösenord.",
+      "two_factor_too_many_attempts": "För många felaktiga koder för den här inloggningen. Logga in igen med din e-postadress och ditt lösenord.",
       "two_factor_unreadable": "Vi kan inte kontrollera din autentiseringskod eller reservkod. Kontakta din administratör.",
+      "two_factor_wrong_backup_code": "Den där reservkoden fungerade inte. Varje reservkod kan bara användas en gång.",
+      "two_factor_wrong_code": "Den där koden fungerade inte. Vänta på nästa kod i appen och försök igen.",
       "use_a_backup_code": "Använd en reservkod"
     },
     "oauth": {

@@ -49,7 +49,7 @@ export const DisplayBackupCodes = ({ backupCodes, email, onDone }: DisplayBackup
   };
 
   return (
-    <div className="flex flex-col gap-y-6">
+    <div className="flex min-h-0 flex-col gap-y-6">
       <DialogBody className="flex flex-col gap-y-4">
         <Alert
           ref={noticeRef}

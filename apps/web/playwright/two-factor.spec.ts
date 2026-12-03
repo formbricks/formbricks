@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import { generateSync } from "otplib";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { login } from "./utils/helper";
+import { login, requireLicensedFeature } from "./utils/helper";
 
 /**
  * Two-factor authentication end to end (ENG-1825): turn it on from the profile with codes from a real TOTP
@@ -25,7 +25,8 @@ import { login } from "./utils/helper";
 /**
  * 2FA is part of the Enterprise licence (or the free Lite one, which a self-hosted instance only gets by
  * registering). CI always sets a key, and its licence must include 2FA; without one the profile shows a
- * licence tip instead of the switch.
+ * licence tip instead of the switch. Locally a missing key or a licence without 2FA skips the test; in CI
+ * either fails it.
  */
 const HAS_LICENCE_KEY = Boolean(process.env.ENTERPRISE_LICENSE_KEY);
 
@@ -88,9 +89,8 @@ const startSignIn = async (page: Page, email: string, password: string) => {
 };
 
 test.describe("Two-factor authentication", () => {
-  // Skipped only when no licence key is configured; with a key, a missing switch fails the test.
   test.skip(
-    !HAS_LICENCE_KEY,
+    !HAS_LICENCE_KEY && !process.env.CI,
     "ENTERPRISE_LICENSE_KEY isn't set, so the instance has no licence that includes two-factor authentication."
   );
 
@@ -109,8 +109,15 @@ test.describe("Two-factor authentication", () => {
     const user = await users.create({ name, email });
     await user.login();
 
+    if (!HAS_LICENCE_KEY)
+      throw new Error("CI must set ENTERPRISE_LICENSE_KEY, with a licence that includes 2FA.");
     const twoFactorSwitch = await openProfile(page);
-    await expect(twoFactorSwitch).toBeVisible({ timeout: 15_000 });
+    // The paid upgrade prompt, or the free Lite licence tip a self-hosted instance without a key shows.
+    const upgradePrompt = page.getByRole("heading", {
+      name: /^(Unlock two-factor authentication|Enable two-factor authentication for free)/,
+    });
+    await expect(twoFactorSwitch.or(upgradePrompt).first()).toBeVisible({ timeout: 15_000 });
+    await requireLicensedFeature(page, twoFactorSwitch, "two-factor authentication", upgradePrompt);
 
     let secret = "";
     let backupCodes: string[] = [];

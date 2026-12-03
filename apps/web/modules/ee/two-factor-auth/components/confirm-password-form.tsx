@@ -54,7 +54,7 @@ export const ConfirmPasswordForm = ({
 
   return (
     <FormProvider {...form}>
-      <form className="flex flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
+      <form className="flex min-h-0 flex-col gap-y-6" onSubmit={form.handleSubmit(onSubmit)} noValidate>
         <DialogBody className="flex flex-col gap-y-4">
           {showRestartHint && (
             <Alert variant="warning" alertRole="note" data-testid="two-factor-restart-hint">

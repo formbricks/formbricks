@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Kimlik sağlayıcın seni oturum açtırdı, ancak bu Formbricks örneği bu şekilde yeni hesap oluşturacak şekilde ayarlanmamış. Bir yöneticiden seni davet etmesini iste, ardından tekrar dene.",
       "oauth_signup_not_allowed_title": "Hesabını oluşturamadık",
       "sso_sign_in_required": "Hesabın çoklu oturum açma (SSO) kullanıyor. {providers} ile oturum aç.",
+      "two_factor_locked": "Çok fazla hatalı kod girildi. Bu hesap için kodla giriş geçici olarak duraklatıldı. Lütfen daha sonra tekrar dene.",
+      "two_factor_rate_limited": "Çok fazla deneme yaptın. Biraz bekle ve tekrar dene.",
+      "two_factor_sign_in_expired": "Bu girişin süresi doldu. E-posta adresin ve şifrenle yeniden giriş yap.",
+      "two_factor_too_many_attempts": "Bu giriş için çok fazla hatalı kod girildi. E-posta adresin ve şifrenle yeniden giriş yap.",
       "two_factor_unreadable": "Kimlik doğrulayıcı uygulamanı veya yedek kodunu kontrol edemiyoruz. Lütfen yöneticinle iletişime geç.",
+      "two_factor_wrong_backup_code": "Bu yedek kod işe yaramadı. Her yedek kod yalnızca bir kez kullanılabilir.",
+      "two_factor_wrong_code": "Bu kod işe yaramadı. Uygulamandaki bir sonraki kodu bekle ve tekrar dene.",
       "use_a_backup_code": "Yedek kod kullan"
     },
     "oauth": {

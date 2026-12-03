@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Furnizorul tău de identitate te-a autentificat, dar această instanță Formbricks nu este configurată să creeze conturi noi în acest mod. Roagă un administrator să te invite, apoi încearcă din nou.",
       "oauth_signup_not_allowed_title": "Nu am putut crea contul tău",
       "sso_sign_in_required": "Contul tău folosește autentificarea unică (SSO). Conectează-te cu {providers}.",
+      "two_factor_locked": "Prea multe coduri greșite. Autentificarea cu cod este suspendată pentru acest cont. Încearcă din nou mai târziu.",
+      "two_factor_rate_limited": "Prea multe încercări. Așteaptă puțin și încearcă din nou.",
+      "two_factor_sign_in_expired": "Această autentificare a expirat. Autentifică-te din nou cu adresa de e-mail și parola.",
+      "two_factor_too_many_attempts": "Prea multe coduri greșite pentru această autentificare. Autentifică-te din nou cu adresa de e-mail și parola.",
       "two_factor_unreadable": "Nu putem verifica codul tău din aplicația de autentificare sau codul de rezervă. Contactează administratorul.",
+      "two_factor_wrong_backup_code": "Codul de rezervă nu a funcționat. Fiecare cod de rezervă poate fi folosit o singură dată.",
+      "two_factor_wrong_code": "Codul nu a funcționat. Așteaptă următorul cod din aplicație și încearcă din nou.",
       "use_a_backup_code": "Folosiți un cod de rezervă"
     },
     "oauth": {

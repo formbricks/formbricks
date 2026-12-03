@@ -75,7 +75,13 @@ checksums:
     auth/login/oauth_signup_not_allowed_description: a03f3faa0668235bcf6f91b861d1df4a
     auth/login/oauth_signup_not_allowed_title: 8afe5de3881de0b4c5d8893ac9ff4a87
     auth/login/sso_sign_in_required: 16afa1c98f740f0c53e4edd353550b27
+    auth/login/two_factor_locked: ab7ef29638c14e0cc7f4d66edcf1687f
+    auth/login/two_factor_rate_limited: 2965dbc99a53467aca2cbcf871c494f6
+    auth/login/two_factor_sign_in_expired: af7f948ecac868a6bea0fda577368783
+    auth/login/two_factor_too_many_attempts: 39a3fc568612b998d645e8faaa261e03
     auth/login/two_factor_unreadable: 13cde5b232083d3dcd05ef0c240bd733
+    auth/login/two_factor_wrong_backup_code: 7ce8f7332ae1815318dc8bb71227e2c2
+    auth/login/two_factor_wrong_code: 7f6471b2f27153b6f3c2655b8f58d699
     auth/login/use_a_backup_code: 181e4ab6ba9e5b063b46925f1925eb2b
     auth/oauth/access/all: b818d4def14a915a46730e6326127e1e
     auth/oauth/access/all_hint: c1270b19103dca8170db5ca4bcc3e88e

@@ -15,6 +15,22 @@ describe("2FA form schemas", () => {
     expect(getTwoFactorPasswordFormSchema(t).safeParse({ password: "pw" }).success).toBe(true);
   });
 
+  test("a value past the routes' caps reads as wrong, translated, not as Zod's English", () => {
+    const password = getTwoFactorPasswordFormSchema(t).safeParse({ password: "p".repeat(1025) });
+    expect(password.error?.issues.map((issue) => issue.message)).toEqual([
+      "workspace.settings.profile.two_factor.wrong_password",
+    ]);
+    const backupCode = getTwoFactorRemovalFormSchema(t).safeParse({
+      factor: "backupCode",
+      password: "pw",
+      code: "",
+      backupCode: "b".repeat(65),
+    });
+    expect(backupCode.error?.issues.map((issue) => issue.message)).toEqual([
+      "workspace.settings.profile.two_factor.wrong_backup_code",
+    ]);
+  });
+
   test.each([
     ["123456", true],
     ["12345", false],

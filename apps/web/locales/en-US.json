@@ -89,7 +89,13 @@
       "oauth_signup_not_allowed_description": "Your identity provider signed you in, but this Formbricks instance is not set up to create new accounts this way. Ask an administrator to invite you, then try again.",
       "oauth_signup_not_allowed_title": "We could not create your account",
       "sso_sign_in_required": "Your account uses single sign-on. Sign in with {providers}.",
+      "two_factor_locked": "Too many wrong codes. Sign-in with a code is paused for this account. Try again later.",
+      "two_factor_rate_limited": "Too many attempts. Wait a moment and try again.",
+      "two_factor_sign_in_expired": "This sign-in has expired. Sign in again with your email and password.",
+      "two_factor_too_many_attempts": "Too many wrong codes for this sign-in. Sign in again with your email and password.",
       "two_factor_unreadable": "We can't check your authenticator or backup code. Contact your administrator.",
+      "two_factor_wrong_backup_code": "That backup code didn't work. Each backup code works only once.",
+      "two_factor_wrong_code": "That code didn't work. Wait for the next code in your app and try again.",
       "use_a_backup_code": "Use a backup code"
     },
     "oauth": {
