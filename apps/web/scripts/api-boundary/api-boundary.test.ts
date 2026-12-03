@@ -9,7 +9,6 @@ import {
   readHandlers,
   readPublicBundlePaths,
   readServerActions,
-  stripComments,
 } from "./scan";
 
 /**
@@ -95,13 +94,23 @@ export const GET = withV3ApiWrapper({ handler });`)
     ]);
   });
 
-  test("strips comments without touching strings or line numbers", () => {
-    const source = `const url = "https://example.com"; // trailing\n/* a\nb */ const x = '/*';`;
-    const stripped = stripComments(source);
-    expect(stripped).toContain(`"https://example.com"`);
-    expect(stripped).toContain(`'/*'`);
-    expect(stripped).not.toContain("trailing");
-    expect(stripped.split("\n")).toHaveLength(source.split("\n").length);
+  test("reads a handler after strings and regular expressions holding comment openers", () => {
+    expect(
+      route(`const url = "https://example.com"; const x = '/*'; const p = /[/*]/;
+export const GET = withV3ApiWrapper({ auth: "session", handler });`)
+    ).toEqual([{ method: "GET", usesWrapper: true, authMode: "session" }]);
+  });
+
+  test("reads an auth mode it can't see literally as unknown", () => {
+    expect(route(`export const GET = withV3ApiWrapper({ auth: mode, handler });`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
+    expect(route(`export const GET = withV3ApiWrapper({ ...options, handler });`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
+    expect(route(`export const GET = withV3ApiWrapper(options);`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
   });
 });
 
@@ -165,39 +174,45 @@ export async function save(value: string) {
   });
 
   test.each([
-    ["a JSX closing tag", `<b>x</b> {/* note */}`, `<b>x</b> { }`],
-    ["a non-null assertion", `total! / 2 // c`, `total! / 2  `],
-    ["a postfix increment", `i++ / 2 // c`, `i++ / 2  `],
-    ["a postfix decrement", `i-- / 2 // c`, `i-- / 2  `],
-    ["a property named like a keyword", `a.in / 2 // c`, `a.in / 2  `],
-  ])("%s is not a regular expression: the comment after it is still stripped", (_name, source, stripped) => {
-    expect(stripComments(source)).toBe(stripped);
+    ["a JSX closing tag", `const el = <b>x</b>; // /*`],
+    ["a non-null assertion", `const half = total! / 2; // /*`],
+    ["a postfix increment", `const half = i++ / 2; // /*`],
+    ["a property named like a keyword", `const half = a.in / 2; // /*`],
+    ["a division", `const half = total / 2; // /* not a comment opener`],
+    ["a regular expression after a keyword", `function f(x) { return /[/*]/.test(x); }`],
+    ["a regular expression after a negation", `if (!/[/*]/.test(x)) {}`],
+    ["a regular expression after for-of", `for (const [a] of /[/*]/.exec(s) ?? []) {}`],
+    ["`of` as a name, dividing", `const of = 8;\nconst half = of / 2; const punctuation = /[/*]/;`],
+    ["`of` as a name after a block", `const of = 8;\nif (true) {} of / 2; const punctuation = /[/*]/;`],
+  ])("%s doesn't hide the export after it", (_name, code) => {
+    expect(readServerActions(`"use server";\n${code}\nexport async function save() {}`)).toEqual(["save"]);
   });
 
-  test("a regular expression after a keyword or a negation is read as one", () => {
-    expect(stripComments(`return /[/*]/.test(x); // c`)).toBe(`return /[/*]/.test(x);  `);
-    expect(stripComments(`if (!/[/*]/.test(x)) {} // c`)).toBe(`if (!/[/*]/.test(x)) {}  `);
-    expect(stripComments(`return!/[/*]/.test(x); // c`)).toBe(`return!/[/*]/.test(x);  `);
+  test("a directive written as a JSX expression isn't an inline action", () => {
+    expect(readServerActions(`export const Help = () => <code>{"use server"}</code>;`)).toEqual([]);
   });
 
-  test("a division is not a regular expression: a comment after it is still stripped", () => {
-    expect(stripComments(`const half = total / 2; // /* not a comment opener\nexport const x = 1;`)).toBe(
-      `const half = total / 2;  \nexport const x = 1;`
-    );
+  test("a regular expression holding a directive and braces isn't an inline action", () => {
+    expect(readServerActions(`export const matcher = /\\{"use server";\\}/;`)).toEqual([]);
   });
 
-  test("`of` is a keyword only after a for-of binding; as a name it divides", () => {
+  test("an inline directive ended by a line break, not a semicolon, still counts", () => {
+    expect(readServerActions(`const save = async () => {\n  "use server"\n  return 1\n}`)).toEqual([
+      "inline action at line 2",
+    ]);
+  });
+
+  test("a string that isn't at the start of a function body isn't a directive", () => {
+    expect(readServerActions(`async function save() {\n  const a = 1;\n  "use server";\n}`)).toEqual([]);
+    expect(readServerActions(`const a = 1;\n"use server";\nexport async function save() {}`)).toEqual([]);
+  });
+
+  test('type-only exports of a "use server" module are not actions', () => {
     expect(
       readServerActions(
-        `"use server";\nconst of = 8;\nconst half = of / 2; const punctuation = /[/*]/; export async function save() {}`
+        `"use server";\nexport type T = string;\nexport interface I {}\nexport type { U } from "./u";\nexport async function save() {}`
       )
     ).toEqual(["save"]);
-    expect(stripComments(`for (const x of /[/*]/.exec(s)) {} // c`)).toBe(
-      `for (const x of /[/*]/.exec(s)) {}  `
-    );
-    expect(stripComments(`for (const [a] of /[/*]/.exec(s)) {} // c`)).toBe(
-      `for (const [a] of /[/*]/.exec(s)) {}  `
-    );
   });
 
   test("counts exports that follow another statement on the same line", () => {
@@ -252,9 +267,12 @@ export async function Page() {
     ).toEqual(["inline action at line 3"]);
   });
 
-  test("keeps a template's text, interpolations and the code after it intact when stripping comments", () => {
-    const source = "const a = `x ${b /* c */ ? `y` : '}'} // z`; // c\nconst d = e / 2;";
-    expect(stripComments(source)).toBe("const a = `x ${b   ? `y` : '}'} // z`;  \nconst d = e / 2;");
+  test("a template holding comment openers and braces doesn't hide the export after it", () => {
+    expect(
+      readServerActions(
+        "\"use server\";\nconst a = `x ${b /* c */ ? `y` : '}'} // z`; // c\nexport async function save() {}"
+      )
+    ).toEqual(["save"]);
   });
 
   test('doesn\'t count an export quoted inside a template in a "use server" module', () => {
