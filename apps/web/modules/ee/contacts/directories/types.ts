@@ -7,15 +7,23 @@ export type TContactDirectoryWorkspaceRef = {
   name: string;
 };
 
-/** A contact directory as `/api/internal/contact-directories` returns it. */
+/**
+ * A contact directory as `/api/internal/contact-directories` and `/api/v3/contact-directories` return it:
+ * one serializer for both (spec "Shapes"). It never carries contacts, only their count.
+ */
 export type TContactDirectory = {
   id: string;
+  organizationId: string;
   name: string;
   matchingKey: TContactDirectoryMatchingKey;
   /** An archived directory has no workspaces (ADR 0064); it is never offered in a workspace picker. */
   isArchived: boolean;
   workspaces: TContactDirectoryWorkspaceRef[];
   contactCount: number;
+  /** ISO 8601. */
+  createdAt: string;
+  /** ISO 8601. */
+  updatedAt: string;
 };
 
 /** One organization workspace and the directory it uses, if any. */

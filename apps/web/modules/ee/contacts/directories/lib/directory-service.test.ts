@@ -42,6 +42,8 @@ const db = vi.hoisted(() => ({
 vi.mock("@formbricks/database", () => ({ prisma: db }));
 
 const ORG = "clorg000000000000000000000";
+const CREATED_AT = new Date("2026-11-01T09:00:00.000Z");
+const UPDATED_AT = new Date("2026-11-02T10:30:00.000Z");
 const OTHER_ORG = "clorg999999999999999999999";
 
 type TWorkspaceRow = { id: string; name: string; organizationId: string; contactDirectoryId: string | null };
@@ -116,11 +118,14 @@ const setup = ({
     throw new Error(`Unexpected SQL: ${text}`);
   });
 
-  const publicDirectory = ({ id, name, matchingKey, isArchived }: TDirectoryRow) => ({
+  const publicDirectory = ({ id, organizationId, name, matchingKey, isArchived }: TDirectoryRow) => ({
     id,
+    organizationId,
     name,
     matchingKey,
     isArchived,
+    createdAt: CREATED_AT,
+    updatedAt: UPDATED_AT,
   });
   db.contactDirectory.findMany.mockImplementation(async ({ where }: { where: { organizationId: string } }) =>
     directories.filter((d) => d.organizationId === where.organizationId).map(publicDirectory)
@@ -252,6 +257,7 @@ describe("listContactDirectories", () => {
     expect(list.directories).toEqual([
       {
         id: "d1",
+        organizationId: ORG,
         name: "Northwind EU",
         matchingKey: "email",
         isArchived: false,
@@ -260,14 +266,19 @@ describe("listContactDirectories", () => {
           { id: "w2", name: "Workspace w2" },
         ],
         contactCount: 18402,
+        createdAt: "2026-11-01T09:00:00.000Z",
+        updatedAt: "2026-11-02T10:30:00.000Z",
       },
       {
         id: "d2",
+        organizationId: ORG,
         name: "Directory d2",
         matchingKey: "userId",
         isArchived: true,
         workspaces: [],
         contactCount: 3,
+        createdAt: "2026-11-01T09:00:00.000Z",
+        updatedAt: "2026-11-02T10:30:00.000Z",
       },
     ]);
     expect(list.workspaces).toContainEqual({ id: "w3", name: "Workspace w3", directoryId: null });

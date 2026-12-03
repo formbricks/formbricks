@@ -37,12 +37,23 @@ const normalizeName = (name: string): string => {
 
 type TDirectoryRow = {
   id: string;
+  organizationId: string;
   name: string;
   matchingKey: TContactDirectoryMatchingKey;
   isArchived: boolean;
+  createdAt: Date;
+  updatedAt: Date;
 };
 
-const DIRECTORY_SELECT = { id: true, name: true, matchingKey: true, isArchived: true } as const;
+const DIRECTORY_SELECT = {
+  id: true,
+  organizationId: true,
+  name: true,
+  matchingKey: true,
+  isArchived: true,
+  createdAt: true,
+  updatedAt: true,
+} as const;
 
 /**
  * Contacts per directory, one grouped count over the indexed `Contact.directoryId` (to check at production
@@ -66,11 +77,14 @@ const toContactDirectory = (
   contactCount: number
 ): TContactDirectory => ({
   id: directory.id,
+  organizationId: directory.organizationId,
   name: directory.name,
   matchingKey: directory.matchingKey,
   isArchived: directory.isArchived,
   workspaces,
   contactCount,
+  createdAt: directory.createdAt.toISOString(),
+  updatedAt: directory.updatedAt.toISOString(),
 });
 
 /**
@@ -109,6 +123,61 @@ export const listContactDirectories = async (organizationId: string): Promise<TC
       directoryId: contactDirectoryId,
     })),
   };
+};
+
+/** Where a page of `listContactDirectoriesPage` starts: after the directory with this position. */
+export type TContactDirectoryPageCursor = { createdAt: Date; id: string };
+
+/**
+ * One page of the organization's directories, archived ones included, oldest first (`createdAt`, then
+ * `id`), each with its workspaces and contact count. Reads `limit + 1` directories so the caller can tell
+ * whether more follow; the workspaces and counts are read for that page only, in two queries.
+ */
+export const listContactDirectoriesPage = async ({
+  organizationId,
+  limit,
+  after,
+}: {
+  organizationId: string;
+  limit: number;
+  after: TContactDirectoryPageCursor | null;
+}): Promise<TContactDirectory[]> => {
+  const directories = await prisma.contactDirectory.findMany({
+    where: {
+      organizationId,
+      ...(after
+        ? {
+            OR: [
+              { createdAt: { gt: after.createdAt } },
+              { createdAt: after.createdAt, id: { gt: after.id } },
+            ],
+          }
+        : {}),
+    },
+    select: DIRECTORY_SELECT,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    take: limit + 1,
+  });
+  if (directories.length === 0) return [];
+
+  const directoryIds = directories.map(({ id }) => id);
+  const [workspaces, contacts] = await Promise.all([
+    prisma.workspace.findMany({
+      where: { organizationId, contactDirectoryId: { in: directoryIds } },
+      select: { id: true, name: true, contactDirectoryId: true },
+      orderBy: { name: "asc" },
+    }),
+    countContacts(directoryIds),
+  ]);
+
+  const workspacesByDirectory = Map.groupBy(workspaces, ({ contactDirectoryId }) => contactDirectoryId);
+  return directories.map((directory) =>
+    toContactDirectory(
+      directory,
+      (workspacesByDirectory.get(directory.id) ?? []).map(({ id, name }) => ({ id, name })),
+      contacts.get(directory.id) ?? 0
+    )
+  );
 };
 
 /** One directory of the organization, or null when the organization has no such directory. */
