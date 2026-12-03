@@ -94,7 +94,7 @@ describe("two 2FA operations of one user, overlapping", () => {
     });
   });
 
-  test("a removal waits for the confirmation in flight, then checks its code against the 2FA that is on", async () => {
+  test("a removal waits for the confirmation in flight, then decides from the 2FA it turned on", async () => {
     const owner = await seedOwner("lock-remove");
     const { cookie } = await signIn(owner.email, owner.password);
     const enrolled = await enroll(cookie, owner.password);
@@ -111,10 +111,12 @@ describe("two 2FA operations of one user, overlapping", () => {
 
     verify.release();
     expect((await confirmation).status).toBe(200);
-    // It ran after: 2FA is on, and the code the confirmation spent is refused as a replay.
+    // It ran after: it saw 2FA on (a read from before would have answered 409 two_factor_not_enabled) and went
+    // on to check the code, where Better Auth found the session it was sent with gone, replaced by the
+    // confirmation. Nothing was turned off.
     const refused = await turnOff;
-    expect(refused.status).toBe(422);
-    expect(refused.body.invalid_params).toEqual([expect.objectContaining({ name: "code" })]);
+    expect(refused.status).toBe(401);
+    expect(vi.mocked(auth.api.verifyTOTP)).toHaveBeenCalledTimes(2);
     expect(await factor(owner.userId)).toMatchObject({ verified: true });
     expect(await prisma.user.findUnique({ where: { id: owner.userId } })).toMatchObject({
       twoFactorEnabled: true,
