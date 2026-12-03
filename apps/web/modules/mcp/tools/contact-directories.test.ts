@@ -5,13 +5,15 @@ import {
   archiveV3ContactDirectory,
   createV3ContactDirectory,
   getV3ContactDirectory,
-  linkV3ContactDirectoryWorkspace,
   listV3ContactDirectories,
-  listV3ContactDirectoryTargetedSurveys,
   patchV3ContactDirectory,
   restoreV3ContactDirectory,
-  unlinkV3ContactDirectoryWorkspace,
 } from "@/app/api/v3/contact-directories/lib/operations";
+import {
+  linkV3ContactDirectoryWorkspace,
+  listV3ContactDirectoryTargetedSurveys,
+  unlinkV3ContactDirectoryWorkspace,
+} from "@/app/api/v3/contact-directories/lib/workspace-link-operations";
 import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import {
   createdResponse,
@@ -44,6 +46,9 @@ vi.mock("@/app/api/v3/contact-directories/lib/operations", () => ({
   patchV3ContactDirectory: vi.fn(),
   archiveV3ContactDirectory: vi.fn(),
   restoreV3ContactDirectory: vi.fn(),
+}));
+
+vi.mock("@/app/api/v3/contact-directories/lib/workspace-link-operations", () => ({
   linkV3ContactDirectoryWorkspace: vi.fn(),
   unlinkV3ContactDirectoryWorkspace: vi.fn(),
   listV3ContactDirectoryTargetedSurveys: vi.fn(),

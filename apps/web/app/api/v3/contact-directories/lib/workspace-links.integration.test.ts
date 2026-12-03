@@ -10,14 +10,13 @@ import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
+import { createV3ContactDirectory, getV3ContactDirectory } from "./operations";
+import { ZV3CreateContactDirectoryBody } from "./schemas";
 import {
-  createV3ContactDirectory,
-  getV3ContactDirectory,
   linkV3ContactDirectoryWorkspace,
   listV3ContactDirectoryTargetedSurveys,
   unlinkV3ContactDirectoryWorkspace,
-} from "./operations";
-import { ZV3CreateContactDirectoryBody } from "./schemas";
+} from "./workspace-link-operations";
 
 /**
  * Linking and unlinking a workspace through v3 (ENG-7746, ADR 0063, ADR 0065), and the targeted surveys an

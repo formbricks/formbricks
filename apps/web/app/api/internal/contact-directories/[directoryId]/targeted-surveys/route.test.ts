@@ -19,10 +19,12 @@ vi.mock("@/modules/ee/contacts/directories/lib/directory-service", async (import
     await importOriginal<typeof import("@/modules/ee/contacts/directories/lib/directory-service")>();
   return {
     ...actual,
-    getContactDirectoryTargetedSurveys: mocks.getTargeted,
     getContactDirectoryOrganizationId: mocks.getOrganizationId,
   };
 });
+vi.mock("@/modules/ee/contacts/directories/lib/directory-workspace-links", () => ({
+  getContactDirectoryTargetedSurveys: mocks.getTargeted,
+}));
 vi.mock("@formbricks/database", () => ({ prisma: {} }));
 vi.mock("@/app/api/v3/contact-directories/lib/targeted-surveys-viewer", () => ({
   resolveV3TargetedSurveysViewer: mocks.resolveViewer,

@@ -25,18 +25,20 @@ import {
 } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
+import {
+  assertV3SurveySegmentTarget,
+  detachV3SurveyToOwnSegment,
+  lockV3SurveySegmentTarget,
+} from "./saved-segment-targeting";
 import type { TV3SurveyTargetingFilters } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
   V3SurveyTargetingRateLimitedError,
   areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
-  assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
   chargeV3SurveySegmentWrite,
-  detachV3SurveyToOwnSegment,
   getV3SurveyTargetingChange,
-  lockV3SurveySegmentTarget,
   resolveV3ContactsEntitlement,
   setV3SurveySegmentFilters,
 } from "./targeting";

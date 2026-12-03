@@ -5,7 +5,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { resolveV3SurveyTargetingActor } from "@/app/api/v3/surveys/visibility-context";
 import { ignoringMcpReachDenials } from "@/lib/authorization/context";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
-import type { TTargetedSurveysViewer } from "@/modules/ee/contacts/directories/lib/directory-service";
+import type { TTargetedSurveysViewer } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
 
 /**
  * Who a contact directory's targeted surveys are listed for (ENG-7746): the caller as every survey read

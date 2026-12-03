@@ -32,17 +32,19 @@ import {
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
 import { V3SurveyArchivedError, V3SurveyStaleError, executeV3SurveyPatch, patchV3Survey } from "./patch";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
+import {
+  assertV3SurveySegmentTarget,
+  detachV3SurveyToOwnSegment,
+  lockV3SurveySegmentTarget,
+} from "./saved-segment-targeting";
 import { ZV3CreateSurveyBody } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
   V3SurveyTargetingRateLimitedError,
   areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
-  assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
   chargeV3SurveySegmentWrite,
-  detachV3SurveyToOwnSegment,
-  lockV3SurveySegmentTarget,
   resolveV3ContactsEntitlement,
   setV3SurveySegmentFilters,
 } from "./targeting";
@@ -129,6 +131,12 @@ vi.mock("@/lib/feedback-source/mapping-reconciliation", () => ({
   scheduleFeedbackSourceReconciliation: vi.fn(),
 }));
 
+vi.mock("./saved-segment-targeting", () => ({
+  assertV3SurveySegmentTarget: vi.fn(),
+  lockV3SurveySegmentTarget: vi.fn(),
+  detachV3SurveyToOwnSegment: vi.fn(),
+}));
+
 vi.mock("./targeting", async () => {
   const actual = await vi.importActual<typeof import("./targeting")>("./targeting");
   const { isOwnPrivateSegment } = await vi.importActual<typeof import("@/lib/survey/segment-ownership")>(
@@ -155,10 +163,7 @@ vi.mock("./targeting", async () => {
         ? { kind: "none" }
         : { kind: "filters", filters };
     },
-    assertV3SurveySegmentTarget: vi.fn(),
-    lockV3SurveySegmentTarget: vi.fn(),
     chargeV3SurveySegmentWrite: vi.fn(),
-    detachV3SurveyToOwnSegment: vi.fn(),
     assertV3SurveyTargetingFilterReferences: vi.fn(),
     resolveV3ContactsEntitlement: vi.fn(),
     V3SurveyTargetingChangedError: actual.V3SurveyTargetingChangedError,

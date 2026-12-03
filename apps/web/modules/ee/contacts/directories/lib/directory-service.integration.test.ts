@@ -16,12 +16,8 @@ import {
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotMovableError,
 } from "./directory-errors";
-import {
-  createContactDirectory,
-  getContactDirectoryTargetedSurveys,
-  listContactDirectories,
-  updateContactDirectory,
-} from "./directory-service";
+import { createContactDirectory, listContactDirectories, updateContactDirectory } from "./directory-service";
+import { getContactDirectoryTargetedSurveys } from "./directory-workspace-links";
 
 /**
  * ENG-7498: a workspace with no contact directory, and what changes when it gets one. Real Postgres,

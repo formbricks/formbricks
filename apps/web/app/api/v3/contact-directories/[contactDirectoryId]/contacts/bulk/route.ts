@@ -8,7 +8,7 @@
  * the row cap (422), the per-workspace write budget and the write.
  */
 import { ZV3ContactDirectoryIdParams } from "@/app/api/v3/contact-directories/lib/schemas";
-import { bulkUpsertV3Contacts } from "@/app/api/v3/contacts/lib/contact-operations";
+import { bulkUpsertV3Contacts } from "@/app/api/v3/contacts/lib/bulk-contact-operations";
 import { ZV3BulkUpsertContactsBody } from "@/app/api/v3/contacts/lib/write-schemas";
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ZV3EmptyQuery } from "@/app/api/v3/lib/schemas";

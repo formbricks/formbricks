@@ -1,12 +1,9 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
-import { logger } from "@formbricks/logger";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
-import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
-import { isReservedFutureDefaultAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
@@ -21,9 +18,18 @@ import {
   groupContactsByIdentity,
   pickContactForRow,
 } from "@/modules/ee/contacts/lib/contact-identity";
-import { detectAttributeDataType } from "@/modules/ee/contacts/lib/detect-attribute-type";
 import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
 import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import {
+  collectValuesByKey,
+  newKeysRefusal,
+  resolveAttributeTypes,
+} from "./directory-contact-bulk-key-checks";
+import {
+  type TAttributeUpsertData,
+  upsertAttributeKeysInBatches,
+  upsertAttributesInBatches,
+} from "./directory-contact-bulk-sql";
 
 /**
  * Creating or updating many contacts of a contact directory in one transaction: the rules the v2
@@ -97,21 +103,8 @@ type TExistingKey = { id: string; key: string; name: string | null; dataType: TC
 type TExistingAttribute = { id: string; attributeKey: { key: string }; createdAt: Date; value: string };
 type TExistingContact = { id: string; attributes: TExistingAttribute[] };
 
-type TAttributeUpsertData = {
-  id: string;
-  contactId: string;
-  attributeKeyId: string;
-  value: string;
-  valueNumber: number | null;
-  valueDate: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-};
-
 type TRowAttribute = TBulkContactRow["attributes"][number];
 type TRowValueChange = { attribute: TRowAttribute; existing?: TExistingAttribute };
-
-const BATCH_SIZE = 10000;
 
 /** Total, locale-independent order, so concurrent writes lock rows in the same order. */
 const compareCodeUnits = (a: string, b: string): number => {
@@ -177,68 +170,6 @@ const lockMatchedContacts = async (
       )
     ORDER BY c."id"
     FOR UPDATE OF c`;
-};
-
-/** Each key's values in the batch, with their rows; empty values are skipped (they carry no type). */
-const collectValuesByKey = (rows: TBulkContactRow[]): Map<string, { index: number; value: string }[]> => {
-  const byKey = new Map<string, { index: number; value: string }[]>();
-  rows.forEach((row, index) => {
-    for (const { attributeKey, value } of row.attributes) {
-      const values = byKey.get(attributeKey.key) ?? [];
-      if (value.trim() !== "") values.push({ index, value });
-      byKey.set(attributeKey.key, values);
-    }
-  });
-  return byKey;
-};
-
-const failsType = (value: string, dataType: TContactAttributeDataType): boolean => {
-  const columns = prepareAttributeColumnsForStorage(value, dataType);
-  return (
-    (dataType === "number" && columns.valueNumber === null) ||
-    (dataType === "date" && columns.valueDate === null)
-  );
-};
-
-/**
- * Each key's data type: an existing key keeps its own; a new key takes the type of its first value,
- * falling back to `string` when another value doesn't fit. Values an existing key can't store are
- * returned as issues.
- */
-const resolveAttributeTypes = (
-  valuesByKey: Map<string, { index: number; value: string }[]>,
-  existingByKey: Map<string, TExistingKey>
-): { types: Map<string, TContactAttributeDataType>; issues: TBulkContactValueIssue[] } => {
-  const types = new Map<string, TContactAttributeDataType>();
-  const issues: TBulkContactValueIssue[] = [];
-  const warnings: string[] = [];
-
-  for (const [key, values] of valuesByKey) {
-    const existing = existingByKey.get(key);
-    const dataType = existing?.dataType ?? (values[0] ? detectAttributeDataType(values[0].value) : "string");
-    const invalid = dataType === "string" ? [] : values.filter(({ value }) => failsType(value, dataType));
-
-    if (invalid.length === 0) types.set(key, dataType);
-    else if (existing) issues.push({ key, dataType, values: invalid });
-    else {
-      types.set(key, "string");
-      warnings.push(
-        `New attribute "${key}" has mixed or invalid values for type "${dataType}", treating as string type`
-      );
-    }
-  }
-
-  if (warnings.length > 0) logger.warn({ errors: warnings }, "Type validation warnings during bulk upload");
-  return { types, issues };
-};
-
-/** The batch's own refusal over the new keys: unsafe names first, then reserved ones. */
-const newKeysRefusal = (newKeys: string[]): TBulkContactRefusal | null => {
-  const invalid = newKeys.filter((key) => !isSafeIdentifier(key));
-  if (invalid.length > 0) return { reason: "invalid_new_keys", keys: invalid };
-  const reserved = newKeys.filter(isReservedFutureDefaultAttributeKey);
-  if (reserved.length > 0) return { reason: "reserved_keys", keys: reserved };
-  return null;
 };
 
 /** The values a matched row sets: the ones that differ from the contact's. */
@@ -315,98 +246,6 @@ const keysToUpsert = (
     }
   }
   return upserts;
-};
-
-/**
- * Upserts attribute keys of the directory in batches using raw SQL. A new key records `workspaceId` as
- * the workspace it was created from.
- *
- * The conflict target is the `(directoryId, key)` unique index, which the migration runner builds
- * concurrently after the migrations (`ONLINE_INDEXES`). Postgres needs that exact index to exist and be
- * valid, or the insert fails with "no unique or exclusion constraint matching the ON CONFLICT
- * specification". The old `(key, workspaceId)` unique stays until 7.0: a row that hit only that one
- * would raise instead of upserting, but that needs the same workspace to own the key in another
- * directory. Joining a directory clears the workspace id from the keys it left in another one
- * (`releaseOtherDirectoryRows` in the directories module), so that can't happen.
- */
-const upsertAttributeKeysInBatches = async (
-  tx: TTransaction,
-  upserts: Map<string, { key: string; name: string; dataType: TContactAttributeDataType }>,
-  workspaceId: string,
-  directoryId: string,
-  attributeKeyIds: Map<string, string>
-): Promise<void> => {
-  const keysArray = Array.from(upserts.values());
-
-  for (let i = 0; i < keysArray.length; i += BATCH_SIZE) {
-    const batch = keysArray.slice(i, i + BATCH_SIZE);
-
-    // Bind each column as one typed `text[]` parameter. Wrapping a JS array in `ARRAY[${…}]` makes the
-    // pg adapter send it as a single text value, so `unnest` yields one `{"a","b"}` string (ENG-3549).
-    const ids = batch.map(() => createId());
-    const keys = batch.map((k) => k.key);
-    const names = batch.map((k) => k.name);
-    const dataTypes = batch.map((k) => k.dataType);
-
-    const upsertedKeys = await tx.$queryRaw<{ id: string; key: string }[]>`
-      INSERT INTO "ContactAttributeKey" ("id", "key", "name", "workspaceId", "directoryId", "dataType", "created_at", "updated_at")
-      SELECT
-        unnest(${ids}::text[]),
-        unnest(${keys}::text[]),
-        unnest(${names}::text[]),
-        ${workspaceId},
-        ${directoryId},
-        unnest(${dataTypes}::text[]::"ContactAttributeDataType"[]),
-        NOW(),
-        NOW()
-      ON CONFLICT ("directoryId", "key")
-      DO UPDATE SET
-        "name" = EXCLUDED."name",
-        "updated_at" = NOW()
-      RETURNING "id", "key"
-    `;
-
-    for (const key of upsertedKeys) attributeKeyIds.set(key.key, key.id);
-  }
-};
-
-/** Upserts contact attributes in batches using raw SQL. */
-const upsertAttributesInBatches = async (
-  tx: TTransaction,
-  attributesToUpsert: TAttributeUpsertData[]
-): Promise<void> => {
-  for (let i = 0; i < attributesToUpsert.length; i += BATCH_SIZE) {
-    const batch = attributesToUpsert.slice(i, i + BATCH_SIZE);
-
-    const ids = batch.map((a) => a.id);
-    const createdAts = batch.map((a) => a.createdAt.toISOString());
-    const updatedAts = batch.map((a) => a.updatedAt.toISOString());
-    const contactIds = batch.map((a) => a.contactId);
-    const values = batch.map((a) => a.value);
-    const valueNumbers = batch.map((a) => (a.valueNumber === null ? null : String(a.valueNumber)));
-    const valueDates = batch.map((a) => (a.valueDate ? a.valueDate.toISOString() : null));
-    const attributeKeyIds = batch.map((a) => a.attributeKeyId);
-
-    await tx.$executeRaw`
-      INSERT INTO "ContactAttribute" (
-        "id", "created_at", "updated_at", "contactId", "value", "valueNumber", "valueDate", "attributeKeyId"
-      )
-      SELECT
-        unnest(${ids}::text[]),
-        unnest(${createdAts}::text[])::timestamp,
-        unnest(${updatedAts}::text[])::timestamp,
-        unnest(${contactIds}::text[]),
-        unnest(${values}::text[]),
-        unnest(${valueNumbers}::text[])::double precision,
-        unnest(${valueDates}::text[])::timestamp,
-        unnest(${attributeKeyIds}::text[])
-      ON CONFLICT ("contactId", "attributeKeyId") DO UPDATE SET
-        "value" = EXCLUDED."value",
-        "valueNumber" = EXCLUDED."valueNumber",
-        "valueDate" = EXCLUDED."valueDate",
-        "updated_at" = EXCLUDED."updated_at"
-    `;
-  }
 };
 
 /** The attribute rows the plan writes, ordered by contact then key, the order identify locks them in. */

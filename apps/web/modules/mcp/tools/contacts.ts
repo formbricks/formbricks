@@ -1,10 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import {
-  bulkUpsertV3Contacts,
-  createV3Contact,
-  getV3Contact,
-  patchV3Contact,
-} from "@/app/api/v3/contacts/lib/contact-operations";
+import { bulkUpsertV3Contacts } from "@/app/api/v3/contacts/lib/bulk-contact-operations";
+import { createV3Contact, getV3Contact, patchV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
 import {
   ZV3BulkUpsertContactsBody,
   ZV3CreateContactBody,

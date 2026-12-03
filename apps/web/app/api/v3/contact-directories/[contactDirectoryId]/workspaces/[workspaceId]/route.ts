@@ -10,11 +10,14 @@
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ZV3EmptyQuery } from "@/app/api/v3/lib/schemas";
-import { linkV3ContactDirectoryWorkspace, unlinkV3ContactDirectoryWorkspace } from "../../../lib/operations";
 import {
   ZV3ContactDirectoryWorkspaceParams,
   ZV3UnlinkContactDirectoryWorkspaceQuery,
 } from "../../../lib/schemas";
+import {
+  linkV3ContactDirectoryWorkspace,
+  unlinkV3ContactDirectoryWorkspace,
+} from "../../../lib/workspace-link-operations";
 
 export const PUT = withV3ApiWrapper({
   auth: "both",

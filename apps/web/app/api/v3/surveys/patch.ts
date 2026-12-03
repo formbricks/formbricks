@@ -50,16 +50,18 @@ import { getV3LibraryFieldIdsByKey, resolveV3EmbeddedFieldLibraryKeys } from "./
 import { type TV3SurveyLanguageRequest, ensureV3WorkspaceLanguages } from "./languages";
 import { type TV3SurveyReportedVisibility, prepareV3SurveyPatchInput } from "./prepare";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
+import {
+  assertV3SurveySegmentTarget,
+  detachV3SurveyToOwnSegment,
+  lockV3SurveySegmentTarget,
+} from "./saved-segment-targeting";
 import type { TV3SurveyDocument, TV3SurveyTargetingFilters } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
   assertV3OwnSegmentNotNestedElsewhere,
-  assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
   chargeV3SurveySegmentWrite,
-  detachV3SurveyToOwnSegment,
   getV3SurveyTargetingChange,
-  lockV3SurveySegmentTarget,
   setV3SurveySegmentFilters,
 } from "./targeting";
 import { resolveV3SurveyTriggers } from "./triggers";

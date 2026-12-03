@@ -1,8 +1,8 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
+import { bulkUpsertV3Contacts } from "@/app/api/v3/contacts/lib/bulk-contact-operations";
 import {
-  bulkUpsertV3Contacts,
   createV3Contact,
   deleteV3Contact,
   getV3Contact,
@@ -17,8 +17,11 @@ import { ZMcpBulkUpsertContactsInput } from "./contact-schemas";
 import { registerContactTools } from "./contacts";
 import { FULL_MCP_GRANT } from "./test-utils";
 
-vi.mock("@/app/api/v3/contacts/lib/contact-operations", () => ({
+vi.mock("@/app/api/v3/contacts/lib/bulk-contact-operations", () => ({
   bulkUpsertV3Contacts: vi.fn(),
+}));
+
+vi.mock("@/app/api/v3/contacts/lib/contact-operations", () => ({
   createV3Contact: vi.fn(),
   getV3Contact: vi.fn(),
   patchV3Contact: vi.fn(),

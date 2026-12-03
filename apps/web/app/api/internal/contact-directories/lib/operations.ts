@@ -11,10 +11,10 @@ import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import {
   createContactDirectory,
   getContactDirectory,
-  getContactDirectoryTargetedSurveys,
   listContactDirectories,
   updateContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-service";
+import { getContactDirectoryTargetedSurveys } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
 import type {
   TContactDirectoriesQuery,
   TContactDirectoryCreateBody,

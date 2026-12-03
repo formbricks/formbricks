@@ -7,8 +7,8 @@
  */
 import { withV3ApiWrapper } from "@/app/api/v3/lib/api-wrapper";
 import { ZV3EmptyQuery } from "@/app/api/v3/lib/schemas";
-import { listV3ContactDirectoryTargetedSurveys } from "../../lib/operations";
 import { ZV3ContactDirectoryIdParams } from "../../lib/schemas";
+import { listV3ContactDirectoryTargetedSurveys } from "../../lib/workspace-link-operations";
 
 export const GET = withV3ApiWrapper({
   auth: "both",

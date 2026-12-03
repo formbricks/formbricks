@@ -9,7 +9,8 @@ import {
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
 import { resetDb } from "@/integration/reset-db";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
-import { bulkUpsertV3Contacts, createV3Contact, patchV3Contact } from "./contact-operations";
+import { bulkUpsertV3Contacts } from "./bulk-contact-operations";
+import { createV3Contact, patchV3Contact } from "./contact-operations";
 import { V3_CONTACTS_BULK_MAX_ROWS } from "./limits";
 import { ZV3BulkUpsertContactsBody, ZV3CreateContactBody, ZV3PatchContactBody } from "./write-schemas";
 

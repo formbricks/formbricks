@@ -13,11 +13,11 @@ import {
 import {
   createContactDirectory,
   getContactDirectory,
-  getContactDirectoryTargetedSurveys,
   getSharedContactDirectoryName,
   listContactDirectories,
   updateContactDirectory,
 } from "./directory-service";
+import { getContactDirectoryTargetedSurveys } from "./directory-workspace-links";
 
 vi.mock("server-only", () => ({}));
 
