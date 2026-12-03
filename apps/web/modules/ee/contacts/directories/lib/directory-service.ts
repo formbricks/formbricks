@@ -21,6 +21,7 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryWorkspaceHasTargetedSurveysError,
 } from "./directory-errors";
 import {
   type TClient,
@@ -413,42 +414,42 @@ const pauseTargetedSurveys = async (tx: TClient, workspaceIds: string[]): Promis
   return paused.map(({ id }) => id);
 };
 
+type TDirectorySave = {
+  previous: TDirectorySnapshot;
+  next: TDirectorySnapshot & { pausedSurveyIds: string[] };
+};
+
 /**
- * Renames a directory, sets its workspaces and archives or unarchives it. `workspaceIds` is the full list:
- * a workspace left out is removed, which only clears its `contactDirectoryId` (decision 1). Its contacts,
- * keys, segments and its surveys' segments all stay, so adding it back restores everything. A workspace
- * added must have no directory (decision 3). `pauseSurveysInWorkspaceIds` names removed workspaces whose
- * targeted surveys are paused in the same transaction; any other id there is ignored.
+ * The one directory save every write goes through: under the directory's row lock (`FOR UPDATE`), then the
+ * affected workspaces' row locks in id order, so two saves of one directory run one after the other and a
+ * workspace can't join two directories at once. A write into the directory's contents takes the same
+ * order (`lockWorkspaceDirectory`: the directory row `FOR KEY SHARE`, then the workspace row `FOR SHARE`),
+ * so a save and a content write wait on each other instead of deadlocking.
  *
- * Runs under the directory's row lock, then the affected workspaces' row locks in id order, so two saves
- * of one directory run one after the other and a workspace can't join two directories at once. Returns
- * the directory before and after, read under its lock, for the audit log.
- *
- * `expectedUpdatedAt` (ADR 0035) is checked under that lock: a directory whose `updatedAt` differs throws
- * {@link ContactDirectoryChangedError} before anything is written. Every save that changes the directory
- * moves its `updatedAt`, a change of its workspaces included, since they are part of the resource; a save
- * that changes nothing leaves it.
+ * `nextWorkspaceIds` turns the workspaces the directory has, read under its lock, into the ones it should
+ * have. `beforeRemoving` runs under the workspaces' locks, before anything is written, with the workspaces
+ * the save would remove; a survey's targeting write holds its workspace's row `FOR SHARE`, so a check
+ * there sees every targeting change committed before it.
  */
-export const updateContactDirectory = async ({
+const saveContactDirectory = async ({
   organizationId,
   directoryId,
   name,
-  workspaceIds,
+  nextWorkspaceIds,
   isArchived,
   pauseSurveysInWorkspaceIds = [],
   expectedUpdatedAt,
+  beforeRemoving,
 }: {
   organizationId: string;
   directoryId: string;
   name?: string;
-  workspaceIds?: string[];
+  nextWorkspaceIds: (currentIds: string[]) => string[];
   isArchived?: boolean;
   pauseSurveysInWorkspaceIds?: string[];
   expectedUpdatedAt?: Date;
-}): Promise<{
-  previous: TDirectorySnapshot;
-  next: TDirectorySnapshot & { pausedSurveyIds: string[] };
-}> => {
+  beforeRemoving?: (tx: TClient, removing: string[]) => Promise<void>;
+}): Promise<TDirectorySave> => {
   const nameChange = name === undefined ? undefined : normalizeName(name);
 
   return runDirectoryTransaction(async (tx) => {
@@ -470,7 +471,7 @@ export const updateContactDirectory = async ({
       select: { id: true },
     });
     const currentIds = current.map(({ id }) => id).sort((a, b) => a.localeCompare(b));
-    const nextIds = workspaceIds ? [...new Set(workspaceIds)].sort((a, b) => a.localeCompare(b)) : currentIds;
+    const nextIds = [...new Set(nextWorkspaceIds(currentIds))].sort((a, b) => a.localeCompare(b));
     const adding = nextIds.filter((id) => !currentIds.includes(id));
     const removing = currentIds.filter((id) => !nextIds.includes(id));
 
@@ -487,6 +488,7 @@ export const updateContactDirectory = async ({
     }
 
     const locked = await lockWorkspaces(tx, organizationId, [...adding, ...removing]);
+    if (beforeRemoving && removing.length > 0) await beforeRemoving(tx, removing);
 
     const pausedSurveyIds = await pauseTargetedSurveys(
       tx,
@@ -519,6 +521,123 @@ export const updateContactDirectory = async ({
     };
   });
 };
+
+/**
+ * Renames a directory, sets its workspaces and archives or unarchives it. `workspaceIds` is the full list:
+ * a workspace left out is removed, which only clears its `contactDirectoryId` (decision 1, ADR 0063). Its
+ * contacts, keys, segments and its surveys' segments all stay, so adding it back restores everything. A
+ * workspace added must have no directory (decision 3). `pauseSurveysInWorkspaceIds` names removed
+ * workspaces whose targeted surveys are paused in the same transaction; any other id there is ignored.
+ * Returns the directory before and after, read under its lock, for the audit log.
+ *
+ * `expectedUpdatedAt` (ADR 0035) is checked under the directory's lock: a directory whose `updatedAt`
+ * differs throws {@link ContactDirectoryChangedError} before anything is written. Every save that changes
+ * the directory moves its `updatedAt`, a change of its workspaces included, since they are part of the
+ * resource; a save that changes nothing leaves it.
+ */
+export const updateContactDirectory = async ({
+  organizationId,
+  directoryId,
+  name,
+  workspaceIds,
+  isArchived,
+  pauseSurveysInWorkspaceIds,
+  expectedUpdatedAt,
+}: {
+  organizationId: string;
+  directoryId: string;
+  name?: string;
+  workspaceIds?: string[];
+  isArchived?: boolean;
+  pauseSurveysInWorkspaceIds?: string[];
+  expectedUpdatedAt?: Date;
+}): Promise<TDirectorySave> =>
+  saveContactDirectory({
+    organizationId,
+    directoryId,
+    name,
+    nextWorkspaceIds: (currentIds) => workspaceIds ?? currentIds,
+    isArchived,
+    pauseSurveysInWorkspaceIds,
+    expectedUpdatedAt,
+  });
+
+/**
+ * Links one workspace to the directory, leaving its other workspaces as they are. The workspace must have
+ * no directory (decision 3: never moved out of another one), and an archived directory takes none (ADR
+ * 0064). Linking a workspace the directory already has changes nothing.
+ */
+export const linkWorkspaceToContactDirectory = ({
+  organizationId,
+  directoryId,
+  workspaceId,
+}: {
+  organizationId: string;
+  directoryId: string;
+  workspaceId: string;
+}): Promise<TDirectorySave> =>
+  saveContactDirectory({
+    organizationId,
+    directoryId,
+    nextWorkspaceIds: (currentIds) => [...currentIds, workspaceId],
+  });
+
+/** Most targeted surveys an unlink refusal names; it counts the rest. */
+const UNLINK_REFUSAL_SURVEYS_LIMIT = CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT;
+
+/**
+ * Refuses an unlink that made no choice for the surveys it cuts off, naming them. Runs under the
+ * workspace's row lock, so a survey targeted meanwhile through a saved segment is seen.
+ */
+const assertNoTargetedSurveys = async (tx: TClient, removing: string[]): Promise<void> => {
+  const where = getTargetedSurveysWhere(removing);
+  const [totalCount, surveys] = await Promise.all([
+    tx.survey.count({ where }),
+    tx.survey.findMany({
+      where,
+      select: { id: true, name: true, status: true },
+      orderBy: [{ name: "asc" }, { id: "asc" }],
+      take: UNLINK_REFUSAL_SURVEYS_LIMIT,
+    }),
+  ]);
+  if (totalCount === 0) return;
+  throw new ContactDirectoryWorkspaceHasTargetedSurveysError(
+    removing[0],
+    surveys.map(({ id, name, status }) => ({
+      id,
+      name,
+      // The where admits only in-progress surveys and scheduled (paused) ones.
+      status: status === "inProgress" ? "inProgress" : "paused",
+    })),
+    totalCount
+  );
+};
+
+/**
+ * Unlinks one workspace from the directory, which only clears its link (ADR 0063). When surveys of the
+ * workspace target the directory (decision 2), `targetedSurveys` says what happens to them: `pause` pauses
+ * them in the same transaction, `keep` leaves them, so they reach nobody until the workspace is linked
+ * again. Without it, such an unlink throws {@link ContactDirectoryWorkspaceHasTargetedSurveysError} and
+ * writes nothing. Unlinking a workspace the directory doesn't have changes nothing.
+ */
+export const unlinkWorkspaceFromContactDirectory = ({
+  organizationId,
+  directoryId,
+  workspaceId,
+  targetedSurveys,
+}: {
+  organizationId: string;
+  directoryId: string;
+  workspaceId: string;
+  targetedSurveys?: "pause" | "keep";
+}): Promise<TDirectorySave> =>
+  saveContactDirectory({
+    organizationId,
+    directoryId,
+    nextWorkspaceIds: (currentIds) => currentIds.filter((id) => id !== workspaceId),
+    pauseSurveysInWorkspaceIds: targetedSurveys === "pause" ? [workspaceId] : [],
+    beforeRemoving: targetedSurveys === undefined ? assertNoTargetedSurveys : undefined,
+  });
 
 /** The directory a CSV upload in this workspace writes to, with the workspaces that share it, by name. */
 export const getContactDirectoryUploadDestination = async (

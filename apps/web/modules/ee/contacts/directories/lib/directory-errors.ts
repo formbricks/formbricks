@@ -87,3 +87,30 @@ export class ContactDirectoryChangedError extends Error {
     this.currentUpdatedAt = currentUpdatedAt;
   }
 }
+
+/** A targeted survey as the unlink refusal lists it: in v3's words, a scheduled survey is `paused`. */
+export type TContactDirectoryUnlinkTargetedSurvey = {
+  id: string;
+  name: string;
+  status: "inProgress" | "paused";
+};
+
+/**
+ * An unlink that named no choice for the workspace's targeted surveys (pause or keep), while it has some:
+ * nothing was written. Carries the first of them by name and how many there are.
+ */
+export class ContactDirectoryWorkspaceHasTargetedSurveysError extends Error {
+  readonly workspaceId: string;
+  readonly surveys: TContactDirectoryUnlinkTargetedSurvey[];
+  readonly totalCount: number;
+
+  constructor(workspaceId: string, surveys: TContactDirectoryUnlinkTargetedSurvey[], totalCount: number) {
+    super(
+      "Surveys of this workspace target the contact directory. Choose whether to pause or keep them to unlink it"
+    );
+    this.name = "ContactDirectoryWorkspaceHasTargetedSurveysError";
+    this.workspaceId = workspaceId;
+    this.surveys = surveys;
+    this.totalCount = totalCount;
+  }
+}
