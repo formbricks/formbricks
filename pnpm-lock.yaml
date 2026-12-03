@@ -199,9 +199,7 @@ overrides:
   protobufjs@8: 8.6.6
   better-sqlite3: '-'
   sqlite3: '-'
-  '@xmldom/xmldom': 0.9.12
-  xml-crypto@6>@xmldom/xmldom: 0.8.15
-  xml-encryption@3>@xmldom/xmldom: 0.8.15
+  '@boxyhq/saml20>@xmldom/xmldom': 0.9.12
   axios: 1.20.0
   postcss-selector-parser: 7.1.6
   lodash: 4.18.1
