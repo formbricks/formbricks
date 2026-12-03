@@ -200,7 +200,12 @@ const tokenEnd = (source: string, i: number, before: string): number | null => {
   if (char === "/") return slashTokenEnd(source, i, before);
   if (char !== '"' && char !== "'" && char !== "`") return null;
   let j = i + 1;
-  while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
+  while (j < source.length && source[j] !== char) {
+    // A quote string can't span lines: a stray `'` (an apostrophe in JSX text) ends at the line break
+    // rather than swallowing the code up to the next quote.
+    if (source[j] === "\n" && char !== "`") return j;
+    j += source[j] === "\\" ? 2 : 1;
+  }
   return Math.min(j + 1, source.length);
 };
 

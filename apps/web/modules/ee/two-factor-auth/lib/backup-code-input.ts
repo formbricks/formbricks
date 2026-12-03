@@ -19,7 +19,7 @@ const NOT_HEX = /[^0-9a-f\s-]/i;
 /**
  * Formats what the user types into a backup-code field: hex only, grouped in fours as a new code
  * (`xxxx-xxxx-xxxx-xxxx`). A user who types a hyphen after five characters has an old `xxxxx-xxxxx` code,
- * so their grouping is kept. Display only: the server cleans the code up again before checking it.
+ * so their grouping is kept, until there is more hex than an old code holds: that is a new code. Display only: the server cleans the code up again before checking it.
  *
  * Case is kept, and input with any other character comes back as typed: a code Better Auth generated itself
  * (mixed case, any letter) is checked as typed (`normalizeBackupCodeInput`), so changing either would make it

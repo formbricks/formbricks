@@ -235,6 +235,12 @@ export async function Page() {
     ).toEqual(["save"]);
   });
 
+  test("an apostrophe in JSX text doesn't hide an inline action on a later line", () => {
+    expect(
+      readServerActions(`<p>Don't</p>;\nasync function save() {\n  "use server";\n}\n<p>It's</p>`)
+    ).toEqual(["inline action at line 3"]);
+  });
+
   test("still reads a directive after another directive, and the line it sits on", () => {
     expect(
       readServerActions(`const doc = "a\\nb";\nasync function save() {\n  'use no memo';\n  "use server";\n}`)
