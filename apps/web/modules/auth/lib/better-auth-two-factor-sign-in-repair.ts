@@ -9,6 +9,21 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
 
 /**
+ * Exactly the state a failed confirmation leaves: one pending row (a user has at most one) and no old-column
+ * setup. A verified row, or old columns the verify hook could still copy and check, is a factor sign-in
+ * can use, so the account goes on to the challenge. One indexed read per sign-in of a 2FA user.
+ */
+const isStuckTurnOn = async (userId: string): Promise<boolean> => {
+  const account = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { twoFactorSecret: true, backupCodes: true, twoFactor: { select: { verified: true } } },
+  });
+  return (
+    account?.twoFactor?.verified === false && account.twoFactorSecret === null && account.backupCodes === null
+  );
+};
+
+/**
  * Turns 2FA back off at a password sign-in when it was left on over a pending row (ENG-7727).
  *
  * That state is a confirmation that failed partway: Better Auth turned the flag on and replaced the
@@ -26,28 +41,24 @@ const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
  * that code can't be replayed to confirm the setup again. The session cache keeps the old flag until it
  * expires; nothing reads 2FA state from it.
  */
-/**
- * Exactly the state a failed confirmation leaves: one pending row (a user has at most one) and no old-column
- * setup. A verified row, or old columns the verify hook could still copy and check, is a factor sign-in
- * can use, so the account goes on to the challenge. One indexed read per sign-in of a 2FA user.
- */
-const isStuckTurnOn = async (userId: string): Promise<boolean> => {
-  const account = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { twoFactorSecret: true, backupCodes: true, twoFactor: { select: { verified: true } } },
-  });
-  return (
-    account?.twoFactor?.verified === false && account.twoFactorSecret === null && account.backupCodes === null
-  );
-};
-
 export const repairStuckTwoFactorAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
   const user = ctx.context.newSession?.user;
   if (!user?.twoFactorEnabled) return;
 
-  if (!(await isStuckTurnOn(user.id))) return;
+  try {
+    if (!(await isStuckTurnOn(user.id))) return;
+    await repairUnderLock(user);
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId: user.id },
+      "Stuck two-factor turn-on couldn't be repaired at sign-in"
+    );
+  }
+};
 
+/** The undo, under the user's operation lock; a busy or unavailable lock leaves the state as it is. */
+const repairUnderLock = async (user: { id: string; twoFactorEnabled?: boolean | null }): Promise<void> => {
   const lock = await acquireTwoFactorOperationLock(user.id);
   if (lock.status !== "acquired") {
     logger.warn({ userId: user.id, lock: lock.status }, "Stuck two-factor turn-on not repaired at sign-in");
@@ -57,11 +68,6 @@ export const repairStuckTwoFactorAfterHandler = async (ctx: AuthHookContext): Pr
     if ((await settleFailedConfirmation(user.id)) !== "undone") return;
     user.twoFactorEnabled = false;
     logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned off at sign-in");
-  } catch (error) {
-    logger.error(
-      { ...loggableError(error), userId: user.id },
-      "Stuck two-factor turn-on couldn't be repaired at sign-in"
-    );
   } finally {
     await lock.release();
   }

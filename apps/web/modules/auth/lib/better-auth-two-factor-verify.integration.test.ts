@@ -318,7 +318,9 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
 // Same length and encoding as the configured key (32 Latin-1 characters or 64 hex), every character changed.
 const WRONG_KEY = ENCRYPTION_KEY.replaceAll(/./g, (char) => (char === "0" ? "1" : "0"));
 
-describe("a locked account (ENG-7599)", () => {
+describe("a locked account, end to end (ENG-7599)", () => {
+  // Better Auth answers the same way on its own; what this hook adds (refusing before it claims a step, so
+  // a lock that runs out mid-request can't charge a valid code) is pinned by the unit test.
   test("is answered with the lock error without checking the code, and a valid code works once the lock runs out", async () => {
     const userId = await createUser("locked@example.com");
     const secret = await enrol("locked@example.com");

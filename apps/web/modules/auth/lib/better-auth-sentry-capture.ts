@@ -5,6 +5,7 @@ import { isAPIError } from "better-auth/api";
 import { IS_PRODUCTION, SENTRY_DSN } from "@/lib/constants";
 import type { getBetterAuthRequestContext } from "./better-auth-request-context";
 import type { TOAuthStateCookieDiagnosis } from "./oauth-state-cookie-diagnosis";
+import { TWO_FACTOR_UNREADABLE_CODE } from "./two-factor-error-codes";
 
 /**
  * `StateError` codes whose events are client- or timing-caused, and so are not actionable in Sentry
@@ -131,10 +132,11 @@ const isUnactionableStateError = (code: string | undefined): boolean =>
  *
  * Skips handled rejections: a bare string code (no Error), a client-facing APIError, or a
  * client/timing-caused OAuth `StateError` (ENG-2471) — so Sentry stays actionable (see the reason-split
- * on `betterAuthLogger` and UNACTIONABLE_STATE_ERROR_CODES). An APIError answered as a 500 is captured:
- * the router logs it as `("INTERNAL_SERVER_ERROR", e)`, and one is ours when a hook can't read a user's
- * 2FA setup (`TWO_FACTOR_UNREADABLE`). Its message is the fixed one it answers with, and its `code` is
- * tagged so the issue can be found by it.
+ * on `betterAuthLogger` and UNACTIONABLE_STATE_ERROR_CODES). The one APIError captured is ours, answered
+ * when a hook can't read a user's 2FA setup (`TWO_FACTOR_UNREADABLE`, a 500): it means a wrong key or
+ * damaged data. It carries no `cause`, its message is the fixed one it answers with, and its `code` is
+ * tagged so the issue can be found by it. Better Auth's own 500 APIErrors stay out: some carry the raw
+ * error as their `cause`, which Sentry would send with them.
  */
 export const captureInternalAuthFault = (
   cause: Error | undefined,
@@ -144,8 +146,8 @@ export const captureInternalAuthFault = (
 ): void => {
   if (!SENTRY_DSN || !IS_PRODUCTION) return;
   if (!cause || isUnactionableStateError(stateErrorCode)) return;
-  if (isAPIError(cause) && cause.status !== "INTERNAL_SERVER_ERROR") return;
   const apiErrorCode = isAPIError(cause) ? (cause.body as { code?: unknown } | undefined)?.code : undefined;
+  if (isAPIError(cause) && apiErrorCode !== TWO_FACTOR_UNREADABLE_CODE) return;
 
   // ENG-2259: Better Auth's router logs a non-APIError as `(e.name, e)` and discards the endpoint
   // (`better-auth/dist/api/index.mjs:210`), so a bare capture arrives with no transaction, URL or

@@ -43,6 +43,20 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  test("a failed state read never ends the sign-in: it is logged, and the challenge goes on", async () => {
+    vi.mocked(prisma.user.findUnique).mockRejectedValueOnce(new Error("connection reset"));
+    const { ctx, user } = signedIn();
+
+    await expect(repairStuckTwoFactorAfterHandler(ctx)).resolves.toBeUndefined();
+
+    expect(user.twoFactorEnabled).toBe(true);
+    expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user_1" }),
+      "Stuck two-factor turn-on couldn't be repaired at sign-in"
+    );
+  });
+
   test.each([
     ["a verified row", { ...stuck, twoFactor: { verified: true } }],
     ["no row (an account set up before 6.3)", { ...stuck, twoFactor: null, twoFactorSecret: "old" }],

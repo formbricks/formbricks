@@ -101,6 +101,15 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     });
   });
 
+  test("does not capture Better Auth's own 500 APIError, whose cause can carry a raw error", () => {
+    const apiError = new APIError("INTERNAL_SERVER_ERROR", { message: "Failed to get session" });
+    apiError.cause = new Error("connection to 10.0.0.5 refused");
+
+    log("error", "INTERNAL_SERVER_ERROR", apiError);
+
+    expect(Sentry.captureException).not.toHaveBeenCalled();
+  });
+
   test("captures a genuine internal fault passed as a trailing arg (DB/adapter error)", () => {
     const dbError = new Error("Better auth was unable to query your database");
 
