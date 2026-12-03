@@ -22,7 +22,12 @@ import { createDecipheriv } from "node:crypto";
 const getLegacyKey = (encryptionKey: string): Buffer =>
   Buffer.from(encryptionKey, encryptionKey.length === 32 ? "latin1" : "hex");
 
-/** True when `ENCRYPTION_KEY` reads as the 32-byte AES-256 key `apps/web/lib/crypto.ts` expects. */
+/**
+ * True when `ENCRYPTION_KEY` reads as the 32-byte AES-256 key `apps/web/lib/crypto.ts` expects, read the same
+ * way. It checks the decoded length, not the hex syntax: Node stops decoding hex at the first invalid pair, so
+ * 64 hex characters with trailing junk read as the same 32 bytes in the app and here. Refusing such a key
+ * would block an upgrade on a key the running app accepts.
+ */
 export const isUsableLegacyKey = (encryptionKey: string): boolean =>
   getLegacyKey(encryptionKey).length === 32;
 

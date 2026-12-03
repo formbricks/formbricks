@@ -59,8 +59,9 @@ What users notice:
   setups with `ENCRYPTION_KEY` and stores them with `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET` when
   `BETTER_AUTH_SECRET` isn't set). With a different `ENCRYPTION_KEY` it can't read the old setups, and a different
   `BETTER_AUTH_SECRET` makes every two-factor setup already in Better Auth unreadable.
-- **If there are setups to copy and a key is missing or malformed, the migration fails.** It writes nothing, and its
-  log names the variable (for example `ENCRYPTION_KEY must be 32 characters or 64 hex characters…`). On Docker Compose
+- **If there are setups to copy and a key is missing, or `ENCRYPTION_KEY` doesn't read as a 32-byte key, the
+  migration fails.** It writes nothing, and its log names the variable (for example `ENCRYPTION_KEY must read as a
+  32-byte key…`). On Docker Compose
   and one-click, Formbricks doesn't start. On Kubernetes the migration Job fails, and with a plain `helm upgrade` the
   new pods may still roll out. Fix the variable, then run the upgrade again: `./formbricks.sh update` or
   `docker compose up -d`, or on Kubernetes delete the failed Job first

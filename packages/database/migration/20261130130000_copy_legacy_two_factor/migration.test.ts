@@ -230,11 +230,11 @@ describe("copyLegacyTwoFactor", () => {
       const prisma = prismaWith([[row("a")]]);
 
       await expect(copyLegacyTwoFactor(prisma as never, { ...KEYS, encryptionKey })).rejects.toThrow(
-        "ENCRYPTION_KEY must be 32 characters or 64 hex characters"
+        "ENCRYPTION_KEY must read as a 32-byte key"
       );
       expect(prisma.$executeRawUnsafe).not.toHaveBeenCalled();
       expect(logger.error).toHaveBeenCalledWith(
-        expect.stringContaining("ENCRYPTION_KEY must be 32 characters or 64 hex characters")
+        expect.stringContaining("ENCRYPTION_KEY must read as a 32-byte key")
       );
     }
   );

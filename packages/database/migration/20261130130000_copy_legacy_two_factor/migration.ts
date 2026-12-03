@@ -36,8 +36,9 @@ import {
  * The run ends with one summary line; when every candidate was unreadable it is logged at `error`, because
  * that almost always means `ENCRYPTION_KEY` isn't the key the setups were written with. Once the right key is
  * back, a skipped row is healed when its user next signs in (the sign-in heal, and from ENG-1825's verify
- * hooks the insert-only fallback), or by the 6.4 copy. A missing or malformed key is a configuration error,
- * not an unreadable row: the run refuses to start with it, before anything is written, and retries next boot.
+ * hooks the insert-only fallback), or by the 6.4 copy. A missing key, or one that doesn't read as 32 bytes the
+ * way `apps/web/lib/crypto.ts` reads it, is a configuration error, not an unreadable row: the run refuses to
+ * start with it, before anything is written, and retries next boot.
  *
  * **Autocommit.** Rows commit one by one under the runner's advisory lock, and a re-run starts from the
  * top and finds only the rows still missing, so an interrupted run is safe to resume.
@@ -206,7 +207,7 @@ const checkKeys = (keys: TLegacyTwoFactorKeys): { keys: TReadableKeys } | { prob
   if (!isUsableLegacyKey(encryptionKey)) {
     return {
       problem:
-        "ENCRYPTION_KEY must be 32 characters or 64 hex characters to read the legacy two-factor setups",
+        "ENCRYPTION_KEY must read as a 32-byte key (32 characters, or 64 hex characters) to read the legacy two-factor setups",
     };
   }
   if (!betterAuthSecret) {

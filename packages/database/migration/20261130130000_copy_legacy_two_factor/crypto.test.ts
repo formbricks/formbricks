@@ -67,6 +67,13 @@ describe("isUsableLegacyKey", () => {
     expect(isUsableLegacyKey("z".repeat(64))).toBe(false);
     expect(isUsableLegacyKey(KEY_HEX.slice(0, 62))).toBe(false);
   });
+
+  test("reads a 64-hex key with trailing junk as the app does: the same 32 bytes", () => {
+    // Node stops at the first invalid hex pair, in apps/web/lib/crypto.ts too, so the app runs on this key.
+    expect(isUsableLegacyKey(`${KEY_HEX}zz`)).toBe(true);
+    const value = encryptGcm("secret", KEY_HEX);
+    expect(decryptLegacyValue(value, `${KEY_HEX}zz`)).toBe("secret");
+  });
 });
 
 describe("encryptForBetterAuth", () => {
