@@ -487,6 +487,39 @@ describe("Docker self-hosting credentials", () => {
     expect(getRenderedServiceEnvironment(config, "cube").CUBEJS_DB_PASS).toBe(password);
   });
 
+  // Upgrade preparation runs the app's migrations in authzed-ops, and the 6.3 copy of legacy two-factor
+  // setups reads these keys: a placeholder there stops the preparation of every install with one to copy.
+  dockerComposeTest(
+    "gives authzed-ops the app's encryption key and auth secrets, from .env and the shell",
+    () => {
+      const fromEnvFile = renderDockerCompose(
+        "POSTGRES_PASSWORD=password\nENCRYPTION_KEY=env-encryption-key\nBETTER_AUTH_SECRET=env-auth-secret\nNEXTAUTH_SECRET=env-legacy-secret\n"
+      );
+      const fromShell = renderDockerCompose("POSTGRES_PASSWORD=password\n", {
+        ENCRYPTION_KEY: "shell-encryption-key",
+      });
+
+      for (const config of [fromEnvFile, fromShell]) {
+        const app = getRenderedServiceEnvironment(config, "formbricks");
+        const ops = getRenderedServiceEnvironment(config, "authzed-ops");
+
+        for (const name of ["ENCRYPTION_KEY", "BETTER_AUTH_SECRET", "NEXTAUTH_SECRET"]) {
+          expect(ops[name]).toBe(app[name]);
+        }
+        expect(ops.CUBEJS_API_SECRET).toBe("authzed-ops-unused");
+        expect(ops.REDIS_URL).toBe("redis://localhost");
+      }
+      expect(getRenderedServiceEnvironment(fromEnvFile, "authzed-ops")).toMatchObject({
+        ENCRYPTION_KEY: "env-encryption-key",
+        BETTER_AUTH_SECRET: "env-auth-secret",
+        NEXTAUTH_SECRET: "env-legacy-secret",
+      });
+      expect(getRenderedServiceEnvironment(fromShell, "authzed-ops").ENCRYPTION_KEY).toBe(
+        "shell-encryption-key"
+      );
+    }
+  );
+
   dockerComposeTest("renders encoded connection URLs while retaining the raw PostgreSQL password", () => {
     const rawPassword = "legacy:p@ss/word?#";
     const encodedPassword = "legacy%3Ap%40ss%2Fword%3F%23";

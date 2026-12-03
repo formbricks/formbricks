@@ -71,8 +71,9 @@ docker compose --profile authzed-ops run --rm --no-deps \
 ```
 
 Supply your normal `--project-name`, `--env-file`, and `-f` options when customized. The operator service
-must receive the application database URL, migration credentials when different, and the six AuthZed
-client variables. The distributed default uses the bundled PostgreSQL database; customize it when your
+must receive the application database URL, migration credentials when different, the app's `ENCRYPTION_KEY`
+and auth secret, and the six AuthZed client variables. From 6.3 the distributed `authzed-ops` service takes the
+app's environment and `.env`, so it has the same keys as the app; a customized Compose file must keep that. The distributed default uses the bundled PostgreSQL database; customize it when your
 installation uses a managed database. No database or SpiceDB port needs public exposure.
 
 For a pre-provisioned external SpiceDB database, apply the release-matched
@@ -127,6 +128,15 @@ spec:
               valueFrom: { secretKeyRef: { name: formbricks-app-secrets, key: DATABASE_URL } }
             - name: WEBAPP_URL
               valueFrom: { secretKeyRef: { name: formbricks-app-secrets, key: WEBAPP_URL } }
+            # The app's own keys, from the same Secret: the migrations read them (6.3 copies legacy two-factor
+            # setups with them). Bind them, never new values. The chart's Secret has both auth secret names; when
+            # you manage Secrets yourself, the Job uses whichever of the two your Secret has.
+            - name: ENCRYPTION_KEY
+              valueFrom: { secretKeyRef: { name: formbricks-app-secrets, key: ENCRYPTION_KEY } }
+            - name: BETTER_AUTH_SECRET
+              valueFrom: { secretKeyRef: { name: formbricks-app-secrets, key: BETTER_AUTH_SECRET, optional: true } }
+            - name: NEXTAUTH_SECRET
+              valueFrom: { secretKeyRef: { name: formbricks-app-secrets, key: NEXTAUTH_SECRET, optional: true } }
             - name: AUTHZED_TOKEN
               valueFrom: { secretKeyRef: { name: formbricks-authzed, key: preshared_key } }
             - { name: AUTHZED_ENABLED, value: "true" }
@@ -136,7 +146,6 @@ spec:
             - { name: AUTHZED_CONSISTENCY, value: fully_consistent }
             # Inert placeholders for the shared environment check. Preparation never reads them, and they are
             # not application secrets: never reuse these values in a running installation.
-            - { name: ENCRYPTION_KEY, value: maintenance-unused }
             - { name: CUBEJS_API_SECRET, value: maintenance-unused }
             - { name: CUBEJS_API_URL, value: "http://localhost" }
             - { name: HUB_API_KEY, value: maintenance-unused }
@@ -150,6 +159,9 @@ the container. For an external SpiceDB, set `AUTHZED_ENDPOINT` to its address an
 Preparation uses these settings:
 
 - `DATABASE_URL`
+- `ENCRYPTION_KEY` and `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET`), the app's own values. From 6.3 the migrations
+  copy legacy two-factor setups with them, and preparation stops with `upgrade_database_migration_failed` when
+  there is a setup to copy and a key is missing or isn't the app's.
 - `AUTHZED_ENABLED=true`, `AUTHZED_ENDPOINT`, `AUTHZED_TOKEN`, `AUTHZED_SYSTEM_KEY`, `AUTHZED_INSECURE`, and
   `AUTHZED_CONSISTENCY=fully_consistent`
 - `WEBAPP_URL`, in every case. Preparation runs the database migrations, and the OAuth resource-link data

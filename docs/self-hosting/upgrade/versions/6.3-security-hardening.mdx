@@ -66,6 +66,32 @@ What users notice:
   new pods may still roll out. Fix the variable, then run the upgrade again: `./formbricks.sh update` or
   `docker compose up -d`, or on Kubernetes delete the failed Job first
   (`kubectl delete job -n formbricks formbricks-migration --ignore-not-found`) and run `helm upgrade`.
+- **Preparation needs the same keys.** On a minor upgrade, [preparation](/self-hosting/upgrade/prepare) runs this
+  migration before the new version starts, so it must get the app's own `ENCRYPTION_KEY` and auth secret, not
+  placeholders.
+  - **Docker Compose and one-click:** while you prepare, the Compose file is still your 6.2 one, and its
+    `authzed-ops` service sets `ENCRYPTION_KEY: authzed-ops-unused`. Run preparation in the `formbricks` service
+    instead, which has the app's environment and AuthZed settings. The label keeps a Traefik setup from routing to
+    it:
+
+    ```bash
+    docker compose run --rm --no-deps --label traefik.enable=false \
+      --entrypoint formbricks-authzed-prepare formbricks \
+      --backup-confirmed --writers-stopped
+    ```
+
+    Add `--expected-current-digest` as usual when the permission schema changes. From 6.3 the distributed
+    `authzed-ops` service takes the app's environment and `.env`, so later upgrades use the usual command.
+  - **Kubernetes:** use the 6.3 [preparation Job](/self-hosting/upgrade/prepare#helm-and-gitops). It reads
+    `ENCRYPTION_KEY`, `BETTER_AUTH_SECRET` and `NEXTAUTH_SECRET` from the app's Secret. A Job saved from an earlier
+    guide sets `ENCRYPTION_KEY` to a placeholder and has no auth secret.
+- **If preparation stops with `upgrade_database_migration_failed`,** keep the app stopped. Preparation hides the
+  migration's own message; to read it, run the migration alone with the app's environment
+  (`docker compose run --rm --no-deps formbricks-migrate` on Compose and one-click, or the preparation Job with
+  `command: ["node"]` and `args: ["/home/nextjs/packages/database/dist/scripts/apply-migrations.js"]` on
+  Kubernetes). Fix the keys the preparation gets, then run preparation again with the same command. On
+  Kubernetes, delete the failed Job first (`kubectl delete job -n formbricks formbricks-v6-prepare`). The copy
+  wrote nothing, so running it again is safe.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
