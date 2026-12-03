@@ -15,7 +15,7 @@ vi.mock("@/app/api/internal/users/me/two-factor/lib/two-factor-row", () => ({
 }));
 
 const release = vi.fn();
-const stuck = { twoFactor: { verified: false } };
+const stuck = { twoFactorSecret: null, backupCodes: null, twoFactor: { verified: false } };
 
 /** A `/sign-in/email` after-hook context whose password passed, for a user with 2FA on. */
 const signedIn = (path = "/sign-in/email", twoFactorEnabled = true) => {
@@ -49,18 +49,19 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
-  // Old columns beside a pending row are dead: the verify hook copies them only when there is no row.
+  // Old columns beside a pending row with 2FA on are a 6.2 setup made during a mixed rollout (confirmation
+  // clears abandoned ones first): a factor the owner set up, so the account fails closed at the challenge.
   test.each([
     ["an old secret", { ...stuck, twoFactorSecret: "old" }],
     ["old backup codes", { ...stuck, backupCodes: "old-codes" }],
-  ])("repairs a pending setup left beside %s", async (_name, account) => {
+  ])("leaves a pending setup beside %s to the challenge", async (_name, account) => {
     prisma.user.findUnique.mockResolvedValueOnce(account as never);
     const { ctx, user } = signedIn();
 
     await repairStuckTwoFactorAfterHandler(ctx);
 
-    expect(settleFailedConfirmation).toHaveBeenCalledWith("user_1");
-    expect(user.twoFactorEnabled).toBe(false);
+    expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
+    expect(user.twoFactorEnabled).toBe(true);
   });
 
   // Two sign-ins read the stuck state; the first undoes it. The second must not send the user to a

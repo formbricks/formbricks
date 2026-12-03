@@ -9,14 +9,30 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
 
 /**
- * The user's 2FA flag as committed now, and the state of their `TwoFactor` row (a user has at most one).
- * One indexed read per password sign-in.
+ * The user's 2FA flag as committed now, the state of their `TwoFactor` row (a user has at most one), and
+ * whether the old `User` columns hold a setup. One indexed read per password sign-in.
  */
 const readTwoFactorState = (userId: string) =>
   prisma.user.findUnique({
     where: { id: userId },
-    select: { twoFactorEnabled: true, twoFactor: { select: { verified: true } } },
+    select: {
+      twoFactorEnabled: true,
+      twoFactorSecret: true,
+      backupCodes: true,
+      twoFactor: { select: { verified: true } },
+    },
   });
+
+/**
+ * Exactly the state a failed confirmation leaves: a pending row and no old-column setup. Confirmation
+ * clears abandoned old columns before it turns 2FA on (`clearAbandonedOldSetup`), so old columns beside a
+ * pending row with 2FA on are a setup made on 6.2 after that pending setup was started, during a mixed
+ * rollout. Sign-in can't use it either, since the verify hook copies old columns only when there is no
+ * row, but it is a factor the owner set up: the account fails closed, at the challenge, and the reset
+ * recipe recovers it, rather than signing in on the password alone.
+ */
+const isStuckTurnOn = (account: NonNullable<Awaited<ReturnType<typeof readTwoFactorState>>>): boolean =>
+  account.twoFactor?.verified === false && account.twoFactorSecret === null && account.backupCodes === null;
 
 /**
  * Settles a password sign-in's 2FA state before the twoFactor plugin decides on the challenge (ENG-7727).
@@ -31,9 +47,8 @@ const readTwoFactorState = (userId: string) =>
  *   both end it.
  * - **A stuck turn-on is undone.** 2FA left on over a pending row is a confirmation that failed partway:
  *   Better Auth turned the flag on and replaced the session, then failed before it marked the row verified,
- *   and the undo failed too. Sign-in can't use that account in any way: Better Auth refuses a pending row,
- *   and the verify hook copies an old setup from the `User` columns only when there is no row at all, so
- *   old columns left beside it are dead too. The session that the settings routes would repair it from
+ *   and the undo failed too. Sign-in can't use that account in any way: Better Auth refuses a pending row.
+ *   The session that the settings routes would repair it from
  *   (`requireTwoFactorUser`) is gone. The setup was never confirmed and its backup codes were never shown,
  *   so turning it off is the same undo the confirmation would have run. Clearing the flag on
  *   `newSession.user` lets the plugin's hook let the sign-in through.
@@ -54,7 +69,7 @@ export const repairStuckTwoFactorAfterHandler = async (ctx: AuthHookContext): Pr
     if (!account) return;
     // Only ever raised here: lowering it is the undo's, under the lock.
     if (account.twoFactorEnabled) user.twoFactorEnabled = true;
-    if (!user.twoFactorEnabled || account.twoFactor?.verified !== false) return;
+    if (!user.twoFactorEnabled || !isStuckTurnOn(account)) return;
     await repairUnderLock(user);
   } catch (error) {
     logger.error(
