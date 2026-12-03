@@ -129,3 +129,70 @@ get:
     - sessionAuth: []
     - apiKeyAuth: []
     - bearerAuth: []
+post:
+  operationId: createContactAttributeKeyV3
+  summary: Create a contact attribute key
+  description: >
+    Adds a custom attribute key to the contact directory (see `CreateContactAttributeKeyRequest`). Every
+    workspace linked to the directory sees it, and contacts can then hold values for it. Write on any
+    workspace linked to the directory; an unknown directory, a directory with no linked workspace and
+    one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it).
+    Counts against the per-workspace contact write limit the app applies (**429**).
+
+
+    A `key` the directory already has answers **409** `contact_attribute_key_taken`, a reserved key
+    **422** naming `key`, and a directory at its 150 keys **422** `limit_exceeded`. Not idempotent: a
+    retry after a lost response answers that **409**, which tells you the first request went through.
+  tags:
+    - V3 Contact Attribute Keys
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateContactAttributeKeyRequest.yml
+  responses:
+    "201":
+      description: Contact attribute key created
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Location:
+          schema:
+            type: string
+          description: The new key's URL.
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactAttributeKeyResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      $ref: ../components/responses/V3ContactAttributeKeyTaken.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

@@ -67,6 +67,9 @@ const CONTRACT_IDS = {
   RESPONSE_READ: "clctresponseread00000001",
   RESPONSE_OUTCOME: "clctresponseoutcome00001",
   ATTRIBUTE_KEY_PLAN: "clctattributekeyplan0001",
+  // ENG-7746: the custom attribute keys the single-key writes change and delete.
+  ATTRIBUTE_KEY_PATCH: "clctattributekeypatch001",
+  ATTRIBUTE_KEY_DELETE: "clctattributekeydelete01",
   CONTACT_READ: "clctcontactread000000001",
   // ENG-7746: the contacts the single-contact writes change and delete.
   CONTACT_PATCH: "clctcontactpatch00000001",
@@ -592,6 +595,46 @@ async function seedSegmentWrites(contactDirectoryId: string): Promise<void> {
   }
 }
 
+/** The key `createContactAttributeKeyV3` creates; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_ATTRIBUTE_KEY = "contract_created_key";
+
+/**
+ * ENG-7746: the single attribute key writes. `patchContactAttributeKeyV3` changes a custom key of its own,
+ * put back to its name, description and the pinned `updatedAt` on every run so its `expectedUpdatedAt`
+ * holds; `deleteContactAttributeKeyV3` removes one the seed recreates, which no segment filter names, so
+ * the delete is not refused as in use; and `createContactAttributeKeyV3`'s key is freed, so the create
+ * isn't a 409 from the run before.
+ */
+async function seedAttributeKeyWrites(contactDirectoryId: string): Promise<void> {
+  await prisma.contactAttributeKey.deleteMany({
+    where: { directoryId: contactDirectoryId, key: CONTRACT_CREATE_ATTRIBUTE_KEY },
+  });
+
+  for (const [id, key, name] of [
+    [CONTRACT_IDS.ATTRIBUTE_KEY_PATCH, "contract_patch_key", "Contract fixture — key to patch"],
+    [CONTRACT_IDS.ATTRIBUTE_KEY_DELETE, "contract_delete_key", "Contract fixture — key to delete"],
+  ] as const) {
+    const fields = {
+      name,
+      description: "Disposable fixture for the v3 API contract tests.",
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    };
+    await prisma.contactAttributeKey.upsert({
+      where: { id },
+      update: fields,
+      create: {
+        id,
+        key,
+        type: "custom",
+        dataType: "string",
+        workspaceId: SEED_IDS.WORKSPACE,
+        directoryId: contactDirectoryId,
+        ...fields,
+      },
+    });
+  }
+}
+
 /** The name `createContactDirectoryV3` creates a directory with; the seed frees it, so each run's create answers 201. */
 const CONTRACT_CREATE_CONTACT_DIRECTORY_NAME = "Contract fixture — created directory";
 
@@ -1059,6 +1102,7 @@ async function main(): Promise<void> {
   await seedContactsAndSegment();
   await seedContactWrites(contactDirectoryId);
   await seedSegmentWrites(contactDirectoryId);
+  await seedAttributeKeyWrites(contactDirectoryId);
   await seedContactDirectoryWrites();
   await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
@@ -1187,6 +1231,7 @@ async function main(): Promise<void> {
       contactDirectoryId,
       contactId: CONTRACT_IDS.CONTACT_READ,
       segmentId: CONTRACT_IDS.SEGMENT_READ,
+      contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_PLAN,
     },
     operations: {
       getResponseV3: { path: { responseId: CONTRACT_IDS.RESPONSE_READ } },
@@ -1302,6 +1347,19 @@ async function main(): Promise<void> {
         },
       },
       deleteSegmentV3: { path: { segmentId: CONTRACT_IDS.SEGMENT_DELETE } },
+      // ENG-7746: the single attribute key writes, each on its own key (seedAttributeKeyWrites). The patch
+      // pins the seeded `updatedAt`; the read uses the contract attribute key (the `read` defaults).
+      createContactAttributeKeyV3: {
+        body: { key: CONTRACT_CREATE_ATTRIBUTE_KEY, name: "Contract fixture — created key" },
+      },
+      patchContactAttributeKeyV3: {
+        path: { contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_PATCH },
+        body: {
+          description: "Patched by the v3 API contract tests.",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteContactAttributeKeyV3: { path: { contactAttributeKeyId: CONTRACT_IDS.ATTRIBUTE_KEY_DELETE } },
       // ENG-7746: the contact directory writes, each on its own directory (seedContactDirectoryWrites).
       // The seed key holds Contact directories write (seed.ts). The create links no workspace: the seed
       // workspace already uses a directory, which would only ever be the documented 409.

@@ -54,4 +54,11 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "patchContactV3",
     "deleteContactV3",
   ],
+  "V3 Contact Attribute Keys": [
+    "listContactAttributeKeysV3",
+    "createContactAttributeKeyV3",
+    "getContactAttributeKeyV3",
+    "patchContactAttributeKeyV3",
+    "deleteContactAttributeKeyV3",
+  ],
 };

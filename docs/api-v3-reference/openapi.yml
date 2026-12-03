@@ -9195,6 +9195,266 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+    post:
+      operationId: createContactAttributeKeyV3
+      summary: Create a contact attribute key
+      description: |
+        Adds a custom attribute key to the contact directory (see `CreateContactAttributeKeyRequest`). Every workspace linked to the directory sees it, and contacts can then hold values for it. Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        A `key` the directory already has answers **409** `contact_attribute_key_taken`, a reserved key **422** naming `key`, and a directory at its 150 keys **422** `limit_exceeded`. Not idempotent: a retry after a lost response answers that **409**, which tells you the first request went through.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactAttributeKeyRequest'
+      responses:
+        '201':
+          description: Contact attribute key created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              schema:
+                type: string
+              description: The new key's URL.
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3ContactAttributeKeyTaken'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}:
+    get:
+      operationId: getContactAttributeKeyV3
+      summary: Get a contact attribute key
+      description: |
+        Returns one attribute key of the contact directory. Read on any workspace linked to the directory. An unknown directory, one you can't reach, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      responses:
+        '200':
+          description: The contact attribute key
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+              examples:
+                customKey:
+                  summary: A custom key
+                  value:
+                    data:
+                      id: clctattrkey0000000000001
+                      key: plan_tier
+                      name: Plan tier
+                      description: The billing plan the contact's account is on.
+                      type: custom
+                      dataType: string
+                      isUnique: false
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactAttributeKeyV3
+      summary: Update a contact attribute key
+      description: |
+        Changes a custom attribute key's display name or description (see `PatchContactAttributeKeyRequest`). Every workspace linked to the directory sees the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        A different `key` or `dataType`, or any change to a default key, answers **422** `read_only_field`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the key changed since your read. Each change, an empty one excepted, moves `updatedAt`.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactAttributeKeyRequest'
+      responses:
+        '200':
+          description: Contact attribute key updated
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactAttributeKeyResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — `expectedUpdatedAt` did not match, so the key changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The contact attribute key changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the key and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                  currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteContactAttributeKeyV3
+      summary: Delete a contact attribute key
+      description: |
+        Deletes a custom attribute key for good, with every contact's value for it, in every workspace linked to the directory. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a key that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        As in the app, a default key (`type: default`, such as `email` or `userId`) can't be deleted (**403** with the reason). A key a segment's filters use, a survey's own targeting included, can't be deleted either: deleting it would silently change who those segments reach. The request then answers **409** `contact_attribute_key_in_use` and nothing is deleted; change those filters first. There is no MCP tool for this operation.
+      tags:
+        - V3 Contact Attribute Keys
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactAttributeKeyIdPath'
+      responses:
+        '204':
+          description: Contact attribute key deleted
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict — `contact_attribute_key_in_use`: segment filters use the key. `details.segments` names up to 20 of the shared segments (`id`, `title`), `details.segmentCount` says how many shared segments use it, and `details.surveyTargetingCount` how many surveys'' own targeting does. Nothing was deleted.'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: The segment "Enterprise accounts" uses this attribute key, so it was not deleted. Remove it from their filters first.
+                code: contact_attribute_key_in_use
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  segments:
+                    - id: clctsegment0000000000001
+                      title: Enterprise accounts
+                  segmentCount: 1
+                  surveyTargetingCount: 0
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/contact-directories/{contactDirectoryId}/segments:
     get:
       operationId: listSegmentsV3
@@ -21601,6 +21861,84 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    CreateContactAttributeKeyRequest:
+      type: object
+      description: |
+        A new custom contact attribute key of the contact directory. Every workspace linked to the directory sees it. `key` is what contacts, imports and targeting filters name the attribute by, and can't be changed later; neither can `dataType`.
+
+        A `key` the directory already has answers **409** `contact_attribute_key_taken`. The keys `user_id`, `first_name` and `last_name` are reserved for future default attributes and answer **422** naming `key`. A directory holds at most 150 attribute keys, default ones included: one more answers **422** `limit_exceeded`.
+      required:
+        - key
+      properties:
+        key:
+          type: string
+          minLength: 1
+          maxLength: 255
+          pattern: ^[a-z][a-z0-9_]*$
+          description: 'The attribute''s identifier: lowercase letters, digits and underscores, starting with a letter.'
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Display name. Defaults to `key` in title case (`plan_tier` → `Plan Tier`).
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+          description: What the attribute holds.
+        dataType:
+          type: string
+          enum:
+            - string
+            - number
+            - date
+          default: string
+          description: The type of the values contacts hold for it; `number` and `date` take the arithmetic and date operators in targeting filters.
+      additionalProperties: false
+      example:
+        key: plan_tier
+        name: Plan tier
+        description: The billing plan the contact's account is on.
+        dataType: string
+    PatchContactAttributeKeyRequest:
+      type: object
+      description: |
+        Changes a custom contact attribute key's display name or description; a field left out keeps its value, and a request that changes nothing answers the key as it is.
+
+        `key` and `dataType` can't be changed: sending the current value is accepted and changes nothing, and another value answers **422** `read_only_field`. A default key (`type: default`, such as `email` or `userId`) can't be changed at all: a new `name` or `description` for one answers **422** `read_only_field`.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: Display name.
+        description:
+          type:
+            - string
+            - 'null'
+          maxLength: 2000
+          description: What the attribute holds; `null` clears it.
+        key:
+          type: string
+          maxLength: 255
+          description: Read-only. Accepted only with the key's current value.
+        dataType:
+          type: string
+          enum:
+            - string
+            - number
+            - date
+          description: Read-only. Accepted only with the key's current value.
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the key''s `updatedAt` from your last read. The change is applied only if the key hasn''t changed since; otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the key as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        name: Plan tier
+        description: null
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
     SegmentSurveyReference:
       type: object
       description: A survey a segment is attached to.
@@ -23135,6 +23473,27 @@ components:
             requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
             details:
               attribute: email
+    V3ContactAttributeKeyTaken:
+      description: 'Conflict — `contact_attribute_key_taken`: the contact directory already has an attribute key with this `key`. Nothing was written.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: The contact directory already has an attribute key "plan_tier".
+            code: contact_attribute_key_taken
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
     V3SegmentTitleTaken:
       description: 'Conflict — `segment_title_taken`: another segment of the contact directory has this title. Nothing was written.'
       headers:
@@ -23527,6 +23886,14 @@ components:
         type: string
         format: cuid2
       description: Contact identifier.
+    ContactAttributeKeyIdPath:
+      in: path
+      name: contactAttributeKeyId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact attribute key identifier (`id` from the list).
     SegmentIdPath:
       in: path
       name: segmentId

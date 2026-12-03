@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Creatives, V3 Responses, V3 Contact Directories, V3 Contacts, V3 Contact Attribute Keys — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 /**
@@ -1902,6 +1902,59 @@ export const zBulkUpsertContactsResult = z.strictObject({
 export type BulkUpsertContactsResultZodType = z.infer<typeof zBulkUpsertContactsResult>;
 
 /**
+ * A workspace contact-attribute key. Use `key` as `targeting.filters[].root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
+ *
+ */
+export const zContactAttributeKeyResource = z.strictObject({
+  id: z.cuid2(),
+  key: z.string(),
+  name: z.string().nullable(),
+  description: z.string().nullable(),
+  type: z.enum(["default", "custom"]),
+  dataType: z.enum(["string", "number", "date"]),
+  isUnique: z.boolean(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type ContactAttributeKeyResourceZodType = z.infer<typeof zContactAttributeKeyResource>;
+
+/**
+ * A new custom contact attribute key of the contact directory. Every workspace linked to the directory sees it. `key` is what contacts, imports and targeting filters name the attribute by, and can't be changed later; neither can `dataType`.
+ *
+ * A `key` the directory already has answers **409** `contact_attribute_key_taken`. The keys `user_id`, `first_name` and `last_name` are reserved for future default attributes and answer **422** naming `key`. A directory holds at most 150 attribute keys, default ones included: one more answers **422** `limit_exceeded`.
+ *
+ */
+export const zCreateContactAttributeKeyRequest = z.strictObject({
+  key: z
+    .string()
+    .min(1)
+    .max(255)
+    .regex(/^[a-z][a-z0-9_]*$/),
+  name: z.string().min(1).max(255).optional(),
+  description: z.string().max(2000).nullish(),
+  dataType: z.enum(["string", "number", "date"]).optional().default("string"),
+});
+
+export type CreateContactAttributeKeyRequestZodType = z.infer<typeof zCreateContactAttributeKeyRequest>;
+
+/**
+ * Changes a custom contact attribute key's display name or description; a field left out keeps its value, and a request that changes nothing answers the key as it is.
+ *
+ * `key` and `dataType` can't be changed: sending the current value is accepted and changes nothing, and another value answers **422** `read_only_field`. A default key (`type: default`, such as `email` or `userId`) can't be changed at all: a new `name` or `description` for one answers **422** `read_only_field`.
+ *
+ */
+export const zPatchContactAttributeKeyRequest = z.strictObject({
+  name: z.string().min(1).max(255).optional(),
+  description: z.string().max(2000).nullish(),
+  key: z.string().max(255).optional(),
+  dataType: z.enum(["string", "number", "date"]).optional(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchContactAttributeKeyRequestZodType = z.infer<typeof zPatchContactAttributeKeyRequest>;
+
+/**
  * Workspace identifier. This is the canonical container ID for v3 APIs.
  */
 export const zWorkspaceIdQuery = z.cuid2();
@@ -1991,6 +2044,13 @@ export type TargetedSurveysQueryZodType = z.infer<typeof zTargetedSurveysQuery>;
 export const zContactIdPath = z.cuid2();
 
 export type ContactIdPathZodType = z.infer<typeof zContactIdPath>;
+
+/**
+ * Contact attribute key identifier (`id` from the list).
+ */
+export const zContactAttributeKeyIdPath = z.cuid2();
+
+export type ContactAttributeKeyIdPathZodType = z.infer<typeof zContactAttributeKeyIdPath>;
 
 export const zGetResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
@@ -2300,3 +2360,56 @@ export const zListContactAttributeValuesV3Query = z.object({
 });
 
 export type ListContactAttributeValuesV3QueryZodType = z.infer<typeof zListContactAttributeValuesV3Query>;
+
+export const zListContactAttributeKeysV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ListContactAttributeKeysV3PathZodType = z.infer<typeof zListContactAttributeKeysV3Path>;
+
+export const zListContactAttributeKeysV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  includeTotalCount: z.boolean().optional().default(false),
+  search: z.string().max(512).optional(),
+  "filter[dataType][in]": z.array(z.enum(["string", "number", "date"])).optional(),
+  "filter[type][in]": z.array(z.enum(["default", "custom"])).optional(),
+  sortBy: z.enum(["createdAt", "-createdAt", "name", "updatedAt", "-updatedAt"]).optional(),
+});
+
+export type ListContactAttributeKeysV3QueryZodType = z.infer<typeof zListContactAttributeKeysV3Query>;
+
+export const zCreateContactAttributeKeyV3Body = zCreateContactAttributeKeyRequest;
+
+export type CreateContactAttributeKeyV3BodyZodType = z.infer<typeof zCreateContactAttributeKeyV3Body>;
+
+export const zCreateContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type CreateContactAttributeKeyV3PathZodType = z.infer<typeof zCreateContactAttributeKeyV3Path>;
+
+export const zDeleteContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type DeleteContactAttributeKeyV3PathZodType = z.infer<typeof zDeleteContactAttributeKeyV3Path>;
+
+export const zGetContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type GetContactAttributeKeyV3PathZodType = z.infer<typeof zGetContactAttributeKeyV3Path>;
+
+export const zPatchContactAttributeKeyV3Body = zPatchContactAttributeKeyRequest;
+
+export type PatchContactAttributeKeyV3BodyZodType = z.infer<typeof zPatchContactAttributeKeyV3Body>;
+
+export const zPatchContactAttributeKeyV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+  contactAttributeKeyId: z.cuid2(),
+});
+
+export type PatchContactAttributeKeyV3PathZodType = z.infer<typeof zPatchContactAttributeKeyV3Path>;

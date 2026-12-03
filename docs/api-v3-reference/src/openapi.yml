@@ -593,6 +593,8 @@ paths:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_attribute-values.yml
   /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys/{contactAttributeKeyId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys_{contactAttributeKeyId}.yml
   /api/v3/contact-directories/{contactDirectoryId}/segments:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments.yml
   /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}:
