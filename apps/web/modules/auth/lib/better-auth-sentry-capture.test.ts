@@ -295,6 +295,10 @@ describe("betterAuthLogger — the real Better Auth StateError (ENG-2471 contrac
   test("is NOT captured to Sentry", async () => {
     await provokeStateMismatch();
 
+    // Logged as the state rejection it is, not some other error on the way.
+    expect(logger.withContext).toHaveBeenCalledWith(
+      expect.objectContaining({ source: "better-auth", stateErrorCode: "state_mismatch" })
+    );
     expect(contextLoggerMock.error).toHaveBeenCalled();
     expect(Sentry.captureException).not.toHaveBeenCalled();
   });

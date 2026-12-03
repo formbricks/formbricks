@@ -151,12 +151,9 @@ describe("auditFailedAuthAfter (failed-login audit)", () => {
       })
     );
 
-    // No `code` on the error body → reason derived from the status, still lower-cased and non-empty.
-    const reason = vi.mocked(logAuthAttempt).mock.calls[0][0];
-    expect(reason).toEqual(expect.any(String));
-    expect(reason).toBe(reason.toLowerCase());
+    // No `code` on the error body → reason derived from the status, lower-cased.
     expect(logAuthAttempt).toHaveBeenCalledWith(
-      reason,
+      "unauthorized",
       "credentials",
       "password",
       UNKNOWN_DATA,
@@ -279,14 +276,15 @@ describe("isNewSignIn", () => {
 
 describe("signInAuditPlugin", () => {
   test("runs only on sign-in completions", () => {
-    const [{ matcher }] = signInAuditPlugin.hooks.after;
+    // Whichever of the plugin's after hooks matches: the test doesn't depend on their order.
+    const runsOn = (path: string) => signInAuditPlugin.hooks.after.some(({ matcher }) => matcher({ path }));
 
-    expect(matcher({ path: "/sign-in/email" })).toBe(true);
-    expect(matcher({ path: "/two-factor/verify-backup-code" })).toBe(true);
-    expect(matcher({ path: "/callback/google" })).toBe(true);
-    expect(matcher({ path: "/sign-in/social" })).toBe(true);
-    expect(matcher({ path: "/get-session" })).toBe(false);
-    expect(matcher({ path: "/two-factor/disable" })).toBe(false);
+    expect(runsOn("/sign-in/email")).toBe(true);
+    expect(runsOn("/two-factor/verify-backup-code")).toBe(true);
+    expect(runsOn("/callback/google")).toBe(true);
+    expect(runsOn("/sign-in/social")).toBe(true);
+    expect(runsOn("/get-session")).toBe(false);
+    expect(runsOn("/two-factor/disable")).toBe(false);
   });
 });
 

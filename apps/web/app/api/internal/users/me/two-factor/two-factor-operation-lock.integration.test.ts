@@ -1,6 +1,6 @@
 import { callTwoFactorRoute, codeAt, removal, turnOn } from "./__mocks__/two-factor-integration";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { createCacheKey } from "@formbricks/cache";
+import { createCacheKey, getCacheService } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { seedOwner } from "@/integration/api-routes";
 import { signIn } from "@/integration/oauth-flow";
@@ -33,8 +33,25 @@ const holdNextCall = (name: TBetterAuthCall) => {
   return { reached, release };
 };
 
-/** Longer than two of the lock's 250 ms retries: a second operation that could run would have by then. */
-const settle = () => new Promise((resolve) => setTimeout(resolve, 700));
+/**
+ * Watches the user's 2FA lock; `contended` resolves once a `tryLock` on it finds it held, i.e. the second
+ * operation has reached the lock and is waiting for it. Awaited before the first is released, so a second
+ * operation that never took the lock fails the test rather than passing on a slow runner.
+ */
+const watchLockContention = async (userId: string) => {
+  const service = await getCacheService();
+  if (!service.ok) throw new Error("the integration suite needs Valkey");
+  const key = createCacheKey.twoFactor.operationLock(userId);
+  const tryLock = service.data.tryLock.bind(service.data);
+  let contend = () => undefined as void;
+  const contended = new Promise<void>((resolve) => (contend = resolve));
+  vi.spyOn(service.data, "tryLock").mockImplementation(async (lockKey, value, ttlMs) => {
+    const result = await tryLock(lockKey, value, ttlMs);
+    if (lockKey === key && result.ok && !result.data) contend();
+    return result;
+  });
+  return { contended };
+};
 
 const enroll = (cookie: string, password: string) =>
   callTwoFactorRoute(ENROLL, {
@@ -56,11 +73,14 @@ const factor = (userId: string) =>
   prisma.twoFactor.findUnique({ where: { userId }, select: { secret: true, verified: true } });
 
 describe("two 2FA operations of one user, overlapping", () => {
-  // The spies on `auth.api` are this file's own; the module mocks of the shared setup stay.
-  afterEach(() => {
+  // The spies on `auth.api` and the cache service are this file's own; the module mocks of the shared
+  // setup stay.
+  afterEach(async () => {
     for (const name of ["verifyTOTP", "enableTwoFactor", "disableTwoFactor"] as const) {
       if (vi.isMockFunction(auth.api[name])) vi.mocked(auth.api[name]).mockRestore();
     }
+    const service = await getCacheService();
+    if (service.ok && vi.isMockFunction(service.data.tryLock)) vi.mocked(service.data.tryLock).mockRestore();
   });
 
   test("a start-over waits for the confirmation in flight: the authenticator just confirmed keeps working", async () => {
@@ -75,8 +95,9 @@ describe("two 2FA operations of one user, overlapping", () => {
     const confirmation = confirm(cookie, codeAt(enrolled.body.data.secret));
     await verify.reached;
 
+    const lock = await watchLockContention(owner.userId);
     const startOver = enroll(cookie, owner.password);
-    await settle();
+    await lock.contended;
     // Waiting for the lock, not replacing the secret the confirmation is verifying.
     expect(enable).not.toHaveBeenCalled();
     expect(await factor(owner.userId)).toEqual(scanned);
@@ -105,8 +126,9 @@ describe("two 2FA operations of one user, overlapping", () => {
     await verify.reached;
 
     // Read before the confirmation finished, 2FA is off and this would answer 409 two_factor_not_enabled.
+    const lock = await watchLockContention(owner.userId);
     const turnOff = removal(cookie, { password: owner.password, code });
-    await settle();
+    await lock.contended;
     expect(vi.mocked(auth.api.verifyTOTP)).toHaveBeenCalledOnce();
 
     verify.release();
@@ -133,8 +155,9 @@ describe("two 2FA operations of one user, overlapping", () => {
     const turnOff = removal(cookie, { password: owner.password, backupCode: backupCodes[0] });
     await disable.reached;
 
+    const lock = await watchLockContention(owner.userId);
     const confirmation = confirm(cookie, codeAt(secret, 1));
-    await settle();
+    await lock.contended;
     // Still held by the removal: the confirmation hasn't checked its code.
     expect(verifyCalls).not.toHaveBeenCalled();
 

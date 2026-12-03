@@ -248,11 +248,17 @@ describe("betterAuthLogger (request-path tagging, ENG-2259)", () => {
     // `redactEmailsInLogMessage` strips emails and nothing else, so a message string is not a safe
     // Sentry payload — a plugin logging a token in one would forward it verbatim. The capture stays
     // `Error` + bounded tags, which is what keeps the module header's claim true.
+    const cause = fault();
     runWithBetterAuthRequestContext({ path: "/sign-in/email", method: "POST" }, () => {
-      log("error", "failure for reset token faketokenfaketokenfaketoken00001", fault());
+      log("error", "failure for reset token faketokenfaketokenfaketoken00001", cause);
     });
 
-    const [, captureContext] = vi.mocked(Sentry.captureException).mock.calls[0];
+    // The exception is the original Error (Sentry reports its own message), not one built from the log line.
+    const [captured, captureContext] = vi.mocked(Sentry.captureException).mock.calls[0];
+    expect(captured).toBe(cause);
+    expect(captureContext).toEqual({
+      tags: { component: "better-auth", "auth.path": "/sign-in/email", "http.method": "POST" },
+    });
     expect(captureContext).not.toHaveProperty("extra");
     expect(JSON.stringify(captureContext)).not.toContain("faketokenfaketokenfaketoken00001");
   });
