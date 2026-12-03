@@ -1,0 +1,24 @@
+description: >-
+  Conflict — another contact of the directory already holds this `email` or `userId`, which are unique
+  within a contact directory. Nothing was written. `details.attribute` names the attribute.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml
+    example:
+      title: Conflict
+      status: 409
+      detail: Another contact in this contact directory already has this email.
+      code: contact_attribute_value_taken
+      requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+      details:
+        attribute: email

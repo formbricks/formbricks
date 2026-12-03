@@ -35,4 +35,12 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "deleteResponseV3",
   ],
   "V3 Contact Directories": ["listContactDirectoriesV3", "getContactDirectoryV3"],
+  "V3 Contacts": [
+    "listContactsV3",
+    "listContactAttributeValuesV3",
+    "createContactV3",
+    "getContactV3",
+    "patchContactV3",
+    "deleteContactV3",
+  ],
 };

@@ -66,6 +66,8 @@ export const V3_PROBLEM_CODES = [
   "bad_request",
   "chart_in_use",
   "conflict",
+  "contact_attribute_value_taken",
+  "contact_in_shared_directory",
   "creatives_not_entitled",
   "custom_css_plan_required",
   "dashboard_access_plan_required",

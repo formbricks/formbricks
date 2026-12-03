@@ -68,6 +68,9 @@ const CONTRACT_IDS = {
   RESPONSE_OUTCOME: "clctresponseoutcome00001",
   ATTRIBUTE_KEY_PLAN: "clctattributekeyplan0001",
   CONTACT_READ: "clctcontactread000000001",
+  // ENG-7746: the contacts the single-contact writes change and delete.
+  CONTACT_PATCH: "clctcontactpatch00000001",
+  CONTACT_DELETE: "clctcontactdelete0000001",
   SEGMENT_READ: "clctsegmentread000000001",
   // ENG-7746: the shared segment the patch survey is targeted with, and the one its `targetSavedSegment`
   // example moves it to.
@@ -493,6 +496,48 @@ async function seedContactsAndSegment(): Promise<void> {
     update: segmentFields,
     create: { id: CONTRACT_IDS.SEGMENT_READ, ...segmentFields },
   });
+}
+
+/** The email `createContactV3` creates a contact with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_CONTACT_EMAIL = "contract-create@example.com";
+
+/**
+ * ENG-7746: the single-contact writes. `patchContactV3` changes a contact of its own, put back to the
+ * pinned `updatedAt` on every run so its `expectedUpdatedAt` holds; `deleteContactV3` removes one the
+ * seed recreates (the seed workspace's directory is used by no other workspace, so the delete is not
+ * refused as shared); and `createContactV3`'s email is freed, so the create isn't a 409 from the run before.
+ */
+async function seedContactWrites(contactDirectoryId: string): Promise<void> {
+  const emailKey = await prisma.contactAttributeKey.findFirst({
+    where: { key: "email", directoryId: contactDirectoryId },
+    select: { id: true },
+  });
+  if (!emailKey) {
+    throw new Error(`Contact directory ${contactDirectoryId} has no email key — re-run \`db:seed\`.`);
+  }
+
+  await prisma.contact.deleteMany({
+    where: {
+      directoryId: contactDirectoryId,
+      attributes: { some: { attributeKeyId: emailKey.id, value: CONTRACT_CREATE_CONTACT_EMAIL } },
+    },
+  });
+
+  for (const [id, email] of [
+    [CONTRACT_IDS.CONTACT_PATCH, "contract-patch@example.com"],
+    [CONTRACT_IDS.CONTACT_DELETE, "contract-delete@example.com"],
+  ] as const) {
+    await prisma.contact.upsert({
+      where: { id },
+      update: { updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
+      create: { id, workspaceId: SEED_IDS.WORKSPACE, updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
+    });
+    await prisma.contactAttribute.upsert({
+      where: { contactId_attributeKeyId: { contactId: id, attributeKeyId: emailKey.id } },
+      update: { value: email },
+      create: { contactId: id, attributeKeyId: emailKey.id, value: email },
+    });
+  }
 }
 
 /**
@@ -927,6 +972,7 @@ async function main(): Promise<void> {
   });
 
   await seedContactsAndSegment();
+  await seedContactWrites(contactDirectoryId);
   await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
@@ -1052,6 +1098,7 @@ async function main(): Promise<void> {
       // its manage on the seed workspace reaches the directory's contents (contacts, attribute keys
       // and values, segments), which follow workspace access (ADR 0065).
       contactDirectoryId,
+      contactId: CONTRACT_IDS.CONTACT_READ,
     },
     operations: {
       getResponseV3: { path: { responseId: CONTRACT_IDS.RESPONSE_READ } },
@@ -1117,6 +1164,19 @@ async function main(): Promise<void> {
       // `key` is required and must name an attribute of the workspace, or the operation only ever
       // exercises its documented 400.
       listContactAttributeValuesV3: { query: { key: CONTRACT_ATTRIBUTE_KEY } },
+      // ENG-7746: the single-contact writes, each on its own contact (seedContactWrites). Only keys the
+      // directory has, or every call is the documented 422; the patch pins the seeded `updatedAt`.
+      createContactV3: {
+        body: { attributes: { email: CONTRACT_CREATE_CONTACT_EMAIL, [CONTRACT_ATTRIBUTE_KEY]: "Starter" } },
+      },
+      patchContactV3: {
+        path: { contactId: CONTRACT_IDS.CONTACT_PATCH },
+        body: {
+          attributes: { [CONTRACT_ATTRIBUTE_KEY]: "Team" },
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      deleteContactV3: { path: { contactId: CONTRACT_IDS.CONTACT_DELETE } },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },

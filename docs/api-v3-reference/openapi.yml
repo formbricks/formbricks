@@ -20,7 +20,7 @@ info:
 
     **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
 
-    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Those follow workspace permissions, as in the app: read on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read or write. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read or write. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
 
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
 
@@ -8114,6 +8114,284 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+    post:
+      operationId: createContactV3
+      summary: Create a contact
+      description: |
+        Creates a contact in the contact directory from its attribute values (see `CreateContactRequest`). Every workspace linked to the directory sees the new contact. Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). Creating a contact counts against the per-workspace contact write limit the app applies (**429**).
+
+        The directory's matching key is required (**422**), every key must exist in the directory (**422** `invalid_reference`), and an `email` or `userId` another contact holds answers **409** `contact_attribute_value_taken`. Not idempotent: a retry after a lost response answers that **409** for the matching key, which tells you the first request went through.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactRequest'
+      responses:
+        '201':
+          description: Contact created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              schema:
+                type: string
+              description: The new contact's URL.
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3ContactAttributeValueTaken'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:
+    get:
+      operationId: getContactV3
+      summary: Get a contact
+      description: |
+        Returns one contact of the contact directory with every attribute it has. Read on any workspace linked to the directory. An unknown directory, one you can't reach, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      responses:
+        '200':
+          description: The contact
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+              examples:
+                contact:
+                  summary: A contact of an email directory
+                  value:
+                    data:
+                      id: clct1234567890123456789012
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+                      userId: null
+                      email: ada@example.com
+                      firstName: Ada
+                      lastName: null
+                      attributes:
+                        - key: email
+                          name: Email
+                          dataType: string
+                          value: ada@example.com
+                        - key: firstName
+                          name: First Name
+                          dataType: string
+                          value: Ada
+                        - key: seats
+                          name: Seats
+                          dataType: number
+                          value: '12'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactV3
+      summary: Update a contact
+      description: |
+        Changes a contact's attribute values, as a merge over the keys sent (see `PatchContactRequest`). Every workspace linked to the directory sees the change. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        An unknown key answers **422** `invalid_reference`, a value of the wrong type or removing the matching key **422**, and an `email` or `userId` another contact holds **409** `contact_attribute_value_taken`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the contact changed through this API since your read. Each change, an empty one excepted, moves `updatedAt`.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactRequest'
+      responses:
+        '200':
+          description: Contact updated
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: 'Conflict. `contact_attribute_value_taken`: another contact of the directory holds the `email` or `userId` sent (`details.attribute` names it). `conflict`: `expectedUpdatedAt` did not match, so the contact changed since your read (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                valueTaken:
+                  summary: The email belongs to another contact
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Another contact in this contact directory already has this email.
+                    code: contact_attribute_value_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      attribute: email
+                stale:
+                  summary: The contact changed since it was read
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: The contact changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the contact and retry.
+                    code: conflict
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                      currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteContactV3
+      summary: Delete a contact
+      description: |
+        Deletes a contact for good, with its attribute values, responses and displays. Write on any workspace linked to the directory; an unknown directory, one you can't write, and a contact that does not exist or belongs to another directory all answer **403**. Requires the Contacts entitlement (**403** without it). Counts against the per-workspace contact write limit the app applies (**429**).
+
+        As in the app, a contact can't be deleted while another workspace uses the directory, or while it has a response or display in a workspace that has left the directory: the delete would take that workspace's responses with it. The request then answers **409** `contact_in_shared_directory` and nothing is deleted. There is no MCP tool for this operation.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+        - $ref: '#/components/parameters/ContactIdPath'
+      responses:
+        '204':
+          description: Contact deleted
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the contact is in a contact directory another workspace uses, or has a response or display in another workspace, so deleting it would delete that workspace's data too. Nothing was deleted.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: This contact is in a contact directory that other workspaces use, or has responses in another workspace, so it can't be deleted.
+                code: contact_in_shared_directory
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values:
     get:
       operationId: listContactAttributeValuesV3
@@ -12440,6 +12718,8 @@ components:
             - bad_request
             - chart_in_use
             - conflict
+            - contact_attribute_value_taken
+            - contact_in_shared_directory
             - creatives_not_entitled
             - custom_css_plan_required
             - dashboard_access_plan_required
@@ -20094,6 +20374,69 @@ components:
                 description: 'The value as text: a number attribute as its decimal string, a date attribute as an ISO 8601 date-time.'
             additionalProperties: false
       additionalProperties: false
+    ContactAttributesInput:
+      type: object
+      description: 'Attribute values keyed by attribute key: a string, or a JSON number for a `number` key. At most 250 keys.'
+      maxProperties: 250
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 10000
+          - type: number
+    CreateContactRequest:
+      type: object
+      description: |
+        A contact to create in the contact directory, as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`).
+
+        The directory's matching key (`matchingKey`: `email` or `userId`) is required, with a non-empty value; without it the request answers **422** naming it. Every key must already exist in the directory (create new keys with the attribute key endpoints); an unknown key answers **422** with `invalid_reference`. A value follows its key's `dataType`: a string for `string`, a JSON number for `number`, an ISO 8601 date or date-time string for `date`; another type answers **422** naming the key.
+
+        `email` and `userId` are unique within the directory: a value another contact already holds answers **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. `userId` keeps its name in v3.
+
+        At most 250 attributes, keys of at most 255 characters and string values of at most 10 000 characters; a value can't contain U+0000. A breach answers **400**.
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/ContactAttributesInput'
+      additionalProperties: false
+      example:
+        attributes:
+          email: ada@example.com
+          firstName: Ada
+          plan: Pro
+          seats: 12
+    PatchContactAttributesInput:
+      type: object
+      description: 'Attribute values to set, keyed by attribute key: a string, or a JSON number for a `number` key; `null` removes the contact''s value for that key. At most 250 keys.'
+      maxProperties: 250
+      additionalProperties:
+        oneOf:
+          - type: string
+            maxLength: 10000
+          - type: number
+          - type: 'null'
+    PatchContactRequest:
+      type: object
+      description: |
+        Changes a contact's attribute values. A merge over the keys sent: a key left out keeps its value, a key sent with a value sets it, and a key sent with `null` removes the contact's value for it. An empty `attributes` changes nothing.
+
+        The rules of `CreateContactRequest` apply to every value sent: an unknown key answers **422** with `invalid_reference`, a value of the wrong type **422** naming the key, and an `email` or `userId` another contact of the directory holds **409** `contact_attribute_value_taken`, naming the attribute in `details.attribute`. The directory's matching key can be changed but not removed: `null` or an empty value for it answers **422**.
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: '#/components/schemas/PatchContactAttributesInput'
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the contact''s `updatedAt` from your last read. The change is applied only if the contact hasn''t changed through this API since; otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the contact as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        attributes:
+          plan: Team
+          seats: 20
+          nickname: null
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
     ContactAttributeKeyResource:
       type: object
       description: |
@@ -21593,6 +21936,29 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3ContactAttributeValueTaken:
+      description: Conflict — another contact of the directory already holds this `email` or `userId`, which are unique within a contact directory. Nothing was written. `details.attribute` names the attribute.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: Another contact in this contact directory already has this email.
+            code: contact_attribute_value_taken
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+            details:
+              attribute: email
     V3MemberAttributesForbidden:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
@@ -21946,6 +22312,14 @@ components:
         type: string
         format: cuid2
       description: Contact directory identifier.
+    ContactIdPath:
+      in: path
+      name: contactId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact identifier.
     OrganizationIdPath:
       in: path
       name: organizationId
