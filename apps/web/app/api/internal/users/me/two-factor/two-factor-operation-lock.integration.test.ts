@@ -11,7 +11,7 @@ import { POST as ENROLL } from "./enrollment/route";
 
 /**
  * Two 2FA operations of one user overlapping (ENG-7727), against real Postgres and Valkey. Each test holds
- * the first operation inside Better Auth's write, where it holds the per-user lock, sends the second, and
+ * the first operation just before its Better Auth call, while it holds the per-user lock, sends the second, and
  * checks the second neither starts nor decides anything until the first has finished. Without the lock the
  * second would read the state from before the first and act on it.
  */

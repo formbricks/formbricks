@@ -7,7 +7,7 @@ import { logger } from "@formbricks/logger";
 import { recordSsoCallbackOutcome } from "./sso-callback-outcome";
 import { SSO_PROVISIONING_REJECT_REASONS } from "./sso-provisioning-reject-reasons";
 
-// Stable context-logger so the betterAuthLogger tests can assert the local log level.
+// A stable context logger, so assertions can read what the module logged.
 const contextLoggerMock = { error: vi.fn(), warn: vi.fn(), info: vi.fn() };
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => contextLoggerMock) },

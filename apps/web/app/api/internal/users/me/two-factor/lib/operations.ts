@@ -389,9 +389,10 @@ const verifySecondFactor = async (
  * `POST /api/internal/users/me/two-factor/removal`: turn 2FA off with the password plus a current
  * authenticator code or an unused backup code. The password is checked first, so a mistyped password
  * doesn't spend the code's time step or a backup code. Better Auth deletes the `TwoFactor` row and
- * replaces the session (its `Set-Cookie` is passed through). `finishTwoFactorRemoval` then turns the flag back
- * off if a confirmation set it while the row was going, and clears the old `User` columns, so a stale secret
- * can never be copied back by the verify-hook fallback or the 6.4 copy.
+ * replaces the session (its `Set-Cookie` is passed through). `finishTwoFactorRemoval` then clears the old
+ * `User` columns, so a stale secret can never be copied back by the verify-hook fallback or the 6.4 copy, and
+ * turns the flag back off should a verified row be missing (a backstop: the operation lock keeps
+ * confirmations out).
  */
 export const removeTwoFactorOperation = (
   request: TRequestContext & { body: TTwoFactorRemovalBody }
