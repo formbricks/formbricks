@@ -168,17 +168,27 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
 };
 
 /**
- * After Better Auth's `verifyTOTP` threw during a confirmation. Its writes aren't atomic: it sets the flag,
- * replaces the session, then marks the row verified, so a failure between them leaves 2FA on with a pending
- * row, which sign-in refuses: the user would be locked out. The confirmation only runs while 2FA is off, and
- * the operation lock keeps every other change out, so a flag on without a verified row here is that partial
- * write: it is turned back off under the user's lock, and the next code confirms the setup again.
+ * What a confirmation that failed inside Better Auth's `verifyTOTP` left, settled under the user's lock:
+ *
+ * - `confirmed`: the row is verified, so Better Auth got through every write (it marks the row last) and
+ *   failed after them. The confirmation stands, and the caller finishes it.
+ * - `undone`: 2FA was on with no verified row. Better Auth sets the flag, replaces the session, then marks
+ *   the row verified, so a failure between them leaves that state, which sign-in refuses: the user would
+ *   be locked out. The flag is turned back off, and the next code confirms the setup again.
+ * - `unchanged`: none of Better Auth's writes landed.
+ *
+ * The confirmation only runs while 2FA is off, and the operation lock keeps every other change out, so
+ * what is found here is that confirmation's own doing. Also run before any 2FA change on an account found
+ * in the `undone` state (`requireTwoFactorUser`), for an undo that failed when it first ran.
  */
-export const undoPartialTurnOn = (userId: string): Promise<void> =>
+export const settleFailedConfirmation = (userId: string): Promise<"confirmed" | "undone" | "unchanged"> =>
   prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
-    await tx.user.updateMany({
+    const row = await tx.twoFactor.findUnique({ where: { userId }, select: { verified: true } });
+    if (row?.verified) return "confirmed";
+    const { count } = await tx.user.updateMany({
       where: { ...withoutVerifiedRow(userId), twoFactorEnabled: true },
       data: { twoFactorEnabled: false },
     });
+    return count > 0 ? "undone" : "unchanged";
   });

@@ -22,7 +22,7 @@ import { alreadyEnabled, lockedOut, sessionGone, setupNotStarted, unreadable, wr
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
 import { refuseIneligible, requireTwoFactorUser, startAudit } from "./two-factor-account-checks";
-import { clearInertTwoFactorRow, turnOnForSignIn, undoPartialTurnOn } from "./two-factor-row";
+import { clearInertTwoFactorRow, settleFailedConfirmation, turnOnForSignIn } from "./two-factor-row";
 
 /** The base32 key an authenticator app shows for typing in by hand, read from the URI Better Auth built. */
 const manualEntryKeyOf = (totpUri: string): string => {
@@ -130,11 +130,13 @@ const confirmPendingSetup = async (
 };
 
 /**
- * `confirmPendingSetup`, undoing a partial turn-on when Better Auth's verify throws something it doesn't
- * answer with (`undoPartialTurnOn`). The undo is best effort: its failure is logged, and the original error
- * is what the request fails with.
+ * `confirmPendingSetup`, settling what Better Auth left when its verify throws something it doesn't answer
+ * with (`settleFailedConfirmation`): a confirmation it completed is finished by the caller, with no new
+ * session to pass through (the one it minted was lost with the throw), and a partial turn-on is undone.
+ * When even that can't be read, the original error is what the request fails with, and the next 2FA
+ * request repairs a partial turn-on (`requireTwoFactorUser`).
  */
-const confirmPendingSetupOrUndo = async (
+const confirmPendingSetupOrSettle = async (
   userId: string,
   code: string,
   context: TRequestContext
@@ -142,15 +144,25 @@ const confirmPendingSetupOrUndo = async (
   try {
     return await confirmPendingSetup(userId, code, context);
   } catch (error) {
+    let settled: Awaited<ReturnType<typeof settleFailedConfirmation>>;
     try {
-      await undoPartialTurnOn(userId);
-    } catch (undoError) {
+      settled = await settleFailedConfirmation(userId);
+    } catch (settleError) {
       logger.error(
-        { ...loggableError(undoError), userId },
-        "Two-factor verification failed, and a partial turn-on couldn't be undone"
+        { ...loggableError(settleError), userId },
+        "Two-factor verification failed, and what it left couldn't be read"
       );
+      throw error;
     }
-    throw error;
+    if (settled !== "confirmed") {
+      if (settled === "undone") logger.warn({ userId }, "Two-factor verification failed partway; undone");
+      throw error;
+    }
+    logger.error(
+      { ...loggableError(error), userId },
+      "Two-factor verification failed after confirming the setup; finishing it"
+    );
+    return new Headers();
   }
 };
 
@@ -200,7 +212,7 @@ async function confirmEnrollment({
   if (user.twoFactorEnabled) return alreadyEnabled(context);
   if (!user.twoFactor || user.twoFactor.verified) return setupNotStarted(context);
 
-  const verified = await confirmPendingSetupOrUndo(user.id, body.code, context);
+  const verified = await confirmPendingSetupOrSettle(user.id, body.code, context);
   if (verified instanceof Response) return verified;
   const setCookies = verified;
 

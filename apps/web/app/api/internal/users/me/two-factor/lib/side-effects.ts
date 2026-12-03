@@ -53,7 +53,9 @@ export const signOutOtherSessions = async (
   } catch (error) {
     logger.error(
       { ...loggableError(error), userId, change },
-      "Two-factor change committed but other sessions were not signed out"
+      change === "unknown"
+        ? "Other sessions were not signed out after a two-factor confirmation of unknown outcome"
+        : "Two-factor change committed but other sessions were not signed out"
     );
     return false;
   }

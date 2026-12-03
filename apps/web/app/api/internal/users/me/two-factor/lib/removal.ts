@@ -73,15 +73,6 @@ const verifySecondFactor = async (
 };
 
 /**
- * `POST /api/internal/users/me/two-factor/removal`: turn 2FA off with the password plus a current
- * authenticator code or an unused backup code. The password is checked first, so a mistyped password
- * doesn't spend the code's time step or a backup code. Better Auth deletes the `TwoFactor` row and
- * replaces the session (its `Set-Cookie` is passed through). `finishTwoFactorRemoval` then clears the old
- * `User` columns, so a stale secret can never be copied back by the verify-hook fallback or the 6.4 copy, and
- * turns the flag back off should a verified row be missing (a backstop: the operation lock keeps
- * confirmations out).
- */
-/**
  * Better Auth's disable: the `Set-Cookie` headers of the session it replaced, or the response to answer with.
  * When it fails after turning 2FA off (`settleFailedRemoval`), the removal stands and is finished by the
  * caller, with no new session to pass through.
@@ -115,6 +106,15 @@ const disableWithBetterAuth = async (
   }
 };
 
+/**
+ * `POST /api/internal/users/me/two-factor/removal`: turn 2FA off with the password plus a current
+ * authenticator code or an unused backup code. The password is checked first, so a mistyped password
+ * doesn't spend the code's time step or a backup code. Better Auth deletes the `TwoFactor` row and
+ * replaces the session (its `Set-Cookie` is passed through). `finishTwoFactorRemoval` then clears the old
+ * `User` columns, so a stale secret can never be copied back by the verify-hook fallback or the 6.4 copy, and
+ * turns the flag back off should a verified row be missing (a backstop: the operation lock keeps
+ * confirmations out).
+ */
 export const removeTwoFactorOperation = (
   request: TRequestContext & { body: TTwoFactorRemovalBody }
 ): Promise<Response> => withTwoFactorOperationLock(request, () => removeTwoFactor(request));

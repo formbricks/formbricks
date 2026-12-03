@@ -1,5 +1,6 @@
 import {
   advanceSteps,
+  applySetCookies,
   callTwoFactorRoute,
   codeAt,
   removal,
@@ -29,6 +30,19 @@ const confirm = (cookie: string, code: string) =>
     body: { code },
     cookie,
   });
+
+const enrollOwner = async (name: string) => {
+  const owner = await seedOwner(name);
+  const { cookie } = await signIn(owner.email, owner.password);
+  const enrolled = await callTwoFactorRoute(ENROLL, {
+    method: "POST",
+    path: "/api/internal/users/me/two-factor/enrollment",
+    body: { password: owner.password },
+    cookie,
+  });
+  expect(enrolled.status).toBe(201);
+  return { owner, cookie, secret: enrolled.body.data.secret as string };
+};
 
 const state = async (userId: string) => ({
   user: await prisma.user.findUnique({
@@ -78,15 +92,83 @@ describe("a Better Auth 2FA call that fails after its first write", () => {
     });
   });
 
-  test("a removal whose disable turned the flag off and then failed is finished: row, old columns, sessions, mail", async () => {
-    const owner = await seedOwner("partial-off");
-    const { cookie: first } = await signIn(owner.email, owner.password);
-    const { backupCodes, cookie } = await turnOn(owner, first);
-    await signIn(owner.email, owner.password); // another device, past the challenge or not, holds a session
+  test("a confirmation whose verify finished every write and then failed is finished: codes, columns, sign-out, mail", async () => {
+    const { owner, cookie, secret } = await enrollOwner("done-then-failed");
     await prisma.user.update({
       where: { id: owner.userId },
       data: { twoFactorSecret: "stale-secret", backupCodes: "stale-codes" },
     });
+    vi.mocked(sendEmail).mockClear();
+
+    // Better Auth's every write (flag, session, row verified), then a failure on the way out.
+    const verifyTOTP = auth.api.verifyTOTP.bind(auth.api) as (...args: unknown[]) => Promise<unknown>;
+    vi.spyOn(auth.api, "verifyTOTP").mockImplementationOnce(async (...args: unknown[]) => {
+      await verifyTOTP(...args);
+      throw new Error("connection reset");
+    });
+
+    const confirmed = await confirm(cookie, codeAt(secret));
+
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.data.backupCodes).toHaveLength(10);
+    expect(await state(owner.userId)).toEqual({
+      user: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
+      row: { verified: true },
+    });
+    // The new session's cookie was lost with the throw, so none is kept.
+    expect(await sessionTokens(owner.userId)).toHaveLength(0);
+    expect(twoFactorMails()).toEqual([expect.objectContaining({ emailType: "two_factor_enabled" })]);
+  });
+
+  test("2FA left on with only a pending row (an undo that failed too) is undone by the next 2FA request", async () => {
+    const { owner, cookie, secret } = await enrollOwner("stuck-on");
+    await prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: true } });
+
+    // Not "already on": the confirmation turns it off first, then confirms the setup with the next code.
+    const confirmed = await confirm(cookie, codeAt(secret));
+
+    expect(confirmed.status).toBe(200);
+    expect(await state(owner.userId)).toMatchObject({
+      user: { twoFactorEnabled: true },
+      row: { verified: true },
+    });
+  });
+
+  test("a removal on an account left on with only a pending row finds 2FA off, and changes nothing else", async () => {
+    const { owner, cookie } = await enrollOwner("stuck-on-removal");
+    await prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: true } });
+
+    const removed = await removal(cookie, { password: owner.password, code: "123456" });
+
+    expect(removed.status).toBe(409);
+    expect(removed.body.code).toBe("two_factor_not_enabled");
+    expect(await state(owner.userId)).toMatchObject({
+      user: { twoFactorEnabled: false },
+      row: { verified: false },
+    });
+  });
+
+  test("a removal whose disable turned the flag off and then failed is finished: row, old columns, sessions, mail", async () => {
+    const owner = await seedOwner("partial-off");
+    const { cookie: first } = await signIn(owner.email, owner.password);
+    const { backupCodes, cookie } = await turnOn(owner, first);
+    // Another device, signed in through the challenge with a backup code of its own.
+    const challenge = await auth.api.signInEmail({
+      body: { email: owner.email, password: owner.password },
+      asResponse: true,
+    });
+    const otherDevice = await auth.api.verifyBackupCode({
+      body: { code: backupCodes[1] },
+      headers: { cookie: applySetCookies("", challenge.headers) },
+      asResponse: true,
+    });
+    expect(otherDevice.status).toBe(200);
+    expect(await sessionTokens(owner.userId)).toHaveLength(2);
+    await prisma.user.update({
+      where: { id: owner.userId },
+      data: { twoFactorSecret: "stale-secret", backupCodes: "stale-codes" },
+    });
+    const callerToken = (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.token;
     vi.mocked(sendEmail).mockClear();
 
     // Better Auth's first write (the flag), then the failure before it deletes the row.
@@ -102,7 +184,9 @@ describe("a Better Auth 2FA call that fails after its first write", () => {
       user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
       row: null,
     });
-    expect(await sessionTokens(owner.userId)).toHaveLength(1);
+    // Better Auth never got to replace the session: the caller's is kept, the other device's is gone.
+    expect(callerToken).toEqual(expect.any(String));
+    expect(await sessionTokens(owner.userId)).toEqual([callerToken]);
     expect(twoFactorMails()).toEqual([expect.objectContaining({ emailType: "two_factor_disabled" })]);
   });
 

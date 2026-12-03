@@ -127,6 +127,22 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });
 
+  test("when the verify fails and what it left can't be read either, fails with the verify's error", async () => {
+    mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
+    prisma.$transaction.mockRejectedValueOnce(new Error("connection reset"));
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(500);
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID }),
+      "Two-factor verification failed, and what it left couldn't be read"
+    );
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    expect(lastAudit()).toMatchObject({ status: "failure" });
+  });
+
   test("when the backup codes can't be read, still signs others out, audits, mails, and answers a coded 500", async () => {
     mocks.viewBackupCodes.mockRejectedValue(new Error("decrypt failed"));
 
