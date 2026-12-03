@@ -227,6 +227,22 @@ export async function Page() {
     ).toEqual([]);
   });
 
+  test("counts an inline action inside a template's interpolation, and none in the template's text", () => {
+    expect(readServerActions('const value = `${async () => {\n  "use server";\n  return 1;\n}}`;')).toEqual([
+      "inline action at line 2",
+    ]);
+    expect(
+      readServerActions(
+        'const value = `a ${`b ${{ c: 1 }.c}`} "use server" ${x}`;\nasync function save() {\n  "use server";\n}'
+      )
+    ).toEqual(["inline action at line 3"]);
+  });
+
+  test("keeps a template's text, interpolations and the code after it intact when stripping comments", () => {
+    const source = "const a = `x ${b /* c */ ? `y` : '}'} // z`; // c\nconst d = e / 2;";
+    expect(stripComments(source)).toBe("const a = `x ${b   ? `y` : '}'} // z`;  \nconst d = e / 2;");
+  });
+
   test('doesn\'t count an export quoted inside a template in a "use server" module', () => {
     expect(
       readServerActions(

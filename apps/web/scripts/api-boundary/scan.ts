@@ -192,18 +192,19 @@ const slashTokenEnd = (source: string, i: number, before: string): number | null
 };
 
 /**
- * Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. Regular
- * expressions count as literals, so the `/*` in `/[/*]/` doesn't open a comment.
+ * Where the comment, quote string or regular expression opening at `i` ends (exclusive), or `null` when none
+ * opens there. Regular expressions count as literals, so the `/*` in `/[/*]/` doesn't open a comment.
+ * Template literals are scanned by `blankTokens` itself, since their `${…}` holds code.
  */
 const tokenEnd = (source: string, i: number, before: string): number | null => {
   const char = source[i];
   if (char === "/") return slashTokenEnd(source, i, before);
-  if (char !== '"' && char !== "'" && char !== "`") return null;
+  if (char !== '"' && char !== "'") return null;
   let j = i + 1;
   while (j < source.length && source[j] !== char) {
     // A quote string can't span lines: a stray `'` (an apostrophe in JSX text) ends at the line break
     // rather than swallowing the code up to the next quote.
-    if (source[j] === "\n" && char !== "`") return j;
+    if (source[j] === "\n") return j;
     j += source[j] === "\\" ? 2 : 1;
   }
   return Math.min(j + 1, source.length);
@@ -215,21 +216,27 @@ const blankComment = (comment: string): string => " " + "\n".repeat(comment.spli
 /** A string that can be a directive: `"use server"`, `'use no memo'`. Anything else is only text. */
 const DIRECTIVE_STRING = /^(["'])use [\w ]+\1$/;
 
+/** Literal text with everything but its line breaks blanked. */
+const blankText = (text: string): string => text.replaceAll(/[^\n]/g, " ");
+
 /**
- * A string or template literal with its contents blanked, quotes and line breaks kept: code quoted as an
- * example (`'async function save() { "use server"; }'`) reads as nothing. Directive strings stay as they are,
- * and so do regular expressions.
+ * A quote string with its contents blanked, quotes and line breaks kept: code quoted as an example
+ * (`'async function save() { "use server"; }'`) reads as nothing. Directive strings stay as they are, and so
+ * do regular expressions.
  */
 const blankLiteral = (token: string): string => {
   const quote = token[0];
-  if ((quote !== '"' && quote !== "'" && quote !== "`") || DIRECTIVE_STRING.test(token)) return token;
+  if ((quote !== '"' && quote !== "'") || DIRECTIVE_STRING.test(token)) return token;
   const closed = token.length > 1 && token.endsWith(quote);
-  const contents = token.slice(1, closed ? -1 : undefined).replaceAll(/[^\n]/g, " ");
-  return quote + contents + (closed ? quote : "");
+  return quote + blankText(token.slice(1, closed ? -1 : undefined)) + (closed ? quote : "");
 };
 
-/** The source with each comment blanked and each literal passed through `literal`. */
-const blankTokens = (source: string, literal: (token: string) => string): string => {
+/**
+ * The source with each comment blanked and, with `blankLiterals`, the text of each string and template
+ * literal too. A template's `${…}` is code, scanned like the rest: an inline `"use server"` function inside
+ * one still reads as a server action.
+ */
+const blankTokens = (source: string, blankLiterals: boolean): string => {
   const out: string[] = [];
   // What the look-back for a `/` reads: the end of the output so far. Every check needs at most a dozen
   // characters past any whitespace, and reading the whole output on each `/` would be quadratic. Trimmed
@@ -240,34 +247,72 @@ const blankTokens = (source: string, literal: (token: string) => string): string
     tail += piece;
     if (tail.length > 8 * LOOK_BACK) tail = tail.replaceAll(/\s+/g, " ").slice(-LOOK_BACK);
   };
+  const text = (piece: string) => (blankLiterals ? blankText(piece) : piece);
   let i = 0;
-  while (i < source.length) {
-    const end = tokenEnd(source, i, tail);
-    if (end === null) {
-      emit(source[i]);
-      i++;
-      continue;
+
+  /** A template literal from its opening backtick: its text through `text`, each `${…}` as code. */
+  const scanTemplate = (): void => {
+    emit("`");
+    i++;
+    while (i < source.length && source[i] !== "`") {
+      if (source[i] === "$" && source[i + 1] === "{") {
+        emit("${");
+        i += 2;
+        scanCode(true);
+        if (i < source.length) emit("}");
+        i++;
+      } else {
+        const width = source[i] === "\\" ? 2 : 1;
+        emit(text(source.slice(i, i + width)));
+        i += width;
+      }
     }
-    const token = source.slice(i, end);
-    emit(isComment(token) ? blankComment(token) : literal(token));
-    i = end;
-  }
+    if (i < source.length) emit("`");
+    i++;
+  };
+
+  /** Code up to the end, or inside `${…}` up to the `}` that closes it (left for the caller). */
+  const scanCode = (inInterpolation: boolean): void => {
+    let depth = 0;
+    while (i < source.length) {
+      const char = source[i];
+      if (char === "`") {
+        scanTemplate();
+        continue;
+      }
+      if (inInterpolation && char === "}" && depth === 0) return;
+      if (char === "{") depth++;
+      else if (char === "}") depth--;
+      const end = tokenEnd(source, i, tail);
+      if (end === null) {
+        emit(char);
+        i++;
+        continue;
+      }
+      const token = source.slice(i, end);
+      emit(isComment(token) ? blankComment(token) : literalOf(token));
+      i = end;
+    }
+  };
+  const literalOf = (token: string) => (blankLiterals ? blankLiteral(token) : token);
+
+  scanCode(false);
   return out.join("");
 };
 
 /**
  * The source with its comments blanked out, so a commented-out handler or an `auth:` in a doc comment
- * counts for nothing. A linear scan rather than a regex: string and template literals are skipped intact,
+ * counts for nothing. A linear scan rather than a regex: string and template literals are kept intact,
  * so a `//` inside a URL string is not mistaken for a comment.
  */
-export const stripComments = (source: string): string => blankTokens(source, (token) => token);
+export const stripComments = (source: string): string => blankTokens(source, false);
 
 /**
  * The source as code alone: comments blanked as `stripComments` does, and string and template contents too
- * (`blankLiteral`), so an export or a directive quoted inside a string isn't read as one. `stripComments`
- * keeps literals because the route scan reads values from them (`auth: "session"`).
+ * (a template's `${…}` excepted), so an export or a directive quoted inside a string isn't read as one.
+ * `stripComments` keeps literals because the route scan reads values from them (`auth: "session"`).
  */
-export const stripCommentsAndLiterals = (source: string): string => blankTokens(source, blankLiteral);
+export const stripCommentsAndLiterals = (source: string): string => blankTokens(source, true);
 
 /** Each top-level `export` statement, from its keyword to the next one. */
 const splitExports = (source: string): string[] => {
