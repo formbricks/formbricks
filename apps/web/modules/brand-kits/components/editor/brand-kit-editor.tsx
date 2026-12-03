@@ -250,13 +250,11 @@ export const BrandKitEditor = ({
 
   useEffect(() => {
     if (!hasUnsavedChanges) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = t("workspace.settings.brand_kits.editor.unsaved_changes_warning");
-    };
+    // Browsers show their own leave prompt; preventDefault is all it takes, and a custom message is ignored.
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, [hasUnsavedChanges, t]);
+  }, [hasUnsavedChanges]);
 
   const backHref = brandKitsSettingsPath(organizationId);
   const handleBack = () => {
