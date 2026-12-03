@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-import { renderHook } from "@testing-library/react";
+import { act, renderHook } from "@testing-library/react";
 import { describe, expect, test, vi } from "vitest";
 import { useFocusWhenSettled } from "./use-focus-when-settled";
 
@@ -12,7 +12,7 @@ describe("useFocusWhenSettled", () => {
       initialProps: { isPending: true },
     });
 
-    result.current("code");
+    act(() => result.current("code"));
     rerender({ isPending: true });
     expect(setFocus).not.toHaveBeenCalled();
 
@@ -21,6 +21,23 @@ describe("useFocusWhenSettled", () => {
 
     rerender({ isPending: false });
     expect(setFocus).toHaveBeenCalledOnce();
+  });
+
+  test("focuses a field queued while isPending never committed as true (a refusal faster than the render)", () => {
+    const setFocus = vi.fn();
+    const { result } = renderHook(() => useFocusWhenSettled(false, setFocus));
+
+    act(() => result.current("password"));
+    expect(setFocus).toHaveBeenCalledExactlyOnceWith("password");
+  });
+
+  test("focuses the same field again when it is queued again", () => {
+    const setFocus = vi.fn();
+    const { result } = renderHook(() => useFocusWhenSettled(false, setFocus));
+
+    act(() => result.current("code"));
+    act(() => result.current("code"));
+    expect(setFocus).toHaveBeenCalledTimes(2);
   });
 
   test("does nothing when no field was asked for", () => {
