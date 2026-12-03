@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { zCreateContactDirectoryRequest, zPatchContactDirectoryRequest } from "@formbricks/api-v3-schemas";
+import {
+  zCreateContactDirectoryRequest,
+  zPatchContactDirectoryRequest,
+  zUnlinkContactDirectoryWorkspaceV3Query,
+} from "@formbricks/api-v3-schemas";
 import { MCP_MAX_CURSOR_LENGTH, contactDirectoryIdField } from "./audience-schemas";
 
 /**
@@ -81,3 +85,32 @@ export const ZMcpRestoreContactDirectoryInput = z.strictObject({
   contactDirectoryId: contactDirectoryIdField("to restore"),
 });
 export type TMcpRestoreContactDirectoryInput = z.infer<typeof ZMcpRestoreContactDirectoryInput>;
+
+const linkedWorkspaceIdField = (what: string) =>
+  z.cuid2().describe(`Workspace ID (id from list_workspaces) ${what}; you need manage on it.`);
+
+export const ZMcpLinkWorkspaceToContactDirectoryInput = z.strictObject({
+  contactDirectoryId: contactDirectoryIdField("to link the workspace to"),
+  workspaceId: linkedWorkspaceIdField("to link"),
+});
+export type TMcpLinkWorkspaceToContactDirectoryInput = z.infer<
+  typeof ZMcpLinkWorkspaceToContactDirectoryInput
+>;
+
+export const ZMcpUnlinkWorkspaceFromContactDirectoryInput = z.strictObject({
+  contactDirectoryId: contactDirectoryIdField("to unlink the workspace from"),
+  workspaceId: linkedWorkspaceIdField("to unlink"),
+  targetedSurveys: zUnlinkContactDirectoryWorkspaceV3Query.shape.targetedSurveys.describe(
+    "What happens to the workspace's surveys that target the directory: pause pauses them, keep leaves them running but reaching nobody until the workspace is linked again. Leave out to be refused with the list of them (list_contact_directory_targeted_surveys shows them first)."
+  ),
+});
+export type TMcpUnlinkWorkspaceFromContactDirectoryInput = z.infer<
+  typeof ZMcpUnlinkWorkspaceFromContactDirectoryInput
+>;
+
+export const ZMcpListContactDirectoryTargetedSurveysInput = z.strictObject({
+  contactDirectoryId: contactDirectoryIdField("whose targeted surveys to list"),
+});
+export type TMcpListContactDirectoryTargetedSurveysInput = z.infer<
+  typeof ZMcpListContactDirectoryTargetedSurveysInput
+>;

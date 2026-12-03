@@ -658,6 +658,9 @@ describe("POST /api/mcp", () => {
       "update_contact_directory",
       "archive_contact_directory",
       "restore_contact_directory",
+      "list_contact_directory_targeted_surveys",
+      "link_workspace_to_contact_directory",
+      "unlink_workspace_from_contact_directory",
       "get_team_dashboard_limits",
       "get_dashboard_viewer_access",
     ]);

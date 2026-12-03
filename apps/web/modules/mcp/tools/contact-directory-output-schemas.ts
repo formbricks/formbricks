@@ -1,5 +1,9 @@
 import { z } from "zod";
-import { zContactDirectoryListMeta, zContactDirectoryResource } from "@formbricks/api-v3-schemas";
+import {
+  zContactDirectoryListMeta,
+  zContactDirectoryResource,
+  zContactDirectoryTargetedSurveys,
+} from "@formbricks/api-v3-schemas";
 import { mcpToolOutput } from "./output-schemas";
 
 /**
@@ -16,3 +20,8 @@ export const ZMcpContactDirectoryOutput = mcpToolOutput(zContactDirectoryResourc
 export const ZMcpContactDirectoryListOutput = mcpToolOutput(z.array(zContactDirectoryResource)).extend({
   meta: zContactDirectoryListMeta.optional(),
 });
+
+export const ZMcpContactDirectoryTargetedSurveysOutput = mcpToolOutput(zContactDirectoryTargetedSurveys);
+
+// The unlink answers 204: an acknowledgement, with no `data`.
+export { ZMcpAcknowledgement as ZMcpUnlinkWorkspaceOutput } from "./output-schemas";

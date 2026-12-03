@@ -130,8 +130,8 @@ Supported scopes:
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
 | `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` |
 | `audience:write`        | `create_contact`, `update_contact`, `create_segment`, `update_segment` (no delete tool) |
-| `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access` |
-| `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` (no delete tool) |
+| `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access`; with `surveys:read` (it names surveys), `list_contact_directory_targeted_surveys` |
+| `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory`, `link_workspace_to_contact_directory`; with `surveys:write` (it may pause surveys), `unlink_workspace_from_contact_directory` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
 | `profile`               | User profile claims                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `email`                 | User email claim                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -2274,9 +2274,11 @@ access (ENG-7479). Both declare Member attributes: Read, in the Organization cat
 
 ### Contact directory tools
 
-Two read-only, idempotent tools and four write tools over the v3 contact directory operations
+Three read-only, idempotent tools and six write tools over the v3 contact directory operations
 (`modules/mcp/tools/contact-directories.ts`, ENG-7746, ADR 0065). The reads declare Contact directories: Read,
 capped by `organization:read`; the writes declare Contact directories: Write, capped by `organization:write`.
+`list_contact_directory_targeted_surveys` also declares Surveys: Read, since it returns survey names, and
+`unlink_workspace_from_contact_directory` Surveys: Write, since it may pause surveys and its 409 names them.
 There is no delete tool, and none changes a matching key.
 
 | Tool                        | REST operation                                                | Permission                 |
@@ -2287,10 +2289,18 @@ There is no delete tool, and none changes a matching key.
 | `update_contact_directory`  | `PATCH /api/v3/contact-directories/{contactDirectoryId}`      | Contact directories: Write |
 | `archive_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/archive` | Contact directories: Write |
 | `restore_contact_directory` | `POST /api/v3/contact-directories/{contactDirectoryId}/restore` | Contact directories: Write |
+| `list_contact_directory_targeted_surveys` | `GET /api/v3/contact-directories/{contactDirectoryId}/targeted-surveys` | Contact directories: Read, Surveys: Read |
+| `link_workspace_to_contact_directory` | `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` | Contact directories: Write |
+| `unlink_workspace_from_contact_directory` | `DELETE /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` | Contact directories: Write, Surveys: Write |
 
 - **Not risky (ENG-7009).** A rename is reversible and archive answers 409 while any workspace uses the
   directory, so neither loses data; `tool-annotations.test.ts` lists both in `RECOVERABLE`. `update_contact_directory`
   takes only a name: the matching key never changes, and archive state has its own tools.
+- **Link and unlink are risky (ENG-7009).** Linking decides whose contacts a workspace's surveys reach;
+  unlinking stops its targeted surveys reaching anyone, or pauses them. Both carry `DESTRUCTIVE_WRITE_ANNOTATIONS`
+  with `idempotentHint: true` (a repeat changes nothing), and the operations also need manage on the workspace.
+  An unlink with targeted surveys and no `targetedSurveys` (`pause` or `keep`) is the operation's 409, relayed
+  with the surveys it lists; `keep` changes nothing but the link (ADR 0063).
 
 - **Whole-organization grants only (ADR 0042).** Contact directories is the one permission a grant that selects
   workspaces can't hold: `isMcpPermissionOfferedForAccess` hides it from the editor for such a grant, the draft

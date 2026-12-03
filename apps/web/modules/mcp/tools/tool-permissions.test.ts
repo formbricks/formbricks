@@ -217,6 +217,9 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   update_contact_directory: ["organization:write"],
   archive_contact_directory: ["organization:write"],
   restore_contact_directory: ["organization:write"],
+  list_contact_directory_targeted_surveys: ["organization:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["organization:write"],
+  unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
 };
@@ -395,6 +398,9 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   update_contact_directory: ["contactDirectories:write"],
   archive_contact_directory: ["contactDirectories:write"],
   restore_contact_directory: ["contactDirectories:write"],
+  list_contact_directory_targeted_surveys: ["contactDirectories:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["contactDirectories:write"],
+  unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
 };
