@@ -43,6 +43,15 @@ const hasTraversalSegmentOrEncodedForm = (fileName: string): boolean =>
   hasTraversalSegment(fileName) ||
   hasTraversalSegment(fileName.replaceAll(/%2e/gi, ".").replaceAll(/%2f/gi, "/"));
 
+/** `fileName` decoded once more, or null when it does not decode (a bare `%`). */
+const decodeOnceMore = (fileName: string): string | null => {
+  try {
+    return decodeURIComponent(fileName);
+  } catch {
+    return null;
+  }
+};
+
 /**
  * Presigns an upload. The object's `Content-Type` is derived from the file's extension and signed into
  * the policy, so the uploader cannot store (and the storage route cannot later echo) a type of its own.
@@ -133,15 +142,24 @@ export const getFileStreamForDownload = async (
       return err({ code: StorageErrorCode.InvalidInput });
     }
 
-    // `fileName` is already decoded (once, by the route's router), which is how the object is stored.
-    // Decoding it again would turn a stored `%20` into a space and throw on a bare `%`.
-    const primaryKey = `${primaryId}/${accessType}/${fileName}`;
+    // `fileName` is already decoded (once, by the route's router), which is how the object is stored, so
+    // the name as given is tried first. Decoding it up front would turn a stored `%20` into a space and
+    // throw on a bare `%`.
+    const ids = fallbackId ? [primaryId, fallbackId] : [primaryId];
+    const keys = ids.map((id) => `${id}/${accessType}/${fileName}`);
 
-    const streamResult = await getFileStream(primaryKey);
+    // Until ENG-7751 the editor's file input ran `encodeURI` over the already-encoded upload URL, and
+    // surveys store those links: `My logo.png` is linked as `My%2520logo.png`, which reaches here as
+    // `My%20logo.png`. The name decoded once more is tried last, so those links keep working.
+    const decodedOnceMore = decodeOnceMore(fileName);
+    if (decodedOnceMore !== null && decodedOnceMore !== fileName && !hasTraversalSegment(decodedOnceMore)) {
+      keys.push(...ids.map((id) => `${id}/${accessType}/${decodedOnceMore}`));
+    }
 
-    if (!streamResult.ok && streamResult.error.code === StorageErrorCode.FileNotFoundError && fallbackId) {
-      const fallbackKey = `${fallbackId}/${accessType}/${fileName}`;
-      return await getFileStream(fallbackKey);
+    let streamResult = await getFileStream(keys[0]);
+    for (const key of keys.slice(1)) {
+      if (streamResult.ok || streamResult.error.code !== StorageErrorCode.FileNotFoundError) break;
+      streamResult = await getFileStream(key);
     }
 
     return streamResult;

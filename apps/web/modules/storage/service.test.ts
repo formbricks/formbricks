@@ -747,6 +747,52 @@ describe("storage service", () => {
       expect(getFileStream).toHaveBeenNthCalledWith(2, "env-123/private/Test%20tiara--fid--1.png");
     });
 
+    // Regression (ENG-7751): editor uploads were linked with their name encoded twice, so `My logo.png`
+    // arrives as `My%20logo.png`. Once the name as given misses on every id, it is tried decoded once more.
+    test("should find a double-encoded link's object under the name decoded once more", async () => {
+      const notFound = { ok: false, error: { code: StorageErrorCode.FileNotFoundError } } as const;
+      vi.mocked(getFileStream)
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce(notFound)
+        .mockResolvedValueOnce({
+          ok: true,
+          data: { body: new ReadableStream(), contentType: "image/png", contentLength: 1 },
+        });
+
+      const result = await getFileStreamForDownload("My%20logo--fid--1.png", "ws-456", "public", "env-123");
+
+      expect(result.ok).toBe(true);
+      expect(vi.mocked(getFileStream).mock.calls.map(([key]) => key)).toEqual([
+        "ws-456/public/My%20logo--fid--1.png",
+        "env-123/public/My%20logo--fid--1.png",
+        "ws-456/public/My logo--fid--1.png",
+      ]);
+    });
+
+    test("should not retry a name that does not decode or decodes to itself", async () => {
+      vi.mocked(getFileStream).mockResolvedValue({
+        ok: false,
+        error: { code: StorageErrorCode.FileNotFoundError },
+      });
+
+      await getFileStreamForDownload("100%--fid--1.png", "ws-456", "public");
+      await getFileStreamForDownload("plain--fid--1.png", "ws-456", "public");
+
+      expect(vi.mocked(getFileStream).mock.calls.map(([key]) => key)).toEqual([
+        "ws-456/public/100%--fid--1.png",
+        "ws-456/public/plain--fid--1.png",
+      ]);
+    });
+
+    test("should not retry the decoded name after an error other than not found", async () => {
+      vi.mocked(getFileStream).mockResolvedValue({ ok: false, error: { code: StorageErrorCode.Unknown } });
+
+      const result = await getFileStreamForDownload("My%20logo--fid--1.png", "ws-456", "public");
+
+      expect(result.ok).toBe(false);
+      expect(getFileStream).toHaveBeenCalledTimes(1);
+    });
+
     test("should return error when getFileStream fails with FileNotFoundError and no fallback", async () => {
       const mockErrorResult = {
         ok: false,
