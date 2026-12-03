@@ -32,6 +32,19 @@ describe("auth-session-repository", () => {
     });
   });
 
+  test("lists only the sessions created at or before a cutoff when one is given", async () => {
+    vi.mocked(prisma.session.findMany).mockResolvedValue([{ sessionToken: "token-a" }] as never);
+    const cutoff = new Date("2026-12-03T10:00:00.000Z");
+
+    await expect(getSessionTokensByUserId("user_1", { createdAtOrBefore: cutoff })).resolves.toEqual([
+      "token-a",
+    ]);
+    expect(prisma.session.findMany).toHaveBeenCalledWith({
+      where: { userId: "user_1", expires: { gt: expect.any(Date) }, createdAt: { lte: cutoff } },
+      select: { sessionToken: true },
+    });
+  });
+
   test("returns an empty list for a user with no sessions", async () => {
     vi.mocked(prisma.session.findMany).mockResolvedValue([] as never);
 

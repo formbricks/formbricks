@@ -11,6 +11,7 @@ import {
   JOBS_QUEUE_NAMES,
   JOB_NAMES,
   type TJobsQueueName,
+  TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
 } from "@/src/constants";
 import type { AnyBackgroundJobDefinition, BackgroundJobProducer, EnqueuedJob } from "@/src/contracts";
@@ -28,6 +29,7 @@ import {
   type TAttachmentExportJobData,
   type TResponsePipelineJobData,
   type TTestLogJobData,
+  type TTwoFactorSessionRevocationJobData,
   type TWebhookDeliveryJobData,
   type TWorkflowHttpRequestDeliveryJobData,
   type TWorkflowRunJobData,
@@ -317,6 +319,28 @@ export const enqueueAttachmentExportJob = async (
   }
 };
 
+/**
+ * Enqueues the retry of a two-factor change's sign-out. The job id is derived from the user and the change's
+ * cutoff (BullMQ rejects `:` in custom ids), so a second enqueue for the same change is a no-op, and a later
+ * change gets a job of its own.
+ */
+export const enqueueTwoFactorSessionRevocationJob = async (
+  data: TTwoFactorSessionRevocationJobData
+): Promise<Job> => {
+  try {
+    return await enqueueBackgroundJob(JOB_NAMES.twoFactorSessionRevocation, data, {
+      ...TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
+      jobId: `two-factor-sessions-${data.userId}-${Date.parse(data.cutoff)}`,
+    });
+  } catch (error) {
+    logger.error(
+      { err: error, jobName: JOB_NAMES.twoFactorSessionRevocation, userId: data.userId },
+      "Failed to enqueue BullMQ two-factor session revocation job"
+    );
+    throw error;
+  }
+};
+
 export const enqueueWorkflowRunJob = async (
   data: TWorkflowRunJobData,
   options?: { jobId: string }
@@ -500,6 +524,7 @@ export const recurringJobs = Object.freeze(
 export const ONE_SHOT_JOB_NAMES = Object.freeze({
   attachmentExport: JOB_NAMES.attachmentExport,
   responsePipeline: JOB_NAMES.responsePipeline,
+  twoFactorSessionRevocation: JOB_NAMES.twoFactorSessionRevocation,
   webhookDelivery: JOB_NAMES.webhookDelivery,
   workflowRun: JOB_NAMES.workflowRun,
   workflowHttpRequestDelivery: JOB_NAMES.workflowHttpRequestDelivery,

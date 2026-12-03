@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
@@ -50,7 +51,36 @@ export const revokeUserSessionsExcept = async ({
   keepSessionToken?: string;
 }): Promise<number> => {
   const tokens = (await getSessionTokensByUserId(userId)).filter((token) => token !== keepSessionToken);
+  return await deleteUserSessionTokens(userId, tokens);
+};
 
+/** SHA-256 of a session token, for naming a session where the token itself must not be stored. */
+export const hashSessionToken = (sessionToken: string): string =>
+  createHash("sha256").update(sessionToken).digest("hex");
+
+/**
+ * Revoke the sessions a user held at `cutoff`, except the one whose token hashes to `keepSessionTokenHash`.
+ * A session created after the cutoff, such as a sign-in after a two-factor change, is kept. Idempotent: a
+ * second run finds nothing left to revoke.
+ *
+ * @returns the number of sessions revoked.
+ */
+export const revokeUserSessionsCreatedBy = async ({
+  userId,
+  cutoff,
+  keepSessionTokenHash,
+}: {
+  userId: string;
+  cutoff: Date;
+  keepSessionTokenHash: string | null;
+}): Promise<number> => {
+  const tokens = (await getSessionTokensByUserId(userId, { createdAtOrBefore: cutoff })).filter(
+    (token) => keepSessionTokenHash === null || hashSessionToken(token) !== keepSessionTokenHash
+  );
+  return await deleteUserSessionTokens(userId, tokens);
+};
+
+const deleteUserSessionTokens = async (userId: string, tokens: string[]): Promise<number> => {
   if (tokens.length === 0) {
     return 0;
   }

@@ -21,6 +21,7 @@ import {
   enqueueAttachmentExportJob,
   enqueueResponsePipelineJob,
   enqueueTestLogJob,
+  enqueueTwoFactorSessionRevocationJob,
   enqueueWebhookDeliveryJob,
   enqueueWorkflowRunJob,
   getBackgroundJobProducer,
@@ -415,6 +416,38 @@ describe("@formbricks/jobs queue helpers", () => {
       )
     ).rejects.toThrow();
     expect(mockQueueAdd).not.toHaveBeenCalled();
+  });
+
+  test("enqueues a two-factor sign-out retry with bounded backoff and an id per user and change", async () => {
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      cutoff: "2026-12-03T10:00:00.000Z",
+      keepSessionTokenHash: "a".repeat(64),
+    };
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+
+    await enqueueTwoFactorSessionRevocationJob(data);
+
+    expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.twoFactorSessionRevocation, data, {
+      attempts: 8,
+      backoff: { type: "exponential", delay: 10_000 },
+      jobId: `two-factor-sessions-cm8cmpnjj000108jfdr9usr01-${Date.parse(data.cutoff)}`,
+    });
+  });
+
+  test("refuses a two-factor sign-out retry that carries a raw session token instead of its hash", async () => {
+    await expect(
+      enqueueTwoFactorSessionRevocationJob({
+        userId: "cm8cmpnjj000108jfdr9usr01",
+        cutoff: "2026-12-03T10:00:00.000Z",
+        keepSessionTokenHash: "raw-session-token",
+      })
+    ).rejects.toThrow();
+    expect(mockQueueAdd).not.toHaveBeenCalled();
+    expect(mockLoggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "cm8cmpnjj000108jfdr9usr01" }),
+      "Failed to enqueue BullMQ two-factor session revocation job"
+    );
   });
 
   test("enqueues a webhook delivery with its own retry policy and the caller's deterministic jobId", async () => {

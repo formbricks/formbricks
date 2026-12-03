@@ -1,9 +1,10 @@
 import "server-only";
 import { after } from "next/server";
+import { enqueueTwoFactorSessionRevocationJob } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
+import { hashSessionToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
 
 type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
@@ -36,14 +37,18 @@ export const afterTwoFactorChange = async ({
 
 /**
  * Signs out every session of the user but `keepSessionToken` (every session when it is unknown), and says
- * whether it did. It never throws: a failure is logged by user id. Also run on its own when a confirmation
- * can't tell whether 2FA turned on, since signing the other sessions out is right either way.
+ * whether it did. It never throws: a failure is logged by user id, and a background job retries the
+ * sign-out. Also run on its own when a confirmation can't tell whether 2FA turned on, since signing the
+ * other sessions out is right either way.
  */
 export const signOutOtherSessions = async (
   userId: string,
   keepSessionToken: string | null,
   change: "enabled" | "disabled" | "unknown"
 ): Promise<boolean> => {
+  // The change has committed by now: a session created later, such as a sign-in with the new setting, is
+  // not one the change has to end.
+  const cutoff = new Date();
   if (!keepSessionToken) {
     logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
   }
@@ -57,7 +62,34 @@ export const signOutOtherSessions = async (
         ? "Other sessions were not signed out after a two-factor confirmation of unknown outcome"
         : "Two-factor change committed but other sessions were not signed out"
     );
+    await scheduleSignOutRetry(userId, keepSessionToken, cutoff, change);
     return false;
+  }
+};
+
+/**
+ * Hands the failed sign-out to a background job that retries it with backoff, for the sessions that existed
+ * at `cutoff` and never the kept one (named by its hash, so no usable token is queued). The queue shares
+ * Redis with the session store, so it can fail with it: that is logged by user id, and the sessions then
+ * end with their expiry, as before the retry existed.
+ */
+const scheduleSignOutRetry = async (
+  userId: string,
+  keepSessionToken: string | null,
+  cutoff: Date,
+  change: "enabled" | "disabled" | "unknown"
+): Promise<void> => {
+  try {
+    await enqueueTwoFactorSessionRevocationJob({
+      userId,
+      cutoff: cutoff.toISOString(),
+      keepSessionTokenHash: keepSessionToken ? hashSessionToken(keepSessionToken) : null,
+    });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId, change },
+      "Two-factor change: the sign-out retry could not be scheduled"
+    );
   }
 };
 

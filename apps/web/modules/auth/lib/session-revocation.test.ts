@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getSessionTokensByUserId } from "@/modules/auth/lib/auth-session-repository";
 import {
+  hashSessionToken,
   retrySessionCacheCleanup,
   revokeSessionByToken,
+  revokeUserSessionsCreatedBy,
   revokeUserSessionsExcept,
 } from "@/modules/auth/lib/session-revocation";
 
@@ -22,6 +24,9 @@ vi.mock("@/modules/auth/lib/auth", () => ({
     }),
   },
 }));
+
+// The shared setup stubs `createHash`; the kept session is told apart by its real SHA-256 here.
+vi.mock("crypto", async () => await vi.importActual<typeof import("crypto")>("crypto"));
 
 vi.mock("@formbricks/logger", () => ({
   logger: { info: vi.fn(), error: vi.fn() },
@@ -129,6 +134,69 @@ describe("revokeSessionByToken", () => {
     await expect(revokeSessionByToken(token)).rejects.toThrow();
 
     expect(mocks.deleteSessions).not.toHaveBeenCalled();
+  });
+});
+
+describe("revokeUserSessionsCreatedBy", () => {
+  const cutoff = new Date("2026-12-03T10:00:00.000Z");
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.deleteSessions.mockResolvedValue(undefined);
+  });
+
+  test("revokes only the sessions that existed at the cutoff", async () => {
+    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "old-b"]);
+
+    await expect(
+      revokeUserSessionsCreatedBy({ userId: "user_1", cutoff, keepSessionTokenHash: null })
+    ).resolves.toBe(2);
+
+    expect(getSessionTokensByUserId).toHaveBeenCalledWith("user_1", { createdAtOrBefore: cutoff });
+    expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "old-b"]);
+  });
+
+  test("keeps the session whose token matches the kept hash", async () => {
+    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "kept", "old-b"]);
+
+    await expect(
+      revokeUserSessionsCreatedBy({
+        userId: "user_1",
+        cutoff,
+        keepSessionTokenHash: hashSessionToken("kept"),
+      })
+    ).resolves.toBe(2);
+
+    expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "old-b"]);
+  });
+
+  test("does nothing on a second run once the sessions are gone", async () => {
+    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["kept"]);
+
+    await expect(
+      revokeUserSessionsCreatedBy({
+        userId: "user_1",
+        cutoff,
+        keepSessionTokenHash: hashSessionToken("kept"),
+      })
+    ).resolves.toBe(0);
+
+    expect(mocks.deleteSessions).not.toHaveBeenCalled();
+  });
+
+  test("lets a session-store failure propagate, so the job retries", async () => {
+    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a"]);
+    mocks.deleteSessions.mockRejectedValue(new Error("redis down"));
+
+    await expect(
+      revokeUserSessionsCreatedBy({ userId: "user_1", cutoff, keepSessionTokenHash: null })
+    ).rejects.toThrow("redis down");
+  });
+});
+
+describe("hashSessionToken", () => {
+  test("is the hex SHA-256 of the token", () => {
+    expect(hashSessionToken("abc")).toBe("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
   });
 });
 

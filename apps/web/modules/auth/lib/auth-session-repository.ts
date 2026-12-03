@@ -20,8 +20,13 @@ const handleDatabaseError = (error: unknown): never => {
  * is on (auth.ts), so every session has a row, whereas Better Auth's own `internalAdapter.listSessions`
  * reads the `active-sessions-<userId>` index out of `secondaryStorage` and returns an empty list when
  * that key is missing or evicted — which would silently revoke nothing.
+ *
+ * `createdAtOrBefore` keeps the sessions created after that moment out of the list.
  */
-export const getSessionTokensByUserId = async (userId: string): Promise<string[]> => {
+export const getSessionTokensByUserId = async (
+  userId: string,
+  { createdAtOrBefore }: { createdAtOrBefore?: Date } = {}
+): Promise<string[]> => {
   validateInputs([userId, z.string().min(1)]);
 
   try {
@@ -32,6 +37,8 @@ export const getSessionTokensByUserId = async (userId: string): Promise<string[]
         // lands in the SSO-recovery audit event — the one place that number is read as "how many
         // sessions the squatter was holding".
         expires: { gt: new Date() },
+        // Only the sessions that existed at a point in time, such as when a two-factor change committed.
+        ...(createdAtOrBefore ? { createdAt: { lte: createdAtOrBefore } } : {}),
       },
       select: {
         sessionToken: true,
