@@ -11,9 +11,17 @@ import { type TLockAcquisition, acquireLock } from "@/lib/cache/lock";
  * operation: a confirmation or a removal runs Better Auth's verify and its writes, then at most three
  * transactions of the app client's 20-second budget (`APP_TRANSACTION_TIMEOUT_MS`: the flag repair, the
  * old-column cleanup, the session sweep), plus a password hash and a few single queries. Released in a
- * `finally` as soon as the operation ends, so the TTL is only the crash bound.
+ * `finally` as soon as the operation ends, so the TTL is only the crash bound; a live holder renews it.
  */
 export const TWO_FACTOR_OPERATION_LOCK_TTL_MS = 2 * 60 * 1000;
+
+/**
+ * The longest a holder keeps renewing the lock. Better Auth's writes inside an operation can't be fenced
+ * or stopped, so an operation slower than the TTL keeps the lock by renewing it; one hung past this
+ * maximum lets it go, so a hung request can't lock the user out of 2FA changes for good. A lease lost
+ * while its holder still runs is logged by user id.
+ */
+export const TWO_FACTOR_OPERATION_LOCK_MAX_HOLD_MS = 5 * 60 * 1000;
 
 /**
  * How long a request waits for another 2FA change of the same user to finish. Long enough for a
@@ -29,7 +37,13 @@ export const TWO_FACTOR_OPERATION_LOCK_WAIT_MS = 10 * 1000;
 export const acquireTwoFactorOperationLock = (userId: string): Promise<TLockAcquisition> =>
   acquireLock(
     createCacheKey.twoFactor.operationLock(userId),
-    { ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS, waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS },
+    {
+      ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS,
+      waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS,
+      // Neither the routes nor the sign-in repair change anything without the lock.
+      whenUnavailable: "refuse",
+      keepAlive: { maxHoldMs: TWO_FACTOR_OPERATION_LOCK_MAX_HOLD_MS },
+    },
     { name: "two-factor operation lock", context: { userId } }
   );
 

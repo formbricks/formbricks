@@ -11,12 +11,17 @@ import {
 } from "./__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { NextRequest } from "next/server";
+import qrcode from "qrcode";
 import { describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST as CONFIRM } from "./enrollment/confirmation/route";
 import { POST as ENROLL } from "./enrollment/route";
-import { TWO_FACTOR_OPERATION_LOCK_TTL_MS, TWO_FACTOR_OPERATION_LOCK_WAIT_MS } from "./lib/operation-lock";
+import {
+  TWO_FACTOR_OPERATION_LOCK_MAX_HOLD_MS,
+  TWO_FACTOR_OPERATION_LOCK_TTL_MS,
+  TWO_FACTOR_OPERATION_LOCK_WAIT_MS,
+} from "./lib/operation-lock";
 import { POST as REMOVE } from "./removal/route";
 
 /** Rules all three 2FA routes share, and a session that ends while a request runs. */
@@ -76,7 +81,12 @@ describe.each([
     expect(mocks.acquireLock).toHaveBeenCalledOnce();
     expect(mocks.acquireLock).toHaveBeenCalledWith(
       `fb:two_factor:${USER_ID}:operation_lock`,
-      { ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS, waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS },
+      {
+        ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS,
+        waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS,
+        whenUnavailable: "refuse",
+        keepAlive: { maxHoldMs: TWO_FACTOR_OPERATION_LOCK_MAX_HOLD_MS },
+      },
       expect.objectContaining({ context: { userId: USER_ID } })
     );
     const acquired = mocks.acquireLock.mock.invocationCallOrder[0];
@@ -85,6 +95,47 @@ describe.each([
     expect(prismaRead.mock.invocationCallOrder[0]).toBeGreaterThan(acquired);
     expect(betterAuthCall().mock.invocationCallOrder[0]).toBeGreaterThan(acquired);
     expect(released).toBeGreaterThan(betterAuthCall().mock.invocationCallOrder.at(-1) ?? Infinity);
+  });
+
+  // The last awaited step before each route builds its answer: the QR code, or the other sessions' sign-out.
+  const holdLastStep = () => {
+    let finish!: () => void;
+    const held = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    if (_name === "enrollment") {
+      const toDataURL = qrcode.toDataURL.bind(qrcode) as (text: string) => Promise<string>;
+      vi.spyOn(qrcode, "toDataURL").mockImplementationOnce((async (text: string) => {
+        await held;
+        return toDataURL(text);
+      }) as never);
+    } else {
+      mocks.revokeUserSessionsExcept.mockImplementationOnce(async () => {
+        await held;
+        return 2;
+      });
+    }
+    return finish;
+  };
+
+  test("keeps the lock until the last step before the response has finished", async () => {
+    readyFor();
+    const finish = holdLastStep();
+
+    try {
+      const pending = send();
+      await vi.waitFor(() =>
+        expect(_name === "enrollment" ? qrcode.toDataURL : mocks.revokeUserSessionsExcept).toHaveBeenCalled()
+      );
+      expect(mocks.releaseLock).not.toHaveBeenCalled();
+
+      finish();
+      expect((await pending).status).toBeLessThan(300);
+      expect(mocks.releaseLock).toHaveBeenCalledOnce();
+    } finally {
+      finish();
+      if (vi.isMockFunction(qrcode.toDataURL)) vi.mocked(qrcode.toDataURL).mockRestore();
+    }
   });
 
   test("gives the lock back when the operation throws", async () => {
