@@ -30,7 +30,8 @@ import {
   normalizeSurveyScheduling,
   reconcileDueSurveySchedules,
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
-import { V3SurveyArchivedError, V3SurveyStaleError, executeV3SurveyPatch, patchV3Survey } from "./patch";
+import { executeV3SurveyPatch, patchV3Survey } from "./patch";
+import { V3SurveyArchivedError, V3SurveyStaleError } from "./patch-write-outcomes";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
 import {
   assertV3SurveySegmentTarget,

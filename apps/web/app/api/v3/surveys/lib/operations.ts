@@ -80,14 +80,14 @@ import { getV3SurveyCreateInputInvalidParamsForDocument } from "../create-input"
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
+import { patchV3Survey } from "../patch";
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,
   V3SurveyStaleError,
   V3SurveyStoredDocumentError,
   assertV3SurveyPrecondition,
-  patchV3Survey,
-} from "../patch";
+} from "../patch-write-outcomes";
 import {
   type TV3SurveyPrepareResult,
   prepareV3SurveyCreateInput,

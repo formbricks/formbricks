@@ -3,24 +3,12 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import type { TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
-import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { hasUnfinishedShowConditions } from "@formbricks/types/show-conditions";
-import {
-  collectDeclaredFieldNames,
-  describeDeclaredFieldNameError,
-  validateNewDeclaredFieldNames,
-} from "@formbricks/types/surveys/declared-field-guard";
+import { DatabaseError } from "@formbricks/types/errors";
 import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
-import type { InvalidParam } from "@/app/api/v3/lib/response";
-import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
-import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
+import { type TV3SurveyWriteReport } from "@/app/api/v3/lib/custom-css";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
-import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
-import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE } from "@/lib/survey/publish-rule";
-import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { selectSurveyWithCustomCss } from "@/lib/survey/service";
 import { stripIsDraftFromBlocks, transformPrismaSurvey } from "@/lib/survey/utils";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
@@ -28,407 +16,33 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
-import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
-import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
+import { invalidateCustomCssCaches } from "@/modules/custom-css/lib/service";
 import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
-import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
-import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
-import { hasMatrixElement, syncQuotaMatrixConditions } from "@/modules/ee/quotas/lib/quotas";
-import { handleTriggerUpdates } from "@/modules/survey/lib/trigger-updates";
-import {
-  isSurveySchedulingDue,
-  normalizeSurveyScheduling,
-  reconcileDueSurveySchedules,
-} from "@/modules/survey/scheduling/lib/survey-scheduling";
-import { v3DistributionToScalars } from "./distribution";
-import {
-  type TV3SurveyEmbeddedField,
-  V3SurveyEmbeddedFieldsError,
-  toLinkedEmbeddedFields,
-} from "./embedded-fields";
-import { getV3LibraryFieldIdsByKey, resolveV3EmbeddedFieldLibraryKeys } from "./embedded-fields-library";
+import { normalizeSurveyScheduling } from "@/modules/survey/scheduling/lib/survey-scheduling";
+import { V3SurveyEmbeddedFieldsError } from "./embedded-fields";
+import { resolveV3EmbeddedFieldLibraryKeys } from "./embedded-fields-library";
 import { type TV3SurveyLanguageRequest, ensureV3WorkspaceLanguages } from "./languages";
+import { assertV3SurveyPatchDocumentAllowed } from "./patch-document-checks";
+import { buildV3AppSurveyPatchWrites } from "./patch-targeting-writes";
+import {
+  type TV3SurveyWritePrecondition,
+  assertV3SurveyPrecondition,
+  resolveUpdateMiss,
+  toV3SurveyPreparationError,
+} from "./patch-write-outcomes";
+import {
+  buildSurveyLanguageUpdate,
+  prepareV3QuotaMatrixSync,
+  reconcilePersistedV3SurveyPatch,
+  reconcileV3SurveyPatchEmbeddedData,
+  resolveV3SurveyPatchCustomCss,
+} from "./patch-write-steps";
 import { type TV3SurveyReportedVisibility, prepareV3SurveyPatchInput } from "./prepare";
-import { V3SurveyReferenceValidationError } from "./reference-validation";
-import {
-  assertV3SurveySegmentTarget,
-  detachV3SurveyToOwnSegment,
-  lockV3SurveySegmentTarget,
-} from "./saved-segment-targeting";
-import type { TV3SurveyDocument, TV3SurveyTargetingFilters } from "./schemas";
-import {
-  V3SurveyTargetingChangedError,
-  assertV3OwnSegmentNotNestedElsewhere,
-  assertV3SurveyTargetingFilterReferences,
-  chargeV3SurveySegmentWrite,
-  getV3SurveyTargetingChange,
-  setV3SurveySegmentFilters,
-} from "./targeting";
-import { resolveV3SurveyTriggers } from "./triggers";
-import { getV3SurveyIntroducedMediaInvalidParams } from "./validation";
+import { detachV3SurveyToOwnSegment, lockV3SurveySegmentTarget } from "./saved-segment-targeting";
+import type { TV3SurveyDocument } from "./schemas";
+import { setV3SurveySegmentFilters } from "./targeting";
 import { NO_VISIBLE_SURVEYS } from "./visibility-context";
-import {
-  V3SurveyWritePermissionError,
-  assertV3SurveyTargetingWritePermission,
-  assertV3SurveyWritePermissions,
-} from "./write-permissions";
-
-function buildSurveyLanguageUpdate(
-  currentSurvey: TSurvey,
-  languages: TSurvey["languages"]
-): Prisma.SurveyUpdateInput["languages"] {
-  const currentLanguageIds = currentSurvey.languages.map((surveyLanguage) => surveyLanguage.language.id);
-  const updatedLanguageIds = languages.map((surveyLanguage) => surveyLanguage.language.id);
-  const enabledLanguageIds = new Set(
-    languages
-      .filter((surveyLanguage) => surveyLanguage.enabled)
-      .map((surveyLanguage) => surveyLanguage.language.id)
-  );
-  const defaultLanguageId = languages.find((surveyLanguage) => surveyLanguage.default)?.language.id;
-
-  const languagesToAdd = updatedLanguageIds.filter((languageId) => !currentLanguageIds.includes(languageId));
-  const languagesToRemove = currentLanguageIds.filter(
-    (languageId) => !updatedLanguageIds.includes(languageId)
-  );
-
-  return {
-    updateMany: currentLanguageIds.map((languageId) => ({
-      where: {
-        languageId,
-      },
-      data: {
-        default: languageId === defaultLanguageId,
-        enabled: enabledLanguageIds.has(languageId),
-      },
-    })),
-    ...(languagesToAdd.length > 0
-      ? {
-          create: languagesToAdd.map((languageId) => ({
-            languageId,
-            default: languageId === defaultLanguageId,
-            enabled: enabledLanguageIds.has(languageId),
-          })),
-        }
-      : {}),
-    ...(languagesToRemove.length > 0
-      ? {
-          deleteMany: languagesToRemove.map((languageId) => ({
-            languageId,
-          })),
-        }
-      : {}),
-  };
-}
-
-async function reconcilePersistedV3SurveyPatch({
-  survey,
-  workspaceId,
-}: {
-  survey: TSurvey;
-  workspaceId: string;
-}): Promise<TSurvey> {
-  if (!isSurveySchedulingDue(survey)) {
-    return survey;
-  }
-
-  const reconciliationResult = await reconcileDueSurveySchedules({
-    logContext: {
-      source: "v3-survey-patch",
-      surveyId: survey.id,
-      workspaceId,
-    },
-    surveyId: survey.id,
-  });
-
-  if (!reconciliationResult.surveyUpdated) {
-    return survey;
-  }
-
-  const reconciledSurvey = await prisma.survey.findUnique({
-    where: { id: survey.id },
-    select: selectSurveyWithCustomCss,
-  });
-
-  if (!reconciledSurvey) {
-    throw new ResourceNotFoundError("Survey", survey.id);
-  }
-
-  return transformPrismaSurvey<TSurvey>(reconciledSurvey);
-}
-
-/**
- * The targeting write a patch performs, run in the survey update's transaction: the filters of the
- * survey's own private segment, or (ENG-7746) connecting the survey to a saved segment. Either way the
- * survey update only lands while the survey is still on `expectedSegmentId`, the segment it was read with.
- */
-type TV3SurveyTargetingWrite =
-  | {
-      kind: "filters";
-      segmentId: string;
-      expectedSegmentId: string;
-      filters: TV3SurveyTargetingFilters;
-    }
-  | {
-      kind: "segment";
-      segmentId: string;
-      directoryId: string;
-      expectedSegmentId: string | null;
-      /** The survey's own private segment it leaves, deleted once nothing uses or nests it. */
-      leavesOwnSegmentId: string | null;
-    }
-  | {
-      /** Leave a segment the survey doesn't own alone for a private segment of its own with `filters`. */
-      kind: "detach";
-      expectedSegmentId: string;
-      filters: TV3SurveyTargetingFilters;
-    };
-
-const assertV3SurveySegmentInWorkspaceDirectory = async (
-  workspaceId: string,
-  segmentId: string,
-  tx: Prisma.TransactionClient = prisma
-): Promise<void> => {
-  const [segment, directoryId] = await Promise.all([
-    tx.segment.findUnique({ where: { id: segmentId }, select: { directoryId: true } }),
-    getWorkspaceContactDirectoryId(workspaceId),
-  ]);
-  if (segment?.directoryId && segment.directoryId !== directoryId) {
-    throw new V3SurveyReferenceValidationError([
-      {
-        name: "targeting.filters",
-        reason:
-          "This survey targets a segment from another contact directory. Reset its targeting in the survey editor before changing filters.",
-      },
-    ]);
-  }
-};
-
-/**
- * Apply the app-only distribution onto the survey update `data` (display scalars + the triggers diff)
- * and return the targeting write to perform, if targeting actually changed. Trigger ids are
- * validated first so an invalid id fails before any write. The targeting write is RETURNED rather than
- * executed so the caller can run it in the same transaction as the survey update. Entitlement for
- * changed targeting is gated upstream in `patchV3Survey`.
- */
-async function buildV3AppSurveyPatchWrites(params: {
-  currentSurvey: TSurvey;
-  document: TV3SurveyDocument;
-  data: Prisma.SurveyUpdateInput;
-  visibleSurveyWhere: Prisma.SurveyWhereInput;
-  targetingActor: TSurveyActorContext;
-  replacesDistribution: boolean;
-  transaction: TSurveyWriteTransaction | undefined;
-}): Promise<TV3SurveyTargetingWrite | null> {
-  const { currentSurvey, document, data, visibleSurveyWhere, replacesDistribution, transaction } = params;
-  const distribution = document.distribution;
-  if (!distribution) {
-    return null;
-  }
-
-  const actionClasses = transaction
-    ? await getActionClassesInTransaction(transaction.tx, currentSurvey.workspaceId)
-    : await getActionClasses(currentSurvey.workspaceId);
-  const resolvedTriggers = resolveV3SurveyTriggers(distribution.triggers, actionClasses);
-
-  const { showConditions, ...scalars } = v3DistributionToScalars(distribution);
-  Object.assign(data, scalars);
-  // The stored conditions were read without a draft's unfinished rows. A patch that does not send
-  // `distribution` keeps them while the survey stays a draft. One that sends it, or that takes the
-  // survey live, writes what was validated: a live survey must not keep a row that can never pass.
-  // A nullable JSON column takes `Prisma.DbNull`, not `null`, to store "no conditions".
-  if (replacesDistribution || document.status !== "draft") {
-    // Going live without sending `distribution` would write the cleaned copy: an AND group would lose
-    // a row and show to more visitors, and a lone unfinished row would show to everyone. The editor
-    // refuses to publish in this state, so the API does too.
-    if (!replacesDistribution && hasUnfinishedShowConditions(currentSurvey.showConditions)) {
-      throw new V3SurveyReferenceValidationError([
-        {
-          name: "distribution.showConditions",
-          reason: "Finish or remove the unfinished show conditions before publishing",
-        },
-      ]);
-    }
-    data.showConditions = showConditions ?? Prisma.DbNull;
-  }
-  data.triggers = handleTriggerUpdates(resolvedTriggers, currentSurvey.triggers, actionClasses);
-
-  const change = getV3SurveyTargetingChange(currentSurvey, document.targeting);
-  if (change.kind === "none") {
-    return null;
-  }
-  if (change.kind === "segment") {
-    return await buildV3SurveySegmentTargetWrite(
-      currentSurvey,
-      change.segmentId,
-      data,
-      params.targetingActor
-    );
-  }
-
-  const nextFilters = change.filters;
-  const segmentId = currentSurvey.segment?.id;
-  // App surveys auto-create a private segment; if one is somehow missing we cannot persist the
-  // targeting change. Fail loudly instead of returning 200 while silently dropping the filters.
-  if (!segmentId) {
-    throw new V3SurveyReferenceValidationError([
-      {
-        name: "targeting.filters",
-        reason: "Cannot apply contact targeting: this app survey has no segment to store filters on.",
-      },
-    ]);
-  }
-
-  // A survey whose workspace left the segment's contact directory keeps that segment so it reaches
-  // nobody (ADR 0063). Its filters belong to the other directory and must not be rewritten from here.
-  await assertV3SurveySegmentInWorkspaceDirectory(currentSurvey.workspaceId, segmentId, transaction?.tx);
-  // ENG-7269: only the survey's own private segment carries its targeting. A shared segment is the
-  // targeting of every survey on it, so it is written through the segment endpoints, which authorize each
-  // of those surveys and audit the segment change — never as a side effect of a survey PATCH. Filters
-  // sent to a survey on one move the survey onto a private segment of its own instead (ENG-7746).
-  if (!isOwnPrivateSegment(currentSurvey, segmentId)) {
-    await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
-    // New filters on a new segment: none of the left segment's references counts as already there.
-    await assertV3SurveyTargetingFilterReferences(
-      currentSurvey.workspaceId,
-      nextFilters,
-      visibleSurveyWhere,
-      transaction?.tx,
-      []
-    );
-    return { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters };
-  }
-  // ENG-7269: and no other segment nests it (data from before nesting a private segment was refused).
-  await assertV3OwnSegmentNotNestedElsewhere(segmentId, transaction?.tx);
-
-  // Validate attribute-key references on the changed filters before the write (mirrors trigger ids).
-  await assertV3SurveyTargetingFilterReferences(
-    currentSurvey.workspaceId,
-    nextFilters,
-    visibleSurveyWhere,
-    transaction?.tx,
-    currentSurvey.segment?.filters ?? []
-  );
-
-  return { kind: "filters", segmentId, expectedSegmentId: segmentId, filters: nextFilters };
-}
-
-/**
- * ENG-7746: target the survey at a saved segment of its workspace's contact directory, as "Load segment"
- * does in the app. The checks run here; the connect goes onto the survey update's `data`, and the write
- * repeats the directory and segment checks under locks before it lands.
- */
-async function buildV3SurveySegmentTargetWrite(
-  currentSurvey: TSurvey,
-  segmentId: string,
-  data: Prisma.SurveyUpdateInput,
-  actor: TSurveyActorContext
-): Promise<TV3SurveyTargetingWrite> {
-  await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
-  const { directoryId } = await assertV3SurveySegmentTarget({
-    workspaceId: currentSurvey.workspaceId,
-    segmentId,
-    actor,
-  });
-  data.segment = { connect: { id: segmentId } };
-  const currentSegment = currentSurvey.segment;
-  return {
-    kind: "segment",
-    segmentId,
-    directoryId,
-    expectedSegmentId: currentSegment?.id ?? null,
-    leavesOwnSegmentId:
-      currentSegment && isOwnPrivateSegment(currentSurvey, currentSegment.id) ? currentSegment.id : null,
-  };
-}
-
-/**
- * Optimistic-concurrency precondition (ENG-3069): the `updatedAt` the caller last read.
- * Enforced as a compare-and-set in the UPDATE's own `where`, so there is no read-then-write window.
- */
-export type TV3SurveyWritePrecondition = { expectedUpdatedAt: Date };
-
-/**
- * ENG-3070: the *stored* survey does not satisfy the v3 document contract, so the request was never
- * evaluated. Distinct from a reference-validation failure because the fix is to repair the survey,
- * not the payload — and because reporting it as `invalid_params` on request paths misattributes it.
- */
-export class V3SurveyStoredDocumentError extends Error {
-  constructor(readonly invalidParams: InvalidParam[]) {
-    super("Stored survey does not satisfy the v3 survey document contract");
-    this.name = "V3SurveyStoredDocumentError";
-  }
-}
-
-export class V3SurveyStaleError extends Error {
-  constructor(
-    readonly expectedUpdatedAt: Date,
-    readonly currentUpdatedAt: Date,
-    /** Whether the early read caught it, or the compare-and-set did. Useful for judging real races. */
-    readonly detectedAt: "read" | "write"
-  ) {
-    super("Survey was modified since it was last read");
-    this.name = "V3SurveyStaleError";
-  }
-}
-
-/** The survey was archived between the authorized read and the write. Same 422 as the pre-write guard. */
-export class V3SurveyArchivedError extends Error {
-  constructor() {
-    super("Survey is archived");
-    this.name = "V3SurveyArchivedError";
-  }
-}
-
-/**
- * Throw when the caller's precondition no longer matches the stored survey.
- *
- * Exported because the no-write paths need it too. RFC 9110 evaluates a precondition *before* the
- * method, so an outcome that happens to be a no-op does not excuse a stale caller: reordering blocks
- * into the order they already hold must still fail, or a caller whose view of the survey is out of
- * date gets a 200 that reads as confirmation.
- */
-export function assertV3SurveyPrecondition(
-  currentSurvey: { updatedAt: Date },
-  precondition: TV3SurveyWritePrecondition | undefined
-): void {
-  if (precondition && currentSurvey.updatedAt.getTime() !== precondition.expectedUpdatedAt.getTime()) {
-    throw new V3SurveyStaleError(precondition.expectedUpdatedAt, currentSurvey.updatedAt, "read");
-  }
-}
-
-/**
- * A P2025 from the survey UPDATE means the row no longer matched its `where`: the survey is gone, it was
- * archived under us, or — under a precondition — it moved on. One cheap re-read tells the three apart.
- * Scoped by workspace even though the caller is already authorized for this id — an unscoped
- * findUnique-by-id is the shape that gets copy-pasted somewhere it is not safe.
- */
-async function resolveUpdateMiss(
-  currentSurvey: TSurvey,
-  precondition: TV3SurveyWritePrecondition | undefined,
-  cause: Error,
-  expectedSegmentId?: string | null
-): Promise<Error> {
-  const row = await prisma.survey.findFirst({
-    where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
-    select: { updatedAt: true, archivedAt: true, segmentId: true },
-  });
-
-  if (!row) {
-    return new ResourceNotFoundError("Survey", currentSurvey.id);
-  }
-  if (row.archivedAt) {
-    return new V3SurveyArchivedError();
-  }
-  if (precondition) {
-    return new V3SurveyStaleError(precondition.expectedUpdatedAt, row.updatedAt, "write");
-  }
-  if (expectedSegmentId !== undefined && row.segmentId !== expectedSegmentId) {
-    return new V3SurveyTargetingChangedError();
-  }
-
-  // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.
-  return new DatabaseError(cause.message);
-}
+import { assertV3SurveyTargetingWritePermission, assertV3SurveyWritePermissions } from "./write-permissions";
 
 /** The visibility a saved segment is checked against when no caller is given: an API key's, which fails closed. */
 const NO_TARGETING_ACTOR: TSurveyActorContext = { enforced: true, kind: "apiKey" };
@@ -476,54 +90,9 @@ export async function executeV3SurveyPatch(params: {
     embeddedFields,
     transaction,
   } = params;
-  // Same rule as prepare's validation (ENG-3975): media the stored survey already had does not block a
-  // patch that leaves it untouched.
-  const mediaInvalidParams = getV3SurveyIntroducedMediaInvalidParams(document.blocks, currentSurvey.blocks);
-  if (mediaInvalidParams.length > 0) {
-    throw new V3SurveyReferenceValidationError(mediaInvalidParams);
-  }
-
-  // An app survey can never be shown without a trigger or a creative that opens it, so reject setting a
-  // non-draft status with neither. Triggers only change when the patch carries a `distribution`
-  // (top-level replacement); otherwise the survey keeps its current triggers.
-  const effectiveTriggers = document.distribution ? document.distribution.triggers : currentSurvey.triggers;
-  if (
-    await isAppSurveyBlockedFromPublishing({
-      surveyId: currentSurvey.id,
-      workspaceId: currentSurvey.workspaceId,
-      type: currentSurvey.type,
-      status: document.status,
-      triggers: effectiveTriggers,
-    })
-  ) {
-    throw new V3SurveyReferenceValidationError([
-      { name: "triggers", reason: APP_SURVEY_TRIGGER_REQUIRED_MESSAGE },
-    ]);
-  }
-
-  // ENG-1839: a newly declared field may not take a reserved name. Before the transaction, so a
-  // refusal is a validation response rather than a rollback, and before `ensureV3WorkspaceLanguages`
-  // — which writes workspace languages — so a rejected patch creates nothing. Names `currentSurvey`
-  // already declares are grandfathered and pass untouched.
-  //
-  // The declared names come from the legacy keys alone: prepare derived them from `embeddedFields`
-  // when the request sent it (ENG-6930), and the flat v3 entries are not the `{ field, link }` pairs
-  // the guard and the code filler read.
+  await assertV3SurveyPatchDocumentAllowed(currentSurvey, document);
+  // From the legacy keys alone, as the checks read them: prepare derived them from `embeddedFields`.
   const declared = { variables: document.variables, hiddenFields: document.hiddenFields };
-  const declaredFieldNameErrors = validateNewDeclaredFieldNames({
-    existing: collectDeclaredFieldNames(currentSurvey),
-    incoming: collectDeclaredFieldNames(declared),
-  });
-  if (declaredFieldNameErrors.length > 0) {
-    throw new V3SurveyReferenceValidationError(
-      declaredFieldNameErrors.map((error) => ({
-        name: error.field,
-        reason: describeDeclaredFieldNameError(error),
-        code: "forbidden_identifier" as const,
-        identifier: error.field,
-      }))
-    );
-  }
 
   const languages = await ensureV3WorkspaceLanguages(
     currentSurvey.workspaceId,
@@ -653,38 +222,7 @@ export async function executeV3SurveyPatch(params: {
     // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
     await syncQuotaMatrix(tx);
 
-    // ENG-6930: typed Embedded Data, when the request sent it, is the complete set and wins over the
-    // legacy keys (which prepare derived from it). Library entries link the workspace's row, read
-    // inside this transaction so a field deleted since the request was resolved is refused. Complete
-    // by now: prepare filled in every default (`settleV3EmbeddedFieldFormats`). Linked fields a caller
-    // hands in (an Update from a Formbricks file, ENG-6851) come first: they are already resolved.
-    const typedFields = document.embeddedFields as TV3SurveyEmbeddedField[] | undefined;
-    const typedEmbeddedFields =
-      !embeddedFields && typedFields
-        ? toLinkedEmbeddedFields(
-            typedFields,
-            await getV3LibraryFieldIdsByKey(tx, currentSurvey.workspaceId, typedFields)
-          )
-        : undefined;
-    if (typedEmbeddedFields && !typedEmbeddedFields.ok) {
-      throw new V3SurveyEmbeddedFieldsError(typedEmbeddedFields.invalidParams);
-    }
-    const linkedEmbeddedFields = embeddedFields ?? typedEmbeddedFields?.fields;
-
-    // ENG-2412: from the patch document — the rows are the only place Embedded Data is stored
-    // (ENG-2404). Safe on a partial patch for two reasons: `prepareV3SurveyPatchInput` merges the
-    // body over the current survey first, so both keys arrive populated; and
-    // `resolveDesiredEmbeddedFields` carries a group's current rows over untouched if its key is
-    // absent anyway. `workspaceId` comes from the stored survey, never the client (ENG-1749).
-    await reconcileEmbeddedData(tx, {
-      surveyId: currentSurvey.id,
-      workspaceId: currentSurvey.workspaceId,
-      patch: {
-        variables: document.variables,
-        hiddenFields: document.hiddenFields,
-        ...(linkedEmbeddedFields ? { embeddedFields: linkedEmbeddedFields } : {}),
-      },
-    });
+    await reconcileV3SurveyPatchEmbeddedData(tx, { currentSurvey, document, embeddedFields });
 
     // Re-read AFTER the reconcile. The response's `variables` / `hiddenFields` — and the audit
     // log's — are derived from the rows at the read seam, so a survey selected before the
@@ -746,75 +284,6 @@ export async function executeV3SurveyPatch(params: {
 
     throw error;
   }
-}
-
-/**
- * ENG-6934: the step that makes the quotas' matrix conditions follow a row or column reorder, run
- * inside the patch's transaction. Only where quotas are licensed, as every other quota write is, and
- * only when the blocks hold a matrix (the license is not read otherwise); else a step that does nothing.
- */
-async function prepareV3QuotaMatrixSync(
-  currentSurvey: TSurvey,
-  blocks: Prisma.SurveyUpdateInput["blocks"],
-  organizationId: string | undefined
-): Promise<(tx: Prisma.TransactionClient) => Promise<void>> {
-  const skip = async () => {};
-  if (!Array.isArray(blocks) || !hasMatrixElement(blocks)) return skip;
-  if (!(await getIsV3QuotasEnabled(currentSurvey.workspaceId, organizationId))) return skip;
-  const matrixBlocks: readonly unknown[] = blocks;
-  return (tx) => syncQuotaMatrixConditions(tx, currentSurvey.id, matrixBlocks);
-}
-
-/** Whether the survey's organization is licensed for quotas; a workspace with none is not. */
-async function getIsV3QuotasEnabled(workspaceId: string, organizationId: string | undefined) {
-  const resolvedOrganizationId = organizationId ?? (await getOrganizationByWorkspaceId(workspaceId))?.id;
-  return resolvedOrganizationId ? getIsQuotasEnabled(resolvedOrganizationId) : false;
-}
-
-/**
- * ENG-3641: survey CSS through the shared custom CSS service. The merged document carries the stored
- * source when the patch omits `customCss`, so an unrelated patch is `unchanged` — no plan check, no
- * processing, no write — and only a real addition or edit needs Scale and spends the caller's custom
- * CSS budget. Removal needs neither.
- */
-async function resolveV3SurveyPatchCustomCss(
-  currentSurvey: TSurvey,
-  document: TV3SurveyDocument,
-  organizationId: string | undefined,
-  principal: string | null | undefined
-) {
-  const outcome = await resolveCustomCssWrite({
-    scope: "survey",
-    organizationId:
-      organizationId ??
-      (async () => {
-        const organization = await getOrganizationByWorkspaceId(currentSurvey.workspaceId);
-        if (!organization) {
-          throw new V3SurveyWritePermissionError(
-            `Unable to verify custom CSS permissions for workspaceId: ${currentSurvey.workspaceId}`
-          );
-        }
-        return organization.id;
-      }),
-    existing: currentSurvey.customCss,
-    input: document.customCss ?? null,
-    principal,
-  });
-
-  if (!outcome.ok) {
-    throw toV3CustomCssError(outcome);
-  }
-
-  return outcome;
-}
-
-function toV3SurveyPreparationError(
-  origin: "request" | "storedSurvey" | "embeddedFields" | undefined,
-  invalidParams: InvalidParam[]
-): Error {
-  if (origin === "storedSurvey") return new V3SurveyStoredDocumentError(invalidParams);
-  if (origin === "embeddedFields") return new V3SurveyEmbeddedFieldsError(invalidParams);
-  return new V3SurveyReferenceValidationError(invalidParams);
 }
 
 export interface TPatchV3SurveyOptions {

@@ -35,7 +35,8 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
+import { patchV3Survey } from "../patch";
+import { V3SurveyStaleError, V3SurveyStoredDocumentError } from "../patch-write-outcomes";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
 import { ZV3CreateSurveyBody } from "../schemas";
@@ -142,46 +143,9 @@ vi.mock("../parse-v3-surveys-list-query", () => ({
   parseV3SurveysListQuery: vi.fn(),
 }));
 
-vi.mock("../patch", () => {
-  // Real class, not a vi.fn: operations.ts branches on `instanceof` to map the 409.
-  class V3SurveyStaleError extends Error {
-    constructor(
-      readonly expectedUpdatedAt: Date,
-      readonly currentUpdatedAt: Date,
-      readonly detectedAt: "read" | "write"
-    ) {
-      super("Survey was modified since it was last read");
-      this.name = "V3SurveyStaleError";
-    }
-  }
-
-  return {
-    patchV3Survey: vi.fn(),
-    V3SurveyStoredDocumentError: class V3SurveyStoredDocumentError extends Error {
-      constructor(readonly invalidParams: unknown[]) {
-        super("Stored survey does not satisfy the v3 survey document contract");
-        this.name = "V3SurveyStoredDocumentError";
-      }
-    },
-    V3SurveyArchivedError: class V3SurveyArchivedError extends Error {
-      constructor() {
-        super("Survey is archived");
-        this.name = "V3SurveyArchivedError";
-      }
-    },
-    V3SurveyStaleError,
-    // Real behaviour, not a stub: the no-write path depends on this to reject a stale caller, so a
-    // no-op mock here would let that regression back in without failing a test.
-    assertV3SurveyPrecondition: (
-      currentSurvey: { updatedAt: Date },
-      precondition?: { expectedUpdatedAt: Date }
-    ): void => {
-      if (precondition && currentSurvey.updatedAt.getTime() !== precondition.expectedUpdatedAt.getTime()) {
-        throw new V3SurveyStaleError(precondition.expectedUpdatedAt, currentSurvey.updatedAt, "read");
-      }
-    },
-  };
-});
+// The precondition and the errors it maps are the real ones (`patch-write-outcomes.ts`): operations.ts
+// branches on `instanceof`, and a no-op precondition would let a stale no-write call through unnoticed.
+vi.mock("../patch", () => ({ patchV3Survey: vi.fn() }));
 
 // ENG-6930: library linking by key reads the database; its own suite covers it.
 // A pass-through by default: `vi.resetAllMocks()` restores this implementation rather than clearing it.
