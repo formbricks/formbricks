@@ -2,11 +2,15 @@ get:
   operationId: listContactsV3
   summary: List contacts
   description: |
-    Returns a workspace's contacts, filtered, searched, sorted and counted on the server. Requires the
-    Contacts entitlement (**403** without it). `x-api-key` or a Bearer token.
+    Returns a contact directory's contacts, filtered, searched, sorted and counted on the server.
+    Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
+    workspace linked to the directory reaches its contents, as in the app. The Contact directories
+    permission alone gives no contents. An unknown directory, a directory with no linked workspace and
+    one you can't reach all answer **403**. Requires the Contacts entitlement (**403** without it). `x-api-key` or a
+    Bearer token.
 
     **Attribute filters** use `filter[attribute.<key>][<operator>]=<value>`, where `<key>` is a
-    `ContactAttributeKeyResource.key` of the workspace (an unknown key → **400**). The operators depend
+    `ContactAttributeKeyResource.key` of the directory (an unknown key → **400**). The operators depend
     on the key's `dataType`; an operator the type does not support → **400**:
 
     | dataType | operators |
@@ -32,13 +36,7 @@ get:
   tags:
     - V3 Contacts
   parameters:
-    - in: query
-      name: workspaceId
-      required: true
-      schema:
-        type: string
-        format: cuid2
-      description: Workspace identifier.
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
     - in: query
       name: limit
       schema:

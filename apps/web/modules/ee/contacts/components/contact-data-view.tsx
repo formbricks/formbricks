@@ -57,6 +57,8 @@ const toContactRow = (
 
 interface ContactDataViewProps {
   workspaceId: string;
+  /** The workspace's contact directory, whose contents the table reads (ADR 0065). */
+  contactDirectoryId: string;
   contactAttributeKeys: TContactAttributeKey[];
   itemsPerPage: number;
   isReadOnly: boolean;
@@ -68,6 +70,7 @@ interface ContactDataViewProps {
 /** Contacts on the shared table toolbar: filter by any attribute (ENG-3542), on the server. */
 export const ContactDataView = ({
   workspaceId,
+  contactDirectoryId,
   itemsPerPage,
   contactAttributeKeys,
   isReadOnly,
@@ -88,7 +91,7 @@ export const ContactDataView = ({
   );
 
   const filterProperties = getContactFilterProperties(t, contactAttributeKeys, async (key, search) => {
-    const values = await listContactAttributeValues({ workspaceId, key, search });
+    const values = await listContactAttributeValues({ contactDirectoryId, key, search });
     return values.map((value) => ({ value, label: value }));
   });
   const tableState = useTableUrlState({
@@ -111,7 +114,13 @@ export const ContactDataView = ({
     enabled: listParams !== null,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
-      listContacts({ workspaceId, limit: itemsPerPage, cursor: pageParam, params: listParams!, signal }),
+      listContacts({
+        contactDirectoryId,
+        limit: itemsPerPage,
+        cursor: pageParam,
+        params: listParams!,
+        signal,
+      }),
     getNextPageParam: (lastPage) => lastPage.meta.nextCursor ?? undefined,
   });
 

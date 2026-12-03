@@ -29,6 +29,7 @@ vi.mock("@/app/api/v3/segments/lib/operations", () => ({ listV3Segments: vi.fn()
 vi.mock("@/app/api/v3/action-classes/lib/operations", () => ({ listV3ActionClasses: vi.fn() }));
 
 const workspaceId = "clws000000000000000000001";
+const contactDirectoryId = "clcd000000000000000000001";
 
 const oauthAuthInfo = (scopes: string[], permissions: TMcpGrantPermissions = FULL_MCP_GRANT.permissions) => ({
   token: "oauth:user_1:client_1",
@@ -75,18 +76,18 @@ const paramsOf = (operation: typeof listV3Contacts) => [
 ];
 
 const TOOLS = {
-  list_contacts: { input: { workspaceId }, operation: listV3Contacts, permission: "Contacts: Read" },
+  list_contacts: { input: { contactDirectoryId }, operation: listV3Contacts, permission: "Contacts: Read" },
   list_contact_attribute_keys: {
-    input: { workspaceId },
+    input: { contactDirectoryId },
     operation: listV3ContactAttributeKeys,
     permission: "Contact attributes: Read",
   },
   list_contact_attribute_values: {
-    input: { workspaceId, key: "plan" },
+    input: { contactDirectoryId, key: "plan" },
     operation: listV3ContactAttributeValues,
     permission: "Contact attributes: Read",
   },
-  list_segments: { input: { workspaceId }, operation: listV3Segments, permission: "Segments: Read" },
+  list_segments: { input: { contactDirectoryId }, operation: listV3Segments, permission: "Segments: Read" },
   list_action_classes: {
     input: { workspaceId },
     operation: listV3ActionClasses,
@@ -151,18 +152,21 @@ describe.each(Object.entries(TOOLS))("%s", (name, { input, operation, permission
 });
 
 describe("list_contacts", () => {
-  test("sends the workspace and the default page size, and nothing else, when given only a workspace", async () => {
-    await call("list_contacts", { workspaceId });
+  test("addresses the directory and sends only the default page size when given only a directory", async () => {
+    await call("list_contacts", { contactDirectoryId });
 
-    expect(paramsOf(listV3Contacts)).toEqual([
-      ["workspaceId", workspaceId],
-      ["limit", "20"],
-    ]);
+    expect(vi.mocked(listV3Contacts).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
+    expect(paramsOf(listV3Contacts)).toEqual([["limit", "20"]]);
+  });
+
+  test("refuses the old workspaceId argument", () => {
+    expect(ZMcpListContactsInput.safeParse({ workspaceId }).success).toBe(false);
+    expect(ZMcpListContactsInput.safeParse({ contactDirectoryId, workspaceId }).success).toBe(false);
   });
 
   test("maps every argument onto the query the operation parses", async () => {
     await call("list_contacts", {
-      workspaceId,
+      contactDirectoryId,
       limit: 5,
       cursor: "next",
       includeTotalCount: true,
@@ -178,7 +182,6 @@ describe("list_contacts", () => {
     });
 
     expect(paramsOf(listV3Contacts)).toEqual([
-      ["workspaceId", workspaceId],
       ["limit", "5"],
       ["cursor", "next"],
       ["includeTotalCount", "true"],
@@ -195,7 +198,7 @@ describe("list_contacts", () => {
   test("refuses an operator that compares with no value, rather than dropping the filter", () => {
     // A dropped filter would list more contacts than the agent asked for, silently.
     const parsed = ZMcpListContactsInput.safeParse({
-      workspaceId,
+      contactDirectoryId,
       filter: { attributes: [{ key: "plan", operator: "eq" }] },
     });
 
@@ -209,8 +212,9 @@ describe("pagination cursors", () => {
     ["list_contact_attribute_keys", ZMcpListContactAttributeKeysInput],
     ["list_segments", ZMcpListSegmentsInput],
     ["list_action_classes", ZMcpListActionClassesInput],
-  ] as const)("%s takes a cursor up to the cap and refuses a longer one", (_tool, schema) => {
-    const at = (length: number) => schema.safeParse({ workspaceId, cursor: "c".repeat(length) }).success;
+  ] as const)("%s takes a cursor up to the cap and refuses a longer one", (tool, schema) => {
+    const scope = tool === "list_action_classes" ? { workspaceId } : { contactDirectoryId };
+    const at = (length: number) => schema.safeParse({ ...scope, cursor: "c".repeat(length) }).success;
 
     expect(at(MCP_MAX_CURSOR_LENGTH)).toBe(true);
     expect(at(MCP_MAX_CURSOR_LENGTH + 1)).toBe(false);
@@ -220,15 +224,17 @@ describe("pagination cursors", () => {
 describe("list_contact_attribute_keys", () => {
   test("maps its filters onto the operation's query", async () => {
     await call("list_contact_attribute_keys", {
-      workspaceId,
+      contactDirectoryId,
       search: "pl",
       sortBy: "name",
       includeTotalCount: true,
       filter: { dataType: { in: ["string", "number"] }, type: { in: ["custom"] } },
     });
 
+    expect(vi.mocked(listV3ContactAttributeKeys).mock.calls[0][0].contactDirectoryId).toBe(
+      contactDirectoryId
+    );
     expect(paramsOf(listV3ContactAttributeKeys)).toEqual([
-      ["workspaceId", workspaceId],
       ["limit", "50"],
       ["includeTotalCount", "true"],
       ["search", "pl"],
@@ -243,14 +249,16 @@ describe("list_contact_attribute_keys", () => {
 describe("list_contact_attribute_values", () => {
   test("passes the key, the value filter and the page size to the operation", async () => {
     await call("list_contact_attribute_values", {
-      workspaceId,
+      contactDirectoryId,
       key: "plan",
       filter: { value: { contains: "pro" } },
       limit: 10,
     });
 
+    expect(vi.mocked(listV3ContactAttributeValues).mock.calls[0][0].contactDirectoryId).toBe(
+      contactDirectoryId
+    );
     expect(vi.mocked(listV3ContactAttributeValues).mock.calls[0][0].query).toEqual({
-      workspaceId,
       key: "plan",
       "filter[value][contains]": "pro",
       limit: 10,
@@ -260,10 +268,14 @@ describe("list_contact_attribute_values", () => {
 
 describe("list_segments", () => {
   test("maps the title filter and sort onto the operation's query", async () => {
-    await call("list_segments", { workspaceId, sortBy: "title", filter: { title: { contains: "beta" } } });
+    await call("list_segments", {
+      contactDirectoryId,
+      sortBy: "title",
+      filter: { title: { contains: "beta" } },
+    });
 
+    expect(vi.mocked(listV3Segments).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
     expect(paramsOf(listV3Segments)).toEqual([
-      ["workspaceId", workspaceId],
       ["limit", "20"],
       ["sortBy", "title"],
       ["filter[title][contains]", "beta"],

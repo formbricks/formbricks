@@ -22,7 +22,8 @@ export const SegmentsPage = async ({
     params.workspaceId
   );
 
-  const hasContactDirectory = Boolean(await getWorkspaceContactDirectory(workspace.id));
+  const contactDirectory = await getWorkspaceContactDirectory(workspace.id);
+  const hasContactDirectory = Boolean(contactDirectory);
 
   const [segments, contactAttributeKeys, sharedDirectoryName] = hasContactDirectory
     ? await Promise.all([
@@ -65,14 +66,17 @@ export const SegmentsPage = async ({
       upgradePromptTitle={t("workspace.segments.unlock_segments_title")}
       upgradePromptDescription={t("workspace.segments.unlock_segments_description")}
       upgradeFeature="segments">
-      <SegmentTable
-        allSegments={segments}
-        segments={filteredSegments}
-        contactAttributeKeys={contactAttributeKeys}
-        isContactsEnabled={isContactsEnabled}
-        isReadOnly={isReadOnly}
-        workspaceId={workspace.id}
-      />
+      {contactDirectory && (
+        <SegmentTable
+          allSegments={segments}
+          segments={filteredSegments}
+          contactAttributeKeys={contactAttributeKeys}
+          isContactsEnabled={isContactsEnabled}
+          isReadOnly={isReadOnly}
+          workspaceId={workspace.id}
+          contactDirectoryId={contactDirectory.id}
+        />
+      )}
     </ContactsPageLayout>
   );
 };

@@ -120,32 +120,27 @@ const selectContact = {
   },
 } satisfies Prisma.ContactSelect;
 
-export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput => {
-  const whereClause: Prisma.ContactWhereInput = { ...whereContactsOfWorkspace(workspaceId) };
-
-  if (search) {
-    whereClause.OR = [
-      {
-        attributes: {
-          some: {
-            value: {
-              contains: search,
-              mode: "insensitive",
-            },
-          },
-        },
-      },
-      {
-        id: {
-          contains: search,
-          mode: "insensitive",
-        },
-      },
-    ];
-  }
-
-  return whereClause;
+/** Adds the Contacts search (any attribute value, or the id, case-insensitively) to a scope. */
+const withContactSearch = (scope: Prisma.ContactWhereInput, search?: string): Prisma.ContactWhereInput => {
+  if (!search) return scope;
+  return {
+    ...scope,
+    OR: [
+      { attributes: { some: { value: { contains: search, mode: "insensitive" } } } },
+      { id: { contains: search, mode: "insensitive" } },
+    ],
+  };
 };
+
+/** The contacts the workspace sees (its contact directory's), optionally searched. */
+export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput =>
+  withContactSearch({ ...whereContactsOfWorkspace(workspaceId) }, search);
+
+/** The contacts of one contact directory, optionally searched: the same search as the workspace's. */
+export const buildDirectoryContactWhereClause = (
+  directoryId: string,
+  search?: string
+): Prisma.ContactWhereInput => withContactSearch({ directoryId }, search);
 
 /**
  * The contact, when it is in the workspace's contact directory; null otherwise, so a caller holding an

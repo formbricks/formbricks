@@ -9,14 +9,17 @@ import type { TV3ContactAttributeKeysListQuery } from "./parse-v3-contact-attrib
  * Filtering, sorting and cursor paging for the contact-attribute-key list.
  *
  * In memory, like the original endpoint (`paginateByIdCursor`): attribute keys are a bounded reference
- * collection the codebase already reads whole through the request-deduped `getContactAttributeKeys`.
+ * collection the codebase already reads whole (`getContactAttributeKeysOfDirectory`).
  * The cursor is the sort-bound kind from `sort-cursor.ts` — it carries the last row's sort value as
  * well as its id, so a page stays correct when that row is deleted or renamed between requests.
  */
 
 export const CONTACT_ATTRIBUTE_KEYS_CURSOR_KIND = "contact-attribute-keys";
 
-type TSortSpec = { value: (key: TContactAttributeKey) => string; direction: 1 | -1 };
+/** A key as the directory read returns it: no workspace, since a key belongs to the directory. */
+export type TV3ContactAttributeKeyRow = Omit<TContactAttributeKey, "workspaceId">;
+
+type TSortSpec = { value: (key: TV3ContactAttributeKeyRow) => string; direction: 1 | -1 };
 
 /**
  * `name` sorts by what the Attributes table displays (`name ?? key`), case-folded. Timestamps sort by
@@ -33,7 +36,7 @@ const SORTS: Record<TV3ContactAttributeKeysListQuery["sortBy"], TSortSpec> = {
 };
 
 export const matchesContactAttributeKeyFilters = (
-  key: TContactAttributeKey,
+  key: TV3ContactAttributeKeyRow,
   query: Pick<TV3ContactAttributeKeysListQuery, "search" | "dataTypeIn" | "typeIn">
 ): boolean => {
   if (query.dataTypeIn && !query.dataTypeIn.includes(key.dataType)) return false;
@@ -47,11 +50,11 @@ export const matchesContactAttributeKeyFilters = (
 };
 
 export const computeContactAttributeKeysFingerprint = (
-  workspaceId: string,
+  contactDirectoryId: string,
   query: Pick<TV3ContactAttributeKeysListQuery, "search" | "dataTypeIn" | "typeIn">
 ): string =>
   computeFilterFingerprint({
-    workspaceId,
+    contactDirectoryId,
     search: query.search,
     dataTypeIn: query.dataTypeIn,
     typeIn: query.typeIn,
@@ -85,13 +88,13 @@ const decodeCursor = (
  * Filter, sort and page. Throws `InvalidInputError` for a cursor that is malformed or was issued for a
  * different sort or filter set; the operation maps it to a 400 naming `cursor`.
  */
-export function listContactAttributeKeysPage(
-  keys: readonly TContactAttributeKey[],
-  workspaceId: string,
+export function listContactAttributeKeysPage<T extends TV3ContactAttributeKeyRow>(
+  keys: readonly T[],
+  contactDirectoryId: string,
   query: TV3ContactAttributeKeysListQuery
-): { page: TContactAttributeKey[]; nextCursor: string | null; totalCount: number } {
+): { page: T[]; nextCursor: string | null; totalCount: number } {
   const sort = SORTS[query.sortBy];
-  const fp = computeContactAttributeKeysFingerprint(workspaceId, query);
+  const fp = computeContactAttributeKeysFingerprint(contactDirectoryId, query);
   return pageBySortCursor(
     keys.filter((key) => matchesContactAttributeKeyFilters(key, query)),
     {

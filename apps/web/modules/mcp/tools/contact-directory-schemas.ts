@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MCP_MAX_CURSOR_LENGTH } from "./audience-schemas";
+import { MCP_MAX_CURSOR_LENGTH, contactDirectoryIdField } from "./audience-schemas";
 
 /**
  * Input schemas for the read-only contact directory tools (ENG-7746, ADR 0065). Each maps onto one
@@ -36,11 +36,7 @@ export const ZMcpListContactDirectoriesInput = z.strictObject({
 export type TMcpListContactDirectoriesInput = z.infer<typeof ZMcpListContactDirectoriesInput>;
 
 export const ZMcpGetContactDirectoryInput = z.strictObject({
-  contactDirectoryId: z
-    .cuid2()
-    .describe(
-      "Contact directory ID: contactDirectoryId from list_workspaces, or id from list_contact_directories."
-    ),
+  contactDirectoryId: contactDirectoryIdField("to read"),
 });
 
 export type TMcpGetContactDirectoryInput = z.infer<typeof ZMcpGetContactDirectoryInput>;

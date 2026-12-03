@@ -386,6 +386,40 @@ describe("organization & workspace access on MCP calls", () => {
     expect(await listedWorkspaceIds(setup)).toEqual([setup.inside.workspaceId]);
   }, 120_000);
 
+  // A contact directory's contents follow its linked workspaces (ADR 0065): a grant reaches them through
+  // any linked workspace it selects, and a directory only out-of-grant workspaces use is not found.
+  test("Only selected workspaces: a contact directory is reached through a linked workspace in the grant", async () => {
+    await setAccess(
+      setup,
+      { access: "workspaces", workspaceIds: [setup.inside.workspaceId] },
+      { contactAttributes: "read" }
+    );
+    const directoryOf = async (organizationId: string, name: string, workspaceIds: string[]) => {
+      const directory = await prisma.contactDirectory.create({
+        data: { organizationId, name, matchingKey: "email" },
+        select: { id: true },
+      });
+      await prisma.workspace.updateMany({
+        where: { id: { in: workspaceIds } },
+        data: { contactDirectoryId: directory.id },
+      });
+      return directory.id;
+    };
+    const shared = await directoryOf(setup.acmeId, "Shared", [
+      setup.inside.workspaceId,
+      setup.outside.workspaceId,
+    ]);
+    const outsideOnly = await directoryOf(setup.globexId, "Elsewhere", [setup.elsewhere.workspaceId]);
+    const unlinked = await directoryOf(setup.acmeId, "Unlinked", []);
+    const keysOf = (contactDirectoryId: string) =>
+      callMcpTool({ accessToken: setup.accessToken }, "list_contact_attribute_keys", { contactDirectoryId });
+
+    const reached = await keysOf(shared);
+    expect(succeeded(reached), toolText(reached)).toBe(true);
+    expectNotFound(await keysOf(outsideOnly));
+    expectNotFound(await keysOf(unlinked));
+  }, 120_000);
+
   test("an id outside the grant answers exactly as a made-up one", async () => {
     await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] });
 
@@ -1047,6 +1081,19 @@ describe("organization & workspace access on MCP calls", () => {
       tool: "list_contact_attribute_keys",
       detail: "The contacts feature is not enabled for this organization.",
       permissions: { contactAttributes: "read" },
+      // A contact directory's contents are addressed by the directory (ADR 0065): link one to the
+      // in-grant workspace, which is what reaches it.
+      args: async (setup: TSetup) => {
+        const directory = await prisma.contactDirectory.create({
+          data: { organizationId: setup.acmeId, name: "In", matchingKey: "email" },
+          select: { id: true },
+        });
+        await prisma.workspace.update({
+          where: { id: setup.inside.workspaceId },
+          data: { contactDirectoryId: directory.id },
+        });
+        return { contactDirectoryId: directory.id };
+      },
     },
     {
       feature: "Unify Feedback",
@@ -1062,15 +1109,15 @@ describe("organization & workspace access on MCP calls", () => {
     tool: string;
     detail: string;
     permissions: TMcpGrantPermissions;
+    args?: (setup: TSetup) => Promise<Record<string, unknown>>;
   }[])(
     "without $feature, the plan refusal passes through a narrowed grant",
-    async ({ unentitle, tool, detail, permissions }) => {
+    async ({ unentitle, tool, detail, permissions, args }) => {
       await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] }, permissions);
+      const toolArgs = args ? await args(setup) : { workspaceId: setup.inside.workspaceId };
       unentitle();
       try {
-        const outcome = await callMcpTool({ accessToken: setup.accessToken }, tool, {
-          workspaceId: setup.inside.workspaceId,
-        });
+        const outcome = await callMcpTool({ accessToken: setup.accessToken }, tool, toolArgs);
         expect(outcome.result?.isError, toolText(outcome)).toBe(true);
         // The same 403 the REST API answers, not the not found an id outside the grant gets.
         expect(problemOf(outcome)).toMatchObject({ status: 403, code: "forbidden" });

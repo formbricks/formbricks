@@ -15,6 +15,7 @@ import { getSegment } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   ContactInSharedDirectoryError,
   buildContactWhereClause,
+  buildDirectoryContactWhereClause,
   deleteContactInWorkspace,
   generatePersonalLinks,
   getContactInWorkspace,
@@ -190,6 +191,19 @@ describe("Contacts Lib", () => {
     test("handles empty search string same as no search", () => {
       const result = buildContactWhereClause(mockWorkspaceId, "");
       expect(result).toEqual(directoryScope);
+    });
+  });
+
+  describe("buildDirectoryContactWhereClause", () => {
+    test("scopes to the directory, and searches exactly like the workspace clause", () => {
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000")).toEqual({
+        directoryId: "cldir0000000000000000000",
+      });
+      const { OR } = buildContactWhereClause(mockWorkspaceId, "john");
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000", "john")).toEqual({
+        directoryId: "cldir0000000000000000000",
+        OR,
+      });
     });
   });
 

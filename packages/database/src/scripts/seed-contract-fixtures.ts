@@ -409,9 +409,9 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
 }
 
 /**
- * One contact with a custom string attribute, and one public segment, so
- * `GET /api/v3/contacts`, `/contacts/attribute-values` and `/segments` return a populated item rather
- * than an empty page (which validates the envelope and never the resource). The segment is
+ * One contact with a custom string attribute, and one public segment, in the seed workspace's contact
+ * directory, so `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`,
+ * `…/contacts/attribute-values` and `…/segments` return a populated item rather than an empty page (which validates the envelope and never the resource). The segment is
  * `isPrivate: false` because private segments are never listed. It is attached to no survey on
  * purpose: attaching it to a fixture survey would change that survey's targeting and with it the
  * survey operations' responses.
@@ -1008,7 +1008,9 @@ async function main(): Promise<void> {
       // organization rather than a generated id.
       organizationId: SEED_IDS.ORGANIZATION,
       // The seed workspace's directory. The seed key holds Contact directories read (seed.ts), so the
-      // contact directory reads are checked against a real directory, not only their documented 403.
+      // contact directory reads are checked against a real directory, not only their documented 403;
+      // its manage on the seed workspace reaches the directory's contents (contacts, attribute keys
+      // and values, segments), which follow workspace access (ADR 0065).
       contactDirectoryId,
     },
     operations: {

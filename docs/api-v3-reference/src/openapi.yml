@@ -77,8 +77,11 @@ info:
 
     **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller
     can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact
-    directory holds the contacts, attribute keys and segments that every workspace linked to it shares.
-    The directories themselves (**GET /api/v3/contact-directories**, **GET
+    directory holds the contacts, attribute keys and segments that every workspace linked to it shares,
+    read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**,
+    **…/contact-attribute-keys** and **…/segments**. Those follow workspace permissions, as in the app:
+    read on any workspace linked to the directory reaches them; a directory with no linked workspace has
+    none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET
     /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories
     permission: Owners and Managers, or an API key with Contact directories read or write. That
     permission never reaches contacts, and workspace permissions never reach the directories. They need
@@ -154,9 +157,11 @@ info:
 
     `workspaceId` is the canonical container identifier for this API. It is a
     **required query parameter on collection read endpoints** (`GET
-    /api/v3/surveys`, `GET /api/v3/action-classes`, `GET
-    /api/v3/contact-attribute-keys`, `GET /api/v3/contacts`, `GET
-    /api/v3/segments`) because those operate within a workspace.
+    /api/v3/surveys`, `GET /api/v3/action-classes`) because those operate
+    within a workspace. A contact directory's contents (contacts, attribute
+    keys and values, segments) are addressed by the directory instead, under
+    `/api/v3/contact-directories/{contactDirectoryId}/…`, and take no
+    `workspaceId`.
     **`POST /api/v3/surveys` instead requires `workspaceId` in the request
     body**, not as a query parameter. Single-resource endpoints
     (`GET`/`PATCH`/`DELETE /api/v3/surveys/{surveyId}`) locate the resource by
@@ -547,14 +552,6 @@ paths:
     $ref: paths/api_v3_creatives_{creativeId}_stats.yml
   /api/v3/action-classes:
     $ref: paths/api_v3_action-classes.yml
-  /api/v3/contact-attribute-keys:
-    $ref: paths/api_v3_contact-attribute-keys.yml
-  /api/v3/contacts:
-    $ref: paths/api_v3_contacts.yml
-  /api/v3/contacts/attribute-values:
-    $ref: paths/api_v3_contacts_attribute-values.yml
-  /api/v3/segments:
-    $ref: paths/api_v3_segments.yml
   /api/v3/tags:
     $ref: paths/api_v3_tags.yml
   /api/v3/tags/{tagId}:
@@ -569,6 +566,14 @@ paths:
     $ref: paths/api_v3_contact-directories.yml
   /api/v3/contact-directories/{contactDirectoryId}:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_attribute-values.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contact-attribute-keys.yml
+  /api/v3/contact-directories/{contactDirectoryId}/segments:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_segments.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:
