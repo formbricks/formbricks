@@ -69,6 +69,10 @@ const CONTRACT_IDS = {
   ATTRIBUTE_KEY_PLAN: "clctattributekeyplan0001",
   CONTACT_READ: "clctcontactread000000001",
   SEGMENT_READ: "clctsegmentread000000001",
+  // ENG-7746: the shared segment the patch survey is targeted with, and the one its `targetSavedSegment`
+  // example moves it to.
+  SEGMENT_TARGETING: "clctsegmenttargeting0001",
+  SEGMENT_ATTACH: "clctsegmentattach0000001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
   CHART_PATCH: "clctchartpatch0000000001",
@@ -492,6 +496,41 @@ async function seedContactsAndSegment(): Promise<void> {
 }
 
 /**
+ * ENG-7746: the patch survey is an app survey on a shared segment, so `PATCH /api/v3/surveys/{surveyId}`
+ * answers with both `targeting` shapes: `{ segmentId }` while the survey is on a saved segment (every
+ * example that leaves targeting alone, and `targetSavedSegment`, which the overrides point at
+ * `SEGMENT_ATTACH`), and `{ filters }` once `detachToOwnFilters` gives it filters of its own. A draft, so
+ * it needs no trigger (an app survey that isn't a draft needs one). Both segments name no survey in their
+ * filters and are seeded without filters, so moving the survey between them changes nothing else. Re-run,
+ * the seed puts the survey back on `SEGMENT_TARGETING`; the private segment a detach left is reused by the
+ * next one.
+ */
+async function seedPatchSurveyTargeting(): Promise<void> {
+  for (const [id, title] of [
+    [CONTRACT_IDS.SEGMENT_TARGETING, "Contract fixture — survey targeting"],
+    [CONTRACT_IDS.SEGMENT_ATTACH, "Contract fixture — segment to target"],
+  ] as const) {
+    const fields = {
+      title,
+      description: "Disposable fixture for the v3 API contract tests.",
+      isPrivate: false,
+      filters: [] satisfies TBaseFilters,
+      workspaceId: SEED_IDS.WORKSPACE,
+    };
+    await prisma.segment.upsert({ where: { id }, update: fields, create: { id, ...fields } });
+  }
+  await prisma.survey.update({
+    where: { id: CONTRACT_IDS.SURVEY_PATCH },
+    data: {
+      type: "app",
+      status: "draft",
+      segment: { connect: { id: CONTRACT_IDS.SEGMENT_TARGETING } },
+      updatedAt: CONTRACT_FIXTURE_UPDATED_AT,
+    },
+  });
+}
+
+/**
  * The Webhook Secret URL token of the webhook fixtures (ENG-7177). Not a secret: it only opens disposable
  * fixture workflows in a throwaway contract-test database. Stored, like a real one, only as its hash.
  */
@@ -888,6 +927,7 @@ async function main(): Promise<void> {
   });
 
   await seedContactsAndSegment();
+  await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
 
@@ -1024,7 +1064,12 @@ async function main(): Promise<void> {
       // Real data, so the 200 `{ updated }` body is checked and not only the empty scope-filtered one.
       // The call is idempotent, so the generated `lowQuality` / `null` alternate without drifting.
       batchSetResponsesOutcomeV3: { body: { ids: [CONTRACT_IDS.RESPONSE_OUTCOME] } },
-      patchSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_PATCH } },
+      // An app survey on a shared segment (seedPatchSurveyTargeting); `segmentId` points the
+      // `targetSavedSegment` example at another shared segment of the workspace's directory.
+      patchSurveyV3: {
+        path: { surveyId: CONTRACT_IDS.SURVEY_PATCH },
+        body: { segmentId: CONTRACT_IDS.SEGMENT_ATTACH },
+      },
       deleteSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_DELETE } },
       archiveSurveyV3: { path: { surveyId: CONTRACT_IDS.SURVEY_ARCHIVE } },
       // No `id`/`blockId` override on purpose — the survey is seeded with the example's own ids (see
