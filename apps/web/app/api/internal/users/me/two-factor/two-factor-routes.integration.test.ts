@@ -97,10 +97,13 @@ describe("turning 2FA on and off through the routes", () => {
     const current = (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.token;
     expect(current).toBeDefined();
     // The pre-6.3 removal wrote the database only: the flag and the row, not this session's cached user,
-    // which still says 2FA is on.
+    // which still says 2FA is on. It left old setup columns from before 6.3 behind, as a 5.2 turn-off did.
     await prisma.$transaction([
       prisma.twoFactor.deleteMany({ where: { userId: owner.userId } }),
-      prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: false } }),
+      prisma.user.update({
+        where: { id: owner.userId },
+        data: { twoFactorEnabled: false, twoFactorSecret: "legacy-secret", backupCodes: "legacy-codes" },
+      }),
     ]);
     await signIn(owner.email, owner.password); // another device, with the password alone now
     expect(await sessionTokens(owner.userId)).toHaveLength(2);
@@ -126,8 +129,11 @@ describe("turning 2FA on and off through the routes", () => {
     expect(confirmed.headers.getSetCookie().some((c) => c.split("=")[0].endsWith("session_token"))).toBe(
       false
     );
+    // Sign-in asks for the second factor, and the old columns are gone, so the fallback can't copy them back.
     expect(await prisma.user.findUnique({ where: { id: owner.userId } })).toMatchObject({
       twoFactorEnabled: true,
+      twoFactorSecret: null,
+      backupCodes: null,
     });
     // The other device is signed out; this one keeps its session and stays signed in.
     expect(await sessionTokens(owner.userId)).toEqual([current]);

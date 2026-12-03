@@ -3,8 +3,10 @@
  * place before the module under test loads), a transaction stub that records whether it committed, and the
  * fixtures a happy-path completion starts from. Each test file imports this before `../sso-recovery`.
  */
+// The shared deep Prisma mock (`vi.mock("@formbricks/database")`, reset before each test); the transaction
+// stub below is set after that reset.
+import { prisma } from "@/lib/__mocks__/database";
 import { afterEach, beforeEach, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { flushAfter } from "@/integration/after";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
@@ -30,15 +32,6 @@ vi.mock("next/server", async (importOriginal) =>
   (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
 );
 afterEach(flushAfter);
-
-vi.mock("@formbricks/database", () => ({
-  prisma: {
-    $transaction: vi.fn(),
-    user: {
-      findUnique: vi.fn(),
-    },
-  },
-}));
 
 vi.mock("@/lib/constants", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/constants")>();

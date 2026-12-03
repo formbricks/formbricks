@@ -60,16 +60,8 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     });
   });
 
-  // A session snapshot from before the legacy turn-off action still says 2FA is on, so Better Auth
-  // verifies the row but leaves the flag off; sign-in would then skip the second factor.
-  test("sets User.twoFactorEnabled itself and clears the old setup columns", async () => {
-    await confirm({ code: "123456" });
-
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: USER_ID, twoFactor: { is: { verified: true } } },
-      data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
-    });
-  });
+  // Setting the flag and clearing the old setup columns is asserted on the database: the stale-snapshot case
+  // in `two-factor-routes.integration.test.ts`, and `turnOnForSignIn` in `lib/two-factor-row.integration.test.ts`.
 
   test("carries on when setting the flag fails but Better Auth already set it", async () => {
     prisma.user.updateMany.mockRejectedValue(new Error("connection reset"));
