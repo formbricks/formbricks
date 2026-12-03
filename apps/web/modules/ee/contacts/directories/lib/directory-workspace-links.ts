@@ -83,8 +83,10 @@ export const getContactDirectoryTargetedSurveys = async (
               ROW_NUMBER() OVER (PARTITION BY "workspaceId", "visible" ORDER BY "name", "id") AS "position"
             FROM (
               SELECT s."id", s."name", s."workspaceId", s."status",
-                (s."workspaceId" = ANY(${readableWorkspaceIds}::text[])
-                  AND ${visibleSurveySqlPredicate(viewer.actor, "s")}) AS "visible"
+                -- COALESCE: the predicate's "or one they own" is NULL for a survey with no owner, and a
+                -- NULL "visible" would drop the survey from both the list and the hidden count.
+                COALESCE(s."workspaceId" = ANY(${readableWorkspaceIds}::text[])
+                  AND ${visibleSurveySqlPredicate(viewer.actor, "s")}, false) AS "visible"
               FROM "Survey" s
               JOIN "Segment" seg ON seg."id" = s."segmentId"
               WHERE s."workspaceId" IN (${Prisma.join(workspaces.map(({ id }) => id))})

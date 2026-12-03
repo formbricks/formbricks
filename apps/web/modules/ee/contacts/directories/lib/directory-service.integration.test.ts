@@ -487,6 +487,35 @@ describe("removing a workspace from a directory", () => {
     expect(entry.surveys.every(({ name }) => name.startsWith("Shared"))).toBe(true);
   });
 
+  test("counts an ownerless restricted survey as hidden from a member, not as nothing", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Busy"]);
+    const segment = await prisma.segment.create({
+      data: { title: "VIP", isPrivate: false, filters: filterOn("email"), workspaceId, directoryId },
+    });
+    const app = { workspaceId, type: "app" as const, status: "inProgress" as const, segmentId: segment.id };
+    await prisma.survey.createMany({
+      data: [
+        { ...app, name: "Shared" },
+        // No owner: the member's "or one they own" test is NULL for it, which must still read as hidden.
+        { ...app, name: "Ownerless restricted", visibility: "restricted" as const, ownerId: null },
+      ],
+    });
+
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, {
+      actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
+      readableWorkspaceIds: [workspaceId],
+    });
+
+    const [entry] = targeted?.workspaces ?? [];
+    expect(entry.totalCount).toBe(2);
+    expect(entry.hiddenCount).toBe(1);
+    expect(entry.surveys.map(({ name }) => name)).toEqual(["Shared"]);
+  });
+
   test("pauses nothing without the option", async () => {
     const organizationId = await createOrganization();
     const {
