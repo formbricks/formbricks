@@ -27,13 +27,13 @@ const NOT_HEX = /[^0-9a-f\s-]/i;
  */
 export const formatBackupCodeInput = (raw: string): string => {
   if (NOT_HEX.test(raw)) return raw;
-  if (OLD_CODE_HYPHEN.test(raw)) {
-    const hex = raw.replaceAll(/[^0-9a-f]/gi, "").slice(0, OLD_CODE_LENGTH);
+  const allHex = raw.replaceAll(/[^0-9a-f]/gi, "");
+  // More hex than an old code holds is a new code, wherever its hyphens were (a paste, say).
+  if (OLD_CODE_HYPHEN.test(raw) && allHex.length <= OLD_CODE_LENGTH) {
     // Keep the hyphen the user typed until the second group starts.
-    return hex.length > OLD_BACKUP_CODE_GROUPS[0]
-      ? hyphenateBackupCode(hex, OLD_BACKUP_CODE_GROUPS)
-      : `${hex}-`;
+    return allHex.length > OLD_BACKUP_CODE_GROUPS[0]
+      ? hyphenateBackupCode(allHex, OLD_BACKUP_CODE_GROUPS)
+      : `${allHex}-`;
   }
-  const hex = raw.replaceAll(/[^0-9a-f]/gi, "").slice(0, NEW_CODE_LENGTH);
-  return hyphenateBackupCode(hex, NEW_BACKUP_CODE_GROUPS);
+  return hyphenateBackupCode(allHex.slice(0, NEW_CODE_LENGTH), NEW_BACKUP_CODE_GROUPS);
 };

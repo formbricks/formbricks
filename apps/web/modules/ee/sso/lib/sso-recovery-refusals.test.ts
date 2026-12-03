@@ -200,6 +200,8 @@ describe("sso-recovery", () => {
     ).resolves.toBe("http://localhost:3000/environments/env_1");
 
     expect(syncSsoIdentityForUser).toHaveBeenCalledOnce();
+    // It was tried, and its failure didn't fail the recovery.
+    expect(finalizeSuccessfulSignIn).toHaveBeenCalledOnce();
   });
 
   /**

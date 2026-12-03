@@ -3,9 +3,10 @@
  * place before the module under test loads), a transaction stub that records whether it committed, and the
  * fixtures a happy-path completion starts from. Each test file imports this before `../sso-recovery`.
  */
-import { beforeEach, vi } from "vitest";
+import { afterEach, beforeEach, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import { flushAfter } from "@/integration/after";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { buildVerificationRequestedPath } from "@/modules/auth/lib/verification-links";
 import { createSsoRecoveryProof } from "../recovery-proof";
@@ -22,6 +23,13 @@ const mocks = vi.hoisted(() => ({
 }));
 
 export { mocks };
+
+// `after()` throws outside a request; queued here and run by `flushAfter()`, at the latest when the test ends,
+// so no test's work runs in the next one.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
+afterEach(flushAfter);
 
 vi.mock("@formbricks/database", () => ({
   prisma: {

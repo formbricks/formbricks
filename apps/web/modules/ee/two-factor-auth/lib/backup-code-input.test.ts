@@ -11,6 +11,10 @@ describe("formatBackupCodeInput", () => {
     ["A1B2 C3D4 E5F6 0718", "A1B2-C3D4-E5F6-0718"],
     ["a1b2-c3d4-e5f6-0718", "a1b2-c3d4-e5f6-0718"],
     ["a1b2c3d4e5f60718ffff", "a1b2-c3d4-e5f6-0718"],
+    // A hyphen after five characters, but more hex than an old code holds.
+    ["a1b2c-3d4e5f60718", "a1b2-c3d4-e5f6-0718"],
+    ["a1b2c-3d4e5f", "a1b2-c3d4-e5f"],
+    ["a1b2c-3d4e5ff", "a1b2-c3d4-e5ff"],
   ])("groups a new code in fours: %j → %j", (raw, formatted) => {
     expect(formatBackupCodeInput(raw)).toBe(formatted);
   });
@@ -19,7 +23,6 @@ describe("formatBackupCodeInput", () => {
     ["a1b2c-", "a1b2c-"],
     ["a1b2c-3", "a1b2c-3"],
     ["A1B2C-3D4E5", "A1B2C-3D4E5"],
-    ["a1b2c-3d4e5ff", "a1b2c-3d4e5"],
     ["a1b2c-3d-4e5", "a1b2c-3d4e5"],
   ])("keeps the user's 5-5 grouping for an old code: %j → %j", (raw, formatted) => {
     expect(formatBackupCodeInput(raw)).toBe(formatted);

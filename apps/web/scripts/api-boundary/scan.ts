@@ -207,12 +207,24 @@ const tokenEnd = (source: string, i: number, before: string): number | null => {
 /** A comment's stand-in: a space, plus its line breaks so line numbers still match the source. */
 const blankComment = (comment: string): string => " " + "\n".repeat(comment.split("\n").length - 1);
 
+/** A string that can be a directive: `"use server"`, `'use no memo'`. Anything else is only text. */
+const DIRECTIVE_STRING = /^(["'])use [\w ]+\1$/;
+
 /**
- * The source with its comments blanked out, so a commented-out handler or an `auth:` in a doc comment
- * counts for nothing. A linear scan rather than a regex: string and template literals are skipped intact,
- * so a `//` inside a URL string is not mistaken for a comment.
+ * A string or template literal with its contents blanked, quotes and line breaks kept: code quoted as an
+ * example (`'async function save() { "use server"; }'`) reads as nothing. Directive strings stay as they are,
+ * and so do regular expressions.
  */
-export const stripComments = (source: string): string => {
+const blankLiteral = (token: string): string => {
+  const quote = token[0];
+  if ((quote !== '"' && quote !== "'" && quote !== "`") || DIRECTIVE_STRING.test(token)) return token;
+  const closed = token.length > 1 && token.endsWith(quote);
+  const contents = token.slice(1, closed ? -1 : undefined).replaceAll(/[^\n]/g, " ");
+  return quote + contents + (closed ? quote : "");
+};
+
+/** The source with each comment blanked and each literal passed through `literal`. */
+const blankTokens = (source: string, literal: (token: string) => string): string => {
   const out: string[] = [];
   // What the look-back for a `/` reads: the end of the output so far. Every check needs at most a dozen
   // characters past any whitespace, and reading the whole output on each `/` would be quadratic. Trimmed
@@ -232,11 +244,25 @@ export const stripComments = (source: string): string => {
       continue;
     }
     const token = source.slice(i, end);
-    emit(isComment(token) ? blankComment(token) : token);
+    emit(isComment(token) ? blankComment(token) : literal(token));
     i = end;
   }
   return out.join("");
 };
+
+/**
+ * The source with its comments blanked out, so a commented-out handler or an `auth:` in a doc comment
+ * counts for nothing. A linear scan rather than a regex: string and template literals are skipped intact,
+ * so a `//` inside a URL string is not mistaken for a comment.
+ */
+export const stripComments = (source: string): string => blankTokens(source, (token) => token);
+
+/**
+ * The source as code alone: comments blanked as `stripComments` does, and string and template contents too
+ * (`blankLiteral`), so an export or a directive quoted inside a string isn't read as one. `stripComments`
+ * keeps literals because the route scan reads values from them (`auth: "session"`).
+ */
+export const stripCommentsAndLiterals = (source: string): string => blankTokens(source, blankLiteral);
 
 /** Each top-level `export` statement, from its keyword to the next one. */
 const splitExports = (source: string): string[] => {
@@ -366,7 +392,7 @@ const lineOf = (source: string, index: number) => source.slice(0, index).split("
 
 /** The server actions a module defines: exported ones in a `"use server"` module, inline ones anywhere. */
 export const readServerActions = (source: string): string[] => {
-  const code = stripComments(source);
+  const code = stripCommentsAndLiterals(source);
   // Tested on the stripped source, so a header comment above the directive doesn't hide the module.
   if (USE_SERVER.test(code)) {
     return [

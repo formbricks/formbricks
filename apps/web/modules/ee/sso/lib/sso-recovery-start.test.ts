@@ -9,6 +9,11 @@ import { startSsoRecovery } from "./sso-recovery";
 describe("sso-recovery", () => {
   test("preserves the recovery purpose when building the verification requested path", async () => {
     vi.mocked(sendVerificationEmail).mockResolvedValue(true);
+    // The real builder, so the page the user lands on is the one checked, not the arguments alone.
+    const links = await vi.importActual<typeof import("@/modules/auth/lib/verification-links")>(
+      "@/modules/auth/lib/verification-links"
+    );
+    vi.mocked(buildVerificationRequestedPath).mockImplementation(links.buildVerificationRequestedPath);
 
     const result = await startSsoRecovery({
       existingUser: {
@@ -44,7 +49,13 @@ describe("sso-recovery", () => {
       callbackUrl: "http://localhost:3000/api/auth/sso/recovery/complete?state=state-id",
       purpose: "sso_recovery",
     });
-    expect(result).toBe("/auth/verification-requested?token=email-token&purpose=sso_recovery");
+    const landing = new URL(result, "http://localhost");
+    expect(landing.pathname).toBe("/auth/verification-requested");
+    expect(landing.searchParams.get("token")).toBe("email-token");
+    expect(landing.searchParams.get("purpose")).toBe("sso_recovery");
+    expect(landing.searchParams.get("callbackUrl")).toBe(
+      "http://localhost:3000/api/auth/sso/recovery/complete?state=state-id"
+    );
   });
 
   test("records a failed recovery start when the verification email cannot be sent", async () => {

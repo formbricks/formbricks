@@ -209,7 +209,7 @@ describe("sso-recovery", () => {
    * would need the same Redis that just failed the delete and would strand the user until TTL if the
    * process died between claim and commit.
    */
-  test("a replayed completion relinks idempotently, stripping and sweeping nothing", async () => {
+  test("a Link that claims the intent after a failed spend relinks idempotently, stripping and sweeping nothing", async () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       id: "user_1",
       email: "john.doe@example.com",
@@ -221,14 +221,18 @@ describe("sso-recovery", () => {
     } as Awaited<ReturnType<typeof prisma.user.findUnique>>);
 
     // First completion: the account is unproven, so this is the one that strips and sweeps. Its delete
-    // fails, so the record stays readable and claimable for the second.
+    // fails, so the record stays readable, and it keeps its claim: no other request acts on the intent
+    // until that claim lapses.
     mocks.consumeSsoRecoveryIntent.mockResolvedValue(false);
     await completeWithValidProof({ stateId: "test-state", sessionUserId: "user_1" });
     expect(txUserUpdate).toHaveBeenCalled();
     expect(revokeUserSessionsExcept).toHaveBeenCalled();
+    expect(mocks.releaseClaim).not.toHaveBeenCalled();
 
-    // The delete failed, so the record is still there and the emailed link is spent again. The user
-    // row is now proven, exactly as the first completion left it.
+    // The claim has lapsed at its TTL, and a later Link takes a fresh one on the record that is still
+    // there. The user row is now proven, exactly as the first completion left it.
+    const laterRelease = vi.fn().mockResolvedValue(undefined);
+    mocks.claimSsoRecoveryIntent.mockResolvedValue({ kind: "claimed", release: laterRelease });
     vi.mocked(prisma.user.findUnique).mockResolvedValue({
       id: "user_1",
       email: "john.doe@example.com",
@@ -246,6 +250,7 @@ describe("sso-recovery", () => {
       "http://localhost:3000/environments/env_1"
     );
 
+    expect(mocks.claimSsoRecoveryIntent).toHaveBeenLastCalledWith("test-state");
     expect(syncSsoIdentityForUser).toHaveBeenCalledOnce(); // an upsert, so no second identity
     expect(txUserUpdate).not.toHaveBeenCalled(); // nothing left to strip
     expect(revokeUserSessionsExcept).not.toHaveBeenCalled(); // and so no second session sweep

@@ -8,6 +8,7 @@ import {
 import { describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
+import { flushAfter } from "@/integration/after";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
 import {
   sendSsoIdentityLinkedEmail,
@@ -179,6 +180,7 @@ describe("sso-recovery", () => {
       txAccountUpdateMany.mockResolvedValue({ count: 0 });
 
       await completeRecovery();
+      await flushAfter();
 
       expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
       expect(sendSsoIdentityLinkedEmail).toHaveBeenCalledTimes(1);
@@ -237,6 +239,9 @@ describe("sso-recovery", () => {
       vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(true);
 
       await completeRecovery();
+      // After the response, so a slow mail server can't hold the redirect.
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
+      await flushAfter();
 
       expect(sendSsoIdentityLinkedEmail).toHaveBeenCalledWith({
         email: "john.doe@example.com",
@@ -259,6 +264,7 @@ describe("sso-recovery", () => {
       } as never);
 
       await completeRecovery();
+      await flushAfter();
 
       expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalled();
       expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
@@ -270,6 +276,7 @@ describe("sso-recovery", () => {
 
       await expect(completeRecovery()).resolves.toBe("http://localhost:3000/environments/env_1");
       expect(finalizeSuccessfulSignIn).toHaveBeenCalled();
+      await flushAfter();
       expect(logger.error).toHaveBeenCalledWith(
         expect.objectContaining({ userId: "user_1", provider: "google" }),
         expect.stringContaining("linked a sign-in")
@@ -281,6 +288,7 @@ describe("sso-recovery", () => {
       vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(false);
 
       await completeRecovery();
+      await flushAfter();
 
       expect(logger.error).toHaveBeenCalledWith(
         { userId: "user_1", provider: "google" },

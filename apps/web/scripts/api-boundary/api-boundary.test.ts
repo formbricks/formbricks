@@ -220,6 +220,27 @@ export async function Page() {
     ]);
   });
 
+  test("doesn't count an inline action quoted inside a string or a template", () => {
+    expect(readServerActions(`const example = 'async function save() { "use server"; }';`)).toEqual([]);
+    expect(
+      readServerActions('const doc = `\nasync function save() {\n  "use server";\n}\n`;\nexport const x = 1;')
+    ).toEqual([]);
+  });
+
+  test('doesn\'t count an export quoted inside a template in a "use server" module', () => {
+    expect(
+      readServerActions(
+        '"use server";\nconst sample = `\nexport const sample = 1;\nexport { a as b };\n`;\nexport async function save() {}'
+      )
+    ).toEqual(["save"]);
+  });
+
+  test("still reads a directive after another directive, and the line it sits on", () => {
+    expect(
+      readServerActions(`const doc = "a\\nb";\nasync function save() {\n  'use no memo';\n  "use server";\n}`)
+    ).toEqual(["inline action at line 4"]);
+  });
+
   test("doesn't count a \"use server\" string that isn't a directive", () => {
     expect(readServerActions(`const flags = { "use server": true };\nconst label = "use server";`)).toEqual(
       []

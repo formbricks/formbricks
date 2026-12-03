@@ -258,10 +258,21 @@ describe("sso-recovery", () => {
         expect(mocks.consumeSsoRecoveryIntent).not.toHaveBeenCalled();
       });
 
-      test("a cancel gives its claim back after spending the intent", async () => {
-        await cancelSsoRecovery(proven());
+      test("a cancel holds its claim until the intent is spent, then gives it back", async () => {
+        let spend: (consumed: boolean) => void = () => undefined;
+        mocks.consumeSsoRecoveryIntent.mockImplementation(
+          () => new Promise<boolean>((resolve) => (spend = resolve))
+        );
 
-        expect(mocks.consumeSsoRecoveryIntent).toHaveBeenCalledWith("test-state");
+        const cancelled = cancelSsoRecovery(proven());
+
+        // Released any earlier, a Link could take the intent the cancel is spending.
+        await vi.waitFor(() => expect(mocks.consumeSsoRecoveryIntent).toHaveBeenCalledWith("test-state"));
+        expect(mocks.releaseClaim).not.toHaveBeenCalled();
+
+        spend(true);
+        await cancelled;
+
         expect(mocks.releaseClaim).toHaveBeenCalledTimes(1);
       });
     });

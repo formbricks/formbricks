@@ -106,9 +106,12 @@ Where to find the log:
 
 ### If accounts are unreadable
 
-1. **`reason` is `decrypt`: put the right key back.** Set the `ENCRYPTION_KEY` the instance used before and
-   restart. Formbricks copies a skipped setup the next time that user signs in, so nobody has to set two-factor
-   authentication up again.
+1. **`reason` is `decrypt`: put the right key back.** Set the `ENCRYPTION_KEY` the instance used before, then
+   recreate the app so it reads the key. On Docker Compose and one-click, run
+   `docker compose up -d --force-recreate formbricks` in the installation's `formbricks/` directory: a plain
+   restart (`./formbricks.sh restart`) keeps the old environment. On Kubernetes, deploy the changed Secret
+   through Helm or GitOps. Formbricks copies a skipped setup the next time that user signs in, so nobody has to
+   set two-factor authentication up again.
 2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, or the key is lost: reset two-factor
    authentication for each affected user.** A few `secret_shape` rows among many `decrypt` rows still point to the
    key: fix the key first. On an instance with only one or two setups, try the old key first anyway: a wrong key

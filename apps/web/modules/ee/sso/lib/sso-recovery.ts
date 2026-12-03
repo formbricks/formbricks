@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { prisma } from "@formbricks/database";
 import type { IdentityProvider } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
@@ -238,7 +239,8 @@ export const completeSsoRecovery = async ({
   // One mail per recovery: the factors-removed mail when the recovery stripped credentials (it already
   // says a single sign-on sign-in happened), otherwise a notice that a sign-in method was added (ENG-7420).
   const factorsRemovedMailDue = await notifyRemovedFactors(user, reclaimed);
-  if (!factorsRemovedMailDue) await notifyIdentityLinked(user, provider);
+  // After the response: the link has committed, and a slow mail server must not hold the redirect.
+  if (!factorsRemovedMailDue) after(() => notifyIdentityLinked(user, provider));
 
   try {
     await finalizeSuccessfulSignIn({

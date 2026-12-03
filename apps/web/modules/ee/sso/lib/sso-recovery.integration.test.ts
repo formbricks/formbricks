@@ -15,6 +15,11 @@ import {
   getApiKeyWithPermissions,
 } from "@/modules/organization/settings/api-keys/lib/api-key";
 
+// Completing a recovery queues its notice with `after()`, which throws outside a request.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
+
 /**
  * The real red-green proof for ENG-2557, against real Postgres and real Redis.
  *

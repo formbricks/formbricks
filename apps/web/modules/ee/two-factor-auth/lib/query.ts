@@ -7,17 +7,21 @@ export type TTwoFactorStatus = {
   hasPendingSetup: boolean;
 };
 
+/** The status entry: the status, and when the server read the page status it was last seeded from. */
+export type TCachedTwoFactorStatus = TTwoFactorStatus & { readAt: number };
+
 export const twoFactorKeys = {
   all: ["two-factor"] as const,
   status: () => [...twoFactorKeys.all, "status"] as const,
 };
 
 /**
- * Writes what a 2FA response proved into the status entry, keeping the fields it said nothing about. No
- * entry, no write: the status is seeded from the page, and a response can't stand in for the whole of it.
+ * Writes what a 2FA response proved into the status entry, keeping the fields it said nothing about (its
+ * `readAt` included). No entry, no write: the status is seeded from the page, and a response can't stand in
+ * for the whole of it.
  */
 export const updateTwoFactorStatus = (queryClient: QueryClient, change: Partial<TTwoFactorStatus>): void => {
-  queryClient.setQueryData<TTwoFactorStatus>(twoFactorKeys.status(), (current) =>
+  queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), (current) =>
     current ? { ...current, ...change } : current
   );
 };
