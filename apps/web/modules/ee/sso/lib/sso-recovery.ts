@@ -78,6 +78,9 @@ export const startSsoRecovery = async ({
   const originalCallbackUrl = resolveRecoveryCallbackUrl(callbackUrl);
   // The step a failed start stopped at, which is what the audit records: never the error's message, since
   // a mailer error's can carry the recipient address or the SMTP response. The caller still gets the error.
+  // `intent_creation_failed` covers storing the intent and building its completion link;
+  // `verification_email_failed` the mail; `verification_link_failed` the "check your inbox" page link the
+  // sign-in is sent to, after the mail went out.
   let failureReason: "intent_creation_failed" | "verification_email_failed" | "verification_link_failed" =
     "intent_creation_failed";
 
