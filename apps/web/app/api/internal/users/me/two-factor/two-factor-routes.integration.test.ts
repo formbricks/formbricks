@@ -188,6 +188,50 @@ describe("turning 2FA on and off through the routes", () => {
     ]);
   });
 
+  test("a confirmation that mints no session keeps this one: a session cached before a pre-6.3 removal", async () => {
+    const owner = await seedOwner("stale");
+    const { cookie: signedIn } = await signIn(owner.email, owner.password);
+    const { cookie } = await turnOn(owner, signedIn);
+    const current = (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.token;
+    expect(current).toBeDefined();
+    // The pre-6.3 removal wrote the database only: the flag and the row, not this session's cached user,
+    // which still says 2FA is on.
+    await prisma.$transaction([
+      prisma.twoFactor.deleteMany({ where: { userId: owner.userId } }),
+      prisma.user.update({ where: { id: owner.userId }, data: { twoFactorEnabled: false } }),
+    ]);
+    await signIn(owner.email, owner.password); // another device, with the password alone now
+    expect(await sessionTokens(owner.userId)).toHaveLength(2);
+
+    const enrolled = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: owner.password },
+      cookie,
+    });
+    expect(enrolled.status).toBe(201);
+    advanceSteps(1);
+    const confirmed = await callTwoFactorRoute(CONFIRM, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment/confirmation",
+      body: { code: codeAt(enrolled.body.data.secret) },
+      cookie,
+    });
+
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.data.backupCodes).toHaveLength(10);
+    // The path under test: Better Auth saw 2FA on in the cached user and minted no session.
+    expect(confirmed.headers.getSetCookie().some((c) => c.split("=")[0].endsWith("session_token"))).toBe(
+      false
+    );
+    expect(await prisma.user.findUnique({ where: { id: owner.userId } })).toMatchObject({
+      twoFactorEnabled: true,
+    });
+    // The other device is signed out; this one keeps its session and stays signed in.
+    expect(await sessionTokens(owner.userId)).toEqual([current]);
+    expect((await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.token).toBe(current);
+  });
+
   test("turning off with a backup code clears every store, signs the other sessions out and mails the user", async () => {
     const owner = await seedOwner("off");
     const { cookie: first } = await signIn(owner.email, owner.password);

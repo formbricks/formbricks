@@ -38,7 +38,7 @@ import {
 } from "@/modules/auth/lib/two-factor-error-codes";
 import { getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody, TTwoFactorRemovalBody } from "../schemas";
-import { readNewSessionToken, withSetCookies } from "./session-cookies";
+import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange } from "./side-effects";
 import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
 
@@ -314,7 +314,7 @@ export async function confirmTwoFactorEnrollmentOperation({
   await afterTwoFactorChange({
     user,
     change: "enabled",
-    keepSessionToken: await readNewSessionToken(setCookies),
+    keepSessionToken: await readSessionTokenToKeep(user.id, setCookies),
   });
   const response = backupCodes
     ? successResponse({ backupCodes }, { requestId: context.requestId })
@@ -436,7 +436,7 @@ export async function removeTwoFactorOperation({
   await afterTwoFactorChange({
     user,
     change: "disabled",
-    keepSessionToken: await readNewSessionToken(setCookies),
+    keepSessionToken: await readSessionTokenToKeep(user.id, setCookies),
   });
   return withSetCookies(noContentResponse({ requestId: context.requestId }), setCookies);
 }

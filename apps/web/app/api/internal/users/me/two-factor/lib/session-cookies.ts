@@ -1,5 +1,8 @@
 import "server-only";
+import { headers } from "next/headers";
 import { auth } from "@/modules/auth/lib/auth";
+import { getActiveSessionByToken } from "@/modules/auth/lib/proxy-session";
+import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
 
 /** The cookie a `Set-Cookie` value sets: its name and raw value, before any attribute. */
 const parseSetCookie = (setCookie: string): { name: string; value: string } | null => {
@@ -18,7 +21,7 @@ const parseSetCookie = (setCookie: string): { name: string; value: string } | nu
  * The cookie is signed (`<token>.<signature>`, URL-encoded). The signature is not checked here: the value
  * comes from Better Auth in this process, not from the request, and it only picks which session to spare.
  */
-export const readNewSessionToken = async (setCookieHeaders: Headers): Promise<string | null> => {
+const readNewSessionToken = async (setCookieHeaders: Headers): Promise<string | null> => {
   const { authCookies } = await auth.$context;
   const sessionCookieName = authCookies.sessionToken.name;
   // The last one wins, as in the browser: a hook that refreshed the old session can set it first.
@@ -30,6 +33,27 @@ export const readNewSessionToken = async (setCookieHeaders: Headers): Promise<st
   const signed = decodeURIComponent(value);
   const dot = signed.lastIndexOf(".");
   return dot > 0 ? signed.slice(0, dot) : null;
+};
+
+/**
+ * The session to keep when a 2FA change signs the user's other sessions out: the one Better Auth minted for
+ * this browser, or, when it minted none, this request's own session if it is still live and the user's.
+ *
+ * Better Auth replaces the session only when the session's cached user says 2FA is off (`verifyTOTP`). A
+ * session cached before a pre-6.3 removal still says it is on, though the database says off, so the
+ * confirmation that turns it back on mints no session; without this fallback the caller would be signed
+ * out with the rest. `null` only when neither exists: then every session goes.
+ */
+export const readSessionTokenToKeep = async (
+  userId: string,
+  setCookieHeaders: Headers
+): Promise<string | null> => {
+  const minted = await readNewSessionToken(setCookieHeaders);
+  if (minted) return minted;
+  // The signed cookie the request came with, checked against the live session row, as proxy checks it.
+  const current = getSessionTokenFromCookieHeader((await headers()).get("cookie"));
+  const live = await getActiveSessionByToken(current);
+  return live?.userId === userId ? current : null;
 };
 
 /**
