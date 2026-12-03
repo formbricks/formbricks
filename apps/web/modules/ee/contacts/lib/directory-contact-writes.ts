@@ -86,9 +86,10 @@ const refuse = <T>(refusal: TDirectoryContactWriteRefusal): TDirectoryContactWri
 
 /**
  * Holds, until the transaction ends, one advisory lock per unique value it writes. Taken in a fixed
- * order, so two writes over the same pair of values can't deadlock.
+ * order, so two writes over the same pair of values can't deadlock. The bulk upsert takes the same locks
+ * (`directory-contact-bulk-upsert`), so it serializes with these writes on every value they share.
  */
-const lockUniqueValues = async (
+export const lockUniqueValues = async (
   tx: TTransaction,
   directoryId: string,
   values: readonly (readonly [TContactDirectoryMatchingKey, string])[]
