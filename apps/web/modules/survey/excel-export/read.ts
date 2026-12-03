@@ -62,10 +62,10 @@ export interface TExcelExportRead {
   /** Rows whose key an earlier row already has: the first one is read. 1-based. */
   duplicateRows: number[];
   /**
-   * The codes of language columns left unread because another column names the same language (a 6.2
-   * export only: this version's meta sheet names each column once), for the import to report.
+   * The headers of language columns left unread because another column holds their texts (a 6.2 export
+   * only: this version's meta sheet names each column once), for the import to report.
    */
-  ignoredLanguages: string[];
+  ignoredColumns: string[];
 }
 
 /**
@@ -103,7 +103,7 @@ interface TMeta {
 /** The columns `readTextRows` reads, found in the texts sheet's header row. */
 interface TColumns {
   languages: TExcelExportLanguageColumn[];
-  ignoredLanguages: string[];
+  ignoredColumns: string[];
   questionIdColumn: number | null;
   typeColumn: number | null;
 }
@@ -178,7 +178,7 @@ const findEarlierColumns = (header: readonly string[]): TColumns => {
   if (!found) throw excelExportNotRecognized("The texts sheet's header names no default text column");
   return {
     languages: found.languages,
-    ignoredLanguages: found.ignored,
+    ignoredColumns: found.ignored,
     questionIdColumn: EARLIER_QUESTION_ID_COLUMN,
     typeColumn: EARLIER_TYPE_COLUMN,
   };
@@ -192,7 +192,7 @@ const findColumns = (header: readonly string[], layout: TColumnLayout): TColumns
       code,
       column: findColumn(header, exported),
     })),
-    ignoredLanguages: [],
+    ignoredColumns: [],
     questionIdColumn: findColumn(header, layout.questionIdHeader),
     typeColumn: findColumn(header, layout.typeHeader),
   };
@@ -232,7 +232,7 @@ export const excelExportFromBook = (book: XLSX.WorkBook): TExcelExportRead => {
   const columns = findColumns(rows[headerIndex], meta.columns);
   return {
     languages: columns.languages,
-    ignoredLanguages: columns.ignoredLanguages,
+    ignoredColumns: columns.ignoredColumns,
     locale: meta.locale,
     surveyId: meta.surveyId,
     updatedAt: meta.updatedAt,

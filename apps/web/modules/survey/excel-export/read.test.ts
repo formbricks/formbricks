@@ -316,7 +316,7 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
     ).toBe("not_recognized");
   });
 
-  test("reads a language named twice from its first column, as this version's headers are", () => {
+  test("reads a language named twice from the column 6.2 wrote, and reports the other", () => {
     const languages = read(earlier()).languages;
     const twice = earlier(
       editExcelExport(exported(), (rows) =>
@@ -325,8 +325,38 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
     );
 
     expect(read(twice).languages).toEqual(languages);
-    expect(read(twice).ignoredLanguages).toEqual(["de"]);
-    expect(read(earlier()).ignoredLanguages).toEqual([]);
+    expect(read(twice).ignoredColumns).toEqual(["German (de) – geprüft"]);
+    expect(read(earlier()).ignoredColumns).toEqual([]);
+  });
+
+  test("reads a language from the column 6.2 wrote, past a reviewer's column for it in front", () => {
+    const languages = read(earlier()).languages;
+    const inFront = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [
+          ...row.slice(0, 4),
+          index === 0 ? `${row[4]} – geprüft` : "geprüft",
+          ...row.slice(4),
+        ])
+      )
+    );
+
+    const sheet = read(inFront);
+    expect(sheet.languages).toEqual(
+      languages.map((language) => (language.code === "de" ? { ...language, column: 5 } : language))
+    );
+    expect(sheet.ignoredColumns).toEqual(["German (de) – geprüft"]);
+  });
+
+  test("reports a column whose header names `(default)`, which is no language", () => {
+    const noted = earlier(
+      editExcelExport(exported(), (rows) =>
+        rows.map((row, index) => [...row, index === 0 ? "Reviewed (default)" : "ok"])
+      )
+    );
+
+    expect(read(noted).languages).toEqual(read(earlier()).languages);
+    expect(read(noted).ignoredColumns).toEqual(["Reviewed (default)"]);
   });
 
   test("reads the default text from the column 6.2 marked, never from a Text column a reviewer put in front", () => {
@@ -345,7 +375,7 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
       { code: "en", column: 4 },
       { code: "de", column: 5 },
     ]);
-    expect(sheet.ignoredLanguages).toEqual(["default"]);
+    expect(sheet.ignoredColumns).toEqual(["Text"]);
   });
 
   test("reads the default language from the column 6.2 marked, past a plain copy of it", () => {
@@ -415,15 +445,15 @@ describe("excelExportFromBook, on an export 6.2 wrote (format 1, ENG-7065)", () 
 
 describe("readEarlierLanguageHeader", () => {
   test.each([
-    ["English (en) — default", { code: "en", isDefault: true }],
-    ["English (en)   —   default ", { code: "en", isDefault: true }],
-    ["Svenska (sv) – standard", { code: "sv", isDefault: true }],
-    ["Deutsch (de) – geprüft", { code: "de", isDefault: false }],
-    ["Notes (internal) by Anna", { code: "internal", isDefault: false }],
-    ["Deutsch (de)", { code: "de", isDefault: false }],
-    ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false }],
-    ["英語(en)— デフォルト", { code: "en", isDefault: true }],
-    ["英語（en）", { code: "en", isDefault: false }],
+    ["English (en) — default", { code: "en", isDefault: true, isBare: false }],
+    ["English (en)   —   default ", { code: "en", isDefault: true, isBare: false }],
+    ["Svenska (sv) – standard", { code: "sv", isDefault: true, isBare: false }],
+    ["Deutsch (de) – geprüft", { code: "de", isDefault: false, isBare: false }],
+    ["Notes (internal) by Anna", { code: "internal", isDefault: false, isBare: false }],
+    ["Deutsch (de)", { code: "de", isDefault: false, isBare: true }],
+    ["English (United Kingdom) (en-GB)", { code: "en-GB", isDefault: false, isBare: true }],
+    ["英語(en)— デフォルト", { code: "en", isDefault: true, isBare: false }],
+    ["英語（en）", { code: "en", isDefault: false, isBare: true }],
     ["Text", null],
     ["Logic", null],
     ["()", null],

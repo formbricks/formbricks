@@ -8,13 +8,18 @@ export type TSkippedLanguageCause = "not_in_survey" | "duplicate";
  * Where each of the sheet's language columns goes in the survey: `default` for the default language's
  * text, a code for a translation, or `null` when it is left out, with the cause in `skipped`: a language
  * the survey no longer has, or one an earlier column already writes (two columns for the default text,
- * say), which never silently overwrites it. Both formats are read with the default language first, so the
+ * say), which never silently overwrites it. `missing` lists the survey's languages a 6.2 export has no
+ * column for, as `column_missing`. Both formats are read with the default language first, so the
  * first column is the default's whenever the survey has no languages, or still has that one as its default.
  */
 export const getTextKeys = (
   read: TExcelExportRead,
   survey: TSurvey
-): { keys: Map<string, string | null>; skipped: { code: string; cause: TSkippedLanguageCause }[] } => {
+): {
+  keys: Map<string, string | null>;
+  skipped: { code: string; cause: TSkippedLanguageCause }[];
+  missing: string[];
+} => {
   const defaultCode = survey.languages.find((language) => language.default)?.language.code;
   const codes = new Set(survey.languages.map(({ language }) => language.code));
   const keys = new Map<string, string | null>();
@@ -40,5 +45,14 @@ export const getTextKeys = (
     if (key === null) skipped.push({ code, cause: "not_in_survey" });
     else taken.add(key);
   });
-  return { keys, skipped };
+  // A 6.2 export names its columns in its header only: a survey language no column writes had its header
+  // changed (or was added since the export), and is reported as this version's export reports it.
+  const written = new Set(keys.values());
+  const missing =
+    read.locale === null
+      ? survey.languages
+          .map(({ language }) => language.code)
+          .filter((code) => !written.has(code === defaultCode ? "default" : code))
+      : [];
+  return { keys, skipped, missing };
 };

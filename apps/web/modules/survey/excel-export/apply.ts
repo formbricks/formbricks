@@ -112,6 +112,7 @@ class ExcelExportApplication {
   private readonly createdElements = new Set<string>();
   private readonly textKeys: Map<string, string | null>;
   private readonly skippedLanguages: { code: string; cause: TSkippedLanguageCause }[];
+  private readonly missingLanguages: string[];
   private readonly textsByKey: Map<string, TSurveyText>;
   /**
    * Where each stored text of the copy is written: the text object itself, not its index path. A question
@@ -131,6 +132,7 @@ class ExcelExportApplication {
     const textKeys = getTextKeys(context.read, source);
     this.textKeys = textKeys.keys;
     this.skippedLanguages = textKeys.skipped;
+    this.missingLanguages = textKeys.missing;
     // Every text the survey has, empty or not: a translation may fill a text the export showed empty.
     this.textsByKey = new Map(walkSurveyTexts(source).map((text) => [text.key, text]));
     this.writeTargets = new Map(
@@ -147,11 +149,18 @@ class ExcelExportApplication {
         this.issues.push({ code: "sheet_language_skipped", severity: "warning", params: { code, cause } });
       }
     }
-    for (const code of read.ignoredLanguages) {
+    for (const code of read.ignoredColumns) {
       this.issues.push({
         code: "sheet_language_skipped",
         severity: "warning",
         params: { code, cause: "duplicate" },
+      });
+    }
+    for (const code of this.missingLanguages) {
+      this.issues.push({
+        code: "sheet_language_skipped",
+        severity: "warning",
+        params: { code, cause: "column_missing" },
       });
     }
     for (const row of read.duplicateRows) this.skip(row, "duplicate_key");

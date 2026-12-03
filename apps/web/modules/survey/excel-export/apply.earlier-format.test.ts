@@ -205,7 +205,7 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
         {
           code: "sheet_language_skipped",
           severity: "warning",
-          params: { code: "default", cause: "duplicate" },
+          params: { code: "Text", cause: "duplicate" },
         },
       ])
     );
@@ -221,7 +221,30 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
     expect(JSON.stringify(applied.survey)).not.toContain("geprüft");
     expect(applied.issues).toEqual(
       expect.arrayContaining([
-        { code: "sheet_language_skipped", severity: "warning", params: { code: "de", cause: "duplicate" } },
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "German (de) – geprüft", cause: "duplicate" },
+        },
+      ])
+    );
+  });
+
+  test("reports a language whose column lost its code, rather than dropping its edits silently", async () => {
+    const applied = await importSheet(
+      (rows) =>
+        rows.map((row, index) => (index === 0 ? row.with(DE, "German – reviewed") : row.with(DE, "geprüft"))),
+      { bytes: earlier() }
+    );
+
+    expect(applied.survey.blocks).toEqual(SURVEY.blocks);
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "column_missing" },
+        },
       ])
     );
   });

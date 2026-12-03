@@ -106,9 +106,12 @@ export const EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES: ReadonlySet<string> = new Se
  * (`{name} ({code})`; CJK locales with no space, full-width parentheses accepted too), and whether it is
  * the default language's, the only header 6.2 wrote with text after the code: one of
  * `EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES`. Any other text after the code, such as a reviewer's
- * (`Deutsch (de) – geprüft`), leaves it a language's column. `null` when the header names no code.
+ * (`Deutsch (de) – geprüft`), leaves it a language's column; `isBare` says nothing follows the code, as
+ * 6.2 wrote every other language's header. `null` when the header names no code.
  */
-export const readEarlierLanguageHeader = (header: string): { code: string; isDefault: boolean } | null => {
+export const readEarlierLanguageHeader = (
+  header: string
+): { code: string; isDefault: boolean; isBare: boolean } | null => {
   const match = [...header.matchAll(/[(（]([^()（）]+)[)）]/gu)].at(-1);
   const code = match?.[1]?.trim();
   if (!match || !code) return null;
@@ -116,7 +119,7 @@ export const readEarlierLanguageHeader = (header: string): { code: string; isDef
     .slice(match.index + match[0].length)
     .trim()
     .replaceAll(/\s+/gu, " ");
-  return { code, isDefault: EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES.has(suffix) };
+  return { code, isDefault: EXCEL_EXPORT_EARLIER_DEFAULT_SUFFIXES.has(suffix), isBare: suffix === "" };
 };
 
 /**
@@ -153,27 +156,43 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  * - a survey with languages: the one header ending in 6.2's default marker (` — default`, in the export's
  *   language), then every other header naming a code.
  *
- * A code is read from one column only, its first as this version's headers are, or the one 6.2 marked as
- * the default text's: another, such as a reviewer's `Deutsch (de) – geprüft` beside the exported
- * `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts: its code is
- * returned in `ignored`, for the import to report.
+ * A code is read from one column only, the one whose header has 6.2's shape: its default marker, else
+ * nothing after the code, else the first. Another, such as a reviewer's `Deutsch (de) – geprüft` beside
+ * the exported `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts.
  * `(default)` names no language: 6.2 never wrote it, and read as a code it would write over the default
- * text. A code is only checked against the survey's languages when the sheet is applied, so a column
+ * text. Each column left unread this way is returned in `ignored`, by its header, for the import to report. A code is only checked against the survey's languages when the sheet is applied, so a column
  * naming none of them is reported, never written. The one rule the server's reader and the import
  * dialog's check in the browser share.
  */
 export const findEarlierLanguageColumns = (
   header: readonly string[]
 ): { languages: { code: string; column: number }[]; ignored: string[] } | null => {
-  const coded = new Map<string, { code: string; column: number; isDefault: boolean }>();
+  // Which of two columns naming one code is the export's own: 6.2's default marker, then a header with
+  // nothing after the code (6.2's shape for every other language), then the first.
+  const rank = ({ isDefault, isBare }: { isDefault: boolean; isBare: boolean }): number => {
+    if (isDefault) return 2;
+    return isBare ? 1 : 0;
+  };
+  const coded = new Map<string, { code: string; column: number; isDefault: boolean; isBare: boolean }>();
   const ignored: string[] = [];
   for (let column = EARLIER_FIRST_LANGUAGE_COLUMN; column < header.length; column += 1) {
-    const read = readEarlierLanguageHeader(header[column] ?? "");
-    if (!read || read.code === "default") continue;
-    // A code's first column, unless a later one is the one 6.2 marked as the default text's.
+    const text = (header[column] ?? "").trim();
+    const read = readEarlierLanguageHeader(text);
+    if (!read) continue;
+    // `(default)` names no language: a column claiming the default text that 6.2's own column holds.
+    if (read.code === "default") {
+      ignored.push(text);
+      continue;
+    }
     const taken = coded.get(read.code);
-    if (taken) ignored.push(read.code);
-    if (!taken || (read.isDefault && !taken.isDefault)) coded.set(read.code, { ...read, column });
+    if (!taken) {
+      coded.set(read.code, { ...read, column });
+    } else if (rank(read) > rank(taken)) {
+      ignored.push((header[taken.column] ?? "").trim());
+      coded.set(read.code, { ...read, column });
+    } else {
+      ignored.push(text);
+    }
   }
   const columns = [...coded.values()];
   const defaults = columns.filter(({ isDefault }) => isDefault);
@@ -187,6 +206,6 @@ export const findEarlierLanguageColumns = (
     return { languages: [{ code: "default", column: EARLIER_FIRST_LANGUAGE_COLUMN }, ...others], ignored };
   }
   if (defaults.length !== 1) return null;
-  if (hasTextColumn) ignored.push("default");
+  if (hasTextColumn) ignored.push((header[EARLIER_FIRST_LANGUAGE_COLUMN] ?? "").trim());
   return { languages: [{ code: defaults[0].code, column: defaults[0].column }, ...others], ignored };
 };
