@@ -73,6 +73,25 @@ describe("acquireLock", () => {
     expect(mocks.tryLock).toHaveBeenCalledTimes(4);
   });
 
+  test("starts no attempt when the retry timer fires after the wait is over", async () => {
+    let now = 0;
+    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    mocks.tryLock.mockResolvedValue({ ok: true, data: false });
+    try {
+      const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 1_000 }, LABEL);
+      await vi.advanceTimersByTimeAsync(0);
+      // The event loop stalls: the 250 ms retry timer fires at 1,100 ms.
+      now = 1_100;
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(await pending).toEqual({ status: "busy" });
+      expect(mocks.tryLock).toHaveBeenCalledOnce();
+    } finally {
+      clock.mockRestore();
+    }
+  });
+
   test("with a wait shorter than one retry, tries once", async () => {
     vi.useFakeTimers();
     mocks.tryLock.mockResolvedValue({ ok: true, data: false });
