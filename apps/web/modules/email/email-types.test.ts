@@ -122,11 +122,25 @@ const senders: [string, () => Promise<unknown>][] = [
   ["sso_identity_linked", () => sendSsoIdentityLinkedEmail({ email, locale, providerName: "Microsoft" })],
   [
     "two_factor_enabled",
-    () => sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "enabled" }),
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "enabled",
+        otherSessionsSignedOut: true,
+      }),
   ],
   [
     "two_factor_disabled",
-    () => sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "disabled" }),
+    () =>
+      sendTwoFactorChangedEmail({
+        userId: "user",
+        email,
+        locale,
+        change: "disabled",
+        otherSessionsSignedOut: true,
+      }),
   ],
   [
     "data_retention_notice",
@@ -329,7 +343,13 @@ describe("email source attribution", () => {
       const { WEBAPP_URL } = await import("@/lib/constants");
       constants.passwordResetDisabled = passwordResetDisabled;
       try {
-        await sendTwoFactorChangedEmail({ userId: "user", email, locale, change: "disabled" });
+        await sendTwoFactorChangedEmail({
+          userId: "user",
+          email,
+          locale,
+          change: "disabled",
+          otherSessionsSignedOut: true,
+        });
       } finally {
         constants.passwordResetDisabled = false;
       }

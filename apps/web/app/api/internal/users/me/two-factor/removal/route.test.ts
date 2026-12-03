@@ -65,7 +65,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       keepSessionToken: NEW_TOKEN,
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
-      expect.objectContaining({ change: "disabled" })
+      expect.objectContaining({ change: "disabled", otherSessionsSignedOut: true })
     );
   });
 

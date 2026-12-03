@@ -46,6 +46,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
       email: "ada@example.com",
       locale: "en-US",
       change: "enabled",
+      otherSessionsSignedOut: true,
     });
   });
 
@@ -229,13 +230,15 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     );
   });
 
-  test("still answers success when signing the other sessions out fails, and still emails", async () => {
+  test("still answers success when signing the other sessions out fails, and emails without claiming it", async () => {
     mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
 
     const response = await confirm({ code: "123456" });
 
     expect(response.status).toBe(200);
-    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
+    expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
+      expect.objectContaining({ change: "enabled", otherSessionsSignedOut: false })
+    );
   });
 
   // Fail closed: without the new token there is no telling the current session from the others.

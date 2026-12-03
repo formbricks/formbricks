@@ -90,17 +90,21 @@ export const sendTwoFactorChangedEmail = async ({
   email,
   locale,
   change,
+  otherSessionsSignedOut,
 }: {
   userId: string;
   email: string;
   locale: TUserLocale;
   change: "enabled" | "disabled";
+  /** Whether the change's sweep signed the other sessions out; the mail claims it only then. */
+  otherSessionsSignedOut: boolean;
 }): Promise<boolean> => {
   const t = await getTranslate(locale);
   const html = await renderTwoFactorChangedEmail({
     change,
     securitySettingsLink: `${WEBAPP_URL}${SECURITY_SETTINGS_PATH}`,
     passwordResetLink: PASSWORD_RESET_DISABLED ? undefined : `${WEBAPP_URL}/auth/forgot-password`,
+    otherSessionsSignedOut,
     t,
     ...legalProps,
   });

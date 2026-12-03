@@ -38,6 +38,7 @@ export const exampleData = {
     change: "enabled" as const,
     securitySettingsLink: "https://app.formbricks.com/account/settings/profile",
     passwordResetLink: "https://app.formbricks.com/auth/forgot-password",
+    otherSessionsSignedOut: true,
   },
 
   ssoRecoveryEmail: {

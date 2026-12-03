@@ -39,18 +39,21 @@ interface TwoFactorChangedEmailProps extends TEmailTemplateLegalProps {
    * sends nothing.
    */
   readonly passwordResetLink?: string;
+  /** Whether the other sessions were signed out; the mail says so only when they were. */
+  readonly otherSessionsSignedOut: boolean;
   readonly t?: TFunction;
 }
 
 /**
  * Sent to the account's own address when two-factor authentication is turned on or off (ENG-1825). It says
- * what changed and that every other session was signed out, and nothing about when, where or from which
+ * what changed and, when it happened, that every other session was signed out, and nothing about when, where or from which
  * device: the mail goes to whoever reads the inbox, and the account's security settings show the rest.
  */
 export function TwoFactorChangedEmail({
   change,
   securitySettingsLink,
   passwordResetLink,
+  otherSessionsSignedOut,
   t = mockT,
   ...legalProps
 }: Readonly<TwoFactorChangedEmailProps>): React.JSX.Element {
@@ -60,7 +63,9 @@ export function TwoFactorChangedEmail({
       <Container>
         <Heading>{copy.heading}</Heading>
         <Text className="text-sm">{copy.text}</Text>
-        <Text className="text-sm">{t("emails.two_factor_changed_email_signed_out")}</Text>
+        {otherSessionsSignedOut ? (
+          <Text className="text-sm">{t("emails.two_factor_changed_email_signed_out")}</Text>
+        ) : null}
         <EmailButton href={securitySettingsLink} label={t("emails.review_security_settings")} />
         {passwordResetLink ? (
           <Text className="mb-0 text-sm">

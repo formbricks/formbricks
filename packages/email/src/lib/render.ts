@@ -102,6 +102,7 @@ export async function renderTwoFactorChangedEmail(
     change: TTwoFactorChange;
     securitySettingsLink: string;
     passwordResetLink?: string;
+    otherSessionsSignedOut: boolean;
     t: TFunction;
   } & TEmailTemplateLegalProps
 ): Promise<string> {

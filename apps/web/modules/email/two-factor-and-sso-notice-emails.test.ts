@@ -22,7 +22,13 @@ const unresolvedKeys = (html: string): string[] => html.match(/emails\.[a-z0-9_]
 
 describe("renderTwoFactorChangedEmail (ENG-1825)", () => {
   const render = (change: "enabled" | "disabled") =>
-    renderTwoFactorChangedEmail({ change, securitySettingsLink: PROFILE, passwordResetLink: RESET, t });
+    renderTwoFactorChangedEmail({
+      change,
+      securitySettingsLink: PROFILE,
+      passwordResetLink: RESET,
+      otherSessionsSignedOut: true,
+      t,
+    });
 
   test("says 2FA is on, that other devices were signed out, and links settings and a password reset", async () => {
     const html = await render("enabled");
@@ -32,6 +38,20 @@ describe("renderTwoFactorChangedEmail (ENG-1825)", () => {
     expect(html).toContain(PROFILE);
     expect(html).toContain(RESET);
     expect(html).not.toContain("Two-factor authentication is off");
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
+
+  test("leaves out the signed-out line when the other sessions couldn't be signed out", async () => {
+    const html = await renderTwoFactorChangedEmail({
+      change: "disabled",
+      securitySettingsLink: PROFILE,
+      passwordResetLink: RESET,
+      otherSessionsSignedOut: false,
+      t,
+    });
+
+    expect(html).toContain("Two-factor authentication is off");
+    expect(html).not.toContain("We signed you out on all other devices.");
     expect(unresolvedKeys(html)).toEqual([]);
   });
 
@@ -50,7 +70,12 @@ describe("renderTwoFactorChangedEmail (ENG-1825)", () => {
   ] as const)(
     "with password reset off, sends someone who didn't turn 2FA %s to their administrator, not to a reset",
     async (change, advice) => {
-      const html = await renderTwoFactorChangedEmail({ change, securitySettingsLink: PROFILE, t });
+      const html = await renderTwoFactorChangedEmail({
+        change,
+        securitySettingsLink: PROFILE,
+        otherSessionsSignedOut: true,
+        t,
+      });
 
       expect(html).toContain(advice);
       expect(html).not.toContain("Reset it now");
