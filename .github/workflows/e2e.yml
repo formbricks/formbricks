@@ -5,6 +5,10 @@ on:
     secrets:
       ENTERPRISE_LICENSE_KEY:
         required: true
+      # A restricted key for the Stripe sandbox staging uses (never a live key). billing.spec.ts reads the
+      # price catalog and opens Checkout Sessions with it; it never completes a payment.
+      E2E_STRIPE_SECRET_KEY:
+        required: true
       # A secret added here must also be named in pr.yml's e2e-test job: the caller does not
       # `inherit`, so an unnamed optional secret arrives empty and a required one fails the call.
   workflow_dispatch:
@@ -68,6 +72,7 @@ jobs:
           # Docker Hub serves every container image used by this workflow.
           allowed-endpoints: |
             ee.formbricks.com:443
+            api.stripe.com:443
             registry-1.docker.io:443
             docker.io:443
 
@@ -392,6 +397,40 @@ jobs:
             sleep 10
           done
 
+      # Billing exists only on Formbricks Cloud, and Cloud mode changes signup, workspace limits and banners
+      # for every other spec, so billing.spec.ts (the `chromium-cloud` project) gets a second server from
+      # the same build. IS_FORMBRICKS_CLOUD is read at runtime, so no second build. `next start` is run
+      # directly: Turbo's strict env mode would drop these variables, and Next's own .env loading does not
+      # override what is already set. POSTHOG_KEY is emptied so the billing A/B flags always resolve to
+      # control (`a-b_billing_plan-comparison-table`, `a-b_billing_shorten-trial-days`).
+      - name: Run Cloud App
+        env:
+          STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
+        run: |
+          if [ -z "${STRIPE_SECRET_KEY}" ]; then
+            echo "::error::E2E_STRIPE_SECRET_KEY is empty. The billing page cannot render without the Stripe sandbox catalog."
+            exit 1
+          fi
+          cd apps/web
+          NODE_ENV=test \
+            IS_FORMBRICKS_CLOUD=1 \
+            WEBAPP_URL=http://localhost:3001 \
+            NEXTAUTH_URL=http://localhost:3001/api/auth \
+            BETTER_AUTH_URL=http://localhost:3001 \
+            POSTHOG_KEY= \
+            pnpm exec next start -p 3001 --keepAliveTimeout 70000 > ../../app-cloud.log 2>&1 &
+          cd ../..
+          for attempt in {1..30}; do
+            if [ "$(curl -o /dev/null -s -w "%{http_code}" http://localhost:3001/health)" = "200" ]; then
+              echo "Cloud application is ready."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Cloud application failed to start in time."
+          exit 1
+        shell: bash
+
       # Playwright fixtures seed authorization source rows directly through Prisma. That intentionally
       # bypasses product services, so run the real durable delivery processor at a test-only cadence
       # rather than duplicating relationship writes in fixture code or waiting for the 5-second schedule.
@@ -431,6 +470,9 @@ jobs:
           CI: true
           # Empty when the variable is unset; playwright.config.ts then uses one worker per CPU.
           PW_WORKERS: ${{ vars.E2E_WORKERS }}
+          # billing.spec.ts creates a Stripe customer and reads back the Checkout Session it started.
+          STRIPE_SECRET_KEY: ${{ secrets.E2E_STRIPE_SECRET_KEY }}
+          PLAYWRIGHT_CLOUD_BASE_URL: http://localhost:3001
         run: |
           pnpm test:e2e
 
@@ -484,7 +526,9 @@ jobs:
         with:
           name: app-logs
           if-no-files-found: ignore
-          path: app.log
+          path: |
+            app.log
+            app-cloud.log
 
       - name: Output App Logs
         if: failure()
@@ -493,6 +537,10 @@ jobs:
             cat app.log
           else
             echo "app.log not found because the Run App step did not execute or failed before log creation."
+          fi
+          if [ -f app-cloud.log ]; then
+            echo "--- Cloud app (port 3001) ---"
+            cat app-cloud.log
           fi
 
       - name: Output AuthZed logs
