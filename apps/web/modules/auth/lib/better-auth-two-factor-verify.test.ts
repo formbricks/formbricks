@@ -186,8 +186,9 @@ describe("twoFactorVerifyBeforeHandler", () => {
 
     test("in settings (a session), still claims against a pending setup: that is how it is confirmed", async () => {
       withSession();
+      // 2FA off, as the confirmation route requires before it calls Better Auth.
       prisma.user.findUnique.mockResolvedValueOnce(
-        userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
+        userRow({ twoFactorEnabled: false, twoFactor: { ...twoFactorRow, verified: false } }) as never
       );
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
@@ -335,7 +336,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
     });
 
-    test("copies an old setup first, and logs one that doesn't decrypt without failing the request", async () => {
+    test("refuses an old setup that doesn't decrypt with the coded error, audited as a backup code", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: null, twoFactorSecret: "old" }) as never
       );
@@ -345,8 +346,10 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const errorSpy = vi.spyOn(logger, "error");
       const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde12345" });
 
-      const patch = await twoFactorVerifyBeforeHandler(ctx);
-      expect(patch?.context.body.code).toBe("abcde-12345");
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 500,
+        body: { code: TWO_FACTOR_UNREADABLE_CODE },
+      });
       expect(errorSpy).toHaveBeenCalledWith(
         expect.objectContaining({
           userId: "user_1",
@@ -354,6 +357,24 @@ describe("twoFactorVerifyBeforeHandler", () => {
         }),
         expect.any(String)
       );
+      expect(logTwoFactorAttempt).toHaveBeenCalledWith(
+        false,
+        "backup_code",
+        "user_1",
+        "ada@example.com",
+        "unreadable",
+        { verifiedWith: "backupCode" }
+      );
+    });
+
+    test("copies an old setup that decrypts, then cleans the typed code up", async () => {
+      const legacy = userRow({ twoFactor: null, twoFactorSecret: "old" });
+      prisma.user.findUnique.mockResolvedValueOnce(legacy as never);
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde12345" });
+
+      const patch = await twoFactorVerifyBeforeHandler(ctx);
+      expect(copyUserLegacyTwoFactor).toHaveBeenCalledWith(legacy, "auth-secret");
+      expect(patch?.context.body.code).toBe("abcde-12345");
     });
   });
 });

@@ -216,12 +216,13 @@ const logUnreadable = (ctx: AuthHookContext, userId: string, error: unknown): vo
 const refuseUnreadable = async (
   ctx: AuthHookContext,
   verifying: { userId: string; email: string; isSignIn: boolean },
-  error: unknown
+  error: unknown,
+  verifiedWith: SignInAttempt["verifiedWith"] = "authenticatorCode"
 ): Promise<never> => {
   logUnreadable(ctx, verifying.userId, error);
   if (verifying.isSignIn) {
     await auditSignInFailure(
-      { userId: verifying.userId, email: verifying.email, verifiedWith: "authenticatorCode" },
+      { userId: verifying.userId, email: verifying.email, verifiedWith },
       "unreadable"
     );
   }
@@ -303,9 +304,15 @@ const verifyBackupCodeBeforeHandler = async (
 
   const verifying = await loadVerifyingUser(ctx);
   if (verifying?.legacyCopyError !== undefined) {
-    // Better Auth then answers as it would for a user with no setup: a backup code can't be checked
-    // against data we can't read. Logged so the operator sees why.
-    logUnreadable(ctx, verifying.user.id, verifying.legacyCopyError);
+    // A backup code can't be checked against data we can't read: the same coded error as an authenticator
+    // code gets, so the user is pointed at the operator instead of told the code is wrong.
+    const { user, isSignIn } = verifying;
+    return refuseUnreadable(
+      ctx,
+      { userId: user.id, email: user.email, isSignIn },
+      verifying.legacyCopyError,
+      "backupCode"
+    );
   }
   if (verifying?.isSignIn) {
     signInAttempts.set(ctx.context, {
