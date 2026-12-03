@@ -102,10 +102,10 @@ describe("the emailed verification link's lifetime", () => {
   // ENG-7420: the recovery mail states the link's real lifetime, which a resend shortens.
   test.each([
     [undefined, 15],
-    [90, 2],
-    [30, 1],
+    [90, 1],
+    [30, 0],
   ])(
-    "tells the reader a %s-second recovery link works for %s minute(s), rounded up",
+    "tells the reader a %s-second recovery link works for %s whole minute(s), rounded down",
     async (ttl, minutes) => {
       await sendVerificationEmail({
         id: "user_1",

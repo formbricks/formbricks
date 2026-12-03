@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Quelqu'un a essayé de se connecter à Formbricks avec {provider} en utilisant cette adresse e-mail. Si c'était toi, ouvre le lien pour associer {provider} à ton compte.",
     "sso_recovery_email_validity_minutes": "Le lien est valable {minutes} minutes.",
     "sso_recovery_email_validity_one_minute": "Le lien est valable 1 minute.",
+    "sso_recovery_email_validity_under_a_minute": "Le lien est valable pendant moins d'une minute.",
     "sso_recovery_factors_removed_email_api_keys": "Les clés API que tu avais créées ont été supprimées. Tu peux en créer de nouvelles dans les paramètres de ton organisation.",
     "sso_recovery_factors_removed_email_did_not_expect": "Si tu ne viens pas de te connecter avec l'authentification unique, contacte ton administrateur immédiatement.",
     "sso_recovery_factors_removed_email_heading": "Identifiants supprimés de ton compte",

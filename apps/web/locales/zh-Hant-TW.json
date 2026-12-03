@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "有人嘗試使用這個電子郵件地址透過 {provider} 登入 Formbricks。如果是你本人，請開啟連結，將 {provider} 連結到你的帳號。",
     "sso_recovery_email_validity_minutes": "此連結的有效時間為 {minutes} 分鐘。",
     "sso_recovery_email_validity_one_minute": "此連結的有效時間為 1 分鐘。",
+    "sso_recovery_email_validity_under_a_minute": "此連結的有效時間不到一分鐘。",
     "sso_recovery_factors_removed_email_api_keys": "你建立的 API 金鑰已被刪除。你可以在組織設定中建立新的金鑰。",
     "sso_recovery_factors_removed_email_did_not_expect": "如果你並未剛才使用單一登入方式登入，請立即聯繫你的管理員。",
     "sso_recovery_factors_removed_email_heading": "帳戶憑證已移除",

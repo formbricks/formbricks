@@ -117,6 +117,19 @@ describe("renderSsoRecoveryEmail (ENG-7420)", () => {
 
     expect(html).toContain("The link works for 1 minute.");
   });
+
+  test("says less than a minute for a link with under a minute left, never 0 minutes", async () => {
+    const html = await renderSsoRecoveryEmail({
+      recoveryLink: link,
+      providerName: "Google",
+      linkValidityInMinutes: 0,
+      t,
+    });
+
+    expect(html).toContain("The link works for less than a minute.");
+    expect(html).not.toContain("0 minutes");
+    expect(unresolvedKeys(html)).toEqual([]);
+  });
 });
 
 describe("renderSsoIdentityLinkedEmail (ENG-7420)", () => {

@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Valaki megpróbált bejelentkezni a Formbricks szolgáltatásba a következővel: {provider}, az Ön e-mail-címét használva. Amennyiben Ön volt az, kérjük, nyissa meg a hivatkozást, hogy összekapcsolhassa fiókját a következővel: {provider}.",
     "sso_recovery_email_validity_minutes": "A hivatkozás {minutes} percig érvényes.",
     "sso_recovery_email_validity_one_minute": "A hivatkozás 1 percig érvényes.",
+    "sso_recovery_email_validity_under_a_minute": "A hivatkozás egy percnél rövidebb ideig érvényes.",
     "sso_recovery_factors_removed_email_api_keys": "Az Ön által létrehozott API kulcsok törlésre kerültek. Újakat hozhat létre a szervezeti beállításokban.",
     "sso_recovery_factors_removed_email_did_not_expect": "Ha nem épp most jelentkezett be egyszeri bejelentkezéssel, akkor azonnal vegye fel a kapcsolatot az adminisztrátorral.",
     "sso_recovery_factors_removed_email_heading": "Hitelesítő adatok eltávolítva az Ön fiókjából",

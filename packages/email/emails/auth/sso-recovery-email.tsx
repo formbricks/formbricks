@@ -12,10 +12,16 @@ interface SsoRecoveryEmailProps extends TEmailTemplateLegalProps {
   readonly recoveryLink: string;
   /** The provider's name as the login page shows it ("Google", "Microsoft", an operator's OIDC name). */
   readonly providerName: string;
-  /** How long the link works, rounded up to whole minutes. */
+  /** How long the link works, in whole minutes rounded down; 0 for under a minute. */
   readonly linkValidityInMinutes: number;
   readonly t?: TFunction;
 }
+
+const validityText = (minutes: number, t: TFunction): string => {
+  if (minutes < 1) return t("emails.sso_recovery_email_validity_under_a_minute");
+  if (minutes === 1) return t("emails.sso_recovery_email_validity_one_minute");
+  return t("emails.sso_recovery_email_validity_minutes", { minutes: String(minutes) });
+};
 
 /**
  * Sent when someone signs in with an SSO provider on an address that already has a Formbricks account
@@ -42,12 +48,7 @@ export function SsoRecoveryEmail({
           {recoveryLink}
         </Link>
         <Text className="text-sm">
-          {linkValidityInMinutes === 1
-            ? t("emails.sso_recovery_email_validity_one_minute")
-            : t("emails.sso_recovery_email_validity_minutes", {
-                minutes: String(linkValidityInMinutes),
-              })}{" "}
-          {t("emails.sso_recovery_email_expired", provider)}
+          {validityText(linkValidityInMinutes, t)} {t("emails.sso_recovery_email_expired", provider)}
         </Text>
         <Text className="mb-0 text-sm">{t("emails.sso_recovery_email_not_you")}</Text>
         <EmailFooter t={t} />

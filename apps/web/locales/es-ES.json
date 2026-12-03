@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Alguien ha intentado iniciar sesión en Formbricks con {provider} usando esta dirección de correo electrónico. Si has sido tú, abre el enlace para vincular {provider} a tu cuenta.",
     "sso_recovery_email_validity_minutes": "El enlace es válido durante {minutes} minutos.",
     "sso_recovery_email_validity_one_minute": "El enlace es válido durante 1 minuto.",
+    "sso_recovery_email_validity_under_a_minute": "El enlace funciona durante menos de un minuto.",
     "sso_recovery_factors_removed_email_api_keys": "Las claves API que habías creado fueron eliminadas. Puedes crear nuevas en la configuración de tu organización.",
     "sso_recovery_factors_removed_email_did_not_expect": "Si no acabas de iniciar sesión con inicio de sesión único, contacta con tu administrador inmediatamente.",
     "sso_recovery_factors_removed_email_heading": "Credenciales eliminadas de tu cuenta",

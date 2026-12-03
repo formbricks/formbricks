@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Någon försökte logga in på Formbricks med {provider} med den här e-postadressen. Om det var du öppnar du länken för att koppla {provider} till ditt konto.",
     "sso_recovery_email_validity_minutes": "Länken fungerar i {minutes} minuter.",
     "sso_recovery_email_validity_one_minute": "Länken fungerar i 1 minut.",
+    "sso_recovery_email_validity_under_a_minute": "Länken fungerar i mindre än en minut.",
     "sso_recovery_factors_removed_email_api_keys": "API-nycklar du hade skapat har raderats. Du kan skapa nya i dina organisationsinställningar.",
     "sso_recovery_factors_removed_email_did_not_expect": "Om du inte just loggade in med enkel inloggning, kontakta din administratör omedelbart.",
     "sso_recovery_factors_removed_email_heading": "Inloggningsuppgifter borttagna från ditt konto",

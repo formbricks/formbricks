@@ -190,6 +190,7 @@ const translations: Record<TranslationKey, TranslationValue> = {
     "Someone tried to sign in to Formbricks with {provider} using this email address. If it was you, open the link to link {provider} to your account.",
   "emails.sso_recovery_email_validity_minutes": "The link works for {minutes} minutes.",
   "emails.sso_recovery_email_validity_one_minute": "The link works for 1 minute.",
+  "emails.sso_recovery_email_validity_under_a_minute": "The link works for less than a minute.",
   "emails.two_factor_changed_email_reset_password": "Reset your password",
   "emails.two_factor_changed_email_signed_out": "We signed you out on all other devices.",
   "emails.two_factor_disabled_email_heading": "Two-factor authentication is off",

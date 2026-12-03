@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Cineva a încercat să se autentifice în Formbricks cu {provider}, folosind această adresă de e-mail. Dacă ai fost tu, deschide linkul pentru a asocia {provider} cu contul tău.",
     "sso_recovery_email_validity_minutes": "Linkul este valabil {minutes} de minute.",
     "sso_recovery_email_validity_one_minute": "Linkul este valabil 1 minut.",
+    "sso_recovery_email_validity_under_a_minute": "Linkul este valabil mai puțin de un minut.",
     "sso_recovery_factors_removed_email_api_keys": "Cheile API pe care le-ai creat au fost șterse. Poți crea altele noi în setările organizației tale.",
     "sso_recovery_factors_removed_email_did_not_expect": "Dacă nu tocmai te-ai autentificat cu single sign-on, contactează imediat administratorul tău.",
     "sso_recovery_factors_removed_email_heading": "Credențiale eliminate din contul tău",

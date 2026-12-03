@@ -917,6 +917,7 @@
     "sso_recovery_email_text": "Birisi bu e-posta adresini kullanarak Formbricks'e {provider} ile giriş yapmaya çalıştı. Sen yaptıysan, {provider} hesabını hesabına bağlamak için bağlantıyı aç.",
     "sso_recovery_email_validity_minutes": "Bağlantı {minutes} dakika boyunca geçerli.",
     "sso_recovery_email_validity_one_minute": "Bağlantı 1 dakika boyunca geçerli.",
+    "sso_recovery_email_validity_under_a_minute": "Bu bağlantı bir dakikadan kısa bir süre geçerli.",
     "sso_recovery_factors_removed_email_api_keys": "Oluşturduğun API anahtarları silindi. Organizasyon ayarlarından yenilerini oluşturabilirsin.",
     "sso_recovery_factors_removed_email_did_not_expect": "Tek oturum açma ile giriş yapmadıysan, hemen yöneticinle iletişime geç.",
     "sso_recovery_factors_removed_email_heading": "Hesabından kimlik bilgileri kaldırıldı",

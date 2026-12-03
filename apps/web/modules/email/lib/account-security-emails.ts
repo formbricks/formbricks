@@ -35,8 +35,9 @@ export const sendSsoRecoveryEmail = async ({
   const html = await renderSsoRecoveryEmail({
     recoveryLink,
     providerName,
-    // Rounded up: a resend's link can have less than a minute left, and "0 minutes" would be false.
-    linkValidityInMinutes: Math.max(1, Math.ceil(linkTtlSeconds / 60)),
+    // Rounded down, so the mail never promises time the link doesn't have: a resend's link can have 90
+    // seconds left, which reads as 1 minute, or under a minute, which reads as "less than a minute".
+    linkValidityInMinutes: Math.floor(linkTtlSeconds / 60),
     t,
     ...legalProps,
   });
