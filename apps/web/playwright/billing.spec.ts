@@ -65,8 +65,14 @@ const paidStripeState = (
   ...extra,
 });
 
-const trialStripeState = (daysLeft: number): TOrganizationStripeBilling =>
-  paidStripeState("pro", {
+const hobbyStripeState = (): TOrganizationStripeBilling => ({
+  plan: "hobby",
+  features: [],
+  lastSyncedAt: new Date().toISOString(),
+});
+
+const trialStripeState = (daysLeft: number, plan: "pro" | "scale" = "pro"): TOrganizationStripeBilling =>
+  paidStripeState(plan, {
     subscriptionStatus: "trialing",
     hasPaymentMethod: false,
     trialStart: new Date(Date.now() - DAY_MS).toISOString(),
@@ -135,13 +141,14 @@ test.describe("Billing on Formbricks Cloud", () => {
       metadata: { e2e: "billing.spec.ts", e2eRun: process.env.GITHUB_RUN_ID ?? "local" },
     });
     let checkoutSessionId: string | null = null;
+    let successUrl: string | null = null;
 
     try {
       const { organizationId, workspaceId } = await createCloudOrganization({
         userId: user.id,
         name: "Hobby org",
         stripeCustomerId: customer.id,
-        stripeState: { plan: "hobby", features: [], lastSyncedAt: new Date().toISOString() },
+        stripeState: hobbyStripeState(),
       });
       await user.login();
 
@@ -190,15 +197,25 @@ test.describe("Billing on Formbricks Cloud", () => {
           expect(price?.recurring?.interval).toBe("month");
         }
         expect(session.success_url).toContain(`/billing-confirmation?organizationId=${organizationId}`);
+        expect(session.success_url).toContain("plan=pro");
+        successUrl = session.success_url;
       });
 
       await test.step("Returning from Checkout shows the confirmation", async () => {
-        await page.goto(`/billing-confirmation?organizationId=${organizationId}&checkout_success=1&plan=pro`);
+        // Where Stripe sends the customer after paying: the session's own success URL.
+        await page.goto(successUrl!);
         await expect(page.getByText("Upgrade successful")).toBeVisible({ timeout: 30_000 });
       });
     } finally {
-      if (checkoutSessionId) await stripeClient.checkout.sessions.expire(checkoutSessionId).catch(() => {});
-      await stripeClient.customers.del(customer.id).catch(() => {});
+      // Cleanup must not mask the test's own result; a leftover carries `metadata.e2e` for a sweep.
+      const warn = (what: string) => (error: unknown) =>
+        console.warn(`billing.spec.ts: could not ${what} in the Stripe sandbox`, error);
+      if (checkoutSessionId) {
+        await stripeClient.checkout.sessions
+          .expire(checkoutSessionId)
+          .catch(warn("expire the Checkout Session"));
+      }
+      await stripeClient.customers.del(customer.id).catch(warn("delete the customer"));
     }
   });
 
@@ -233,7 +250,8 @@ test.describe("Billing on Formbricks Cloud", () => {
       await page.goto(billingPath(trialRunning.organizationId));
       await expect(trialAlert).toContainText("10 days left in your trial");
       await expect(trialAlert.getByRole("button", { name: "Unlock all Pro features" })).toBeVisible();
-      await expect(page.getByText("Trial", { exact: true })).toBeVisible();
+      const planLine = page.getByText("Your plan", { exact: true }).locator("xpath=..");
+      await expect(planLine.getByText("Trial", { exact: true })).toBeVisible();
     });
 
     await test.step("Trial ending: the alert counts down the last days", async () => {
@@ -270,7 +288,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       createCloudOrganization({
         userId: user.id,
         name: "Scale trial",
-        stripeState: { ...trialStripeState(10), plan: "scale" },
+        stripeState: trialStripeState(10, "scale"),
       }),
     ]);
     await user.login();
@@ -323,7 +341,7 @@ test.describe("Billing on Formbricks Cloud", () => {
       createCloudOrganization({
         userId: user.id,
         name: "Workspace cap",
-        stripeState: { plan: "hobby", features: [], lastSyncedAt: new Date().toISOString() },
+        stripeState: hobbyStripeState(),
         limits: { workspaces: 1, monthly: { responses: 250, workflowRuns: null } },
       }),
     ]);
