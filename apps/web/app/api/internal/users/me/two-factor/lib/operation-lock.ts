@@ -4,7 +4,7 @@ import { logger } from "@formbricks/logger";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { problemConflict, problemServiceUnavailable, problemUnauthorized } from "@/app/api/v3/lib/response";
-import { acquireLock } from "@/lib/cache/lock";
+import { type TLockAcquisition, acquireLock } from "@/lib/cache/lock";
 
 /**
  * How long the lock holds if its holder never gives it back (a crashed request). Above the slowest
@@ -21,6 +21,17 @@ export const TWO_FACTOR_OPERATION_LOCK_TTL_MS = 2 * 60 * 1000;
  * short enough to answer before a proxy gives up.
  */
 export const TWO_FACTOR_OPERATION_LOCK_WAIT_MS = 10 * 1000;
+
+/**
+ * The user's 2FA operation lock: what serializes every change to their 2FA, the settings routes' and the
+ * sign-in repair's (`repairStuckTwoFactorAfterHandler`).
+ */
+export const acquireTwoFactorOperationLock = (userId: string): Promise<TLockAcquisition> =>
+  acquireLock(
+    createCacheKey.twoFactor.operationLock(userId),
+    { ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS, waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS },
+    { name: "two-factor operation lock", context: { userId } }
+  );
 
 const changeInProgress = ({ requestId, instance }: TRequestContext): Response =>
   problemConflict(
@@ -46,9 +57,9 @@ const lockUnavailable = ({ requestId, instance }: TRequestContext): Response =>
  *
  * Fails closed: without Redis no change runs (503), since an unserialized change is the lockout this
  * prevents. In a full outage the routes' rate limiter, which also fails closed, refuses first (429); this
- * covers Redis failing between the two. Sign-in doesn't take this lock, though it needs Redis for Better
- * Auth's session storage, so an outage stops it too until Redis is back. Nothing is left half-changed
- * either way. A request that waited `TWO_FACTOR_OPERATION_LOCK_WAIT_MS` for another change gets 409.
+ * covers Redis failing between the two. Sign-in takes this lock only to repair a stuck turn-on
+ * (`repairStuckTwoFactorAfterHandler`); it needs Redis for Better Auth's session storage anyway, so an
+ * outage stops it too until Redis is back. Nothing is left half-changed either way. A request that waited `TWO_FACTOR_OPERATION_LOCK_WAIT_MS` for another change gets 409.
  */
 export const withTwoFactorOperationLock = async (
   context: TRequestContext,
@@ -59,11 +70,7 @@ export const withTwoFactorOperationLock = async (
     return problemUnauthorized(context.requestId, "Session required", context.instance);
   const userId = actor.id;
 
-  const lock = await acquireLock(
-    createCacheKey.twoFactor.operationLock(userId),
-    { ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS, waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS },
-    { name: "two-factor operation lock", context: { userId } }
-  );
+  const lock = await acquireTwoFactorOperationLock(userId);
   if (lock.status === "unavailable") {
     logger.error({ userId }, "Two-factor operation lock unavailable; refusing the change");
     return lockUnavailable(context);

@@ -6,6 +6,7 @@ import {
 import { runAfterAuthHooks } from "./after-auth-hooks";
 import { auditFailedAuthAfter } from "./better-auth-observability";
 import { settleSignInBudgetAfterHandler } from "./better-auth-sign-in-budget";
+import { repairStuckTwoFactorAfterHandler } from "./better-auth-two-factor-sign-in-repair";
 import { auditTwoFactorFailureAfterHandler } from "./better-auth-two-factor-verify";
 import { maskUnverifiedSignInAfterHandler } from "./better-auth-unverified-sign-in";
 import { verificationAutoSignInAfterHandler } from "./better-auth-verification-autosignin";
@@ -18,6 +19,7 @@ vi.mock("@/modules/ee/sso/lib/better-auth-hooks", () => ({
 }));
 vi.mock("./better-auth-observability", () => ({ auditFailedAuthAfter: vi.fn() }));
 vi.mock("./better-auth-sign-in-budget", () => ({ settleSignInBudgetAfterHandler: vi.fn() }));
+vi.mock("./better-auth-two-factor-sign-in-repair", () => ({ repairStuckTwoFactorAfterHandler: vi.fn() }));
 vi.mock("./better-auth-two-factor-verify", () => ({ auditTwoFactorFailureAfterHandler: vi.fn() }));
 vi.mock("./better-auth-unverified-sign-in", () => ({ maskUnverifiedSignInAfterHandler: vi.fn() }));
 vi.mock("./better-auth-verification-autosignin", () => ({
@@ -40,6 +42,9 @@ describe("runAfterAuthHooks", () => {
     });
     vi.mocked(auditTwoFactorFailureAfterHandler).mockImplementation(async () => {
       calls.push("two-factor-failure-audit");
+    });
+    vi.mocked(repairStuckTwoFactorAfterHandler).mockImplementation(async () => {
+      calls.push("two-factor-sign-in-repair");
     });
     vi.mocked(verificationAutoSignInAfterHandler).mockImplementation(async () => {
       calls.push("verification-auto-sign-in");
@@ -72,6 +77,7 @@ describe("runAfterAuthHooks", () => {
       "audit",
       "sign-in-budget",
       "two-factor-failure-audit",
+      "two-factor-sign-in-repair",
       "verification-auto-sign-in",
       "oauth-refresh-consent",
       "oauth-consent-narrowed",
