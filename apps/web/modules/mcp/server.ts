@@ -17,6 +17,7 @@ import { registerDashboardTools } from "./tools/dashboards";
 import { registerFeedbackRecordTools } from "./tools/feedback-records";
 import { registerMemberAttributeTools } from "./tools/member-attributes";
 import { registerResponseTools } from "./tools/responses";
+import { registerSegmentTools } from "./tools/segments";
 import { registerSurveyTools } from "./tools/surveys";
 import { registerTagTools } from "./tools/tags";
 import { registerWorkflowTools } from "./tools/workflows";
@@ -141,6 +142,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerDashboardTools(server);
   registerAudienceTools(server);
   registerContactTools(server);
+  registerSegmentTools(server);
   registerMemberAttributeTools(server);
   registerContactDirectoryTools(server);
   registerAccessSettingsTools(server);

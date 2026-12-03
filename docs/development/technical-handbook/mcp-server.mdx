@@ -128,8 +128,8 @@ Supported scopes:
 | `responses:write`       | `validate_response`, `create_response`, `update_response`, `delete_response`, `batch_delete_responses`, `set_responses_outcome`, `update_tag`, `merge_tags`                                                                                                                                                                                                                                                           |
 | `dashboards:read`       | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
-| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact` |
-| `audience:write`        | `create_contact`, `update_contact` (no delete tool) |
+| `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` |
+| `audience:write`        | `create_contact`, `update_contact`, `create_segment`, `update_segment` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
 | `profile`               | User profile claims                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `email`                 | User email claim                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -410,6 +410,8 @@ API key permissions are enforced through the same workspace access checks as the
 | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`                                                                                     | `read`; all but `list_action_classes` also need the Contacts entitlement                                                                                                      |
 | `get_contact` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `create_contact`, `update_contact` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `get_segment` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
 `feedbackRecords`, `responses`, `dashboards`, `audience`); the matching `:write` scopes when the key has `write` or
@@ -2222,6 +2224,30 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` s
   under a transaction-scoped advisory lock per value.
 - **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
   `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
+
+#### Segment tools
+
+Three tools over the v3 single-segment operations (`modules/mcp/tools/segments.ts`, ENG-7746). There is no delete
+tool: an agent never deletes (ENG-7008), and `DELETE …/segments/{segmentId}` stays REST and the app.
+
+| Tool             | REST operation                                                                 | Permission                                    |
+| ---------------- | ------------------------------------------------------------------------------ | --------------------------------------------- |
+| `get_segment`    | `GET /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`    | Segments: Read and Contact attributes: Read   |
+| `create_segment` | `POST /api/v3/contact-directories/{contactDirectoryId}/segments`               | Segments: Write and Contact attributes: Read  |
+| `update_segment` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId}`  | Segments: Write and Contact attributes: Read  |
+
+- **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009): a
+  segment decides which real people every survey on it reaches, so a client asks first.
+- **Free-form filter nodes.** The filter tree is recursive, so the tool schema takes each node as a record; the
+  operation's own body schema (`app/api/v3/segments/lib/write-schemas.ts`) parses it with the shared segment filter
+  schema and answers 400 naming the node. Attribute keys and nested segments the directory doesn't have are a 422.
+- **The app's rules.** The operations reuse the segment rules the app's routes apply
+  (`modules/ee/contacts/segments/lib/segment-write-rules.ts`): survey ids in `surveyInteraction` filters must be the
+  caller's to see, survey ids hidden from the caller are kept on write, private segments can't be nested, and an
+  update needs write on every survey using the segment (ENG-7269). A title another segment of the directory holds is
+  a 409 `segment_title_taken`; `expectedUpdatedAt` refuses a stale write with a 409.
+- **Untrusted text.** Titles, descriptions and filter values are text people wrote; the descriptions tell the agent
+  to treat them as data.
 
 ### Member attribute tools
 

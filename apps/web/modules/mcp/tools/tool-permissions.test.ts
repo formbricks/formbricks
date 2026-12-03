@@ -205,6 +205,9 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   get_contact: ["audience:read"],
   create_contact: ["audience:write", "audience:read"],
   update_contact: ["audience:write", "audience:read"],
+  get_segment: ["audience:read"],
+  create_segment: ["audience:write", "audience:read"],
+  update_segment: ["audience:write", "audience:read"],
   list_member_attribute_keys: ["organization:read"],
   list_member_attributes: ["organization:read"],
   // ENG-7746: new tools on the organization family.
@@ -373,6 +376,9 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   get_contact: ["contacts:read", "contactAttributes:read"],
   create_contact: ["contacts:write", "contactAttributes:read"],
   update_contact: ["contacts:write", "contactAttributes:read"],
+  get_segment: ["segments:read", "contactAttributes:read"],
+  create_segment: ["segments:write", "contactAttributes:read"],
+  update_segment: ["segments:write", "contactAttributes:read"],
   list_contact_attribute_keys: ["contactAttributes:read"],
   list_contact_attribute_values: ["contactAttributes:read"],
   list_segments: ["segments:read", "contactAttributes:read"],
@@ -448,6 +454,7 @@ const loadRegistrations = async () => {
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
   (await import("./contacts")).registerContactTools(server);
+  (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);

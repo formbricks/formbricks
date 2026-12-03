@@ -1,8 +1,6 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import type { z } from "zod";
 import { createV3Contact, getV3Contact, patchV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
 import { ZV3CreateContactBody, ZV3PatchContactBody } from "@/app/api/v3/contacts/lib/write-schemas";
-import { problemBadRequest } from "@/app/api/v3/lib/response";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { responseToMcpToolResult } from "../errors";
 import { ZMcpContactOutput } from "./contact-output-schemas";
@@ -15,6 +13,7 @@ import {
   ZMcpUpdateContactInput,
 } from "./contact-schemas";
 import { registerMcpTool } from "./guard-permissions";
+import { parseOperationBody } from "./parse-operation-body";
 import { runMcpMutation } from "./run-mcp-mutation";
 import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./tool-context";
 
@@ -37,26 +36,6 @@ const PERSONAL_DATA_NOTE =
 
 const RISKY_NOTE =
   "Risky: it changes a real person's contact data, which decides who surveys reach, so confirm the change with the user first.";
-
-/** The operation's own body schema (its caps and the NULL-byte check), run here because MCP has no wrapper. */
-const parseBody = <TSchema extends z.ZodType>(
-  schema: TSchema,
-  body: unknown,
-  requestId: string
-): { ok: true; data: z.infer<TSchema> } | { ok: false; response: Response } => {
-  const parsed = schema.safeParse(body);
-  if (parsed.success) return { ok: true, data: parsed.data };
-  return {
-    ok: false,
-    response: problemBadRequest(requestId, "Invalid request body", {
-      invalid_params: parsed.error.issues.map((issue) => ({
-        name: issue.path.join(".") || "body",
-        reason: issue.message,
-      })),
-      instance: MCP_API_ROUTE,
-    }),
-  };
-};
 
 export function registerContactTools(server: McpServer): void {
   registerMcpTool(
@@ -114,7 +93,7 @@ export function registerContactTools(server: McpServer): void {
         ctx,
         { action: "created", resource: "contact", logContext: { contactDirectoryId } },
         async ({ authentication, requestId, auditLog }) => {
-          const body = parseBody(ZV3CreateContactBody, { attributes }, requestId);
+          const body = parseOperationBody(ZV3CreateContactBody, { attributes }, requestId);
           if (!body.ok) return body.response;
           return createV3Contact({
             contactDirectoryId,
@@ -153,7 +132,7 @@ export function registerContactTools(server: McpServer): void {
         ctx,
         { action: "updated", resource: "contact", logContext: { contactDirectoryId, contactId } },
         async ({ authentication, requestId, auditLog }) => {
-          const body = parseBody(
+          const body = parseOperationBody(
             ZV3PatchContactBody,
             { attributes, ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }) },
             requestId
