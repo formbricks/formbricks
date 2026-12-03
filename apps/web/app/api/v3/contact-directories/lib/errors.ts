@@ -4,6 +4,7 @@ import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,
   ContactDirectoryChangedError,
+  ContactDirectoryContentsNotWritableError,
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
@@ -79,7 +80,10 @@ export const contactDirectoryErrorToProblem = (
       { details: { expectedUpdatedAt: error.expectedUpdatedAt.toISOString(), currentUpdatedAt } }
     );
   }
-  if (error instanceof ContactDirectoryNotFoundError) {
+  if (
+    error instanceof ContactDirectoryNotFoundError ||
+    error instanceof ContactDirectoryContentsNotWritableError
+  ) {
     return problemForbidden(requestId, undefined, instance);
   }
   return null;

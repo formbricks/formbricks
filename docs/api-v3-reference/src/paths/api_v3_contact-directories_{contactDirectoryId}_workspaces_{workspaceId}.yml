@@ -15,9 +15,12 @@ put:
 
 
     Needs the Contact directories permission (write) in the directory's organization, and manage on the
-    workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of
-    another organization all answer **403**, as does an organization without Contacts on its plan. Takes
-    no body.
+    workspace. A directory that already has workspaces also needs write on one of them: the link would
+    give write on the directory's contacts through the new workspace, so only a caller who can already
+    write them may add one. A directory with no workspaces has no reachable contacts and needs only the
+    first two. An unknown or unreachable directory, a workspace you can't manage, a directory whose
+    contacts you can't write, and a workspace of another organization all answer **403**, as does an
+    organization without Contacts on its plan. Takes no body.
   tags:
     - V3 Contact Directories
   parameters:

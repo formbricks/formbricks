@@ -32,7 +32,8 @@ error. Give the new workspace a directory first: in the app, or from the script 
 [Management API (v3)](/api-v3-reference/introduction). `POST /api/v3/contact-directories` creates a directory
 and can link workspaces in the same call; `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}`
 links a workspace to an existing one. The API key needs **Contact directories: Write** under Organization Access,
-and **manage** on each workspace it links.
+and **manage** on each workspace it links. Linking to a directory that already has workspaces also needs
+**write** on one of them.
 
 ## Before you upgrade
 

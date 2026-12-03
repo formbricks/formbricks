@@ -300,7 +300,7 @@ export function registerContactDirectoryTools(server: McpServer): void {
       title: "Link a workspace to a contact directory",
       description: [
         "Link a workspace to a contact directory: it uses the directory's contacts, attribute keys and segments at once, and its surveys can reach those people. The directory's other workspaces stay linked; linking one it already has changes nothing.",
-        "Needs manage on the workspace. A workspace that uses another directory answers 409 (it is never moved: unlink it there first), as does an archived directory.",
+        "Needs manage on the workspace, and for a directory that already has workspaces, write on one of them (the link gives write on its contacts through the new workspace). A workspace that uses another directory answers 409 (it is never moved: unlink it there first), as does an archived directory.",
         "Risky: it decides whose contacts the workspace's surveys reach, so confirm with the user first.",
         UNTRUSTED_TEXT_NOTE,
       ].join(" "),

@@ -7,6 +7,8 @@ The public v3 API and the MCP tools address contacts, attribute keys and segment
 
 So an agent can manage contacts without managing directories, and the other way round.
 
+Linking a workspace to a directory that already has workspaces also needs write on its contents, through one of those workspaces. Without it, Contact directories write plus manage on one workspace would reach every directory's contents: unlink the workspace, then link it to any directory, and write its contacts through it. Write, not read, because the link gives write through the new workspace. The check runs under the directory's lock, so an unlink of the caller's last such workspace can't slip past it. A directory with no workspaces has no reachable contents, so linking to one needs only the two permissions above, and linking a workspace the directory already has changes nothing.
+
 ## Considered Options
 
 - **Workspace routes only, as before.** Rejected: a write "through workspace A" silently changes what workspace B sees, and a directory with no workspaces can't be addressed at all.

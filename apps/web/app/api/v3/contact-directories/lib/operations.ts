@@ -447,6 +447,25 @@ const requireWorkspaceToLink =
     return null;
   };
 
+/**
+ * The directory's linked workspaces the caller holds write on, an MCP grant's reach applied: the access
+ * `requireV3ContactDirectoryContents` resolves for a contents write. Read before the link's transaction;
+ * the link checks them against the workspaces it finds under the directory's lock.
+ */
+const contentsWritableWorkspaceIds = async (
+  authentication: TV3Authentication,
+  organizationId: string,
+  contactDirectoryId: string
+): Promise<ReadonlyArray<string>> => {
+  const actor = getV3AuthorizationActor(authentication);
+  if (!actor) return [];
+  return lookupAuthorizedWorkspaceIdsAmong(
+    actor,
+    "write",
+    linkedWorkspaceIds(organizationId, contactDirectoryId)
+  );
+};
+
 type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
   contactDirectoryId: string;
   workspaceId: string;
@@ -455,8 +474,10 @@ type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
 /**
  * `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` → 200 `{ data }`: links
  * the workspace, leaving the directory's other workspaces linked, and answers the directory. Needs
- * Contact directories write and manage on the workspace. A workspace that uses another directory, an
- * archived directory and a workspace bringing contacts that would merge are the service's 409s; linking a
+ * Contact directories write and manage on the workspace, and for a directory with workspaces write on one
+ * of them (ENG-7746, ADR 0065): the contents write the link would otherwise grant through the new
+ * workspace, checked under the directory's lock. A workspace that uses another directory, an archived
+ * directory and a workspace bringing contacts that would merge are the service's 409s; linking a
  * workspace the directory already has changes nothing, so a retry is safe.
  */
 export async function linkV3ContactDirectoryWorkspace({
@@ -484,6 +505,11 @@ export async function linkV3ContactDirectoryWorkspace({
       organizationId,
       directoryId: contactDirectoryId,
       workspaceId,
+      writableWorkspaceIds: await contentsWritableWorkspaceIds(
+        context.authentication,
+        organizationId,
+        contactDirectoryId
+      ),
     });
     auditChange(auditLog, change);
 

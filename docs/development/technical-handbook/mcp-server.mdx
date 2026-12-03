@@ -419,7 +419,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `create_contact_attribute_key`, `update_contact_attribute_key` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys` | none; Organization Access → Contact directories: Read or Write, and the Contacts entitlement |
 | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory` | none; Organization Access → Contact directories: Write, and the Contacts entitlement; a create that links workspaces also needs `manage` on each |
-| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement |
+| `link_workspace_to_contact_directory`, `unlink_workspace_from_contact_directory` | `manage` on the workspace, Organization Access → Contact directories: Write, and the Contacts entitlement; a link into a directory with workspaces also needs `write` on one of them (ADR 0065) |
 
 Synthesized MCP scopes for an API key: every `:read` scope always (`surveys`, `workflows`,
 `feedbackRecords`, `responses`, `dashboards`, `audience`, `organization`); every `:write` scope when the key has

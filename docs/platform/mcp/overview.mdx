@@ -90,7 +90,8 @@ organization (All access or selected organizations, not selected workspaces), an
 — or an API key with Contact directories read — while the organization has Contacts. The write tools need
 Contact directories: Write and `organization:write`: they create a directory (optionally linked to workspaces you
 can manage), rename one, archive one that no workspace uses any more, and restore an archived one. Linking and
-unlinking a workspace need manage on it too, and are marked risky, so your client asks before running them: a link
+unlinking a workspace need manage on it too; linking it to a directory that already has workspaces also needs
+write on one of them, since the link gives write on its contacts. Both are marked risky, so your client asks before running them: a link
 decides whose contacts the workspace's surveys reach, and an unlink stops its targeted surveys reaching anyone.
 While a workspace has such surveys, the unlink needs `targetedSurveys` (`pause` or `keep`);
 `list_contact_directory_targeted_surveys` shows them first, naming only the surveys you can read and counting

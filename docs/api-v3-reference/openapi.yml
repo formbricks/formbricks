@@ -8298,7 +8298,7 @@ paths:
 
         A workspace uses one contact directory at most and is never moved between them: one that uses another directory answers **409** `contact_directory_workspace_in_other_directory`; unlink it there first. An archived directory takes no workspace (**409** `contact_directory_archived`); restore it first. A workspace that still holds contacts a previous release wrote, which would merge with the directory's own contacts, answers **409** `contact_directory_workspace_not_movable`. Nothing changes on a 409.
 
-        Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. An unknown or unreachable directory, a workspace you can't manage, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
+        Needs the Contact directories permission (write) in the directory's organization, and manage on the workspace. A directory that already has workspaces also needs write on one of them: the link would give write on the directory's contacts through the new workspace, so only a caller who can already write them may add one. A directory with no workspaces has no reachable contacts and needs only the first two. An unknown or unreachable directory, a workspace you can't manage, a directory whose contacts you can't write, and a workspace of another organization all answer **403**, as does an organization without Contacts on its plan. Takes no body.
       tags:
         - V3 Contact Directories
       parameters:

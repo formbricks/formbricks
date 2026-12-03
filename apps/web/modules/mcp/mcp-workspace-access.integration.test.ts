@@ -420,6 +420,42 @@ describe("organization & workspace access on MCP calls", () => {
     expectNotFound(await keysOf(unlinked));
   }, 120_000);
 
+  // ENG-7746: linking into a directory with workspaces needs contents write through one of them, which a
+  // whole-organization grant reaches as the Owner's own access does.
+  test("Only selected organizations: an Owner's grant links a workspace to a directory with contacts", async () => {
+    await setAccess(
+      setup,
+      { access: "organizations", organizationIds: [setup.acmeId] },
+      { contactDirectories: "write" }
+    );
+    const directory = await prisma.contactDirectory.create({
+      data: { organizationId: setup.acmeId, name: "With contacts", matchingKey: "email" },
+      select: { id: true },
+    });
+    await prisma.workspace.update({
+      where: { id: setup.inside.workspaceId },
+      data: { contactDirectoryId: directory.id },
+    });
+    await prisma.contact.create({
+      data: { workspaceId: setup.inside.workspaceId, directoryId: directory.id },
+    });
+
+    const linked = await callMcpTool(
+      { accessToken: setup.accessToken },
+      "link_workspace_to_contact_directory",
+      {
+        contactDirectoryId: directory.id,
+        workspaceId: setup.outside.workspaceId,
+      }
+    );
+
+    expect(succeeded(linked), toolText(linked)).toBe(true);
+    expect(
+      (await prisma.workspace.findUniqueOrThrow({ where: { id: setup.outside.workspaceId } }))
+        .contactDirectoryId
+    ).toBe(directory.id);
+  }, 120_000);
+
   test("an id outside the grant answers exactly as a made-up one", async () => {
     await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] });
 

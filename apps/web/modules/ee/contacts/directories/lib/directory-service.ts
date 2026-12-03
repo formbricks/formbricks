@@ -20,6 +20,7 @@ import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,
   ContactDirectoryChangedError,
+  ContactDirectoryContentsNotWritableError,
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
@@ -467,7 +468,9 @@ type TDirectorySave = {
  * `nextWorkspaceIds` turns the workspaces the directory has, read under its lock, into the ones it should
  * have. `beforeRemoving` runs under the workspaces' locks, before anything is written, with the workspaces
  * the save would remove; a survey's targeting write holds its workspace's row `FOR SHARE`, so a check
- * there sees every targeting change committed before it.
+ * there sees every targeting change committed before it. `beforeAdding` runs there too, with the
+ * workspaces the directory has and the ones the save would add, so a check of them sees every save of the
+ * directory committed before it.
  */
 const saveContactDirectory = async ({
   organizationId,
@@ -478,6 +481,7 @@ const saveContactDirectory = async ({
   pauseSurveysInWorkspaceIds = [],
   expectedUpdatedAt,
   beforeRemoving,
+  beforeAdding,
 }: {
   organizationId: string;
   directoryId: string;
@@ -487,6 +491,7 @@ const saveContactDirectory = async ({
   pauseSurveysInWorkspaceIds?: string[];
   expectedUpdatedAt?: Date;
   beforeRemoving?: (tx: TClient, removing: string[]) => Promise<void>;
+  beforeAdding?: (current: ReadonlyArray<string>, adding: ReadonlyArray<string>) => void;
 }): Promise<TDirectorySave> => {
   const nameChange = name === undefined ? undefined : normalizeName(name);
 
@@ -527,6 +532,7 @@ const saveContactDirectory = async ({
 
     const locked = await lockWorkspaces(tx, organizationId, [...adding, ...removing]);
     if (beforeRemoving && removing.length > 0) await beforeRemoving(tx, removing);
+    if (beforeAdding && adding.length > 0) beforeAdding(currentIds, adding);
 
     const pausedSurveyIds = await pauseTargetedSurveys(
       tx,
@@ -604,20 +610,33 @@ export const updateContactDirectory = async ({
  * Links one workspace to the directory, leaving its other workspaces as they are. The workspace must have
  * no directory (decision 3: never moved out of another one), and an archived directory takes none (ADR
  * 0064). Linking a workspace the directory already has changes nothing.
+ *
+ * A directory with workspaces takes another only from a caller who can already write its contents
+ * (ENG-7746, ADR 0065): one of `writableWorkspaceIds`, the directory's workspaces the caller holds write
+ * on, must still be linked when the save holds the directory's lock, or the link throws
+ * {@link ContactDirectoryContentsNotWritableError}. So an unlink of the caller's last such workspace that
+ * commits first refuses the link. A directory with none has no contents anyone reaches, and takes it.
  */
 export const linkWorkspaceToContactDirectory = ({
   organizationId,
   directoryId,
   workspaceId,
+  writableWorkspaceIds,
 }: {
   organizationId: string;
   directoryId: string;
   workspaceId: string;
+  writableWorkspaceIds: ReadonlyArray<string>;
 }): Promise<TDirectorySave> =>
   saveContactDirectory({
     organizationId,
     directoryId,
     nextWorkspaceIds: (currentIds) => [...currentIds, workspaceId],
+    beforeAdding: (current) => {
+      if (current.length > 0 && !current.some((id) => writableWorkspaceIds.includes(id))) {
+        throw new ContactDirectoryContentsNotWritableError();
+      }
+    },
   });
 
 /** Most targeted surveys an unlink refusal names; it counts the rest. */

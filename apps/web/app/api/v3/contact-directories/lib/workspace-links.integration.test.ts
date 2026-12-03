@@ -7,6 +7,7 @@ import { listV3Workspaces } from "@/app/api/v3/workspaces/lib/operations";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 import {
@@ -54,7 +55,7 @@ const layout = {
   organizationId: "",
   foreignOrganizationId: "",
   foreignWorkspace: "",
-  users: { owner: "", member: "", twoOrgOwner: "" },
+  users: { owner: "", manager: "", member: "", twoOrgOwner: "" },
 };
 
 const apiKeyAuth = (key: TKey): TV3Authentication =>
@@ -213,7 +214,7 @@ const seed = async () => {
 
   const makeUser = async (
     label: string,
-    memberships: { organizationId: string; role: "owner" | "member" }[]
+    memberships: { organizationId: string; role: "owner" | "manager" | "member" }[]
   ) => {
     const user = await prisma.user.create({ data: { email: `${label}@workspace-links.test`, name: label } });
     for (const { organizationId, role } of memberships) {
@@ -223,6 +224,7 @@ const seed = async () => {
   };
   layout.users = {
     owner: await makeUser("owner", [{ organizationId: organization.id, role: "owner" }]),
+    manager: await makeUser("manager", [{ organizationId: organization.id, role: "manager" }]),
     member: await makeUser("member", [{ organizationId: organization.id, role: "member" }]),
     twoOrgOwner: await makeUser("two-org-owner", [
       { organizationId: organization.id, role: "owner" },
@@ -591,6 +593,116 @@ describe("who may link and unlink", () => {
     const member = await link(sessionOf(layout.users.member), directory.id, workspaceId);
     expect((await problemOf(member)).detail).not.toContain("contacts feature");
     expect(await directoryOf(workspaceId)).toBeNull();
+  });
+});
+
+/**
+ * ENG-7746: linking a workspace to a directory with workspaces also needs contents write on the directory,
+ * through a workspace linked to it. Without it, Contact directories write and manage on one workspace
+ * would reach every directory's contents: unlink the workspace, then link it wherever.
+ */
+describe("linking into a directory whose contents the caller can't write", () => {
+  /** Directory D, linked to X and holding a contact; W, a workspace with no directory. */
+  const directoryWithContents = async () => {
+    const [x, w] = [await createWorkspace(), await createWorkspace()];
+    const directory = await createDirectory([x]);
+    await prisma.contact.create({ data: { workspaceId: x, directoryId: directory.id } });
+    return { directoryId: directory.id, x, w };
+  };
+
+  test("unlinking the one workspace a key manages, then linking it to a directory with contacts, is a 403", async () => {
+    const own = await createWorkspace();
+    const ownDirectory = await createDirectory([own]);
+    const { directoryId, x } = await directoryWithContents();
+    const auth = apiKeyAuth(await makeKey("escalation", WRITE, [{ workspaceId: own, permission: "manage" }]));
+
+    expect((await unlink(auth, ownDirectory.id, own)).status).toBe(204);
+    const linked = await link(auth, directoryId, own);
+
+    expect(await outcomeOf(linked)).toEqual({ status: 403, code: "forbidden" });
+    expect(await directoryOf(own)).toBeNull();
+    expect(await directoryOf(x)).toBe(directoryId);
+  });
+
+  test("write on a workspace already linked to the directory is enough", async () => {
+    const { directoryId, x, w } = await directoryWithContents();
+    const auth = apiKeyAuth(
+      await makeKey("writes-linked", WRITE, [
+        { workspaceId: w, permission: "manage" },
+        { workspaceId: x, permission: "write" },
+      ])
+    );
+
+    expect((await link(auth, directoryId, w)).status).toBe(200);
+    expect(await directoryOf(w)).toBe(directoryId);
+  });
+
+  test("read on a workspace already linked to the directory is not: read access never becomes write", async () => {
+    const { directoryId, x, w } = await directoryWithContents();
+    const auth = apiKeyAuth(
+      await makeKey("reads-linked", WRITE, [
+        { workspaceId: w, permission: "manage" },
+        { workspaceId: x, permission: "read" },
+      ])
+    );
+
+    expect(await outcomeOf(await link(auth, directoryId, w))).toEqual({ status: 403, code: "forbidden" });
+    expect(await directoryOf(w)).toBeNull();
+  });
+
+  test("a directory with no workspaces has no reachable contents, so manage on the workspace is enough", async () => {
+    const w = await createWorkspace();
+    const directory = await createDirectory();
+    const auth = apiKeyAuth(await makeKey("empty", WRITE, [{ workspaceId: w, permission: "manage" }]));
+
+    expect((await link(auth, directory.id, w)).status).toBe(200);
+    expect(await directoryOf(w)).toBe(directory.id);
+  });
+
+  test("linking a workspace the directory already has stays a no-op 200", async () => {
+    const { directoryId, w } = await directoryWithContents();
+    expect((await link(owner(), directoryId, w)).status).toBe(200);
+    const auth = apiKeyAuth(await makeKey("repeat", WRITE, [{ workspaceId: w, permission: "manage" }]));
+
+    expect((await link(auth, directoryId, w)).status).toBe(200);
+    expect(await directoryOf(w)).toBe(directoryId);
+  });
+
+  test.each(["owner", "manager"] as const)("a session %s may still link", async (role) => {
+    const { directoryId, w } = await directoryWithContents();
+
+    expect((await link(sessionOf(layout.users[role]), directoryId, w)).status).toBe(200);
+    expect(await directoryOf(w)).toBe(directoryId);
+  });
+
+  test("a link that waited for an unlink of the caller's only writable linked workspace is refused", async () => {
+    const { directoryId, x, w } = await directoryWithContents();
+    // A workspace the caller can't write, still linked once X goes: left with none, the directory
+    // would have no contents to protect, and would take W.
+    const y = await createWorkspace();
+    await prisma.workspace.update({ where: { id: y }, data: { contactDirectoryId: directoryId } });
+    const auth = apiKeyAuth(
+      await makeKey("racing", WRITE, [
+        { workspaceId: w, permission: "manage" },
+        { workspaceId: x, permission: "write" },
+      ])
+    );
+    let linking: Promise<Response> | undefined;
+
+    // An unlink of X holds the directory's lock, as the service's save does; the link starts meanwhile,
+    // after its access checks found X linked.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "ContactDirectory" WHERE "id" = ${directoryId} FOR UPDATE`;
+        await tx.workspace.update({ where: { id: x }, data: { contactDirectoryId: null } });
+        linking = link(auth, directoryId, w);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect(await outcomeOf((await linking) as Response)).toEqual({ status: 403, code: "forbidden" });
+    expect(await directoryOf(w)).toBeNull();
   });
 });
 
