@@ -200,7 +200,8 @@ describe("a Better Auth 2FA call that fails after its first write", () => {
     expect(twoFactorMails()).toEqual([expect.objectContaining({ emailType: "two_factor_disabled" })]);
   });
 
-  test("a removal whose disable failed before any write fails, and 2FA stays on", async () => {
+  // The backup code was spent before the disable ran, and nothing gives it back.
+  test("a removal whose disable failed before its first write fails, 2FA stays on, and the code stays spent", async () => {
     const owner = await seedOwner("failed-off");
     const { cookie: first } = await signIn(owner.email, owner.password);
     const { backupCodes, cookie } = await turnOn(owner, first);
@@ -214,5 +215,12 @@ describe("a Better Auth 2FA call that fails after its first write", () => {
       user: { twoFactorEnabled: true },
       row: { verified: true },
     });
+
+    const retried = await removal(cookie, { password: owner.password, backupCode: backupCodes[0] });
+    expect(retried.status).toBe(422);
+    expect(retried.body.invalid_params).toEqual([expect.objectContaining({ name: "backupCode" })]);
+    expect((await removal(cookie, { password: owner.password, backupCode: backupCodes[1] })).status).toBe(
+      204
+    );
   });
 });

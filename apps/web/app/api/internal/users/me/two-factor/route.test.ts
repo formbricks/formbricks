@@ -121,9 +121,12 @@ describe.each([
   test("keeps the lock until the last step before the response has finished", async () => {
     readyFor();
     const finish = holdLastStep();
+    // Settles with the request whatever it answers, so a failed assertion below still waits for it.
+    let joined: Promise<unknown> = Promise.resolve();
 
     try {
       const pending = send();
+      joined = pending.catch(() => undefined);
       await vi.waitFor(() =>
         expect(_name === "enrollment" ? qrcode.toDataURL : mocks.revokeUserSessionsExcept).toHaveBeenCalled()
       );
@@ -134,6 +137,9 @@ describe.each([
       expect(mocks.releaseLock).toHaveBeenCalledOnce();
     } finally {
       finish();
+      // The request finishes before the spy is restored and the next test resets the mocks it calls; an
+      // assertion that failed above is still the error the test reports.
+      await joined;
       if (vi.isMockFunction(qrcode.toDataURL)) vi.mocked(qrcode.toDataURL).mockRestore();
     }
   });

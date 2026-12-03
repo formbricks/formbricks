@@ -37,12 +37,29 @@ export const lockUserRow = async (tx: Prisma.TransactionClient, userId: string):
 };
 
 /**
+ * `Promise.all` that rejects only once every promise has settled: the first rejection, in input order,
+ * otherwise the values in input order. Use it for the requests a race test sends together, so a request
+ * that fails early can't hand control back while its sibling is still writing, into the next test's reset.
+ */
+export const allSettledOrThrow = async <T>(promises: readonly Promise<T>[]): Promise<T[]> => {
+  const settled = await Promise.allSettled(promises);
+  const values: T[] = [];
+  for (const result of settled) {
+    if (result.status === "rejected") throw result.reason;
+    values.push(result.value);
+  }
+  return values;
+};
+
+/**
  * Runs `hold` in a transaction, which takes the locks; starts `work`; and commits once `waiters` sessions
  * are queued behind those locks, so the work runs only after it reached them. Answers the work's result.
  *
  * When the wait fails, the transaction rolls back first, and the work already started is let finish
  * before the error is rethrown: never while the locks are held, and never into the next test's reset of
  * the shared database. A rejection of the work is caught as soon as it starts, so none goes unhandled.
+ * Work made of several requests must itself wait for all of them (`allSettledOrThrow`), or "let finish"
+ * covers only the first to fail.
  */
 export const startWhileLocked = async <T>(
   hold: (tx: Prisma.TransactionClient) => Promise<unknown>,

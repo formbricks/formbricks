@@ -1,7 +1,7 @@
 import { generateSync } from "otplib";
 import { afterEach, beforeEach, expect, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { startWhileLocked } from "@/integration/postgres-locks";
+import { allSettledOrThrow, startWhileLocked } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
@@ -140,7 +140,7 @@ export const createLegacyUser = async (
 export const atTheSpendTogether = (userId: string, requests: () => Promise<Response>[]) =>
   startWhileLocked(
     (tx) => tx.$queryRaw`SELECT 1 FROM "TwoFactor" WHERE "userId" = ${userId} FOR UPDATE`,
-    () => Promise.all(requests()),
+    () => allSettledOrThrow(requests()),
     { waiters: 2 }
   );
 

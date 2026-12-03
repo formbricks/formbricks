@@ -1,3 +1,4 @@
+import { symmetricDecrypt as betterAuthDecrypt } from "better-auth/crypto";
 import { generateSync } from "otplib";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
@@ -255,6 +256,10 @@ describe("2FA secret re-encode (real Postgres)", () => {
       headers: { cookie: allCookies(challenge) },
     });
     expect(await prisma.session.count()).toBe(1);
-    expect((await prisma.twoFactor.findUnique({ where: { userId: user.id } }))?.verified).toBe(true);
+    const row = await prisma.twoFactor.findUniqueOrThrow({ where: { userId: user.id } });
+    expect(row.verified).toBe(true);
+    // Better Auth removes only the code it redeemed, so a copied null slot would still be here.
+    const { secretConfig } = await auth.$context;
+    expect(JSON.parse(await betterAuthDecrypt({ key: secretConfig, data: row.backupCodes }))).toEqual([]);
   });
 });

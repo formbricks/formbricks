@@ -15,7 +15,7 @@ import {
   copyLegacyTwoFactorMigration,
 } from "../../../packages/database/migration/20261130130000_copy_legacy_two_factor/migration";
 import { PASSWORD, allCookies, createLegacyUser } from "./legacy-two-factor-copy";
-import { waitForBlockOn } from "./postgres-locks";
+import { startWhileLocked } from "./postgres-locks";
 
 /**
  * ENG-1825 against real Postgres: the 6.3 data migration carries legacy 2FA setups into Better Auth's
@@ -252,23 +252,20 @@ describe("legacy 2FA copy (real Postgres)", () => {
       secret: generateTotpSecret(),
       backupCodes: ["aaaaabbbbb"],
     });
-    let copy: ReturnType<typeof runCopy> | undefined;
 
-    // The SSO recovery strip turns 2FA off in an interactive transaction and commits only later.
-    await prisma.$transaction(
-      async (tx) => {
-        await tx.user.update({
+    // The SSO recovery strip turns 2FA off in an interactive transaction and commits only later. The copy
+    // still reads the committed row as a candidate, then has to wait on the user row's lock; should the
+    // wait fail, the copy is let finish after the rollback, before the error surfaces.
+    const stats = await startWhileLocked(
+      (tx) =>
+        tx.user.update({
           where: { id: user.id },
           data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
-        });
-        copy = runCopy();
-        // The copy still reads the committed row as a candidate, then has to wait on the user row's lock.
-        await waitForBlockOn(tx);
-      },
-      { timeout: 15_000 }
+        }),
+      runCopy
     );
 
-    expect(await copy).toEqual(SKIPPED_ONE);
+    expect(stats).toEqual(SKIPPED_ONE);
     expect(await prisma.twoFactor.count({ where: { userId: user.id } })).toBe(0);
   });
 

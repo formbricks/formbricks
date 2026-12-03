@@ -9,9 +9,11 @@ import {
   twoFactorMails,
 } from "./__mocks__/two-factor-integration";
 import { describe, expect, test, vi } from "vitest";
+import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { seedOwner } from "@/integration/api-routes";
 import { handle, signIn } from "@/integration/oauth-flow";
+import { acquireLock } from "@/lib/cache/lock";
 import { getTranslate } from "@/lingodotdev/server";
 import { auth } from "@/modules/auth/lib/auth";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
@@ -19,6 +21,12 @@ import * as email from "@/modules/email/lib/account-security-emails";
 import { sendEmail } from "@/modules/email/lib/send-email";
 import { POST as CONFIRM } from "./enrollment/confirmation/route";
 import { POST as ENROLL } from "./enrollment/route";
+
+// The real lock, observed: which requests asked for the user's 2FA operation lock.
+vi.mock("@/lib/cache/lock", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/cache/lock")>();
+  return { ...actual, acquireLock: vi.fn(actual.acquireLock) };
+});
 
 /**
  * The three 2FA routes against real Postgres and Valkey, through the real `auth` instance and its verify
@@ -411,27 +419,55 @@ describe("the second factor at removal", () => {
     );
   });
 
-  // The loser finds the code spent (422), 2FA already off (409), or, once the winner has replaced the session
-  // it was sent with, no session at all (401). Never a second removal, and never a 500.
+  // The winner is held inside Better Auth's disable, holding the user's 2FA lock, until the other request
+  // has asked for that lock: the two provably overlap. The loser then runs after the winner, and finds 2FA
+  // already off (409) or, once the winner has replaced the session it was sent with, no session (401).
+  // Never a second removal, and never a 500.
   test("one backup code sent twice at once turns 2FA off once and refuses the other", async () => {
     const owner = await seedOwner("race");
     const { cookie: first } = await signIn(owner.email, owner.password);
     const { backupCodes, cookie } = await turnOn(owner, first);
+    const lockKey = createCacheKey.twoFactor.operationLock(owner.userId);
+    const lockRequests = () => vi.mocked(acquireLock).mock.calls.filter(([key]) => key === lockKey).length;
+    // Turning 2FA on took the lock too.
+    const lockRequestsBefore = lockRequests();
 
-    const outcomes = (
-      await Promise.all([
-        removal(cookie, { password: owner.password, backupCode: backupCodes[0] }),
-        removal(cookie, { password: owner.password, backupCode: backupCodes[0] }),
-      ])
-    )
-      // A 409 counts only for this reason.
-      .map(({ status, body }) => (status === 409 ? `409 ${body?.code}` : String(status)))
-      .sort();
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const disable = auth.api.disableTwoFactor;
+    vi.spyOn(auth.api, "disableTwoFactor").mockImplementationOnce(async (input) => {
+      await held;
+      return disable(input);
+    });
+    const requests: ReturnType<typeof removal>[] = [];
+    // Each request is handled from the start, so one that fails while the test still waits is never unhandled.
+    const joined: Promise<unknown>[] = [];
+    const send = () => {
+      const request = removal(cookie, { password: owner.password, backupCode: backupCodes[0] });
+      requests.push(request);
+      joined.push(request.catch(() => undefined));
+    };
 
-    expect(outcomes[0]).toBe("204");
-    // The loser is refused by the spent code, by 2FA being off, or by the user's lock while the winner holds it.
-    expect(["401", "409 two_factor_change_in_progress", "409 two_factor_not_enabled", "422"]).toContain(
-      outcomes[1]
+    try {
+      send();
+      await vi.waitFor(() => expect(auth.api.disableTwoFactor).toHaveBeenCalledOnce(), { timeout: 5_000 });
+      send();
+      await vi.waitFor(() => expect(lockRequests()).toBe(lockRequestsBefore + 2), { timeout: 5_000 });
+      // The second request reached the lock while the first still held it.
+      expect(auth.api.disableTwoFactor).toHaveBeenCalledOnce();
+    } finally {
+      release();
+      await Promise.all(joined);
+      vi.mocked(auth.api.disableTwoFactor).mockRestore();
+    }
+
+    const [winner, loser] = await Promise.all(requests);
+    expect(winner.status).toBe(204);
+    expect(["401", "409 two_factor_not_enabled"]).toContain(
+      loser.status === 409 ? `409 ${loser.body?.code}` : String(loser.status)
     );
+    expect(await prisma.twoFactor.count({ where: { userId: owner.userId } })).toBe(0);
   });
 });

@@ -206,12 +206,19 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
     expect(contextLoggerMock.error).toHaveBeenCalledWith({ errorType: "Error" }, "Better Auth error");
   });
 
-  test("info/debug-level logs go to info and are never captured", () => {
-    log("info", "some info");
+  // With an Error that an error-level entry would capture, so neither level can capture on it.
+  test.each(["info", "debug"] as const)(
+    "%s-level logs go to info, without the Error, and are never captured",
+    (level) => {
+      log(level, "some info", new TypeError("Cannot read properties of null (reading 'id')"));
 
-    expect(Sentry.captureException).not.toHaveBeenCalled();
-    expect(contextLoggerMock.info).toHaveBeenCalledWith("some info");
-  });
+      expect(Sentry.captureException).not.toHaveBeenCalled();
+      expect(contextLoggerMock.info).toHaveBeenCalledOnce();
+      expect(contextLoggerMock.info).toHaveBeenCalledWith("some info");
+      expect(contextLoggerMock.error).not.toHaveBeenCalled();
+      expect(contextLoggerMock.warn).not.toHaveBeenCalled();
+    }
+  );
 });
 
 // ENG-2259: Better Auth's router logs a non-APIError as `(e.name, e)` and drops the endpoint, so the
@@ -275,6 +282,13 @@ describe("betterAuthLogger (request-path tagging, ENG-2259)", () => {
     // Sentry payload — a plugin logging a token in one would forward it verbatim. The capture stays
     // `Error` + bounded tags, which is what keeps the module header's claim true.
     const cause = fault();
+    const originalMessage = cause.message;
+    // Sentry reads the exception's message when it builds the event, so check it at capture time.
+    let messageAtCapture: string | undefined;
+    vi.mocked(Sentry.captureException).mockImplementationOnce((exception) => {
+      messageAtCapture = (exception as Error).message;
+      return "event-id";
+    });
     runWithBetterAuthRequestContext({ path: "/sign-in/email", method: "POST" }, () => {
       log("error", "failure for reset token faketokenfaketokenfaketoken00001", cause);
     });
@@ -284,6 +298,7 @@ describe("betterAuthLogger (request-path tagging, ENG-2259)", () => {
     expect(Sentry.captureException).toHaveBeenCalledOnce();
     const [captured, captureContext] = vi.mocked(Sentry.captureException).mock.calls[0];
     expect(captured).toBe(cause);
+    expect(messageAtCapture).toBe(originalMessage);
     expect(captureContext).toEqual({
       tags: { component: "better-auth", "auth.path": "/sign-in/email", "http.method": "POST" },
     });

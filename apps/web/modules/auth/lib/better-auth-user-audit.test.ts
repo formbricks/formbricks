@@ -42,11 +42,15 @@ describe("auditPasswordReset (password-reset follow-up audit)", () => {
     vi.mocked(queueAuditEventBackground).mockRejectedValueOnce(new Error("redis down at user@example.com"));
 
     await expect(auditPasswordReset("user-1")).resolves.toBeUndefined();
+    // Exactly these fields: a raw `err` beside them would carry the message (Pino serializes it, while
+    // JSON.stringify drops an Error's non-enumerable `message`, so the check below alone would miss it).
+    expect(contextLoggerMock.error).toHaveBeenCalledOnce();
     expect(contextLoggerMock.error).toHaveBeenCalledWith(
-      expect.objectContaining({ errName: "Error", errStack: expect.any(String) }),
+      { errName: "Error", errStack: expect.any(String) },
       "Failed to queue password-reset audit event"
     );
-    expect(JSON.stringify(contextLoggerMock.error.mock.calls)).not.toContain("user@example.com");
+    const [[fields]] = contextLoggerMock.error.mock.calls as [[{ errStack: string }, string]];
+    expect(fields.errStack).not.toContain("user@example.com");
   });
 });
 
