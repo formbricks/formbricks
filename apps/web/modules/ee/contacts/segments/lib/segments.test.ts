@@ -1546,7 +1546,24 @@ describe("Segment Service Tests", () => {
       expect(prisma.survey.findMany).toHaveBeenCalledWith({
         where: {
           id: { in: ["s-other", "s-unknown"] },
-          workspaceId: { not: workspaceId },
+          workspaceId: { notIn: [workspaceId] },
+          workspace: { contactDirectoryId: directoryId },
+        },
+        select: { id: true },
+      });
+    });
+
+    test("leaves out every workspace of a scope of several (a v3 write through linked workspaces)", async () => {
+      vi.mocked(prisma.survey.findMany, { partial: true, deep: true }).mockResolvedValue([{ id: "s-other" }]);
+
+      await expect(getOtherWorkspaceSurveyIds([workspaceId, "ws-two"], ["s-other"])).resolves.toEqual([
+        "s-other",
+      ]);
+      expect(getWorkspaceContactDirectory).toHaveBeenCalledWith(workspaceId);
+      expect(prisma.survey.findMany).toHaveBeenCalledWith({
+        where: {
+          id: { in: ["s-other"] },
+          workspaceId: { notIn: [workspaceId, "ws-two"] },
           workspace: { contactDirectoryId: directoryId },
         },
         select: { id: true },
