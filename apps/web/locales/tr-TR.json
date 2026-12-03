@@ -5591,7 +5591,7 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# blok} other {# blok}}",
-          "hidden_fields": "{count, plural, one {# gizli alan} other {# gizli alan}}",
+          "embedded_data_fields": "{count, plural, one {# Gömülü Veri alanı} other {# Gömülü Veri alanı}}",
           "label": "İçe aktarma özeti",
           "logic_not_imported": "{count, plural, one {# mantık kuralı içe aktarılmadı} other {# mantık kuralı içe aktarılmadı}}",
           "logic_to_check": "{count, plural, one {# mantık kuralı kontrol edilecek} other {# mantık kuralı kontrol edilecek}}",

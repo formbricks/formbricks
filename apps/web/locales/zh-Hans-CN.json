@@ -5591,7 +5591,7 @@
         },
         "facts": {
           "blocks": "{count, plural, other {# 个区块}}",
-          "hidden_fields": "{count, plural, other {# 个隐藏字段}}",
+          "embedded_data_fields": "{count, plural, other {# 个嵌入数据字段}}",
           "label": "导入摘要",
           "logic_not_imported": "{count, plural, other {# 条逻辑规则未导入}}",
           "logic_to_check": "{count, plural, other {# 条逻辑规则待检查}}",

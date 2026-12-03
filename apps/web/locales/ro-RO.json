@@ -5591,7 +5591,7 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# bloc} few {# blocuri} other {# de blocuri}}",
-          "hidden_fields": "{count, plural, one {# câmp ascuns} few {# câmpuri ascunse} other {# de câmpuri ascunse}}",
+          "embedded_data_fields": "{count, plural, one {# câmp de date încorporate} few {# câmpuri de date încorporate} other {# de câmpuri de date încorporate}}",
           "label": "Rezumatul importului",
           "logic_not_imported": "{count, plural, one {# regulă de logică neimportată} few {# reguli de logică neimportate} other {# de reguli de logică neimportate}}",
           "logic_to_check": "{count, plural, one {# regulă de logică de verificat} few {# reguli de logică de verificat} other {# de reguli de logică de verificat}}",

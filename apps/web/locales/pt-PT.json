@@ -5591,7 +5591,7 @@
         },
         "facts": {
           "blocks": "{count, plural, one {# bloco} other {# blocos}}",
-          "hidden_fields": "{count, plural, one {# campo oculto} other {# campos ocultos}}",
+          "embedded_data_fields": "{count, plural, one {# campo de dados incorporados} many {# campos de dados incorporados} other {# campos de dados incorporados}}",
           "label": "Resumo da importação",
           "logic_not_imported": "{count, plural, one {# regra de lógica não importada} other {# regras de lógica não importadas}}",
           "logic_to_check": "{count, plural, one {# regra de lógica a verificar} other {# regras de lógica a verificar}}",

@@ -5591,7 +5591,7 @@
         },
         "facts": {
           "blocks": "{count, plural, other {#個のブロック}}",
-          "hidden_fields": "{count, plural, other {#個の非表示フィールド}}",
+          "embedded_data_fields": "{count, plural, other {# 個の埋め込みデータフィールド}}",
           "label": "インポートの概要",
           "logic_not_imported": "{count, plural, other {#件のロジックルールが未インポート}}",
           "logic_to_check": "{count, plural, other {確認が必要なロジックルール: #件}}",

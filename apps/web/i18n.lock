@@ -5397,7 +5397,7 @@ checksums:
     workspace/surveys/import/errors/unreadable: 9f36969ffb0d34e8aa091d75e2b9ab61
     workspace/surveys/import/errors/wrong_extension: c216845c1fd2e71a76a892925438d69b
     workspace/surveys/import/facts/blocks: 0f577d8577c21b39dd3fac7a4f28aa5f
-    workspace/surveys/import/facts/hidden_fields: f9cf944a9b03ab0c4ea5661e68a906f8
+    workspace/surveys/import/facts/embedded_data_fields: 095e68001389ebf2f53d8ea050a37cc3
     workspace/surveys/import/facts/label: 5f9be12cbff5d04a0081c0489df852e9
     workspace/surveys/import/facts/logic_not_imported: 6d1ee91b8a0ebcf5ef569eb1fb92f853
     workspace/surveys/import/facts/logic_to_check: 75c784c67d489ace44c884d09d3fe618
