@@ -233,8 +233,12 @@ const ANONYMOUS_DEFAULT_EXPORT = new RegExp(
   "gm"
 );
 const USE_SERVER = /^\s*["']use server["'];?/;
-/** A `"use server"` directive opening a function body rather than a module: an inline server action. */
-const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
+/**
+ * A `"use server"` directive opening a function body rather than a module: an inline server action. It is the
+ * body's first statement, right after its `{`, on that line or a later one; the lookahead keeps an object key
+ * (`{ "use server": … }`) out.
+ */
+const INLINE_USE_SERVER = /\{\s*["']use server["'](?=\s*(?:[;}]|$))/gm;
 const USE_CLIENT = /^\s*["']use client["'];?/;
 
 export type TServerActionCensus = {
@@ -272,8 +276,9 @@ export const readServerActions = (source: string): string[] => {
       ...listedExportNames(code),
     ];
   }
+  // Named by the directive's line, not the `{` the match starts at.
   return [...code.matchAll(INLINE_USE_SERVER)].map(
-    (match) => `inline action at line ${lineOf(code, match.index)}`
+    (match) => `inline action at line ${lineOf(code, match.index + match[0].search(/["']/))}`
   );
 };
 

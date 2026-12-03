@@ -135,18 +135,16 @@ describe("copyLegacyTwoFactor", () => {
     );
   });
 
-  test("the insert is conditional on the legacy values it read and never updates", async () => {
+  // What the insert does in Postgres (never updates a row, skips a setup changed or turned off since the
+  // read, waits on a transaction that holds the user) is tested in
+  // apps/web/integration/legacy-two-factor-copy.integration.test.ts. Here: what it is given.
+  test("inserts the re-encrypted setup, with the legacy values it read to compare against", async () => {
     const candidate = row("a");
     const prisma = prismaWith([[candidate]]);
     await copyLegacyTwoFactor(prisma as never, KEYS);
 
-    const [sql, id, secret, backupCodes, userId, legacySecret, legacyCodes] = prisma.$executeRawUnsafe.mock
+    const [, id, secret, backupCodes, userId, legacySecret, legacyCodes] = prisma.$executeRawUnsafe.mock
       .calls[0] as unknown as [string, ...unknown[]];
-    expect(sql).toContain(`ON CONFLICT ("userId") DO NOTHING`);
-    expect(sql).not.toMatch(/DO UPDATE|UPDATE "TwoFactor"/);
-    expect(sql).toContain(`u."twoFactorSecret" = $5`);
-    expect(sql).toContain(`u."backupCodes" IS NOT DISTINCT FROM $6`);
-    expect(sql).toContain("FOR SHARE");
     expect(id).toMatch(/^[a-z0-9]{24}$/);
     expect(decryptBetterAuth(secret as string)).toBe("12345678901234567890");
     expect(JSON.parse(decryptBetterAuth(backupCodes as string))).toEqual([]);

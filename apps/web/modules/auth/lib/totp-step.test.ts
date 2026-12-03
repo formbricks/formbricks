@@ -80,12 +80,10 @@ describe("claimTotpStep", () => {
     prisma.twoFactor.updateMany.mockResolvedValue({ count: 1 });
   });
 
-  test("claims the step only if no step, or an earlier one, was accepted", async () => {
+  // Which stored steps a claim beats (none, an earlier one) and which it doesn't (the same one, a later one),
+  // and concurrent claims, run against Postgres in better-auth-two-factor-verify.integration.test.ts.
+  test("reports a step it claimed", async () => {
     expect(await claimTotpStep("tf_1", STEP)).toBe(true);
-    expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith({
-      where: { id: "tf_1", OR: [{ lastAcceptedStep: null }, { lastAcceptedStep: { lt: STEP } }] },
-      data: { lastAcceptedStep: STEP },
-    });
   });
 
   test("reports a step that was already claimed", async () => {

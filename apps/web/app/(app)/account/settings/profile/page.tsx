@@ -52,7 +52,9 @@ const Page = async () => {
     ? getOrganizationBillingPath(layoutData.organization.id, IS_FORMBRICKS_CLOUD)
     : "/";
 
-  const canUseTwoFactorAuth = isTwoFactorAuthEnabled || user.twoFactorEnabled;
+  // The 2FA values all come from the one 2FA read, never mixed with `getUser`'s: a change committed between
+  // the two reads would show 2FA off with no setup pending while it is on.
+  const canUseTwoFactorAuth = isTwoFactorAuthEnabled || twoFactorAccount.twoFactorEnabled;
   // Self-hosted without any license key: 2FA is part of the free Lite license, so offer that instead
   // of the paid upgrade.
   const showTwoFactorLiteLicenseTip =
@@ -64,7 +66,7 @@ const Page = async () => {
       <ApiQueryClientProvider>
         <AccountSecurity
           email={user.email}
-          twoFactorEnabled={user.twoFactorEnabled}
+          twoFactorEnabled={twoFactorAccount.twoFactorEnabled}
           hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
           twoFactorStatusReadAt={twoFactorStatusReadAt}
         />

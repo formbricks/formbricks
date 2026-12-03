@@ -154,6 +154,7 @@ describe("turning 2FA on and off through the routes", () => {
       verified: false,
     });
 
+    const initiating = await auth.api.getSession({ headers: new Headers({ cookie }) });
     const confirmed = await callTwoFactorRoute(CONFIRM, {
       method: "POST",
       path: "/api/internal/users/me/two-factor/enrollment/confirmation",
@@ -176,6 +177,9 @@ describe("turning 2FA on and off through the routes", () => {
     expect(newCookie).toContain(encodeURIComponent(remaining[0]).slice(0, 16));
     const session = await auth.api.getSession({ headers: new Headers({ cookie: newCookie }) });
     expect(session?.session.token).toBe(remaining[0]);
+    // A new session, not the one the setup was confirmed from.
+    expect(initiating?.session.token).toEqual(expect.any(String));
+    expect(remaining[0]).not.toBe(initiating?.session.token);
 
     expect(email.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ userId: owner.userId, locale: "de-DE", change: "enabled" })
@@ -502,23 +506,24 @@ describe("the second factor at removal", () => {
     );
   });
 
-  // The loser either finds the code spent (422) or, once the winner has replaced the session it was sent
-  // with, no session at all (401). Never a second removal, and never a 500.
+  // The loser finds the code spent (422), 2FA already off (409), or, once the winner has replaced the session
+  // it was sent with, no session at all (401). Never a second removal, and never a 500.
   test("one backup code sent twice at once turns 2FA off once and refuses the other", async () => {
     const owner = await seedOwner("race");
     const { cookie: first } = await signIn(owner.email, owner.password);
     const { backupCodes, cookie } = await turnOn(owner, first);
 
-    const statuses = (
+    const outcomes = (
       await Promise.all([
         removal(cookie, { password: owner.password, backupCode: backupCodes[0] }),
         removal(cookie, { password: owner.password, backupCode: backupCodes[0] }),
       ])
     )
-      .map(({ status }) => status)
+      // A 409 counts only for this reason.
+      .map(({ status, body }) => (status === 409 ? `409 ${body?.code}` : String(status)))
       .sort();
 
-    expect(statuses[0]).toBe(204);
-    expect([401, 422]).toContain(statuses[1]);
+    expect(outcomes[0]).toBe("204");
+    expect(["401", "409 two_factor_not_enabled", "422"]).toContain(outcomes[1]);
   });
 });

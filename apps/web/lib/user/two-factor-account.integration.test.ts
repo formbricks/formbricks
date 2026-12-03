@@ -48,13 +48,14 @@ describe("getTwoFactorAccount (real Postgres)", () => {
 
   test("an SSO-only account has nothing for 2FA to protect", async () => {
     const user = await createUser("sso@example.com");
-    // An OAuth account row can carry a password column too; only the credential provider counts.
+    // An OAuth account row can carry a password column too; only the credential provider counts. Keyed by
+    // the user's own id, like their credential row would be, so the provider alone rules it out.
     await prisma.account.create({
       data: {
         userId: user.id,
         type: "oauth",
         provider: "google",
-        providerAccountId: "google-sub-1",
+        providerAccountId: user.id,
         password: HASH,
       },
     });

@@ -158,6 +158,21 @@ export async function Page() {
 }`;
     expect(readServerActions(source)).toEqual(["inline action at line 4"]);
   });
+
+  test("counts an inline action whose directive shares a line with the function's opening brace", () => {
+    expect(
+      readServerActions(`export async function Page() { async function save() { "use server"; } }`)
+    ).toEqual(["inline action at line 1"]);
+    expect(readServerActions(`const save = async () => {'use server'\n  return 1;\n};`)).toEqual([
+      "inline action at line 1",
+    ]);
+  });
+
+  test("doesn't count a \"use server\" string that isn't a directive", () => {
+    expect(readServerActions(`const flags = { "use server": true };\nconst label = "use server";`)).toEqual(
+      []
+    );
+  });
 });
 
 describe("server action ratchet", () => {

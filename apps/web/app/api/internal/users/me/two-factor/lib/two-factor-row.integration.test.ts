@@ -176,10 +176,14 @@ describe("finishTwoFactorRemoval", () => {
 });
 
 describe("settleFailedTurnOn", () => {
-  test("puts the verified row back to pending while 2FA is off", async () => {
+  test("puts the verified row back to pending while 2FA is off, keeping the step its code claimed", async () => {
     const userId = await seed(false, true);
     expect(await settleFailedTurnOn(userId)).toBe(false);
     expect((await state(userId)).row).toEqual({ verified: false });
+    // The code that confirmed can't confirm again; only a later one can.
+    expect(
+      await prisma.twoFactor.findUniqueOrThrow({ where: { userId }, select: { lastAcceptedStep: true } })
+    ).toEqual({ lastAcceptedStep: 1 });
   });
 
   test("waits for a confirmation that holds the user and turns 2FA on, then keeps its verified row", async () => {

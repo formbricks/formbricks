@@ -69,7 +69,8 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
 
 /**
  * After `turnOnForSignIn`'s write failed: says whether 2FA is on anyway (Better Auth or another confirmation
- * set the flag), and otherwise puts the verified row back to pending. Both under the user's lock: a flag
+ * set the flag), and otherwise puts the verified row back to pending. It keeps the step the code claimed, so
+ * that code can't confirm the setup a second time; the next one can. Both under the user's lock: a flag
  * write, Better Auth's included, waits on it, so the row is never reset under a flag that just turned on.
  * Exported for its integration test.
  */
@@ -80,7 +81,7 @@ export const settleFailedTurnOn = (userId: string): Promise<boolean> =>
     if (user?.twoFactorEnabled) return true;
     await tx.twoFactor.updateMany({
       where: { userId, verified: true },
-      data: { verified: false, lastAcceptedStep: null },
+      data: { verified: false },
     });
     return false;
   });

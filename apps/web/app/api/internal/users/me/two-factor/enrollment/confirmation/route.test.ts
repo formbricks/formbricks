@@ -79,7 +79,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
     expect((await confirm({ code: "123456" })).status).toBe(200);
     expect(prisma.twoFactor.updateMany).not.toHaveBeenCalledWith(
-      expect.objectContaining({ data: { verified: false, lastAcceptedStep: null } })
+      expect.objectContaining({ data: { verified: false } })
     );
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalled();
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
@@ -104,7 +104,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect((await response.json()).code).toBe("two_factor_confirmation_incomplete");
     expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith({
       where: { userId: USER_ID, verified: true },
-      data: { verified: false, lastAcceptedStep: null },
+      data: { verified: false },
     });
     expect(response.headers.getSetCookie().join(";")).toContain(NEW_TOKEN);
     expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
