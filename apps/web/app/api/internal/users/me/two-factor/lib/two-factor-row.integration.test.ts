@@ -186,6 +186,15 @@ describe("settleFailedTurnOn", () => {
     ).toEqual({ lastAcceptedStep: 1 });
   });
 
+  test("reports 2FA on when the flag is already set, clearing the old setup columns", async () => {
+    const userId = await seed(true, true);
+    expect(await settleFailedTurnOn(userId)).toBe(true);
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
+      row: { verified: true },
+    });
+  });
+
   test("waits for a confirmation that holds the user and turns 2FA on, then keeps its verified row", async () => {
     const userId = await seed(false, true);
     let settled: Promise<boolean> | undefined;

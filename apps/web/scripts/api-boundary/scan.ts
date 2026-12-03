@@ -95,7 +95,51 @@ const readReexportedNames = (source: string): Set<string> => {
   return names;
 };
 
-/** Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. */
+/** Keywords after which a `/` starts a regular expression rather than dividing. */
+const REGEX_AFTER_KEYWORD =
+  /\b(?:return|typeof|instanceof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
+
+/**
+ * Whether a `/` at `i` (not `//` or `/*`) opens a regular-expression literal: it does at the start of an
+ * expression, so after an operator, an opening bracket, a separator or one of the keywords above, and
+ * never after a value (`a / b`, `f() / 2`).
+ */
+const opensRegex = (source: string, i: number): boolean => {
+  let j = i - 1;
+  while (j >= 0 && /\s/.test(source[j])) j--;
+  if (j < 0) return true;
+  if ("([{,;:=!&|?+-*%<>^~".includes(source[j])) return true;
+  return /[\w$]/.test(source[j]) && REGEX_AFTER_KEYWORD.test(source.slice(Math.max(0, j - 15), j + 1));
+};
+
+/** Where the regular-expression literal opening at `i` ends, flags included, or `null` if it doesn't close. */
+const regexEnd = (source: string, i: number): number | null => {
+  let inClass = false;
+  let j = i + 1;
+  while (j < source.length) {
+    const char = source[j];
+    if (char === "\n") return null;
+    if (char === "\\") {
+      j += 2;
+      continue;
+    }
+    if (char === "[") inClass = true;
+    else if (char === "]") inClass = false;
+    else if (char === "/" && !inClass) break;
+    j++;
+  }
+  if (j >= source.length) return null;
+  j++;
+  while (j < source.length && /[a-z]/i.test(source[j])) j++;
+  return j;
+};
+
+const isComment = (token: string): boolean => token.startsWith("//") || token.startsWith("/*");
+
+/**
+ * Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. Regular
+ * expressions count as literals, so the `/*` in `/[/*]/` doesn't open a comment.
+ */
 const tokenEnd = (source: string, i: number): number | null => {
   const char = source[i];
   const pair = source.slice(i, i + 2);
@@ -107,6 +151,7 @@ const tokenEnd = (source: string, i: number): number | null => {
     const close = source.indexOf("*/", i + 2);
     return close === -1 ? source.length : close + 2;
   }
+  if (char === "/") return opensRegex(source, i) ? regexEnd(source, i) : null;
   if (char !== '"' && char !== "'" && char !== "`") return null;
   let j = i + 1;
   while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
@@ -132,7 +177,7 @@ export const stripComments = (source: string): string => {
       continue;
     }
     const token = source.slice(i, end);
-    out += source[i] === "/" ? blankComment(token) : token;
+    out += isComment(token) ? blankComment(token) : token;
     i = end;
   }
   return out;
@@ -225,11 +270,11 @@ export const normalizePathParams = (path: string) =>
  */
 const STATEMENT_START = String.raw`(?:^|[;}])[ \t]*`;
 const ACTION_EXPORT = new RegExp(
-  String.raw`${STATEMENT_START}export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)`,
+  String.raw`${STATEMENT_START}export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+([\w$]+)`,
   "gm"
 );
 const ANONYMOUS_DEFAULT_EXPORT = new RegExp(
-  String.raw`${STATEMENT_START}export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)`,
+  String.raw`${STATEMENT_START}export\s+default\s+(?!(?:async\s+)?function\*?\s+[\w$])`,
   "gm"
 );
 const USE_SERVER = /^\s*["']use server["'];?/;

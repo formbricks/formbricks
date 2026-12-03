@@ -12,22 +12,28 @@ const OLD_CODE_LENGTH = backupCodeLength(OLD_BACKUP_CODE_GROUPS);
  * ignored: they are the ones this formatter put in for a new code, before the user's own hyphen showed the
  * old form.
  */
-const OLD_CODE_HYPHEN = new RegExp(`^(?:[0-9a-f]-?){${OLD_BACKUP_CODE_GROUPS[0]}}-`);
+const OLD_CODE_HYPHEN = new RegExp(`^(?:[0-9a-f]-?){${OLD_BACKUP_CODE_GROUPS[0]}}-`, "i");
+/** Anything but hex, hyphens and spaces: not a code this field can group. */
+const NOT_HEX = /[^0-9a-f\s-]/i;
 
 /**
- * Formats what the user types into a backup-code field: lowercase hex only, grouped in fours as a new code
+ * Formats what the user types into a backup-code field: hex only, grouped in fours as a new code
  * (`xxxx-xxxx-xxxx-xxxx`). A user who types a hyphen after five characters has an old `xxxxx-xxxxx` code,
  * so their grouping is kept. Display only: the server cleans the code up again before checking it.
+ *
+ * Case is kept, and input with any other character comes back as typed: a code Better Auth generated itself
+ * (mixed case, any letter) is checked as typed (`normalizeBackupCodeInput`), so changing either would make it
+ * unusable. The server lowercases hex.
  */
 export const formatBackupCodeInput = (raw: string): string => {
-  const lower = raw.toLowerCase();
-  if (OLD_CODE_HYPHEN.test(lower)) {
-    const hex = lower.replaceAll(/[^0-9a-f]/g, "").slice(0, OLD_CODE_LENGTH);
+  if (NOT_HEX.test(raw)) return raw;
+  if (OLD_CODE_HYPHEN.test(raw)) {
+    const hex = raw.replaceAll(/[^0-9a-f]/gi, "").slice(0, OLD_CODE_LENGTH);
     // Keep the hyphen the user typed until the second group starts.
     return hex.length > OLD_BACKUP_CODE_GROUPS[0]
       ? hyphenateBackupCode(hex, OLD_BACKUP_CODE_GROUPS)
       : `${hex}-`;
   }
-  const hex = lower.replaceAll(/[^0-9a-f]/g, "").slice(0, NEW_CODE_LENGTH);
+  const hex = raw.replaceAll(/[^0-9a-f]/gi, "").slice(0, NEW_CODE_LENGTH);
   return hyphenateBackupCode(hex, NEW_BACKUP_CODE_GROUPS);
 };

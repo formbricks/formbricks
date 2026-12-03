@@ -12,7 +12,7 @@ import {
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
-import { beforeEach, describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 /** `POST /api/internal/users/me/two-factor/removal`. */
 describe("POST /api/internal/users/me/two-factor/removal", () => {
@@ -40,6 +40,10 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       oldObject: { twoFactorAuth: "enabled" },
       newObject: { twoFactorAuth: "disabled", verifiedWith: "authenticatorCode" },
     });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   test("with a backup code: spends it through Better Auth, never the old column", async () => {
@@ -147,6 +151,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     const response = await remove({ password: "Correct-horse-1", code: "123456" });
 
     expect(response.status).toBe(422);
+    expect((await response.json()).invalid_params).toEqual([expect.objectContaining({ name: "password" })]);
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
   });
 
@@ -154,13 +159,14 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     mocks.verifyBackupCode.mockRejectedValue(
       betterAuthError("TOO_MANY_REQUESTS", "ACCOUNT_TEMPORARILY_LOCKED")
     );
+    // Only `Date` is faked, so the route's promises still settle; restored in `afterEach`.
+    vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-03T12:00:00Z") });
     prisma.twoFactor.findUnique.mockResolvedValue({ lockedUntil: new Date(Date.now() + 30_000) } as never);
 
     const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
 
     expect(response.status).toBe(429);
-    expect(Number(response.headers.get("Retry-After"))).toBeGreaterThanOrEqual(29);
-    expect(Number(response.headers.get("Retry-After"))).toBeLessThanOrEqual(30);
+    expect(response.headers.get("Retry-After")).toBe("30");
     expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });
   });

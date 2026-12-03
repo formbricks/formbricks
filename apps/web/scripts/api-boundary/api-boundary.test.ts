@@ -140,6 +140,27 @@ export { listed, original as renamed };`;
     ).toEqual(["save", "default", "renamed"]);
   });
 
+  test("counts actions whose names start with $", () => {
+    expect(readServerActions(`"use server";\nexport const $save = async () => {};`)).toEqual(["$save"]);
+    expect(readServerActions(`"use server";\nexport default async function $go() {}`)).toEqual(["$go"]);
+  });
+
+  test("a regular expression holding /* or // doesn't hide the exports after it", () => {
+    const source = `"use server";
+const punctuation = /[/*]/;
+const slashes = /\\/\\//g;
+export async function save(value: string) {
+  return punctuation.test(value) || slashes.test(value);
+}`;
+    expect(readServerActions(source)).toEqual(["save"]);
+  });
+
+  test("a division is not a regular expression: a comment after it is still stripped", () => {
+    expect(stripComments(`const half = total / 2; // /* not a comment opener\nexport const x = 1;`)).toBe(
+      `const half = total / 2;  \nexport const x = 1;`
+    );
+  });
+
   test("counts exports that follow another statement on the same line", () => {
     expect(readServerActions(`"use server"; export const save = async () => {};`)).toEqual(["save"]);
     expect(

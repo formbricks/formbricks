@@ -70,12 +70,14 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
 /**
  * After `turnOnForSignIn`'s write failed: says whether 2FA is on anyway (Better Auth or another confirmation
  * set the flag), and otherwise puts the verified row back to pending. It keeps the step the code claimed, so
- * that code can't confirm the setup a second time; the next one can. Both under the user's lock: a flag
+ * that code can't confirm the setup a second time; the next one can. When 2FA is on, it also clears the old
+ * setup columns the failed write would have, best effort: 2FA is on either way, so a failure here must not
+ * stop the sign-out and the mail that follow. Both under the user's lock: a flag
  * write, Better Auth's included, waits on it, so the row is never reset under a flag that just turned on.
  * Exported for its integration test.
  */
-export const settleFailedTurnOn = (userId: string): Promise<boolean> =>
-  prisma.$transaction(async (tx) => {
+export const settleFailedTurnOn = async (userId: string): Promise<boolean> => {
+  const on = await prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
     const user = await tx.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
     if (user?.twoFactorEnabled) return true;
@@ -85,6 +87,24 @@ export const settleFailedTurnOn = (userId: string): Promise<boolean> =>
     });
     return false;
   });
+  if (on) await clearOldSetupColumns(userId);
+  return on;
+};
+
+/** Clears the setup columns from before 6.3 while a verified row exists, logging a failure. */
+const clearOldSetupColumns = async (userId: string): Promise<void> => {
+  try {
+    await prisma.user.updateMany({
+      where: { id: userId, twoFactor: { is: { verified: true } } },
+      data: { twoFactorSecret: null, backupCodes: null },
+    });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId },
+      "2FA is on, but its old setup columns were not cleared"
+    );
+  }
+};
 
 /**
  * Ends a removal after Better Auth's disable, which turns the flag off and then deletes the row in two

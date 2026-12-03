@@ -69,6 +69,20 @@ describe("deliverVerificationEmail", () => {
     expect(auth.api.sendVerificationEmail).not.toHaveBeenCalled();
   });
 
+  test("sends no SSO-recovery mail once the recovery has no lifetime left", async () => {
+    recovery.getSsoRecoveryPairedTtlSeconds.mockReturnValueOnce(0);
+
+    await deliverVerificationEmail({
+      user,
+      ssoRecoveryResend: { stateId: "state-1", intent: { email: user.email, provider: "azuread" } as never },
+      requestHeaders,
+    });
+
+    expect(sendVerificationEmail).not.toHaveBeenCalled();
+    expect(recovery.refreshSsoRecoveryIntent).not.toHaveBeenCalled();
+    expect(auth.api.sendVerificationEmail).not.toHaveBeenCalled();
+  });
+
   test("sends nothing once the account's budget is spent", async () => {
     vi.mocked(applyRateLimit).mockRejectedValueOnce(new TooManyRequestsError("spent"));
 
