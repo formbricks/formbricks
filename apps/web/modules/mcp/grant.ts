@@ -4,6 +4,7 @@ import {
   type TMcpAccessLevel,
   type TMcpPermission,
   type TMcpPermissionRequirement,
+  isMcpPermissionOfferedForAccess,
 } from "./permissions";
 
 /**
@@ -268,8 +269,27 @@ export const isMcpGrantWithinCap = (permissions: TMcpGrantPermissions, cap: TMcp
     ([permission, level]) => RANK[level] <= RANK[cap[permission] ?? "none"]
   );
 
-/** True when the grant gives the requirement's permission at least the level it needs. */
+/**
+ * `permissions` without what a grant with `access` can't hold: a grant that selects workspaces never
+ * holds a whole-organization permission such as Contact directories (ADR 0042). Every grant write goes
+ * through this (`writeMcpGrant`), so a stored grant never claims one.
+ */
+export const restrictMcpGrantPermissionsToAccess = (
+  permissions: TMcpGrantPermissions,
+  access: TMcpGrantAccess
+): TMcpGrantPermissions =>
+  Object.fromEntries(
+    Object.entries(permissions).filter(([permission]) =>
+      isMcpPermissionOfferedForAccess(permission as TMcpPermission, access)
+    )
+  );
+
+/**
+ * True when the grant gives the requirement's permission at least the level it needs, and the grant's
+ * organization & workspace access can hold that permission at all.
+ */
 export const mcpGrantAllows = (grant: TMcpGrant, { permission, level }: TMcpPermissionRequirement): boolean =>
+  isMcpPermissionOfferedForAccess(permission, grant.access) &&
   RANK[grant.permissions[permission] ?? "none"] >= RANK[level];
 
 const LEVEL_NAMES = { read: "Read", write: "Write" } as const;

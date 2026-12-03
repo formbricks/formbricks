@@ -6,8 +6,10 @@ import {
   getMcpGrantPermissionsForScopes,
   isMcpGrantEmpty,
   isMcpGrantWithinCap,
+  mcpGrantAllows,
   parseRequestedMcpGrant,
   readMcpGrantAccessSelection,
+  restrictMcpGrantPermissionsToAccess,
 } from "./grant";
 
 describe("capMcpGrantPermissions", () => {
@@ -168,5 +170,32 @@ describe("readMcpGrantAccessSelection", () => {
       access: "workspaces",
       workspaceIds: ["ws-1"],
     });
+  });
+});
+
+describe("Contact directories on a grant that selects workspaces (ADR 0042)", () => {
+  test("restrictMcpGrantPermissionsToAccess drops it from such a grant and keeps everything else", () => {
+    expect(
+      restrictMcpGrantPermissionsToAccess({ contactDirectories: "read", surveys: "write" }, "workspaces")
+    ).toEqual({ surveys: "write" });
+  });
+
+  test.each(["all", "organizations"] as const)(
+    "restrictMcpGrantPermissionsToAccess keeps it for %s",
+    (access) => {
+      expect(restrictMcpGrantPermissionsToAccess({ contactDirectories: "read" }, access)).toEqual({
+        contactDirectories: "read",
+      });
+    }
+  );
+
+  test("mcpGrantAllows refuses it on such a grant even when a stored row holds it", () => {
+    const requirement = { permission: "contactDirectories", level: "read" } as const;
+    expect(
+      mcpGrantAllows({ access: "workspaces", permissions: { contactDirectories: "read" } }, requirement)
+    ).toBe(false);
+    expect(
+      mcpGrantAllows({ access: "organizations", permissions: { contactDirectories: "read" } }, requirement)
+    ).toBe(true);
   });
 });

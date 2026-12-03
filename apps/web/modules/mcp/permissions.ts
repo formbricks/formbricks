@@ -1,4 +1,5 @@
 import type { TMcpScopeFamily } from "@/modules/auth/lib/oauth-urls";
+import type { TMcpGrantAccess } from "./grant";
 
 /**
  * The MCP permission registry: every category and permission a grant is made of, the scope family that
@@ -97,9 +98,32 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "organization",
     levels: READ_ONLY,
   },
+  // ENG-7746 (ADR 0065): the organization's contact directories themselves, never their contacts. Only
+  // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Read-only until
+  // the directory write tools ship with the `organization:write` scope and its ADR-0040 migrations.
+  contactDirectories: {
+    name: "Contact directories",
+    category: "organization",
+    scopeFamily: "organization",
+    levels: READ_ONLY,
+  },
 } as const satisfies Record<string, TMcpPermissionDefinition>;
 
 export type TMcpPermission = keyof typeof MCP_PERMISSIONS;
+
+/**
+ * Permissions over an organization as a whole, which a grant reaches only when it selects whole
+ * organizations (All access or Only selected organizations, ADR 0042): a grant that selects some
+ * workspaces never reaches organization-level resources, so these are neither offered to it nor honoured
+ * on it. SpiceDB's `mcp_reach` refuses the same calls; this keeps the grant from claiming them at all.
+ */
+const MCP_WHOLE_ORGANIZATION_PERMISSIONS: ReadonlySet<TMcpPermission> = new Set(["contactDirectories"]);
+
+/** Whether a grant with this organization & workspace access can hold `permission`. */
+export const isMcpPermissionOfferedForAccess = (
+  permission: TMcpPermission,
+  access: TMcpGrantAccess
+): boolean => access !== "workspaces" || !MCP_WHOLE_ORGANIZATION_PERMISSIONS.has(permission);
 
 /**
  * What a tool needs: one permission at a minimum access level. The level is typed per permission, so a

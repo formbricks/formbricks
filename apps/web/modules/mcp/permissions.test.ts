@@ -5,6 +5,7 @@ import {
   MCP_PERMISSION_CATEGORIES,
   MCP_PERMISSION_DEPENDENCIES,
   getMcpPermissionScope,
+  isMcpPermissionOfferedForAccess,
   isMcpPermissionRequirement,
 } from "./permissions";
 
@@ -101,6 +102,13 @@ const SPEC_CATALOGUE = {
     scopeFamily: "organization",
     levels: ["none", "read"],
   },
+  // ENG-7746 (ADR 0065): the contact directories themselves, read-only until the directory writes ship.
+  contactDirectories: {
+    name: "Contact directories",
+    category: "organization",
+    scopeFamily: "organization",
+    levels: ["none", "read"],
+  },
 };
 
 describe("MCP permission registry", () => {
@@ -123,6 +131,24 @@ describe("MCP permission registry", () => {
   test("every permission belongs to a listed category, and every category has a permission", () => {
     const used = new Set(Object.values(MCP_PERMISSIONS).map(({ category }) => category));
     expect([...used].sort()).toEqual([...MCP_PERMISSION_CATEGORIES].sort());
+  });
+});
+
+describe("isMcpPermissionOfferedForAccess (ADR 0042)", () => {
+  test("offers Contact directories only to grants that select whole organizations", () => {
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "all")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "organizations")).toBe(true);
+    expect(isMcpPermissionOfferedForAccess("contactDirectories", "workspaces")).toBe(false);
+  });
+
+  test("offers every other permission whatever the grant selects", () => {
+    for (const permission of Object.keys(MCP_PERMISSIONS)) {
+      if (permission === "contactDirectories") continue;
+      expect(
+        isMcpPermissionOfferedForAccess(permission as keyof typeof MCP_PERMISSIONS, "workspaces"),
+        permission
+      ).toBe(true);
+    }
   });
 });
 
