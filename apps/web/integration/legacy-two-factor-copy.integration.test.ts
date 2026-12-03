@@ -204,6 +204,8 @@ describe("legacy 2FA copy (real Postgres)", () => {
     ["turned off", { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null }],
     // Still on, but with a new secret: only the secret comparison catches it.
     ["set up again", { twoFactorSecret: symmetricEncrypt(generateTotpSecret(), ENCRYPTION_KEY) }],
+    // Same secret, one code spent: only the backup codes comparison catches it, or the copy brings it back.
+    ["spent the backup code of", { backupCodes: symmetricEncrypt(JSON.stringify([null]), ENCRYPTION_KEY) }],
   ])("skips a setup a 6.2 pod %s between the read and the insert", async (_label, change) => {
     const user = await createLegacyUser({
       email: "changed@example.com",

@@ -168,6 +168,12 @@ export async function Page() {
     ]);
   });
 
+  test("counts an inline action whose directive follows another directive", () => {
+    expect(readServerActions(`async function save() {\n  "use no memo";\n  "use server";\n}`)).toEqual([
+      "inline action at line 3",
+    ]);
+  });
+
   test("doesn't count a \"use server\" string that isn't a directive", () => {
     expect(readServerActions(`const flags = { "use server": true };\nconst label = "use server";`)).toEqual(
       []

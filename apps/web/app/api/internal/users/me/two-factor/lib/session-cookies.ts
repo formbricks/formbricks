@@ -44,7 +44,7 @@ const readNewSessionToken = async (setCookieHeaders: Headers): Promise<string | 
  * Better Auth replaces the session only when the session's cached user says 2FA is off (`verifyTOTP`). A
  * session cached before a pre-6.3 removal still says it is on, though the database says off, so the
  * confirmation that turns it back on mints no session; without this fallback the caller would be signed
- * out with the rest. `null` only when neither exists: then every session goes.
+ * out with the rest. `null` when neither exists or they can't be read: then every session goes.
  */
 export const readSessionTokenToKeep = async (
   userId: string,
