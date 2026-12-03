@@ -445,9 +445,13 @@ describe("@formbricks/jobs queue helpers", () => {
     ).rejects.toThrow();
     expect(mockQueueAdd).not.toHaveBeenCalled();
     expect(mockLoggerError).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "cm8cmpnjj000108jfdr9usr01" }),
+      expect.objectContaining({ userId: "cm8cmpnjj000108jfdr9usr01", errName: "ZodError" }),
       "Failed to enqueue BullMQ two-factor session revocation job"
     );
+    // Logged without the error itself or its message, which can echo the job's data.
+    const logged: unknown = mockLoggerError.mock.calls[0]?.[0];
+    expect(logged).not.toHaveProperty("err");
+    expect(JSON.stringify(logged)).not.toContain("raw-session-token");
   });
 
   test("enqueues a webhook delivery with its own retry policy and the caller's deterministic jobId", async () => {

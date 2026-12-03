@@ -171,10 +171,10 @@ export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
  *
  * The row Better Auth didn't get to is deleted here. When that fails too, 2FA is still off and the removal
  * still finishes: a verified row under a flag that is off is inert (sign-in reads the flag), and the next
- * setup clears it (`clearInertTwoFactorRow`). `false` when the flag is still on, or when it can't be read
- * (logged); nothing is changed then.
+ * setup clears it (`clearInertTwoFactorRow`). `false` when the flag is still on, and `null` when it can't be
+ * read (logged); nothing is changed then.
  */
-export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
+export const settleFailedRemoval = async (userId: string): Promise<boolean | null> => {
   let off: boolean;
   try {
     off = await prisma.$transaction(async (tx) => {
@@ -187,7 +187,7 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
       { ...loggableError(error), userId },
       "Two-factor removal failed and its state couldn't be read"
     );
-    return false;
+    return null;
   }
   if (!off) return false;
 

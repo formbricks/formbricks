@@ -1,6 +1,7 @@
 import { type Job, type JobsOptions, Queue } from "bullmq";
 import type IORedis from "ioredis";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { closeRedisConnection, createProducerConnection, getRedisUrlFromEnv } from "@/src/connection";
 import {
   ATTACHMENT_EXPORT_JOB_OPTIONS,
@@ -334,7 +335,7 @@ export const enqueueTwoFactorSessionRevocationJob = async (
     });
   } catch (error) {
     logger.error(
-      { err: error, jobName: JOB_NAMES.twoFactorSessionRevocation, userId: data.userId },
+      { ...loggableError(error), jobName: JOB_NAMES.twoFactorSessionRevocation, userId: data.userId },
       "Failed to enqueue BullMQ two-factor session revocation job"
     );
     throw error;

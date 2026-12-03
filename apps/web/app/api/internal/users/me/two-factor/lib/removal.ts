@@ -19,7 +19,7 @@ import type { TTwoFactorRemovalBody } from "../schemas";
 import { withTwoFactorOperationLock } from "./operation-lock";
 import { lockedOut, notEnabled, sessionGone, unreadable, wrongField } from "./responses";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
-import { afterTwoFactorChange } from "./side-effects";
+import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
 import { refuseIneligible, requireTwoFactorUser, startAudit } from "./two-factor-account-checks";
 import { finishTwoFactorRemoval, settleFailedRemoval } from "./two-factor-row";
 
@@ -97,7 +97,13 @@ const disableWithBetterAuth = async (
     // The session ended after the factor was checked (a concurrent removal replaced it).
     if (isAPIError(error) && error.statusCode === 401) return sessionGone(context);
     // A partial write: 2FA is off already, so the removal is finished rather than failed.
-    if (!(await settleFailedRemoval(userId))) throw error;
+    const off = await settleFailedRemoval(userId);
+    if (off === null) {
+      // Whether 2FA turned off is unknown, and a second removal would answer that it is off without signing
+      // anything out: sign the other sessions out now, which is right either way.
+      await signOutOtherSessions(userId, await readSessionTokenToKeep(userId, new Headers()), "unknown");
+    }
+    if (!off) throw error;
     logger.error(
       { ...loggableError(error), userId },
       "Two-factor removal failed after turning 2FA off; finishing it"

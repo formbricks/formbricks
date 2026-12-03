@@ -39,8 +39,8 @@ export const afterTwoFactorChange = async ({
 /**
  * Signs out every session of the user but `keepSessionToken` (every session when it is unknown), and says
  * whether it did. It never throws: a failure is logged by user id, and a background job retries the
- * sign-out. Also run on its own when a confirmation can't tell whether 2FA turned on, since signing the
- * other sessions out is right either way.
+ * sign-out. Also run on its own when a confirmation or a removal can't tell whether 2FA changed, since
+ * signing the other sessions out is right either way.
  */
 export const signOutOtherSessions = async (
   userId: string,
@@ -60,7 +60,7 @@ export const signOutOtherSessions = async (
     logger.error(
       { ...loggableError(error), userId, change },
       change === "unknown"
-        ? "Other sessions were not signed out after a two-factor confirmation of unknown outcome"
+        ? "Other sessions were not signed out after a two-factor change of unknown outcome"
         : "Two-factor change committed but other sessions were not signed out"
     );
     await scheduleSignOutRetry(userId, keepSessionToken, cutoff, change);

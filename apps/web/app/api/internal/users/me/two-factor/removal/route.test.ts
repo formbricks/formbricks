@@ -129,6 +129,20 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
   });
 
+  // Better Auth may have turned 2FA off before it threw, and a second removal would answer that 2FA is off
+  // without signing anything out: the other sessions go now, which is right either way.
+  test("signs the other sessions out when the disable threw and the state can't be read", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockRejectedValueOnce(new Error("connection reset"));
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(500);
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith(expect.objectContaining({ userId: USER_ID }));
+    expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+  });
+
   // A mistyped password must not burn the code's time step or spend a backup code.
   test("checks the password before the code, and a wrong one answers 422 on password", async () => {
     mocks.verifyUserPassword.mockResolvedValue(false);
