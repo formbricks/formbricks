@@ -350,7 +350,10 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
 });
 
 describe("setV3SurveySegmentFilters' own-private guard (ENG-7269)", () => {
-  test("writes the survey's own private segment and refuses one another survey uses", async () => {
+  // The PATCH reaches this write only for a segment it read as the survey's own private one; a survey on
+  // any other segment is detached instead (ENG-7746). So every guard miss is a race, answered 409: the
+  // re-read shows the survey on a segment it doesn't own alone, and filters sent then detach it.
+  test("writes the survey's own private segment and never one another survey uses", async () => {
     const own = await prisma.segment.create({
       data: {
         title: ids.restricted,
@@ -387,21 +390,21 @@ describe("setV3SurveySegmentFilters' own-private guard (ENG-7269)", () => {
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: own.id } })).filters).toEqual(next);
     await prisma.survey.update({ where: { id: ids.restricted }, data: { segmentId: own.id } });
 
-    // A private segment another survey was connected to is no longer this survey's own.
+    // A private segment another survey was connected to since the read is no longer this survey's own.
     await prisma.segment.update({
       where: { id: own.id },
       data: { surveys: { connect: { id: ids.memberPrivate } } },
     });
-    await expect(v3Write(own.id, ids.restricted, [], next)).rejects.toMatchObject({
-      invalidParams: [{ name: "targeting.filters" }],
-    });
+    await expect(v3Write(own.id, ids.restricted, [], next)).rejects.toBeInstanceOf(
+      V3SurveyTargetingChangedError
+    );
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: own.id } })).filters).toEqual(next);
 
-    // `target` is shared and used by `visible`: a v3 PATCH of `visible` must not write it.
+    // `target` is shared and used by `visible`: even handed its id, the write must not touch it.
     const before = await prisma.segment.findUniqueOrThrow({ where: { id: ids.target } });
-    await expect(v3Write(ids.target, ids.visible, next, before.filters)).rejects.toMatchObject({
-      invalidParams: [{ name: "targeting.filters" }],
-    });
+    await expect(v3Write(ids.target, ids.visible, next, before.filters)).rejects.toBeInstanceOf(
+      V3SurveyTargetingChangedError
+    );
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.target } })).filters).toEqual(
       before.filters
     );
