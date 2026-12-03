@@ -14,6 +14,8 @@ The checks run in this order, and the first that applies decides what the link s
 
 The three invite screens are generic: none shows the survey's name, the contact or an answer, so a stranger holding a forwarded link learns only that it was real and why it is dead. Completed and expired reuse the "already answered" and "link expired" screens of personal links, and revoked gets a new one. They keep the branding and the HTTP 200 of today's screens, and have no custom text. A completed invite never shows the survey's ending card, which can repeat answers and Embedded Data.
 
+The first response of a live invite still carries the title and link preview that `/s/` shows for its survey: the custom link title, else the welcome card's headline, else the survey's name, with the preview image. They are the same for every invite of the survey and say nothing about the invite, its contact or its Embedded Data, and reading them neither opens nor locks the invite. The preview carries no address of the survey, because the survey ID stays out of invite links (ADR 0068). An unknown, revoked, completed or expired invite gets the generic title, as its screen is generic.
+
 A submit refused halfway, because the invite was revoked or because the first answer arrived after the expiry, shows the survey's existing "could not be submitted" error. Reloading then shows the revoked or expired screen.
 
 ## Considered Options
@@ -22,6 +24,7 @@ A submit refused halfway, because the invite was revoked or because the first an
 - **The page carries the survey and a separate browser signal locks it**, as the Display call does: a plain fetch still receives the values, and they could change between being sent and being locked.
 - **Locking at the first submit**: exact, but a respondent could see one value in the survey while another is stored.
 - **Telling bots from people by user agent**: a list that is never complete.
+- **A generic title for every invite, replaced by the browser once the survey loads**: a link preview in a chat or SMS app would say nothing, and the tab title would need new code in the page.
 - **One screen for every dead invite**: tells a stranger the least, but a respondent can't tell the sender what happened, and one who already answered gets no confirmation.
 - **The survey's state before the invite's**: an answered invite on a paused survey would say "Survey paused".
 - **Swapping to the revoked or expired screen inside the survey when a submit is refused**: needs a new error code and new screens in the survey runtime for two rare cases.
