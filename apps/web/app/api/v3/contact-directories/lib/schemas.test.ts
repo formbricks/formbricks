@@ -152,6 +152,7 @@ describe("the targeted surveys a workspace lists", () => {
       workspaceId: createId(),
       surveys: surveys(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT),
       totalCount: 101,
+      hiddenCount: 0,
     };
     expect(zContactDirectoryWorkspaceTargetedSurveys.safeParse(at).success).toBe(true);
     const over = { ...at, surveys: surveys(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 1) };
