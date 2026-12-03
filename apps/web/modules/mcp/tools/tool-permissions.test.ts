@@ -201,6 +201,9 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_action_classes: ["audience:read"],
   list_member_attribute_keys: ["organization:read"],
   list_member_attributes: ["organization:read"],
+  // ENG-7746: new tools on the organization family.
+  list_contact_directories: ["organization:read"],
+  get_contact_directory: ["organization:read"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
 };
@@ -262,6 +265,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "actionClasses:read",
       "memberAttributes:read",
       "accessSettings:read",
+      "contactDirectories:read",
     ],
   },
   get_workspace_custom_css: ["surveyStyling:read"],
@@ -364,6 +368,8 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   list_action_classes: ["actionClasses:read"],
   list_member_attribute_keys: ["memberAttributes:read"],
   list_member_attributes: ["memberAttributes:read"],
+  list_contact_directories: ["contactDirectories:read"],
+  get_contact_directory: ["contactDirectories:read"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
 };
@@ -431,6 +437,7 @@ const loadRegistrations = async () => {
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
+  (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
   return registrations;
 };

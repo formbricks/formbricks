@@ -2207,6 +2207,29 @@ access (ENG-7479). Both declare Member attributes: Read, in the Organization cat
 - **Untrusted text.** Names, labels and values are typed by people or imported from a CSV. The descriptions
   tell the agent to treat them as data; `member-attributes.test.ts` carries an injection fixture.
 
+### Contact directory tools
+
+Two read-only, idempotent tools over the v3 contact directory operations
+(`modules/mcp/tools/contact-directories.ts`), with no write tools (ENG-7746, ADR 0065). Both declare Contact
+directories: Read, in the Organization category, capped by `organization:read`.
+
+| Tool                       | REST operation                                       | Permission                |
+| -------------------------- | ---------------------------------------------------- | ------------------------- |
+| `list_contact_directories` | `GET /api/v3/contact-directories?organizationId=`    | Contact directories: Read |
+| `get_contact_directory`    | `GET /api/v3/contact-directories/{contactDirectoryId}` | Contact directories: Read |
+
+- **Whole-organization grants only (ADR 0042).** Contact directories is the one permission a grant that selects
+  workspaces can't hold: `isMcpPermissionOfferedForAccess` hides it from the editor for such a grant, the draft
+  saves without it, `writeMcpGrant` strips it, and `mcpGrantAllows` refuses it even if a stored row names it.
+  SpiceDB's `mcp_reach` is the backstop. `list_workspaces` returns each workspace's `contactDirectoryId`, so a
+  workspace grant still finds its directory.
+- **Directories, never contacts.** The operations ask `organization.read_contact_directories`: Owners and
+  Managers (an OAuth token acts as its user), or an API key with Contact directories read or write, then the
+  Contacts licence. The resource carries a contact count, never a contact.
+- **Smaller pages.** `list_contact_directories` defaults to 20 and caps at 50 (the API allows 250).
+- **Untrusted text.** Directory and workspace names are typed by people. The descriptions tell the agent to
+  treat them as data; `contact-directories.test.ts` carries an injection fixture.
+
 ### Access settings tools
 
 Two read-only, idempotent tools over the dashboard access settings (`modules/mcp/tools/access-settings.ts`),

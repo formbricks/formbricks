@@ -69,11 +69,11 @@ describe("registerWorkspaceTools", () => {
     expect(tool!.config.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
-  test("calls the v3 list-workspaces operation and returns structured content", async () => {
+  test("calls the v3 list-workspaces operation and returns structured content, contact directory included", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
       successListResponse(
-        [{ id: "w1", name: "Alpha", organizationId: "org_1" }],
+        [{ id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" }],
         { nextCursor: null, totalCount: 1 },
         { requestId: "req_tool" }
       )
@@ -89,7 +89,7 @@ describe("registerWorkspaceTools", () => {
       })
     );
     expect(result.structuredContent).toEqual({
-      data: [{ id: "w1", name: "Alpha", organizationId: "org_1" }],
+      data: [{ id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" }],
       meta: { nextCursor: null, totalCount: 1 },
       requestId: "req_tool",
     });
