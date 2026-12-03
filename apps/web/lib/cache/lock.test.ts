@@ -60,16 +60,16 @@ describe("acquireLock", () => {
     expect(mocks.tryLock.mock.calls.length).toBeGreaterThan(2);
   });
 
-  test("answers busy as soon as no retry fits inside the wait, never trying past it", async () => {
+  test("makes its last attempt just inside the wait, and none past it", async () => {
     vi.useFakeTimers();
     mocks.tryLock.mockResolvedValue({ ok: true, data: false });
 
     const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 1_000 }, LABEL);
-    await vi.advanceTimersByTimeAsync(750);
+    await vi.advanceTimersByTimeAsync(975);
 
-    // Tried at 0, 250, 500 and 750 ms; a retry at 1,000 ms would start as the wait ends.
+    // Tried at 0, 250, 500, 750 and 975 ms.
     expect(await pending).toEqual({ status: "busy" });
-    expect(mocks.tryLock).toHaveBeenCalledTimes(4);
+    expect(mocks.tryLock).toHaveBeenCalledTimes(5);
   });
 
   test("starts no attempt when the retry timer fires after the wait is over", async () => {
@@ -91,12 +91,24 @@ describe("acquireLock", () => {
     }
   });
 
-  test("with a wait shorter than one retry, tries once", async () => {
-    vi.useFakeTimers();
+  test("without a wait, tries once", async () => {
     mocks.tryLock.mockResolvedValue({ ok: true, data: false });
 
-    expect(await acquireLock(KEY, { ttlMs: 60_000, waitMs: 250 }, LABEL)).toEqual({ status: "busy" });
+    expect(await acquireLock(KEY, { ttlMs: 60_000 }, LABEL)).toEqual({ status: "busy" });
     expect(mocks.tryLock).toHaveBeenCalledOnce();
+  });
+
+  test("with a wait no longer than one retry, still retries once before it ends", async () => {
+    vi.useFakeTimers();
+    mocks.tryLock
+      .mockResolvedValueOnce({ ok: true, data: false })
+      .mockResolvedValue({ ok: true, data: true });
+
+    const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 250 }, LABEL);
+    await vi.advanceTimersByTimeAsync(225);
+
+    expect((await pending).status).toBe("acquired");
+    expect(mocks.tryLock).toHaveBeenCalledTimes(2);
   });
 
   test("measures the wait on the monotonic clock, not the wall clock", async () => {
@@ -150,8 +162,10 @@ describe("acquireLock", () => {
     await expect(lock.release()).resolves.toBeUndefined();
 
     expect(mocks.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user_1" }),
+      expect.objectContaining({ userId: "user_1", errName: "Error" }),
       "Could not release the test lock"
     );
+    // The error's message can carry what Redis echoed back; only its name and stack are logged.
+    expect(JSON.stringify(mocks.warn.mock.calls[0][0])).not.toContain("connection reset");
   });
 });

@@ -2,6 +2,7 @@ import "server-only";
 import { randomUUID } from "node:crypto";
 import { type CacheKey, ErrorCode } from "@formbricks/cache";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { cache } from "./index";
 
 /**
@@ -11,6 +12,12 @@ import { cache } from "./index";
  */
 
 const LOCK_RETRY_INTERVAL_MS = 250;
+
+/**
+ * The last retry runs this far ahead of the deadline rather than on it, so a timer that fires a little late
+ * still starts it inside the wait. A wait no longer than this gets one attempt.
+ */
+const LAST_ATTEMPT_LEAD_MS = 25;
 
 /** Deletes the lock only while it still holds this holder's token, so an expired holder can't free the next. */
 const RELEASE_SCRIPT = `
@@ -38,7 +45,7 @@ const releaseLock = async (key: CacheKey, token: string, label: TLockLabel): Pro
     await cache.runRedisOperation((redis) => redis.eval(RELEASE_SCRIPT, { keys: [key], arguments: [token] }));
   } catch (error) {
     // The TTL frees it anyway.
-    logger.warn({ error, ...label.context }, `Could not release the ${label.name}`);
+    logger.warn({ ...loggableError(error), ...label.context }, `Could not release the ${label.name}`);
   }
 };
 
@@ -65,10 +72,10 @@ export const acquireLock = async (
     }
     if (result.data) return { status: "acquired", release: () => releaseLock(key, token, label) };
 
-    // No attempt starts once the wait is over, so a retry that wouldn't fit inside it ends the wait now,
-    // instead of sleeping to the deadline for nothing.
-    if (deadline - performance.now() <= LOCK_RETRY_INTERVAL_MS) return { status: "busy" };
-    await sleep(LOCK_RETRY_INTERVAL_MS);
+    // Retries every interval, the last one just inside the wait; none starts once the wait is over.
+    const remainingMs = deadline - performance.now();
+    if (remainingMs <= LAST_ATTEMPT_LEAD_MS) return { status: "busy" };
+    await sleep(Math.min(LOCK_RETRY_INTERVAL_MS, remainingMs - LAST_ATTEMPT_LEAD_MS));
     // A timer can fire late.
     if (performance.now() >= deadline) return { status: "busy" };
   }
