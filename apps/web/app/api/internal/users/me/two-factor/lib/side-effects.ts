@@ -3,6 +3,7 @@ import { after } from "next/server";
 import { enqueueTwoFactorSessionRevocationJob } from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
+import { getJobsQueueingConfig } from "@/lib/jobs/config";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { hashSessionToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
@@ -70,8 +71,12 @@ export const signOutOtherSessions = async (
 /**
  * Hands the failed sign-out to a background job that retries it with backoff, for the sessions that existed
  * at `cutoff` and never the kept one (named by its hash, so no usable token is queued). The queue shares
- * Redis with the session store, so it can fail with it: that is logged by user id, and the sessions then
- * end with their expiry, as before the retry existed.
+ * Redis with the session store, so it can fail with it. An instance with no job consumer would only park
+ * the job, so it isn't queued there. Either way that is logged by user id, and the sessions then end with
+ * their expiry, as before the retry existed.
+ *
+ * `cutoff` is this replica's clock, and a session's `createdAt` the clock of whichever replica created it:
+ * replica clocks are assumed to agree within the time a sign-in takes.
  */
 const scheduleSignOutRetry = async (
   userId: string,
@@ -80,6 +85,9 @@ const scheduleSignOutRetry = async (
   change: "enabled" | "disabled" | "unknown"
 ): Promise<void> => {
   try {
+    if (!getJobsQueueingConfig().enabled) {
+      throw new Error("Background job queueing is not enabled");
+    }
     await enqueueTwoFactorSessionRevocationJob({
       userId,
       cutoff: cutoff.toISOString(),

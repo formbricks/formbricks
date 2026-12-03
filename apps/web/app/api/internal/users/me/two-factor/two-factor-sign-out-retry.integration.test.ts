@@ -17,6 +17,8 @@ vi.mock("@formbricks/jobs", async (importOriginal) => ({
     return { id: `job-${enqueued.jobs.length}` };
   },
 }));
+// An instance whose jobs run, whatever this machine's worker settings.
+vi.mock("@/lib/jobs/config", () => ({ getJobsQueueingConfig: () => ({ enabled: true }) }));
 // The real revocation, so a test can make the change's own sign-out fail as a session-store outage would.
 vi.mock("@/modules/auth/lib/session-revocation", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/modules/auth/lib/session-revocation")>();

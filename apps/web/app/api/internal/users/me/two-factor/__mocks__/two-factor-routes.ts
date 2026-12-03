@@ -27,6 +27,7 @@ const mocks = vi.hoisted(() => ({
   disableTwoFactor: vi.fn(),
   revokeUserSessionsExcept: vi.fn(),
   enqueueTwoFactorSessionRevocationJob: vi.fn(),
+  jobsQueueingEnabled: vi.fn(),
   sendTwoFactorChangedEmail: vi.fn(),
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
@@ -61,6 +62,9 @@ vi.mock("@/modules/auth/lib/auth", () => ({
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
   revokeUserSessionsExcept: mocks.revokeUserSessionsExcept,
   hashSessionToken: (token: string) => `sha256(${token})`,
+}));
+vi.mock("@/lib/jobs/config", () => ({
+  getJobsQueueingConfig: () => ({ enabled: mocks.jobsQueueingEnabled() }),
 }));
 vi.mock("@formbricks/jobs", () => ({
   enqueueTwoFactorSessionRevocationJob: mocks.enqueueTwoFactorSessionRevocationJob,
@@ -175,6 +179,7 @@ beforeEach(() => {
   mocks.disableTwoFactor.mockResolvedValue({ headers: replacedSessionCookies(), response: { status: true } });
   mocks.revokeUserSessionsExcept.mockResolvedValue(2);
   mocks.enqueueTwoFactorSessionRevocationJob.mockResolvedValue({ id: "job" });
+  mocks.jobsQueueingEnabled.mockReturnValue(true);
   mocks.sendTwoFactorChangedEmail.mockResolvedValue(true);
   mocks.releaseLock.mockResolvedValue(undefined);
   mocks.acquireLock.mockResolvedValue({ status: "acquired", release: mocks.releaseLock });

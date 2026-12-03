@@ -84,6 +84,19 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     );
   });
 
+  test("queues no retry on an instance with no job consumer, and logs that none was scheduled", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
+    mocks.jobsQueueingEnabled.mockReturnValue(false);
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
+
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).not.toHaveBeenCalled();
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID, change: "disabled" }),
+      "Two-factor change: the sign-out retry could not be scheduled"
+    );
+  });
+
   // Better Auth turned the flag off, then failed; deleting the row it didn't get to fails too. 2FA is off,
   // so the removal must finish now: a second removal would only answer that 2FA is off.
   test("finishes a removal whose disable turned 2FA off, even when the leftover row can't be deleted", async () => {
