@@ -2,7 +2,7 @@ import "server-only";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSegment } from "@formbricks/types/segment";
 import { getOrganization } from "@/lib/organization/service";
-import { resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { type TSurveyActorContext, resolveSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import {
   assertSegmentSurveyFiltersVisible,
   isPrivateSegmentOfHiddenSurvey,
@@ -41,8 +41,22 @@ export const assertCanTargetWithSegment = async (
   organizationId: string,
   segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
   workspaceId: string
+): Promise<void> =>
+  assertActorCanTargetWithSegment(
+    await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
+    segment,
+    workspaceId
+  );
+
+/**
+ * {@link assertCanTargetWithSegment} for a caller whose visibility context is already resolved: a user or
+ * an API key (the v3 survey PATCH, ENG-7746). The one rule both entry points apply.
+ */
+export const assertActorCanTargetWithSegment = async (
+  actor: TSurveyActorContext,
+  segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
+  workspaceId: string
 ): Promise<void> => {
-  const actor = await resolveSurveyActorContext({ type: "user", id: userId }, organizationId);
   if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
     throw new ResourceNotFoundError("segment", segment.id);
   }

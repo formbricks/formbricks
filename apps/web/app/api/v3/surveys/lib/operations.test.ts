@@ -1443,6 +1443,7 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: serializedSurvey,
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -1503,6 +1504,7 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: expect.anything(),
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2253,6 +2255,7 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2313,6 +2316,7 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2553,6 +2557,7 @@ describe("setV3SurveyBlockOrderResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.

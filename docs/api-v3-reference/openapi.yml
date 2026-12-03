@@ -1270,6 +1270,11 @@ paths:
                 summary: Rename a survey
                 value:
                   name: Updated Product Feedback
+              targetSavedSegment:
+                summary: Target an app survey at a saved segment
+                value:
+                  targeting:
+                    segmentId: clsgshared0000000000000001
               replaceMetadata:
                 summary: Replace metadata
                 value:
@@ -1336,13 +1341,13 @@ paths:
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
-          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.'
+          description: 'Forbidden — no write access, missing external URL permission, missing Contacts entitlement for app-survey targeting, targeting (filters or a saved segment) in a workspace with no contact directory, or survey does not exist (404 not used; avoids existence leak). Adding or editing `customCss` on an organization without the Scale plan (Formbricks Cloud) is refused with `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.'
           content:
             application/problem+json:
               schema:
                 $ref: '#/components/schemas/Problem'
         '409':
-          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting.filters` and the survey's targeting changed since this request read it; re-read and retry.
+          description: Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`, so a client can re-read and retry without guessing. Also returned, without `details`, when the patch changes `targeting` (its filters, or the saved segment it names) and the survey's targeting changed since this request read it; re-read and retry.
           content:
             application/problem+json:
               schema:
@@ -1360,7 +1365,7 @@ paths:
           description: |-
             Unprocessable Content — the request cannot be processed against stored state. Five cases:
             1. The target survey is archived (soft-deleted) and therefore read-only; restore it before editing. The `invalid_params` entry reports `name: archivedAt` with the reason `This survey is archived. Restore it before editing.`
-            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
+            2. The patched document passed schema validation but failed a cross-reference check that requires stored state to detect: an undeclared locale key used in content, a duplicate stable id, an immutable element-id change on a published survey, a change to a question code, answer code, question type or option text of a published survey, or the deletion of an option that existed at launch (`immutable_question_code`, `immutable_answer_code`, `immutable_question_type`, `immutable_option_text`, `immutable_option_deletion`; reverting the survey to `draft` lifts the lock), a dangling logic/jump reference, an invalid media URL, a `distribution.triggers[].actionClassId` referencing an action class that does not exist in the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters` entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that nests another survey's own (private) targeting segment, and a survey whose own segment another segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact directory (another directory's, or one that doesn't exist), a private segment (another survey's own targeting), or a segment whose filters read a survey you can't see is refused with `code: invalid_reference` at `name: targeting.segmentId`. An app survey set to any status but `draft` needs a trigger of its own or a non-archived creative that opens it; with neither it is refused at `name: triggers`. The `invalid_params` array pinpoints each issue (e.g. `code: invalid_reference` with the offending `identifier`). A patch that newly *introduces* a forward reference — a recall of an answer not yet given, a logic condition reading a later block, or a `requireAnswer` target that is not in a later block — is refused with `code: misordered_reference`; a survey that already contains one stays patchable, only newly created violations are rejected. A patch that newly *introduces* a loop in the conditional logic — jumps, fallbacks and next blocks leading back on themselves, so a respondent could never reach an ending — is refused the same way, reported at the `logic` of each block a new looping step leaves ("Cyclic logic detected in block N"). A survey that already loops stays patchable, and blocks that only lead into a loop are fine.
 
             3. A server-owned field was echoed back with a different value — `code: read_only_field`, with the submitted value in `identifier`. Sending the value `GET` returned is always a no-op.
 
@@ -12107,6 +12112,19 @@ components:
         filters:
           $ref: '#/components/schemas/SegmentFilters'
       additionalProperties: false
+    SurveySegmentTargeting:
+      type: object
+      description: |
+        App-survey targeting by a saved segment of the contact directory the survey's workspace uses (`GET /api/v3/contact-directories/{contactDirectoryId}/segments`, with the `contactDirectoryId` from `GET /api/v3/workspaces`). Several surveys can share one saved segment, so editing it changes who sees each of them. `GET` returns this form for a survey targeted with a saved segment; send it back unchanged and nothing is written. Setting it needs `survey.write` on this survey only and the Contacts entitlement; a workspace with no contact directory is refused with 403. A segment that doesn't exist, belongs to another contact directory, is another survey's own (private) targeting, or whose filters read a survey you can't see is refused with 422 `invalid_reference` at `targeting.segmentId`. The survey's own filters are discarded.
+      required:
+        - segmentId
+      properties:
+        segmentId:
+          type: string
+          format: cuid2
+          description: The id of a saved (shared) segment of the survey's contact directory.
+          example: clsgshared0000000000000001
+      additionalProperties: false
     CustomCssInput:
       type: object
       description: 'Custom CSS **source** as a caller writes it (ENG-3641). Both keys are required. `light` is base CSS that applies in both appearances; `dark` adds overrides on top of it when the survey renders dark. `null`, an empty string or whitespace means "no CSS" for that field. Source only: compiled output and the processor version are computed by the server on every write, and a request that supplies either is rejected. The combined source is limited to 100 000 UTF-8 bytes for a workspace and 20 000 for a survey; larger CSS is a **422** with error code `source_too_large`.'
@@ -12230,9 +12248,10 @@ components:
                 - $ref: '#/components/schemas/SurveyDistribution'
               description: App-survey runtime/display settings. Present only for app surveys; omitted for link surveys.
             targeting:
-              allOf:
+              oneOf:
                 - $ref: '#/components/schemas/SurveyTargeting'
-              description: App-survey contact targeting. Present only for app surveys; omitted for link surveys.
+                - $ref: '#/components/schemas/SurveySegmentTargeting'
+              description: 'App-survey contact targeting: the survey''s own `filters`, or the `segmentId` of the saved segment it is targeted with, never both. Present only for app surveys; omitted for link surveys.'
             customCss:
               anyOf:
                 - $ref: '#/components/schemas/CustomCssInput'
@@ -12741,7 +12760,7 @@ components:
         targeting:
           allOf:
             - $ref: '#/components/schemas/SurveyTargeting'
-          description: App-survey contact targeting. Only valid when `type` is `app`.
+          description: App-survey contact targeting. Only valid when `type` is `app`. A survey is created with its own filters; to target a saved segment, create it, then `PATCH` `targeting.segmentId` (a `segmentId` here is refused with 422 `unsupported_field`).
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'
@@ -12993,7 +13012,7 @@ components:
         Patch payload shape. Top-level fields are partial; any provided nested object or array
         fully replaces that subtree. Omitted top-level fields are preserved.
 
-        The server-owned fields `GET` returns — `id`, `workspaceId`, `type`, `createdAt`, `updatedAt`, `archivedAt`, `defaultLanguage` and `languages[].alias` — are accepted and verified, so a survey fetched with `GET` can be sent straight back. Echoing the value you were given is a no-op; changing one is a **422** `read_only_field`. `visibility`, `owner` and `access` are accepted the same way, but a changed value is a **422** `unsupported_field`: visibility changes go through `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`, analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and `targeting`; both are rejected for link surveys, and changing `targeting` filters requires the Contacts entitlement.
+        The server-owned fields `GET` returns — `id`, `workspaceId`, `type`, `createdAt`, `updatedAt`, `archivedAt`, `defaultLanguage` and `languages[].alias` — are accepted and verified, so a survey fetched with `GET` can be sent straight back. Echoing the value you were given is a no-op; changing one is a **422** `read_only_field`. `visibility`, `owner` and `access` are accepted the same way, but a changed value is a **422** `unsupported_field`: visibility changes go through `POST /api/v3/surveys/{surveyId}/visibility`. A round-tripped `updatedAt` additionally acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**. `questions`, analytics, styling and scripts remain rejected outright. App surveys (stored `type: app`) additionally accept `distribution` and `targeting`; both are rejected for link surveys, and changing `targeting` (its filters, or the saved segment it names) requires the Contacts entitlement.
 
         `metadata`, `languages`, `welcomeCard`, `blocks`, `endings`, `hiddenFields`, `variables`, `embeddedFields` and `startLogic`
         replace their full top-level value when provided. Missing ids in replaced arrays are deletions.
@@ -13116,9 +13135,10 @@ components:
           description: |
             App-survey runtime/display settings. Only valid for stored `type: app`. Replaces the full distribution; omitted scalars reset to their defaults.
         targeting:
-          allOf:
+          oneOf:
             - $ref: '#/components/schemas/SurveyTargeting'
-          description: App-survey contact targeting. Only valid for stored app surveys.
+            - $ref: '#/components/schemas/SurveySegmentTargeting'
+          description: 'App-survey contact targeting. Only valid for stored app surveys. Either `{ filters }`, the survey''s own filters, or `{ segmentId }`, a saved segment of the workspace''s contact directory; sending both is a 422. A survey targeted with a saved segment can''t change its `filters` (422): the saved segment is the targeting of every survey on it.'
         customCss:
           anyOf:
             - $ref: '#/components/schemas/CustomCssInput'

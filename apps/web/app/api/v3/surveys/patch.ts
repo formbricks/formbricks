@@ -23,12 +23,14 @@ import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE } from "@/lib/survey/publish-rule";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { selectSurveyWithCustomCss } from "@/lib/survey/service";
 import { stripIsDraftFromBlocks, transformPrismaSurvey } from "@/lib/survey/utils";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
+import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { hasMatrixElement, syncQuotaMatrixConditions } from "@/modules/ee/quotas/lib/quotas";
@@ -48,12 +50,14 @@ import { getV3LibraryFieldIdsByKey, resolveV3EmbeddedFieldLibraryKeys } from "./
 import { type TV3SurveyLanguageRequest, ensureV3WorkspaceLanguages } from "./languages";
 import { type TV3SurveyReportedVisibility, prepareV3SurveyPatchInput } from "./prepare";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import type { TV3SurveyDocument } from "./schemas";
+import type { TV3SurveyDocument, TV3SurveyTargetingFilters } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
-  areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
+  assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
+  getV3SurveyTargetingChange,
+  lockV3SurveySegmentTarget,
   setV3SurveySegmentFilters,
   sharedSegmentTargetingError,
 } from "./targeting";
@@ -149,10 +153,26 @@ async function reconcilePersistedV3SurveyPatch({
   return transformPrismaSurvey<TSurvey>(reconciledSurvey);
 }
 
-type TV3SegmentFilterWrite = {
-  segmentId: string;
-  filters: NonNullable<TV3SurveyDocument["targeting"]>["filters"];
-};
+/**
+ * The targeting write a patch performs, run in the survey update's transaction: the filters of the
+ * survey's own private segment, or (ENG-7746) connecting the survey to a saved segment. Either way the
+ * survey update only lands while the survey is still on `expectedSegmentId`, the segment it was read with.
+ */
+type TV3SurveyTargetingWrite =
+  | {
+      kind: "filters";
+      segmentId: string;
+      expectedSegmentId: string;
+      filters: TV3SurveyTargetingFilters;
+    }
+  | {
+      kind: "segment";
+      segmentId: string;
+      directoryId: string;
+      expectedSegmentId: string | null;
+      /** The survey's own private segment it leaves, deleted once nothing uses or nests it. */
+      leavesOwnSegmentId: string | null;
+    };
 
 const assertV3SurveySegmentInWorkspaceDirectory = async (
   workspaceId: string,
@@ -176,8 +196,8 @@ const assertV3SurveySegmentInWorkspaceDirectory = async (
 
 /**
  * Apply the app-only distribution onto the survey update `data` (display scalars + the triggers diff)
- * and return the segment-filter write to perform, if targeting actually changed. Trigger ids are
- * validated first so an invalid id fails before any write. The segment write is RETURNED rather than
+ * and return the targeting write to perform, if targeting actually changed. Trigger ids are
+ * validated first so an invalid id fails before any write. The targeting write is RETURNED rather than
  * executed so the caller can run it in the same transaction as the survey update. Entitlement for
  * changed targeting is gated upstream in `patchV3Survey`.
  */
@@ -186,9 +206,10 @@ async function buildV3AppSurveyPatchWrites(params: {
   document: TV3SurveyDocument;
   data: Prisma.SurveyUpdateInput;
   visibleSurveyWhere: Prisma.SurveyWhereInput;
+  targetingActor: TSurveyActorContext;
   replacesDistribution: boolean;
   transaction: TSurveyWriteTransaction | undefined;
-}): Promise<TV3SegmentFilterWrite | null> {
+}): Promise<TV3SurveyTargetingWrite | null> {
   const { currentSurvey, document, data, visibleSurveyWhere, replacesDistribution, transaction } = params;
   const distribution = document.distribution;
   if (!distribution) {
@@ -222,13 +243,21 @@ async function buildV3AppSurveyPatchWrites(params: {
   }
   data.triggers = handleTriggerUpdates(resolvedTriggers, currentSurvey.triggers, actionClasses);
 
-  const nextFilters = document.targeting?.filters ?? [];
-  const segmentId = currentSurvey.segment?.id;
-  const filtersChanged = !areV3SurveyTargetingFiltersEqual(currentSurvey.segment?.filters ?? [], nextFilters);
-
-  if (!filtersChanged) {
+  const change = getV3SurveyTargetingChange(currentSurvey, document.targeting);
+  if (change.kind === "none") {
     return null;
   }
+  if (change.kind === "segment") {
+    return await buildV3SurveySegmentTargetWrite(
+      currentSurvey,
+      change.segmentId,
+      data,
+      params.targetingActor
+    );
+  }
+
+  const nextFilters = change.filters;
+  const segmentId = currentSurvey.segment?.id;
   // App surveys auto-create a private segment; if one is somehow missing we cannot persist the
   // targeting change. Fail loudly instead of returning 200 while silently dropping the filters.
   if (!segmentId) {
@@ -261,7 +290,35 @@ async function buildV3AppSurveyPatchWrites(params: {
     currentSurvey.segment?.filters ?? []
   );
 
-  return { segmentId, filters: nextFilters };
+  return { kind: "filters", segmentId, expectedSegmentId: segmentId, filters: nextFilters };
+}
+
+/**
+ * ENG-7746: target the survey at a saved segment of its workspace's contact directory, as "Load segment"
+ * does in the app. The checks run here; the connect goes onto the survey update's `data`, and the write
+ * repeats the directory and segment checks under locks before it lands.
+ */
+async function buildV3SurveySegmentTargetWrite(
+  currentSurvey: TSurvey,
+  segmentId: string,
+  data: Prisma.SurveyUpdateInput,
+  actor: TSurveyActorContext
+): Promise<TV3SurveyTargetingWrite> {
+  const { directoryId } = await assertV3SurveySegmentTarget({
+    workspaceId: currentSurvey.workspaceId,
+    segmentId,
+    actor,
+  });
+  data.segment = { connect: { id: segmentId } };
+  const currentSegment = currentSurvey.segment;
+  return {
+    kind: "segment",
+    segmentId,
+    directoryId,
+    expectedSegmentId: currentSegment?.id ?? null,
+    leavesOwnSegmentId:
+      currentSegment && isOwnPrivateSegment(currentSurvey, currentSegment.id) ? currentSegment.id : null,
+  };
 }
 
 /**
@@ -329,7 +386,7 @@ async function resolveUpdateMiss(
   currentSurvey: TSurvey,
   precondition: TV3SurveyWritePrecondition | undefined,
   cause: Error,
-  expectedSegmentId?: string
+  expectedSegmentId?: string | null
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
@@ -345,13 +402,16 @@ async function resolveUpdateMiss(
   if (precondition) {
     return new V3SurveyStaleError(precondition.expectedUpdatedAt, row.updatedAt, "write");
   }
-  if (expectedSegmentId && row.segmentId !== expectedSegmentId) {
+  if (expectedSegmentId !== undefined && row.segmentId !== expectedSegmentId) {
     return new V3SurveyTargetingChangedError();
   }
 
   // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.
   return new DatabaseError(cause.message);
 }
+
+/** The visibility a saved segment is checked against when no caller is given: an API key's, which fails closed. */
+const NO_TARGETING_ACTOR: TSurveyActorContext = { enforced: true, kind: "apiKey" };
 
 export async function executeV3SurveyPatch(params: {
   currentSurvey: TSurvey;
@@ -361,6 +421,8 @@ export async function executeV3SurveyPatch(params: {
   precondition?: TV3SurveyWritePrecondition;
   /** The surveys the caller may reference in targeting (ENG-3282). Omitted, nothing is referenceable. */
   visibleSurveyWhere?: Prisma.SurveyWhereInput;
+  /** See {@link TPatchV3SurveyOptions.targetingActor}. */
+  targetingActor?: TSurveyActorContext;
   /**
    * ENG-3641: the custom CSS to store, already resolved by the shared custom CSS service. Present only
    * when the CSS actually changed; absent leaves the column untouched.
@@ -387,6 +449,7 @@ export async function executeV3SurveyPatch(params: {
     requestId,
     precondition,
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
+    targetingActor = NO_TARGETING_ACTOR,
     customCss,
     replacesDistribution = false,
     organizationId,
@@ -478,15 +541,16 @@ export async function executeV3SurveyPatch(params: {
     ...(customCss ? { customCss: customCss.stored ?? Prisma.DbNull } : {}),
   };
 
-  // App-only runtime/distribution settings (display scalars, triggers); also yields the segment
-  // targeting write to perform, if any.
-  const segmentFilterWrite =
+  // App-only runtime/distribution settings (display scalars, triggers); also yields the targeting write
+  // to perform, if any.
+  const targetingWrite =
     currentSurvey.type === "app"
       ? await buildV3AppSurveyPatchWrites({
           currentSurvey,
           document,
           data,
           visibleSurveyWhere,
+          targetingActor,
           replacesDistribution,
           transaction,
         })
@@ -511,8 +575,9 @@ export async function executeV3SurveyPatch(params: {
         ...(precondition ? { updatedAt: precondition.expectedUpdatedAt } : {}),
         // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
         // still be on it, or another save moved it after that write and the PATCH would report targeting
-        // it no longer has; the miss rolls the segment write back.
-        ...(segmentFilterWrite ? { segmentId: segmentFilterWrite.segmentId } : {}),
+        // it no longer has; the miss rolls the segment write back. The same holds for connecting a saved
+        // segment (ENG-7746): two concurrent attaches can't both report success.
+        ...(targetingWrite ? { segmentId: targetingWrite.expectedSegmentId } : {}),
       },
       data,
       // Narrow: the survey this returns would describe the Embedded Data rows before the reconcile
@@ -531,10 +596,11 @@ export async function executeV3SurveyPatch(params: {
   // — which is what makes the unconditional transaction necessary: a same-statement fast path can
   // no longer be correct. Under a caller's transaction (ENG-6845) that transaction is this one.
   const writeSurvey = async (tx: Prisma.TransactionClient) => {
-    if (segmentFilterWrite) {
+    if (targetingWrite?.kind === "filters") {
       await setV3SurveySegmentFilters(
         {
-          ...segmentFilterWrite,
+          segmentId: targetingWrite.segmentId,
+          filters: targetingWrite.filters,
           ownerSurveyId: currentSurvey.id,
           workspaceId: currentSurvey.workspaceId,
           storedFilters: currentSurvey.segment?.filters ?? [],
@@ -542,8 +608,20 @@ export async function executeV3SurveyPatch(params: {
         tx
       );
     }
+    if (targetingWrite?.kind === "segment") {
+      await lockV3SurveySegmentTarget(tx, {
+        workspaceId: currentSurvey.workspaceId,
+        segmentId: targetingWrite.segmentId,
+        directoryId: targetingWrite.directoryId,
+      });
+    }
 
     await runSurveyUpdate(tx);
+    // The survey's own private segment goes with the survey that left it, unless something still uses or
+    // nests it (ENG-6957, ENG-7269), as when the app loads a segment.
+    if (targetingWrite?.kind === "segment" && targetingWrite.leavesOwnSegmentId) {
+      await deletePrivateSegmentIfUnused(targetingWrite.leavesOwnSegmentId, currentSurvey.workspaceId, tx);
+    }
     // ENG-6934: the quotas' matrix conditions follow a row or column reorder, as the blocks' do.
     await syncQuotaMatrix(tx);
 
@@ -633,7 +711,7 @@ export async function executeV3SurveyPatch(params: {
       // reconcile and trigger writes are `*Many`/`create`, and the re-read runs inside the
       // transaction that just updated the row, so it cannot miss.
       if (error.code === "P2025") {
-        throw await resolveUpdateMiss(currentSurvey, precondition, error, segmentFilterWrite?.segmentId);
+        throw await resolveUpdateMiss(currentSurvey, precondition, error, targetingWrite?.expectedSegmentId);
       }
       throw new DatabaseError(error.message);
     }
@@ -719,6 +797,11 @@ export interface TPatchV3SurveyOptions {
   reportedVisibility?: TV3SurveyReportedVisibility;
   /** The surveys the caller may name in targeting (ENG-3282). None when omitted. */
   visibleSurveyWhere?: Prisma.SurveyWhereInput;
+  /**
+   * Who targets the survey at a saved segment (ENG-7746), whose visibility the segment's filters are
+   * checked against (ENG-6870). Omitted, an API key's view, which sees no restricted survey: fails closed.
+   */
+  targetingActor?: TSurveyActorContext;
   /** Filled with the custom CSS warnings when the patch changed the survey's custom CSS. */
   report?: TV3SurveyWriteReport;
   /** Who processing an added or edited `customCss` is charged to (`getV3CustomCssPrincipal`). */
@@ -747,6 +830,7 @@ export async function patchV3Survey(
     precondition,
     reportedVisibility,
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
+    targetingActor,
     report,
     customCssPrincipal,
     transaction,
@@ -808,6 +892,7 @@ export async function patchV3Survey(
     requestId,
     precondition: effectivePrecondition,
     visibleSurveyWhere,
+    targetingActor,
     ...(customCss.changed ? { customCss: { stored: customCss.stored } } : {}),
     replacesDistribution: typeof input === "object" && input !== null && "distribution" in input,
     organizationId,

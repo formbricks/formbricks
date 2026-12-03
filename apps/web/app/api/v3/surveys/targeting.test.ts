@@ -2,9 +2,15 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { DatabaseError } from "@formbricks/types/errors";
+import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
+  getWorkspaceContactDirectoryId,
+  lockWorkspaceDirectory,
+} from "@/modules/ee/contacts/lib/contact-directory";
+import { assertActorCanTargetWithSegment } from "@/modules/ee/contacts/segments/lib/access";
 import {
   getExistingWorkspaceSurveyIds,
   getSegments,
@@ -12,12 +18,15 @@ import {
 } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import type { TV3SurveyTargeting } from "./schemas";
+import type { TV3SurveyTargetingFilters } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
   areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
+  assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
+  getV3SurveyTargetingChange,
+  lockV3SurveySegmentTarget,
   resolveV3ContactsEntitlement,
   setV3SurveySegmentFilters,
 } from "./targeting";
@@ -32,6 +41,15 @@ vi.mock("@formbricks/database", () => ({
       findFirst: vi.fn(),
     },
   },
+}));
+
+vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
+  getWorkspaceContactDirectoryId: vi.fn(),
+  lockWorkspaceDirectory: vi.fn(),
+}));
+
+vi.mock("@/modules/ee/contacts/segments/lib/access", () => ({
+  assertActorCanTargetWithSegment: vi.fn(),
 }));
 
 vi.mock("@/lib/organization/service", () => ({
@@ -53,7 +71,7 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsContactsEnabled: vi.fn(),
 }));
 
-const EMPTY_FILTERS: TV3SurveyTargeting["filters"] = [];
+const EMPTY_FILTERS: TV3SurveyTargetingFilters = [];
 type ResolvedOrganization = Awaited<ReturnType<typeof getOrganizationByWorkspaceId>>;
 
 beforeEach(() => {
@@ -157,7 +175,7 @@ describe("assertV3OwnSegmentNotNestedElsewhere (ENG-7269)", () => {
 });
 
 describe("setV3SurveySegmentFilters", () => {
-  const STORED = [{ id: "stored" }] as unknown as TV3SurveyTargeting["filters"];
+  const STORED = [{ id: "stored" }] as unknown as TV3SurveyTargetingFilters;
   const write = (segmentId: string) => ({
     segmentId,
     ownerSurveyId: "survey_1",
@@ -233,7 +251,7 @@ describe("setV3SurveySegmentFilters", () => {
   });
 });
 
-type TFilterTree = TV3SurveyTargeting["filters"];
+type TFilterTree = TV3SurveyTargetingFilters;
 
 const leafNode = (id: string, root: Record<string, unknown>) => ({
   id,
@@ -576,5 +594,141 @@ describe("collectV3TargetingAttributeKeys", () => {
 
   test("names none for a survey shown to everyone", () => {
     expect(collectV3TargetingAttributeKeys(EMPTY_FILTERS)).toEqual([]);
+  });
+});
+
+describe("getV3SurveyTargetingChange (ENG-7746)", () => {
+  const survey = (segment: unknown) => ({ segment }) as unknown as Pick<TSurvey, "segment">;
+  const SEGMENT = { id: "clsgshared0000000000000001", filters: [] };
+
+  test("a segment other than the stored one is a segment change; the stored one is none", () => {
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), { segmentId: "clsgother00000000000000001" })).toEqual({
+      kind: "segment",
+      segmentId: "clsgother00000000000000001",
+    });
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), { segmentId: SEGMENT.id })).toEqual({ kind: "none" });
+    expect(getV3SurveyTargetingChange(survey(null), { segmentId: SEGMENT.id })).toEqual({
+      kind: "segment",
+      segmentId: SEGMENT.id,
+    });
+  });
+
+  test("filters change only when they differ from the stored ones", () => {
+    const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), { filters })).toEqual({ kind: "filters", filters });
+    expect(getV3SurveyTargetingChange(survey({ ...SEGMENT, filters }), { filters })).toEqual({
+      kind: "none",
+    });
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), undefined)).toEqual({ kind: "none" });
+  });
+});
+
+describe("assertV3SurveySegmentTarget (ENG-7746)", () => {
+  const SEGMENT_ID = "clsgshared0000000000000001";
+  const actor = { enforced: true, kind: "apiKey" } as const;
+  const check = () => assertV3SurveySegmentTarget({ workspaceId: "ws_1", segmentId: SEGMENT_ID, actor });
+  const storedSegment = (overrides: Record<string, unknown> = {}) => ({
+    id: SEGMENT_ID,
+    isPrivate: false,
+    filters: [],
+    surveys: [{ id: "survey_other" }],
+    ...overrides,
+  });
+
+  beforeEach(() => {
+    vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue("dir_1");
+    vi.mocked(prisma.segment.findFirst).mockResolvedValue(storedSegment() as never);
+    vi.mocked(assertActorCanTargetWithSegment).mockResolvedValue(undefined);
+  });
+
+  test("accepts a shared segment of the workspace's directory, checked as the caller", async () => {
+    await expect(check()).resolves.toEqual({ directoryId: "dir_1" });
+
+    expect(prisma.segment.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: SEGMENT_ID, directoryId: "dir_1" } })
+    );
+    expect(assertActorCanTargetWithSegment).toHaveBeenCalledWith(
+      actor,
+      { id: SEGMENT_ID, isPrivate: false, filters: [], surveys: ["survey_other"] },
+      "ws_1"
+    );
+  });
+
+  test.each([
+    [
+      "the workspace has no directory",
+      () => vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue(null),
+    ],
+    [
+      "the segment is not in the directory",
+      () => vi.mocked(prisma.segment.findFirst).mockResolvedValue(null),
+    ],
+    [
+      "the segment is private to a survey the caller can't see",
+      () =>
+        vi
+          .mocked(assertActorCanTargetWithSegment)
+          .mockRejectedValue(new ResourceNotFoundError("segment", SEGMENT_ID)),
+    ],
+  ])("answers not found when %s", async (_label, arrange) => {
+    arrange();
+
+    await expect(check()).rejects.toMatchObject({
+      invalidParams: [
+        {
+          name: "targeting.segmentId",
+          code: "invalid_reference",
+          identifier: SEGMENT_ID,
+          reason: expect.stringContaining("was not found in this survey's contact directory"),
+        },
+      ],
+    });
+  });
+
+  test("relays a filter that reads a survey the caller can't see", async () => {
+    vi.mocked(assertActorCanTargetWithSegment).mockRejectedValue(
+      new InvalidInputError("reads a hidden survey")
+    );
+
+    await expect(check()).rejects.toMatchObject({
+      invalidParams: [
+        { name: "targeting.segmentId", code: "invalid_reference", reason: "reads a hidden survey" },
+      ],
+    });
+  });
+
+  test("refuses a private segment: it is another survey's own targeting", async () => {
+    vi.mocked(prisma.segment.findFirst).mockResolvedValue(storedSegment({ isPrivate: true }) as never);
+
+    await expect(check()).rejects.toBeInstanceOf(V3SurveyReferenceValidationError);
+    await expect(check()).rejects.toMatchObject({
+      invalidParams: [{ name: "targeting.segmentId", reason: expect.stringContaining("shared segment") }],
+    });
+  });
+});
+
+describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
+  const target = { workspaceId: "ws_1", segmentId: "clsgshared0000000000000001", directoryId: "dir_1" };
+
+  test("holds the workspace's directory, then the segment as a shared segment of it", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: target.segmentId }]) };
+
+    await lockV3SurveySegmentTarget(tx as never, target);
+
+    expect(lockWorkspaceDirectory).toHaveBeenCalledWith(tx, "ws_1");
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    ["the workspace moved to another directory", { id: "dir_2", matchingKey: "email" as const }, []],
+    ["the segment was deleted or made private", { id: "dir_1", matchingKey: "email" as const }, []],
+  ])("refuses the write when %s", async (_label, directory, rows) => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue(directory);
+    const tx = { $queryRaw: vi.fn().mockResolvedValue(rows) };
+
+    await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toMatchObject({
+      invalidParams: [{ name: "targeting.segmentId", code: "invalid_reference" }],
+    });
   });
 });

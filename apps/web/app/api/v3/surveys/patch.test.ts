@@ -22,6 +22,7 @@ import {
   getWorkspaceContactDirectory,
   getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
+import { deletePrivateSegmentIfUnused } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsQuotasEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import {
@@ -36,6 +37,8 @@ import {
   V3SurveyTargetingChangedError,
   areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
+  assertV3SurveySegmentTarget,
+  lockV3SurveySegmentTarget,
   resolveV3ContactsEntitlement,
   setV3SurveySegmentFilters,
 } from "./targeting";
@@ -122,18 +125,38 @@ vi.mock("@/lib/feedback-source/mapping-reconciliation", () => ({
   scheduleFeedbackSourceReconciliation: vi.fn(),
 }));
 
-vi.mock("./targeting", async () => ({
-  setV3SurveySegmentFilters: vi.fn(),
-  assertV3OwnSegmentNotNestedElsewhere: vi.fn(),
-  areV3SurveyTargetingFiltersEqual: vi.fn(),
-  assertV3SurveyTargetingFilterReferences: vi.fn(),
-  resolveV3ContactsEntitlement: vi.fn(),
-  // The real refusal: patch maps it by class, so a stand-in would hide a wrong mapping.
-  sharedSegmentTargetingError: (await vi.importActual<typeof import("./targeting")>("./targeting"))
-    .sharedSegmentTargetingError,
-  V3SurveyTargetingChangedError: (await vi.importActual<typeof import("./targeting")>("./targeting"))
-    .V3SurveyTargetingChangedError,
-  V3_CONTACTS_NOT_ENABLED_MESSAGE: "Contact targeting is not enabled.",
+vi.mock("./targeting", async () => {
+  const actual = await vi.importActual<typeof import("./targeting")>("./targeting");
+  const areV3SurveyTargetingFiltersEqual = vi.fn();
+  return {
+    setV3SurveySegmentFilters: vi.fn(),
+    assertV3OwnSegmentNotNestedElsewhere: vi.fn(),
+    areV3SurveyTargetingFiltersEqual,
+    // The real decision for a saved segment; for filters, equality is read through the mock above, so a
+    // test says "the filters changed" in one place.
+    getV3SurveyTargetingChange: (
+      survey: Parameters<typeof actual.getV3SurveyTargetingChange>[0],
+      targeting: Parameters<typeof actual.getV3SurveyTargetingChange>[1]
+    ): ReturnType<typeof actual.getV3SurveyTargetingChange> => {
+      if (targeting && "segmentId" in targeting) return actual.getV3SurveyTargetingChange(survey, targeting);
+      const filters = targeting?.filters ?? [];
+      return areV3SurveyTargetingFiltersEqual(survey.segment?.filters ?? [], filters)
+        ? { kind: "none" }
+        : { kind: "filters", filters };
+    },
+    assertV3SurveySegmentTarget: vi.fn(),
+    lockV3SurveySegmentTarget: vi.fn(),
+    assertV3SurveyTargetingFilterReferences: vi.fn(),
+    resolveV3ContactsEntitlement: vi.fn(),
+    // The real refusal: patch maps it by class, so a stand-in would hide a wrong mapping.
+    sharedSegmentTargetingError: actual.sharedSegmentTargetingError,
+    V3SurveyTargetingChangedError: actual.V3SurveyTargetingChangedError,
+    V3_CONTACTS_NOT_ENABLED_MESSAGE: "Contact targeting is not enabled.",
+  };
+});
+
+vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
+  deletePrivateSegmentIfUnused: vi.fn(),
 }));
 
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
@@ -1776,6 +1799,229 @@ describe("patchV3Survey", () => {
       expect(getWorkspaceContactDirectory).toHaveBeenCalledWith(workspaceId);
       expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
       expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    describe("targeting a saved segment (ENG-7746)", () => {
+      const SHARED_SEGMENT_ID = "clsgshared0000000000000001";
+      const actor = { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "user_1" } as const;
+
+      beforeEach(() => {
+        vi.mocked(assertV3SurveySegmentTarget).mockResolvedValue({ directoryId: "dir_1" });
+      });
+
+      test("connects the survey in one transaction, guarded, and deletes the private segment it leaves", async () => {
+        const tx = {
+          survey: {
+            update: vi.fn(vi.mocked(prisma.survey.update).getMockImplementation()),
+            findUniqueOrThrow: vi.fn(vi.mocked(prisma.survey.findUniqueOrThrow).getMockImplementation()),
+          },
+          surveyEmbeddedData: {
+            findMany: vi.fn().mockResolvedValue([]),
+            deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+            create: vi.fn().mockResolvedValue({}),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
+          embeddedData: {
+            create: vi.fn().mockResolvedValue({ id: "ed_1" }),
+            deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+            updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+          },
+        };
+        vi.mocked(prisma.$transaction).mockImplementationOnce(((
+          callback: (client: typeof tx) => Promise<unknown>
+        ) => callback(tx)) as unknown as typeof prisma.$transaction);
+
+        await patchV3Survey(
+          appCurrentSurvey,
+          { targeting: { segmentId: SHARED_SEGMENT_ID } },
+          { requestId: "req_attach", organizationId: "org_1", targetingActor: actor }
+        );
+
+        expect(resolveV3ContactsEntitlement).toHaveBeenCalledWith(workspaceId, "org_1");
+        expect(assertV3SurveySegmentTarget).toHaveBeenCalledWith({
+          workspaceId,
+          segmentId: SHARED_SEGMENT_ID,
+          actor,
+        });
+        expect(lockV3SurveySegmentTarget).toHaveBeenCalledWith(tx, {
+          workspaceId,
+          segmentId: SHARED_SEGMENT_ID,
+          directoryId: "dir_1",
+        });
+        // Connected while the survey is still on the segment it was read with.
+        expect(tx.survey.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ segmentId: "clsg1234567890123456789012" }),
+            data: expect.objectContaining({ segment: { connect: { id: SHARED_SEGMENT_ID } } }),
+          })
+        );
+        expect(deletePrivateSegmentIfUnused).toHaveBeenCalledWith(
+          "clsg1234567890123456789012",
+          workspaceId,
+          tx
+        );
+        // The survey's own filters are not written.
+        expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("leaves a shared segment it moves off in place", async () => {
+        const survey = {
+          ...appCurrentSurvey,
+          segment: { id: "clsgother00000000000000001", isPrivate: false, surveys: [], filters: [] },
+        } as unknown as TSurvey;
+
+        await patchV3Survey(
+          survey,
+          { targeting: { segmentId: SHARED_SEGMENT_ID } },
+          { requestId: "req_attach_from_shared", organizationId: "org_1", targetingActor: actor }
+        );
+
+        expect(prisma.survey.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ segmentId: "clsgother00000000000000001" }),
+          })
+        );
+        expect(deletePrivateSegmentIfUnused).not.toHaveBeenCalled();
+      });
+
+      test("sending the segment the survey already has writes no targeting and needs no entitlement", async () => {
+        vi.mocked(resolveV3ContactsEntitlement).mockResolvedValue({
+          resolvedOrganizationId: "org_1",
+          isContactsEnabled: false,
+        });
+        const survey = {
+          ...appCurrentSurvey,
+          segment: { id: SHARED_SEGMENT_ID, isPrivate: false, surveys: [], filters: [] },
+        } as unknown as TSurvey;
+
+        await patchV3Survey(
+          survey,
+          { name: "Renamed", targeting: { segmentId: SHARED_SEGMENT_ID } },
+          { requestId: "req_attach_same", organizationId: "org_1", targetingActor: actor }
+        );
+
+        expect(assertV3SurveySegmentTarget).not.toHaveBeenCalled();
+        expect(lockV3SurveySegmentTarget).not.toHaveBeenCalled();
+        expect(vi.mocked(prisma.survey.update).mock.calls[0][0].data).not.toHaveProperty("segment");
+        expect(vi.mocked(prisma.survey.update).mock.calls[0][0].where).not.toHaveProperty("segmentId");
+      });
+
+      test("a survey on a saved segment keeps it when the patch leaves targeting out", async () => {
+        const survey = {
+          ...appCurrentSurvey,
+          segment: { id: SHARED_SEGMENT_ID, isPrivate: false, surveys: [], filters: [{ id: "f" }] },
+        } as unknown as TSurvey;
+
+        await patchV3Survey(survey, { name: "Renamed" }, { requestId: "req_keep", organizationId: "org_1" });
+
+        expect(assertV3SurveySegmentTarget).not.toHaveBeenCalled();
+        expect(setV3SurveySegmentFilters).not.toHaveBeenCalled();
+        expect(vi.mocked(prisma.survey.update).mock.calls[0][0].data).not.toHaveProperty("segment");
+      });
+
+      test("is refused without the Contacts entitlement, before any check or write", async () => {
+        vi.mocked(resolveV3ContactsEntitlement).mockResolvedValue({
+          resolvedOrganizationId: "org_1",
+          isContactsEnabled: false,
+        });
+
+        await expect(
+          patchV3Survey(
+            appCurrentSurvey,
+            { targeting: { segmentId: SHARED_SEGMENT_ID } },
+            { requestId: "req_attach_unlicensed", organizationId: "org_1", targetingActor: actor }
+          )
+        ).rejects.toThrow(V3SurveyWritePermissionError);
+
+        expect(assertV3SurveySegmentTarget).not.toHaveBeenCalled();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("is refused in a workspace with no contact directory, with the no-directory message", async () => {
+        vi.mocked(getWorkspaceContactDirectory).mockResolvedValue(null);
+
+        await expect(
+          patchV3Survey(
+            appCurrentSurvey,
+            { targeting: { segmentId: SHARED_SEGMENT_ID } },
+            { requestId: "req_attach_no_directory", organizationId: "org_1", targetingActor: actor }
+          )
+        ).rejects.toThrow(new V3SurveyWritePermissionError(CONTACT_DIRECTORY_MISSING_MESSAGE));
+
+        expect(assertV3SurveySegmentTarget).not.toHaveBeenCalled();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("relays the segment check's refusal and writes nothing", async () => {
+        vi.mocked(assertV3SurveySegmentTarget).mockRejectedValue(
+          new V3SurveyReferenceValidationError([
+            { name: "targeting.segmentId", reason: "not found", code: "invalid_reference" },
+          ])
+        );
+
+        await expect(
+          patchV3Survey(
+            appCurrentSurvey,
+            { targeting: { segmentId: SHARED_SEGMENT_ID } },
+            { requestId: "req_attach_refused", organizationId: "org_1", targetingActor: actor }
+          )
+        ).rejects.toMatchObject({ invalidParams: [{ name: "targeting.segmentId" }] });
+
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+      });
+
+      test("checks the segment against an API key's view when no caller is given (fails closed)", async () => {
+        await patchV3Survey(
+          appCurrentSurvey,
+          { targeting: { segmentId: SHARED_SEGMENT_ID } },
+          { requestId: "req_attach_no_actor", organizationId: "org_1" }
+        );
+
+        expect(assertV3SurveySegmentTarget).toHaveBeenCalledWith(
+          expect.objectContaining({ actor: { enforced: true, kind: "apiKey" } })
+        );
+      });
+
+      test("answers 409 when the survey moved to another segment before the connect landed", async () => {
+        vi.mocked(prisma.survey.update).mockRejectedValue(
+          new Prisma.PrismaClientKnownRequestError("no rows", { code: "P2025", clientVersion: "7" })
+        );
+        vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+          updatedAt: appCurrentSurvey.updatedAt,
+          archivedAt: null,
+          segmentId: "clsgother00000000000000001",
+        } as never);
+
+        await expect(
+          patchV3Survey(
+            appCurrentSurvey,
+            { targeting: { segmentId: SHARED_SEGMENT_ID } },
+            { requestId: "req_attach_moved", organizationId: "org_1", targetingActor: actor }
+          )
+        ).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+      });
+
+      test("still refuses changing the filters of a survey on a saved segment (ENG-7269)", async () => {
+        vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
+        vi.mocked(prisma.segment.findUnique).mockResolvedValue({ directoryId: "dir_1" } as never);
+        vi.mocked(getWorkspaceContactDirectoryId).mockResolvedValue("dir_1");
+        const survey = {
+          ...appCurrentSurvey,
+          segment: { id: SHARED_SEGMENT_ID, isPrivate: false, surveys: [], filters: [] },
+        } as unknown as TSurvey;
+
+        await expect(
+          patchV3Survey(
+            survey,
+            { targeting: { filters: attributeFilters } },
+            { requestId: "req_filters_on_shared", organizationId: "org_1", targetingActor: actor }
+          )
+        ).rejects.toMatchObject({
+          invalidParams: [{ name: "targeting.filters", reason: expect.stringContaining("shared segment") }],
+        });
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
     });
 
     test("rejects unknown trigger action class ids before writing", async () => {

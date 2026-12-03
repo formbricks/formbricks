@@ -1,0 +1,270 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
+import type { TV3Authentication } from "@/app/api/v3/lib/types";
+import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
+import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { resetDb } from "@/integration/reset-db";
+import { clearProjectionScopeReady, setProjectionScopeReady } from "@/lib/authzed/scope-readiness";
+import { createV3SurveyResponseFromRawInput, getV3Survey, patchV3SurveyResponse } from "./operations";
+
+/**
+ * ENG-7746 ticket 09: a survey PATCH targets a saved segment of the contact directory its workspace
+ * uses, through the real v3 operations against PostgreSQL and SpiceDB, called the way the route and
+ * the MCP tool call them.
+ *
+ * Layout: workspace A on directory D (shared segment S, another survey's private segment P); workspace
+ * C on directory F (shared segment SF); workspace N with no directory. The owner holds every
+ * permission; the member has no team, so survey.write on nothing.
+ */
+
+const entitlement = vi.hoisted(() => ({ contacts: true }));
+vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
+  getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
+}));
+
+const instance = "/api/v3/surveys";
+const ids = {
+  organization: "",
+  workspaceA: "",
+  workspaceN: "",
+  owner: "",
+  member: "",
+  apiKey: "",
+  segmentS: "",
+  segmentSF: "",
+  segmentP: "",
+};
+
+const writeKeyOnA = (): TV3Authentication =>
+  ({
+    type: "apiKey",
+    apiKeyId: ids.apiKey,
+    organizationId: ids.organization,
+    organizationAccess: { accessControl: { read: false, write: false } },
+    workspacePermissions: [{ workspaceId: ids.workspaceA, workspaceName: "A", permission: "write" }],
+  }) as never;
+
+const segmentIdOf = async (surveyId: string) =>
+  (await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { segmentId: true } })).segmentId;
+
+const planIsPro = {
+  id: "clfilterplan0000000000001",
+  connector: null,
+  resource: {
+    id: "clresrcplan00000000000001",
+    root: { type: "attribute", contactAttributeKey: "plan" },
+    qualifier: { operator: "equals" },
+    value: "pro",
+  },
+};
+
+const block = {
+  id: "blockmain",
+  name: "Main",
+  elements: [{ id: "q1", type: "openText", headline: { "en-US": "Anything?" }, required: false }],
+};
+
+const createAppSurvey = async (workspaceId: string): Promise<string> => {
+  const created = await createV3SurveyResponseFromRawInput({
+    body: { workspaceId, name: "App survey", type: "app", blocks: [block] },
+    authentication: sessionOf(ids.owner),
+    requestId: "req",
+    instance,
+  });
+  expect(created.status).toBe(201);
+  return ((await created.json()) as { data: { id: string } }).data.id;
+};
+
+/** v3 create gives every app survey a private segment of its own, which carries its filters. */
+const createSurveyOnOwnSegment = async (
+  workspaceId = ids.workspaceA
+): Promise<{ surveyId: string; ownSegmentId: string }> => {
+  const surveyId = await createAppSurvey(workspaceId);
+  const ownSegmentId = await segmentIdOf(surveyId);
+  expect(ownSegmentId).not.toBeNull();
+  return { surveyId, ownSegmentId: ownSegmentId! };
+};
+
+const target = (surveyId: string, targeting: unknown, authentication = sessionOf(ids.owner)) =>
+  patchV3SurveyResponse({ surveyId, body: { targeting }, authentication, requestId: "req", instance });
+
+const invalidParamsOf = async (response: Response): Promise<string[]> =>
+  ((await response.clone().json()) as { invalid_params?: { name: string }[] }).invalid_params?.map(
+    ({ name }) => name
+  ) ?? [];
+
+beforeAll(async () => {
+  await resetDb();
+  const organization = await prisma.organization.create({ data: { name: "Segment targeting" } });
+  ids.organization = organization.id;
+  const a = await createWorkspaceWithContactDirectory(organization.id, "A");
+  const c = await createWorkspaceWithContactDirectory(organization.id, "C");
+  ids.workspaceA = a.workspaceId;
+  ids.workspaceN = (
+    await prisma.workspace.create({
+      data: { name: "N", organizationId: organization.id },
+      select: { id: true },
+    })
+  ).id;
+
+  const owner = await prisma.user.create({ data: { email: "owner@segment-targeting.test", name: "Owner" } });
+  const member = await prisma.user.create({
+    data: { email: "member@segment-targeting.test", name: "Member" },
+  });
+  await prisma.membership.createMany({
+    data: [
+      { accepted: true, organizationId: organization.id, role: "owner", userId: owner.id },
+      { accepted: true, organizationId: organization.id, role: "member", userId: member.id },
+    ],
+  });
+  ids.owner = owner.id;
+  ids.member = member.id;
+
+  const key = await prisma.apiKey.create({
+    data: {
+      hashedKey: "segment-targeting-hash",
+      label: "write-a",
+      organizationId: organization.id,
+      organizationAccess: { accessControl: { read: false, write: false } },
+    },
+  });
+  await prisma.apiKeyWorkspace.create({
+    data: { apiKeyId: key.id, permission: "write", workspaceId: a.workspaceId },
+  });
+  ids.apiKey = key.id;
+
+  const segment = (workspaceId: string, directoryId: string, title: string, isPrivate = false) =>
+    prisma.segment
+      .create({ data: { title, isPrivate, workspaceId, directoryId, filters: [] }, select: { id: true } })
+      .then(({ id }) => id);
+  ids.segmentS = await segment(a.workspaceId, a.directoryId, "Shared in D");
+  ids.segmentSF = await segment(c.workspaceId, c.directoryId, "Shared in F");
+  ids.segmentP = await segment(a.workspaceId, a.directoryId, "Private in D", true);
+  await prisma.contactAttributeKey.create({
+    data: { key: "plan", name: "Plan", directoryId: a.directoryId, workspaceId: a.workspaceId },
+  });
+
+  await synchronizeAuthzedIntegrationFixture();
+  await setProjectionScopeReady("survey", "integration");
+}, 120_000);
+
+afterAll(async () => {
+  await clearProjectionScopeReady("survey");
+});
+
+beforeEach(() => {
+  entitlement.contacts = true;
+});
+
+describe("PATCH targeting.segmentId (ENG-7746)", () => {
+  test("attaches the shared segment, deletes the survey's old private segment, and GET names it", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+
+    const patched = await target(surveyId, { segmentId: ids.segmentS });
+    expect(await outcomeOf(patched)).toEqual({ status: 200 });
+    expect(((await patched.json()) as { data: { targeting: unknown } }).data.targeting).toEqual({
+      segmentId: ids.segmentS,
+    });
+
+    expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+    expect(await prisma.segment.findUnique({ where: { id: ownSegmentId } })).toBeNull();
+
+    const read = await getV3Survey({
+      surveyId,
+      authentication: sessionOf(ids.owner),
+      requestId: "req",
+      instance,
+    });
+    expect(((await read.json()) as { data: { targeting: unknown } }).data.targeting).toEqual({
+      segmentId: ids.segmentS,
+    });
+
+    // Sending back what GET returned is a no-op.
+    expect(await outcomeOf(await target(surveyId, { segmentId: ids.segmentS }))).toEqual({ status: 200 });
+    expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+  });
+
+  test("an API key with write on the workspace attaches it too", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect(await outcomeOf(await target(surveyId, { segmentId: ids.segmentS }, writeKeyOnA()))).toEqual({
+      status: 200,
+    });
+    expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+  });
+
+  test("filters and segmentId together are a 422 on targeting", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    const response = await target(surveyId, { filters: [], segmentId: ids.segmentS });
+    expect(response.status).toBe(422);
+    expect(await invalidParamsOf(response)).toContain("targeting");
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("a segment of another directory is a 422 on targeting.segmentId", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    const response = await target(surveyId, { segmentId: ids.segmentSF });
+    expect(response.status).toBe(422);
+    expect(await invalidParamsOf(response)).toEqual(["targeting.segmentId"]);
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("another survey's private segment is a 422 on targeting.segmentId", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    const response = await target(surveyId, { segmentId: ids.segmentP });
+    expect(response.status).toBe(422);
+    expect(await invalidParamsOf(response)).toEqual(["targeting.segmentId"]);
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("a survey whose workspace has no directory is refused", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment(ids.workspaceN);
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(403);
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("without the contacts licence it is refused", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    entitlement.contacts = false;
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(403);
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("a user without survey.write on the survey is refused", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    const response = await target(surveyId, { segmentId: ids.segmentS }, sessionOf(ids.member));
+    expect([403, 404]).toContain(response.status);
+    expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
+  });
+
+  test("a survey on a shared segment still can't change its filters", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(200);
+    const response = await target(surveyId, { filters: [planIsPro] });
+    expect(response.status).toBe(422);
+    expect(await invalidParamsOf(response)).toEqual(["targeting.filters"]);
+    expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+  });
+
+  test("two concurrent attaches leave one consistent segment and never a server error", async () => {
+    const { surveyId, ownSegmentId } = await createSurveyOnOwnSegment();
+    const other = await prisma.segment.create({
+      data: { title: "Second shared", isPrivate: false, workspaceId: ids.workspaceA, filters: [] },
+      select: { id: true },
+    });
+
+    const responses = await Promise.all([
+      target(surveyId, { segmentId: ids.segmentS }),
+      target(surveyId, { segmentId: other.id }),
+    ]);
+    const statuses = responses.map(({ status }) => status).sort();
+    // Whichever loses the compare-and-set on segmentId gets a 409; if they serialize, both win in turn.
+    expect([
+      [200, 409],
+      [200, 200],
+    ]).toContainEqual(statuses);
+    expect([ids.segmentS, other.id]).toContain(await segmentIdOf(surveyId));
+    expect(await prisma.segment.findUnique({ where: { id: ownSegmentId } })).toBeNull();
+  });
+});

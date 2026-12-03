@@ -1632,6 +1632,57 @@ describe("ZV3PatchSurveyBody", () => {
     expect(parsed.distribution).toMatchObject({ displayOption: "displayMultiple" });
     expect(parsed.targeting).toEqual({ filters: [] });
   });
+
+  describe("targeting a saved segment (ENG-7746)", () => {
+    const SEGMENT_ID = "clsgshared0000000000000001";
+    const patchApp = createZV3PatchSurveyBodySchema("en-US", undefined, "app");
+    const invalidParamsOf = (result: ReturnType<typeof patchApp.safeParse>) =>
+      result.success ? [] : formatV3ZodInvalidParams(result.error, "body");
+
+    test("accepts a segmentId", () => {
+      expect(patchApp.parse({ targeting: { segmentId: SEGMENT_ID } }).targeting).toEqual({
+        segmentId: SEGMENT_ID,
+      });
+    });
+
+    test("refuses filters and segmentId together", () => {
+      const result = patchApp.safeParse({ targeting: { filters: [], segmentId: SEGMENT_ID } });
+
+      expect(result.success).toBe(false);
+      expect(invalidParamsOf(result)).toEqual([
+        expect.objectContaining({ name: "targeting", reason: expect.stringContaining("not both") }),
+      ]);
+    });
+
+    test("refuses a targeting with neither", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: {} }))).toEqual([
+        expect.objectContaining({ name: "targeting", code: "missing_required_field" }),
+      ]);
+    });
+
+    test("refuses an unknown key and a segmentId that is not a cuid2", () => {
+      expect(invalidParamsOf(patchApp.safeParse({ targeting: { segmentId: SEGMENT_ID, x: 1 } }))).toEqual([
+        expect.objectContaining({ name: "targeting.x", code: "unsupported_field" }),
+      ]);
+      expect(patchApp.safeParse({ targeting: { segmentId: "not a cuid" } }).success).toBe(false);
+      expect(patchApp.safeParse({ targeting: { segmentId: "clsg\u0000" } }).success).toBe(false);
+    });
+
+    test("is refused on create, which takes the survey's own filters", () => {
+      const result = ZV3CreateSurveyBody.safeParse({
+        ...validCreateBody,
+        type: "app",
+        targeting: { segmentId: SEGMENT_ID },
+      });
+
+      expect(result.success).toBe(false);
+      if (!result.success) {
+        expect(formatV3ZodInvalidParams(result.error, "body")).toEqual([
+          expect.objectContaining({ name: "targeting.segmentId", code: "unsupported_field" }),
+        ]);
+      }
+    });
+  });
 });
 
 describe("formatV3ZodInvalidParams", () => {

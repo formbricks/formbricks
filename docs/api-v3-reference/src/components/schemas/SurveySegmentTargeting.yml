@@ -1,0 +1,20 @@
+type: object
+description: >
+  App-survey targeting by a saved segment of the contact directory the survey's workspace uses
+  (`GET /api/v3/contact-directories/{contactDirectoryId}/segments`, with the `contactDirectoryId` from
+  `GET /api/v3/workspaces`). Several surveys can share one saved segment, so editing it changes who sees
+  each of them. `GET` returns this form for a survey targeted with a saved segment; send it back unchanged
+  and nothing is written. Setting it needs `survey.write` on this survey only and the Contacts
+  entitlement; a workspace with no contact directory is refused with 403. A segment that doesn't exist,
+  belongs to another contact directory, is another survey's own (private) targeting, or whose filters
+  read a survey you can't see is refused with 422 `invalid_reference` at `targeting.segmentId`. The
+  survey's own filters are discarded.
+required:
+  - segmentId
+properties:
+  segmentId:
+    type: string
+    format: cuid2
+    description: The id of a saved (shared) segment of the survey's contact directory.
+    example: clsgshared0000000000000001
+additionalProperties: false

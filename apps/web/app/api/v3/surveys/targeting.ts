@@ -1,11 +1,19 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { DatabaseError } from "@formbricks/types/errors";
+import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
+import {
+  getWorkspaceContactDirectoryId,
+  lockWorkspaceDirectory,
+} from "@/modules/ee/contacts/lib/contact-directory";
+import { assertActorCanTargetWithSegment } from "@/modules/ee/contacts/segments/lib/access";
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,
   getSurveyIdsReadBySegments,
@@ -19,14 +27,14 @@ import {
 } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import type { TV3SurveyTargeting } from "./schemas";
+import type { TV3SurveyTargeting, TV3SurveyTargetingFilters } from "./schemas";
 import {
   type TV3TargetingFilterReference,
   V3_TARGETING_DEVICE_VALUES,
   collectV3TargetingFilterReferences,
 } from "./targeting-references";
 
-type TV3SurveyFilters = TV3SurveyTargeting["filters"];
+type TV3SurveyFilters = TV3SurveyTargetingFilters;
 
 /** Shared message for the (enterprise) contacts/targeting entitlement, thrown with caller-specific error classes. */
 export const V3_CONTACTS_NOT_ENABLED_MESSAGE =
@@ -86,6 +94,116 @@ function jsonDeepEqual(a: unknown, b: unknown): boolean {
 
 export function areV3SurveyTargetingFiltersEqual(a: unknown, b: unknown): boolean {
   return jsonDeepEqual(a ?? [], b ?? []);
+}
+
+/**
+ * What a patch's targeting changes on the stored survey (ENG-7746): nothing, the survey's own filters, or
+ * the saved segment it is targeted with. Sending the segment the survey already has, or filters equal to
+ * the ones stored, changes nothing, so a round-tripped GET never needs the entitlement or writes.
+ */
+export type TV3SurveyTargetingChange =
+  | { kind: "none" }
+  | { kind: "filters"; filters: TV3SurveyFilters }
+  | { kind: "segment"; segmentId: string };
+
+export function getV3SurveyTargetingChange(
+  currentSurvey: Pick<TSurvey, "segment">,
+  targeting: TV3SurveyTargeting | undefined
+): TV3SurveyTargetingChange {
+  if (targeting && "segmentId" in targeting) {
+    return targeting.segmentId === currentSurvey.segment?.id
+      ? { kind: "none" }
+      : { kind: "segment", segmentId: targeting.segmentId };
+  }
+  const filters = targeting?.filters ?? [];
+  return areV3SurveyTargetingFiltersEqual(currentSurvey.segment?.filters ?? [], filters)
+    ? { kind: "none" }
+    : { kind: "filters", filters };
+}
+
+const segmentTargetIssue = (segmentId: string, reason: string): V3SurveyReferenceValidationError =>
+  new V3SurveyReferenceValidationError([
+    { name: "targeting.segmentId", reason, code: "invalid_reference", identifier: segmentId },
+  ]);
+
+/** The same refusal for a segment that doesn't exist, belongs to another contact directory, or is hidden. */
+const segmentNotInDirectory = (segmentId: string): V3SurveyReferenceValidationError =>
+  segmentTargetIssue(segmentId, `Segment '${segmentId}' was not found in this survey's contact directory`);
+
+/**
+ * ENG-7746: the checks for targeting a survey at a saved segment, the rules of "Load segment" in the app
+ * (`PUT /api/internal/surveys/{surveyId}/segment`). The segment must be one of the contact directory the
+ * survey's workspace uses (decision 24) — another directory's, or one that doesn't exist, is not found —
+ * and shared: a private segment is another survey's own targeting (ENG-6957). The caller must see every
+ * survey its filters read (ENG-6870), the check the app applies, through the same function. The caller
+ * already holds `survey.write` on this survey, which is all a survey's own targeting needs (ENG-7269):
+ * attaching changes no other survey. Each refusal is a 422 `invalid_reference` on `targeting.segmentId`.
+ *
+ * Returns the directory checked against; the write repeats the checks under locks
+ * ({@link lockV3SurveySegmentTarget}).
+ */
+export async function assertV3SurveySegmentTarget({
+  workspaceId,
+  segmentId,
+  actor,
+}: {
+  workspaceId: string;
+  segmentId: string;
+  actor: TSurveyActorContext;
+}): Promise<{ directoryId: string }> {
+  const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+  const segment = directoryId
+    ? await prisma.segment.findFirst({
+        where: { id: segmentId, directoryId },
+        select: { id: true, isPrivate: true, filters: true, surveys: { select: { id: true } } },
+      })
+    : null;
+  if (!directoryId || !segment) throw segmentNotInDirectory(segmentId);
+
+  try {
+    await assertActorCanTargetWithSegment(
+      actor,
+      {
+        id: segment.id,
+        isPrivate: segment.isPrivate,
+        filters: segment.filters as TBaseFilters,
+        surveys: segment.surveys.map((survey) => survey.id),
+      },
+      workspaceId
+    );
+  } catch (error) {
+    if (error instanceof ResourceNotFoundError) throw segmentNotInDirectory(segmentId);
+    if (error instanceof InvalidInputError) throw segmentTargetIssue(segmentId, error.message);
+    throw error;
+  }
+
+  if (segment.isPrivate) {
+    throw segmentTargetIssue(
+      segmentId,
+      "A survey can only be targeted at a shared segment; this one is another survey's own targeting"
+    );
+  }
+  return { directoryId };
+}
+
+/**
+ * ENG-7746: inside the write's transaction, holds the workspace on the directory the checks used and the
+ * segment as a shared segment of it, until the survey is connected. An unlink of the workspace, or a delete
+ * of the segment, waits for the commit; one that landed since the checks refuses the write the same way.
+ */
+export async function lockV3SurveySegmentTarget(
+  tx: Prisma.TransactionClient,
+  { workspaceId, segmentId, directoryId }: { workspaceId: string; segmentId: string; directoryId: string }
+): Promise<void> {
+  const directory = await lockWorkspaceDirectory(tx, workspaceId);
+  const segment =
+    directory?.id === directoryId
+      ? await tx.$queryRaw<{ id: string }[]>`
+          SELECT "id" FROM "Segment"
+          WHERE "id" = ${segmentId} AND "directoryId" = ${directoryId} AND "isPrivate" = false
+          FOR SHARE`
+      : [];
+  if (segment.length === 0) throw segmentNotInDirectory(segmentId);
 }
 
 /**

@@ -1408,6 +1408,7 @@ async function runV3SurveyDocumentMutation({
       precondition: effectivePrecondition,
       reportedVisibility: oldResource,
       visibleSurveyWhere: buildVisibleSurveyWhere(visibility.actorContext),
+      targetingActor: visibility.actorContext,
       report,
       customCssPrincipal: getV3CustomCssPrincipal(authentication),
     });
