@@ -6,6 +6,7 @@ import {
   enroll,
   mockUserRow,
   mocks,
+  pendingUser,
   remove,
 } from "./__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
@@ -62,8 +63,7 @@ describe.each([
       _name as "enrollment"
     ];
   const readyFor = () => {
-    if (_name === "confirmation")
-      mockUserRow({ ...enabledUser(), twoFactorEnabled: false, twoFactor: { verified: false } });
+    if (_name === "confirmation") mockUserRow(pendingUser());
     if (_name === "removal") mockUserRow(enabledUser());
   };
 
