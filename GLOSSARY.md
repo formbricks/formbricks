@@ -59,7 +59,7 @@ programming or UI concepts, and no implementation details.
 
 **Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 
-**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links or the SDK.
+**Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links, invites or the SDK. A survey invite holds its own Embedded Data until its response exists. _Avoid_: invite values, invite data, predefined Embedded Data (an invite's is plain Embedded Data).
 
 **Set value** — The rule action that writes a computed Embedded Data field from a fixed value, an answer, another field or an expression. The editor names it "Set value" whether or not the rule has a condition; a rule with none reads "Always". _Avoid_: assign, variable update, calculation, "Set a value".
 
@@ -183,7 +183,7 @@ programming or UI concepts, and no implementation details.
 
 **Survey invite** — One entry to a link survey that is answered once: it has at most one response, and an unfinished response is continued when its link is opened again. The API or a Create invite step makes it, with a contact or without one, and making one sends nothing. Say "invite" wherever a survey or workflow is the context; code says `SurveyInvite`. _Avoid_: invitation, personal link, token, recipient (nothing is sent to anyone); anonymous invite (say "without a contact"); single-use, one-time or unique for "answered once"; resume or restore for "continue"; a bare `Invite` in code (the organization invite).
 
-**Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and its other private data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
+**Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
 
 **External reference** — The caller's own ID for the occasion a survey invite is for, such as an order, a ticket or a visit. It names the occasion, not the person, and a survey has at most one invite per external reference: asking again with the same one returns the same invite. _Avoid_: reference alone (see Survey import and export), invite reference (it reads as an ID Formbricks issues), external ID (it reads as a contact's user ID), idempotency key, transaction ID.
 
