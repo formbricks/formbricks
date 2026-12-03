@@ -9,7 +9,7 @@ import {
   ContactDirectoryContentsNotWritableError,
   ContactDirectoryWorkspaceHasTargetedSurveysError,
 } from "./directory-errors";
-import { type TDirectorySave, saveContactDirectory } from "./directory-service";
+import { type TDirectorySave, saveContactDirectory } from "./directory-save";
 import { type TClient, getTargetedSurveysWhere } from "./directory-workspaces";
 
 /**
