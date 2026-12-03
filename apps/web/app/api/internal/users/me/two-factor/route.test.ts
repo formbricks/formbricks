@@ -8,12 +8,14 @@ import {
   mocks,
   remove,
 } from "./__mocks__/two-factor-routes";
+import { prisma } from "@/lib/__mocks__/database";
 import { NextRequest } from "next/server";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { TooManyRequestsError } from "@formbricks/types/errors";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { POST as CONFIRM } from "./enrollment/confirmation/route";
 import { POST as ENROLL } from "./enrollment/route";
+import { TWO_FACTOR_OPERATION_LOCK_TTL_MS, TWO_FACTOR_OPERATION_LOCK_WAIT_MS } from "./lib/operation-lock";
 import { POST as REMOVE } from "./removal/route";
 
 /** Rules all three 2FA routes share, and a session that ends while a request runs. */
@@ -51,6 +53,74 @@ describe.each([
     mocks.getSession.mockResolvedValue(null);
 
     expect((await send()).status).toBe(401);
+    expect(mocks.acquireLock).not.toHaveBeenCalled();
+  });
+
+  /** Better Auth's write for this route, the call the lock must cover. */
+  const betterAuthCall = () =>
+    ({ enrollment: mocks.enableTwoFactor, confirmation: mocks.verifyTOTP, removal: mocks.disableTwoFactor })[
+      _name as "enrollment"
+    ];
+  const readyFor = () => {
+    if (_name === "confirmation")
+      mockUserRow({ ...enabledUser(), twoFactorEnabled: false, twoFactor: { verified: false } });
+    if (_name === "removal") mockUserRow(enabledUser());
+  };
+
+  test("holds the user's operation lock from before the account is read until after the response is built", async () => {
+    readyFor();
+    const prismaRead = vi.mocked(prisma.user.findUnique);
+
+    await send();
+
+    expect(mocks.acquireLock).toHaveBeenCalledOnce();
+    expect(mocks.acquireLock).toHaveBeenCalledWith(
+      `fb:two_factor:${USER_ID}:operation_lock`,
+      { ttlMs: TWO_FACTOR_OPERATION_LOCK_TTL_MS, waitMs: TWO_FACTOR_OPERATION_LOCK_WAIT_MS },
+      expect.objectContaining({ context: { userId: USER_ID } })
+    );
+    const acquired = mocks.acquireLock.mock.invocationCallOrder[0];
+    const released = mocks.releaseLock.mock.invocationCallOrder[0];
+    expect(mocks.releaseLock).toHaveBeenCalledOnce();
+    expect(prismaRead.mock.invocationCallOrder[0]).toBeGreaterThan(acquired);
+    expect(betterAuthCall().mock.invocationCallOrder[0]).toBeGreaterThan(acquired);
+    expect(released).toBeGreaterThan(betterAuthCall().mock.invocationCallOrder.at(-1) ?? Infinity);
+  });
+
+  test("gives the lock back when the operation throws", async () => {
+    readyFor();
+    betterAuthCall().mockRejectedValue(new Error("database went away"));
+
+    expect((await send()).status).toBe(500);
+    expect(mocks.releaseLock).toHaveBeenCalledOnce();
+  });
+
+  test("answers 409 two_factor_change_in_progress, changing nothing, while another change holds the lock", async () => {
+    readyFor();
+    mocks.acquireLock.mockResolvedValue({ status: "busy" });
+
+    const response = await send();
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_change_in_progress");
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(betterAuthCall()).not.toHaveBeenCalled();
+  });
+
+  test("fails closed with 503 when Redis can't give the lock, changing nothing", async () => {
+    readyFor();
+    mocks.acquireLock.mockResolvedValue({ status: "unavailable" });
+
+    const response = await send();
+
+    expect(response.status).toBe(503);
+    expect(prisma.user.findUnique).not.toHaveBeenCalled();
+    expect(betterAuthCall()).not.toHaveBeenCalled();
+    expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      { userId: USER_ID },
+      "Two-factor operation lock unavailable; refusing the change"
+    );
   });
 
   test("refuses a cross-origin write", async () => {

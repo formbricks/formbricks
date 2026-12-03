@@ -105,6 +105,12 @@ export const createCacheKey = {
       makeCacheKey("hub", recordId, "feedback_record_tenant"),
   },
 
+  // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and
+  // removal, so two of them can't interleave their writes.
+  twoFactor: {
+    operationLock: (userId: string): CacheKey => makeCacheKey("two_factor", userId, "operation_lock"),
+  },
+
   // Rate limiting and security
   rateLimit: {
     core: (namespace: string, identifier: string, windowStart: number): CacheKey =>

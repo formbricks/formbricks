@@ -17,6 +17,9 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 /** `POST /api/internal/users/me/two-factor/removal`. */
 describe("POST /api/internal/users/me/two-factor/removal", () => {
   beforeEach(() => mockUserRow(enabledUser()));
+  afterEach(() => {
+    vi.useRealTimers();
+  });
 
   test("with an authenticator code: turns 2FA off, clears the old columns and answers 204", async () => {
     const response = await remove({ password: "Correct-horse-1", code: "123456" });
@@ -40,10 +43,6 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       oldObject: { twoFactorAuth: "enabled" },
       newObject: { twoFactorAuth: "disabled", verifiedWith: "authenticatorCode" },
     });
-  });
-
-  afterEach(() => {
-    vi.useRealTimers();
   });
 
   test("with a backup code: spends it through Better Auth, never the old column", async () => {

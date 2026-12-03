@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
   revokeUserSessionsExcept: vi.fn(),
   sendTwoFactorChangedEmail: vi.fn(),
   loggerError: vi.fn(),
+  acquireLock: vi.fn(),
+  releaseLock: vi.fn(),
 }));
 
 export { mocks };
@@ -84,6 +86,8 @@ vi.mock("@formbricks/logger", () => ({
   },
 }));
 vi.mock("server-only", () => ({}));
+// The per-user operation lock (Redis): granted by default; route.test.ts covers busy and unavailable.
+vi.mock("@/lib/cache/lock", () => ({ acquireLock: mocks.acquireLock }));
 
 export const USER_ID = "cluser1111111111111111111";
 export const NEW_TOKEN = "newSessionToken123";
@@ -165,4 +169,6 @@ beforeEach(() => {
   mocks.disableTwoFactor.mockResolvedValue({ headers: replacedSessionCookies(), response: { status: true } });
   mocks.revokeUserSessionsExcept.mockResolvedValue(2);
   mocks.sendTwoFactorChangedEmail.mockResolvedValue(true);
+  mocks.releaseLock.mockResolvedValue(undefined);
+  mocks.acquireLock.mockResolvedValue({ status: "acquired", release: mocks.releaseLock });
 });

@@ -11,10 +11,10 @@ import { loggableError } from "@/lib/utils/loggable-error";
  * committed. `FOR NO KEY UPDATE` is enough for that (none of them changes the key) and, unlike `FOR UPDATE`,
  * doesn't block a session insert's `FOR KEY SHARE` on the same row.
  *
- * Better Auth's own writes don't take the lock, but its `User` updates wait while one of these holds it.
- * The helpers repair the orderings of one confirmation and one removal; two confirmations racing a removal
- * within milliseconds can still leave the flag on with no row, which only the account owner can trigger and
- * which then needs the flag cleared in the database.
+ * Better Auth's own writes don't take this row lock. Whole operations, Better Auth's writes included, are
+ * serialized one level up by the per-user Redis lock (`withTwoFactorOperationLock`, ENG-7727), which refuses
+ * every change while Redis is down; this row lock still orders our writes against a session insert or any
+ * other writer of the `User` row.
  *
  * `lockUser` is exported so the integration tests hold the same lock as a competing helper.
  */
@@ -110,7 +110,9 @@ const clearOldSetupColumns = async (userId: string): Promise<void> => {
  * Ends a removal after Better Auth's disable, which turns the flag off and then deletes the row in two
  * statements. A confirmation that lands between them sets the flag again for a row that is about to go,
  * which would leave 2FA on with nothing to check a code against. Under the user's lock this turns the flag
- * back off unless a verified row is there, and clears the old setup columns from before 6.3.
+ * back off unless a verified row is there, and clears the old setup columns from before 6.3. The operation
+ * lock keeps confirmations out of a removal, so that ordering needs a holder that outlived the lock's TTL;
+ * the repair stays as the backstop.
  */
 export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
   prisma.$transaction(async (tx) => {

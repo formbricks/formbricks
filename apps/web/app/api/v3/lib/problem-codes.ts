@@ -96,6 +96,7 @@ export const INTERNAL_PROBLEM_CODES = [
   "survey_active",
   "two_factor_already_enabled",
   "two_factor_backup_codes_unavailable",
+  "two_factor_change_in_progress",
   "two_factor_confirmation_incomplete",
   "two_factor_not_enabled",
   "two_factor_setup_not_started",

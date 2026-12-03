@@ -38,6 +38,7 @@ import {
 } from "@/modules/auth/lib/two-factor-error-codes";
 import { getIsTwoFactorAuthEnabled } from "@/modules/ee/license-check/lib/utils";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody, TTwoFactorRemovalBody } from "../schemas";
+import { withTwoFactorOperationLock } from "./operation-lock";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange } from "./side-effects";
 import { clearInertTwoFactorRow, finishTwoFactorRemoval, turnOnForSignIn } from "./two-factor-row";
@@ -197,7 +198,11 @@ const startSetup = async (
  * built from it here. The backup codes Better Auth generates now are not returned: they are read once, at
  * confirmation. Nothing changes for sign-in until a code confirms the setup.
  */
-export async function startTwoFactorEnrollmentOperation({
+export const startTwoFactorEnrollmentOperation = (
+  request: TRequestContext & { body: TTwoFactorEnrollmentBody }
+): Promise<Response> => withTwoFactorOperationLock(request, () => startEnrollment(request));
+
+async function startEnrollment({
   body,
   ...context
 }: TRequestContext & { body: TTwoFactorEnrollmentBody }): Promise<Response> {
@@ -285,7 +290,11 @@ const confirmationIncomplete = ({ requestId, instance }: TRequestContext): Respo
  * caller of it, and returned: no route returns them again. Every other session is signed out and the user
  * is emailed after the change has committed.
  */
-export async function confirmTwoFactorEnrollmentOperation({
+export const confirmTwoFactorEnrollmentOperation = (
+  request: TRequestContext & { body: TTwoFactorConfirmationBody }
+): Promise<Response> => withTwoFactorOperationLock(request, () => confirmEnrollment(request));
+
+async function confirmEnrollment({
   body,
   ...context
 }: TRequestContext & { body: TTwoFactorConfirmationBody }): Promise<Response> {
@@ -384,7 +393,11 @@ const verifySecondFactor = async (
  * off if a confirmation set it while the row was going, and clears the old `User` columns, so a stale secret
  * can never be copied back by the verify-hook fallback or the 6.4 copy.
  */
-export async function removeTwoFactorOperation({
+export const removeTwoFactorOperation = (
+  request: TRequestContext & { body: TTwoFactorRemovalBody }
+): Promise<Response> => withTwoFactorOperationLock(request, () => removeTwoFactor(request));
+
+async function removeTwoFactor({
   body,
   ...context
 }: TRequestContext & { body: TTwoFactorRemovalBody }): Promise<Response> {
@@ -423,10 +436,9 @@ export async function removeTwoFactorOperation({
   try {
     await finishTwoFactorRemoval(user.id);
   } catch (error) {
-    // Better Auth has turned the flag off and deleted the row, so 2FA is off unless a confirmation raced it
-    // (then the flag is on with no row, and only this write would have repaired it). The old columns stay
-    // set; the verify-hook fallback copies them only while `twoFactorEnabled` is set, so in that race an
-    // abandoned pre-6.3 secret could come back. The removal itself stands.
+    // Better Auth has turned the flag off and deleted the row, and the operation lock kept any confirmation
+    // out meanwhile, so 2FA is off. The old columns stay set, which the verify-hook fallback ignores while
+    // `twoFactorEnabled` is off. The removal itself stands.
     logger.error(
       { ...loggableError(error), userId: user.id },
       "Two-factor removal could not finish on the User row"
