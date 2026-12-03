@@ -58,6 +58,7 @@ vi.mock("@formbricks/jobs", () => ({
     webhookDelivery: "webhook-delivery.process",
     workflowRun: "workflow-run.process",
     workflowHttpRequestDelivery: "workflow-http-request.deliver",
+    twoFactorSessionRevocation: "two-factor-session-revocation.process",
   },
   recurringJobs: {
     attachmentExportReconcile: {
@@ -362,6 +363,7 @@ describe("instrumentation-jobs", () => {
         "response-pipeline.process": expect.any(Function),
         "survey-scheduling.reconcile": expect.any(Function),
         "survey-archive-purge.process": expect.any(Function),
+        "two-factor-session-revocation.process": expect.any(Function),
         "webhook-delivery.process": expect.any(Function),
         "workflow-http-request.deliver": expect.any(Function),
         "workflow-run.process": expect.any(Function),
