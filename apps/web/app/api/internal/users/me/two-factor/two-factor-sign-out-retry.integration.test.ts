@@ -25,8 +25,10 @@ vi.mock("@/modules/auth/lib/session-revocation", async (importOriginal) => {
   return { ...actual, revokeUserSessionsExcept: vi.fn(actual.revokeUserSessionsExcept) };
 });
 
+// Past the signed cookie cache, which would answer for a revoked session until it expires.
 const tokenOf = async (cookie: string) =>
-  (await auth.api.getSession({ headers: new Headers({ cookie }) }))?.session.token ?? null;
+  (await auth.api.getSession({ headers: new Headers({ cookie }), query: { disableCookieCache: true } }))
+    ?.session.token ?? null;
 
 const jobContext = (attempt: number) => ({
   attempt,
