@@ -25,7 +25,7 @@ export const waitForSurveyEditor = async (
   surveyId: string,
   options: { mode?: "cx" } = {}
 ): Promise<void> => {
-  const editorUrlPattern = new RegExp(`/workspaces/[^/]+/surveys/${surveyId}/edit(?:\\?.*)?$`);
+  const editorUrlPattern = new RegExp(String.raw`/workspaces/[^/]+/surveys/${surveyId}/edit(?:\?.*)?$`);
   const currentUrl = new URL(page.url());
 
   if (!editorUrlPattern.test(`${currentUrl.pathname}${currentUrl.search}`)) {

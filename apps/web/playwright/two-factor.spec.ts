@@ -89,6 +89,8 @@ const startSignIn = async (page: Page, email: string, password: string) => {
 };
 
 test.describe("Two-factor authentication", () => {
+  // Skipped only on a local run without a licence key: 2FA is an enterprise feature. CI always runs it,
+  // and fails without a licence instead of skipping.
   test.skip(
     !HAS_LICENCE_KEY && !process.env.CI,
     "ENTERPRISE_LICENSE_KEY isn't set, so the instance has no licence that includes two-factor authentication."
