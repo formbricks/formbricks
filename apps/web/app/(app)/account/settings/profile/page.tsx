@@ -36,7 +36,7 @@ const Page = async () => {
   }
 
   const organizationsWithSingleOwner = await getOrganizationsWhereUserIsSingleOwner(session.user.id);
-  // Stamped before the read, so a later refresh always carries a newer stamp than this one.
+  // Tells the 2FA switch this is a new server read (see `useTwoFactorStatus`): each render stamps its own.
   const twoFactorStatusReadAt = Date.now();
   const [user, twoFactorAccount] = await Promise.all([
     getUser(session.user.id),

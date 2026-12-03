@@ -83,6 +83,16 @@ describe("readSessionTokenToKeep", () => {
     );
   });
 
+  test("keeps nothing, and logs, when the minted cookie can't be decoded", async () => {
+    expect(
+      await readSessionTokenToKeep("user-1", setCookies("better-auth.session_token=%E0%A4%A.sig; Path=/"))
+    ).toBeNull();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Could not read the session to keep after a 2FA change"
+    );
+  });
+
   test("ignores a minted cookie without a signature", async () => {
     expect(await readSessionTokenToKeep("user-1", setCookies("better-auth.session_token=unsigned"))).toBe(
       "current"

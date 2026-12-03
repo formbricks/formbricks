@@ -50,11 +50,11 @@ export const readSessionTokenToKeep = async (
   userId: string,
   setCookieHeaders: Headers
 ): Promise<string | null> => {
-  const minted = await readNewSessionToken(setCookieHeaders);
-  if (minted) return minted;
-  // The change has committed by now: a failed lookup must not skip the sign-out and the mail that follow,
-  // so it keeps nothing, and every session goes.
+  // The change has committed by now: a failed read must not skip the sign-out and the mail that follow, so
+  // it keeps nothing, and every session goes.
   try {
+    const minted = await readNewSessionToken(setCookieHeaders);
+    if (minted) return minted;
     // The signed cookie the request came with, checked against the live session row, as proxy checks it.
     const current = getSessionTokenFromCookieHeader((await headers()).get("cookie"));
     const live = await getActiveSessionByToken(current);
