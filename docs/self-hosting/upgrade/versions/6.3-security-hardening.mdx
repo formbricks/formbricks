@@ -91,7 +91,8 @@ What users notice:
     `authzed-ops` service takes the app's environment and `.env`, so later upgrades use the usual command. The
     6.3 `./formbricks.sh update` rewrites a 6.2 `authzed-ops` service to that shape, keeping the old file as
     `docker-compose.yml.before-authzed-ops-environment`. It leaves a service you changed as it is, and puts the
-    old file back when an override would give `authzed-ops` other keys than `formbricks`; it says so either way.
+    old file back when an override would give `authzed-ops` another database URL or other keys than
+    `formbricks`; it checks this whenever it rewrites the file, and says so either way.
     Then, and on a Compose file you maintain yourself, change only the environment of your `authzed-ops` service
     as the 6.3 `docker-compose.yml` does: read `.env`, and merge `*app-environment` in place of the
     `ENCRYPTION_KEY` placeholder. Keep its image pin, mounts and other settings.

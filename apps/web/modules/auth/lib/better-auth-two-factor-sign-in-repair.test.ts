@@ -91,11 +91,11 @@ describe("repairStuckTwoFactorAfterHandler", () => {
 
       expect(user.twoFactorEnabled).toBe(true);
       expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
-      expect(logger.error).toHaveBeenCalledWith(
-        expect.objectContaining({ userId: "user_1" }),
+      // Exactly the loggable fields: no raw error, whose message (not serialized) names the user.
+      expect(logger.error).toHaveBeenCalledExactlyOnceWith(
+        { errName: "Error", errStack: expect.any(String), userId: "user_1" },
         "Two-factor state couldn't be read at sign-in; asking for the second factor"
       );
-      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("user@example.com");
     }
   );
 

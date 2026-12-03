@@ -45,6 +45,8 @@ const dockerComposeOverrideKeys = [
   // These pick the project's files, so one exported on the developer's machine would render their project instead.
   "COMPOSE_FILE",
   "COMPOSE_ENV_FILES",
+  "COMPOSE_PROFILES",
+  "COMPOSE_PROJECT_NAME",
 ];
 const dockerComposeTestTimeout = 30_000;
 // Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
