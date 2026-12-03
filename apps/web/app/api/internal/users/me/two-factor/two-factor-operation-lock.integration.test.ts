@@ -53,6 +53,51 @@ const watchLockContention = async (userId: string) => {
   return { contended };
 };
 
+/**
+ * Runs `first` until it is held at its Better Auth call, then sends `second` and waits until it is blocked on
+ * the lock, runs `whileHeld`, and releases. On every path, a failed check included, the held call is released
+ * and both requests are joined before this returns, so nothing keeps running into the next test.
+ */
+const overlap = async <A, B>({
+  held,
+  userId,
+  first,
+  second,
+  whileHeld,
+}: {
+  held: ReturnType<typeof holdNextCall>;
+  userId: string;
+  first: () => Promise<A>;
+  second: () => Promise<B>;
+  whileHeld?: () => Promise<void> | void;
+}): Promise<[A, B]> => {
+  const firstRequest = first();
+  firstRequest.catch(() => undefined);
+  let secondRequest: Promise<B> | undefined;
+  let failure: { error: unknown } | undefined;
+  try {
+    await Promise.race([
+      held.reached,
+      firstRequest.then(() => {
+        throw new Error("the first request finished without reaching the held call");
+      }),
+    ]);
+    const lock = await watchLockContention(userId);
+    secondRequest = second();
+    secondRequest.catch(() => undefined);
+    await lock.contended;
+    await whileHeld?.();
+  } catch (error) {
+    failure = { error };
+  }
+  held.release();
+  const [firstResult, secondResult] = await Promise.allSettled([firstRequest, secondRequest]);
+  if (failure) throw failure.error;
+  if (firstResult.status === "rejected") throw firstResult.reason;
+  if (secondResult.status === "rejected") throw secondResult.reason;
+  return [firstResult.value, secondResult.value as B];
+};
+
 const enroll = (cookie: string, password: string) =>
   callTwoFactorRoute(ENROLL, {
     method: "POST",
@@ -90,21 +135,20 @@ describe("two 2FA operations of one user, overlapping", () => {
     expect(enrolled.status).toBe(201);
     const scanned = await factor(owner.userId);
 
-    const verify = holdNextCall("verifyTOTP");
     const enable = vi.spyOn(auth.api, "enableTwoFactor");
-    const confirmation = confirm(cookie, codeAt(enrolled.body.data.secret));
-    await verify.reached;
+    const [confirmation, second] = await overlap({
+      held: holdNextCall("verifyTOTP"),
+      userId: owner.userId,
+      first: () => confirm(cookie, codeAt(enrolled.body.data.secret)),
+      second: () => enroll(cookie, owner.password),
+      whileHeld: async () => {
+        // Waiting for the lock, not replacing the secret the confirmation is verifying.
+        expect(enable).not.toHaveBeenCalled();
+        expect(await factor(owner.userId)).toEqual(scanned);
+      },
+    });
 
-    const lock = await watchLockContention(owner.userId);
-    const startOver = enroll(cookie, owner.password);
-    await lock.contended;
-    // Waiting for the lock, not replacing the secret the confirmation is verifying.
-    expect(enable).not.toHaveBeenCalled();
-    expect(await factor(owner.userId)).toEqual(scanned);
-
-    verify.release();
-    expect((await confirmation).status).toBe(200);
-    const second = await startOver;
+    expect(confirmation.status).toBe(200);
     // It decided from what the confirmation left: 2FA on.
     expect(second.status).toBe(409);
     expect(second.body.code).toBe("two_factor_already_enabled");
@@ -121,22 +165,21 @@ describe("two 2FA operations of one user, overlapping", () => {
     const enrolled = await enroll(cookie, owner.password);
     const code = codeAt(enrolled.body.data.secret);
 
-    const verify = holdNextCall("verifyTOTP");
-    const confirmation = confirm(cookie, code);
-    await verify.reached;
-
     // Read before the confirmation finished, 2FA is off and this would answer 409 two_factor_not_enabled.
-    const lock = await watchLockContention(owner.userId);
-    const turnOff = removal(cookie, { password: owner.password, code });
-    await lock.contended;
-    expect(vi.mocked(auth.api.verifyTOTP)).toHaveBeenCalledOnce();
+    const [confirmation, refused] = await overlap({
+      held: holdNextCall("verifyTOTP"),
+      userId: owner.userId,
+      first: () => confirm(cookie, code),
+      second: () => removal(cookie, { password: owner.password, code }),
+      whileHeld: () => {
+        expect(vi.mocked(auth.api.verifyTOTP)).toHaveBeenCalledOnce();
+      },
+    });
 
-    verify.release();
-    expect((await confirmation).status).toBe(200);
+    expect(confirmation.status).toBe(200);
     // It ran after: it saw 2FA on (a read from before would have answered 409 two_factor_not_enabled) and went
     // on to check the code, where Better Auth found the session it was sent with gone, replaced by the
     // confirmation. Nothing was turned off.
-    const refused = await turnOff;
     expect(refused.status).toBe(401);
     expect(vi.mocked(auth.api.verifyTOTP)).toHaveBeenCalledTimes(2);
     expect(await factor(owner.userId)).toMatchObject({ verified: true });
@@ -151,20 +194,19 @@ describe("two 2FA operations of one user, overlapping", () => {
     const { secret, backupCodes, cookie } = await turnOn(owner, first);
 
     const verifyCalls = vi.spyOn(auth.api, "verifyTOTP");
-    const disable = holdNextCall("disableTwoFactor");
-    const turnOff = removal(cookie, { password: owner.password, backupCode: backupCodes[0] });
-    await disable.reached;
+    const [turnOff, refused] = await overlap({
+      held: holdNextCall("disableTwoFactor"),
+      userId: owner.userId,
+      first: () => removal(cookie, { password: owner.password, backupCode: backupCodes[0] }),
+      second: () => confirm(cookie, codeAt(secret, 1)),
+      whileHeld: () => {
+        // Still held by the removal: the confirmation hasn't checked its code.
+        expect(verifyCalls).not.toHaveBeenCalled();
+      },
+    });
 
-    const lock = await watchLockContention(owner.userId);
-    const confirmation = confirm(cookie, codeAt(secret, 1));
-    await lock.contended;
-    // Still held by the removal: the confirmation hasn't checked its code.
-    expect(verifyCalls).not.toHaveBeenCalled();
-
-    disable.release();
-    expect((await turnOff).status).toBe(204);
+    expect(turnOff.status).toBe(204);
     // Nothing left to confirm once the removal has finished.
-    const refused = await confirmation;
     expect(refused.status).toBe(409);
     expect(refused.body.code).toBe("two_factor_setup_not_started");
     expect(verifyCalls).not.toHaveBeenCalled();

@@ -31,11 +31,10 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
+// That the script deletes only under the holder's token is checked against Valkey, in
+// `lock.integration.test.ts`; here, only what it is given.
 const releasedWith = (token: unknown) =>
-  expect(mocks.redisEval).toHaveBeenCalledWith(
-    expect.stringContaining("redis.call('GET', KEYS[1]) == ARGV[1]"),
-    { keys: [KEY], arguments: [token] }
-  );
+  expect(mocks.redisEval).toHaveBeenCalledWith(expect.any(String), { keys: [KEY], arguments: [token] });
 
 describe("acquireLock", () => {
   test("takes the lock with a token of its own and gives it back only under that token", async () => {

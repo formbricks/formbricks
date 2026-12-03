@@ -134,13 +134,14 @@ describe("emailVerificationOptions", () => {
 
   test("logs a failed send by error name and frames, never its message", async () => {
     const smtp = new Error("550 5.1.1 <ada@example.com>: Recipient address rejected");
+    smtp.stack = `Error: ${smtp.message}\n    at sendMail (/app/smtp.js:12:3)`;
     vi.mocked(sendVerificationLinkEmail).mockRejectedValue(smtp);
 
     await expect(sendVerification()).rejects.toBe(smtp);
     const [fields] = vi.mocked(logger.error).mock.calls[0] as [Record<string, unknown>, string];
     expect(fields).toMatchObject({ userId: "user_1", emailDomain: "example.com" });
     expect(Object.values(fields).some((value) => value instanceof Error)).toBe(false);
-    expect(JSON.stringify(fields)).toContain('"errName":"Error"');
+    expect(fields).toMatchObject({ errName: "Error", errStack: "    at sendMail (/app/smtp.js:12:3)" });
     expect(JSON.stringify(fields)).not.toContain("ada@example.com");
     expect(JSON.stringify(fields)).not.toContain("Recipient address rejected");
   });

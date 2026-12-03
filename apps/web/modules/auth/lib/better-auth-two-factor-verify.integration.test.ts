@@ -286,7 +286,9 @@ describe("unreadable setups", () => {
   });
 
   test("old columns that don't decrypt with ENCRYPTION_KEY get the coded error, and no row is written", async () => {
-    const { userId, secret } = await createLegacyUser("wrong-key@example.com", "f".repeat(64));
+    // Same length and encoding as the configured key (32 Latin-1 characters or 64 hex), every character changed.
+    const wrongKey = ENCRYPTION_KEY.replaceAll(/./g, (char) => (char === "0" ? "1" : "0"));
+    const { userId, secret } = await createLegacyUser("wrong-key@example.com", wrongKey);
 
     const res = await verifyTotpOverHttp(await challenge("wrong-key@example.com"), codeAt(secret));
 
