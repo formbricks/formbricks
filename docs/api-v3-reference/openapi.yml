@@ -20,7 +20,7 @@ info:
 
     **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
 
-    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read or write. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which return the full directory) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read (to read) or write (to change them); a directory created with workspaces also needs manage on each. There is no delete. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
 
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
 
@@ -7923,6 +7923,111 @@ paths:
         - sessionAuth: []
         - apiKeyAuth: []
         - bearerAuth: []
+    post:
+      operationId: createContactDirectoryV3
+      summary: Create a contact directory
+      description: |
+        Creates a contact directory in the organization (see `CreateContactDirectoryRequest`), with no contacts and the default attribute keys, and links the workspaces you name to it. Needs the Contact directories permission (write): an Owner or Manager session, or an API key of `organizationId` with Contact directories write. Each workspace in `workspaceIds` also needs **manage**. Anything else answers **403**, as does an organization without Contacts on its plan (checked after authorization).
+
+        A name another directory of the organization holds, whatever its case, answers **409** `contact_directory_name_taken`, so a retry after a lost response answers that **409** and tells you the first request went through. A workspace that already uses another directory answers **409** `contact_directory_workspace_in_other_directory`; one that still holds contacts written before it had a directory, which would merge into this one's, answers **409** `contact_directory_workspace_not_movable`. Both name the workspaces in `details.workspaceIds`, and nothing is written.
+      tags:
+        - V3 Contact Directories
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateContactDirectoryRequest'
+      responses:
+        '201':
+          description: Contact directory created
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Location:
+              schema:
+                type: string
+              description: The new contact directory's URL.
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+              examples:
+                created:
+                  summary: A new directory one workspace uses
+                  value:
+                    data:
+                      id: clcd1234567890123456789012
+                      organizationId: clorg123456789012345678901
+                      name: Northwind EU
+                      matchingKey: email
+                      isArchived: false
+                      workspaces:
+                        - id: clws1234567890123456789012
+                          name: HCP portal
+                      contactCount: 0
+                      createdAt: '2026-12-03T09:00:00.000Z'
+                      updatedAt: '2026-12-03T09:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict. `contact_directory_name_taken`: another directory of the organization has this name, whatever its case. `contact_directory_workspace_in_other_directory`: a workspace in `details.workspaceIds` already uses another contact directory. `contact_directory_workspace_not_movable`: a workspace in `details.workspaceIds` holds contacts written before it had a directory. Nothing was written.'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                nameTaken:
+                  summary: Another directory has the name
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: A contact directory with this name already exists in the organization
+                    code: contact_directory_name_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                workspaceInOtherDirectory:
+                  summary: A workspace already uses another directory
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: Some workspaces already use another contact directory
+                    code: contact_directory_workspace_in_other_directory
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      workspaceIds:
+                        - clws1234567890123456789012
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/contact-directories/{contactDirectoryId}:
     get:
       operationId: getContactDirectoryV3
@@ -7972,6 +8077,204 @@ paths:
                       contactCount: 18402
                       createdAt: '2026-11-02T09:00:00.000Z'
                       updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: patchContactDirectoryV3
+      summary: Rename a contact directory
+      description: |
+        Renames a contact directory (see `PatchContactDirectoryRequest`); `name` is the only field PATCH changes. Needs the Contact directories permission (write) in the directory's organization. A directory that does not exist, or that the caller can't reach, answers **403**, as does an organization without Contacts on its plan. An archived directory can be renamed.
+
+        A name another directory holds, whatever its case, answers **409** `contact_directory_name_taken`. Sending `matchingKey` or `isArchived` with a value other than the directory's answers **422** `read_only_field`. Send `expectedUpdatedAt` to have the change refused with **409** `conflict` when the directory changed since your read. A rename moves `updatedAt`; sending the current name changes nothing.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchContactDirectoryRequest'
+      responses:
+        '200':
+          description: Contact directory updated
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict. `contact_directory_name_taken`: another directory of the organization has this name, whatever its case. `conflict`: `expectedUpdatedAt` did not match (`details` carries `expectedUpdatedAt` and the live `currentUpdatedAt`). Nothing was written.'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              examples:
+                nameTaken:
+                  summary: Another directory has the name
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: A contact directory with this name already exists in the organization
+                    code: contact_directory_name_taken
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                stale:
+                  summary: The directory changed since it was read
+                  value:
+                    title: Conflict
+                    status: 409
+                    detail: The contact directory changed since it was last read; updatedAt is now 2026-11-20T14:15:00.000Z. Re-read the contact directory and retry.
+                    code: conflict
+                    requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                    details:
+                      expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+                      currentUpdatedAt: '2026-11-20T14:15:00.000Z'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/archive:
+    post:
+      operationId: archiveContactDirectoryV3
+      summary: Archive a contact directory
+      description: 'Sets a contact directory aside: it is marked archived and no workspace can be linked to it until it is restored. Its contacts, attribute keys and segments stay as they are. Only a directory no workspace uses can be archived (ADR 0064): while any workspace is linked the request answers **409** `contact_directory_archive_has_workspaces` and nothing changes, so unlink the workspaces first. Archiving never unlinks a workspace. Archiving an archived directory changes nothing. There is no delete. Needs the Contact directories permission (write) in the directory''s organization; an unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no body.'
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: Contact directory archived
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '409':
+          description: 'Conflict, `contact_directory_archive_has_workspaces`: a workspace still uses the directory. Nothing changed.'
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+              example:
+                title: Conflict
+                status: 409
+                detail: A contact directory with workspaces can't be archived
+                code: contact_directory_archive_has_workspaces
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/restore:
+    post:
+      operationId: restoreContactDirectoryV3
+      summary: Restore a contact directory
+      description: 'Brings an archived contact directory back, without linking any workspace (ADR 0064): link workspaces afterwards. Its contacts, attribute keys and segments are as they were. Restoring a directory that isn''t archived changes nothing. Needs the Contact directories permission (write) in the directory''s organization; an unknown or unreachable directory answers **403**, as does an organization without Contacts on its plan. Takes no body.'
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: Contact directory restored
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
         '400':
           $ref: '#/components/responses/V3BadRequest'
         '401':
@@ -12998,6 +13301,10 @@ components:
             - chart_in_use
             - conflict
             - contact_attribute_value_taken
+            - contact_directory_archive_has_workspaces
+            - contact_directory_name_taken
+            - contact_directory_workspace_in_other_directory
+            - contact_directory_workspace_not_movable
             - contact_in_shared_directory
             - creatives_not_entitled
             - custom_css_plan_required
@@ -20587,6 +20894,73 @@ components:
         - $ref: '#/components/schemas/ListPaginationMeta'
       unevaluatedProperties: false
       description: The list `meta` for contact directories — pagination only.
+    CreateContactDirectoryRequest:
+      type: object
+      description: |
+        A contact directory to create in the organization, with its matching key and, optionally, the workspaces that use it from the start. It starts with the default attribute keys (`userId`, `email`, `firstName`, `lastName`, `language`) and no contacts.
+
+        `name` is trimmed, and unique in the organization whatever its case: a name another directory holds answers **409** `contact_directory_name_taken`. At most 100 characters, not blank, without U+0000 (**400**). `matchingKey` is the attribute contacts are matched on when they are added or imported; it never changes once the directory exists.
+
+        `workspaceIds` (at most 1 000) need **manage** on each workspace; an unknown workspace, one of another organization, and one you can't manage answer **403**. A workspace may use only one contact directory: one that already uses another answers **409** `contact_directory_workspace_in_other_directory`, never moving it. Leave it out, or send `[]`, to create a directory no workspace uses yet; link workspaces later.
+      required:
+        - organizationId
+        - name
+        - matchingKey
+      properties:
+        organizationId:
+          type: string
+          format: cuid2
+          description: The organization the directory belongs to. An API key only ever reaches its own.
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+        workspaceIds:
+          type: array
+          maxItems: 1000
+          items:
+            type: string
+            format: cuid2
+      additionalProperties: false
+      example:
+        organizationId: clorg123456789012345678901
+        name: Northwind EU
+        matchingKey: email
+        workspaceIds:
+          - clws1234567890123456789012
+    PatchContactDirectoryRequest:
+      type: object
+      description: |
+        Renames a contact directory. `name` is the only field a PATCH changes; an empty body changes nothing and answers the directory as it is. The rules of `CreateContactDirectoryRequest` apply to the name.
+
+        `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back: echoing the value the directory holds changes nothing, and any other value answers **422** `read_only_field`. The matching key never changes once the directory exists; archive and restore have their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on their own endpoints too.
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 100
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+          description: Read-only. Only the value the directory holds is accepted.
+        isArchived:
+          type: boolean
+          description: Read-only. Only the value the directory holds is accepted.
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+          description: 'Optimistic-concurrency precondition: the directory''s `updatedAt` from your last read. The change is applied only if the directory hasn''t changed since (a rename, a workspace linked or unlinked, an archive or a restore all move `updatedAt`); otherwise nothing is written and the request answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change to the directory as it is stored when the request runs.'
+      additionalProperties: false
+      example:
+        name: Northwind Europe
+        expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
     ContactResource:
       type: object
       description: |

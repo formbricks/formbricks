@@ -100,3 +100,124 @@ get:
     - sessionAuth: []
     - apiKeyAuth: []
     - bearerAuth: []
+post:
+  operationId: createContactDirectoryV3
+  summary: Create a contact directory
+  description: >
+    Creates a contact directory in the organization (see `CreateContactDirectoryRequest`), with no
+    contacts and the default attribute keys, and links the workspaces you name to it. Needs the Contact
+    directories permission (write): an Owner or Manager session, or an API key of `organizationId` with
+    Contact directories write. Each workspace in `workspaceIds` also needs **manage**. Anything else
+    answers **403**, as does an organization without Contacts on its plan (checked after authorization).
+
+
+    A name another directory of the organization holds, whatever its case, answers **409**
+    `contact_directory_name_taken`, so a retry after a lost response answers that **409** and tells you
+    the first request went through. A workspace that already uses another directory answers **409**
+    `contact_directory_workspace_in_other_directory`; one that still holds contacts written before it had
+    a directory, which would merge into this one's, answers **409**
+    `contact_directory_workspace_not_movable`. Both name the workspaces in `details.workspaceIds`, and
+    nothing is written.
+  tags:
+    - V3 Contact Directories
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateContactDirectoryRequest.yml
+  responses:
+    "201":
+      description: Contact directory created
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Location:
+          schema:
+            type: string
+          description: The new contact directory's URL.
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactDirectoryResource.yml
+          examples:
+            created:
+              summary: A new directory one workspace uses
+              value:
+                data:
+                  id: clcd1234567890123456789012
+                  organizationId: clorg123456789012345678901
+                  name: Northwind EU
+                  matchingKey: email
+                  isArchived: false
+                  workspaces:
+                    - id: clws1234567890123456789012
+                      name: HCP portal
+                  contactCount: 0
+                  createdAt: "2026-12-03T09:00:00.000Z"
+                  updatedAt: "2026-12-03T09:00:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "409":
+      description: >-
+        Conflict. `contact_directory_name_taken`: another directory of the organization has this name,
+        whatever its case. `contact_directory_workspace_in_other_directory`: a workspace in
+        `details.workspaceIds` already uses another contact directory.
+        `contact_directory_workspace_not_movable`: a workspace in `details.workspaceIds` holds contacts
+        written before it had a directory. Nothing was written.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          examples:
+            nameTaken:
+              summary: Another directory has the name
+              value:
+                title: Conflict
+                status: 409
+                detail: A contact directory with this name already exists in the organization
+                code: contact_directory_name_taken
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+            workspaceInOtherDirectory:
+              summary: A workspace already uses another directory
+              value:
+                title: Conflict
+                status: 409
+                detail: Some workspaces already use another contact directory
+                code: contact_directory_workspace_in_other_directory
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  workspaceIds:
+                    - clws1234567890123456789012
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

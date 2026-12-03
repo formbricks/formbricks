@@ -1,6 +1,7 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
+import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import {
@@ -10,34 +11,120 @@ import {
 } from "@/app/api/v3/lib/keyset-cursor";
 import { requireV3ContactDirectoriesAccess } from "@/app/api/v3/lib/organization-access";
 import {
+  type InvalidParam,
+  createdResponse,
   problemBadRequest,
   problemForbidden,
+  problemUnprocessableContent,
   successListResponse,
   successResponse,
 } from "@/app/api/v3/lib/response";
-import type { TV3Authentication } from "@/app/api/v3/lib/types";
+import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import {
   type TContactDirectoryPageCursor,
+  createContactDirectory,
   getContactDirectory,
   getContactDirectoryOrganizationId,
   listContactDirectoriesPage,
+  updateContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-service";
-import type { TV3ContactDirectoryListQuery } from "./schemas";
+import { contactDirectoryErrorToProblem } from "./errors";
+import type {
+  TV3ContactDirectoryListQuery,
+  TV3CreateContactDirectoryBody,
+  TV3PatchContactDirectoryBody,
+} from "./schemas";
 
 /**
  * The v3 contact directory operations (ADR 0065). The REST routes and the MCP tools both call them, so
  * every outcome is a `Response`, never a throw.
  *
- * Order, for every operation: the Contact directories permission in the directory's organization, then
- * the Contacts licence, then the data. An unknown directory, one in an organization the caller can't
- * reach, and a refused permission all answer the same 403, so directory ids can't be probed. The
- * responses describe directories, never the contacts in them: those follow workspace permissions.
+ * Order, for every operation: the Contact directories permission in the directory's organization (and,
+ * for a create that links workspaces, manage on each), then the Contacts licence, then the data. An
+ * unknown directory, one in an organization the caller can't reach, and a refused permission all answer
+ * the same 403, so directory ids can't be probed. The responses describe directories, never the contacts
+ * in them: those follow workspace permissions.
+ *
+ * The writes are the contact directory service's, the one behind `/api/internal/contact-directories`, so
+ * its rules (a name unique whatever its case, a workspace in one directory at most, archive only without
+ * workspaces) are never restated here; `contactDirectoryErrorToProblem` maps them for both APIs.
  */
 
 export type TV3ContactDirectoryOperationContext = {
   authentication: TV3Authentication;
   requestId: string;
   instance: string;
+  auditLog?: TV3AuditLog;
+};
+
+type TLog = ReturnType<typeof logger.withContext>;
+
+const contactDirectoryLocation = (contactDirectoryId: string): string =>
+  `/api/v3/contact-directories/${contactDirectoryId}`;
+
+/**
+ * The Contact directories permission at `level` in the directory's organization, then the licence. The
+ * organization comes from the directory, never from the caller; an unknown directory answers the 403 a
+ * refused permission does.
+ */
+const authorizeContactDirectory = async (
+  contactDirectoryId: string,
+  level: "read" | "write",
+  { authentication, requestId, instance }: TV3ContactDirectoryOperationContext,
+  log: TLog
+): Promise<Response | { organizationId: string }> => {
+  const organizationId = await getContactDirectoryOrganizationId(contactDirectoryId);
+  if (!organizationId) {
+    log.warn({ statusCode: 403 }, "Contact directory not found");
+    return problemForbidden(requestId, undefined, instance);
+  }
+
+  const access = await requireV3ContactDirectoriesAccess(
+    authentication,
+    organizationId,
+    level,
+    requestId,
+    instance
+  );
+  if (access instanceof Response) return access;
+
+  const notEntitled = await assertV3ContactsEnabled(organizationId, requestId, instance);
+  if (notEntitled) return notEntitled;
+
+  return { organizationId };
+};
+
+/** The directory as it reads after a write; a directory gone since (its organization deleted) is a 403. */
+const respondWithDirectory = async (
+  organizationId: string,
+  contactDirectoryId: string,
+  { requestId, instance }: TV3ContactDirectoryOperationContext
+): Promise<Response> => {
+  const directory = await getContactDirectory(organizationId, contactDirectoryId);
+  if (!directory) return problemForbidden(requestId, undefined, instance);
+  return successResponse(directory, { requestId });
+};
+
+/** A rule of the directory service broken (409, 422, 403), or the standard mapping for anything else. */
+const mapWriteError = (
+  error: unknown,
+  {
+    log,
+    requestId,
+    instance,
+    operation,
+  }: { log: TLog; requestId: string; instance: string; operation: string }
+): Response => {
+  const problem = contactDirectoryErrorToProblem(error, requestId, instance);
+  if (problem) {
+    log.warn(
+      { statusCode: problem.status, errorCode: error instanceof Error ? error.name : undefined },
+      "Contact directory write refused"
+    );
+    return problem;
+  }
+  return mapV3ThrownError(error, { log, requestId, instance, operation });
 };
 
 const CONTACT_DIRECTORIES_CURSOR_KIND = "contactDirectories";
@@ -119,35 +206,208 @@ export async function getV3ContactDirectory({
   contactDirectoryId,
   ...context
 }: TV3ContactDirectoryOperationContext & { contactDirectoryId: string }): Promise<Response> {
-  const { authentication, requestId, instance } = context;
+  const { requestId, instance } = context;
   const log = logger.withContext({ requestId, contactDirectoryId });
-  const forbidden = () => problemForbidden(requestId, undefined, instance);
 
   try {
-    const organizationId = await getContactDirectoryOrganizationId(contactDirectoryId);
-    if (!organizationId) {
-      log.warn({ statusCode: 403 }, "Contact directory not found");
-      return forbidden();
-    }
+    const authorized = await authorizeContactDirectory(contactDirectoryId, "read", context, log);
+    if (authorized instanceof Response) return authorized;
 
-    const access = await requireV3ContactDirectoriesAccess(
-      authentication,
-      organizationId,
-      "read",
-      requestId,
-      instance
-    );
-    if (access instanceof Response) return access;
-
-    const notEntitled = await assertV3ContactsEnabled(organizationId, requestId, instance);
-    if (notEntitled) return notEntitled;
-
-    // A directory deleted with its organization since the lookup reads as never having existed.
-    const directory = await getContactDirectory(organizationId, contactDirectoryId);
-    if (!directory) return forbidden();
-
-    return successResponse(directory, { requestId });
+    return await respondWithDirectory(authorized.organizationId, contactDirectoryId, context);
   } catch (error) {
     return mapV3ThrownError(error, { log, requestId, instance, operation: "contactDirectories.get" });
   }
 }
+
+/**
+ * `POST /api/v3/contact-directories` → 201 `{ data }` with `Location`: a directory with the default
+ * attribute keys, linked to the workspaces named. Each of those needs manage, checked in one lookup
+ * whatever their count; an unknown one, one of another organization and one the caller can't manage all
+ * answer the same 403.
+ */
+export async function createV3ContactDirectory({
+  body,
+  ...context
+}: TV3ContactDirectoryOperationContext & { body: TV3CreateContactDirectoryBody }): Promise<Response> {
+  const { authentication, requestId, instance, auditLog } = context;
+  const log = logger.withContext({ requestId, organizationId: body.organizationId });
+  const workspaceIds = [...new Set(body.workspaceIds ?? [])];
+
+  try {
+    const access = await requireV3ContactDirectoriesAccess(
+      authentication,
+      body.organizationId,
+      "write",
+      requestId,
+      instance
+    );
+    if (access instanceof Response) return access;
+    const { organizationId } = access;
+    if (auditLog) auditLog.organizationId = organizationId;
+
+    if (workspaceIds.length > 0) {
+      const actor = getV3AuthorizationActor(authentication);
+      const managed = actor
+        ? await lookupAuthorizedWorkspaceIdsAmong(actor, "manage", Promise.resolve(workspaceIds))
+        : [];
+      if (managed.length !== workspaceIds.length) {
+        log.warn({ statusCode: 403 }, "Workspaces to link are not all managed by the caller");
+        return problemForbidden(requestId, undefined, instance);
+      }
+    }
+
+    const notEntitled = await assertV3ContactsEnabled(organizationId, requestId, instance);
+    if (notEntitled) return notEntitled;
+
+    const { id } = await createContactDirectory({
+      organizationId,
+      name: body.name,
+      matchingKey: body.matchingKey,
+      workspaceIds,
+    });
+    const directory = await getContactDirectory(organizationId, id);
+    if (!directory) return problemForbidden(requestId, undefined, instance);
+
+    if (auditLog) {
+      auditLog.targetId = id;
+      auditLog.newObject = {
+        name: directory.name,
+        matchingKey: directory.matchingKey,
+        workspaceIds: directory.workspaces.map((workspace) => workspace.id),
+      };
+    }
+
+    return createdResponse(directory, { location: contactDirectoryLocation(id), requestId });
+  } catch (error) {
+    return mapWriteError(error, { log, requestId, instance, operation: "contactDirectories.create" });
+  }
+}
+
+/**
+ * `matchingKey` and `isArchived` sent back as the directory holds them change nothing; any other value is
+ * a `read_only_field` (the surveys' rule, ENG-3069). Neither is ever written by a PATCH, so reading them
+ * before the write's lock is enough: a directory archived meanwhile is still only renamed.
+ */
+const findReadOnlyChanges = async (
+  organizationId: string,
+  contactDirectoryId: string,
+  { matchingKey, isArchived }: TV3PatchContactDirectoryBody
+): Promise<InvalidParam[] | null> => {
+  if (matchingKey === undefined && isArchived === undefined) return [];
+  const directory = await getContactDirectory(organizationId, contactDirectoryId);
+  if (!directory) return null;
+
+  const issues: InvalidParam[] = [];
+  if (matchingKey !== undefined && matchingKey !== directory.matchingKey) {
+    issues.push({
+      name: "matchingKey",
+      reason: "The matching key is set when the contact directory is created and never changes.",
+      code: "read_only_field",
+      identifier: matchingKey,
+    });
+  }
+  if (isArchived !== undefined && isArchived !== directory.isArchived) {
+    issues.push({
+      name: "isArchived",
+      reason: "Archive or restore the contact directory with POST …/archive or POST …/restore.",
+      code: "read_only_field",
+    });
+  }
+  return issues;
+};
+
+/** Audits a directory save with the service's before and after, read under the directory's lock. */
+const auditChange = (
+  auditLog: TV3AuditLog | undefined,
+  change: Awaited<ReturnType<typeof updateContactDirectory>>
+): void => {
+  if (!auditLog) return;
+  auditLog.oldObject = change.previous;
+  auditLog.newObject = change.next;
+};
+
+/**
+ * `PATCH /api/v3/contact-directories/{contactDirectoryId}` → 200 `{ data }`: renames the directory. An
+ * empty body changes nothing; `expectedUpdatedAt` is checked under the directory's lock either way.
+ */
+export async function patchV3ContactDirectory({
+  contactDirectoryId,
+  body,
+  ...context
+}: TV3ContactDirectoryOperationContext & {
+  contactDirectoryId: string;
+  body: TV3PatchContactDirectoryBody;
+}): Promise<Response> {
+  const { requestId, instance, auditLog } = context;
+  const log = logger.withContext({ requestId, contactDirectoryId });
+  if (auditLog) auditLog.targetId = contactDirectoryId;
+
+  try {
+    const authorized = await authorizeContactDirectory(contactDirectoryId, "write", context, log);
+    if (authorized instanceof Response) return authorized;
+    const { organizationId } = authorized;
+    if (auditLog) auditLog.organizationId = organizationId;
+
+    const readOnly = await findReadOnlyChanges(organizationId, contactDirectoryId, body);
+    if (!readOnly) return problemForbidden(requestId, undefined, instance);
+    if (readOnly.length > 0) {
+      log.warn({ statusCode: 422 }, "Contact directory read-only field changed");
+      return problemUnprocessableContent(requestId, "Only the name of a contact directory can be changed", {
+        instance,
+        invalid_params: readOnly,
+      });
+    }
+
+    const change = await updateContactDirectory({
+      organizationId,
+      directoryId: contactDirectoryId,
+      name: body.name,
+      expectedUpdatedAt: body.expectedUpdatedAt === undefined ? undefined : new Date(body.expectedUpdatedAt),
+    });
+    auditChange(auditLog, change);
+
+    return await respondWithDirectory(organizationId, contactDirectoryId, context);
+  } catch (error) {
+    return mapWriteError(error, { log, requestId, instance, operation: "contactDirectories.patch" });
+  }
+}
+
+/** Archive and restore: authorize, set the archive state through the service, audit, return the directory. */
+const runLifecycleOperation = async (
+  { contactDirectoryId, ...context }: TV3ContactDirectoryOperationContext & { contactDirectoryId: string },
+  operation: "archive" | "restore"
+): Promise<Response> => {
+  const { requestId, instance, auditLog } = context;
+  const log = logger.withContext({ requestId, contactDirectoryId });
+  if (auditLog) auditLog.targetId = contactDirectoryId;
+
+  try {
+    const authorized = await authorizeContactDirectory(contactDirectoryId, "write", context, log);
+    if (authorized instanceof Response) return authorized;
+    const { organizationId } = authorized;
+    if (auditLog) auditLog.organizationId = organizationId;
+
+    // ADR 0064: archiving refuses a directory with workspaces (409) and never unlinks one; restoring
+    // links none. Either one on a directory already in that state changes nothing.
+    const change = await updateContactDirectory({
+      organizationId,
+      directoryId: contactDirectoryId,
+      isArchived: operation === "archive",
+    });
+    auditChange(auditLog, change);
+
+    return await respondWithDirectory(organizationId, contactDirectoryId, context);
+  } catch (error) {
+    return mapWriteError(error, { log, requestId, instance, operation: `contactDirectories.${operation}` });
+  }
+};
+
+/** `POST /api/v3/contact-directories/{contactDirectoryId}/archive` → 200 `{ data }`. */
+export const archiveV3ContactDirectory = (
+  params: TV3ContactDirectoryOperationContext & { contactDirectoryId: string }
+): Promise<Response> => runLifecycleOperation(params, "archive");
+
+/** `POST /api/v3/contact-directories/{contactDirectoryId}/restore` → 200 `{ data }`. */
+export const restoreV3ContactDirectory = (
+  params: TV3ContactDirectoryOperationContext & { contactDirectoryId: string }
+): Promise<Response> => runLifecycleOperation(params, "restore");

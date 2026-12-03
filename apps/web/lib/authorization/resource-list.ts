@@ -23,8 +23,11 @@ import { isPermissionMissingFromSchema } from "./schema-drift";
 
 /** `dashboard` (ADR-0060): the dashboards the actor reads, a Dashboard Viewer's team limits applied. */
 type TCurrentListResource = "dashboard" | "organization" | "workspace";
-/** `dashboard_read` lists the workspaces whose dashboards the actor reads, a Dashboard viewer's included. */
-type TCurrentListPermission = "read" | "write" | "dashboard_read";
+/**
+ * `dashboard_read` lists the workspaces whose dashboards the actor reads, a Dashboard viewer's included.
+ * `manage` is for workspaces only: a v3 contact directory create checks it on each workspace it links.
+ */
+type TCurrentListPermission = "read" | "write" | "manage" | "dashboard_read";
 
 const lookupAuthorizationResourceIds = reactCache(
   async (

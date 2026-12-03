@@ -98,10 +98,11 @@ Three things to know before reading the result:
   Dashboards in the licence. `read.organizationId` points them at the seed organization, so each is
   checked against its documented 403 on a real organization; their 200/409/422 shapes are covered by
   the unit suites.
-- **The contact directory reads run against real data** (ENG-7746). The seed key holds Contact
-  directories read (`seed.ts`), `read.organizationId` names the seed organization for the list, and
-  `read.contactDirectoryId` names the seed workspace's directory for the single read. Both need
-  Contacts in the licence, which CI's licence grants.
+- **The contact directory operations run against real data** (ENG-7746). The seed key holds Contact
+  directories read and write (`seed.ts`), `read.organizationId` names the seed organization for the list,
+  and `read.contactDirectoryId` names the seed workspace's directory for the single read. The writes each
+  get a directory of their own that no workspace uses (`seedContactDirectoryWrites`). All need Contacts in
+  the licence, which CI's licence grants.
 - **The survey PATCH runs on an app survey on a shared segment** (ENG-7746), so its responses carry both
   `targeting` shapes: `{ segmentId }` while the survey is on a saved segment, `{ filters }` after the
   `detachToOwnFilters` example. `targetSavedSegment` is pointed at a second seeded shared segment. Both

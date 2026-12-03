@@ -84,9 +84,12 @@ info:
     changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
     rules (advanced targeting, and write on every survey a changed segment targets). Those follow
     workspace permissions, as in the app: read (or write) on any workspace linked to the directory
-    reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET /api/v3/contact-directories**, **GET
-    /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories
-    permission: Owners and Managers, or an API key with Contact directories read or write. That
+    reaches them; a directory with no linked workspace has none reachable. The directories themselves
+    (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH
+    /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which
+    return the full directory) need the organization-level Contact directories permission: Owners and
+    Managers, or an API key with Contact directories read (to read) or write (to change them); a
+    directory created with workspaces also needs manage on each. There is no delete. That
     permission never reaches contacts, and workspace permissions never reach the directories. They need
     Contacts on the organization's plan.
 
@@ -569,6 +572,10 @@ paths:
     $ref: paths/api_v3_contact-directories.yml
   /api/v3/contact-directories/{contactDirectoryId}:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/archive:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_archive.yml
+  /api/v3/contact-directories/{contactDirectoryId}/restore:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_restore.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:

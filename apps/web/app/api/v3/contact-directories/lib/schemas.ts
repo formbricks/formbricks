@@ -1,11 +1,23 @@
 import { z } from "zod";
-import { zGetContactDirectoryV3Path, zListContactDirectoriesV3Query } from "@formbricks/api-v3-schemas";
+import {
+  zCreateContactDirectoryRequest,
+  zGetContactDirectoryV3Path,
+  zListContactDirectoriesV3Query,
+  zPatchContactDirectoryRequest,
+} from "@formbricks/api-v3-schemas";
+import { hasNoNullByte } from "@formbricks/types/embedded-data";
 import { V3_LIST_DEFAULT_LIMIT, V3_LIST_MAX_LIMIT } from "@/app/api/v3/lib/cursor-pagination";
 
 /**
  * The request schemas of the v3 contact directory routes. The shapes are generated from the contract
- * (`@formbricks/api-v3-schemas`); this module adds only what a generated schema cannot carry: strictness
- * (an unknown key answers 400), and a `limit` coerced from its query-string form.
+ * (`@formbricks/api-v3-schemas`); this module adds only what a generated schema cannot carry, each
+ * answering 400: strictness for the query and path (an unknown key), a `limit` coerced from its
+ * query-string form, and a name that is blank once trimmed or holds U+0000, which the contract states in
+ * prose. The name's 100-character cap is the contract's and the app's (`CONTACT_DIRECTORY_NAME_MAX_LENGTH`,
+ * held equal by `schemas.test.ts`); the workspace cap is `CONTACT_DIRECTORY_WORKSPACES_MAX` likewise.
+ *
+ * What needs the organization (a name another directory holds, a workspace in another directory) is the
+ * directory service's to refuse, with a 409.
  */
 
 export const ZV3ContactDirectoryListQuery = z.strictObject({
@@ -17,3 +29,23 @@ export type TV3ContactDirectoryListQuery = z.infer<typeof ZV3ContactDirectoryLis
 
 export const ZV3ContactDirectoryIdParams = z.strictObject(zGetContactDirectoryV3Path.shape);
 export type TV3ContactDirectoryIdParams = z.infer<typeof ZV3ContactDirectoryIdParams>;
+
+const refineName = (name: string | undefined, ctx: z.RefinementCtx): void => {
+  if (name === undefined) return;
+  if (name.trim() === "") {
+    ctx.addIssue({ code: "custom", message: "A contact directory needs a name", path: ["name"] });
+  }
+  if (!hasNoNullByte(name)) {
+    ctx.addIssue({ code: "custom", message: "Must not contain NUL characters", path: ["name"] });
+  }
+};
+
+export const ZV3CreateContactDirectoryBody = zCreateContactDirectoryRequest.superRefine((body, ctx) =>
+  refineName(body.name, ctx)
+);
+export type TV3CreateContactDirectoryBody = z.infer<typeof ZV3CreateContactDirectoryBody>;
+
+export const ZV3PatchContactDirectoryBody = zPatchContactDirectoryRequest.superRefine((body, ctx) =>
+  refineName(body.name, ctx)
+);
+export type TV3PatchContactDirectoryBody = z.infer<typeof ZV3PatchContactDirectoryBody>;

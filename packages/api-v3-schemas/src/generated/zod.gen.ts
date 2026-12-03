@@ -103,6 +103,10 @@ export const zProblem = z.object({
       "chart_in_use",
       "conflict",
       "contact_attribute_value_taken",
+      "contact_directory_archive_has_workspaces",
+      "contact_directory_name_taken",
+      "contact_directory_workspace_in_other_directory",
+      "contact_directory_workspace_not_movable",
       "contact_in_shared_directory",
       "creatives_not_entitled",
       "custom_css_plan_required",
@@ -1709,6 +1713,38 @@ export const zContactDirectoryListMeta = z.strictObject({
 export type ContactDirectoryListMetaZodType = z.infer<typeof zContactDirectoryListMeta>;
 
 /**
+ * A contact directory to create in the organization, with its matching key and, optionally, the workspaces that use it from the start. It starts with the default attribute keys (`userId`, `email`, `firstName`, `lastName`, `language`) and no contacts.
+ *
+ * `name` is trimmed, and unique in the organization whatever its case: a name another directory holds answers **409** `contact_directory_name_taken`. At most 100 characters, not blank, without U+0000 (**400**). `matchingKey` is the attribute contacts are matched on when they are added or imported; it never changes once the directory exists.
+ *
+ * `workspaceIds` (at most 1 000) need **manage** on each workspace; an unknown workspace, one of another organization, and one you can't manage answer **403**. A workspace may use only one contact directory: one that already uses another answers **409** `contact_directory_workspace_in_other_directory`, never moving it. Leave it out, or send `[]`, to create a directory no workspace uses yet; link workspaces later.
+ *
+ */
+export const zCreateContactDirectoryRequest = z.strictObject({
+  organizationId: z.cuid2(),
+  name: z.string().min(1).max(100),
+  matchingKey: z.enum(["email", "userId"]),
+  workspaceIds: z.array(z.cuid2()).max(1000).optional(),
+});
+
+export type CreateContactDirectoryRequestZodType = z.infer<typeof zCreateContactDirectoryRequest>;
+
+/**
+ * Renames a contact directory. `name` is the only field a PATCH changes; an empty body changes nothing and answers the directory as it is. The rules of `CreateContactDirectoryRequest` apply to the name.
+ *
+ * `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back: echoing the value the directory holds changes nothing, and any other value answers **422** `read_only_field`. The matching key never changes once the directory exists; archive and restore have their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on their own endpoints too.
+ *
+ */
+export const zPatchContactDirectoryRequest = z.strictObject({
+  name: z.string().min(1).max(100).optional(),
+  matchingKey: z.enum(["email", "userId"]).optional(),
+  isArchived: z.boolean().optional(),
+  expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type PatchContactDirectoryRequestZodType = z.infer<typeof zPatchContactDirectoryRequest>;
+
+/**
  * A workspace contact as the Contacts table renders it. `userId`, `email`, `firstName` and `lastName` are lifted out of `attributes` for convenience and are `null` when the contact has no value for them. `attributes` lists every attribute the contact has a value row for, ordered by `key`; a key the contact has no row for is absent.
  *
  */
@@ -2023,11 +2059,37 @@ export const zListContactDirectoriesV3Query = z.object({
 
 export type ListContactDirectoriesV3QueryZodType = z.infer<typeof zListContactDirectoriesV3Query>;
 
+export const zCreateContactDirectoryV3Body = zCreateContactDirectoryRequest;
+
+export type CreateContactDirectoryV3BodyZodType = z.infer<typeof zCreateContactDirectoryV3Body>;
+
 export const zGetContactDirectoryV3Path = z.object({
   contactDirectoryId: z.cuid2(),
 });
 
 export type GetContactDirectoryV3PathZodType = z.infer<typeof zGetContactDirectoryV3Path>;
+
+export const zPatchContactDirectoryV3Body = zPatchContactDirectoryRequest;
+
+export type PatchContactDirectoryV3BodyZodType = z.infer<typeof zPatchContactDirectoryV3Body>;
+
+export const zPatchContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type PatchContactDirectoryV3PathZodType = z.infer<typeof zPatchContactDirectoryV3Path>;
+
+export const zArchiveContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type ArchiveContactDirectoryV3PathZodType = z.infer<typeof zArchiveContactDirectoryV3Path>;
+
+export const zRestoreContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type RestoreContactDirectoryV3PathZodType = z.infer<typeof zRestoreContactDirectoryV3Path>;
 
 export const zListContactsV3Path = z.object({
   contactDirectoryId: z.cuid2(),

@@ -79,6 +79,10 @@ const CONTRACT_IDS = {
   // ENG-7746: the shared segments the single-segment writes change and delete.
   SEGMENT_PATCH: "clctsegmentpatch00000001",
   SEGMENT_DELETE: "clctsegmentdelete0000001",
+  // ENG-7746: the contact directories the directory writes rename, archive and restore.
+  CONTACT_DIRECTORY_PATCH: "clctcontactdirpatch00001",
+  CONTACT_DIRECTORY_ARCHIVE: "clctcontactdirarchive001",
+  CONTACT_DIRECTORY_RESTORE: "clctcontactdirrestore001",
   DATASET: "clctdataset0000000000001",
   CHART_READ: "clctchartread00000000001",
   CHART_PATCH: "clctchartpatch0000000001",
@@ -586,6 +590,36 @@ async function seedSegmentWrites(contactDirectoryId: string): Promise<void> {
   }
 }
 
+/** The name `createContactDirectoryV3` creates a directory with; the seed frees it, so each run's create answers 201. */
+const CONTRACT_CREATE_CONTACT_DIRECTORY_NAME = "Contract fixture — created directory";
+
+/**
+ * ENG-7746: the contact directory writes, each on a directory of its own that no workspace uses, so none
+ * is the documented 409 for linked workspaces. `patchContactDirectoryV3` renames one put back to its name
+ * and the pinned `updatedAt` on every run, so its `expectedUpdatedAt` holds; `archiveContactDirectoryV3`
+ * archives one the seed puts back to active, and `restoreContactDirectoryV3` restores one the seed puts
+ * back to archived. The directory `createContactDirectoryV3` made last run is deleted (with its default
+ * keys, by cascade), so the create isn't a 409 from the run before.
+ */
+async function seedContactDirectoryWrites(): Promise<void> {
+  await prisma.contactDirectory.deleteMany({
+    where: { organizationId: SEED_IDS.ORGANIZATION, name: CONTRACT_CREATE_CONTACT_DIRECTORY_NAME },
+  });
+
+  for (const [id, name, isArchived] of [
+    [CONTRACT_IDS.CONTACT_DIRECTORY_PATCH, "Contract fixture — directory to rename", false],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE, "Contract fixture — directory to archive", false],
+    [CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE, "Contract fixture — directory to restore", true],
+  ] as const) {
+    const fields = { name, isArchived, updatedAt: CONTRACT_FIXTURE_UPDATED_AT };
+    await prisma.contactDirectory.upsert({
+      where: { id },
+      update: fields,
+      create: { id, organizationId: SEED_IDS.ORGANIZATION, matchingKey: "email", ...fields },
+    });
+  }
+}
+
 /**
  * ENG-7746: the patch survey is an app survey on a shared segment, so `PATCH /api/v3/surveys/{surveyId}`
  * answers with both `targeting` shapes: `{ segmentId }` while the survey is on a saved segment (every
@@ -1020,6 +1054,7 @@ async function main(): Promise<void> {
   await seedContactsAndSegment();
   await seedContactWrites(contactDirectoryId);
   await seedSegmentWrites(contactDirectoryId);
+  await seedContactDirectoryWrites();
   await seedPatchSurveyTargeting();
   await seedDashboards(workspace.organizationId);
   await seedContractFeedbackRecords(prisma, CONTRACT_IDS.DATASET);
@@ -1253,6 +1288,25 @@ async function main(): Promise<void> {
         },
       },
       deleteSegmentV3: { path: { segmentId: CONTRACT_IDS.SEGMENT_DELETE } },
+      // ENG-7746: the contact directory writes, each on its own directory (seedContactDirectoryWrites).
+      // The seed key holds Contact directories write (seed.ts). The create links no workspace: the seed
+      // workspace already uses a directory, which would only ever be the documented 409.
+      createContactDirectoryV3: {
+        body: {
+          organizationId: SEED_IDS.ORGANIZATION,
+          name: CONTRACT_CREATE_CONTACT_DIRECTORY_NAME,
+          workspaceIds: [],
+        },
+      },
+      patchContactDirectoryV3: {
+        path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_PATCH },
+        body: {
+          name: "Contract fixture — directory renamed",
+          expectedUpdatedAt: CONTRACT_FIXTURE_UPDATED_AT.toISOString(),
+        },
+      },
+      archiveContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_ARCHIVE } },
+      restoreContactDirectoryV3: { path: { contactDirectoryId: CONTRACT_IDS.CONTACT_DIRECTORY_RESTORE } },
       // Charts and dashboards (ENG-6596). Layouts are pinned to free grid cells: a generated one is as
       // likely to overlap a seeded widget, which only ever exercises the documented 422.
       updateChartV3: { path: { chartId: CONTRACT_IDS.CHART_PATCH } },

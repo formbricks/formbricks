@@ -1,24 +1,9 @@
 import "server-only";
 import { logger } from "@formbricks/logger";
+import { contactDirectoryErrorToProblem } from "@/app/api/v3/contact-directories/lib/errors";
 import { queueV3AuditLog } from "@/app/api/v3/lib/audit";
-import {
-  createdResponse,
-  problemConflict,
-  problemForbidden,
-  problemUnprocessableContent,
-  successResponse,
-} from "@/app/api/v3/lib/response";
+import { createdResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
-import {
-  ContactDirectoryArchiveHasWorkspacesError,
-  ContactDirectoryArchivedError,
-  ContactDirectoryNameRequiredError,
-  ContactDirectoryNameTakenError,
-  ContactDirectoryNotFoundError,
-  ContactDirectoryWorkspacesInOtherDirectoryError,
-  ContactDirectoryWorkspacesNotFoundError,
-  ContactDirectoryWorkspacesNotMovableError,
-} from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   createContactDirectory,
   getContactDirectory,
@@ -43,45 +28,8 @@ const BASE_PATH = "/api/internal/contact-directories";
 
 /** Maps the directory service's rule errors to problems; anything else propagates as a 500. */
 const toProblem = (error: unknown, requestId: string, instance?: string): Response => {
-  if (error instanceof ContactDirectoryNameRequiredError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      code: "contact_directory_name_required",
-      invalid_params: [{ name: "name", reason: error.message, code: "missing_required_field" }],
-    });
-  }
-  if (error instanceof ContactDirectoryNameTakenError) {
-    return problemConflict(requestId, error.message, instance, { code: "contact_directory_name_taken" });
-  }
-  if (error instanceof ContactDirectoryWorkspacesNotFoundError) {
-    return problemUnprocessableContent(requestId, error.message, {
-      instance,
-      invalid_params: [{ name: "workspaceIds", reason: error.message, code: "invalid_reference" }],
-    });
-  }
-  if (error instanceof ContactDirectoryWorkspacesNotMovableError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_workspace_not_movable",
-      details: { workspaceIds: error.workspaceIds },
-    });
-  }
-  if (error instanceof ContactDirectoryWorkspacesInOtherDirectoryError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_workspace_in_other_directory",
-      details: { workspaceIds: error.workspaceIds },
-    });
-  }
-  if (error instanceof ContactDirectoryArchivedError) {
-    return problemConflict(requestId, error.message, instance, { code: "contact_directory_archived" });
-  }
-  if (error instanceof ContactDirectoryArchiveHasWorkspacesError) {
-    return problemConflict(requestId, error.message, instance, {
-      code: "contact_directory_archive_has_workspaces",
-    });
-  }
-  if (error instanceof ContactDirectoryNotFoundError) {
-    return problemForbidden(requestId, undefined, instance);
-  }
+  const problem = contactDirectoryErrorToProblem(error, requestId, instance);
+  if (problem) return problem;
   throw error;
 };
 

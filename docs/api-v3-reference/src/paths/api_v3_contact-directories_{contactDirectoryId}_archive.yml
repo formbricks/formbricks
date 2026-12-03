@@ -1,0 +1,74 @@
+post:
+  operationId: archiveContactDirectoryV3
+  summary: Archive a contact directory
+  description: >-
+    Sets a contact directory aside: it is marked archived and no workspace can be linked to it until it
+    is restored. Its contacts, attribute keys and segments stay as they are. Only a directory no
+    workspace uses can be archived (ADR 0064): while any workspace is linked the request answers **409**
+    `contact_directory_archive_has_workspaces` and nothing changes, so unlink the workspaces first.
+    Archiving never unlinks a workspace. Archiving an archived directory changes nothing. There is no
+    delete. Needs the Contact directories permission (write) in the directory's organization; an unknown
+    or unreachable directory answers **403**, as does an organization without Contacts on its plan.
+    Takes no body.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  responses:
+    "200":
+      description: Contact directory archived
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactDirectoryResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "409":
+      description: >-
+        Conflict, `contact_directory_archive_has_workspaces`: a workspace still uses the directory.
+        Nothing changed.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: A contact directory with workspaces can't be archived
+            code: contact_directory_archive_has_workspaces
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
