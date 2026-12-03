@@ -11,6 +11,7 @@ import {
   useRemoveTwoFactor,
   useStartTwoFactorEnrollment,
 } from "./use-two-factor-mutations";
+import { useTwoFactorStatus } from "./use-two-factor-status";
 
 describe("2FA mutations", () => {
   beforeEach(() => {
@@ -69,10 +70,17 @@ describe("2FA mutations", () => {
   });
 
   describe("the 2FA status", () => {
+    const SEEDED_AT = Date.parse("2026-12-01T11:00:00.000Z");
     const seededWrapper = (status: TTwoFactorStatus) => {
       const query = createQueryWrapper();
-      query.queryClient.setQueryData(twoFactorKeys.status(), status);
+      query.queryClient.setQueryData(twoFactorKeys.status(), { ...status, readAt: SEEDED_AT });
       return query;
+    };
+    const statusOf = (queryClient: ReturnType<typeof createQueryWrapper>["queryClient"]) => {
+      const { enabled, hasPendingSetup } = queryClient.getQueryData<TTwoFactorStatus>(
+        twoFactorKeys.status()
+      )!;
+      return { enabled, hasPendingSetup };
     };
 
     test("a started setup is pending", async () => {
@@ -84,7 +92,7 @@ describe("2FA mutations", () => {
 
       await act(() => result.current.mutateAsync({ password: "pw" }));
 
-      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      expect(statusOf(queryClient)).toEqual({
         enabled: false,
         hasPendingSetup: true,
       });
@@ -97,7 +105,7 @@ describe("2FA mutations", () => {
 
       await act(() => result.current.mutateAsync({ code: "123456" }));
 
-      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      expect(statusOf(queryClient)).toEqual({
         enabled: true,
         hasPendingSetup: false,
       });
@@ -110,7 +118,7 @@ describe("2FA mutations", () => {
 
       await act(() => result.current.mutateAsync({ password: "pw", code: "123456" }));
 
-      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      expect(statusOf(queryClient)).toEqual({
         enabled: false,
         hasPendingSetup: false,
       });
@@ -125,10 +133,41 @@ describe("2FA mutations", () => {
 
       await act(() => result.current.mutateAsync({ password: "pw", code: "123456" }).catch(() => undefined));
 
-      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      expect(statusOf(queryClient)).toEqual({
         enabled: false,
         hasPendingSetup: true,
       });
+    });
+
+    // The server's Date header, written once the change committed, orders it against the page's reads.
+    test("stamps the status with when the server answered, so a page read from before the change can't undo it", async () => {
+      const answered = "Tue, 01 Dec 2026 12:00:05 GMT";
+      const answeredMs = Date.parse(answered);
+      const response = json({ data: { backupCodes: ["c"] } });
+      response.headers.set("Date", answered);
+      vi.mocked(fetch).mockResolvedValueOnce(response);
+      const { wrapper } = createQueryWrapper();
+      const off = { enabled: false, hasPendingSetup: true };
+
+      const { result, rerender } = renderHook(
+        ({ readAt }) => ({
+          status: useTwoFactorStatus(off, readAt),
+          confirm: useConfirmTwoFactorEnrollment(),
+        }),
+        { wrapper, initialProps: { readAt: SEEDED_AT } }
+      );
+      await act(() => result.current.confirm.mutateAsync({ code: "123456" }));
+      await waitFor(() => expect(result.current.status.enabled).toBe(true));
+
+      // A render read just before the change, delivered after it: newer than the seed, older than the answer.
+      rerender({ readAt: answeredMs - 1 });
+      expect(result.current.status.enabled).toBe(true);
+      // Within the answer's second, the read may come from before the change too.
+      rerender({ readAt: answeredMs + 999 });
+      expect(result.current.status.enabled).toBe(true);
+      // A read from after that second is fresh, and wins.
+      rerender({ readAt: answeredMs + 1_000 });
+      expect(result.current.status.enabled).toBe(false);
     });
 
     test("a refusal that proves nothing leaves it as it was", async () => {
@@ -148,7 +187,7 @@ describe("2FA mutations", () => {
 
       await act(() => result.current.mutateAsync({ code: "123456" }).catch(() => undefined));
 
-      expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      expect(statusOf(queryClient)).toEqual({
         enabled: false,
         hasPendingSetup: true,
       });

@@ -42,7 +42,7 @@ describe("useTwoFactorStatus", () => {
       { wrapper }
     );
 
-    act(() => updateTwoFactorStatus(queryClient, { enabled: true }));
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true }, 1));
     await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
     rerender();
 
@@ -57,7 +57,7 @@ describe("useTwoFactorStatus", () => {
       { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false }, readAt: 1 } }
     );
 
-    act(() => updateTwoFactorStatus(queryClient, { hasPendingSetup: true }));
+    act(() => updateTwoFactorStatus(queryClient, { hasPendingSetup: true }, 1));
     await waitFor(() => expect(result.current).toEqual({ enabled: false, hasPendingSetup: true }));
 
     // Turned on in another tab, then the page refreshed.
@@ -75,7 +75,7 @@ describe("useTwoFactorStatus", () => {
     );
 
     // Turned on here.
-    act(() => updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: false }));
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: false }, 1));
     await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
 
     // Turned off in another tab, then the page refreshed: the same status it first rendered with.
@@ -91,7 +91,7 @@ describe("useTwoFactorStatus", () => {
     });
 
     // Turned on here, then the user navigates away: the cache outlives the page.
-    act(() => updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: false }));
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: false }, 1));
     await waitFor(() => expect(first.result.current).toEqual({ enabled: true, hasPendingSetup: false }));
     first.unmount();
 
@@ -116,7 +116,7 @@ describe("useTwoFactorStatus", () => {
       wrapper,
     });
 
-    act(() => updateTwoFactorStatus(queryClient, { enabled: true }));
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true }, 1));
     await waitFor(() => expect(first.result.current).toEqual({ enabled: true, hasPendingSetup: false }));
     first.unmount();
 
@@ -135,7 +135,7 @@ describe("useTwoFactorStatus", () => {
       { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false }, readAt: 1 } }
     );
 
-    act(() => updateTwoFactorStatus(queryClient, { enabled: true }));
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true }, 1));
     await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
     rerender({ status: { enabled: false, hasPendingSetup: false }, readAt: 1 });
 

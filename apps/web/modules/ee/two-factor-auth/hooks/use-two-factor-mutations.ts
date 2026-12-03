@@ -1,12 +1,17 @@
 "use client";
 
 import { useIsMutating, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
 import {
   confirmTwoFactorEnrollment,
   removeTwoFactor,
   startTwoFactorEnrollment,
 } from "@/modules/ee/two-factor-auth/lib/api-client";
-import { type TTwoFactorStatus, updateTwoFactorStatus } from "@/modules/ee/two-factor-auth/lib/query";
+import {
+  type TTwoFactorStatus,
+  answeredAt,
+  updateTwoFactorStatus,
+} from "@/modules/ee/two-factor-auth/lib/query";
 import { getTwoFactorStatusChange } from "@/modules/ee/two-factor-auth/lib/two-factor-errors";
 
 export const twoFactorMutationKeys = {
@@ -17,17 +22,33 @@ export const twoFactorMutationKeys = {
 };
 
 /**
- * The cache writes every 2FA mutation shares: a success sets what it proves (`onSuccessStatus`), and a
- * failure sets what its banner proves (a 409 saying 2FA is already on, say), so the settings switch follows
- * the server without the dialogs touching it.
+ * The request and the cache writes every 2FA mutation shares: a success sets what it proves
+ * (`onSuccessStatus`), and a failure sets what its banner proves (a 409 saying 2FA is already on, say), so
+ * the settings switch follows the server without the dialogs touching it. Each write is stamped with when
+ * the server answered (`answeredAt`), so a page read from before the change can't undo it.
  */
-const useTwoFactorStatusUpdates = (onSuccessStatus: Partial<TTwoFactorStatus>) => {
+const useTwoFactorRequest = <TBody, TData>(
+  send: (body: TBody, observer: { onResponse: (response: Response) => void }) => Promise<TData>,
+  onSuccessStatus: Partial<TTwoFactorStatus>
+) => {
   const queryClient = useQueryClient();
+  // When the server answered this mutation's latest request; `null` while it is on its way, or when none
+  // answered (a network failure), and then the browser's clock stands in.
+  const answered = useRef<number | null>(null);
+  const stamp = () => answered.current ?? Date.now();
   return {
-    onSuccess: () => updateTwoFactorStatus(queryClient, onSuccessStatus),
+    mutationFn: (body: TBody) => {
+      answered.current = null;
+      return send(body, {
+        onResponse: (response) => {
+          answered.current = answeredAt(response);
+        },
+      });
+    },
+    onSuccess: () => updateTwoFactorStatus(queryClient, onSuccessStatus, stamp()),
     onError: (error: unknown) => {
       const change = getTwoFactorStatusChange(error);
-      if (change) updateTwoFactorStatus(queryClient, change);
+      if (change) updateTwoFactorStatus(queryClient, change, stamp());
     },
   };
 };
@@ -41,36 +62,33 @@ const useTwoFactorStatusUpdates = (onSuccessStatus: Partial<TTwoFactorStatus>) =
  */
 export const useStartTwoFactorEnrollment = () => {
   // A started setup stays pending on the server until a code confirms it.
-  const statusUpdates = useTwoFactorStatusUpdates({ hasPendingSetup: true });
+  const request = useTwoFactorRequest(startTwoFactorEnrollment, { hasPendingSetup: true });
   return useMutation({
     mutationKey: twoFactorMutationKeys.enrollment(),
-    mutationFn: startTwoFactorEnrollment,
     gcTime: 0,
     networkMode: "always",
-    ...statusUpdates,
+    ...request,
   });
 };
 
 export const useConfirmTwoFactorEnrollment = () => {
-  const statusUpdates = useTwoFactorStatusUpdates({ enabled: true, hasPendingSetup: false });
+  const request = useTwoFactorRequest(confirmTwoFactorEnrollment, { enabled: true, hasPendingSetup: false });
   return useMutation({
     mutationKey: twoFactorMutationKeys.confirmation(),
-    mutationFn: confirmTwoFactorEnrollment,
     gcTime: 0,
     networkMode: "always",
-    ...statusUpdates,
+    ...request,
   });
 };
 
 export const useRemoveTwoFactor = () => {
   // Turning 2FA off deletes its setup too.
-  const statusUpdates = useTwoFactorStatusUpdates({ enabled: false, hasPendingSetup: false });
+  const request = useTwoFactorRequest(removeTwoFactor, { enabled: false, hasPendingSetup: false });
   return useMutation({
     mutationKey: twoFactorMutationKeys.removal(),
-    mutationFn: removeTwoFactor,
     gcTime: 0,
     networkMode: "always",
-    ...statusUpdates,
+    ...request,
   });
 };
 

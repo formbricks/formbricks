@@ -16,12 +16,28 @@ export const twoFactorKeys = {
 };
 
 /**
- * Writes what a 2FA response proved into the status entry, keeping the fields it said nothing about (its
- * `readAt` included). No entry, no write: the status is seeded from the page, and a response can't stand in
- * for the whole of it.
+ * When the server answered, on the clock the page stamps its reads with: the response's `Date` header,
+ * written once the change committed. It has whole seconds, so this is the last millisecond of that
+ * second: every page read stamped before the change is older. Without the header (a proxy dropped it),
+ * the browser's clock stands in.
  */
-export const updateTwoFactorStatus = (queryClient: QueryClient, change: Partial<TTwoFactorStatus>): void => {
+export const answeredAt = (response: Response, now: number = Date.now()): number => {
+  const date = Date.parse(response.headers.get("Date") ?? "");
+  return Number.isNaN(date) ? now : date + 999;
+};
+
+/**
+ * Writes what a 2FA response proved into the status entry, keeping the fields it said nothing about. The
+ * entry's `readAt` moves up to when the server answered (`answeredAt`), so a page read from before the
+ * change, delivered late (a prefetched render, say), is older and can't put the old status back. No entry,
+ * no write: the status is seeded from the page, and a response can't stand in for the whole of it.
+ */
+export const updateTwoFactorStatus = (
+  queryClient: QueryClient,
+  change: Partial<TTwoFactorStatus>,
+  answeredAtMs: number
+): void => {
   queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), (current) =>
-    current ? { ...current, ...change } : current
+    current ? { ...current, ...change, readAt: Math.max(current.readAt, answeredAtMs) } : current
   );
 };
