@@ -2168,16 +2168,21 @@ Every write runs through `runMcpMutation`, so it leaves the same audit event as 
 
 Five read-only, idempotent tools over the v3 Audience list operations (`modules/mcp/tools/audience.ts`), one per
 operation, with no write tools. Each declares its Audience permission at Read — Contacts, Contact attributes
-(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the workspace check
+(keys and values), Segments, Action classes — capped by `audience:read`. The operations own the access check
 and the Contacts entitlement (all but action classes), exactly as over REST.
 
-| Tool                            | REST operation                          | Permission                                                                              |
-| ------------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------- |
-| `list_contacts`                 | `GET /api/v3/contacts`                  | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
-| `list_contact_attribute_keys`   | `GET /api/v3/contact-attribute-keys`    | Contact attributes: Read                                                                |
-| `list_contact_attribute_values` | `GET /api/v3/contacts/attribute-values` | Contact attributes: Read                                                                |
-| `list_segments`                 | `GET /api/v3/segments`                  | Segments: Read and Contact attributes: Read (filters carry literal attribute values)    |
-| `list_action_classes`           | `GET /api/v3/action-classes`            | Action classes: Read                                                                    |
+Contacts, attribute keys and values, and segments are a contact directory's contents (ADR 0065): those four
+tools take a `contactDirectoryId` (from `list_workspaces`), and read on any workspace linked to the directory
+reaches them, the grant's reach applied (`requireV3ContactDirectoryContents`, one SpiceDB lookup). The Contact
+directories permission is not needed and does not reach them. `list_action_classes` stays per workspace.
+
+| Tool                            | REST operation                                                               | Permission                                                                              |
+| ------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `list_contacts`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts`                  | Contacts: Read and Contact attributes: Read (each contact carries its attribute values) |
+| `list_contact_attribute_keys`   | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`    | Contact attributes: Read                                                                |
+| `list_contact_attribute_values` | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values` | Contact attributes: Read                                                                |
+| `list_segments`                 | `GET /api/v3/contact-directories/{contactDirectoryId}/segments`                  | Segments: Read and Contact attributes: Read (filters carry literal attribute values)    |
+| `list_action_classes`           | `GET /api/v3/action-classes`                                                 | Action classes: Read                                                                    |
 
 - **Smaller pages.** `list_contacts` and `list_segments` default to 20 and cap at 50 (the API allows 250): a
   contact carries every attribute it has, a segment its filter tree. The key and value lists cap at 100.
