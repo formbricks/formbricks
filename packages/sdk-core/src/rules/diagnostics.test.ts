@@ -186,14 +186,16 @@ describe("server text never reaches a log line", () => {
     expect(harness.logs("error").some((line) => line.includes("400"))).toBe(true);
   });
 
-  test("the /user call's `errors` and `messages` are counted, not quoted", async () => {
+  // The one exception: the /user notes are written for the app's developer (keys, types, limits), so
+  // they are logged as the old JS Core logged them.
+  test("the /user call's `errors` show at error and its `messages` at debug, as the server wrote them", async () => {
     const harness = await createHarness();
     harness.serve({ workspace: makeWorkspaceState() });
     harness.route(isUserRequest, () => ({
       status: 200,
       body: userBody(makeUserState({ userId: "user-1" }, inMinutes(30)), {
-        errors: [`${MARKER} invalid attribute key`],
-        messages: [`${MARKER} email already exists`],
+        errors: ["Skipped creating attribute(s) with invalid key(s): 1x"],
+        messages: ["Created new attribute 'age' with type 'number'"],
       }),
     }));
     harness.start({ logLevel: "debug" });
@@ -202,7 +204,11 @@ describe("server text never reaches a log line", () => {
     await harness.run("setUserId", { userId: "user-1" }, 60_000);
     await harness.advance(10_000);
 
-    expectNoServerText(harness.logs());
-    expect(harness.logs("error")).toContain("The server rejected part of the user update (1 errors)");
+    expect(harness.logs("error")).toContain(
+      "User update error: Skipped creating attribute(s) with invalid key(s): 1x"
+    );
+    expect(harness.logs("debug")).toContain(
+      "User update message: Created new attribute 'age' with type 'number'"
+    );
   });
 });

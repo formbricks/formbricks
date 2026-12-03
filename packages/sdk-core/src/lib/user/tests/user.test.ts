@@ -228,7 +228,7 @@ describe("setAttributes and setLanguage", () => {
     expect(userCalls(harness).at(-1)).toEqual({ userId: "user-1", attributes: { language: "de" } });
   });
 
-  test("counts the server's messages at debug and its errors at error, without quoting them", async () => {
+  test("logs the server's messages at debug and its errors at error", async () => {
     const harness = await setUp();
     harness.route(isUserRequest, () => ({
       status: 200,
@@ -240,8 +240,8 @@ describe("setAttributes and setLanguage", () => {
 
     await harness.run("setUserId", { userId: "user-1" });
 
-    expect(harness.logs("debug")).toContain("The server sent 1 messages about the user update");
-    expect(harness.logs("error")).toContain("The server rejected part of the user update (1 errors)");
+    expect(harness.logs("debug")).toContain("User update message: email already exists");
+    expect(harness.logs("error")).toContain("User update error: invalid attribute key: 1x");
   });
 });
 

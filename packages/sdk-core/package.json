@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "license": "MIT",
-  "version": "1.2.2",
+  "version": "0.0.1",
   "description": "SDK Core: the targeting logic every Formbricks SDK runs. One code base, two builds: the web build (inside the web shell) and the mobile build (downloaded by the mobile shells). Its version is its own semver; a major is a protocol bump.",
   "homepage": "https://formbricks.com",
   "repository": {

@@ -151,15 +151,16 @@ export const sendUpdates = async ({
     const userState = mergeUserState(config.get().user, updatesResponse.data.state);
     const filteredSurveys = filterSurveys(config.get().workspace, userState);
 
-    // `errors` (e.g. invalid attribute keys) and `messages` (e.g. "email already exists") are server
-    // text, which no log line holds (ENG-7729): only their count is logged.
+    // Both are notes the server writes for the app's developer, as the old JS Core logged them:
+    // `errors` (e.g. invalid attribute keys) always show, `messages` (e.g. "Created new attribute
+    // 'age'") only in debug. They name keys and types, and at most echo a value this app just sent.
     const { messages, errors } = updatesResponse.data;
-    if (errors?.length) {
-      logger.error(`The server rejected part of the user update (${errors.length.toString()} errors)`);
-    }
-    if (messages?.length) {
-      logger.debug(`The server sent ${messages.length.toString()} messages about the user update`);
-    }
+    errors?.forEach((error) => {
+      logger.error(`User update error: ${error}`);
+    });
+    messages?.forEach((message) => {
+      logger.debug(`User update message: ${message}`);
+    });
 
     config.update({
       ...config.get(),
