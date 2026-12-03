@@ -10,6 +10,14 @@ import type { TContactAttributeDataType } from "@formbricks/types/contact-attrib
 
 const BATCH_SIZE = 10000;
 
+/** A key the batch writes: created when missing; `rename` says whether an existing one takes `name`. */
+export type TAttributeKeyUpsert = {
+  key: string;
+  name: string;
+  dataType: TContactAttributeDataType;
+  rename: boolean;
+};
+
 export type TAttributeUpsertData = {
   id: string;
   contactId: string;
@@ -32,15 +40,20 @@ export type TAttributeUpsertData = {
  * would raise instead of upserting, but that needs the same workspace to own the key in another
  * directory. Joining a directory clears the workspace id from the keys it left in another one
  * (`releaseOtherDirectoryRows` in the directories module), so that can't happen.
+ *
+ * A key that already exists keeps its data type, and its name unless the upsert renames it. Returns each
+ * key's stored data type, so a caller that planned a key as new sees the type a key created meanwhile
+ * has, with no extra read.
  */
 export const upsertAttributeKeysInBatches = async (
   tx: Prisma.TransactionClient,
-  upserts: Map<string, { key: string; name: string; dataType: TContactAttributeDataType }>,
+  upserts: Map<string, TAttributeKeyUpsert>,
   workspaceId: string,
   directoryId: string,
   attributeKeyIds: Map<string, string>
-): Promise<void> => {
+): Promise<Map<string, TContactAttributeDataType>> => {
   const keysArray = Array.from(upserts.values());
+  const storedTypes = new Map<string, TContactAttributeDataType>();
 
   for (let i = 0; i < keysArray.length; i += BATCH_SIZE) {
     const batch = keysArray.slice(i, i + BATCH_SIZE);
@@ -51,27 +64,38 @@ export const upsertAttributeKeysInBatches = async (
     const keys = batch.map((k) => k.key);
     const names = batch.map((k) => k.name);
     const dataTypes = batch.map((k) => k.dataType);
+    const renames = batch.map((k) => k.rename);
 
-    const upsertedKeys = await tx.$queryRaw<{ id: string; key: string }[]>`
+    const upsertedKeys = await tx.$queryRaw<
+      { id: string; key: string; dataType: TContactAttributeDataType }[]
+    >`
+      WITH "input" AS (
+        SELECT * FROM unnest(
+          ${ids}::text[],
+          ${keys}::text[],
+          ${names}::text[],
+          ${dataTypes}::text[]::"ContactAttributeDataType"[],
+          ${renames}::boolean[]
+        ) AS "i"("id", "key", "name", "dataType", "rename")
+      )
       INSERT INTO "ContactAttributeKey" ("id", "key", "name", "workspaceId", "directoryId", "dataType", "created_at", "updated_at")
-      SELECT
-        unnest(${ids}::text[]),
-        unnest(${keys}::text[]),
-        unnest(${names}::text[]),
-        ${workspaceId},
-        ${directoryId},
-        unnest(${dataTypes}::text[]::"ContactAttributeDataType"[]),
-        NOW(),
-        NOW()
+      SELECT "id", "key", "name", ${workspaceId}, ${directoryId}, "dataType", NOW(), NOW() FROM "input"
       ON CONFLICT ("directoryId", "key")
       DO UPDATE SET
-        "name" = EXCLUDED."name",
+        "name" = CASE
+          WHEN (SELECT "rename" FROM "input" WHERE "input"."key" = EXCLUDED."key") THEN EXCLUDED."name"
+          ELSE "ContactAttributeKey"."name"
+        END,
         "updated_at" = NOW()
-      RETURNING "id", "key"
+      RETURNING "id", "key", "dataType"::text AS "dataType"
     `;
 
-    for (const key of upsertedKeys) attributeKeyIds.set(key.key, key.id);
+    for (const key of upsertedKeys) {
+      attributeKeyIds.set(key.key, key.id);
+      storedTypes.set(key.key, key.dataType);
+    }
   }
+  return storedTypes;
 };
 
 /** Upserts contact attributes in batches using raw SQL. */

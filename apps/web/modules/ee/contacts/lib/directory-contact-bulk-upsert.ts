@@ -26,6 +26,7 @@ import {
   resolveAttributeTypes,
 } from "./directory-contact-bulk-key-checks";
 import {
+  type TAttributeKeyUpsert,
   type TAttributeUpsertData,
   upsertAttributeKeysInBatches,
   upsertAttributesInBatches,
@@ -230,8 +231,8 @@ const keysToUpsert = (
   plan: TPlan,
   existingByKey: Map<string, TExistingKey>,
   types: Map<string, TContactAttributeDataType>
-): Map<string, { key: string; name: string; dataType: TContactAttributeDataType }> => {
-  const upserts = new Map<string, { key: string; name: string; dataType: TContactAttributeDataType }>();
+): Map<string, TAttributeKeyUpsert> => {
+  const upserts = new Map<string, TAttributeKeyUpsert>();
   for (const { attributeKey } of plan.applied.flatMap((row) => row.attributes)) {
     const existing = existingByKey.get(attributeKey.key);
     if (!existing) {
@@ -239,12 +240,15 @@ const keysToUpsert = (
         key: attributeKey.key,
         name: attributeKey.name ?? attributeKey.key,
         dataType: types.get(attributeKey.key) ?? "string",
+        // Created with that name; if another writer created it meanwhile, renamed only to a sent name.
+        rename: attributeKey.name !== undefined,
       });
     } else if (attributeKey.name !== undefined && existing.name !== attributeKey.name) {
       upserts.set(attributeKey.key, {
         key: attributeKey.key,
         name: attributeKey.name,
         dataType: existing.dataType,
+        rename: true,
       });
     }
   }
@@ -252,6 +256,41 @@ const keysToUpsert = (
 };
 
 type TKeyUpserts = ReturnType<typeof keysToUpsert>;
+
+/** A key the batch planned as new exists with a type that can't store some of its values. */
+class BulkAttributeKeyTypeClashError extends Error {
+  constructor(readonly issues: TBulkContactValueIssue[]) {
+    super("A contact attribute key created during the bulk upsert can't store its values");
+    this.name = "BulkAttributeKeyTypeClashError";
+  }
+}
+
+/**
+ * The types the batch writes its values with, after its key upsert. A writer outside the directory's key
+ * lock can create a key between the locked re-read and the INSERT, which then keeps that key's own type;
+ * the types the INSERT returns are checked against the plan with no extra read. A key whose stored type
+ * differs is treated as an existing key: the batch's values take its type, and a value it can't store
+ * throws {@link BulkAttributeKeyTypeClashError}, rolling the batch back.
+ */
+const typesAsStored = (
+  planned: Map<string, TContactAttributeDataType>,
+  upserts: TKeyUpserts,
+  storedTypes: Map<string, TContactAttributeDataType>,
+  valuesByKey: ReturnType<typeof collectValuesByKey>,
+  existingByKey: Map<string, TExistingKey>
+): Map<string, TContactAttributeDataType> => {
+  const changed = [...upserts.values()].filter(({ key, dataType }) => {
+    const stored = storedTypes.get(key);
+    return stored !== undefined && stored !== dataType;
+  });
+  if (changed.length === 0) return planned;
+
+  const asStored = new Map<string, { dataType: TContactAttributeDataType }>(existingByKey);
+  for (const { key } of changed) asStored.set(key, { dataType: storedTypes.get(key) ?? "string" });
+  const { types, issues } = resolveAttributeTypes(valuesByKey, asStored);
+  if (issues.length > 0) throw new BulkAttributeKeyTypeClashError(issues);
+  return types;
+};
 
 /**
  * For a batch that creates keys: takes the directory's key lock, last of the batch's locks, after the
@@ -453,12 +492,14 @@ export const upsertDirectoryContactsBulk = async ({
         maxAttributeKeys,
       });
       if ("reason" in settled) return refuse(settled);
-      const { types, upserts } = settled;
+      const { upserts } = settled;
 
       const attributeKeyIds = new Map([...existingByKey.values()].map((key) => [key.key, key.id]));
-      if (upserts.size > 0) {
-        await upsertAttributeKeysInBatches(tx, upserts, workspaceId, directory.id, attributeKeyIds);
-      }
+      const storedTypes =
+        upserts.size > 0
+          ? await upsertAttributeKeysInBatches(tx, upserts, workspaceId, directory.id, attributeKeyIds)
+          : new Map<string, TContactAttributeDataType>();
+      const types = typesAsStored(settled.types, upserts, storedTypes, valuesByKey, existingByKey);
 
       if (plan.creates.length > 0) {
         // The directory owns each contact; the workspace records where it was created.
@@ -486,5 +527,11 @@ export const upsertDirectoryContactsBulk = async ({
       return { ok: true, rows: plan.outcomes };
     },
     { expectedDirectoryId: directory.id }
-  );
+  ).catch((error: unknown) => {
+    // Thrown inside the transaction, so nothing the batch wrote is kept.
+    if (error instanceof BulkAttributeKeyTypeClashError) {
+      return refuse({ reason: "invalid_values", issues: error.issues });
+    }
+    throw error;
+  });
 };

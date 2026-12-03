@@ -199,3 +199,64 @@ describe("a bulk upsert adding a key another writer created meanwhile", () => {
     ).toMatchObject({ name: "Plan tier" });
   });
 });
+
+/**
+ * A writer that doesn't take the directory's key lock (the app's key create, v1, CSV, the SDK) inserts the
+ * key without committing; the bulk, started meanwhile, finds it in no read and plans it as new, then waits
+ * on the key's unique index at its INSERT until that commits.
+ */
+const unlockedKeyCreate = async (
+  directoryId: string,
+  workspaceId: string,
+  key: { key: string; name: string; dataType: "string" | "number" },
+  bulk: () => ReturnType<typeof upsertDirectoryContactsBulk>
+) => {
+  let result: ReturnType<typeof upsertDirectoryContactsBulk> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.contactAttributeKey.create({ data: { ...key, directoryId, workspaceId } });
+      result = bulk();
+      await waitForBlockOn(tx);
+    },
+    { timeout: 25_000, maxWait: 25_000 }
+  );
+  return result;
+};
+
+describe("a bulk upsert adding a key a writer outside the key lock created meanwhile", () => {
+  test("refuses a value the created key's type can't store, and writes nothing", async () => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+
+    const result = await unlockedKeyCreate(
+      directoryId,
+      workspaceId,
+      { key: "score", name: "Score", dataType: "number" },
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "score" }, value: "abc" })
+    );
+
+    expect(result).toMatchObject({
+      ok: false,
+      refusal: { reason: "invalid_values", issues: [{ key: "score", dataType: "number" }] },
+    });
+    expect(await prisma.contact.count({ where: { directoryId } })).toBe(0);
+  });
+
+  test("stores a value the created key's type takes with that type, and keeps its name", async () => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+
+    // "5" reads as a number to the batch; the key was created as text.
+    const result = await unlockedKeyCreate(
+      directoryId,
+      workspaceId,
+      { key: "code", name: "Code", dataType: "string" },
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "code" }, value: "5" })
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    const key = await prisma.contactAttributeKey.findFirstOrThrow({ where: { directoryId, key: "code" } });
+    expect(key).toMatchObject({ name: "Code", dataType: "string" });
+    expect(
+      await prisma.contactAttribute.findFirstOrThrow({ where: { attributeKeyId: key.id } })
+    ).toMatchObject({ value: "5", valueNumber: null });
+  });
+});
