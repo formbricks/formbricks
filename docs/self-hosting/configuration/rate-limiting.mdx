@@ -87,7 +87,7 @@ These are the limits that still run inside the Formbricks application server:
 | `auth.forgotPassword`         | 5 requests   | 60 minutes | IP hash                       | `POST /api/internal/password-reset-requests` |
 | `auth.forgotPasswordPerAccount` | 3 emails | 60 minutes | User ID | Password-reset and SSO sign-in-hint emails to one account, however many IPs ask; once spent, further requests get the same answer but no email |
 | `auth.verifyEmail`            | 10 requests  | 60 minutes | IP hash                       | `POST /api/internal/verification-emails` and `POST /api/internal/email-change-verifications` |
-| `auth.verifyEmailPerAccount` | 3 emails     | 60 minutes | User ID                       | Verification emails to one account, however many IPs ask |
+| `auth.verifyEmailPerAccount` | 3 emails     | 60 minutes | User ID                       | Verification and SSO recovery emails resent to one account through `POST /api/internal/verification-emails`, however many IPs ask. The emails sent at sign-up and password sign-in don't count |
 | `auth.resetPassword`          | 5 requests   | 60 minutes | IP hash                       | `POST /api/internal/password-resets`, setting a new password from a reset link |
 | `auth.samlCallback`           | 120 requests | 1 minute   | IP hash                       | The SAML callback, which parses the posted XML before it can check the sender. Skipped when Formbricks can't trust the forwarded client IP |
 | `api.v1`                      | 100 requests | 1 minute   | Session user ID               | Session-authenticated v1 management routes, `/api/v1/management/me`, and `/api/v1/integrations/*`                                                         |

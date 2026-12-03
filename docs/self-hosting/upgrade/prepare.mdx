@@ -62,7 +62,10 @@ fresh-install Compose file over an existing installation without reviewing those
 After stopping the old project's writers and verifying external writers/controllers are stopped,
 start only the required infrastructure from the reviewed target configuration. Never use `down -v`.
 
-With infrastructure already healthy, run the existing operations service without starting dependencies:
+With infrastructure already healthy, run the existing operations service without starting dependencies. From
+6.2 to 6.3, run preparation in the `formbricks` service instead, as the
+[6.3 upgrade notes](/self-hosting/upgrade/versions/6.3-security-hardening#before-you-upgrade) show: the 6.2
+`authzed-ops` service sets a placeholder `ENCRYPTION_KEY`, even when pinned to the 6.3 image.
 
 ```bash
 docker compose --profile authzed-ops run --rm --no-deps \
@@ -160,8 +163,9 @@ Preparation uses these settings:
 
 - `DATABASE_URL`
 - `ENCRYPTION_KEY` and `BETTER_AUTH_SECRET` (or `NEXTAUTH_SECRET`), the app's own values. From 6.3 the migrations
-  copy legacy two-factor setups with them. Preparation stops with `upgrade_database_migration_failed` only when
-  there is a setup to copy and a key is missing or `ENCRYPTION_KEY` isn't a valid key. A valid key that isn't the
+  copy legacy two-factor setups with them. When there is a setup to copy, a missing key or an `ENCRYPTION_KEY`
+  that isn't a valid key stops preparation with `upgrade_database_migration_failed`, the code of any failed
+  migration step, a timeout included (`"reason":"timeout"`). A valid key that isn't the
   app's isn't caught: the copy skips each setup it can't read and logs it, and those users can't finish signing
   in. Bind both from the Secret the app reads, and after the upgrade
   [check that it worked](/self-hosting/upgrade/versions/6.3-security-hardening#check-that-it-worked).
