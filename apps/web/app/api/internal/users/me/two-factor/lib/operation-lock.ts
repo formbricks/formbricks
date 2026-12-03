@@ -45,8 +45,10 @@ const lockUnavailable = ({ requestId, instance }: TRequestContext): Response =>
  * itself, inside the lock, so it decides from what the previous operation left.
  *
  * Fails closed: without Redis no change runs (503), since an unserialized change is the lockout this
- * prevents. Sign-in doesn't take the lock and keeps working. A request that waited
- * `TWO_FACTOR_OPERATION_LOCK_WAIT_MS` for another change gets 409.
+ * prevents. In a full outage the routes' rate limiter, which also fails closed, refuses first (429); this
+ * covers Redis failing between the two. Sign-in doesn't take this lock, though it needs Redis for Better
+ * Auth's session storage, so an outage stops it too until Redis is back. Nothing is left half-changed
+ * either way. A request that waited `TWO_FACTOR_OPERATION_LOCK_WAIT_MS` for another change gets 409.
  */
 export const withTwoFactorOperationLock = async (
   context: TRequestContext,
