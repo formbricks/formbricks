@@ -168,6 +168,7 @@ export async function save(value: string) {
     ["a JSX closing tag", `<b>x</b> {/* note */}`, `<b>x</b> { }`],
     ["a non-null assertion", `total! / 2 // c`, `total! / 2  `],
     ["a postfix increment", `i++ / 2 // c`, `i++ / 2  `],
+    ["a postfix decrement", `i-- / 2 // c`, `i-- / 2  `],
     ["a property named like a keyword", `a.in / 2 // c`, `a.in / 2  `],
   ])("%s is not a regular expression: the comment after it is still stripped", (_name, source, stripped) => {
     expect(stripComments(source)).toBe(stripped);
@@ -176,6 +177,7 @@ export async function save(value: string) {
   test("a regular expression after a keyword or a negation is read as one", () => {
     expect(stripComments(`return /[/*]/.test(x); // c`)).toBe(`return /[/*]/.test(x);  `);
     expect(stripComments(`if (!/[/*]/.test(x)) {} // c`)).toBe(`if (!/[/*]/.test(x)) {}  `);
+    expect(stripComments(`return!/[/*]/.test(x); // c`)).toBe(`return!/[/*]/.test(x);  `);
   });
 
   test("a division is not a regular expression: a comment after it is still stripped", () => {

@@ -112,6 +112,8 @@ const REGEX_AFTER_KEYWORDS = new Set([
   "yield",
   "await",
 ]);
+/** How much of the output the regex look-back reads: more than the longest keyword plus what precedes it. */
+const LOOK_BACK = 32;
 /** The end of a value: what a postfix `!`, `++` or `--` follows. */
 const VALUE_END = /[\w$)\]]/;
 
@@ -120,24 +122,33 @@ const VALUE_END = /[\w$)\]]/;
  * of an expression, so after an operator, an opening bracket, a separator or one of the keywords above, and
  * never after a value (`a / b`, `f() / 2`, `x! / 2`, `i++ / 2`, `a.in / 2`). `before` is the source up to
  * the `/` with its comments already blanked, so a comment between the two (`= /* c *\/ /[/*]/`) is skipped
- * like whitespace.
+ * like whitespace. Only its last few characters are read.
  */
 const opensRegex = (before: string): boolean => {
   let j = before.length - 1;
   while (j >= 0 && /\s/.test(before[j])) j--;
   if (j < 0) return true;
   const char = before[j];
-  // A postfix operator ends a value: TypeScript's non-null `x!`, and `i++` / `i--`.
-  if (char === "!" && VALUE_END.test(before[j - 1] ?? "")) return false;
-  if ((char === "+" || char === "-") && before[j - 1] === char && VALUE_END.test(before[j - 2] ?? "")) {
-    return false;
-  }
+  if (endsWithPostfix(before, j)) return false;
   if ("([{,;:=!&|?+-*%<>^~".includes(char)) return true;
-  if (!/[\w$]/.test(char)) return false;
+  return /[\w$]/.test(char) && keywordEndsAt(before, j);
+};
+
+/** Whether the word ending at `j` is one of the keywords above, and not a property (`a.in`). */
+const keywordEndsAt = (before: string, j: number): boolean => {
   let start = j;
   while (start > 0 && /[\w$]/.test(before[start - 1])) start--;
-  // `a.in` is a property, not the keyword.
   return REGEX_AFTER_KEYWORDS.has(before.slice(start, j + 1)) && before[start - 1] !== ".";
+};
+
+/**
+ * Whether the operator at `j` is postfix, ending a value: TypeScript's non-null `x!`, or `i++` / `i--`.
+ * `return!/re/` is a negation: a keyword is not a value.
+ */
+const endsWithPostfix = (before: string, j: number): boolean => {
+  const char = before[j];
+  if (char === "!") return VALUE_END.test(before[j - 1] ?? "") && !keywordEndsAt(before, j - 1);
+  return (char === "+" || char === "-") && before[j - 1] === char && VALUE_END.test(before[j - 2] ?? "");
 };
 
 /** Where the regular-expression literal opening at `i` ends, flags included, or `null` if it doesn't close. */
@@ -202,20 +213,29 @@ const blankComment = (comment: string): string => " " + "\n".repeat(comment.spli
  * so a `//` inside a URL string is not mistaken for a comment.
  */
 export const stripComments = (source: string): string => {
-  let out = "";
+  const out: string[] = [];
+  // What the look-back for a `/` reads: the end of the output so far. Every check needs at most a dozen
+  // characters past any whitespace, and reading the whole output on each `/` would be quadratic. Trimmed
+  // only once it grows, with whitespace runs collapsed first so a long indent can't push the context out.
+  let tail = "";
+  const emit = (piece: string) => {
+    out.push(piece);
+    tail += piece;
+    if (tail.length > 8 * LOOK_BACK) tail = tail.replaceAll(/\s+/g, " ").slice(-LOOK_BACK);
+  };
   let i = 0;
   while (i < source.length) {
-    const end = tokenEnd(source, i, out);
+    const end = tokenEnd(source, i, tail);
     if (end === null) {
-      out += source[i];
+      emit(source[i]);
       i++;
       continue;
     }
     const token = source.slice(i, end);
-    out += isComment(token) ? blankComment(token) : token;
+    emit(isComment(token) ? blankComment(token) : token);
     i = end;
   }
-  return out;
+  return out.join("");
 };
 
 /** Each top-level `export` statement, from its keyword to the next one. */
