@@ -12,6 +12,7 @@ import { resetDb } from "@/integration/reset-db";
 import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 import { createV3ContactDirectory, getV3ContactDirectory } from "./operations";
 import { ZV3CreateContactDirectoryBody } from "./schemas";
+import { resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 import {
   linkV3ContactDirectoryWorkspace,
   listV3ContactDirectoryTargetedSurveys,
@@ -32,6 +33,11 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
   getIsContactsEnabled: vi.fn(async () => entitlement.contacts),
 }));
+// The real viewer, watched: an unlink with a choice can't refuse, so it shouldn't resolve one.
+vi.mock("./targeted-surveys-viewer", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./targeted-surveys-viewer")>();
+  return { ...actual, resolveV3TargetedSurveysViewer: vi.fn(actual.resolveV3TargetedSurveysViewer) };
+});
 // The audit entries the operations queue; the audit log's own storage is not part of this test.
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({
   queueAuditEvent: vi.fn(async () => undefined),
@@ -388,6 +394,19 @@ describe("unlinking a workspace", () => {
     expect(
       (await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directory.id } })).isArchived
     ).toBe(false);
+  });
+
+  test.each([
+    [undefined, 1],
+    ["pause", 0],
+    ["keep", 0],
+  ] as const)("with targetedSurveys %s, resolves the refusal's viewer %i times", async (choice, calls) => {
+    const workspaceId = await createWorkspace();
+    const directory = await createDirectory([workspaceId]);
+    vi.mocked(resolveV3TargetedSurveysViewer).mockClear();
+
+    expect((await unlink(owner(), directory.id, workspaceId, choice)).status).toBe(204);
+    expect(resolveV3TargetedSurveysViewer).toHaveBeenCalledTimes(calls);
   });
 
   test("unlinking a workspace the directory doesn't have changes nothing and answers 204", async () => {

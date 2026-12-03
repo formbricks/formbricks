@@ -1,4 +1,5 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -22,7 +23,7 @@ import {
   respondWithDirectory,
 } from "./operation-shared";
 import type { TV3UnlinkContactDirectoryWorkspaceQuery } from "./schemas";
-import { linkedWorkspaceIds, resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
+import { resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 
 /**
  * The v3 operations on a contact directory's workspaces (ADR 0063, ADR 0065): link one, unlink one, and
@@ -50,6 +51,15 @@ const requireWorkspaceToLink =
     }
     return null;
   };
+
+/** The workspaces linked to a directory of the organization. */
+const linkedWorkspaceIds = (
+  organizationId: string,
+  contactDirectoryId: string
+): Promise<ReadonlyArray<string>> =>
+  prisma.workspace
+    .findMany({ where: { organizationId, contactDirectoryId }, select: { id: true } })
+    .then((rows) => rows.map(({ id }) => id));
 
 /**
  * The directory's linked workspaces the caller holds write on, an MCP grant's reach applied: the access
@@ -158,17 +168,18 @@ export async function unlinkV3ContactDirectoryWorkspace({
     const { organizationId } = authorized;
     if (auditLog) auditLog.organizationId = organizationId;
 
-    const change = await unlinkWorkspaceFromContactDirectory({
-      organizationId,
-      directoryId: contactDirectoryId,
-      workspaceId,
-      targetedSurveys: query.targetedSurveys,
-      viewer: await resolveV3TargetedSurveysViewer(
-        context.authentication,
-        organizationId,
-        Promise.resolve([workspaceId])
-      ),
-    });
+    const target = { organizationId, directoryId: contactDirectoryId, workspaceId };
+    // The viewer only shapes the refusal, so it is resolved only when the unlink can refuse.
+    const change = await unlinkWorkspaceFromContactDirectory(
+      query.targetedSurveys === undefined
+        ? {
+            ...target,
+            viewer: await resolveV3TargetedSurveysViewer(context.authentication, organizationId, [
+              workspaceId,
+            ]),
+          }
+        : { ...target, targetedSurveys: query.targetedSurveys }
+    );
     auditChange(auditLog, change);
     await queuePausedSurveyAudits(auditLog, change.next.pausedSurveyIds, requestId, log);
 
@@ -218,12 +229,9 @@ export async function listV3ContactDirectoryTargetedSurveys({
     if (authorized instanceof Response) return authorized;
 
     const { organizationId } = authorized;
-    const viewer = await resolveV3TargetedSurveysViewer(
-      context.authentication,
-      organizationId,
-      linkedWorkspaceIds(organizationId, contactDirectoryId)
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, contactDirectoryId, (ids) =>
+      resolveV3TargetedSurveysViewer(context.authentication, organizationId, ids)
     );
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, contactDirectoryId, viewer);
     if (!targeted) return problemForbidden(requestId, undefined, instance);
 
     return successResponse(serializeTargetedSurveys(targeted), { requestId });

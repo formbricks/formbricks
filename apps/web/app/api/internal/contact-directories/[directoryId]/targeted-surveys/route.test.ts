@@ -9,7 +9,6 @@ const mocks = vi.hoisted(() => ({
   getTargeted: vi.fn(),
   getOrganizationId: vi.fn(),
   resolveViewer: vi.fn(),
-  linkedWorkspaceIds: vi.fn(),
 }));
 
 vi.mock("@/lib/authorization", () => ({ can: mocks.can }));
@@ -28,7 +27,6 @@ vi.mock("@/modules/ee/contacts/directories/lib/directory-workspace-links", () =>
 vi.mock("@formbricks/database", () => ({ prisma: {} }));
 vi.mock("@/app/api/v3/contact-directories/lib/targeted-surveys-viewer", () => ({
   resolveV3TargetedSurveysViewer: mocks.resolveViewer,
-  linkedWorkspaceIds: mocks.linkedWorkspaceIds,
 }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mocks.getSession }));
 vi.mock("@/app/api/v1/auth", () => ({ authenticateRequest: vi.fn() }));
@@ -70,8 +68,13 @@ beforeEach(() => {
   mocks.can.mockResolvedValue(true);
   mocks.isContactsEnabled.mockResolvedValue(true);
   mocks.getOrganizationId.mockResolvedValue(ORG_ID);
-  mocks.getTargeted.mockResolvedValue(TARGETED);
-  mocks.linkedWorkspaceIds.mockResolvedValue(VIEWER.readableWorkspaceIds);
+  // The service resolves the viewer for the directory's workspaces it reads.
+  mocks.getTargeted.mockImplementation(
+    async (_organizationId: string, _directoryId: string, viewerFor: (ids: string[]) => Promise<unknown>) => {
+      await viewerFor(VIEWER.readableWorkspaceIds);
+      return TARGETED;
+    }
+  );
   mocks.resolveViewer.mockResolvedValue(VIEWER);
 });
 
@@ -86,12 +89,12 @@ describe("GET /api/internal/contact-directories/{directoryId}/targeted-surveys",
       id: ORG_ID,
     });
     // Named only as the caller could read them anyway (ENG-7746), resolved as v3 resolves it.
+    expect(mocks.getTargeted).toHaveBeenCalledWith(ORG_ID, DIRECTORY_ID, expect.any(Function));
     expect(mocks.resolveViewer).toHaveBeenCalledWith(
       expect.objectContaining({ user: { id: USER_ID } }),
       ORG_ID,
-      expect.any(Promise)
+      VIEWER.readableWorkspaceIds
     );
-    expect(mocks.getTargeted).toHaveBeenCalledWith(ORG_ID, DIRECTORY_ID, VIEWER);
   });
 
   test("answers a member, an unknown directory and a missing licence with 403, and a stray parameter with 400", async () => {

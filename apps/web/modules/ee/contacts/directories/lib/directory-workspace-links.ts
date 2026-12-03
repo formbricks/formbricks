@@ -28,6 +28,11 @@ export type TTargetedSurveysViewer = Readonly<{
   readableWorkspaceIds: ReadonlyArray<string>;
 }>;
 
+/** Resolves the viewer for the workspaces an answer covers, once they are known. */
+export type TTargetedSurveysViewerFor = (
+  workspaceIds: ReadonlyArray<string>
+) => Promise<TTargetedSurveysViewer>;
+
 type TTargetedSurveyRow = {
   /** Null on the row that only carries the counts of a workspace whose surveys the viewer can't read. */
   id: string | null;
@@ -39,11 +44,50 @@ type TTargetedSurveyRow = {
   hiddenCount: number;
 };
 
+/** The targeted-survey rows of `workspaceIds`, visibility decided for the viewer resolved for them. */
+const targetedSurveyRows = async (
+  workspaceIds: string[],
+  viewerFor: TTargetedSurveysViewerFor
+): Promise<TTargetedSurveyRow[]> => {
+  const viewer = await viewerFor(workspaceIds);
+  const readableWorkspaceIds = [...viewer.readableWorkspaceIds];
+  return prisma.$queryRaw<TTargetedSurveyRow[]>`
+    SELECT
+      CASE WHEN "visible" THEN "id" END AS "id",
+      CASE WHEN "visible" THEN "name" END AS "name",
+      "workspaceId", "status", "visible", "totalCount", "hiddenCount"
+    FROM (
+      SELECT "id", "name", "workspaceId", "status", "visible",
+        (COUNT(*) OVER (PARTITION BY "workspaceId"))::int AS "totalCount",
+        (COUNT(*) FILTER (WHERE NOT "visible") OVER (PARTITION BY "workspaceId"))::int AS "hiddenCount",
+        ROW_NUMBER() OVER (PARTITION BY "workspaceId", "visible" ORDER BY "name", "id") AS "position"
+      FROM (
+        SELECT s."id", s."name", s."workspaceId", s."status",
+          -- COALESCE: the predicate's "or one they own" is NULL for a survey with no owner, and a
+          -- NULL "visible" would drop the survey from both the list and the hidden count.
+          COALESCE(s."workspaceId" = ANY(${readableWorkspaceIds}::text[])
+            AND ${visibleSurveySqlPredicate(viewer.actor, "s")}, false) AS "visible"
+        FROM "Survey" s
+        JOIN "Segment" seg ON seg."id" = s."segmentId"
+        WHERE s."workspaceId" IN (${Prisma.join(workspaceIds)})
+          AND s."type" = 'app'
+          AND s."archivedAt" IS NULL
+          AND seg."filters" <> '[]'::jsonb
+          AND (s."status" = 'inProgress' OR (s."status" = 'paused' AND s."publishOn" IS NOT NULL))
+      ) targeted
+    ) ranked
+    WHERE ("visible" AND "position" <= ${CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT})
+      OR (NOT "visible" AND "position" = 1)
+    ORDER BY "workspaceId", "visible" DESC, "position"
+  `;
+};
+
 /**
  * For each workspace of the directory, the surveys its removal would cut off (decision 2), so the Manage
  * dialog and the v3 list can show them before the save: the first `CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT`
- * by name of those `viewer` can read, how many there are, and how many of them `viewer` can't read.
- * Null when the organization has no such directory.
+ * by name of those the viewer can read, how many there are, and how many of them the viewer can't read.
+ * Null when the organization has no such directory. `viewerFor` is resolved for the directory's
+ * workspaces, read here once, and not at all when there are none.
  *
  * One query with window functions caps each workspace's list, where Prisma would read every survey. Its
  * filter is `getTargetedSurveysWhere`, which the save's pause uses, written in SQL; the integration test
@@ -54,7 +98,7 @@ type TTargetedSurveyRow = {
 export const getContactDirectoryTargetedSurveys = async (
   organizationId: string,
   directoryId: string,
-  viewer: TTargetedSurveysViewer
+  viewerFor: TTargetedSurveysViewerFor
 ): Promise<TContactDirectoryTargetedSurveys | null> => {
   const directory = await prisma.contactDirectory.findFirst({
     where: { id: directoryId, organizationId },
@@ -67,39 +111,13 @@ export const getContactDirectoryTargetedSurveys = async (
     select: { id: true },
     orderBy: { name: "asc" },
   });
-  const readableWorkspaceIds = [...viewer.readableWorkspaceIds];
   const surveys =
     workspaces.length === 0
       ? []
-      : await prisma.$queryRaw<TTargetedSurveyRow[]>`
-          SELECT
-            CASE WHEN "visible" THEN "id" END AS "id",
-            CASE WHEN "visible" THEN "name" END AS "name",
-            "workspaceId", "status", "visible", "totalCount", "hiddenCount"
-          FROM (
-            SELECT "id", "name", "workspaceId", "status", "visible",
-              (COUNT(*) OVER (PARTITION BY "workspaceId"))::int AS "totalCount",
-              (COUNT(*) FILTER (WHERE NOT "visible") OVER (PARTITION BY "workspaceId"))::int AS "hiddenCount",
-              ROW_NUMBER() OVER (PARTITION BY "workspaceId", "visible" ORDER BY "name", "id") AS "position"
-            FROM (
-              SELECT s."id", s."name", s."workspaceId", s."status",
-                -- COALESCE: the predicate's "or one they own" is NULL for a survey with no owner, and a
-                -- NULL "visible" would drop the survey from both the list and the hidden count.
-                COALESCE(s."workspaceId" = ANY(${readableWorkspaceIds}::text[])
-                  AND ${visibleSurveySqlPredicate(viewer.actor, "s")}, false) AS "visible"
-              FROM "Survey" s
-              JOIN "Segment" seg ON seg."id" = s."segmentId"
-              WHERE s."workspaceId" IN (${Prisma.join(workspaces.map(({ id }) => id))})
-                AND s."type" = 'app'
-                AND s."archivedAt" IS NULL
-                AND seg."filters" <> '[]'::jsonb
-                AND (s."status" = 'inProgress' OR (s."status" = 'paused' AND s."publishOn" IS NOT NULL))
-            ) targeted
-          ) ranked
-          WHERE ("visible" AND "position" <= ${CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT})
-            OR (NOT "visible" AND "position" = 1)
-          ORDER BY "workspaceId", "visible" DESC, "position"
-        `;
+      : await targetedSurveyRows(
+          workspaces.map(({ id }) => id),
+          viewerFor
+        );
 
   const rowsByWorkspace = Map.groupBy(surveys, (survey) => survey.workspaceId);
   return {
@@ -207,27 +225,29 @@ const assertNoTargetedSurveys = async (
  * again. Without it, such an unlink throws {@link ContactDirectoryWorkspaceHasTargetedSurveysError} and
  * writes nothing. Unlinking a workspace the directory doesn't have changes nothing.
  */
-export const unlinkWorkspaceFromContactDirectory = ({
-  organizationId,
-  directoryId,
-  workspaceId,
-  targetedSurveys,
-  viewer,
-}: {
-  organizationId: string;
-  directoryId: string;
-  workspaceId: string;
-  targetedSurveys?: "pause" | "keep";
-  /** Whose eyes the refusal is for: it names only the surveys they can read. */
-  viewer: TTargetedSurveysViewer;
-}): Promise<TDirectorySave> =>
-  saveContactDirectory({
+export const unlinkWorkspaceFromContactDirectory = (
+  params: {
+    organizationId: string;
+    directoryId: string;
+    workspaceId: string;
+  } & (
+    | { targetedSurveys: "pause" | "keep" }
+    | {
+        targetedSurveys?: undefined;
+        /** Whose eyes the refusal is for: it names only the surveys they can read. */
+        viewer: TTargetedSurveysViewer;
+      }
+  )
+): Promise<TDirectorySave> => {
+  const { organizationId, directoryId, workspaceId } = params;
+  return saveContactDirectory({
     organizationId,
     directoryId,
     nextWorkspaceIds: (currentIds) => currentIds.filter((id) => id !== workspaceId),
-    pauseSurveysInWorkspaceIds: targetedSurveys === "pause" ? [workspaceId] : [],
+    pauseSurveysInWorkspaceIds: params.targetedSurveys === "pause" ? [workspaceId] : [],
     beforeRemoving:
-      targetedSurveys === undefined
-        ? (tx, removing) => assertNoTargetedSurveys(tx, removing, viewer)
+      params.targetedSurveys === undefined
+        ? (tx, removing) => assertNoTargetedSurveys(tx, removing, params.viewer)
         : undefined,
   });
+};

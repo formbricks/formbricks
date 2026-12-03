@@ -2,10 +2,7 @@ import "server-only";
 import { logger } from "@formbricks/logger";
 import { queuePausedSurveyAudits } from "@/app/api/v3/contact-directories/lib/audit";
 import { contactDirectoryErrorToProblem } from "@/app/api/v3/contact-directories/lib/errors";
-import {
-  linkedWorkspaceIds,
-  resolveV3TargetedSurveysViewer,
-} from "@/app/api/v3/contact-directories/lib/targeted-surveys-viewer";
+import { resolveV3TargetedSurveysViewer } from "@/app/api/v3/contact-directories/lib/targeted-surveys-viewer";
 import { createdResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import {
@@ -169,12 +166,9 @@ export async function getContactDirectoryTargetedSurveysOperation({
   const access = await requireContactDirectoryAccess({ ...context, directoryId });
   if (access instanceof Response) return access;
 
-  const viewer = await resolveV3TargetedSurveysViewer(
-    context.authentication,
-    access.organizationId,
-    linkedWorkspaceIds(access.organizationId, directoryId)
+  const targeted = await getContactDirectoryTargetedSurveys(access.organizationId, directoryId, (ids) =>
+    resolveV3TargetedSurveysViewer(context.authentication, access.organizationId, ids)
   );
-  const targeted = await getContactDirectoryTargetedSurveys(access.organizationId, directoryId, viewer);
   if (!targeted) return problemForbidden(context.requestId, undefined, context.instance);
 
   return successResponse(targeted, { requestId: context.requestId });

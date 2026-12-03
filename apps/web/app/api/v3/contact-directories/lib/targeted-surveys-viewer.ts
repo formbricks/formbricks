@@ -1,5 +1,4 @@
 import "server-only";
-import { prisma } from "@formbricks/database";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { resolveV3SurveyTargetingActor } from "@/app/api/v3/surveys/visibility-context";
@@ -23,23 +22,16 @@ import type { TTargetedSurveysViewer } from "@/modules/ee/contacts/directories/l
 export async function resolveV3TargetedSurveysViewer(
   authentication: TV3Authentication,
   organizationId: string,
-  candidateWorkspaceIds: Promise<ReadonlyArray<string>>
+  candidateWorkspaceIds: ReadonlyArray<string>
 ): Promise<TTargetedSurveysViewer> {
   const actor = getV3AuthorizationActor(authentication);
   const [actorContext, readableWorkspaceIds] = await Promise.all([
     resolveV3SurveyTargetingActor(authentication, organizationId),
     actor
-      ? ignoringMcpReachDenials(() => lookupAuthorizedWorkspaceIdsAmong(actor, "read", candidateWorkspaceIds))
+      ? ignoringMcpReachDenials(() =>
+          lookupAuthorizedWorkspaceIdsAmong(actor, "read", Promise.resolve(candidateWorkspaceIds))
+        )
       : Promise.resolve([]),
   ]);
   return { actor: actorContext, readableWorkspaceIds };
 }
-
-/** The workspaces linked to a directory of the organization: the candidates a viewer may read. */
-export const linkedWorkspaceIds = (
-  organizationId: string,
-  contactDirectoryId: string
-): Promise<ReadonlyArray<string>> =>
-  prisma.workspace
-    .findMany({ where: { organizationId, contactDirectoryId }, select: { id: true } })
-    .then((rows) => rows.map(({ id }) => id));

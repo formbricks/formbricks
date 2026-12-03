@@ -319,7 +319,7 @@ describe("getContactDirectory", () => {
 });
 
 /** An organization administrator, who sees every survey, reading `readableWorkspaceIds`. */
-const viewerOf = (readableWorkspaceIds: string[]) => ({
+const viewerOf = (readableWorkspaceIds: string[]) => async () => ({
   actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
   readableWorkspaceIds,
 });

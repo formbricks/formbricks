@@ -237,7 +237,7 @@ const createDirectoryWith = async (organizationId: string, name: string, workspa
 };
 
 /** An organization administrator reading `readableWorkspaceIds`: every survey of them is named. */
-const seeingEverything = (readableWorkspaceIds: string[]) => ({
+const seeingEverything = (readableWorkspaceIds: string[]) => async () => ({
   actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
   readableWorkspaceIds,
 });
@@ -475,10 +475,10 @@ describe("removing a workspace from a directory", () => {
       ],
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, {
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
       actor: { enforced: true, kind: "apiKey" },
       readableWorkspaceIds: [workspaceId],
-    });
+    }));
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(visible + 2);
@@ -505,10 +505,10 @@ describe("removing a workspace from a directory", () => {
       ],
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, {
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
       actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
       readableWorkspaceIds: [workspaceId],
-    });
+    }));
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(2);
