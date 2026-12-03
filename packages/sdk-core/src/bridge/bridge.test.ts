@@ -77,6 +77,16 @@ describe("add-only rules", () => {
     });
   });
 
+  test("only the mobile build answers iOS cleanup", async () => {
+    const mobile = await createHarness();
+    mobile.start();
+    expect(await mobile.run("cleanup")).toMatchObject({ ok: true });
+
+    const web = await createHarness({ build: "web" });
+    web.start({ platform: "web-shell" });
+    expect(await web.run("cleanup")).toMatchObject({ error: { code: "unsupported" } });
+  });
+
   test("answers arguments that aren't an object, or don't fit, with invalid_input", async () => {
     const harness = await createSetUpHarness({ workspace: makeWorkspaceState() });
 

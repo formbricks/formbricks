@@ -1,6 +1,6 @@
 import { isDebugEnabled } from "@/bridge/host";
 import { startRepeatingTimer } from "@/bridge/timers";
-import { Config } from "@/lib/common/config";
+import { Config, hasSavedErrorState } from "@/lib/common/config";
 import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
@@ -546,8 +546,7 @@ export const tearDown = (): void => {
 
 /** For iOS `cleanup`: drops a saved error state, and the user it holds, so the next setup starts fresh. */
 export const dropSavedErrorState = (): void => {
-  const config = Config.getInstance();
-  if (config.hasSavedErrorState()) config.resetConfig();
+  if (hasSavedErrorState()) Config.getInstance().resetConfig();
 };
 
 /** Logs the code and status only: the server's message is response-body text, which no log line holds (ENG-7729). */

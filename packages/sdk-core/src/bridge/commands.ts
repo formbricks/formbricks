@@ -5,10 +5,9 @@ import { CommandQueue, CommandType } from "@/lib/common/command-queue";
 import { hasOwn } from "@/lib/common/has-own";
 import { Logger } from "@/lib/common/logger";
 import * as Setup from "@/lib/common/setup";
-import { getIsSetup } from "@/lib/common/status";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
-import { closeOpenShows, updateOpenSurveyAppearance } from "@/lib/survey/widget";
+import { updateOpenSurveyAppearance } from "@/lib/survey/widget";
 import * as Attribute from "@/lib/user/attribute";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import * as User from "@/lib/user/user";
@@ -43,10 +42,13 @@ const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult>
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
 
-const handlers: Record<
-  TCommandName,
-  (args: Record<string, unknown>) => Promise<TCommandResult> | TCommandResult
-> = {
+type TCommandHandler = (args: Record<string, unknown>) => Promise<TCommandResult> | TCommandResult;
+
+/** The commands only the mobile build answers: the mobile entry adds them with `addMobileCommand`. */
+type TMobileCommandName = "cleanup";
+
+const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandler> &
+  Partial<Record<TMobileCommandName, TCommandHandler>> = {
   setup: (args) => {
     // Appearance is local, not part of the saved setup config, and must be in place before the first
     // survey shows, so it is applied here rather than through the queue.
@@ -109,19 +111,17 @@ const handlers: Record<
     return okVoid();
   },
   logout: () => queue().add(User.logout, CommandType.GeneralAction),
-  // iOS only: logs out, clears Embedded Data and closes the survey; the shell then sends `stop`. Not set
-  // up, it also drops a saved error state, so the next `setup` doesn't wait it out.
-  cleanup: async (args) => {
-    if (args.waitForOperations === true) await UpdateQueue.getInstance().whenSettled();
-    if (getIsSetup()) return queue().add(User.logout, CommandType.GeneralAction, false);
-    Setup.dropSavedErrorState();
-    EmbeddedDataStore.getInstance().clearEmbeddedData();
-    closeOpenShows();
-    return okVoid();
-  },
 };
 
 const isCommandName = (name: string): name is TCommandName => hasOwn(handlers, name);
+
+/**
+ * Adds a command only the mobile build answers (`src/mobile.ts`), so the web file carries none of its
+ * code and answers it `unsupported`, as the mobile file answers the web-only commands.
+ */
+export const addMobileCommand = (name: TMobileCommandName, handler: TCommandHandler): void => {
+  handlers[name] = handler;
+};
 
 const ERROR_CODES: Readonly<Record<string, TCommandErrorCode>> = {
   not_setup: "not_setup",
@@ -147,7 +147,8 @@ export const runCommand = async (id: string, name: string, rawArgs: unknown): Pr
   let result: TCommandResult;
   const args = toArgs(rawArgs);
 
-  if (!isCommandName(name)) {
+  const handler = isCommandName(name) ? handlers[name] : undefined;
+  if (!handler) {
     sendToShell({
       type: "command.result",
       id,
@@ -160,7 +161,7 @@ export const runCommand = async (id: string, name: string, rawArgs: unknown): Pr
     result = invalidInput(`${name} needs its arguments as an object`);
   } else {
     try {
-      result = await handlers[name](args);
+      result = await handler(args);
     } catch (error) {
       result = err(error);
     }

@@ -3,6 +3,17 @@ import { keepUnknownFields } from "@/lib/common/saved-data";
 import type { TConfig, TConfigUpdateInput, TUserState } from "@/types/config";
 
 /**
+ * The value last loaded or saved, with the fields a newer SDK Core wrote that this one doesn't know. It
+ * sits beside the class, not on it, so `hasSavedErrorState`, which only iOS `cleanup` calls, stays out of
+ * the web file (a class keeps every method).
+ */
+let lastSaved: unknown = null;
+
+/** Whether the shell holds an error state: loaded at start, or saved by this run's failed first setup. */
+export const hasSavedErrorState = (): boolean =>
+  (lastSaved as Partial<TConfig> | null)?.status?.value === "error";
+
+/**
  * The saved data. The shell owns the storage key and hands its value over once, as `start.saved`; after
  * that every change goes out as `storage.save` / `storage.remove`, in order (ENG-7623 #4). The old JS Core
  * read and wrote `localStorage` itself.
@@ -10,8 +21,6 @@ import type { TConfig, TConfigUpdateInput, TUserState } from "@/types/config";
 export class Config {
   private static instance: Config | null = null;
   private config: TConfig | null = null;
-  /** The value last loaded or saved, with the fields a newer SDK Core wrote that this one doesn't know. */
-  private saved: unknown = null;
 
   private constructor() {}
 
@@ -29,7 +38,7 @@ export class Config {
     try {
       const parsed: unknown = JSON.parse(saved);
       const isObject = typeof parsed === "object" && parsed !== null && !Array.isArray(parsed);
-      this.saved = isObject ? parsed : null;
+      lastSaved = isObject ? parsed : null;
       this.config = isObject ? (parsed as TConfig) : null;
     } catch {
       this.config = null;
@@ -74,13 +83,8 @@ export class Config {
    * reads the error state.
    */
   public saveErrorState(errorConfig: Partial<TConfig>): void {
-    this.saved = errorConfig;
+    lastSaved = errorConfig;
     sendToShell({ type: "storage.save", value: JSON.stringify(errorConfig) });
-  }
-
-  /** Whether the shell holds an error state: loaded at start, or saved by this run's failed first setup. */
-  public hasSavedErrorState(): boolean {
-    return (this.saved as Partial<TConfig> | null)?.status?.value === "error";
   }
 
   /** The loaded config as it is, or `null`: for the upgrade of an older saved shape. */
@@ -90,13 +94,13 @@ export class Config {
 
   private saveToStorage(): void {
     // Saved data only gains fields: what this copy doesn't know goes back out unchanged.
-    this.saved = keepUnknownFields(this.saved, this.config);
-    sendToShell({ type: "storage.save", value: JSON.stringify(this.saved) });
+    lastSaved = keepUnknownFields(lastSaved, this.config);
+    sendToShell({ type: "storage.save", value: JSON.stringify(lastSaved) });
   }
 
   public resetConfig(): void {
     this.config = null;
-    this.saved = null;
+    lastSaved = null;
     sendToShell({ type: "storage.remove" });
   }
 }
