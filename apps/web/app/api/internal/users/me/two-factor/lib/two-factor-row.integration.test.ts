@@ -6,6 +6,7 @@ import {
   clearInertTwoFactorRow,
   finishTwoFactorRemoval,
   lockUser,
+  settleFailedConfirmation,
   settleFailedTurnOn,
   turnOnForSignIn,
 } from "./two-factor-row";
@@ -211,5 +212,31 @@ describe("settleFailedTurnOn", () => {
 
     expect(await settled).toBe(true);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
+  });
+});
+
+describe("settleFailedConfirmation", () => {
+  test("turns 2FA back off when it is on with only a pending row, keeping the row", async () => {
+    const userId = await seed(true, false);
+    expect(await settleFailedConfirmation(userId)).toBe("undone");
+    expect(await state(userId)).toMatchObject({
+      user: { twoFactorEnabled: false },
+      row: { verified: false },
+    });
+  });
+
+  test("leaves 2FA on for an account set up before 6.3, with no row at all", async () => {
+    const userId = await seed(true, null);
+    expect(await settleFailedConfirmation(userId)).toBe("unchanged");
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: true, twoFactorSecret: "legacy-secret", backupCodes: "legacy-codes" },
+      row: null,
+    });
+  });
+
+  test("reports a verified row as confirmed, changing nothing", async () => {
+    const userId = await seed(false, true);
+    expect(await settleFailedConfirmation(userId)).toBe("confirmed");
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: false }, row: { verified: true } });
   });
 });

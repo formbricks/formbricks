@@ -1,4 +1,5 @@
 import "server-only";
+import { logger } from "@formbricks/logger";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { problemForbidden, problemUnauthorized } from "@/app/api/v3/lib/response";
@@ -36,6 +37,7 @@ export const requireTwoFactorUser = async ({
   if (!user) return problemUnauthorized(requestId, "Session required", instance);
   if (!user.twoFactorEnabled || !hasPendingTwoFactorSetup(user)) return user;
   if ((await settleFailedConfirmation(user.id)) !== "undone") return user;
+  logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned back off");
   return { ...user, twoFactorEnabled: false };
 };
 

@@ -172,7 +172,7 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean> => {
  *
  * - `confirmed`: the row is verified, so Better Auth got through every write (it marks the row last) and
  *   failed after them. The confirmation stands, and the caller finishes it.
- * - `undone`: 2FA was on with no verified row. Better Auth sets the flag, replaces the session, then marks
+ * - `undone`: 2FA was on with only a pending row. Better Auth sets the flag, replaces the session, then marks
  *   the row verified, so a failure between them leaves that state, which sign-in refuses: the user would
  *   be locked out. The flag is turned back off, and the next code confirms the setup again.
  * - `unchanged`: none of Better Auth's writes landed.
@@ -186,8 +186,9 @@ export const settleFailedConfirmation = (userId: string): Promise<"confirmed" | 
     await lockUser(tx, userId);
     const row = await tx.twoFactor.findUnique({ where: { userId }, select: { verified: true } });
     if (row?.verified) return "confirmed";
+    // Only over a pending row: an account set up before 6.3 has 2FA on with no row at all, and stays on.
     const { count } = await tx.user.updateMany({
-      where: { ...withoutVerifiedRow(userId), twoFactorEnabled: true },
+      where: { id: userId, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
       data: { twoFactorEnabled: false },
     });
     return count > 0 ? "undone" : "unchanged";
