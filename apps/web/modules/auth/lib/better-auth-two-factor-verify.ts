@@ -31,6 +31,12 @@ const TWO_FACTOR_COOKIE = "two_factor";
  */
 const REFUSED_TOTP_CODE = "refused";
 
+/**
+ * Codes one sign-in challenge takes before Better Auth refuses the rest (`beginAttempt(5)` in its
+ * `verify-totp` and `verify-backup-code`), counted on the `2fa-attempts-<challenge>` verification value.
+ */
+const SIGN_IN_ATTEMPTS_PER_CHALLENGE = 5;
+
 type VerifiedWith = "authenticatorCode" | "backupCode";
 type FailureReason = "invalid" | "replayed" | "locked" | "unreadable";
 
@@ -51,6 +57,8 @@ const signInAttempts = new WeakMap<object, SignInAttempt>();
 
 interface VerifyingUser {
   isSignIn: boolean;
+  /** The signed challenge identifier, at sign-in only. */
+  challenge?: string;
   /** Set when the user's setup only lives in the old columns and they don't decrypt (the copy threw). */
   legacyCopyError?: unknown;
   user: {
@@ -109,7 +117,7 @@ const loadUser = (userId: string) =>
  */
 const resolveVerifyingUserId = async (
   ctx: AuthHookContext
-): Promise<{ userId: string; isSignIn: boolean } | null> => {
+): Promise<{ userId: string; isSignIn: boolean; challenge?: string } | null> => {
   const session = await getAuthoritativeSessionFromCtx(ctx);
   if (session?.user?.id) return { userId: session.user.id, isSignIn: false };
 
@@ -122,7 +130,32 @@ const resolveVerifyingUserId = async (
   // An expiry that doesn't parse counts as expired.
   const expiresAt = new Date(verification.expiresAt).getTime();
   if (Number.isNaN(expiresAt) || expiresAt <= Date.now()) return null;
-  return { userId: verification.value, isSignIn: true };
+  return { userId: verification.value, isSignIn: true, challenge: identifier };
+};
+
+/**
+ * Whether the sign-in challenge has attempts left, read the way Better Auth's `beginAttempt` reads them
+ * (a missing or unparsable count is spent) but without consuming the count. Checked before the hook
+ * claims a step: a correct code that Better Auth then refuses as out of attempts would still have spent
+ * its step, and the user's next challenge would refuse that same code as reused.
+ */
+const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string): Promise<boolean> => {
+  const counter = await ctx.context.internalAdapter.findVerificationValue(`2fa-attempts-${challenge}`);
+  const attempts = Number(counter?.value);
+  return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE;
+};
+
+/**
+ * Whether a sign-in code must be refused unclaimed because its challenge is out of attempts. The attempt
+ * is still recorded: Better Auth answers `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits
+ * as `locked`.
+ */
+const refusesSpentChallenge = async (ctx: AuthHookContext, verifying: VerifyingUser): Promise<boolean> => {
+  if (verifying.challenge === undefined) return false;
+  if (await challengeHasAttemptsLeft(ctx, verifying.challenge)) return false;
+  const { user } = verifying;
+  signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith: "authenticatorCode" });
+  return true;
 };
 
 /**
@@ -136,8 +169,9 @@ const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | 
 
   const user = await loadUser(resolved.userId);
   if (!user) return null;
+  const { isSignIn, challenge } = resolved;
   if (user.twoFactor || !user.twoFactorEnabled || !user.twoFactorSecret) {
-    return { isSignIn: resolved.isSignIn, user };
+    return { isSignIn, challenge, user };
   }
 
   try {
@@ -145,10 +179,10 @@ const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | 
   } catch (error) {
     // Only a decrypt or decode failure is "unreadable"; a database error fails the request as one.
     if (!(error instanceof LegacyTwoFactorUnreadableError)) throw error;
-    return { isSignIn: resolved.isSignIn, user, legacyCopyError: error };
+    return { isSignIn, challenge, user, legacyCopyError: error };
   }
   const healed = await loadUser(resolved.userId);
-  return healed ? { isSignIn: resolved.isSignIn, user: healed } : null;
+  return healed ? { isSignIn, challenge, user: healed } : null;
 };
 
 const auditSignInFailure = async (attempt: SignInAttempt, reason: FailureReason): Promise<void> => {
@@ -227,6 +261,7 @@ const verifyTotpBeforeHandler = async (
   if (!twoFactor) return refused;
 
   if (refusesWithoutChecking(ctx, { user, isSignIn }, twoFactor)) return refused;
+  if (await refusesSpentChallenge(ctx, verifying)) return refused;
 
   let key: string | Uint8Array;
   try {

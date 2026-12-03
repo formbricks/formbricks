@@ -47,20 +47,28 @@ const userRow = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 });
 
-/** A hook context for a sign-in challenge (`two_factor` cookie) unless `session` is passed. */
+/**
+ * A hook context for a sign-in challenge (`two_factor` cookie) unless `session` is passed, with
+ * `attemptsUsed` codes already spent on the challenge (`null`: no counter).
+ */
 const hookContext = (
   path: string,
   body: Record<string, unknown>,
-  challengeUserId: string | null = "user_1"
+  challengeUserId: string | null = "user_1",
+  attemptsUsed: number | null = 0
 ) => {
   const context = {
     secret: "cookie-secret",
     secretConfig: "auth-secret",
     createAuthCookie: (name: string) => ({ name: `prefix.${name}` }),
     internalAdapter: {
-      findVerificationValue: vi.fn(async () =>
-        challengeUserId ? { value: challengeUserId, expiresAt: new Date(Date.now() + 60_000) } : null
-      ),
+      findVerificationValue: vi.fn(async (identifier: string) => {
+        const expiresAt = new Date(Date.now() + 60_000);
+        if (identifier.startsWith("2fa-attempts-")) {
+          return attemptsUsed === null ? null : { value: `${attemptsUsed}`, expiresAt };
+        }
+        return challengeUserId ? { value: challengeUserId, expiresAt } : null;
+      }),
     },
     returned: undefined as unknown,
   };
@@ -117,6 +125,34 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
       expect(symmetricDecrypt).not.toHaveBeenCalled();
       expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
+    test.each([
+      ["has used its five attempts", 5],
+      ["has no attempt counter", null],
+    ])(
+      "at sign-in, neither evaluates nor claims a code when the challenge %s",
+      async (_case, attemptsUsed) => {
+        const ctx = hookContext(
+          "/two-factor/verify-totp",
+          { code: await currentCode() },
+          "user_1",
+          attemptsUsed
+        );
+
+        expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+        expect(ctx.context.internalAdapter.findVerificationValue).toHaveBeenCalledWith(
+          "2fa-attempts-2fa-identifier"
+        );
+        expect(claimTotpStep).not.toHaveBeenCalled();
+      }
+    );
+
+    test("at sign-in, claims a correct code on the challenge's last attempt", async () => {
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", 4);
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number));
     });
 
     test("at sign-in, checks codes again once the lock has passed", async () => {
@@ -362,6 +398,18 @@ describe("auditTwoFactorFailureAfterHandler", () => {
     await auditTwoFactorFailureAfterHandler(ctx);
 
     expect(claimTotpStep).not.toHaveBeenCalled();
+    expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
+      verifiedWith: "authenticatorCode",
+    });
+  });
+
+  test("audits a code refused on a challenge out of attempts as locked", async () => {
+    const ctx = hookContext("/two-factor/verify-totp", { code: "123456" }, "user_1", 5);
+    await twoFactorVerifyBeforeHandler(ctx);
+    failWith(ctx, "TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE");
+
+    await auditTwoFactorFailureAfterHandler(ctx);
+
     expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
       verifiedWith: "authenticatorCode",
     });
