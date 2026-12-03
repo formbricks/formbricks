@@ -1711,12 +1711,52 @@ migrate_legacy_valkey_image() {
   echo "✅ Updated bundled Valkey to the native amd64/arm64 image. Backup: $backup_file"
 }
 
-# Accepts the project only when the authzed-ops service renders with its profile on. A plain `config` leaves a
-# service of an inactive profile half-loaded (it never reads its env_file, say), so it would not catch a broken one.
-authzed_ops_service_renders() {
-  local compose_dir
+# Accepts the project only when the authzed-ops service renders with its profile on, and binds the database and the
+# keys the app's migrations read to the same values as the formbricks service. A plain `config` leaves a service of an
+# inactive profile half-loaded (it never reads its env_file, say), so it would not catch a broken one. An override file
+# can set a key on one service only, and preparation would then copy two-factor setups under another key than the app
+# reads them with. The rendered project holds the secrets, so it is compared here and never printed.
+authzed_ops_matches_app_bindings() {
+  local compose_dir rendered
   compose_dir="$(dirname "$1")"
-  (cd "$compose_dir" && sudo docker compose --profile authzed-ops config --quiet authzed-ops)
+  rendered="$(cd "$compose_dir" && sudo docker compose --profile authzed-ops config formbricks authzed-ops)" || return 1
+
+  # Compose renders each service's environment as a mapping at a fixed depth; a long or multi-line value continues on
+  # deeper lines, which are compared with it. A key both services leave out matches.
+  if ! printf '%s\n' "$rendered" | awk '
+    BEGIN { split("DATABASE_URL ENCRYPTION_KEY BETTER_AUTH_SECRET NEXTAUTH_SECRET", names, " ") }
+    /^services:[[:space:]]*$/ { in_services=1; next }
+    /^[^[:space:]]/ { in_services=0; service=""; next }
+    !in_services { next }
+    /^  [^ ]/ {
+      service=$0
+      sub(/^  /, "", service)
+      sub(/:.*/, "", service)
+      if (service != "formbricks" && service != "authzed-ops") service=""
+      if (service != "") seen[service]=1
+      in_env=0
+      key=""
+      next
+    }
+    service == "" { next }
+    /^    [^ ]/ { in_env=($0 ~ /^    environment:[[:space:]]*$/); key=""; next }
+    !in_env { next }
+    /^      [^ ]/ {
+      key=$0
+      sub(/^      /, "", key)
+      sub(/:.*/, "", key)
+      value[service, key]=$0
+      next
+    }
+    key != "" { value[service, key]=value[service, key] "\n" $0 }
+    END {
+      if (!seen["formbricks"] || !seen["authzed-ops"]) exit 1
+      for (i in names) if (value["formbricks", names[i]] != value["authzed-ops", names[i]]) exit 1
+    }
+  '; then
+    echo "❌ The authzed-ops service would not get the formbricks service's DATABASE_URL, ENCRYPTION_KEY, BETTER_AUTH_SECRET and NEXTAUTH_SECRET: a Compose override likely sets one on a single service."
+    return 1
+  fi
 }
 
 # Gives the authzed-ops service of a Compose file from before 6.3 the app's environment and .env, as the
@@ -1897,7 +1937,7 @@ migrate_authzed_ops_environment() {
       ;;
   esac
 
-  replace_compose_files_validated "$compose_file" authzed_ops_service_renders \
+  replace_compose_files_validated "$compose_file" authzed_ops_matches_app_bindings \
     "$compose_file" "$temp_file" "$backup_file" || return $?
 
   echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."

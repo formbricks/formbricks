@@ -42,6 +42,9 @@ const dockerComposeOverrideKeys = [
   "ENCRYPTION_KEY",
   "BETTER_AUTH_SECRET",
   "NEXTAUTH_SECRET",
+  // These pick the project's files, so one exported on the developer's machine would render their project instead.
+  "COMPOSE_FILE",
+  "COMPOSE_ENV_FILES",
 ];
 const dockerComposeTestTimeout = 30_000;
 // Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
@@ -499,28 +502,32 @@ describe("Docker self-hosting credentials", () => {
       const fromEnvFile = renderDockerCompose(
         "POSTGRES_PASSWORD=password\nENCRYPTION_KEY=env-encryption-key\nBETTER_AUTH_SECRET=env-auth-secret\nNEXTAUTH_SECRET=env-legacy-secret\n"
       );
-      const fromShell = renderDockerCompose("POSTGRES_PASSWORD=password\n", {
+      const shellKeys = {
         ENCRYPTION_KEY: "shell-encryption-key",
-      });
+        BETTER_AUTH_SECRET: "shell-auth-secret",
+        NEXTAUTH_SECRET: "shell-legacy-secret",
+      };
+      const fromShell = renderDockerCompose("POSTGRES_PASSWORD=password\n", shellKeys);
+      const cases = [
+        {
+          config: fromEnvFile,
+          keys: {
+            ENCRYPTION_KEY: "env-encryption-key",
+            BETTER_AUTH_SECRET: "env-auth-secret",
+            NEXTAUTH_SECRET: "env-legacy-secret",
+          },
+        },
+        { config: fromShell, keys: shellKeys },
+      ];
 
-      for (const config of [fromEnvFile, fromShell]) {
-        const app = getRenderedServiceEnvironment(config, "formbricks");
-        const ops = getRenderedServiceEnvironment(config, "authzed-ops");
-
-        for (const name of ["ENCRYPTION_KEY", "BETTER_AUTH_SECRET", "NEXTAUTH_SECRET"]) {
-          expect(ops[name]).toBe(app[name]);
+      for (const { config, keys } of cases) {
+        for (const serviceName of ["formbricks", "authzed-ops"]) {
+          expect(getRenderedServiceEnvironment(config, serviceName)).toMatchObject(keys);
         }
+        const ops = getRenderedServiceEnvironment(config, "authzed-ops");
         expect(ops.CUBEJS_API_SECRET).toBe("authzed-ops-unused");
         expect(ops.REDIS_URL).toBe("redis://localhost");
       }
-      expect(getRenderedServiceEnvironment(fromEnvFile, "authzed-ops")).toMatchObject({
-        ENCRYPTION_KEY: "env-encryption-key",
-        BETTER_AUTH_SECRET: "env-auth-secret",
-        NEXTAUTH_SECRET: "env-legacy-secret",
-      });
-      expect(getRenderedServiceEnvironment(fromShell, "authzed-ops").ENCRYPTION_KEY).toBe(
-        "shell-encryption-key"
-      );
     }
   );
 
@@ -1461,6 +1468,26 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
     return composePath;
   };
 
+  // What the stubs print for the check that renders authzed-ops beside the app: both bound to the same values.
+  const matchingBindings = `services:
+  authzed-ops:
+    environment:
+      ENCRYPTION_KEY: stub-key
+  formbricks:
+    environment:
+      ENCRYPTION_KEY: stub-key
+`;
+
+  // Returns the longest prefix of `expected` that runs in that order in `log`: what must run, and before what, without
+  // pinning any other command the updater runs around or between them.
+  const inOrder = (log: string[], expected: string[]): string[] => {
+    const found: string[] = [];
+    for (const command of log) {
+      if (command === expected[found.length]) found.push(command);
+    }
+    return found;
+  };
+
   // "docker" runs the real `docker compose`; the others stub it, failing every call or only the one that renders
   // authzed-ops with its profile on.
   const migrateAuthzedOpsEnvironment = (
@@ -1473,7 +1500,8 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
         ? 'sudo() { printf "[%s] %s\\n" "$PWD" "$*" >> "$VALIDATION_LOG_PATH"; "$@"; }'
         : `sudo() {
   printf '[%s] %s\\n' "$PWD" "$*" >> "$VALIDATION_LOG_PATH"
-  [[ "$FAIL_PROFILE" != "1" || "$*" != *"--profile authzed-ops"* ]]
+  [[ "$*" != *"--profile authzed-ops"* ]] && return 0
+  [[ "$FAIL_PROFILE" != "1" ]] && printf '%s' "$BINDINGS"
 }`;
     const result = spawnSync(
       "bash",
@@ -1489,6 +1517,7 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
         env: getDockerComposeProcessEnv({
           VALIDATION_LOG_PATH: validationLogPath,
           FAIL_PROFILE: docker === "stub-failing-profile" ? "1" : "0",
+          BINDINGS: matchingBindings,
         }),
         timeout: 20_000,
       }
@@ -1526,7 +1555,7 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
     expect(statSync(`${composePath}${backupSuffix}`).mode & 0o777).toBe(0o600);
     expect(existsSync(`${composePath}.tmp`)).toBe(false);
     expect(first.validations).toBe(
-      `[${directory}] docker compose config\n[${directory}] docker compose --profile authzed-ops config --quiet authzed-ops\n`
+      `[${directory}] docker compose config\n[${directory}] docker compose --profile authzed-ops config formbricks authzed-ops\n`
     );
     // authzed-initialize has the same shape with its own placeholder, and keeps it.
     const initialize = getServiceBlock(readFileSync(composePath, "utf8"), "authzed-initialize");
@@ -1697,6 +1726,40 @@ x-environment: &environment
     expect(existsSync(`${composePath}.tmp`)).toBe(false);
   });
 
+  dockerComposeTest(
+    "restores the 6.2 file when an override gives the app a key authzed-ops would not get, without printing it",
+    () => {
+      const original = asReleased62(template());
+      const composePath = writeCompose(original);
+      const directory = dirname(composePath);
+      const envFromSecrets = Object.entries(appSecrets)
+        .map(([name, value]) => `${name}=${value}\n`)
+        .join("");
+      const overrideSecret = "c".repeat(64);
+      writeFileSync(
+        join(directory, ".env"),
+        withRequiredComposeEnv(`POSTGRES_PASSWORD=password\n${envFromSecrets}`)
+      );
+      // Compose merges this file into the project on its own, and service by service.
+      writeFileSync(
+        join(directory, "docker-compose.override.yml"),
+        `services:\n  formbricks:\n    environment:\n      BETTER_AUTH_SECRET: ${overrideSecret}\n`
+      );
+
+      const result = migrateAuthzedOpsEnvironment(composePath, "docker");
+
+      expect(result.status).toBe(1);
+      expect(result.stdout).toContain("❌ The authzed-ops service would not get the formbricks service's");
+      expect(result.stdout).toContain(`Restored ${composePath} from ${composePath}${backupSuffix}.`);
+      for (const value of [...Object.values(appSecrets), overrideSecret]) {
+        expect(result.stdout).not.toContain(value);
+        expect(result.stderr).not.toContain(value);
+      }
+      expect(readFileSync(composePath, "utf8")).toBe(original);
+      expect(existsSync(`${composePath}.tmp`)).toBe(false);
+    }
+  );
+
   const runUpdate = (failProfileRender = false) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -1714,7 +1777,7 @@ x-environment: &environment
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
-  *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1 ;;
+  *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1; printf "%s" "$BINDINGS" ;;
 esac
 exit 0
 `,
@@ -1728,6 +1791,7 @@ exit 0
         ...process.env,
         COMMAND_LOG: commandLog,
         FAIL_PROFILE: failProfileRender ? "1" : "0",
+        BINDINGS: matchingBindings,
         PATH: `${binDir}:${process.env.PATH ?? ""}`,
       },
     });
@@ -1744,15 +1808,14 @@ exit 0
     );
     expect(readFileSync(`${composePath}${backupSuffix}`, "utf8")).toBe(original);
     for (const value of Object.values(appSecrets)) expect(result.stdout).not.toContain(value);
-    expect(commands.slice(0, 4)).toEqual([
+    const order = [
       "docker compose config --services",
       "docker compose config",
-      "docker compose --profile authzed-ops config --quiet authzed-ops",
+      "docker compose --profile authzed-ops config formbricks authzed-ops",
       "docker compose pull",
-    ]);
-    expect(commands[4]).toBe(
-      "docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check"
-    );
+      "docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check",
+    ];
+    expect(inOrder(commands, order)).toEqual(order);
   });
 
   test("the updater restores the file and still updates when authzed-ops does not render", () => {
@@ -1765,8 +1828,8 @@ exit 0
     expect(result.stdout).toContain(
       `⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see ${upgradeNoteUrl}`
     );
-    expect(commands).toContain("docker compose pull");
-    expect(commands.at(-1)).toBe("docker compose up -d");
+    const order = ["docker compose pull", "docker compose up -d"];
+    expect(inOrder(commands, order)).toEqual(order);
   });
 });
 
