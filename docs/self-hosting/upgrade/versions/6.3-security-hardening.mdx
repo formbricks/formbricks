@@ -71,8 +71,8 @@ What users notice:
 
 ### Check that it worked
 
-In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account whose setup still
-waits to be carried over. No rows means they all were:
+In a [SQL session](/self-hosting/upgrade/troubleshooting#open-a-sql-session), this lists every account that has
+two-factor authentication on and a setup still waiting to be carried over. No rows means none is waiting now:
 
 ```sql
 SELECT u."id", u."email" FROM "User" u
@@ -95,7 +95,8 @@ default in production is `warn`):
 Legacy two-factor copy complete: 3 copied, 0 skipped, 0 unreadable
 ```
 
-`skipped` counts setups that changed while the migration ran. They are fine.
+`skipped` counts setups that changed while the migration ran, for example turned off or copied by a sign-in at the
+same time. When it isn't 0, run the query above: any account it lists still waits to be carried over.
 
 Where to find the log:
 
@@ -114,8 +115,9 @@ Where to find the log:
    deploy the changed Secret through Helm or GitOps, then restart the pods, which read it only when they start:
    `kubectl rollout restart deployment/formbricks -n formbricks`. Formbricks copies a skipped setup the next time that user signs in, so nobody has to
    set two-factor authentication up again.
-2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, or the key is lost: reset two-factor
-   authentication for each affected user.** A few `secret_shape` rows among many `decrypt` rows still point to the
+2. **`reason` is `secret_shape` or `backup_codes_shape` on its own, the key is lost, or a user's setup still
+   fails to read with the original key back: reset two-factor authentication for each affected user.** A stored
+   value that was damaged reports `decrypt` even with the right key, and the key can't recover it. A few `secret_shape` rows among many `decrypt` rows still point to the
    key: fix the key first. On an instance with only one or two setups, try the old key first anyway: a wrong key
    occasionally turns an old value into `secret_shape` instead of `decrypt`. The stored setup can't be used, so
    this turns two-factor authentication off for that one account. Check first that the request really comes from
@@ -123,10 +125,10 @@ Where to find the log:
 
    ```sql
    BEGIN;
-   DELETE FROM "TwoFactor" WHERE "userId" = '<userId>';
    UPDATE "User"
    SET "twoFactorEnabled" = false, "twoFactorSecret" = NULL, "backupCodes" = NULL
    WHERE "id" = '<userId>';
+   DELETE FROM "TwoFactor" WHERE "userId" = '<userId>';
    COMMIT;
    ```
 
