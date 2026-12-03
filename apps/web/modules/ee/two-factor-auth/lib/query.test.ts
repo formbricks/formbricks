@@ -53,6 +53,25 @@ describe("updateTwoFactorStatus", () => {
     });
   });
 
+  // No Date header (a proxy dropped it): the change is the newest thing this client knows of, and readAt
+  // keeps ordering page reads.
+  test("applies a response whose answer time is unknown, keeping readAt", () => {
+    const queryClient = new QueryClient();
+    queryClient.setQueryData<TCachedTwoFactorStatus>(twoFactorKeys.status(), {
+      enabled: false,
+      hasPendingSetup: false,
+      readAt: 9_000,
+    });
+
+    updateTwoFactorStatus(queryClient, { enabled: true }, null);
+
+    expect(queryClient.getQueryData(twoFactorKeys.status())).toEqual({
+      enabled: true,
+      hasPendingSetup: false,
+      readAt: 9_000,
+    });
+  });
+
   test("writes nothing when the page never seeded the status", () => {
     const queryClient = new QueryClient();
 
@@ -65,11 +84,11 @@ describe("updateTwoFactorStatus", () => {
 describe("answeredAt", () => {
   test("is the last millisecond of the second the server's Date header names", () => {
     const response = new Response(null, { headers: { Date: "Tue, 01 Dec 2026 12:00:05 GMT" } });
-    expect(answeredAt(response, 0)).toBe(Date.parse("2026-12-01T12:00:05.999Z"));
+    expect(answeredAt(response)).toBe(Date.parse("2026-12-01T12:00:05.999Z"));
   });
 
-  test("falls back to the browser's clock without a readable Date header", () => {
-    expect(answeredAt(new Response(null), 1_234)).toBe(1_234);
-    expect(answeredAt(new Response(null, { headers: { Date: "not a date" } }), 1_234)).toBe(1_234);
+  test("is unknown without a readable Date header: the browser's clock never stands in", () => {
+    expect(answeredAt(new Response(null))).toBeNull();
+    expect(answeredAt(new Response(null, { headers: { Date: "not a date" } }))).toBeNull();
   });
 });

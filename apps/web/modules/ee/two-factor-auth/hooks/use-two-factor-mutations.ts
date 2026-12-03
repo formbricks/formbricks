@@ -33,10 +33,10 @@ const useTwoFactorRequest = <TBody, TData>(
   onSuccessStatus: Partial<TTwoFactorStatus>
 ) => {
   const queryClient = useQueryClient();
-  // When the server answered this mutation's latest request; `null` while it is on its way, or when none
-  // answered (a network failure), and then the browser's clock stands in.
+  // When the server answered this mutation's latest request; `null` while it is on its way, when none
+  // answered (a network failure), or when its answer had no readable `Date` header.
   const answered = useRef<number | null>(null);
-  const stamp = () => answered.current ?? Date.now();
+  const stamp = () => answered.current;
   return {
     mutationFn: (body: TBody) => {
       answered.current = null;
