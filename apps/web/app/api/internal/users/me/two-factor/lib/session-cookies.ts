@@ -1,5 +1,7 @@
 import "server-only";
 import { headers } from "next/headers";
+import { logger } from "@formbricks/logger";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { auth } from "@/modules/auth/lib/auth";
 import { getActiveSessionByToken } from "@/modules/auth/lib/proxy-session";
 import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
@@ -50,10 +52,20 @@ export const readSessionTokenToKeep = async (
 ): Promise<string | null> => {
   const minted = await readNewSessionToken(setCookieHeaders);
   if (minted) return minted;
-  // The signed cookie the request came with, checked against the live session row, as proxy checks it.
-  const current = getSessionTokenFromCookieHeader((await headers()).get("cookie"));
-  const live = await getActiveSessionByToken(current);
-  return live?.userId === userId ? current : null;
+  // The change has committed by now: a failed lookup must not skip the sign-out and the mail that follow,
+  // so it keeps nothing, and every session goes.
+  try {
+    // The signed cookie the request came with, checked against the live session row, as proxy checks it.
+    const current = getSessionTokenFromCookieHeader((await headers()).get("cookie"));
+    const live = await getActiveSessionByToken(current);
+    return live?.userId === userId ? current : null;
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId },
+      "Could not read the session to keep after a 2FA change"
+    );
+    return null;
+  }
 };
 
 /**

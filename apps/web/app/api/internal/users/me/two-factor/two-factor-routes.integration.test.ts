@@ -236,6 +236,18 @@ describe("turning 2FA on and off through the routes", () => {
     const owner = await seedOwner("off");
     const { cookie: first } = await signIn(owner.email, owner.password);
     const { backupCodes, cookie } = await turnOn(owner, first);
+    // Another device, signed in through the challenge with a backup code of its own.
+    const challenge = await auth.api.signInEmail({
+      body: { email: owner.email, password: owner.password },
+      asResponse: true,
+    });
+    const otherDevice = await auth.api.verifyBackupCode({
+      body: { code: backupCodes[0] },
+      headers: { cookie: applySetCookies("", challenge.headers) },
+      asResponse: true,
+    });
+    expect(otherDevice.status).toBe(200);
+    expect(await sessionTokens(owner.userId)).toHaveLength(2);
     // Old data from before 6.3, which the removal must not leave for the fallback to copy back.
     await prisma.user.update({
       where: { id: owner.userId },
@@ -255,12 +267,20 @@ describe("turning 2FA on and off through the routes", () => {
       twoFactorSecret: null,
       backupCodes: null,
     });
+    // The other device is signed out; this browser keeps a session, under the token whose cookie came back.
     const remaining = await sessionTokens(owner.userId);
     expect(remaining).toHaveLength(1);
     const session = await auth.api.getSession({
       headers: new Headers({ cookie: applySetCookies(cookie, removed.headers) }),
     });
     expect(session?.session.token).toBe(remaining[0]);
+    // Past the 5-minute cookie cache, which answers from the cookie alone until it expires.
+    expect(
+      await auth.api.getSession({
+        headers: new Headers({ cookie: applySetCookies("", otherDevice.headers) }),
+        query: { disableCookieCache: true },
+      })
+    ).toBeNull();
     expect(twoFactorMails()).toEqual([
       expect.objectContaining({ emailType: "two_factor_disabled", to: owner.email }),
     ]);

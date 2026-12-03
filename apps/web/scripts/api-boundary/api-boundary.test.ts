@@ -140,6 +140,15 @@ export { listed, original as renamed };`;
     ).toEqual(["save", "default", "renamed"]);
   });
 
+  test("counts exports that follow another statement on the same line", () => {
+    expect(readServerActions(`"use server"; export const save = async () => {};`)).toEqual(["save"]);
+    expect(
+      readServerActions(
+        `"use server";\nconst a = 1; export default async () => {};\nfunction b() {} export { b as renamed };`
+      )
+    ).toEqual(["default", "renamed"]);
+  });
+
   test("counts inline actions in other modules, and nothing else", () => {
     const source = `export const helper = () => 1;
 export async function Page() {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { logger } from "@formbricks/logger";
 import { getActiveSessionByToken } from "@/modules/auth/lib/proxy-session";
 import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
@@ -8,6 +9,7 @@ const requestHeaders = vi.hoisted(() => ({
 }));
 
 vi.mock("server-only", () => ({}));
+vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
 vi.mock("next/headers", () => ({
   headers: vi.fn(async () => new Headers(requestHeaders.cookie ? { cookie: requestHeaders.cookie } : {})),
 }));
@@ -69,6 +71,16 @@ describe("readSessionTokenToKeep", () => {
 
     expect(await readSessionTokenToKeep("user-1", setCookies())).toBeNull();
     expect(getSessionTokenFromCookieHeader).toHaveBeenCalledWith(null);
+  });
+
+  test("keeps nothing, and logs, when the session lookup fails", async () => {
+    vi.mocked(getActiveSessionByToken).mockRejectedValue(new Error("db down"));
+
+    expect(await readSessionTokenToKeep("user-1", setCookies())).toBeNull();
+    expect(logger.error).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: "user-1" }),
+      "Could not read the session to keep after a 2FA change"
+    );
   });
 
   test("ignores a minted cookie without a signature", async () => {

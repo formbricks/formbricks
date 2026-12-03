@@ -12,6 +12,8 @@ interface AccountSecurityProps {
   readonly twoFactorEnabled: boolean;
   /** A setup was started and never confirmed. */
   readonly hasPendingTwoFactorSetup: boolean;
+  /** When the server read the two values above (ms since the epoch); a new value is a fresh read. */
+  readonly twoFactorStatusReadAt: number;
 }
 
 /**
@@ -23,12 +25,13 @@ export const AccountSecurity = ({
   email,
   twoFactorEnabled,
   hasPendingTwoFactorSetup,
+  twoFactorStatusReadAt,
 }: AccountSecurityProps) => {
   const { t } = useTranslation();
-  const { enabled, hasPendingSetup } = useTwoFactorStatus({
-    enabled: twoFactorEnabled,
-    hasPendingSetup: hasPendingTwoFactorSetup,
-  });
+  const { enabled, hasPendingSetup } = useTwoFactorStatus(
+    { enabled: twoFactorEnabled, hasPendingSetup: hasPendingTwoFactorSetup },
+    twoFactorStatusReadAt
+  );
   const [openDialog, setOpenDialog] = useState<"enable" | "disable" | null>(null);
   const switchRef = useRef<HTMLButtonElement>(null);
   // Radix returns focus to a Dialog.Trigger on close, and the switch isn't one: without this, focus would

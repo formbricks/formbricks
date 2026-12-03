@@ -36,6 +36,8 @@ const Page = async () => {
   }
 
   const organizationsWithSingleOwner = await getOrganizationsWhereUserIsSingleOwner(session.user.id);
+  // Stamped before the read, so a later refresh always carries a newer stamp than this one.
+  const twoFactorStatusReadAt = Date.now();
   const [user, twoFactorAccount] = await Promise.all([
     getUser(session.user.id),
     getTwoFactorAccount(session.user.id),
@@ -64,6 +66,7 @@ const Page = async () => {
           email={user.email}
           twoFactorEnabled={user.twoFactorEnabled}
           hasPendingTwoFactorSetup={hasPendingTwoFactorSetup(twoFactorAccount)}
+          twoFactorStatusReadAt={twoFactorStatusReadAt}
         />
       </ApiQueryClientProvider>
     );

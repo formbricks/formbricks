@@ -219,11 +219,19 @@ export const normalizePathParams = (path: string) =>
 // --- Server actions ------------------------------------------------------------------------------------
 
 /**
- * Every export of a `"use server"` module is a server action, whatever builds it. Exports may be indented:
- * whitespace before `export` doesn't change what the module exports.
+ * Every export of a `"use server"` module is a server action, whatever builds it. An export starts a statement:
+ * at the start of a line, indented or not, or after another statement on the same line (`"use server"; export
+ * const save = …`, `}; export …`).
  */
-const ACTION_EXPORT = /^[ \t]*export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)/gm;
-const ANONYMOUS_DEFAULT_EXPORT = /^[ \t]*export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)/gm;
+const STATEMENT_START = String.raw`(?:^|[;}])[ \t]*`;
+const ACTION_EXPORT = new RegExp(
+  String.raw`${STATEMENT_START}export\s+(?:default\s+)?(?:async\s+)?(?:function\*?|const|let|var)\s+(\w+)`,
+  "gm"
+);
+const ANONYMOUS_DEFAULT_EXPORT = new RegExp(
+  String.raw`${STATEMENT_START}export\s+default\s+(?!(?:async\s+)?function\*?\s+\w)`,
+  "gm"
+);
 const USE_SERVER = /^\s*["']use server["'];?/;
 /** A `"use server"` directive opening a function body rather than a module: an inline server action. */
 const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
@@ -235,7 +243,7 @@ export type TServerActionCensus = {
   total: number;
 };
 
-const EXPORT_LIST = /^[ \t]*export\s*\{([^}]*)\}/gm;
+const EXPORT_LIST = new RegExp(String.raw`${STATEMENT_START}export\s*\{([^}]*)\}`, "gm");
 
 /** The names `export { a, b as c }` lists, by the name they are exported under. */
 const listedExportNames = (code: string): string[] =>

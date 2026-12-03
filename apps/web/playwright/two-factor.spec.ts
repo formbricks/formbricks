@@ -156,15 +156,15 @@ test.describe("Two-factor authentication", () => {
       }
     });
 
-    // The confirmation used the current step. The next step's code is already accepted (the window is one
-    // step either way), so sign-in needn't wait for the phone to move on.
-    const signInCode = codeAt(secret, 1);
-
     await test.step("signs in with an authenticator code", async () => {
       const context = await browser.newContext();
       try {
         const signInPage = await context.newPage();
         await startSignIn(signInPage, email, name);
+        // Generated just before it is typed, so it can't expire on the way. The confirmation used its step;
+        // the next step's code is already accepted (the window is one step either way) and is newer than any
+        // step accepted so far, so sign-in needn't wait for the phone to move on.
+        const signInCode = codeAt(secret, 1);
         // Pasted, the way a password manager fills it, and sent with Enter.
         await signInPage.getByRole("textbox", { name: "Digit 1 of 6" }).fill(signInCode);
         await signInPage.keyboard.press("Enter");

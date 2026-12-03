@@ -7,6 +7,8 @@ import { createQueryWrapper } from "@/modules/api/lib/hook-test-utils";
 import { updateTwoFactorStatus } from "@/modules/ee/two-factor-auth/lib/query";
 import { useTwoFactorStatus } from "./use-two-factor-status";
 
+type TStatus = { enabled: boolean; hasPendingSetup: boolean };
+
 describe("useTwoFactorStatus", () => {
   beforeEach(() => {
     (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT =
@@ -23,7 +25,7 @@ describe("useTwoFactorStatus", () => {
     const consoleError = vi.spyOn(console, "error");
     const { wrapper } = createQueryWrapper();
 
-    const { result } = renderHook(() => useTwoFactorStatus({ enabled: true, hasPendingSetup: false }), {
+    const { result } = renderHook(() => useTwoFactorStatus({ enabled: true, hasPendingSetup: false }, 1), {
       wrapper,
     });
 
@@ -36,7 +38,7 @@ describe("useTwoFactorStatus", () => {
   test("follows a write to the cache, and a re-render with the page's old status doesn't undo it", async () => {
     const { queryClient, wrapper } = createQueryWrapper();
     const { result, rerender } = renderHook(
-      () => useTwoFactorStatus({ enabled: false, hasPendingSetup: false }),
+      () => useTwoFactorStatus({ enabled: false, hasPendingSetup: false }, 1),
       { wrapper }
     );
 
@@ -51,17 +53,48 @@ describe("useTwoFactorStatus", () => {
   test("takes a new status the page renders with, after a mutation wrote another", async () => {
     const { queryClient, wrapper } = createQueryWrapper();
     const { result, rerender } = renderHook(
-      ({ status }: { status: { enabled: boolean; hasPendingSetup: boolean } }) => useTwoFactorStatus(status),
-      { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false } } }
+      ({ status, readAt }: { status: TStatus; readAt: number }) => useTwoFactorStatus(status, readAt),
+      { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false }, readAt: 1 } }
     );
 
     act(() => updateTwoFactorStatus(queryClient, { hasPendingSetup: true }));
     await waitFor(() => expect(result.current).toEqual({ enabled: false, hasPendingSetup: true }));
 
     // Turned on in another tab, then the page refreshed.
-    rerender({ status: { enabled: true, hasPendingSetup: false } });
+    rerender({ status: { enabled: true, hasPendingSetup: false }, readAt: 2 });
 
     await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test("takes a fresh read equal to the page's first status, which a value comparison would drop", async () => {
+    const { queryClient, wrapper } = createQueryWrapper();
+    const { result, rerender } = renderHook(
+      ({ status, readAt }: { status: TStatus; readAt: number }) => useTwoFactorStatus(status, readAt),
+      { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false }, readAt: 1 } }
+    );
+
+    // Turned on here.
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true, hasPendingSetup: false }));
+    await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
+
+    // Turned off in another tab, then the page refreshed: the same status it first rendered with.
+    rerender({ status: { enabled: false, hasPendingSetup: false }, readAt: 2 });
+
+    await waitFor(() => expect(result.current).toEqual({ enabled: false, hasPendingSetup: false }));
+  });
+
+  test("a re-render with the same read but new props objects keeps the mutation's status", async () => {
+    const { queryClient, wrapper } = createQueryWrapper();
+    const { result, rerender } = renderHook(
+      ({ status, readAt }: { status: TStatus; readAt: number }) => useTwoFactorStatus(status, readAt),
+      { wrapper, initialProps: { status: { enabled: false, hasPendingSetup: false }, readAt: 1 } }
+    );
+
+    act(() => updateTwoFactorStatus(queryClient, { enabled: true }));
+    await waitFor(() => expect(result.current).toEqual({ enabled: true, hasPendingSetup: false }));
+    rerender({ status: { enabled: false, hasPendingSetup: false }, readAt: 1 });
+
+    expect(result.current).toEqual({ enabled: true, hasPendingSetup: false });
   });
 });
