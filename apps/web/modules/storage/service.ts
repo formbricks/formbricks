@@ -11,7 +11,7 @@ import {
 } from "@formbricks/storage";
 import { Result, err, ok } from "@formbricks/types/error-handlers";
 import { type TAccessType, getMimeTypeForFileName } from "@formbricks/types/storage";
-import { sanitizeFileName } from "./utils";
+import { decodeStorageUrlFileName, sanitizeFileName } from "./utils";
 
 const SAFE_FILE_PATH_SEGMENT = /^[A-Za-z0-9_-]+$/;
 
@@ -33,24 +33,15 @@ const hasTraversalSegment = (fileName: string): boolean =>
 /**
  * `hasTraversalSegment` on the name as given and on one more decode of it.
  *
- * The key is built from the name as given: the route hands over the name its router has already decoded
- * once, and objects are stored under that name. The extra decode here never feeds the key. It only catches
- * a `%252e%252e` that arrives as `%2e%2e`, so the traversal guard does not depend on whether a proxy or
- * storage backend decodes paths. Only the `%2e` (dot) and `%2f` (slash) escapes are read, so a bare `%`
+ * The route hands over the name its router has already decoded once, and objects are stored under that
+ * name. The extra decode here only catches a `%252e%252e` that arrives as `%2e%2e`, so the traversal guard
+ * does not depend on whether a proxy or storage backend decodes paths. (A download may also try a name
+ * decoded once more, for links encoded twice; that name passes this check itself.) Only the `%2e` (dot) and `%2f` (slash) escapes are read, so a bare `%`
  * elsewhere in the name cannot stop the check, as a full `decodeURIComponent` would.
  */
 const hasTraversalSegmentOrEncodedForm = (fileName: string): boolean =>
   hasTraversalSegment(fileName) ||
   hasTraversalSegment(fileName.replaceAll(/%2e/gi, ".").replaceAll(/%2f/gi, "/"));
-
-/** `fileName` decoded once more, or null when it does not decode (a bare `%`). */
-const decodeOnceMore = (fileName: string): string | null => {
-  try {
-    return decodeURIComponent(fileName);
-  } catch {
-    return null;
-  }
-};
 
 /**
  * Presigns an upload. The object's `Content-Type` is derived from the file's extension and signed into
@@ -151,9 +142,16 @@ export const getFileStreamForDownload = async (
     // Until ENG-7751 the editor's file input ran `encodeURI` over the already-encoded upload URL, and
     // surveys store those links: `My logo.png` is linked as `My%2520logo.png`, which reaches here as
     // `My%20logo.png`. The name decoded once more is tried last, so those links keep working.
-    const decodedOnceMore = decodeOnceMore(fileName);
-    if (decodedOnceMore !== null && decodedOnceMore !== fileName && !hasTraversalSegment(decodedOnceMore)) {
-      keys.push(...ids.map((id) => `${id}/${accessType}/${decodedOnceMore}`));
+    // It must name the same path: a decode that adds a `/` (from `%252F`) would reach a key whose survey
+    // scope the route's authorization never saw.
+    const legacyName = decodeStorageUrlFileName(fileName);
+    if (
+      legacyName !== null &&
+      legacyName !== fileName &&
+      legacyName.split("/").length === fileName.split("/").length &&
+      !hasTraversalSegmentOrEncodedForm(legacyName)
+    ) {
+      keys.push(...ids.map((id) => `${id}/${accessType}/${legacyName}`));
     }
 
     let streamResult = await getFileStream(keys[0]);

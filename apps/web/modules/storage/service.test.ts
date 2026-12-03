@@ -784,6 +784,27 @@ describe("storage service", () => {
       ]);
     });
 
+    // The route authorizes the survey scope it reads from the name as given; a retry that turned `%2F` into
+    // `/` would reach `surveys/<id>/…` without that check.
+    test.each([
+      ["an encoded separator", "surveys%2Fsrv-1%2Felements%2Fel-1%2Ffile--fid--1.png"],
+      ["a twice-encoded dot segment", "%252e%252e/file--fid--1.png"],
+    ])("should not retry a decoded name with %s", async (_label, fileName) => {
+      vi.mocked(getFileStream).mockResolvedValue({
+        ok: false,
+        error: { code: StorageErrorCode.FileNotFoundError },
+      });
+
+      await getFileStreamForDownload(fileName, "ws-456", "private");
+
+      expect(
+        vi
+          .mocked(getFileStream)
+          .mock.calls.map(([key]) => key)
+          .every((key) => key.includes(fileName))
+      ).toBe(true);
+    });
+
     test("should not retry the decoded name after an error other than not found", async () => {
       vi.mocked(getFileStream).mockResolvedValue({ ok: false, error: { code: StorageErrorCode.Unknown } });
 

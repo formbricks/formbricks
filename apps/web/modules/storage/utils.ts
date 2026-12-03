@@ -487,7 +487,7 @@ export const getStorageUrlSurveyId = (fileUrl: string): string | null => {
  * name. Returns null for a name that does not decode: the delete path fails on it too, so it reaches no
  * object.
  */
-const decodeStorageUrlFileName = (encodedFileName: string): string | null => {
+export const decodeStorageUrlFileName = (encodedFileName: string): string | null => {
   try {
     return decodeURIComponent(encodedFileName);
   } catch {
