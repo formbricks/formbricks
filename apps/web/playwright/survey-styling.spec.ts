@@ -212,6 +212,9 @@ test.describe("Survey Styling", async () => {
         () => kit.isChecked(),
         () => expect(kit).toBeChecked({ timeout: 5000 })
       );
+      // Picking only changes the draft; the kit card's Save (above the placement form's) makes it the
+      // Workspace default.
+      await page.getByRole("button", { name: "Save", exact: true }).first().click();
       await expect(page.getByText(`New surveys in this workspace now start with ${kitName}.`)).toBeVisible();
     });
 
