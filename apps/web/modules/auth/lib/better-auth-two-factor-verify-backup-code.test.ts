@@ -40,6 +40,15 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(symmetricDecrypt).toHaveBeenCalledWith({ key: "auth-secret", data: "encrypted-codes" });
     });
 
+    // The list decides, not whether the typed code is in it: once `ABCDE-12345` is spent, the same spelling
+    // must not fall back to a second code that differs from it only in case.
+    test("checks a code as typed against a mixed-case list even when only its lowercase form is left", async () => {
+      vi.mocked(symmetricDecrypt).mockResolvedValueOnce(JSON.stringify(["abcde-12345", "fghij-klmno"]));
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE-12345" });
+
+      expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
+    });
+
     test("lowercases an all-hex code that isn't stored as typed", async () => {
       vi.mocked(symmetricDecrypt).mockResolvedValueOnce(JSON.stringify(["abcde-12345"]));
       const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE-12345" });
@@ -66,22 +75,26 @@ describe("twoFactorVerifyBeforeHandler", () => {
     });
 
     // Better Auth's backup-code endpoint doesn't check `verified`: a pending setup's codes were never shown.
+    // At sign-in a pending setup sits beside a 6.2 one (2FA on); in settings it is a first setup (2FA off).
     test.each([
-      ["at sign-in", false],
-      ["with a session", true],
-    ])("refuses a pending setup %s without reading its codes or forwarding the code", async (_, session) => {
-      if (session) withSession();
-      prisma.user.findUnique.mockResolvedValueOnce(
-        userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
-      );
-      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
+      ["at sign-in", false, true],
+      ["with a session", true, false],
+    ])(
+      "refuses a pending setup %s without reading its codes or forwarding the code",
+      async (_, session, twoFactorEnabled) => {
+        if (session) withSession();
+        prisma.user.findUnique.mockResolvedValueOnce(
+          userRow({ twoFactorEnabled, twoFactor: { ...twoFactorRow, verified: false } }) as never
+        );
+        const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
 
-      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
-        statusCode: 400,
-        body: { code: "BACKUP_CODES_NOT_ENABLED" },
-      });
-      expect(symmetricDecrypt).not.toHaveBeenCalled();
-    });
+        await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+          statusCode: 400,
+          body: { code: "BACKUP_CODES_NOT_ENABLED" },
+        });
+        expect(symmetricDecrypt).not.toHaveBeenCalled();
+      }
+    );
 
     test("at sign-in, answers a locked account with the lock error before reading unreadable codes", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(

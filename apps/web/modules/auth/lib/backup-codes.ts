@@ -32,8 +32,8 @@ const compactOf = (input: string): string => input.trim().replaceAll(/[\s-]/g, "
  * `randomBytes().toString("hex")` and hyphenated when copied into Better Auth's row, and Better Auth generates new
  * ones with `generateBackupCodes` below. A code that isn't hex keeps its case: Better Auth's own mixed-case
  * default could only have been written by its raw `/two-factor/enable` on releases that left it open, and
- * lowercasing it would make it unusable. Such a code that happens to be all hex with an uppercase A–F is
- * lowercased here too; the verify hook checks it as typed first (`backupCodeAsTyped`).
+ * lowercasing it would make it unusable. The verify hook checks every code of such a list as typed
+ * (`backupCodeAsTyped`), so this is never applied to one.
  *
  * Any other length comes back as typed: it can't be a code, so Better Auth fails it and counts it toward
  * the attempt budget and the lockout like any other wrong code.

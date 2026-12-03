@@ -17,7 +17,11 @@ import {
 } from "./better-auth-two-factor-errors";
 import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
-import { TWO_FACTOR_UNREADABLE_CODE, TWO_FACTOR_UNREADABLE_MESSAGE } from "./two-factor-error-codes";
+import {
+  TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
+  TWO_FACTOR_UNREADABLE_CODE,
+  TWO_FACTOR_UNREADABLE_MESSAGE,
+} from "./two-factor-error-codes";
 import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
@@ -135,21 +139,39 @@ const resolveVerifyingUserId = async (
 };
 
 /**
- * Whether the sign-in challenge has attempts left, read the way Better Auth's `beginAttempt` reads them
- * (a missing or unparsable count is spent) but without consuming the count. Checked before the hook
- * claims a step: a correct code that Better Auth then refuses as out of attempts would still have spent
- * its step, and the user's next challenge would refuse that same code as reused.
+ * The sign-in challenge's attempts, read the way Better Auth's `beginAttempt` reads them (an unparsable
+ * count is spent) but without consuming the count. Checked before the hook claims a step: a correct code
+ * that Better Auth then refuses as out of attempts would still have spent its step, and the user's next
+ * challenge would refuse that same code as reused.
+ *
+ * A missing counter is not a spent one: Better Auth takes the counter while it checks a code and puts it
+ * back after, so it is missing while another code for the same challenge is in flight (a double submit).
+ * A challenge that ran out of attempts loses its cookie's verification value too, so it never gets here.
  */
-const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string): Promise<boolean> => {
+const readChallengeAttempts = async (
+  ctx: AuthHookContext,
+  challenge: string
+): Promise<"left" | "spent" | "in_flight"> => {
   const counter = await ctx.context.internalAdapter.findVerificationValue(`2fa-attempts-${challenge}`);
-  const attempts = Number(counter?.value);
-  return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE;
+  if (!counter) return "in_flight";
+  const attempts = Number(counter.value);
+  return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE
+    ? "left"
+    : "spent";
 };
+
+/** Another code for the same challenge is being checked: try again, with nothing claimed or counted. */
+const checkInProgressError = (): APIError =>
+  new APIError("CONFLICT", {
+    message: "Another code for this sign-in is still being checked. Try again.",
+    code: TWO_FACTOR_CHECK_IN_PROGRESS_CODE,
+  });
 
 /**
  * Whether a sign-in code must be refused unclaimed because its challenge is out of attempts. The attempt
  * is still recorded: Better Auth answers `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits
- * as `locked`.
+ * as `locked`. While another code for the challenge is in flight, the request is refused here instead,
+ * before Better Auth could count it against attempts the other request may still give back.
  */
 const refusesSpentChallenge = async (
   ctx: AuthHookContext,
@@ -157,7 +179,9 @@ const refusesSpentChallenge = async (
   verifiedWith: SignInAttempt["verifiedWith"] = "authenticatorCode"
 ): Promise<boolean> => {
   if (verifying.challenge === undefined) return false;
-  if (await challengeHasAttemptsLeft(ctx, verifying.challenge)) return false;
+  const attempts = await readChallengeAttempts(ctx, verifying.challenge);
+  if (attempts === "left") return false;
+  if (attempts === "in_flight") throw checkInProgressError();
   const { user } = verifying;
   signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith });
   return true;
@@ -337,15 +361,19 @@ const readStoredBackupCodes = async (ctx: AuthHookContext, encrypted: string): P
 };
 
 /**
- * The form of a typed backup code to check: `normalizeBackupCodeInput`, unless the code as typed (case
- * kept) is stored that way. Only a code that is all hex with an uppercase letter reads differently either
- * way: a Better Auth mixed-case default that happens to be hex.
+ * Whether a stored list is one Better Auth's own default generator wrote (letters of either case), not
+ * Formbricks' lowercase hex. Decided from the whole list, not from whether the typed code is in it, so a
+ * spelling that spent one code can't fall back to another that differs from it only in case.
  */
-const backupCodeToCheck = (code: string, stored: readonly string[] | null): string => {
-  const normalized = normalizeBackupCodeInput(code);
-  const asTyped = backupCodeAsTyped(code);
-  return asTyped !== normalized && stored?.includes(asTyped) ? asTyped : normalized;
-};
+const isMixedCaseList = (stored: readonly string[]): boolean =>
+  stored.some((code) => /[^0-9a-f-]/.test(code));
+
+/**
+ * The form of a typed backup code to check: as typed, case kept, against a Better Auth mixed-case list,
+ * which Better Auth compares exactly; otherwise `normalizeBackupCodeInput`, which lowercases hex.
+ */
+const backupCodeToCheck = (code: string, stored: readonly string[] | null): string =>
+  stored && isMixedCaseList(stored) ? backupCodeAsTyped(code) : normalizeBackupCodeInput(code);
 
 /**
  * `/two-factor/verify-backup-code`: copy an old setup if the row is missing, refuse codes that can't be

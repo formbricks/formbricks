@@ -72,9 +72,21 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(claimTotpStep).toHaveBeenCalledOnce();
     });
 
+    // Better Auth takes the counter while it checks another code for the same challenge: this one is
+    // refused as retryable, never rewritten to a code Better Auth would count once the counter is back.
+    test("at sign-in, refuses a code as retryable while another code for the challenge is in flight", async () => {
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", null);
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 409,
+        body: { code: "TWO_FACTOR_CHECK_IN_PROGRESS" },
+      });
+      expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
     test.each([
       ["has used its five attempts", 5],
-      ["has no attempt counter", null],
+      ["has an unparsable attempt counter", "many"],
     ])(
       "at sign-in, neither evaluates nor claims a code when the challenge %s",
       async (_case, attemptsUsed) => {

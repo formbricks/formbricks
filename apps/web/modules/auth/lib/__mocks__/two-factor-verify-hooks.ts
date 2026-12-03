@@ -64,7 +64,7 @@ export const hookContext = (
   path: string,
   body: Record<string, unknown>,
   challengeUserId: string | null = "user_1",
-  attemptsUsed: number | null = 0
+  attemptsUsed: number | string | null = 0
 ) => {
   const context = {
     secret: "cookie-secret",
