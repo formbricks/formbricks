@@ -95,7 +95,16 @@ const setup = ({
       const [readable, ...rest] = values as [string[], ...unknown[]];
       const workspaceIds = rest.slice(0, -1) as string[];
       const limit = Number(rest.at(-1));
-      return workspaceIds.flatMap((workspaceId) => {
+      type TRow = {
+        id: string | null;
+        name: string | null;
+        workspaceId: string;
+        status: string;
+        visible: boolean;
+        totalCount: number;
+        hiddenCount: number;
+      };
+      return workspaceIds.flatMap((workspaceId): TRow[] => {
         const ofWorkspace = surveys
           .filter((s) => s.targeted && s.workspaceId === workspaceId)
           .sort((x, y) => x.name.localeCompare(y.name) || x.id.localeCompare(y.id));
