@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import { isSafeIdentifier } from "@formbricks/types/safe-identifier";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
+import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
 import { isReservedFutureDefaultAttributeKey } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import {
   whereAttributeKeysOfDirectory,
@@ -551,9 +552,8 @@ export const upsertDirectoryContactsBulk = async ({
       if (maxAttributeKeys !== undefined) {
         const newKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key)).length;
         if (newKeys > 0) {
-          const current = await tx.contactAttributeKey.count({
-            where: whereAttributeKeysOfDirectory(directory.id),
-          });
+          // Last of the batch's locks, after the contact rows and the per-value locks.
+          const current = await countDirectoryAttributeKeysForCap(tx, directory.id);
           if (current + newKeys > maxAttributeKeys) {
             return refuse({ reason: "too_many_keys", newKeys, max: maxAttributeKeys });
           }

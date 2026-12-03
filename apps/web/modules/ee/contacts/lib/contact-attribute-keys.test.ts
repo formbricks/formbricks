@@ -24,6 +24,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
 vi.mock("@formbricks/database", () => ({
   prisma: {
     $queryRaw: vi.fn(),
+    $executeRaw: vi.fn(),
     contactAttributeKey: {
       count: vi.fn(),
       findMany: vi.fn(),
@@ -221,6 +222,10 @@ describe("createContactAttributeKey", () => {
       createContactAttributeKey({ workspaceId, key: "company" }, { maxKeys: 150 })
     ).rejects.toThrow(ContactAttributeKeyLimitError);
     expect(prisma.contactAttributeKey.count).toHaveBeenCalledWith({ where: { directoryId: "directory-1" } });
+    // Counted under the directory's cap lock, taken before the count (ENG-7746).
+    expect(vi.mocked(prisma.$executeRaw).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(prisma.contactAttributeKey.count).mock.invocationCallOrder[0]
+    );
     expect(prisma.contactAttributeKey.create).not.toHaveBeenCalled();
   });
 

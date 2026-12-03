@@ -13,6 +13,7 @@ import {
   type TAttributeKeySegmentUse,
   findSegmentsUsingAttributeKey,
 } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
+import { countDirectoryAttributeKeysForCap } from "./attribute-key-cap";
 import {
   getReservedFutureDefaultAttributeKeyIssue,
   isReservedFutureDefaultAttributeKey,
@@ -162,9 +163,7 @@ export const createContactAttributeKey = async (
       data.workspaceId,
       async (tx, directory) => {
         if (maxKeys !== undefined) {
-          const count = await tx.contactAttributeKey.count({
-            where: whereAttributeKeysOfDirectory(directory.id),
-          });
+          const count = await countDirectoryAttributeKeysForCap(tx, directory.id);
           if (count >= maxKeys) throw new ContactAttributeKeyLimitError(maxKeys);
         }
         return tx.contactAttributeKey.create({
