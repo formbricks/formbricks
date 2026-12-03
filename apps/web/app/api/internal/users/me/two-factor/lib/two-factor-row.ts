@@ -49,6 +49,12 @@ export const clearInertTwoFactorRow = (userId: string): Promise<boolean> =>
  * 2FA on with nothing to check a code against. When the write fails and the flag is still off, the row
  * goes back to pending and the next code confirms it again. If that fails too, the verified row stays with
  * 2FA off, and starting over clears it (`clearInertTwoFactorRow`).
+ *
+ * When even that re-read fails (the database gone for both), whether Better Auth set the flag is unknown, so
+ * this answers "not on": the caller then skips the "2FA is on" mail and sign-out rather than claim a change
+ * that may not have happened, and still passes the new session's cookie through. Either way nothing is left
+ * that locks the user out: off, the row is inert and starting over clears it; on, the authenticator just
+ * confirmed signs in. The failure is logged by user id.
  */
 export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
   try {
@@ -64,7 +70,15 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean> => {
   } catch (error) {
     logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");
   }
-  return settleFailedTurnOn(userId);
+  try {
+    return await settleFailedTurnOn(userId);
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), userId },
+      "2FA confirmed, but whether User.twoFactorEnabled is set couldn't be read"
+    );
+    return false;
+  }
 };
 
 /**
