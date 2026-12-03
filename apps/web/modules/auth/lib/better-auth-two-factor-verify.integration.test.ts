@@ -168,7 +168,8 @@ describe("reused authenticator codes (ENG-7599)", () => {
   test("an earlier step's code, still inside the window, is refused once a later one was accepted", async () => {
     await createUser("older@example.com");
     const secret = await enrol("older@example.com");
-    advanceSteps(1);
+    // Enrolment claimed the step it confirmed on; two steps on, the one before now was never used.
+    advanceSteps(2);
     const previous = codeAt(secret, -1);
 
     expect((await verifyTotp(await challenge("older@example.com"), codeAt(secret))).status).toBe(200);
@@ -204,7 +205,10 @@ describe("reused authenticator codes (ENG-7599)", () => {
       verifyBackupCode(second, backupCodes[0]),
     ]);
 
-    expect(results.filter((res) => res.status === 200)).toHaveLength(1);
+    const statuses = results.map((res) => res.status);
+    expect(statuses.filter((status) => status === 200)).toHaveLength(1);
+    // The other is refused, as spent (401) or as losing the write (409), never a 500.
+    expect([401, 409]).toContain(statuses.find((status) => status !== 200));
     expect(await prisma.session.count()).toBe(1);
     const { backupCodes: left } = await auth.api.viewBackupCodes({ body: { userId } });
     expect(left).toHaveLength(backupCodes.length - 1);

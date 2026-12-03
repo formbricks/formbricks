@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import {
@@ -51,6 +52,47 @@ beforeEach(async () => {
   await resetDb();
 });
 
+type TTx = Prisma.TransactionClient;
+
+/**
+ * Holds the user's row lock (`before` runs under it), starts `competing`, which must wait for that lock,
+ * and once it does runs `whileHeld`, then commits. The competing helper is joined after the holding
+ * transaction ends, failed or not, so it never writes after the test and its rejection is never unhandled.
+ */
+const raceHeldUser = async <T>(
+  userId: string,
+  {
+    before,
+    competing,
+    whileHeld,
+  }: {
+    before?: (tx: TTx) => Promise<unknown>;
+    competing: () => Promise<T>;
+    whileHeld?: (tx: TTx) => Promise<unknown>;
+  }
+): Promise<T> => {
+  let started: Promise<T> | undefined;
+  try {
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUser(tx, userId);
+        await before?.(tx);
+        started = competing();
+        // Joined below; this only keeps a rejection while the lock is held from going unhandled.
+        started.catch(() => undefined);
+        await waitForBlockOn(tx);
+        await whileHeld?.(tx);
+      },
+      { timeout: 15_000 }
+    );
+  } catch (error) {
+    await started?.catch(() => undefined);
+    throw error;
+  }
+  if (!started) throw new Error("the competing helper never started");
+  return started;
+};
+
 describe("clearInertTwoFactorRow", () => {
   test("clears a verified row while 2FA is off, even one that accepted a code", async () => {
     const userId = await seed(false, true);
@@ -69,19 +111,13 @@ describe("clearInertTwoFactorRow", () => {
 
   test("waits for a confirmation that holds the user, then keeps the row it turned on", async () => {
     const userId = await seed(false, true);
-    let cleared: Promise<boolean> | undefined;
 
-    await prisma.$transaction(
-      async (tx) => {
-        await lockUser(tx, userId);
-        cleared = clearInertTwoFactorRow(userId);
-        await waitForBlockOn(tx);
-        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
-      },
-      { timeout: 15_000 }
-    );
+    const cleared = await raceHeldUser(userId, {
+      competing: () => clearInertTwoFactorRow(userId),
+      whileHeld: (tx) => tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } }),
+    });
 
-    expect(await cleared).toBe(false);
+    expect(cleared).toBe(false);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
   });
 });
@@ -108,19 +144,13 @@ describe("turnOnForSignIn", () => {
 
   test("waits for a start-over that holds the user, then leaves 2FA off once the row is gone", async () => {
     const userId = await seed(false, true);
-    let turnedOn: Promise<boolean | null> | undefined;
 
-    await prisma.$transaction(
-      async (tx) => {
-        await lockUser(tx, userId);
-        await tx.twoFactor.deleteMany({ where: { userId } });
-        turnedOn = turnOnForSignIn(userId);
-        await waitForBlockOn(tx);
-      },
-      { timeout: 15_000 }
-    );
+    const turnedOn = await raceHeldUser(userId, {
+      before: (tx) => tx.twoFactor.deleteMany({ where: { userId } }),
+      competing: () => turnOnForSignIn(userId),
+    });
 
-    expect(await turnedOn).toBe(false);
+    expect(turnedOn).toBe(false);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: false }, row: null });
   });
 });
@@ -144,22 +174,17 @@ describe("finishTwoFactorRemoval", () => {
 
   test("waits for a confirmation that holds the user while the row goes, then turns 2FA off", async () => {
     const userId = await seed(false, true);
-    let finished: Promise<void> | undefined;
 
     // A confirmation sets the flag (under the lock) and Better Auth's disable deletes the row (without it),
     // folded into one transaction.
-    await prisma.$transaction(
-      async (tx) => {
-        await lockUser(tx, userId);
-        finished = finishTwoFactorRemoval(userId);
-        await waitForBlockOn(tx);
+    await raceHeldUser(userId, {
+      competing: () => finishTwoFactorRemoval(userId),
+      whileHeld: async (tx) => {
         await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
         await tx.twoFactor.deleteMany({ where: { userId } });
       },
-      { timeout: 15_000 }
-    );
+    });
 
-    await finished;
     expect(await state(userId)).toEqual({
       user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
       row: null,
@@ -198,19 +223,13 @@ describe("settleFailedTurnOn", () => {
 
   test("waits for a confirmation that holds the user and turns 2FA on, then keeps its verified row", async () => {
     const userId = await seed(false, true);
-    let settled: Promise<boolean> | undefined;
 
-    await prisma.$transaction(
-      async (tx) => {
-        await lockUser(tx, userId);
-        settled = settleFailedTurnOn(userId);
-        await waitForBlockOn(tx);
-        await tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } });
-      },
-      { timeout: 15_000 }
-    );
+    const settled = await raceHeldUser(userId, {
+      competing: () => settleFailedTurnOn(userId),
+      whileHeld: (tx) => tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } }),
+    });
 
-    expect(await settled).toBe(true);
+    expect(settled).toBe(true);
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
   });
 });
@@ -232,6 +251,27 @@ describe("settleFailedConfirmation", () => {
       user: { twoFactorEnabled: true, twoFactorSecret: "legacy-secret", backupCodes: "legacy-codes" },
       row: null,
     });
+  });
+
+  test("changes nothing when 2FA is off with a pending row: none of Better Auth's writes landed", async () => {
+    const userId = await seed(false, false);
+    expect(await settleFailedConfirmation(userId)).toBe("unchanged");
+    expect(await state(userId)).toMatchObject({
+      user: { twoFactorEnabled: false },
+      row: { verified: false },
+    });
+  });
+
+  test("waits for a confirmation that holds the user and marks the row verified, then keeps 2FA on", async () => {
+    const userId = await seed(true, false);
+
+    const settled = await raceHeldUser(userId, {
+      competing: () => settleFailedConfirmation(userId),
+      whileHeld: (tx) => tx.twoFactor.update({ where: { userId }, data: { verified: true } }),
+    });
+
+    expect(settled).toBe("confirmed");
+    expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
   });
 
   test("reports a verified row as confirmed, changing nothing", async () => {
