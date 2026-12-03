@@ -75,6 +75,32 @@ describe("applyExcelExport: an export 6.2 wrote (format 1, ENG-7065)", () => {
     expect((elementOf(applied.survey, "open").placeholder as Record<string, string>).default).toBe(
       "Write here"
     );
+    expect(applied.issues).toEqual([{ code: "texts_updated", severity: "info", params: { count: 1 } }]);
+  });
+
+  test("reports a language the survey gained after a 6.2 export as having no column", async () => {
+    const plain = { ...structuredClone(SURVEY), languages: [] } as TSurvey;
+    const applied = await importSheet(
+      (rows) => {
+        rows[rowOf(rows, "element.open.placeholder")][EN] = "Write here";
+        return rows;
+      },
+      { bytes: earlier(plain) }
+    );
+
+    expect(elementOf(applied.survey, "open").placeholder).toEqual({
+      default: "Write here",
+      de: "Hier tippen",
+    });
+    expect(applied.issues).toEqual(
+      expect.arrayContaining([
+        {
+          code: "sheet_language_skipped",
+          severity: "warning",
+          params: { code: "de", cause: "column_missing" },
+        },
+      ])
+    );
   });
 
   test("never writes a column a reviewer added to a survey without languages into its text, and reports it", async () => {

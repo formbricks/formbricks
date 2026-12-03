@@ -45,8 +45,9 @@ export const getTextKeys = (
     if (key === null) skipped.push({ code, cause: "not_in_survey" });
     else taken.add(key);
   });
-  // A 6.2 export names its columns in its header only: a survey language no column writes had its header
-  // changed (or was added since the export), and is reported as this version's export reports it.
+  // A 6.2 export names its columns in its header only, so a survey language no column writes is reported
+  // as a missing column: its header was changed, or the language was added since the export, which a
+  // header can't tell apart. This version's export reports only the languages its meta sheet lists.
   const written = new Set(keys.values());
   const missing =
     read.locale === null

@@ -160,7 +160,8 @@ const EARLIER_FIRST_LANGUAGE_COLUMN = 3;
  * nothing after the code, else the first. Another, such as a reviewer's `Deutsch (de) – geprüft` beside
  * the exported `Deutsch (de)`, or a plain copy of the default language's column, never writes its texts.
  * `(default)` names no language: 6.2 never wrote it, and read as a code it would write over the default
- * text. Each column left unread this way is returned in `ignored`, by its header, for the import to report. A code is only checked against the survey's languages when the sheet is applied, so a column
+ * text. Each column left unread this way is returned in `ignored`, by its header, for the import to
+ * report. A code is only checked against the survey's languages when the sheet is applied, so a column
  * naming none of them is reported, never written. The one rule the server's reader and the import
  * dialog's check in the browser share.
  */
