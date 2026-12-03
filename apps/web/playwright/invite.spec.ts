@@ -2,17 +2,22 @@ import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import type { UserFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
-import { JOURNEY_PASSWORD, VERIFICATION_REQUESTED_URL, submitSignupForm } from "./utils/auth-forms";
+import {
+  JOURNEY_PASSWORD,
+  VERIFICATION_REQUESTED_URL,
+  submitSignupForm,
+  uniqueEmail,
+} from "./utils/auth-forms";
 import { waitForEmailLink } from "./utils/mailbox";
 
 /**
- * Invites the address through the real UI as the signed-in `inviter`, with the dialog's default role, and
- * returns the link the inviter would share.
+ * Invites the address through the real UI as the signed-in `inviter` and returns the link the inviter would
+ * share. `roleLabel` picks the organization role; without it the dialog's default stays.
  */
 const inviteAndCopyLink = async (
   page: Page,
   inviter: UserFixture,
-  { name, email }: { name: string; email: string }
+  { name, email, roleLabel }: { name: string; email: string; roleLabel?: string }
 ): Promise<string> => {
   // Navigate by the fixture's known workspace id rather than waiting on the post-login landing page, which
   // differs depending on whether the workspace has any surveys.
@@ -25,14 +30,25 @@ const inviteAndCopyLink = async (
   const inviteDialog = page.getByRole("dialog");
   await inviteDialog.getByLabel("Full Name").fill(name);
   await inviteDialog.getByLabel("Email").fill(email);
+  if (roleLabel) {
+    await inviteDialog.getByRole("combobox").first().click();
+    await page.getByRole("option", { name: new RegExp(`^${roleLabel}`) }).click();
+  }
   await page.getByRole("button", { name: "Invite", exact: true }).click();
   await expect(page.locator(".formbricks__toast__success")).toBeVisible({ timeout: 15000 });
 
   const invitedMemberInfo = page.getByTestId("members-table").getByRole("row").filter({ hasText: email });
   await expect(invitedMemberInfo).toBeVisible({ timeout: 10000 });
-  await invitedMemberInfo.getByTestId("member-row-menu").click();
-  await page.getByRole("menuitem", { name: "Share invite link" }).click();
-  const inviteLink = await (await page.waitForSelector("#inviteLinkText")).inputValue();
+  // The table refetches after the invite and can re-render under an open row menu, closing it before the
+  // click lands. Open the menu again until the share dialog shows.
+  const inviteLinkText = page.locator("#inviteLinkText");
+  await expect(async () => {
+    await page.keyboard.press("Escape");
+    await invitedMemberInfo.getByTestId("member-row-menu").click();
+    await page.getByRole("menuitem", { name: "Share invite link" }).click({ timeout: 2_000 });
+    await expect(inviteLinkText).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  const inviteLink = await inviteLinkText.inputValue();
   expect(inviteLink).toBeTruthy();
   return inviteLink;
 };
@@ -43,16 +59,14 @@ test.describe("Invite acceptance", () => {
     users,
     browser,
   }) => {
-    const inviteeEmail = `invitee-new-${test.info().workerIndex}-${Date.now()}@example.com`;
+    const inviteeEmail = uniqueEmail("invitee-new");
     const inviter = await users.create({ skipSurveySeed: true });
     await inviter.login();
 
     const inviteLink = await test.step("invite the address and copy the link", () =>
-      inviteAndCopyLink(page, inviter, { name: "New Invitee", email: inviteeEmail }));
-    const { role: invitedRole } = await prisma.invite.findFirstOrThrow({
-      where: { email: inviteeEmail, organizationId: inviter.organizationId },
-      select: { role: true },
-    });
+      // Manager: neither the dialog's default (member) nor what creating an organization gives (owner), so
+      // only a role carried over from the invite can produce it.
+      inviteAndCopyLink(page, inviter, { name: "New Invitee", email: inviteeEmail, roleLabel: "Manager" }));
 
     // A separate context so the invitee is anonymous.
     const inviteeContext = await browser.newContext();
@@ -82,12 +96,12 @@ test.describe("Invite acceptance", () => {
       await inviteeContext.close();
     }
 
-    // Joined the inviting organization only, with the role the invite carried, and the invite is spent.
+    // Joined the inviting organization only, as the manager it was invited as, and the invite is spent.
     const invitee = await prisma.user.findUniqueOrThrow({
       where: { email: inviteeEmail },
       select: { memberships: { select: { organizationId: true, role: true } } },
     });
-    expect(invitee.memberships).toEqual([{ organizationId: inviter.organizationId, role: invitedRole }]);
+    expect(invitee.memberships).toEqual([{ organizationId: inviter.organizationId, role: "manager" }]);
     expect(await prisma.invite.count({ where: { email: inviteeEmail } })).toBe(0);
   });
 

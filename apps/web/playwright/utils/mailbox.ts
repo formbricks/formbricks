@@ -59,7 +59,7 @@ const linksIn = (message: MailHogMessage): string[] => {
 export const waitForEmailLink = async (
   address: string,
   link: RegExp,
-  { since = new Date(0), timeout = 30_000 }: { since?: Date; timeout?: number } = {}
+  { since = new Date(0) }: { since?: Date } = {}
 ): Promise<string> => {
   let found: string | undefined;
   await expect
@@ -71,11 +71,8 @@ export const waitForEmailLink = async (
         found = messages.flatMap(linksIn).find((href) => link.test(href));
         return found;
       },
-      { message: `an email to ${address} with a link matching ${String(link)}`, timeout }
+      { message: `an email to ${address} with a link matching ${String(link)}`, timeout: 30_000 }
     )
     .toBeDefined();
   return found as string;
 };
-
-/** The number of emails sent to `address` so far. */
-export const countEmailsTo = async (address: string): Promise<number> => (await messagesTo(address)).length;

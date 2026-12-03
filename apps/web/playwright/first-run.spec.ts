@@ -4,7 +4,6 @@ import { test } from "./lib/fixtures";
 import {
   JOURNEY_PASSWORD,
   VERIFICATION_REQUESTED_URL,
-  escapeRegExp,
   logInThroughForm,
   submitSignupForm,
   uniqueEmail,
@@ -55,7 +54,8 @@ test.describe("First run", () => {
         password: JOURNEY_PASSWORD,
       });
       await page.waitForURL(VERIFICATION_REQUESTED_URL);
-      await expect(page.getByText(new RegExp(escapeRegExp(email)))).toBeVisible();
+      await expect(page).not.toHaveURL(/token=undefined/);
+      await expect(page.getByText(email)).toBeVisible();
     });
 
     await test.step("open the verification link from the email in another browser", async () => {

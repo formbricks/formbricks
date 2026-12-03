@@ -1,18 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
 import { type Page, expect } from "@playwright/test";
 import { test } from "./lib/fixtures";
-import { VERIFICATION_REQUESTED_URL, uniqueEmail } from "./utils/auth-forms";
+import { VERIFICATION_REQUESTED_URL, openEmailSignup, uniqueEmail } from "./utils/auth-forms";
 import { clickUntilVisible } from "./utils/click-until";
 import { MOCK_PASSWORD } from "./utils/mock";
 
 const name = "SignUp Flow User";
 const password = MOCK_PASSWORD;
-
-// "Continue with Email" is server-rendered, so a click that lands before hydration does nothing and the
-// form never opens. Click again until the name field shows; once it does, the button is the disabled
-// submit, so it is never clicked a second time.
-const openEmailSignup = (page: Page) =>
-  clickUntilVisible(page.getByText("Continue with Email"), page.getByTestId("signup-name"));
 
 // ENG-2428. The signed-out screens used to be covered by NoMobileOverlay below 640px, so
 // nothing here could run at a phone width. These two guard what removing it bought: the
@@ -41,8 +35,11 @@ test.describe("Signed-out screens on a phone", () => {
       // The email step is what actually fills the card — six SSO buttons, two fields and a
       // captcha only exist once it is expanded.
       await page.goto("/auth/login");
-      await page.getByRole("button", { name: "Log in with Email" }).dispatchEvent("click");
-      await expect(page.getByPlaceholder("work@email.com")).toBeVisible();
+      // Server-rendered: a click before hydration does nothing, so click until the fields show.
+      await clickUntilVisible(
+        page.getByRole("button", { name: "Log in with Email" }),
+        page.getByPlaceholder("work@email.com")
+      );
       expect(await horizontalOverflow(page), `expanded login at ${width}px`).toBe(0);
     }
   });
