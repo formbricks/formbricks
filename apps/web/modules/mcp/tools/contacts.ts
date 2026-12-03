@@ -88,6 +88,7 @@ export function registerContactTools(server: McpServer): void {
         "The directory's matchingKey (email or userId, from list_workspaces or get_contact_directory) is required; an email or userId another contact holds answers 409 naming it.",
         "Attribute keys must exist (list_contact_attribute_keys); this tool never creates keys.",
         RISKY_NOTE,
+        PERSONAL_DATA_NOTE,
       ].join(" "),
       inputSchema: ZMcpCreateContactInput,
       outputSchema: ZMcpContactOutput,
@@ -127,6 +128,8 @@ export function registerContactTools(server: McpServer): void {
         "Change a contact's attribute values: keys you send are set, null removes a value, keys you leave out stay as they are.",
         "An email or userId another contact holds answers 409 naming it. Pass expectedUpdatedAt (the contact's updatedAt) to refuse the change with 409 if it changed since you read it.",
         RISKY_NOTE,
+        // It answers with the whole contact, values it didn't send included.
+        PERSONAL_DATA_NOTE,
       ].join(" "),
       inputSchema: ZMcpUpdateContactInput,
       outputSchema: ZMcpContactOutput,
