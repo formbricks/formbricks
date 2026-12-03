@@ -61,16 +61,23 @@ describe("acquireLock", () => {
     expect(mocks.tryLock.mock.calls.length).toBeGreaterThan(2);
   });
 
-  test("starts no attempt once the wait is over, even when the key has just been freed", async () => {
+  test("answers busy as soon as no retry fits inside the wait, never trying past it", async () => {
     vi.useFakeTimers();
-    mocks.tryLock
-      .mockResolvedValueOnce({ ok: true, data: false })
-      .mockResolvedValue({ ok: true, data: true });
+    mocks.tryLock.mockResolvedValue({ ok: true, data: false });
 
-    const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 250 }, LABEL);
-    await vi.advanceTimersByTimeAsync(260);
+    const pending = acquireLock(KEY, { ttlMs: 60_000, waitMs: 1_000 }, LABEL);
+    await vi.advanceTimersByTimeAsync(750);
 
+    // Tried at 0, 250, 500 and 750 ms; a retry at 1,000 ms would start as the wait ends.
     expect(await pending).toEqual({ status: "busy" });
+    expect(mocks.tryLock).toHaveBeenCalledTimes(4);
+  });
+
+  test("with a wait shorter than one retry, tries once", async () => {
+    vi.useFakeTimers();
+    mocks.tryLock.mockResolvedValue({ ok: true, data: false });
+
+    expect(await acquireLock(KEY, { ttlMs: 60_000, waitMs: 250 }, LABEL)).toEqual({ status: "busy" });
     expect(mocks.tryLock).toHaveBeenCalledOnce();
   });
 

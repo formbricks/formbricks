@@ -65,10 +65,11 @@ export const acquireLock = async (
     }
     if (result.data) return { status: "acquired", release: () => releaseLock(key, token, label) };
 
-    const remainingMs = deadline - performance.now();
-    if (remainingMs <= 0) return { status: "busy" };
-    await sleep(Math.min(LOCK_RETRY_INTERVAL_MS, remainingMs));
-    // A timer can fire late: no attempt starts once the wait is over.
+    // No attempt starts once the wait is over, so a retry that wouldn't fit inside it ends the wait now,
+    // instead of sleeping to the deadline for nothing.
+    if (deadline - performance.now() <= LOCK_RETRY_INTERVAL_MS) return { status: "busy" };
+    await sleep(LOCK_RETRY_INTERVAL_MS);
+    // A timer can fire late.
     if (performance.now() >= deadline) return { status: "busy" };
   }
 };
