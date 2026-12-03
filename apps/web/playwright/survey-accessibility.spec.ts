@@ -152,15 +152,12 @@ const scan = async (page: Page, variant: string, card: string, failSink: Violati
  */
 const selectControl = async (control: Locator): Promise<void> => {
   if ((await control.count()) === 0) return;
-  const tagName = await control.evaluate((el) => el.tagName.toLowerCase()).catch(() => "");
-  if (tagName === "input") {
-    const label = control.locator("xpath=ancestor::label[1]");
-    if ((await label.count()) > 0) {
-      await label.click({ timeout: ACTION_TIMEOUT }).catch(() => undefined);
-    }
-  } else {
-    await control.click({ timeout: ACTION_TIMEOUT }).catch(() => undefined);
-  }
+  const tagName = await control.evaluate((el) => el.tagName.toLowerCase());
+  // A control the walker found must take the click: a swallowed failure would leave a required
+  // field empty and surface later as a misleading stall.
+  await (tagName === "input" ? control.locator("xpath=ancestor::label[1]") : control).click({
+    timeout: ACTION_TIMEOUT,
+  });
 };
 
 /**
@@ -225,7 +222,7 @@ const answerCurrentCard = async (card: Locator): Promise<void> => {
     .filter({ hasNot: card.locator('[aria-label*="Powered"]') })
     .first();
   if (await pictureChoice.isVisible().catch(() => false)) {
-    await pictureChoice.click({ timeout: ACTION_TIMEOUT }).catch(() => undefined);
+    await pictureChoice.click({ timeout: ACTION_TIMEOUT });
   }
 
   // Date picker: the calendar renders inline (no trigger to open). Click an enabled
@@ -237,7 +234,7 @@ const answerCurrentCard = async (card: Locator): Promise<void> => {
     const preferredIndex = dayCount > 10 ? 10 : 0;
     const target = dayCells.nth(preferredIndex);
     if (await target.isVisible().catch(() => false)) {
-      await target.click({ timeout: ACTION_TIMEOUT }).catch(() => undefined);
+      await target.click({ timeout: ACTION_TIMEOUT });
     }
   }
 };
@@ -249,11 +246,12 @@ const answerCurrentCard = async (card: Locator): Promise<void> => {
 // with `tabindex="-1"`. We therefore target the focusable nav button to find the
 // active card, which avoids matching a peeking card such as `questionCard--1`.
 //
-// The Submit/Next/Finish button always carries the `border-submit-button-border`
-// class (primary variant in packages/surveys), so we match on that instead of the
-// button label — the label is localized (e.g. Arabic "التالي" in the RTL variant)
-// and a text match would silently fail to find the button there.
-const ADVANCE_BUTTON_SELECTOR = 'button.border-submit-button-border:not([tabindex="-1"])';
+// The Submit/Next/Finish button is found by its public styling hook
+// (`data-fb-part="button-primary"`, packages/survey-ui lib/parts.ts) instead of its label: the
+// label is localized (e.g. Arabic "التالي" in the RTL variant), so a name match would silently
+// miss it there. An external CTA renders the same hook on its in-card button, which comes first
+// in the DOM; the card's action row comes last, hence `.last()` in `advanceButton`.
+const ADVANCE_BUTTON_SELECTOR = 'button[data-fb-part="button-primary"]:not([tabindex="-1"])';
 
 const advanceButtonOnPage = (page: Page): Locator => page.locator(ADVANCE_BUTTON_SELECTOR);
 
@@ -267,7 +265,7 @@ const getActiveCardId = async (page: Page): Promise<string | null> => {
   return card.getAttribute("id");
 };
 
-const advanceButton = (card: Locator): Locator => card.locator(ADVANCE_BUTTON_SELECTOR);
+const advanceButton = (card: Locator): Locator => card.locator(ADVANCE_BUTTON_SELECTOR).last();
 
 // The ending card renders its (fixture-controlled) headline as an <h2>; that is a stable
 // positive signal that the survey completed (unlike "no nav button", which is also briefly
@@ -433,7 +431,7 @@ const walkAndScan = async (
 
     await answerCurrentCard(card);
 
-    const advance = advanceButton(card).first();
+    const advance = advanceButton(card);
     await expect(
       advance,
       `advance button should be present on ${cardId} for variant "${variant}"`
@@ -487,7 +485,7 @@ const openFirstQuestionCard = async (page: Page, surveyUrl: string): Promise<str
   const welcomeCardId = await welcomeCard.getAttribute("id");
   expect(welcomeCardId, "welcome card should have an id").toBeTruthy();
 
-  await advanceButton(welcomeCard).first().click({ timeout: ACTION_TIMEOUT });
+  await advanceButton(welcomeCard).click({ timeout: ACTION_TIMEOUT });
 
   const firstCardId = await waitForCardTransition(page, welcomeCardId ?? "");
   expect(firstCardId, "should land on the first question card after the welcome card").toBeTruthy();
@@ -519,7 +517,7 @@ const blockCalEmbedRequests = async (page: Page): Promise<void> => {
  * assertions — unlike `walkAndScan`, which only needs to know it moved.
  */
 const advanceToNextCard = async (page: Page, fromCardId: string): Promise<string> => {
-  const advance = advanceButton(page.locator(`[id="${fromCardId}"]`)).first();
+  const advance = advanceButton(page.locator(`[id="${fromCardId}"]`));
   await expect(advance, `advance button should be present on ${fromCardId}`).toBeVisible({
     timeout: ACTION_TIMEOUT,
   });
@@ -562,61 +560,106 @@ test.describe("Survey accessibility (axe-core) @slow", () => {
     seeded ??= await seedAccessibilitySurveys(users, configuredAppUrl());
   });
 
-  test("desktop: full walk has no WCAG AA violations", async ({ page }) => {
+  /**
+   * The desktop walk, plus the three states it cannot reach by walking forward: the heading structure
+   * (ENG-2336, WCAG 2.4.6), the empty-submit validation state and the back-navigation state.
+   *
+   * Heading structure is asserted directly because axe cannot gate it: `page-has-heading-one` and
+   * `heading-order` are best-practice rules, so they only WARN in this suite. The three things that can
+   * silently regress are the single h1, the absence of a skipped level, and the two associations the
+   * heading wrapper had to preserve (`htmlFor` on the nested label, and `headlineId` still naming the
+   * radiogroup through aria-labelledby).
+   */
+  test("desktop: full walk, headings, empty submit and back navigation have no WCAG AA violations", async ({
+    page,
+  }) => {
     test.setTimeout(180_000);
+    const widget = page.locator("#fbjs");
     const violations: ViolationRow[] = [];
-    await walkAndScan(page, "desktop", surveys().surveyUrl, violations);
-    reportAndAssert("desktop", violations);
-  });
 
-  test("desktop: empty-submit validation state has no WCAG AA violations", async ({ page }) => {
-    test.setTimeout(120_000);
-    const firstCardId = await openFirstQuestionCard(page, surveys().surveyUrl);
-    const firstCard = page.locator(`[id="${firstCardId}"]`);
-
-    // Submit the (required) first card empty to surface validation error states.
-    const nextBtn = advanceButton(firstCard).first();
-    await nextBtn.click({ timeout: ACTION_TIMEOUT });
-
-    // The required-field error must keep us on the same card — assert no advance.
-    await expect(page.locator(`[id="${firstCardId}"]`)).toBeVisible({ timeout: ACTION_TIMEOUT });
-    expect(await getActiveCardId(page), "empty submit must not advance past the required first card").toBe(
-      firstCardId
-    );
-    const violations: ViolationRow[] = [];
-    await waitForCardSettled(page, firstCardId);
-    await scan(page, "desktop-empty-submit", "first-card-validation", violations);
-    reportAndAssert("desktop-empty-submit", violations);
-  });
-
-  test("desktop: back-navigation state has no WCAG AA violations", async ({ page }) => {
-    test.setTimeout(120_000);
-    const firstCardId = await openFirstQuestionCard(page, surveys().surveyUrl);
-    const firstCard = page.locator(`[id="${firstCardId}"]`);
-
-    await answerCurrentCard(firstCard);
-    await advanceButton(firstCard).first().click({ timeout: ACTION_TIMEOUT });
-
-    // Wait until the active card changes (we moved forward), then go Back.
-    await waitForCardTransition(page, firstCardId);
-
-    const backBtn = page.getByRole("button", { name: "Back" }).first();
-    await expect(backBtn, "back button should be available after advancing").toBeVisible({
-      timeout: ACTION_TIMEOUT,
+    await test.step("full walk", async () => {
+      await walkAndScan(page, "desktop", surveys().surveyUrl, violations);
     });
-    await backBtn.click({ timeout: ACTION_TIMEOUT });
 
-    // Assert we actually returned to the first card as the ACTIVE card (prove back-nav worked).
-    await expect
-      .poll(() => getActiveCardId(page), {
-        message: "back navigation should return to the first question card",
-        timeout: CARD_TIMEOUT,
-      })
-      .toBe(firstCardId);
-    const violations: ViolationRow[] = [];
-    await waitForCardSettled(page, firstCardId);
-    await scan(page, "desktop-back-nav", "first-card-after-back", violations);
-    reportAndAssert("desktop-back-nav", violations);
+    let firstCardId = "";
+
+    await test.step("one h1 names the survey, card headlines are h2", async () => {
+      await page.goto(surveys().surveyUrl, { waitUntil: "domcontentloaded" });
+      const welcomeCard = activeCard(page).first();
+      await expect(welcomeCard, "welcome card should render").toBeVisible({ timeout: CARD_TIMEOUT });
+      const welcomeCardId = await welcomeCard.getAttribute("id");
+      expect(welcomeCardId, "welcome card should have an id").toBeTruthy();
+
+      // One h1 for the whole survey, carrying the survey name. Without it every card headline is an
+      // orphaned h2 and heading navigation gives the respondent no idea what they are answering.
+      await expect(widget.getByRole("heading", { level: 1 })).toHaveText(A11Y_SURVEY_NAME);
+      // Nothing deeper than h2 anywhere, so h1 -> h2 cannot become a skipped level.
+      await expect(widget.locator("h3, h4, h5, h6")).toHaveCount(0);
+      await expect(
+        page.getByRole("heading", { level: 2, name: WELCOME_CARD_HEADLINE }),
+        "welcome card headline should be an h2, not a styled div"
+      ).toBeVisible();
+
+      firstCardId = await advanceToNextCard(page, welcomeCardId ?? "");
+      const firstCard = page.locator(`[id="${firstCardId}"]`);
+
+      // Still exactly one h1 on a question card: the heading lives on the container, so the stacked
+      // layout's peeking cards must not each contribute their own.
+      await expect(widget.getByRole("heading", { level: 1 })).toHaveCount(1);
+
+      // The open-text prompt is an h2 that WRAPS the <label> bound to the input. If a future refactor
+      // turns the label itself into the heading, the input loses its accessible name — hence both
+      // halves are asserted: the heading contains a real label[for], and the input resolves by label.
+      const promptHeading = firstCard.getByRole("heading", { level: 2, name: OPEN_TEXT_HEADLINE });
+      await expect(promptHeading).toBeVisible();
+      await expect(promptHeading.locator("label[for]")).toHaveCount(1);
+      await expect(firstCard.getByLabel(OPEN_TEXT_HEADLINE)).toBeVisible();
+    });
+
+    await test.step("empty submit keeps the required first card and shows its error state", async () => {
+      const firstCard = page.locator(`[id="${firstCardId}"]`);
+      await advanceButton(firstCard).click({ timeout: ACTION_TIMEOUT });
+
+      // The required-field error must keep us on the same card — assert no advance.
+      await expect(firstCard).toBeVisible({ timeout: ACTION_TIMEOUT });
+      expect(await getActiveCardId(page), "empty submit must not advance past the required first card").toBe(
+        firstCardId
+      );
+      await waitForCardSettled(page, firstCardId);
+      await scan(page, "desktop-empty-submit", "first-card-validation", violations);
+    });
+
+    await test.step("back navigation returns to the first card", async () => {
+      const firstCard = page.locator(`[id="${firstCardId}"]`);
+      await answerCurrentCard(firstCard);
+      await advanceToNextCard(page, firstCardId);
+
+      // The single-select card's radiogroup is named through aria-labelledby pointing at the headline
+      // id, which now sits on an element nested inside the h2.
+      await expect(
+        page.getByRole("radiogroup", { name: SINGLE_SELECT_HEADLINE }),
+        "the radiogroup must still be named by its headline via aria-labelledby"
+      ).toBeVisible({ timeout: CARD_TIMEOUT });
+      await expect(page.getByRole("heading", { level: 2, name: SINGLE_SELECT_HEADLINE })).toBeVisible();
+
+      const backBtn = page.getByRole("button", { name: "Back" }).first();
+      await expect(backBtn, "back button should be available after advancing").toBeVisible({
+        timeout: ACTION_TIMEOUT,
+      });
+      await backBtn.click({ timeout: ACTION_TIMEOUT });
+
+      // Assert we actually returned to the first card as the ACTIVE card (prove back-nav worked).
+      await expect
+        .poll(() => getActiveCardId(page), {
+          message: "back navigation should return to the first question card",
+          timeout: CARD_TIMEOUT,
+        })
+        .toBe(firstCardId);
+      await waitForCardSettled(page, firstCardId);
+      await scan(page, "desktop-back-nav", "first-card-after-back", violations);
+    });
+
+    reportAndAssert("desktop", violations);
   });
 
   /**
@@ -742,9 +785,7 @@ test.describe("Survey accessibility (axe-core) @slow", () => {
     await test.step("reaches the ending card", async () => {
       // `advanceToNextCard` is not reused here: the next state is the ending card, which has no
       // card id of its own, so it would fail that helper's "landed on the next card" assertion.
-      await advanceButton(page.locator(`[id="${cardId}"]`))
-        .first()
-        .click({ timeout: ACTION_TIMEOUT });
+      await advanceButton(page.locator(`[id="${cardId}"]`)).click({ timeout: ACTION_TIMEOUT });
       await waitForCardTransition(page, cardId);
       await expect(
         endingCardLocator(page).first(),
@@ -780,63 +821,6 @@ test.describe("Survey accessibility (axe-core) @slow", () => {
       await walkAndScan(page, "dark", surveys().surveyUrl, violations);
       reportAndAssert("dark", violations);
     });
-  });
-
-  /**
-   * Heading structure (ENG-2336, WCAG 2.4.6). axe cannot gate this: `page-has-heading-one` and
-   * `heading-order` are best-practice rules, so they only WARN in this suite. The three things
-   * that can silently regress are asserted directly — the single h1, the absence of a skipped
-   * level, and the two associations the heading wrapper had to preserve (`htmlFor` on the nested
-   * label, and `headlineId` still naming the radiogroup through aria-labelledby).
-   */
-  test("heading structure: one h1 names the survey, card headlines are h2", async ({ page }) => {
-    test.setTimeout(120_000);
-    const widget = page.locator("#fbjs");
-
-    await page.goto(surveys().surveyUrl, { waitUntil: "domcontentloaded" });
-    await expect(activeCard(page).first(), "welcome card should render").toBeVisible({
-      timeout: CARD_TIMEOUT,
-    });
-
-    // One h1 for the whole survey, carrying the survey name. Without it every card headline is an
-    // orphaned h2 and heading navigation gives the respondent no idea what they are answering.
-    await expect(widget.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(widget.getByRole("heading", { level: 1 })).toHaveText(A11Y_SURVEY_NAME);
-
-    // Nothing deeper than h2 anywhere, so h1 -> h2 cannot become a skipped level.
-    await expect(widget.locator("h3, h4, h5, h6")).toHaveCount(0);
-
-    await expect(
-      page.getByRole("heading", { level: 2, name: WELCOME_CARD_HEADLINE }),
-      "welcome card headline should be an h2, not a styled div"
-    ).toBeVisible();
-
-    const firstCardId = await openFirstQuestionCard(page, surveys().surveyUrl);
-    const firstCard = page.locator(`[id="${firstCardId}"]`);
-
-    // Still exactly one h1 on a question card: the heading lives on the container, so the stacked
-    // layout's peeking cards must not each contribute their own.
-    await expect(widget.getByRole("heading", { level: 1 })).toHaveCount(1);
-
-    // The open-text prompt is an h2 that WRAPS the <label> bound to the input. If a future refactor
-    // turns the label itself into the heading, the input loses its accessible name — hence both
-    // halves are asserted: the heading contains a real label[for], and the input resolves by label.
-    const promptHeading = firstCard.getByRole("heading", { level: 2, name: OPEN_TEXT_HEADLINE });
-    await expect(promptHeading).toBeVisible();
-    await expect(promptHeading.locator("label[for]")).toHaveCount(1);
-    await expect(firstCard.getByLabel(OPEN_TEXT_HEADLINE)).toBeVisible();
-
-    // Advance to the single-select card: its radiogroup is named through aria-labelledby pointing at
-    // the headline id, which now sits on an element nested inside the h2.
-    await answerCurrentCard(firstCard);
-    await advanceButton(firstCard).first().click({ timeout: ACTION_TIMEOUT });
-    await waitForCardTransition(page, firstCardId);
-
-    await expect(
-      page.getByRole("radiogroup", { name: SINGLE_SELECT_HEADLINE }),
-      "the radiogroup must still be named by its headline via aria-labelledby"
-    ).toBeVisible({ timeout: CARD_TIMEOUT });
-    await expect(page.getByRole("heading", { level: 2, name: SINGLE_SELECT_HEADLINE })).toBeVisible();
   });
 
   test("rtl multi-language (Arabic): full walk has no WCAG AA violations", async ({ page }) => {

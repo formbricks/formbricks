@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 
 /**
  * ENG-2091: an invitee who already has a Formbricks account used to be sent to "please confirm your
@@ -13,7 +14,7 @@ import { test } from "./lib/fixtures";
  * (ENG-2099).
  */
 test.describe("Invite sign-up with an address that already has an account @slow", async () => {
-  test("routes to login with the invite intact", async ({ page, users, browser }) => {
+  test("routes to login with the invite intact", async ({ page, users, browser, baseURL }) => {
     // The invitee already has a Formbricks account with this address — the precondition for the bug.
     const inviteeEmail = `invitee-existing-${Date.now()}@corporate-example.com`;
     const invitee = await users.create({ email: inviteeEmail, skipSurveySeed: true });
@@ -21,36 +22,28 @@ test.describe("Invite sign-up with an address that already has an account @slow"
     const inviter = await users.create({ skipSurveySeed: true });
     await inviter.login();
 
-    // Invite the address through the real UI, then read the link the inviter would share.
-    const inviteLink = await test.step("Invite the existing user and copy the link", async () => {
-      // Navigate by the fixture's known workspace id rather than waiting on the post-login landing
-      // page, which differs depending on whether the workspace has any surveys.
-      await page.goto(`/workspaces/${inviter.workspaceId}/settings/organization/teams`);
-      await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-      await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
-
-      await page.getByRole("button", { name: "Invite member" }).click();
-      // In the dialog: the page's Member attributes list has a "Copy email" badge too.
-      const inviteDialog = page.getByRole("dialog");
-      await inviteDialog.getByLabel("Full Name").fill("Existing Person");
-      await inviteDialog.getByLabel("Email").fill(inviteeEmail);
-      await page.getByRole("button", { name: "Invite", exact: true }).click();
-      await expect(page.locator(".formbricks__toast__success")).toBeVisible({ timeout: 15000 });
-
-      const invitedMemberInfo = page
-        .getByTestId("members-table")
-        .getByRole("row")
-        .filter({ hasText: inviteeEmail });
-      await expect(invitedMemberInfo).toBeVisible({ timeout: 10000 });
-      await invitedMemberInfo.getByTestId("member-row-menu").click();
-      await page.getByRole("menuitem", { name: "Share invite link" }).click();
-      return (await page.waitForSelector("#inviteLinkText")).inputValue();
+    // The invite is seeded, and its link minted by the same share-links operation the members page's
+    // "Share invite link" calls: sending an invite through the dialog is `organization.spec.ts`.
+    const invite = await prisma.invite.create({
+      data: {
+        email: inviteeEmail,
+        name: "Existing Person",
+        organizationId: inviter.organizationId,
+        creatorId: inviter.id,
+        expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+      },
+      select: { id: true },
     });
-    expect(inviteLink).toBeTruthy();
+    const shareLink = await page.request.post(`/api/internal/invites/${invite.id}/share-links`, {
+      headers: SAME_ORIGIN_HEADERS,
+    });
+    expect(shareLink.ok(), await shareLink.text()).toBe(true);
+    const { data } = (await shareLink.json()) as { data: { inviteToken: string } };
+    const inviteLink = `/invite?token=${data.inviteToken}`;
 
     // A separate context so the invitee is anonymous — the inviter's session would otherwise trip the
     // "email does not match" branch on /invite.
-    const inviteeContext = await browser.newContext();
+    const inviteeContext = await browser.newContext({ baseURL });
     const inviteePage = await inviteeContext.newPage();
     try {
       await inviteePage.goto(inviteLink);

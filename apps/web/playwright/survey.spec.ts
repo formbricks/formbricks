@@ -5,32 +5,50 @@ import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { surveys } from "@/playwright/utils/mock";
-import { test } from "./lib/fixtures";
+import { type Fixtures, test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
 import * as helper from "./utils/helper";
+import { createSurvey, createSurveyFromScratch, createSurveyWithLogic } from "./utils/helper";
+import { buildKitchenSinkQuestions, i18nValue } from "./utils/kitchen-sink";
 import {
-  createSurvey,
-  createSurveyFromScratch,
-  createSurveyWithLogic,
-  isWorkspaceStorageConfigured,
-  uploadImageChoicesForPictureSelection,
-} from "./utils/helper";
-import { seedPublishedSurvey, seedResponse } from "./utils/seed";
+  SEEDED_ENDING_HEADLINE,
+  type TLegacyQuestions,
+  seedPublishedSurvey,
+  seedResponse,
+} from "./utils/seed";
 
 test.beforeEach(async ({ page }) => {
   await helper.mockStorageUploads(page);
 });
 
-// Picture choices are named by position, never by file name (a file name can carry personal data).
-const firstPictureChoiceAlt = "Option 1";
-const secondPictureChoiceAlt = "Option 2";
-// ...unless the creator gave the image alt text (ENG-3417); createAndSubmit sets it on the first choice only.
-const creatorPictureChoiceAlt = surveys.createAndSubmit.pictureSelectQuestion.firstChoiceAltText;
+/** A stored rich-text field (`<p class="fb-editor-paragraph">…`) as the text a respondent reads. */
+const plainText = (value: unknown): string =>
+  typeof value === "string" ? value.replaceAll(/<[^>]+>/g, "").trim() : "";
 
-const selectPictureChoice = async (pictureSelectQuestion: Locator, choiceAlt: string) => {
-  const choiceImage = pictureSelectQuestion.getByRole("img", { name: choiceAlt });
-  await expect(choiceImage).toBeVisible();
-  await choiceImage.click();
+type TStoredElement = Record<string, unknown> & { type: string };
+
+const storedElements = async (surveyId: string) => {
+  const survey = await prisma.survey.findUniqueOrThrow({
+    where: { id: surveyId },
+    select: { welcomeCard: true, blocks: true },
+  });
+  const blocks = survey.blocks as unknown as { elements: TStoredElement[]; logic?: unknown[] }[];
+  return { welcomeCard: survey.welcomeCard as Record<string, unknown>, blocks };
+};
+
+const defaultOf = (value: unknown): string => plainText((value as { default?: string } | undefined)?.default);
+const labelsOf = (list: unknown): string[] =>
+  ((list ?? []) as { label: unknown }[]).map((entry) => defaultOf(entry.label));
+
+const editorSurveyId = (page: Page): string => {
+  const surveyId = /\/surveys\/([^/]+)\/edit/.exec(page.url())?.[1];
+  if (!surveyId) throw new Error(`Unable to parse surveyId from ${page.url()}`);
+  return surveyId;
+};
+
+const saveAsDraft = async (page: Page) => {
+  await page.getByRole("button", { name: "Save as draft", exact: true }).click();
+  await expect(page.getByText("Changes saved.")).toBeVisible();
 };
 
 // The matrix radio input is visually hidden (sr-only), so it never becomes actionable itself;
@@ -41,981 +59,683 @@ const checkMatrixRadio = async (page: Page, name: string) => {
   await expect(radio).toBeChecked();
 };
 
-test.describe("Survey Create & Submit Response without logic", async () => {
-  // 5 minutes
-  test.setTimeout(1000 * 60 * 5);
+const questionCard = (page: Page, index: number): Locator => page.locator(`#questionCard-${index}`);
+const next = (page: Page, index: number, name = "Next") =>
+  questionCard(page, index).getByRole("button", { name, exact: true }).click();
 
-  let url: string | null;
-
-  test("Create survey and submit response", async ({ page, users }) => {
+test.describe("Authoring a survey in the editor", () => {
+  test("a welcome card and five element types are saved as built", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-
     await gotoSurveyList(page, user.workspaceId);
 
-    const workspaceId =
-      user.workspaceId ??
-      (() => {
-        throw new Error("Unable to get workspaceId from user fixture");
-      })();
-    const storageConfigured = await isWorkspaceStorageConfigured(page, workspaceId);
-    test.skip(!storageConfigured, "Storage-dependent survey E2E requires configured file storage.");
+    const params = surveys.createAndSubmit;
+    await createSurvey(page, params);
+    await saveAsDraft(page);
 
-    await test.step("Create Survey", async () => {
-      await createSurvey(page, surveys.createAndSubmit);
-
-      // Save & Publish Survey
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
-
-      await page.locator("#howToSendCardTrigger").click();
-      await expect(page.locator("#howToSendCardOption-link")).toBeVisible();
-      await page.locator("#howToSendCardOption-link").click();
-
-      await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-      await expect(page.getByText("Changes saved.")).toBeVisible();
-
-      await helper.publishSurvey(page);
-      await page.getByLabel("Copy survey link to clipboard").click();
-      url = await page.evaluate("navigator.clipboard.readText()");
+    const { welcomeCard, blocks } = await storedElements(editorSurveyId(page));
+    expect({
+      enabled: welcomeCard.enabled,
+      headline: defaultOf(welcomeCard.headline),
+      subheader: defaultOf(welcomeCard.subheader),
+    }).toEqual({
+      enabled: true,
+      headline: params.welcomeCard.headline,
+      subheader: params.welcomeCard.description,
     });
 
-    await test.step("Submit Survey Response", async () => {
-      await page.goto(url!);
-      await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
+    const elements = blocks.flatMap((block) => block.elements);
+    expect(elements.map((element) => [element.type, defaultOf(element.headline)])).toEqual([
+      ["openText", params.openTextQuestion.question],
+      ["multipleChoiceSingle", params.singleSelectQuestion.question],
+      ["rating", params.ratingQuestion.question],
+      ["pictureSelection", params.pictureSelectQuestion.question],
+      ["matrix", params.matrix.question],
+    ]);
+    const [openText, singleSelect, rating, pictureSelection, matrix] = elements;
 
-      // Welcome Card
-      await expect(
-        page.locator("#questionCard--1").getByText(surveys.createAndSubmit.welcomeCard.headline)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard--1").getByText(surveys.createAndSubmit.welcomeCard.description)
-      ).toBeVisible();
-      await page.locator("#questionCard--1").getByRole("button", { name: "Next" }).click();
+    expect(defaultOf(openText.subheader)).toBe(params.openTextQuestion.description);
+    expect(defaultOf(openText.placeholder)).toBe(params.openTextQuestion.placeholder);
+    expect(labelsOf(singleSelect.choices)).toEqual([...params.singleSelectQuestion.options, "Other"]);
+    expect([defaultOf(rating.lowerLabel), defaultOf(rating.upperLabel)]).toEqual([
+      params.ratingQuestion.lowLabel,
+      params.ratingQuestion.highLabel,
+    ]);
+    // Alt text only on the first choice: the second keeps the positional fallback (ENG-3417).
+    const pictureChoices = pictureSelection.choices as { imageUrl: string; imageAltText?: unknown }[];
+    expect(pictureChoices).toHaveLength(2);
+    expect(pictureChoices.map((choice) => defaultOf(choice.imageAltText))).toEqual([
+      params.pictureSelectQuestion.firstChoiceAltText,
+      "",
+    ]);
+    expect(labelsOf(matrix.rows)).toEqual(params.matrix.rows);
+    expect(labelsOf(matrix.columns)).toEqual(params.matrix.columns);
+  });
 
-      // Open Text Question
-      await expect(page.getByText(surveys.createAndSubmit.openTextQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.openTextQuestion.description)).toBeVisible();
-      await expect(page.getByPlaceholder(surveys.createAndSubmit.openTextQuestion.placeholder)).toBeVisible();
-      await page
-        .getByPlaceholder(surveys.createAndSubmit.openTextQuestion.placeholder)
-        .fill("Open Text answer");
-      await page.locator("#questionCard-0").getByRole("button", { name: "Next" }).click();
+  test("logic built on the Flow tab is saved with its conditions and calculations", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create();
+    await user.login();
+    await gotoSurveyList(page, user.workspaceId);
 
-      // Single Select Question
-      await expect(page.getByText(surveys.createAndSubmit.singleSelectQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.singleSelectQuestion.description)).toBeVisible();
-      for (let i = 0; i < surveys.createAndSubmit.singleSelectQuestion.options.length; i++) {
-        await expect(
-          page
-            .locator("#questionCard-1 label")
-            .filter({ hasText: surveys.createAndSubmit.singleSelectQuestion.options[i] })
-        ).toBeVisible();
+    await createSurveyWithLogic(page, surveys.createWithLogicAndSubmit);
+    await saveAsDraft(page);
+    const surveyId = editorSurveyId(page);
+
+    const survey = await prisma.survey.findUniqueOrThrow({
+      where: { id: surveyId },
+      select: { blocks: true, variables: true },
+    });
+    const variables = survey.variables as { id: string; name: string; type: string }[];
+    expect(variables.map(({ name, type }) => ({ name, type }))).toEqual([
+      { name: "score", type: "number" },
+      { name: "secret", type: "text" },
+    ]);
+    const nameOfVariable = Object.fromEntries(variables.map((variable) => [variable.id, variable.name]));
+
+    type TCondition = {
+      operator?: string;
+      connector?: string;
+      conditions?: TCondition[];
+      rightOperand?: { value: unknown };
+    };
+    type TAction = {
+      objective: string;
+      operator?: string;
+      variableId?: string;
+      target?: string;
+      value?: { value: unknown };
+    };
+    const blocks = survey.blocks as unknown as {
+      elements: { id: string; type: string }[];
+      logic?: { conditions: TCondition; actions: TAction[] }[];
+    }[];
+    const typeOfElement = Object.fromEntries(
+      blocks.flatMap((block) => block.elements.map((element) => [element.id, element.type]))
+    );
+    // The rules as an author reads them: the condition tree by operator and connector, and each action
+    // by what it sets (or requires) and with what.
+    const shapeOf = (condition: TCondition): unknown =>
+      condition.conditions
+        ? { [condition.connector ?? "and"]: condition.conditions.map(shapeOf) }
+        : condition.operator;
+    const describeAction = (action: TAction): string =>
+      action.objective === "requireAnswer"
+        ? `require ${typeOfElement[action.target ?? ""]}`
+        : `${nameOfVariable[action.variableId ?? ""]} ${action.operator} ${JSON.stringify(action.value?.value)}`;
+
+    expect(
+      blocks.map((block) =>
+        (block.logic ?? []).map((rule) => ({
+          when: shapeOf(rule.conditions),
+          then: rule.actions.map(describeAction),
+        }))
+      )
+    ).toEqual([
+      [
+        {
+          when: { and: ["isSubmitted"] },
+          then: ["score assign 1", "require multipleChoiceSingle", 'secret assign "This "'],
+        },
+      ],
+      [{ when: { and: ["equalsOneOf"] }, then: ["score add 1", 'secret concat "is "'] }],
+      // The rating card has no rule of its own: it is there for the NPS rule to read.
+      [],
+      [
+        {
+          when: {
+            and: ["isGreaterThan", "isLessThan", { or: ["isLessThanOrEqual", "isSubmitted"] }],
+          },
+          then: ["score add 1"],
+        },
+      ],
+    ]);
+  });
+});
+
+/**
+ * Every renderable element type a respondent answers on one link survey: the kitchen sink, plus the
+ * four types it leaves out (NPS, consent, address, contact info). Seeded, because building it is the
+ * authoring test's subject.
+ */
+const buildEveryTypeQuestions = (baseURL: string) => {
+  const field = (placeholder: string | null) =>
+    placeholder === null
+      ? { show: false, required: false, placeholder: i18nValue("") }
+      : { show: true, required: true, placeholder: i18nValue(placeholder) };
+  return [
+    ...buildKitchenSinkQuestions(baseURL),
+    {
+      id: createId(),
+      type: "nps",
+      headline: i18nValue("How likely are you to recommend us?"),
+      required: true,
+      lowerLabel: i18nValue("Not likely"),
+      upperLabel: i18nValue("Very likely"),
+    },
+    {
+      id: createId(),
+      type: "consent",
+      headline: i18nValue("Terms"),
+      label: i18nValue("I agree to the terms"),
+      required: true,
+    },
+    {
+      id: createId(),
+      type: "address",
+      headline: i18nValue("Where do you live?"),
+      required: true,
+      addressLine1: field("Address Line 1"),
+      addressLine2: field(null),
+      city: field("City"),
+      state: field(null),
+      zip: field("Zip"),
+      country: field(null),
+    },
+    {
+      id: createId(),
+      type: "contactInfo",
+      headline: i18nValue("How can we reach you?"),
+      required: true,
+      firstName: field("First Name"),
+      lastName: field(null),
+      email: field("Email"),
+      phone: field(null),
+      company: field(null),
+    },
+  ];
+};
+
+test.describe("Responding to every element type", () => {
+  test("a respondent answers every type, and the response is stored and summarized", async ({
+    page,
+    users,
+    baseURL,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+    const questions = buildEveryTypeQuestions(baseURL ?? "");
+    const idOf = Object.fromEntries(questions.map((question) => [question.type, question.id]));
+    const picture = questions.find((question) => question.type === "pictureSelection") as
+      | { choices: { id: string }[] }
+      | undefined;
+    if (!picture) throw new Error("The every-type survey has no picture selection");
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      elements: questions as unknown as TLegacyQuestions,
+    });
+
+    await test.step("answer every card", async () => {
+      await page.goto(`/s/${surveyId}`);
+
+      await questionCard(page, 0).getByRole("textbox").fill("Every type answer");
+      await next(page, 0);
+
+      await questionCard(page, 1).locator("label").filter({ hasText: "Pro" }).click();
+      await next(page, 1);
+
+      for (const feature of ["Surveys", "Integrations"]) {
+        await questionCard(page, 2).locator("label").filter({ hasText: feature }).click();
       }
-      await expect(page.getByText("Other")).toBeVisible();
-      await expect(page.locator("#questionCard-1").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-1").getByRole("button", { name: "Back" })).toBeVisible();
-      await page
-        .locator("#questionCard-1 label")
-        .filter({ hasText: surveys.createAndSubmit.singleSelectQuestion.options[0] })
-        .click();
-      await page.locator("#questionCard-1").getByRole("button", { name: "Next" }).click();
+      await next(page, 2);
 
-      // Multi Select Question
-      await expect(page.getByText(surveys.createAndSubmit.multiSelectQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.multiSelectQuestion.description)).toBeVisible();
-      for (let i = 0; i < surveys.createAndSubmit.multiSelectQuestion.options.length; i++) {
-        await expect(
-          page
-            .locator("#questionCard-2 label")
-            .filter({ hasText: surveys.createAndSubmit.multiSelectQuestion.options[i] })
-        ).toBeVisible();
-      }
-      await expect(page.locator("#questionCard-2").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-2").getByRole("button", { name: "Back" })).toBeVisible();
-      for (let i = 0; i < surveys.createAndSubmit.multiSelectQuestion.options.length; i++) {
-        await page
-          .locator("#questionCard-2 label")
-          .filter({ hasText: surveys.createAndSubmit.multiSelectQuestion.options[i] })
+      // Click on the label instead of the radio to avoid the star SVG intercepting pointer events.
+      await questionCard(page, 3).locator('label:has(input[value="4"])').click();
+      await next(page, 3);
+
+      for (const item of ["Reliability", "Speed", "Support"]) {
+        await questionCard(page, 4)
+          .getByRole("button", { name: `Add ${item} to ranking` })
           .click();
       }
-      await page.locator("#questionCard-2").getByRole("button", { name: "Next" }).click();
+      await next(page, 4);
 
-      // Rating Question
-      await expect(page.getByText(surveys.createAndSubmit.ratingQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.ratingQuestion.description)).toBeVisible();
-      await expect(
-        page.locator("#questionCard-3").getByText(surveys.createAndSubmit.ratingQuestion.lowLabel)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard-3").getByText(surveys.createAndSubmit.ratingQuestion.highLabel)
-      ).toBeVisible();
-      // Rating component uses fieldset with labels, not a group with name "Choices"
-      expect(await page.locator("#questionCard-3").locator("fieldset label").count()).toBe(5);
-      await expect(page.locator("#questionCard-3").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-3").getByRole("button", { name: "Back" })).toBeVisible();
-      // Click on the label instead of the radio to avoid SVG intercepting pointer events
-      await page.locator("#questionCard-3").locator('label:has(input[value="3"])').click();
-      await page.locator("#questionCard-3").getByRole("button", { name: "Next" }).click();
+      await checkMatrixRadio(page, "The product is easy to use Agree");
+      await checkMatrixRadio(page, "Support is responsive Neutral");
+      await next(page, 5);
 
-      // NPS Question
-      await expect(page.getByText(surveys.createAndSubmit.npsQuestion.question)).toBeVisible();
-      await expect(
-        page.locator("#questionCard-4").getByText(surveys.createAndSubmit.npsQuestion.lowLabel)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard-4").getByText(surveys.createAndSubmit.npsQuestion.highLabel)
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-4").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-4").getByRole("button", { name: "Back" })).toBeVisible();
+      await questionCard(page, 6)
+        .getByRole("button", { name: /^Today,/ })
+        .click();
+      await next(page, 6);
 
-      for (let i = 0; i < 11; i++) {
-        await expect(page.locator("#questionCard-4").getByText(`${i}`, { exact: true })).toBeVisible();
-      }
-      await page.locator("#questionCard-4").getByText("8", { exact: true }).click();
-      await page.locator("#questionCard-4").getByRole("button", { name: "Next" }).click();
+      await questionCard(page, 7)
+        .locator("input[type=file]")
+        .setInputFiles({
+          name: "file.doc",
+          mimeType: "application/msword",
+          buffer: Buffer.from("this is test"),
+        });
+      await expect(questionCard(page, 7).getByText("Uploading…")).toBeHidden();
+      await next(page, 7);
 
-      // CTA Question
-      await expect(page.getByText(surveys.createAndSubmit.ctaQuestion.question)).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: surveys.createAndSubmit.ctaQuestion.buttonLabel })
-      ).toBeVisible();
-      await page.locator("#questionCard-5").getByRole("button", { name: "Next" }).click();
+      // Picture choices without alt text are named by position, never by file name.
+      await questionCard(page, 8).getByRole("img", { name: "Option 2" }).click();
+      await next(page, 8);
 
-      // Consent Question
-      await expect(page.getByText(surveys.createAndSubmit.consentQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.consentQuestion.checkboxLabel)).toBeVisible();
-      await expect(page.locator("#questionCard-6").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-6").getByRole("button", { name: "Back" })).toBeVisible();
-      await page.getByLabel(surveys.createAndSubmit.consentQuestion.checkboxLabel).check();
-      await page.locator("#questionCard-6").getByRole("button", { name: "Next" }).click();
+      await next(page, 9);
 
-      // Picture Select Question
-      await expect(page.getByText(surveys.createAndSubmit.pictureSelectQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.pictureSelectQuestion.description)).toBeVisible();
-      const pictureSelectQuestion = page.locator("#questionCard-7");
-      await expect(pictureSelectQuestion.getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("button", { name: "Back" })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("img", { name: creatorPictureChoiceAlt })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("img", { name: secondPictureChoiceAlt })).toBeVisible();
-      await selectPictureChoice(pictureSelectQuestion, creatorPictureChoiceAlt);
-      await pictureSelectQuestion.getByRole("button", { name: "Next" }).click();
+      await questionCard(page, 10).getByText("9", { exact: true }).click();
+      await next(page, 10);
 
-      // File Upload Question
-      await expect(page.getByText(surveys.createAndSubmit.fileUploadQuestion.question)).toBeVisible();
-      await expect(page.locator("#questionCard-8").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-8").getByRole("button", { name: "Back" })).toBeVisible();
-      await expect(page.getByText("Click or drag to upload files")).toBeVisible();
+      await questionCard(page, 11).getByLabel("I agree to the terms").check();
+      await next(page, 11);
 
-      await page.locator("input[type=file]").setInputFiles({
-        name: "file.doc",
-        mimeType: "application/msword",
-        buffer: Buffer.from("this is test"),
+      await questionCard(page, 12).getByLabel("Address Line 1").fill("Main Street 1");
+      await questionCard(page, 12).getByLabel("City").fill("Berlin");
+      await questionCard(page, 12).getByLabel("Zip").fill("10115");
+      await next(page, 12);
+
+      await questionCard(page, 13).getByLabel("First Name").fill("Ada");
+      await questionCard(page, 13).getByLabel("Email").fill("ada@example.com");
+      await next(page, 13, "Finish");
+
+      await expect(page.getByRole("heading", { name: SEEDED_ENDING_HEADLINE })).toBeVisible();
+    });
+
+    await test.step("the response holds every answer", async () => {
+      await expect
+        .poll(() => prisma.response.findFirst({ where: { surveyId }, select: { finished: true } }))
+        .toEqual({ finished: true });
+      const { data } = await prisma.response.findFirstOrThrow({
+        where: { surveyId },
+        select: { data: true },
       });
+      expect(data).toMatchObject({
+        [idOf.openText]: "Every type answer",
+        [idOf.multipleChoiceSingle]: "Pro",
+        [idOf.multipleChoiceMulti]: ["Surveys", "Integrations"],
+        [idOf.rating]: 4,
+        [idOf.ranking]: ["Reliability", "Speed", "Support"],
+        [idOf.matrix]: { "The product is easy to use": "Agree", "Support is responsive": "Neutral" },
+        [idOf.date]: expect.any(String),
+        [idOf.fileUpload]: [expect.any(String)],
+        [idOf.pictureSelection]: [picture.choices[1].id],
+        [idOf.nps]: 9,
+        [idOf.consent]: "accepted",
+        [idOf.address]: expect.arrayContaining(["Main Street 1", "Berlin", "10115"]),
+        [idOf.contactInfo]: expect.arrayContaining(["Ada", "ada@example.com"]),
+      });
+    });
 
-      await page.getByText("Uploading…").waitFor({ state: "hidden" });
-      await page.locator("#questionCard-8").getByRole("button", { name: "Next" }).click();
-
-      // Matrix Question
-      await expect(page.getByText(surveys.createAndSubmit.matrix.question)).toBeVisible();
-      await expect(page.getByText(surveys.createAndSubmit.matrix.description)).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createAndSubmit.matrix.rows[0] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createAndSubmit.matrix.rows[1] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createAndSubmit.matrix.rows[2] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", { name: surveys.createAndSubmit.matrix.columns[0], exact: true })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", { name: surveys.createAndSubmit.matrix.columns[1], exact: true })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", { name: surveys.createAndSubmit.matrix.columns[2], exact: true })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", { name: surveys.createAndSubmit.matrix.columns[3], exact: true })
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-9").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-9").getByRole("button", { name: "Back" })).toBeVisible();
-      await checkMatrixRadio(page, "Roses 0");
-      await checkMatrixRadio(page, "Trees 0");
-      await checkMatrixRadio(page, "Ocean 0");
-      await page.locator("#questionCard-9").getByRole("button", { name: "Next" }).click();
-
-      // Address Question
-      await expect(page.getByText(surveys.createAndSubmit.address.question)).toBeVisible();
-      await expect(page.getByLabel(surveys.createAndSubmit.address.placeholder.addressLine1)).toBeVisible();
-      await page.getByLabel(surveys.createAndSubmit.address.placeholder.addressLine1).fill("Address");
-      await expect(page.getByLabel(surveys.createAndSubmit.address.placeholder.city)).toBeVisible();
-      await page.getByLabel(surveys.createAndSubmit.address.placeholder.city).fill("city");
-      await expect(page.getByLabel(surveys.createAndSubmit.address.placeholder.zip)).toBeVisible();
-      await page.getByLabel(surveys.createAndSubmit.address.placeholder.zip).fill("12345");
-      await page.locator("#questionCard-10").getByRole("button", { name: "Next" }).click();
-
-      // Contact Info Question
-      await expect(page.getByText(surveys.createAndSubmit.contactInfo.question)).toBeVisible();
-      await expect(page.getByLabel(surveys.createAndSubmit.contactInfo.placeholder)).toBeVisible();
-      await page.getByLabel(surveys.createAndSubmit.contactInfo.placeholder).fill("John Doe");
-      await page.locator("#questionCard-11").getByRole("button", { name: "Next" }).click();
-
-      // Ranking Question
-      await expect(page.getByText(surveys.createAndSubmit.ranking.question)).toBeVisible();
-      for (let i = 0; i < surveys.createAndSubmit.ranking.choices.length; i++) {
-        await page.getByText(surveys.createAndSubmit.ranking.choices[i]).click();
-      }
-      // Ranking "Other" opens a required free-text box inside it
-      await page.getByRole("button", { name: "Add Other to ranking" }).click();
-      const rankingOtherInput = page.getByRole("textbox", { name: "Other" });
-      await page.locator("#questionCard-12").getByRole("button", { name: "Finish" }).click();
-      await expect(rankingOtherInput).toHaveAttribute("aria-invalid", "true");
-      await rankingOtherInput.fill(surveys.createAndSubmit.ranking.otherText);
-      await page.locator("#questionCard-12").getByRole("button", { name: "Finish" }).click();
-      // loading spinner -> wait for it to disappear
-      await page.getByTestId("loading-spinner").waitFor({ state: "hidden" });
+    await test.step("the summary counts the response and shows its answers", async () => {
+      await user.login();
+      await page.goto(`/workspaces/${user.workspaceId}/surveys/${surveyId}/summary`);
+      await expect(page.getByRole("button", { name: "Completed 100%" })).toBeVisible();
+      await expect(page.getByText("1 response", { exact: true }).first()).toBeVisible();
+      await expect(page.getByText("Every type answer").first()).toBeVisible();
+      await expect(page.getByText("Integrations").first()).toBeVisible();
     });
   });
 });
 
-test.describe("Multi Language Survey Create", async () => {
-  // 5 minutes
-  test.setTimeout(1000 * 60 * 5);
+const GERMAN = {
+  welcomeHeadline: "Willkommen zu unserer Umfrage!",
+  welcomeSubheader: "Es dauert nur eine Minute.",
+  headline: "Welchen Tarif nutzen Sie?",
+  subheader: "Wählen Sie den Tarif, den Sie heute nutzen.",
+  choices: ["Kostenlos", "Geschäftlich"],
+};
+const ENGLISH_WELCOME_HEADLINE = "Welcome!";
+const de = (english: string, german: string) => ({ default: english, "de-DE": german });
 
-  test("Create Survey", async ({ browser, page, users }) => {
-    const user = await users.create();
-    await user.login();
+/** A link survey in English (default) and German, with every text on its cards translated. */
+const seedTwoLanguageSurvey = async (users: Fixtures["users"]) => {
+  const user = await users.create({ skipSurveySeed: true });
+  const workspaceId = user.workspaceId;
+  if (!workspaceId) throw new Error("users.create() did not return a workspaceId");
+  const questionId = createId();
+  const { id: surveyId } = await seedPublishedSurvey({
+    workspaceId,
+    userId: user.id,
+    elements: [
+      {
+        id: questionId,
+        type: "multipleChoiceSingle",
+        headline: de("Which plan are you on?", GERMAN.headline),
+        subheader: de("Pick the plan you use today.", GERMAN.subheader),
+        required: true,
+        choices: [
+          { id: createId(), label: de("Free", GERMAN.choices[0]) },
+          { id: createId(), label: de("Business", GERMAN.choices[1]) },
+        ],
+      },
+    ] as unknown as TLegacyQuestions,
+    endings: [{ id: createId(), type: "endScreen", headline: de("Thanks!", "Danke!") }],
+    data: {
+      welcomeCard: {
+        enabled: true,
+        headline: de(ENGLISH_WELCOME_HEADLINE, GERMAN.welcomeHeadline),
+        subheader: de("It only takes a minute.", GERMAN.welcomeSubheader),
+        timeToFinish: false,
+        showResponseCount: false,
+      },
+    },
+  });
+  const [english, german] = await Promise.all(
+    ["en-US", "de-DE"].map((code) => prisma.language.create({ data: { code, workspaceId } }))
+  );
+  await prisma.surveyLanguage.createMany({
+    data: [
+      { surveyId, languageId: english.id, default: true, enabled: true },
+      { surveyId, languageId: german.id, default: false, enabled: true },
+    ],
+  });
+  return { surveyId, questionId };
+};
 
-    await gotoSurveyList(page, user.workspaceId);
+test.describe("Responding in a second language", () => {
+  test("?lang= renders every text of a card in German, and the response records the language", async ({
+    page,
+    users,
+  }) => {
+    const { surveyId, questionId } = await seedTwoLanguageSurvey(users);
+    await page.goto(`/s/${surveyId}?lang=de-DE`);
 
-    const workspaceId =
-      user.workspaceId ??
-      (() => {
-        throw new Error("Unable to get workspaceId from user fixture");
-      })();
-    const storageConfigured = await isWorkspaceStorageConfigured(page, workspaceId);
-    test.skip(!storageConfigured, "Storage-dependent survey E2E requires configured file storage.");
-
-    // Add workspace languages (English + German)
-    await page.goto(`/workspaces/${workspaceId}/settings/workspace/languages`);
-    await page.waitForURL(/\/workspaces\/[^/]+\/settings\/workspace\/languages/);
-    await page.getByRole("button", { name: "Edit languages" }).click();
-    await page.getByRole("button", { name: "Add language" }).click();
-    await page.getByRole("button", { name: "Select" }).click();
-    await page.getByPlaceholder("Search items").click();
-    await page.getByPlaceholder("Search items").fill("Eng");
-    await page.getByText("English", { exact: true }).click();
-    await page.getByRole("button", { name: "Save changes" }).click();
-    await page.getByRole("button", { name: "Edit languages" }).click();
-    await page.getByRole("button", { name: "Add language" }).click();
-    await page.getByRole("button", { name: "Select" }).click();
-    await page.getByRole("textbox", { name: "Search items" }).click();
-    await page.getByRole("textbox", { name: "Search items" }).fill("German");
-    await page.getByText("German", { exact: true }).nth(1).click();
-    await page.getByRole("button", { name: "Save changes" }).click();
-    // The form leaves edit mode only once the save is stored.
-    await expect(page.getByRole("button", { name: "Edit languages" })).toBeVisible();
-
-    // Create survey and add all questions in English (default language)
-    await page.goto(`/workspaces/${workspaceId}/surveys`);
-    await createSurveyFromScratch(page);
-
-    // Enable welcome card
-    await page.locator("#welcome-toggle").click();
-
-    // Add questions in default language
-    await helper.addElement(page, "Single-Select");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.singleSelectQuestion.question);
-    await helper.fillChoiceOptions(page, surveys.createAndSubmit.singleSelectQuestion.options);
-
-    await helper.addElement(page, "Multi-Select", { exact: true });
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.multiSelectQuestion.question);
-    await helper.fillChoiceOptions(page, surveys.createAndSubmit.multiSelectQuestion.options);
-
-    await helper.addElement(page, "Picture Selection");
-    await helper.fillRichTextEditor(
-      page,
-      "Question*",
-      surveys.createAndSubmit.pictureSelectQuestion.question
-    );
-
-    await uploadImageChoicesForPictureSelection(page);
-
-    await helper.addElement(page, "Rating");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.ratingQuestion.question);
-    await page.getByPlaceholder("Not good").fill(surveys.createAndSubmit.ratingQuestion.lowLabel);
-    await page.getByPlaceholder("Very satisfied").fill(surveys.createAndSubmit.ratingQuestion.highLabel);
-
-    await helper.addElement(page, "Net Promoter Score (NPS)");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.npsQuestion.question);
-    await page.getByLabel("Lower label").fill(surveys.createAndSubmit.npsQuestion.lowLabel);
-    await page.getByLabel("Upper label").fill(surveys.createAndSubmit.npsQuestion.highLabel);
-
-    await helper.addElement(page, "Date");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.dateQuestion.question);
-
-    await helper.addElement(page, "File Upload");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.fileUploadQuestion.question);
-
-    await helper.addElement(page, "Matrix");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.matrix.question);
-    await helper.fillMatrixLabels(page, "row", surveys.createAndSubmit.matrix.rows);
-    await helper.fillMatrixLabels(page, "column", surveys.createAndSubmit.matrix.columns);
-
-    await helper.addElement(page, "Address");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.address.question);
-    await page.getByRole("row", { name: "Address Line 2" }).getByRole("switch").nth(1).click();
-    await page.getByRole("row", { name: "City" }).getByRole("cell").nth(2).click();
-    await page.getByRole("row", { name: "State" }).getByRole("switch").nth(1).click();
-    await page.getByRole("row", { name: "Zip" }).getByRole("cell").nth(2).click();
-    await page.getByRole("row", { name: "Country" }).getByRole("switch").nth(1).click();
-
-    await helper.addElement(page, "Ranking");
-    await helper.fillRichTextEditor(page, "Question*", surveys.createAndSubmit.ranking.question);
-    await helper.fillChoiceOptions(page, surveys.createAndSubmit.ranking.choices);
-
-    // Navigate to Language tab to enable translations and add German
-    await page.getByText("Language").click();
-    const translationsToggle = page.locator("#activate-translations-toggle");
-    await expect(translationsToggle).toBeVisible();
-    const translationsWereEnabled = (await translationsToggle.getAttribute("aria-checked")) === "true";
-    if (!translationsWereEnabled) {
-      await translationsToggle.click();
-      await expect(translationsToggle).toHaveAttribute("aria-checked", "true");
-    }
-
-    // Select English as default language if the survey does not already have one.
-    const defaultLanguageSelect = page.locator("button", { hasText: "Select Language" });
-    if (!translationsWereEnabled || (await defaultLanguageSelect.isVisible())) {
-      await defaultLanguageSelect.click();
-      await page.getByText("English (en)", { exact: true }).click();
-      await page.getByRole("button", { name: "Confirm" }).click();
-    }
-
-    // Enable German by toggling its switch in the language table
-    await page
-      .getByRole("row", { name: /German/ })
-      .getByRole("switch")
-      .click();
-
-    // Open translation modal for German by clicking the German row
-    await page.getByRole("cell", { name: "German" }).click();
-    await expect(page.getByRole("dialog")).toBeVisible();
-
-    // Fill translations in the Manage Translations modal
-    // Welcome card translations (rich text for headline/subheader, plain for buttonLabel)
-    await helper.fillModalRichTranslation(
-      page,
-      "welcomeCard.headline",
-      surveys.germanCreate.welcomeCard.headline
-    );
-    await helper.fillModalRichTranslation(
-      page,
-      "welcomeCard.subheader",
-      surveys.germanCreate.welcomeCard.description
-    );
-    await helper.fillModalTranslation(
-      page,
-      "welcomeCard.buttonLabel",
-      surveys.germanCreate.welcomeCard.buttonLabel
-    );
-
-    // Block 0 - Open text question
-    await helper.fillModalTranslation(page, "blocks.0.buttonLabel", surveys.germanCreate.next);
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.0.elements.0.headline",
-      surveys.germanCreate.openTextQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.0.elements.0.placeholder",
-      surveys.germanCreate.openTextQuestion.placeholder
-    );
-
-    // Block 1 - Single-select question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.1.elements.0.headline",
-      surveys.germanCreate.singleSelectQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.1.elements.0.choices.0.label",
-      surveys.germanCreate.singleSelectQuestion.options[0]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.1.elements.0.choices.1.label",
-      surveys.germanCreate.singleSelectQuestion.options[1]
-    );
-
-    // Block 2 - Multi-select question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.2.elements.0.headline",
-      surveys.germanCreate.multiSelectQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.2.elements.0.choices.0.label",
-      surveys.germanCreate.multiSelectQuestion.options[0]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.2.elements.0.choices.1.label",
-      surveys.germanCreate.multiSelectQuestion.options[1]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.2.elements.0.choices.2.label",
-      surveys.germanCreate.multiSelectQuestion.options[2]
-    );
-
-    // Block 3 - Picture selection question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.3.elements.0.headline",
-      surveys.germanCreate.pictureSelectQuestion.question
-    );
-
-    // Block 4 - Rating question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.4.elements.0.headline",
-      surveys.germanCreate.ratingQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.4.elements.0.lowerLabel",
-      surveys.germanCreate.ratingQuestion.lowLabel
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.4.elements.0.upperLabel",
-      surveys.germanCreate.ratingQuestion.highLabel
-    );
-
-    // Block 5 - NPS question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.5.elements.0.headline",
-      surveys.germanCreate.npsQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.5.elements.0.lowerLabel",
-      surveys.germanCreate.npsQuestion.lowLabel
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.5.elements.0.upperLabel",
-      surveys.germanCreate.npsQuestion.highLabel
-    );
-
-    // Block 6 - Date question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.6.elements.0.headline",
-      surveys.germanCreate.dateQuestion.question
-    );
-
-    // Block 7 - File upload question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.7.elements.0.headline",
-      surveys.germanCreate.fileUploadQuestion.question
-    );
-
-    // Block 8 - Matrix question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.8.elements.0.headline",
-      surveys.germanCreate.matrix.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.rows.0.label",
-      surveys.germanCreate.matrix.rows[0]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.rows.1.label",
-      surveys.germanCreate.matrix.rows[1]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.rows.2.label",
-      surveys.germanCreate.matrix.rows[2]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.columns.0.label",
-      surveys.germanCreate.matrix.columns[0]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.columns.1.label",
-      surveys.germanCreate.matrix.columns[1]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.columns.2.label",
-      surveys.germanCreate.matrix.columns[2]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.8.elements.0.columns.3.label",
-      surveys.germanCreate.matrix.columns[3]
-    );
-
-    // Block 9 - Address question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.9.elements.0.headline",
-      surveys.germanCreate.addressQuestion.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.addressLine1.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.addressLine1
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.addressLine2.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.addressLine2
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.city.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.city
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.state.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.state
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.zip.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.zip
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.9.elements.0.country.placeholder",
-      surveys.germanCreate.addressQuestion.placeholder.country
-    );
-
-    // Block 10 - Ranking question
-    await helper.fillModalRichTranslation(
-      page,
-      "blocks.10.elements.0.headline",
-      surveys.germanCreate.ranking.question
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.10.elements.0.choices.0.label",
-      surveys.germanCreate.ranking.choices[0]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.10.elements.0.choices.1.label",
-      surveys.germanCreate.ranking.choices[1]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.10.elements.0.choices.2.label",
-      surveys.germanCreate.ranking.choices[2]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.10.elements.0.choices.3.label",
-      surveys.germanCreate.ranking.choices[3]
-    );
-    await helper.fillModalTranslation(
-      page,
-      "blocks.10.elements.0.choices.4.label",
-      surveys.germanCreate.ranking.choices[4]
-    );
-
-    // Ending card translations
-    await helper.fillModalRichTranslation(
-      page,
-      "endings.0.headline",
-      surveys.germanCreate.endingCard.headline
-    );
-    await helper.fillModalRichTranslation(
-      page,
-      "endings.0.subheader",
-      surveys.germanCreate.endingCard.description
-    );
-    await helper.fillModalTranslation(
-      page,
-      "endings.0.buttonLabel",
-      surveys.germanCreate.endingCard.buttonLabel
-    );
-
-    // Save translations
-    await page.getByRole("button", { name: "Save" }).click();
-
-    // Configure as link survey and publish
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
-
-    await page.locator("#howToSendCardTrigger").click();
-    await expect(page.locator("#howToSendCardOption-link")).toBeVisible();
-    await page.locator("#howToSendCardOption-link").click();
-
-    await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-    await expect(page.getByText("Changes saved.")).toBeVisible();
-
-    await helper.publishSurvey(page);
-    await page.getByLabel("Select Language").click();
-    await page.getByText("German").click();
-    await page.getByLabel("Copy survey link to clipboard").click();
-    const germanSurveyUrl = await page.evaluate("navigator.clipboard.readText()");
-    expect(germanSurveyUrl).toContain("lang=de");
-
-    await test.step("Browser language picks the survey language when no ?lang= is given", async () => {
-      const surveyUrl = new URL(germanSurveyUrl as string);
-      surveyUrl.search = "";
-      const surveyId = surveyUrl.pathname.split("/").pop()!;
-      const welcomeCard = (respondent: Page) => respondent.locator("#questionCard--1");
-
-      await prisma.survey.update({ where: { id: surveyId }, data: { autoSelectLanguage: true } });
-      // The runner's default `locale` ("en-US") overrides an Accept-Language in extraHTTPHeaders, so
-      // clear it for the header to reach the server as written.
-      const germanBrowser = await browser.newContext({
-        locale: undefined,
-        extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9,en;q=0.8" },
-      });
-      try {
-        const respondent = await germanBrowser.newPage();
-        await respondent.goto(surveyUrl.toString());
-        await expect(
-          welcomeCard(respondent).getByText(surveys.germanCreate.welcomeCard.headline)
-        ).toBeVisible();
-
-        // With the setting off, the same German browser gets the default (English) language —
-        // this survey keeps the template's English welcome headline.
-        await prisma.survey.update({ where: { id: surveyId }, data: { autoSelectLanguage: false } });
-        await respondent.reload();
-        await expect(welcomeCard(respondent).getByText("Welcome!", { exact: true })).toBeVisible();
-      } finally {
-        await germanBrowser.close();
-      }
+    await test.step("the welcome card is German", async () => {
+      const welcome = questionCard(page, -1);
+      await expect(welcome.getByRole("heading", { name: GERMAN.welcomeHeadline })).toBeVisible();
+      await expect(welcome.getByText(GERMAN.welcomeSubheader)).toBeVisible();
+      await welcome.getByRole("button", { name: "Weiter", exact: true }).click();
     });
+
+    await test.step("the question card is German: headline, description, choices and button", async () => {
+      const card = questionCard(page, 0);
+      await expect(card.getByRole("heading", { name: GERMAN.headline })).toBeVisible();
+      await expect(card.getByText(GERMAN.subheader)).toBeVisible();
+      await expect(card.getByRole("radio")).toHaveCount(2);
+      for (const choice of GERMAN.choices) {
+        await expect(card.getByRole("radio", { name: choice })).toBeVisible();
+      }
+      await expect(card.getByRole("button", { name: "Fertig", exact: true })).toBeVisible();
+      await expect(card.getByText(/Which plan|Free|Business/)).toHaveCount(0);
+
+      await card.locator("label").filter({ hasText: GERMAN.choices[1] }).click();
+      await card.getByRole("button", { name: "Fertig", exact: true }).click();
+      await expect(page.getByRole("heading", { name: "Danke!" })).toBeVisible();
+    });
+
+    await test.step("the response stores the answer and the language", async () => {
+      await expect
+        .poll(() =>
+          prisma.response.findFirst({ where: { surveyId }, select: { language: true, data: true } })
+        )
+        .toEqual({ language: "de-DE", data: { [questionId]: GERMAN.choices[1] } });
+    });
+  });
+
+  test("the browser language picks the survey language only while auto-select is on", async ({
+    browser,
+    users,
+    baseURL,
+  }) => {
+    const { surveyId } = await seedTwoLanguageSurvey(users);
+    await prisma.survey.update({ where: { id: surveyId }, data: { autoSelectLanguage: true } });
+
+    // The runner's default `locale` ("en-US") overrides an Accept-Language in extraHTTPHeaders, so
+    // clear it for the header to reach the server as written.
+    const germanBrowser = await browser.newContext({
+      baseURL,
+      locale: undefined,
+      extraHTTPHeaders: { "Accept-Language": "de-DE,de;q=0.9,en;q=0.8" },
+    });
+    try {
+      const respondent = await germanBrowser.newPage();
+      const welcome = questionCard(respondent, -1);
+      await respondent.goto(`/s/${surveyId}`);
+      await expect(welcome.getByRole("heading", { name: GERMAN.welcomeHeadline })).toBeVisible();
+
+      // With the setting off, the same German browser gets the default (English) language.
+      await prisma.survey.update({ where: { id: surveyId }, data: { autoSelectLanguage: false } });
+      await respondent.reload();
+      await expect(welcome.getByRole("heading", { name: ENGLISH_WELCOME_HEADLINE })).toBeVisible();
+    } finally {
+      await germanBrowser.close();
+    }
   });
 });
 
-test.describe("Testing Survey with advanced logic", async () => {
-  // 8 minutes
-  test.setTimeout(1000 * 60 * 8);
-  let url: string | null;
+/**
+ * A link survey whose logic adds up a score and spells out a secret as it is answered, and jumps over
+ * a card. Seeded as stored blocks: building logic in the editor is the authoring test's subject.
+ *
+ * Answered as the test does, the score is 1 (assign) + 1 (single-select) + 14 then × 2 (NPS) = 32,
+ * and the secret reads "This is a secret message".
+ */
+const seedLogicSurvey = async (workspaceId: string, userId: string) => {
+  const id = {
+    openText: createId(),
+    single: createId(),
+    choiceA: createId(),
+    choiceB: createId(),
+    skipped: createId(),
+    nps: createId(),
+    consent: createId(),
+    npsBlock: createId(),
+    score: createId(),
+    secret: createId(),
+  };
+  const element = (operand: string) => ({ type: "element", value: operand, meta: { type: "element" } });
+  const set = (variableId: string, operator: string, value: string | number) => ({
+    id: createId(),
+    objective: "calculate",
+    variableId,
+    operator,
+    value: { type: "static", value },
+  });
+  const when = (connector: "and" | "or", conditions: unknown[]) => ({
+    id: createId(),
+    connector,
+    conditions,
+  });
+  const condition = (leftOperand: string, operator: string, rightOperand?: unknown) => ({
+    id: createId(),
+    leftOperand: element(leftOperand),
+    operator,
+    ...(rightOperand !== undefined && { rightOperand: { type: "static", value: rightOperand } }),
+  });
+  const headline = (text: string) => ({ default: text });
 
-  test("Create survey and submit response", async ({ page, users }) => {
-    const user = await users.create();
-    await user.login();
+  const blocks = [
+    {
+      id: createId(),
+      name: "Block 1",
+      elements: [
+        {
+          id: id.openText,
+          type: "openText",
+          headline: headline("What is on your mind?"),
+          required: true,
+          inputType: "text",
+          charLimit: { enabled: false },
+        },
+      ],
+      logic: [
+        {
+          id: createId(),
+          conditions: when("and", [condition(id.openText, "isSubmitted")]),
+          actions: [
+            set(id.score, "assign", 1),
+            { id: createId(), objective: "requireAnswer", target: id.single },
+            set(id.secret, "assign", "This "),
+          ],
+        },
+      ],
+    },
+    {
+      id: createId(),
+      name: "Block 2",
+      elements: [
+        {
+          id: id.single,
+          type: "multipleChoiceSingle",
+          headline: headline("Pick one"),
+          required: false,
+          choices: [
+            { id: id.choiceA, label: headline("Choice A") },
+            { id: id.choiceB, label: headline("Choice B") },
+          ],
+        },
+      ],
+      logic: [
+        {
+          id: createId(),
+          conditions: when("and", [condition(id.single, "equalsOneOf", [id.choiceA, id.choiceB])]),
+          actions: [set(id.score, "add", 1), set(id.secret, "concat", "is ")],
+        },
+        {
+          id: createId(),
+          conditions: when("and", [condition(id.single, "equals", id.choiceA)]),
+          actions: [{ id: createId(), objective: "jumpToBlock", target: id.npsBlock }],
+        },
+      ],
+    },
+    {
+      id: createId(),
+      name: "Block 3",
+      elements: [
+        {
+          id: id.skipped,
+          type: "openText",
+          headline: headline("This card is jumped over"),
+          required: true,
+          inputType: "text",
+          charLimit: { enabled: false },
+        },
+      ],
+    },
+    {
+      id: id.npsBlock,
+      name: "Block 4",
+      elements: [
+        {
+          id: id.nps,
+          type: "nps",
+          headline: headline("How likely are you to recommend us?"),
+          required: true,
+        },
+      ],
+      logic: [
+        {
+          id: createId(),
+          conditions: when("and", [
+            condition(id.nps, "isGreaterThan", 2),
+            condition(id.nps, "isLessThan", 8),
+            when("or", [condition(id.skipped, "isSubmitted"), condition(id.openText, "isSubmitted")]),
+          ]),
+          actions: [
+            set(id.score, "add", 14),
+            set(id.score, "multiply", 2),
+            set(id.secret, "concat", "a secret "),
+          ],
+        },
+      ],
+    },
+    {
+      id: createId(),
+      name: "Block 5",
+      elements: [
+        {
+          id: id.consent,
+          type: "consent",
+          headline: headline("Terms"),
+          label: headline("I agree"),
+          required: false,
+        },
+      ],
+      logic: [
+        {
+          id: createId(),
+          conditions: when("and", [condition(id.consent, "isAccepted")]),
+          actions: [set(id.secret, "concat", "message")],
+        },
+      ],
+    },
+  ];
 
-    await gotoSurveyList(page, user.workspaceId);
+  const { id: surveyId } = await seedPublishedSurvey({
+    workspaceId,
+    userId,
+    elements: "none",
+    endings: [{ id: createId(), type: "endScreen", headline: i18nValue(SEEDED_ENDING_HEADLINE) }],
+    data: {
+      blocks: blocks as unknown as Prisma.InputJsonValue[],
+      variables: [
+        { id: id.score, name: "score", type: "number", value: 0 },
+        { id: id.secret, name: "secret", type: "text", value: "" },
+      ],
+    },
+  });
+  // The calculated fields as the editor declares them: one row each, stored under the variable's id.
+  for (const [order, field] of [
+    { name: "score", dataType: "number" as const, storageKey: id.score },
+    { name: "secret", dataType: "string" as const, storageKey: id.secret },
+  ].entries()) {
+    const embeddedData = await prisma.embeddedData.create({
+      data: { name: field.name, source: "computed", dataType: field.dataType, workspaceId, surveyId },
+    });
+    await prisma.surveyEmbeddedData.create({
+      data: { storageKey: field.storageKey, order, surveyId, workspaceId, embeddedDataId: embeddedData.id },
+    });
+  }
+  return { surveyId, id };
+};
 
-    const workspaceId =
-      user.workspaceId ??
-      (() => {
-        throw new Error("Unable to get workspaceId from user fixture");
-      })();
-    const storageConfigured = await isWorkspaceStorageConfigured(page, workspaceId);
-    test.skip(!storageConfigured, "Storage-dependent survey E2E requires configured file storage.");
+test.describe("Responding to a survey with logic", () => {
+  test("calculations and a jump run as the respondent answers, and the responses table shows the result", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create({ skipSurveySeed: true });
+    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+    const { surveyId, id } = await seedLogicSurvey(user.workspaceId, user.id);
 
-    await test.step("Create Survey", async () => {
-      await createSurveyWithLogic(page, surveys.createWithLogicAndSubmit);
+    await test.step("answer, jumping over the third card", async () => {
+      await page.goto(`/s/${surveyId}`);
+      await questionCard(page, 0).getByRole("textbox").fill("Open Text answer");
+      await next(page, 0);
 
-      // Save & Publish Survey
-      await page.getByRole("button", { name: "Settings", exact: true }).click();
+      // Not required on its own: the first card's logic requires it, so an empty submit stays here.
+      await next(page, 1);
+      await expect(questionCard(page, 1).getByRole("radiogroup")).toHaveAttribute("aria-invalid", "true");
+      await questionCard(page, 1).locator("label").filter({ hasText: "Choice A" }).click();
+      await next(page, 1);
 
-      await page.locator("#howToSendCardTrigger").click();
-      await expect(page.locator("#howToSendCardOption-link")).toBeVisible();
-      await page.locator("#howToSendCardOption-link").click();
+      await expect(page.getByRole("heading", { name: "How likely are you to recommend us?" })).toBeVisible();
+      await expect(page.getByText("This card is jumped over")).toBeHidden();
+      await questionCard(page, 3).getByText("5", { exact: true }).click();
+      await next(page, 3);
 
-      await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-      await expect(page.getByText("Changes saved.")).toBeVisible();
-
-      await helper.publishSurvey(page);
-
-      // Get URL
-      await page.getByLabel("Copy survey link to clipboard").click();
-      url = await page.evaluate("navigator.clipboard.readText()");
+      await questionCard(page, 4).getByLabel("I agree").check();
+      await next(page, 4, "Finish");
+      await expect(page.getByRole("heading", { name: SEEDED_ENDING_HEADLINE })).toBeVisible();
     });
 
-    await test.step("Submit Survey Response", async () => {
-      await page.goto(url!);
-      await page.waitForURL(/\/s\/[A-Za-z0-9]+$/);
-
-      // Welcome Card
-      await expect(
-        page.locator("#questionCard--1").getByText(surveys.createWithLogicAndSubmit.welcomeCard.headline)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard--1").getByText(surveys.createWithLogicAndSubmit.welcomeCard.description)
-      ).toBeVisible();
-      await page.locator("#questionCard--1").getByRole("button", { name: "Next" }).click();
-
-      // Open Text Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.openTextQuestion.question)).toBeVisible();
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.openTextQuestion.description)
-      ).toBeVisible();
-      await expect(
-        page.getByPlaceholder(surveys.createWithLogicAndSubmit.openTextQuestion.placeholder)
-      ).toBeVisible();
-      await page
-        .getByPlaceholder(surveys.createWithLogicAndSubmit.openTextQuestion.placeholder)
-        .fill("Open Text answer");
-      await page.locator("#questionCard-0").getByRole("button", { name: "Next" }).click();
-
-      // Single Select Question
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.singleSelectQuestion.question)
-      ).toBeVisible();
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.singleSelectQuestion.description)
-      ).toBeVisible();
-      for (let i = 0; i < surveys.createWithLogicAndSubmit.singleSelectQuestion.options.length; i++) {
-        await expect(
-          page
-            .locator("#questionCard-1 label")
-            .filter({ hasText: surveys.createWithLogicAndSubmit.singleSelectQuestion.options[i] })
-        ).toBeVisible();
-      }
-      await expect(page.getByText("Other")).toBeVisible();
-      await expect(page.locator("#questionCard-1").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-1").getByRole("button", { name: "Back" })).toBeVisible();
-      await page
-        .locator("#questionCard-1 label")
-        .filter({ hasText: surveys.createWithLogicAndSubmit.singleSelectQuestion.options[0] })
-        .click();
-      await page.locator("#questionCard-1").getByRole("button", { name: "Next" }).click();
-
-      // Multi Select Question
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.multiSelectQuestion.question)
-      ).toBeVisible();
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.multiSelectQuestion.description)
-      ).toBeVisible();
-      for (let i = 0; i < surveys.createWithLogicAndSubmit.multiSelectQuestion.options.length; i++) {
-        await expect(
-          page
-            .locator("#questionCard-2 label")
-            .filter({ hasText: surveys.createWithLogicAndSubmit.multiSelectQuestion.options[i] })
-        ).toBeVisible();
-      }
-      await expect(page.locator("#questionCard-2").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-2").getByRole("button", { name: "Back" })).toBeVisible();
-      for (let i = 0; i < surveys.createWithLogicAndSubmit.multiSelectQuestion.options.length; i++) {
-        await page
-          .locator("#questionCard-2 label")
-          .filter({ hasText: surveys.createWithLogicAndSubmit.multiSelectQuestion.options[i] })
-          .click();
-      }
-      await page.locator("#questionCard-2").getByRole("button", { name: "Next" }).click();
-
-      // Picture Select Question
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.pictureSelectQuestion.question)
-      ).toBeVisible();
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.pictureSelectQuestion.description)
-      ).toBeVisible();
-      const pictureSelectQuestion = page.locator("#questionCard-3");
-      await expect(pictureSelectQuestion.getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("button", { name: "Back" })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("img", { name: firstPictureChoiceAlt })).toBeVisible();
-      await expect(pictureSelectQuestion.getByRole("img", { name: secondPictureChoiceAlt })).toBeVisible();
-      await selectPictureChoice(pictureSelectQuestion, firstPictureChoiceAlt);
-      await pictureSelectQuestion.getByRole("button", { name: "Next" }).click();
-
-      // Rating Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.ratingQuestion.question)).toBeVisible();
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.ratingQuestion.description)).toBeVisible();
-      await expect(
-        page.locator("#questionCard-4").getByText(surveys.createWithLogicAndSubmit.ratingQuestion.lowLabel)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard-4").getByText(surveys.createWithLogicAndSubmit.ratingQuestion.highLabel)
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-4").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-4").getByRole("button", { name: "Back" })).toBeVisible();
-      // Click on the label instead of the radio to avoid SVG intercepting pointer events
-      await page.locator("#questionCard-4").locator('label:has(input[value="4"])').click();
-      await page.locator("#questionCard-4").getByRole("button", { name: "Next" }).click();
-
-      // NPS Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.npsQuestion.question)).toBeVisible();
-      await expect(
-        page.locator("#questionCard-5").getByText(surveys.createWithLogicAndSubmit.npsQuestion.lowLabel)
-      ).toBeVisible();
-      await expect(
-        page.locator("#questionCard-5").getByText(surveys.createWithLogicAndSubmit.npsQuestion.highLabel)
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-5").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-5").getByRole("button", { name: "Back" })).toBeVisible();
-
-      for (let i = 0; i < 11; i++) {
-        await expect(page.locator("#questionCard-5").getByText(`${i}`, { exact: true })).toBeVisible();
-      }
-      await page.locator("#questionCard-5").getByText("5", { exact: true }).click();
-      await page.locator("#questionCard-5").getByRole("button", { name: "Next" }).click();
-
-      // Ranking Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.ranking.question)).toBeVisible();
-      await page.locator("#questionCard-6").getByRole("button", { name: "Next" }).click();
-
-      // Matrix Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.matrix.question)).toBeVisible();
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.matrix.description)).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createWithLogicAndSubmit.matrix.rows[0] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createWithLogicAndSubmit.matrix.rows[1] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("rowheader", { name: surveys.createWithLogicAndSubmit.matrix.rows[2] })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", {
-          name: surveys.createWithLogicAndSubmit.matrix.columns[0],
-          exact: true,
-        })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", {
-          name: surveys.createWithLogicAndSubmit.matrix.columns[1],
-          exact: true,
-        })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", {
-          name: surveys.createWithLogicAndSubmit.matrix.columns[2],
-          exact: true,
-        })
-      ).toBeVisible();
-      await expect(
-        page.getByRole("columnheader", {
-          name: surveys.createWithLogicAndSubmit.matrix.columns[3],
-          exact: true,
-        })
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-7").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-7").getByRole("button", { name: "Back" })).toBeVisible();
-      await checkMatrixRadio(page, "Roses 0");
-      await checkMatrixRadio(page, "Trees 0");
-      await checkMatrixRadio(page, "Ocean 0");
-      await page.locator("#questionCard-7").getByRole("button", { name: "Next" }).click();
-
-      // CTA Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.ctaQuestion.question)).toBeVisible();
-      await expect(
-        page.getByRole("button", { name: surveys.createWithLogicAndSubmit.ctaQuestion.buttonLabel })
-      ).toBeVisible();
-      await page
-        .getByRole("button", { name: surveys.createWithLogicAndSubmit.ctaQuestion.buttonLabel })
-        .click();
-      await page.locator("#questionCard-8").getByRole("button", { name: "Next" }).click();
-
-      // Consent Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.consentQuestion.question)).toBeVisible();
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.consentQuestion.checkboxLabel)
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-9").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-9").getByRole("button", { name: "Back" })).toBeVisible();
-      await page.getByLabel(surveys.createWithLogicAndSubmit.consentQuestion.checkboxLabel).check();
-      await page.locator("#questionCard-9").getByRole("button", { name: "Next" }).click();
-
-      // File Upload Question
-      await expect(
-        page.getByText(surveys.createWithLogicAndSubmit.fileUploadQuestion.question)
-      ).toBeVisible();
-      await expect(page.locator("#questionCard-10").getByRole("button", { name: "Next" })).toBeVisible();
-      await expect(page.locator("#questionCard-10").getByRole("button", { name: "Back" })).toBeVisible();
-
-      await expect(page.getByText("Click or drag to upload files")).toBeVisible();
-
-      await page.locator("input[type=file]").setInputFiles({
-        name: "file.doc",
-        mimeType: "application/msword",
-        buffer: Buffer.from("this is test"),
+    await test.step("the response stores the calculated fields, and nothing for the jumped card", async () => {
+      await expect
+        .poll(() =>
+          prisma.response.findFirst({ where: { surveyId }, select: { finished: true, variables: true } })
+        )
+        .toEqual({ finished: true, variables: { [id.score]: 32, [id.secret]: "This is a secret message" } });
+      const { data } = await prisma.response.findFirstOrThrow({
+        where: { surveyId },
+        select: { data: true },
       });
-      await page.getByText("Uploading…").waitFor({ state: "hidden" });
-      await page.locator("#questionCard-10").getByRole("button", { name: "Next" }).click();
-
-      // Date Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.date.question)).toBeVisible();
-      // Click the "Today" button in the date picker - matches format like "Today, Tuesday, December 16th,"
-      await page.getByRole("button", { name: /^Today,/ }).click();
-      // No "Scroll to bottom" step: the click scrolls Next into view itself. Clicking that button only when
-      // `isVisible()` was a check-then-act: it could vanish between the check and the click, which then
-      // waited out the whole test timeout.
-      await page.locator("#questionCard-11").getByRole("button", { name: "Next", exact: true }).click();
-
-      // Cal Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.cal.question)).toBeVisible();
-      await page.locator("#questionCard-12").getByRole("button", { name: "Next" }).click();
-
-      // Address Question
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.address.question)).toBeVisible();
-      await expect(
-        page.getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.addressLine1)
-      ).toBeVisible();
-      await page
-        .getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.addressLine1)
-        .fill("Address");
-      await expect(page.getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.city)).toBeVisible();
-      await page.getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.city).fill("city");
-      await expect(page.getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.zip)).toBeVisible();
-      await page.getByLabel(surveys.createWithLogicAndSubmit.address.placeholder.zip).fill("12345");
-      await page.locator("#questionCard-13").getByRole("button", { name: "Finish" }).click();
-
-      // loading spinner -> wait for it to disappear
-      await page.getByTestId("loading-spinner").waitFor({ state: "hidden" });
-
-      // Thank You Card
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.endingCard.headline)).toBeVisible();
-      await expect(page.getByText(surveys.createWithLogicAndSubmit.endingCard.description)).toBeVisible();
+      expect(Object.keys(data as object)).not.toContain(id.skipped);
     });
 
-    await test.step("Verify Survey Response", async () => {
-      await page.goBack();
-      await page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/);
-
-      const currentUrl = page.url();
-      const updatedUrl = currentUrl.replace(/summary(?:\?.*)?$/, "responses");
-
-      await page.goto(updatedUrl);
+    await test.step("the responses table shows the score and the secret", async () => {
+      await user.login();
+      await page.goto(`/workspaces/${user.workspaceId}/surveys/${surveyId}/responses`);
       const responseTable = page.getByTestId("response-table").locator("table");
-      await expect(responseTable).toBeVisible();
-      await expect(responseTable.getByRole("columnheader", { name: /^score$/i })).toBeVisible({
-        timeout: 15000,
-      });
-
-      // No settle wait here on purpose: the cell assertions below auto-wait, and
-      // `waitForLoadState("networkidle")` never resolved on this page — it burned the whole 8 minute
-      // test timeout, then a retry, which is what pushed the Playwright step past its 15 minute cap.
-
-      // Look for any cell containing "32" or a score-related value
-      const scoreCell = page.getByRole("cell").filter({ hasText: /^32/ });
-      await expect(scoreCell).toBeVisible({
-        timeout: 15000,
-      });
-
-      // Look for the secret message in the table
-      const secretCell = page.getByRole("cell").filter({ hasText: /This is a secret message for e2e tests/ });
-      await expect(secretCell).toBeVisible({
-        timeout: 15000,
-      });
+      await expect(responseTable.getByRole("columnheader", { name: /^score$/i })).toBeVisible();
+      await expect(responseTable.getByRole("cell").filter({ hasText: /^32/ })).toBeVisible();
+      await expect(
+        responseTable.getByRole("cell").filter({ hasText: /This is a secret message/ })
+      ).toBeVisible();
     });
   });
 });

@@ -1,4 +1,6 @@
 import { expect } from "@playwright/test";
+import { createClient } from "redis";
+import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
@@ -17,15 +19,40 @@ import {
  * The Creatives journey (ENG-4007): the only place the server's delivery payload, the SDK's creative
  * renderer, the survey renderer it opens, attribution and counting meet. A feedback button published
  * through API v3 shows on the JS SDK host page, opens its survey, the response records the creative,
- * and the summary counts the Impression and the Click.
+ * and the Impression and the Click are counted.
  *
- * Counts reach the summary through the real `creative-stats.flush` job, which the app's own BullMQ worker
- * runs every minute (in CI too: the production build inlines NODE_ENV, so `NODE_ENV=test pnpm start`
- * still starts the worker). That wait, up to a minute, is most of this journey's runtime.
+ * Counting is asserted on the Redis counters the events request increments. The minutely
+ * `creative-stats.flush` job that copies them to Postgres, and the stats operation that reads them, are
+ * covered by `stats-flush.integration.test.ts`; waiting for a flush here cost up to a
+ * minute of this journey.
  *
  * The instance's Enterprise license must include Creatives (ENG-6602); the journey checks that first,
  * instead of failing on a button that never renders.
  */
+
+/**
+ * Sums a creative's Impressions and Clicks over its per-device counters (`modules/ee/creatives/lib/counters.ts`)
+ * for today and yesterday (UTC), so a run that crosses midnight still finds them.
+ */
+const readCreativeCounters = async (creativeId: string) => {
+  const client = createClient({ url: process.env.REDIS_URL });
+  await client.connect();
+  try {
+    const totals = { impressions: 0, clicks: 0 };
+    const now = Date.now();
+    for (const at of [now - 86_400_000, now]) {
+      const day = new Date(at).toISOString().slice(0, 10);
+      const fields = await client.hGetAll(createCacheKey.creativeStats.devices(day, creativeId));
+      for (const [field, value] of Object.entries(fields)) {
+        if (field.startsWith("impressions:")) totals.impressions += Number(value);
+        if (field.startsWith("clicks:")) totals.clicks += Number(value);
+      }
+    }
+    return totals;
+  } finally {
+    await client.quit();
+  }
+};
 
 const CREATIVE_NAME = "Site feedback tab";
 const BUTTON_LABEL = "Share feedback";
@@ -34,7 +61,6 @@ test.describe("Creatives", () => {
   let hostPage: SdkHostPage;
   let workspaceId = "";
 
-  test.setTimeout(3 * 60 * 1000);
   test.beforeAll(async () => {
     hostPage = await serveSdkHostPage({
       appUrl: configuredAppUrl(),
@@ -171,29 +197,15 @@ test.describe("Creatives", () => {
       expect(display.creativeId).toBe(creativeId);
     });
 
-    await test.step("the summary counts the Impression and the Click", async () => {
-      // Counts reach the stats with the next minutely flush; poll the operation the summary reads.
+    await test.step("the Impression and the Click are counted", async () => {
+      // The events request increments the creative's per-day counters in Redis; the minutely flush only
+      // copies them to Postgres, so read the counters instead of waiting up to a minute for it.
       await expect
-        .poll(
-          async () => {
-            const response = await page.request.get(`/api/v3/creatives/${creativeId}/stats`);
-            const { data } = (await response.json()) as {
-              data?: { totals: { impressions: number; clicks: number } };
-            };
-            return data?.totals;
-          },
-          {
-            message: "the Impression and the Click never reached the stats",
-            intervals: [2_000],
-            timeout: 90_000,
-          }
-        )
-        .toMatchObject({ impressions: 1, clicks: 1 });
-
-      await page.goto(`/workspaces/${workspaceId}/creatives/${creativeId}/summary`);
-      await expect(page.getByRole("button", { name: "Impressions" })).toHaveText(/^Impressions\s*1$/);
-      await expect(page.getByRole("button", { name: "Clicks" })).toHaveText(/^Clicks\s*1$/);
-      await expect(page.getByRole("button", { name: "Click rate" })).toHaveText(/^Click rate\s*100(\.0)?%$/);
+        .poll(() => readCreativeCounters(creativeId), {
+          message: "the Impression and the Click were never counted",
+          timeout: 15_000,
+        })
+        .toEqual({ impressions: 1, clicks: 1 });
     });
   });
 });

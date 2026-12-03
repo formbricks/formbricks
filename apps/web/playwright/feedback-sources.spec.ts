@@ -1,8 +1,9 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { gotoSurveyList } from "./lib/utils";
-import { createSurveyFromScratch, publishSurvey, requireLicensedFeature } from "./utils/helper";
+import { clickUntil } from "./utils/click-until";
+import { requireLicensedFeature } from "./utils/helper";
+import { seedPublishedSurvey } from "./utils/seed";
 
 // The Unify feedback sources page. Reconciling a source's mapping rows when a survey is saved
 // (ENG-2064) is a database contract with no browser in it, covered by
@@ -27,17 +28,16 @@ const seedDirectory = async (organizationId: string, workspaceId: string): Promi
  */
 test.describe("Feedback sources page", () => {
   test("adds a source from a suggested survey, disables it and deletes it", async ({ page, users }) => {
-    const user = await users.create();
+    const user = await users.create({ skipSurveySeed: true });
     const { organizationId, workspaceId } = user;
     if (!organizationId || !workspaceId) throw new Error("Workspace not seeded for the test user");
     const datasetId = await seedDirectory(organizationId, workspaceId);
+    // Only a survey past draft, and visible to the whole workspace, is suggested as a source: what
+    // `seedPublishedSurvey` writes.
+    const survey = { name: `Suggested survey ${Date.now()}` };
+    const { id: surveyId } = await seedPublishedSurvey({ workspaceId, userId: user.id, name: survey.name });
 
     await user.login();
-    await gotoSurveyList(page, user.workspaceId);
-    const surveyId = await createSurveyFromScratch(page);
-    // Only a survey past draft, and visible to the whole workspace, is suggested as a source.
-    await publishSurvey(page);
-    const survey = await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { name: true } });
 
     const storedSource = () =>
       prisma.feedbackSource.findFirst({
@@ -51,7 +51,12 @@ test.describe("Feedback sources page", () => {
     await requireLicensedFeature(page, suggestion, "Unify Feedback");
 
     await test.step("add a source from the suggestion", async () => {
-      await suggestion.getByRole("button", { name: "Import responses" }).click();
+      // The page paints before it hydrates, and a click that lands first is dropped.
+      await clickUntil(
+        suggestion.getByRole("button", { name: "Import responses" }),
+        async () => (await storedSource()) !== null,
+        () => expect(sourceRow()).toBeVisible({ timeout: 5000 })
+      );
 
       await expect.poll(storedSource).toMatchObject({ status: "active", formbricksMappings: [{ surveyId }] });
       await expect(sourceRow()).toBeVisible();

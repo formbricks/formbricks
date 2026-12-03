@@ -1,3 +1,4 @@
+import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import http from "http";
 import type { AddressInfo } from "net";
@@ -6,7 +7,8 @@ import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constan
 import { test } from "./lib/fixtures";
 import { gotoSurveyTemplates } from "./lib/utils";
 import { seedAppSurvey } from "./utils/app-survey";
-import { activateSurvey, useSelectedTemplate } from "./utils/helper";
+import { useSelectedTemplate } from "./utils/helper";
+import { i18nValue } from "./utils/kitchen-sink";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import {
   type SdkHostPage,
@@ -15,12 +17,26 @@ import {
   expectNoCspViolations,
   serveSdkHostPage,
 } from "./utils/sdk-host-page";
+import { type TLegacyQuestions } from "./utils/seed";
 
-test.describe("JS Package Test", async () => {
+// Two questions, so the journey has a partial answer (`finished: false`) before the completing one.
+const JOURNEY_FIRST_HEADLINE = "What brought you here today?";
+const JOURNEY_SECOND_HEADLINE = "What would make this better?";
+const journeyQuestions = (): TLegacyQuestions =>
+  [JOURNEY_FIRST_HEADLINE, JOURNEY_SECOND_HEADLINE].map((headline) => ({
+    id: createId(),
+    type: "openText",
+    headline: i18nValue(headline),
+    required: true,
+    inputType: "text",
+    longAnswer: false,
+    charLimit: { enabled: false },
+  })) as unknown as TLegacyQuestions;
+
+test.describe("JS SDK on a host page", () => {
   let hostPage: SdkHostPage;
   let workspaceId: string;
 
-  test.setTimeout(3 * 60 * 1000);
   test.beforeAll(async () => {
     hostPage = await serveSdkHostPage({
       appUrl: configuredAppUrl(),
@@ -32,63 +48,155 @@ test.describe("JS Package Test", async () => {
     await hostPage.close();
   });
 
-  test("Create, display and validate PMF survey", async ({ page, users }) => {
+  /** Opens the host page for the seeded workspace and fires the survey's code action. */
+  const showSurveyOnHost = async (page: Page, actionKey: string) => {
+    await page.goto(hostPage.url);
+    await page.waitForFunction(
+      () => Boolean((window as unknown as { formbricks?: unknown }).formbricks),
+      null,
+      {
+        timeout: 60_000,
+      }
+    );
+    await page.evaluate(trackAction, actionKey);
+    await expect(page.locator("#formbricks-modal-container [role='dialog']")).toBeVisible({
+      timeout: 60_000,
+    });
+  };
+
+  test("an app survey shown by the SDK records its display, answers and lifecycle events", async ({
+    page,
+    users,
+  }) => {
     const cspConsoleMessages = await collectCspViolations(page);
+    const seeded = await seedAppSurvey(users, {
+      overlay: "dark",
+      placement: "center",
+      elements: journeyQuestions(),
+    });
+    workspaceId = seeded.workspaceId;
+    const { surveyId } = seeded;
 
-    // Create and login user
-    const user = await users.create();
-    await user.login();
+    await showSurveyOnHost(page, seeded.actionKey);
 
-    // Get the workspaceId from the fixture (needed for SDK setup)
-    workspaceId =
-      user.workspaceId ??
-      (() => {
-        throw new Error("Unable to get workspaceId from user fixture");
-      })();
+    // The widget reads the survey from the public client API, which substitutes a placeholder for
+    // every survey name so names are not exposed over an unauthenticated endpoint. This is the only
+    // place the real API, the widget and the dialog are wired together, so it is the only place that
+    // can catch the placeholder leaking into what a screen reader announces: the dialog falls back
+    // to its generic name instead, and the survey's one h1 carries that same name (ENG-2799). The h1
+    // is looked up inside the dialog, because aria-modal hides anything outside it from assistive tech.
+    // The placeholder is matched through the shared constant, not a literal, so a change to its text
+    // cannot turn this into a matcher that finds nothing and passes vacuously.
+    await test.step("the dialog is named without leaking the survey name placeholder", async () => {
+      const widget = page.locator("#formbricks-modal-container");
+      const dialog = widget.getByRole("dialog");
+      await expect(dialog).toHaveAttribute("aria-label", "Survey Dialog");
+      await expect(dialog.getByRole("heading", { level: 1 })).toHaveText("Survey Dialog");
+      await expect(widget.getByText(PUBLIC_API_SURVEY_NAME_PLACEHOLDER)).toHaveCount(0);
+      await expect(
+        page.locator("#questionCard-0").getByRole("link", { name: "Powered by Formbricks" })
+      ).toBeVisible();
+    });
 
-    await gotoSurveyTemplates(page, workspaceId);
+    await test.step("answer both questions", async () => {
+      await page.locator("#questionCard-0").getByRole("textbox").fill("A teammate's recommendation");
+      await page.locator("#questionCard-0").getByRole("button", { name: "Next" }).click();
+      await page.locator("#questionCard-1").getByRole("textbox").fill("Much higher response rates!");
+      await page.locator("#questionCard-1").getByRole("button", { name: "Finish" }).click();
 
-    // Create survey from template
-    await page.getByRole("heading", { name: "Product Market Fit (Superhuman)" }).isVisible();
-    await page.getByRole("heading", { name: "Product Market Fit (Superhuman)" }).click();
-    await page.getByRole("button", { name: "Use this template" }).isVisible();
-    await useSelectedTemplate(page);
+      // The last lifecycle event fires only once the ending card auto-closes the modal, so wait for it
+      // rather than for a fixed time.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() =>
+              (window as unknown as { formbricksEvents?: { event: string }[] }).formbricksEvents?.some(
+                ({ event }) => event === "formbricks_survey_closed"
+              )
+            ),
+          { timeout: 15000 }
+        )
+        .toBe(true);
+    });
 
-    // Configure survey settings
-    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    // A customer reported CSP breaking the widget on their site after QA had passed it: survey-ui
+    // rendered raw `style="..."` attributes, which a nonce-based style-src blocks. Asserted after the
+    // survey was shown, answered and closed, so every card and the ending are covered. The app's own
+    // pages under its own CSP are app-csp.spec.ts's subject.
+    await test.step("the SDK journey raises no violation under the host page's CSP", async () => {
+      await expectNoCspViolations(page, cspConsoleMessages);
+    });
 
-    await expect(page.locator("#howToSendCardTrigger")).toBeVisible();
-    await page.locator("#howToSendCardTrigger").click();
-    await expect(page.locator("#howToSendCardOption-app")).toBeVisible();
-    await page.locator("#howToSendCardOption-app").click();
+    // The `responseId` on the events is the PERSISTED id (ENG-1846). This is the only level that
+    // can prove it: the id is minted by the server, so `onResponseCreated`/`onFinished` can only
+    // carry it by firing from the response queue's creation ack — and the renderer that passes it
+    // lives in a .tsx, which the repo does not unit-test. Asserted against the stored row rather
+    // than for self-consistency, so a client-minted or dropped id fails here (ENG-1814: the
+    // formbricks.on() surface, registered before setup(), is what captured them).
+    await test.step("formbricks.on subscribers get the persisted responseId, which holds both answers", async () => {
+      const events = await page.evaluate(
+        () =>
+          (
+            window as unknown as {
+              formbricksEvents: {
+                event: string;
+                surveyId: string;
+                responseId?: string;
+                finished?: boolean;
+              }[];
+            }
+          ).formbricksEvents
+      );
 
-    await page.locator("#whenToSendCardTrigger").click();
-    await page.getByRole("button", { name: "Add action" }).click();
+      const storedResponse = await prisma.response.findFirst({
+        where: { surveyId },
+        orderBy: { createdAt: "desc" },
+        select: { id: true, finished: true, data: true },
+      });
+      // A hard throw rather than expect().not.toBeNull(): it narrows the type, so the id
+      // comparisons below cannot silently compare undefined against undefined.
+      if (!storedResponse) throw new Error("No response was persisted for the survey");
 
-    await page.getByRole("button", { name: "Capture new action" }).click();
-    await page.getByPlaceholder("E.g. Clicked Download").click();
-    await page.getByPlaceholder("E.g. Clicked Download").fill("New Session");
-    await page.getByText("Page View").click();
-    await page.getByRole("button", { name: "Create action" }).click();
+      // Shown, first answer, completion, and — after the ending card auto-closes the modal —
+      // closed exactly once. One vocabulary, in order.
+      expect(events.map((event) => event.event)).toEqual([
+        "formbricks_survey_shown",
+        "formbricks_response_submitted",
+        "formbricks_response_submitted",
+        "formbricks_survey_closed",
+      ]);
+      expect(events.map((event) => event.finished)).toEqual([undefined, false, true, undefined]);
+      for (const event of events) {
+        expect(event.surveyId).toBe(surveyId);
+      }
+      expect(events[1].responseId).toBe(storedResponse.id);
+      expect(events[2].responseId).toBe(storedResponse.id);
 
-    await page.locator("#recontactOptionsCardTrigger").click();
-    await page.locator('[data-testid="recontact-option-respondMultiple"]').click();
-    await page.locator('[data-testid="cooldown-period-option-ignore"]').click();
+      expect(storedResponse.finished).toBe(true);
+      expect(Object.values(storedResponse.data as Record<string, string>).sort()).toEqual([
+        "A teammate's recommendation",
+        "Much higher response rates!",
+      ]);
+    });
 
-    await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-    await expect(page.getByText("Changes saved.")).toBeVisible();
+    await test.step("the display is stored", async () => {
+      // The display is written asynchronously after the widget showed, so retry until it lands.
+      await expect.poll(() => prisma.display.count({ where: { surveyId } })).toBe(1);
+    });
+  });
 
-    await Promise.all([
-      page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary/, { timeout: 120000 }),
-      activateSurvey(page),
-    ]);
+  // ENG-3552: workspace and survey custom CSS, saved through the same v3 endpoints the editors use, so
+  // the processor, storage and cache invalidation are the real ones. Both style the same hook so one
+  // assertion proves both arrive and that survey CSS outranks workspace CSS (M2.03).
+  test("workspace and survey custom CSS reach the SDK compiled, and survey CSS wins", async ({
+    page,
+    users,
+  }) => {
+    const seeded = await seedAppSurvey(users);
+    workspaceId = seeded.workspaceId;
+    const { surveyId } = seeded;
+    await seeded.user.login();
 
-    const surveyId = /\/surveys\/([^/]+)\/summary/.exec(page.url())?.[1];
-    if (!surveyId) throw new Error(`Unable to parse surveyId from ${page.url()}`);
-
-    // ENG-3552: workspace and survey custom CSS, saved through the same v3 endpoints the editors use, so
-    // the processor, storage and cache invalidation are the real ones. Both style the same hook so one
-    // assertion proves both arrive and that survey CSS outranks workspace CSS (M2.03).
     await test.step("save workspace and survey custom CSS", async () => {
       const workspaceCss = await page.request.patch(`/api/v3/workspaces/${workspaceId}/custom-css`, {
         headers: SAME_ORIGIN_HEADERS,
@@ -103,13 +211,9 @@ test.describe("JS Package Test", async () => {
 
       // Survey CSS is delivered only while the survey uses custom styling (ENG-3723). The v3 survey
       // API has no styling field, so it is set directly, before the PATCH below invalidates the cache.
-      const { styling } = await prisma.survey.findUniqueOrThrow({
-        where: { id: surveyId },
-        select: { styling: true },
-      });
       await prisma.survey.update({
         where: { id: surveyId },
-        data: { styling: { ...styling, overwriteThemeStyling: true } },
+        data: { styling: { overwriteThemeStyling: true } },
       });
 
       const surveyCss = await page.request.patch(`/api/v3/surveys/${surveyId}`, {
@@ -122,10 +226,7 @@ test.describe("JS Package Test", async () => {
     const environmentResponse = page.waitForResponse((response) =>
       /\/api\/v1\/client\/[^/]+\/environment/.test(response.url())
     );
-    // Only what happens from the host page on counts towards the host-page assertion below.
-    cspConsoleMessages.length = 0;
-    await page.goto(hostPage.url);
-    await expect(page.locator("#formbricks-modal-container")).toHaveCount(1, { timeout: 120000 });
+    await showSurveyOnHost(page, seeded.actionKey);
 
     await test.step("the SDK receives compiled custom CSS only, workspace CSS once", async () => {
       // The endpoint wraps the state in its own envelope: `{ data: { data: <state>, expiresAt } }`.
@@ -153,140 +254,70 @@ test.describe("JS Package Test", async () => {
       await expect(headline).toHaveCSS("letter-spacing", "3px");
       await expect(headline).toHaveCSS("color", "rgb(40, 50, 60)");
     });
+  });
+});
 
-    // The widget reads the survey from the public client API, which substitutes a placeholder for
-    // every survey name so names are not exposed over an unauthenticated endpoint. This is the only
-    // place the real API, the widget and the dialog are wired together, so it is the only place that
-    // can catch the placeholder leaking into what a screen reader announces: the dialog falls back
-    // to its generic name instead, and the survey's one h1 carries that same name (ENG-2799). The h1
-    // is looked up inside the dialog, because aria-modal hides anything outside it from assistive tech.
-    // The placeholder is matched through the shared constant, not a literal, so a change to its text
-    // cannot turn this into a matcher that finds nothing and passes vacuously.
-    const widget = page.locator("#formbricks-modal-container");
-    const dialog = widget.getByRole("dialog");
-    await expect(dialog).toHaveAttribute("aria-label", "Survey Dialog");
-    await expect(dialog.getByRole("heading", { level: 1 })).toHaveText("Survey Dialog");
-    await expect(widget.getByText(PUBLIC_API_SURVEY_NAME_PLACEHOLDER)).toHaveCount(0);
+test.describe("App survey from a template", () => {
+  test("the PMF template saved as an app survey keeps its new page-view action and recontact options", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create();
+    await user.login();
+    const workspaceId = user.workspaceId;
+    if (!workspaceId) throw new Error("Unable to get workspaceId from user fixture");
 
-    await expect(
-      page.locator("#questionCard-0").getByRole("link", { name: "Powered by Formbricks" })
-    ).toBeVisible();
+    await gotoSurveyTemplates(page, workspaceId);
+    await page.getByRole("heading", { name: "Product Market Fit (Superhuman)" }).click();
+    await expect(page.getByRole("button", { name: "Use this template" })).toBeVisible();
+    await useSelectedTemplate(page);
 
-    // Fill the survey
-    await page.getByRole("button", { name: "Happy to help!" }).click();
-    await page.locator("#questionCard-1 label").filter({ hasText: "Somewhat disappointed" }).click();
-    await page.locator("#questionCard-1").getByRole("button", { name: "Next" }).click();
-    await page.locator("#questionCard-2 label").filter({ hasText: "Founder" }).click();
-    await page.locator("#questionCard-2").getByRole("button", { name: "Next" }).click();
-    await page
-      .locator("#questionCard-3")
-      .getByRole("textbox")
-      .fill("People who believe that PMF is necessary");
-    await page.locator("#questionCard-3").getByRole("button", { name: "Next" }).click();
-    await page.locator("#questionCard-4").getByRole("textbox").fill("Much higher response rates!");
-    await page.locator("#questionCard-4").getByRole("button", { name: "Next" }).click();
-    await page.locator("#questionCard-5").getByRole("textbox").fill("Make this end to end test pass!");
-    await page.locator("#questionCard-5").getByRole("button", { name: "Finish" }).click();
+    await page.getByRole("button", { name: "Settings", exact: true }).click();
+    await page.locator("#howToSendCardTrigger").click();
+    await page.locator("#howToSendCardOption-app").click();
 
-    await page.getByTestId("loading-spinner").waitFor({ state: "hidden" });
-    // The last lifecycle event fires only once the ending card auto-closes the modal, so wait for it
-    // rather than for a fixed time.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() =>
-            (window as unknown as { formbricksEvents?: { event: string }[] }).formbricksEvents?.some(
-              ({ event }) => event === "formbricks_survey_closed"
-            )
-          ),
-        { timeout: 15000 }
-      )
-      .toBe(true);
+    await page.locator("#whenToSendCardTrigger").click();
+    await page.getByRole("button", { name: "Add action" }).click();
+    await page.getByRole("button", { name: "Capture new action" }).click();
+    await page.getByPlaceholder("E.g. Clicked Download").fill("New Session");
+    await page.getByText("Page View").click();
+    await page.getByRole("button", { name: "Create action" }).click();
 
-    // A customer reported CSP breaking the widget on their site after QA had passed it: survey-ui
-    // rendered raw `style="..."` attributes, which a nonce-based style-src blocks. Asserted after the
-    // survey was shown, answered and closed, so every card, the custom CSS and the ending are covered.
-    await test.step("the SDK journey raises no violation under the host page's CSP", async () => {
-      await expectNoCspViolations(page, cspConsoleMessages);
-    });
+    await page.locator("#recontactOptionsCardTrigger").click();
+    await page.locator('[data-testid="recontact-option-respondMultiple"]').click();
+    await page.locator('[data-testid="cooldown-period-option-ignore"]').click();
 
-    // The `responseId` on the events is the PERSISTED id (ENG-1846). This is the only level that
-    // can prove it: the id is minted by the server, so `onResponseCreated`/`onFinished` can only
-    // carry it by firing from the response queue's creation ack — and the renderer that passes it
-    // lives in a .tsx, which the repo does not unit-test. Asserted against the stored row rather
-    // than for self-consistency, so a client-minted or dropped id fails here (ENG-1814: the
-    // formbricks.on() surface, registered before setup(), is what captured them).
-    await test.step("the journey reaches formbricks.on subscribers with the persisted responseId", async () => {
-      const events = await page.evaluate(
-        () =>
-          (
-            window as unknown as {
-              formbricksEvents: {
-                event: string;
-                surveyId: string;
-                responseId?: string;
-                finished?: boolean;
-              }[];
-            }
-          ).formbricksEvents
-      );
+    await page.getByRole("button", { name: "Save as draft", exact: true }).click();
+    await expect(page.getByText("Changes saved.")).toBeVisible();
 
-      const storedResponse = await prisma.response.findFirst({
-        where: { surveyId },
-        orderBy: { createdAt: "desc" },
-        select: { id: true },
-      });
-      // A hard throw rather than expect().not.toBeNull(): it narrows the type, so the id
-      // comparisons below cannot silently compare undefined against undefined.
-      if (!storedResponse) throw new Error("No response was persisted for the survey");
-
-      // Shown, first answer, completion, and — after the ending card auto-closes the modal —
-      // closed exactly once. One vocabulary, in order.
-      expect(events.map((event) => event.event)).toEqual([
-        "formbricks_survey_shown",
-        "formbricks_response_submitted",
-        "formbricks_response_submitted",
-        "formbricks_survey_closed",
-      ]);
-      expect(events.map((event) => event.finished)).toEqual([undefined, false, true, undefined]);
-      for (const event of events) {
-        expect(event.surveyId).toBe(surveyId);
-      }
-      expect(events[1].responseId).toBe(storedResponse.id);
-      expect(events[2].responseId).toBe(storedResponse.id);
-    });
-
-    // Validate displays and response
-    cspConsoleMessages.length = 0;
-    await page.goto(`/workspaces/${workspaceId}/surveys`);
-    await page.getByRole("link", { name: "product Market Fit (Superhuman)" }).click();
-    await page.waitForSelector("text=Responses");
-
-    // The display is counted asynchronously after the widget showed, so retry until the summary has it.
-    await expect
-      .poll(() => page.getByRole("button", { name: "Impressions" }).innerText())
-      .toEqual("Impressions\n\n1");
-
-    await expect(page.getByRole("link", { name: "Responses" })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Completed 100%" })).toBeVisible();
-    await expect(page.getByText("1 response", { exact: true }).first()).toBeVisible();
-    await expect(page.getByText("Somewhat disappointed")).toBeVisible();
-    await expect(page.getByText("Founder")).toBeVisible();
-    await expect(page.getByText("People who believe that PMF").first()).toBeVisible();
-    await expect(page.getByText("Much higher response rates!").first()).toBeVisible();
-    await expect(page.getByText("Make this end to end test").first()).toBeVisible();
-
-    // Our own CSP (built per request in proxy.ts) in the browser: lib/csp tests check the header text,
-    // but only a browser shows what it blocks — like Sentry Replay's blob: worker (ENG-3194), or Zod's eval
-    // probe on every app page (ENG-3969).
-    await test.step("an app page and a link survey raise no violation under our own CSP", async () => {
-      await expectNoCspViolations(page, cspConsoleMessages);
-
-      await prisma.survey.update({ where: { id: surveyId }, data: { type: "link" } });
-      cspConsoleMessages.length = 0;
-      await page.goto(`/s/${surveyId}`);
-      await expect(page.locator("#questionCard-0")).toBeVisible();
-      await expectNoCspViolations(page, cspConsoleMessages);
+    const surveyId = /\/surveys\/([^/]+)\/edit/.exec(page.url())?.[1];
+    if (!surveyId) throw new Error(`Unable to parse surveyId from ${page.url()}`);
+    expect(
+      await prisma.survey.findUniqueOrThrow({
+        where: { id: surveyId },
+        select: {
+          name: true,
+          type: true,
+          displayOption: true,
+          recontactDays: true,
+          triggers: { select: { actionClass: { select: { name: true, type: true, noCodeConfig: true } } } },
+        },
+      })
+    ).toEqual({
+      name: "Product Market Fit (Superhuman)",
+      type: "app",
+      displayOption: "respondMultiple",
+      // "Ignore the waiting time between surveys" is stored as 0; null would mean "respect it".
+      recontactDays: 0,
+      triggers: [
+        {
+          actionClass: {
+            name: "New Session",
+            type: "noCode",
+            noCodeConfig: expect.objectContaining({ type: "pageView" }),
+          },
+        },
+      ],
     });
   });
 });

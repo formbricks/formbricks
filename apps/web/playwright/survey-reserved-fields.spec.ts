@@ -1,9 +1,10 @@
+import { createId } from "@paralleldrive/cuid2";
 import { type Locator, type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
-import { test } from "./lib/fixtures";
-import { gotoSurveyList } from "./lib/utils";
+import { type Fixtures, test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { activateSurvey, createSurveyFromScratch, fillRichTextEditor } from "./utils/helper";
+import { openSurveyEditor } from "./utils/helper";
+import { OPEN_TEXT_PRESET_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Reserved fields in recall and logic (ENG-1840).
@@ -21,8 +22,6 @@ import { activateSurvey, createSurveyFromScratch, fillRichTextEditor } from "./u
  *    (`apps/web/public/js/surveys.umd.cjs`), so a recall token resolving correctly in the editor
  *    proves nothing about the running survey. This drives the real link survey.
  */
-
-const QUESTION_HEADLINE = "What would you like to know?";
 
 /** Deliberately un-URL-like, so "the fallback rendered" and "a URL leaked" can never be confused. */
 const FALLBACK_MARKER = "FALLBACK-HIT";
@@ -44,7 +43,10 @@ const recallDropdown = (page: Page): Locator => page.locator("[data-recall-dropd
 const openQuestionCard = async (page: Page): Promise<void> => {
   const questionLabel = editorPanel(page).locator('label:has-text("Question*")');
 
-  await clickUntilVisible(editorPanel(page).getByRole("heading", { name: QUESTION_HEADLINE }), questionLabel);
+  await clickUntilVisible(
+    editorPanel(page).getByRole("heading", { name: OPEN_TEXT_PRESET_HEADLINE }),
+    questionLabel
+  );
 };
 
 /**
@@ -70,7 +72,7 @@ const openRecallPicker = async (page: Page, labelText: string): Promise<void> =>
  *
  * The fallback is not optional housekeeping: the editor refuses to publish a survey whose recall
  * token has an empty fallback ("Fallback missing"), and the fallback is the *expected output* of the
- * declared-field test below, so it has to be something unmistakable.
+ * picker test, so it has to be stored with the token.
  */
 const recallReservedFieldWithFallback = async (
   page: Page,
@@ -88,37 +90,49 @@ const recallReservedFieldWithFallback = async (
   await expect(fallbackInput).toBeHidden();
 };
 
-/** Switches the draft to a link survey, publishes it, and returns the public URL. */
-const publishAsLinkSurvey = async (page: Page): Promise<string> => {
-  await page.getByRole("button", { name: "Settings", exact: true }).click();
-  await page.locator("#howToSendCardTrigger").click();
-  await expect(page.locator("#howToSendCardOption-link")).toBeVisible();
-  await page.locator("#howToSendCardOption-link").click();
+/** What the editor saves for a headline: one styled paragraph. */
+const editorParagraph = (text: string): string =>
+  `<p class="fb-editor-paragraph" dir="ltr"><span style="white-space: pre-wrap;">${text}</span></p>`;
 
-  await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-  await expect(page.getByText("Changes saved.")).toBeVisible();
-
-  await Promise.all([
-    page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/, { timeout: 120000 }),
-    activateSurvey(page),
-  ]);
-
-  await page.getByLabel("Copy survey link to clipboard").click();
-  return (await page.evaluate("navigator.clipboard.readText()")) as string;
+/**
+ * A live link survey whose only question's headline is `headlineText`, written as the editor stores it.
+ * The recall token is seeded rather than typed: inserting it through the picker is the first test.
+ */
+const seedRecallSurvey = async (users: Fixtures["users"], headlineText: string) => {
+  const user = await users.create({ skipSurveySeed: true });
+  if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+  const questions = [
+    {
+      id: createId(),
+      type: "openText",
+      headline: { default: editorParagraph(headlineText) },
+      required: false,
+      inputType: "text",
+      charLimit: { enabled: false },
+    },
+  ] as unknown as TLegacyQuestions;
+  const survey = await seedPublishedSurvey({
+    workspaceId: user.workspaceId,
+    userId: user.id,
+    elements: questions,
+  });
+  return { workspaceId: user.workspaceId, surveyId: survey.id };
 };
 
 test.describe("Reserved fields in recall and logic", () => {
-  test.setTimeout(1000 * 60 * 5);
-
-  test("the recall picker offers client-available reserved fields and hides server-derived ones", async ({
+  test("the recall picker offers client-available reserved fields, hides server-derived ones and stores a pick", async ({
     page,
     users,
   }) => {
-    const user = await users.create();
+    const user = await users.create({ skipSurveySeed: true });
+    if (!user.workspaceId) throw new Error("users.create() did not return a workspaceId");
+    const { id: surveyId } = await seedPublishedSurvey({
+      workspaceId: user.workspaceId,
+      userId: user.id,
+      status: "draft",
+    });
     await user.login();
-    await gotoSurveyList(page, user.workspaceId);
-
-    await createSurveyFromScratch(page);
+    await openSurveyEditor(page, user.workspaceId, surveyId);
 
     await openQuestionCard(page);
     await openRecallPicker(page, "Question*");
@@ -145,6 +159,22 @@ test.describe("Reserved fields in recall and logic", () => {
       for (const serverOnly of ["Country", "Duration (seconds)", "IP Address", "Browser", "OS", "Finished"]) {
         await expect(dropdown.getByText(serverOnly, { exact: true })).toHaveCount(0);
       }
+      await page.keyboard.press("Escape");
+      await expect(dropdown).toBeHidden();
+    });
+
+    await test.step("picking URL with a fallback stores the recall token in the headline", async () => {
+      // Picking a recall item opens the fallback popover, and its Save button stays disabled until a
+      // fallback is entered. Skipping it leaves the survey unpublishable ("Fallback missing").
+      await recallReservedFieldWithFallback(page, "URL", "somewhere");
+      await page.getByRole("button", { name: "Save as draft", exact: true }).click();
+      await expect(page.getByText("Changes saved.")).toBeVisible();
+
+      const { blocks } = await prisma.survey.findUniqueOrThrow({
+        where: { id: surveyId },
+        select: { blocks: true },
+      });
+      expect(JSON.stringify(blocks)).toContain("#recall:url/fallback:somewhere#");
     });
   });
 
@@ -152,40 +182,20 @@ test.describe("Reserved fields in recall and logic", () => {
     page,
     users,
   }) => {
-    const user = await users.create();
-    await user.login();
-    await gotoSurveyList(page, user.workspaceId);
+    const { surveyId } = await seedRecallSurvey(users, "You came from #recall:url/fallback:somewhere#");
+    const surveyPath = `/s/${surveyId}`;
 
-    await createSurveyFromScratch(page);
-
-    await test.step("recall the url into the headline", async () => {
-      await openQuestionCard(page);
-      // Appends to the headline rather than replacing it: `fillRichTextEditor` clears with `Meta+A`,
-      // which selects nothing on Linux/Chromium where CI runs. What matters here is that the recall
-      // token that follows resolves, not what precedes it.
-      await fillRichTextEditor(page, "Question*", "You came from ");
-      // Picking a recall item opens the fallback popover, and its Save button stays disabled until a
-      // fallback is entered. Skipping it leaves the survey unpublishable ("Fallback missing").
-      await recallReservedFieldWithFallback(page, "URL", "somewhere");
-    });
-
-    const surveyUrl = await test.step("publish as a link survey", () => publishAsLinkSurvey(page));
-
-    expect(surveyUrl).toBeTruthy();
-
-    await test.step("the running survey resolves the token to its own URL", async () => {
-      await page.goto(surveyUrl);
-
-      // `url` is the page the survey runs on, so the headline must echo the link just opened —
-      // and must not still contain the raw storage token or fall through to its fallback text.
-      // The resolved value renders as a text node beside the typed copy, so the assertions sit on
-      // the paragraph holding the whole headline rather than on the inner element a text matcher
-      // would return, which carries only the typed half.
-      const headline = editorPanel(page).locator("p").filter({ hasText: "You came from" }).first();
-      await expect(headline).toBeVisible({ timeout: 30000 });
-      await expect(headline).toContainText(surveyUrl.split("?")[0]);
-      await expect(headline).not.toContainText("#recall:");
-    });
+    // `url` is the page the survey runs on, so the headline must echo the link just opened —
+    // and must not still contain the raw storage token or fall through to its fallback text.
+    // The resolved value renders as a text node beside the typed copy, so the assertions sit on
+    // the paragraph holding the whole headline rather than on the inner element a text matcher
+    // would return, which carries only the typed half.
+    await page.goto(surveyPath);
+    const headline = editorPanel(page).locator("p").filter({ hasText: "You came from" }).first();
+    await expect(headline).toBeVisible({ timeout: 30000 });
+    await expect(headline).toContainText(new URL(surveyPath, page.url()).toString());
+    await expect(headline).not.toContainText("#recall:");
+    await expect(headline).not.toContainText("somewhere");
   });
 
   test("a survey DECLARING `url` renders the author's fallback when the field is empty", async ({
@@ -202,58 +212,26 @@ test.describe("Reserved fields in recall and logic", () => {
     // Not a preview artefact: a respondent opening `/s/<id>` without the param takes the same path.
     // Supplying the param is what makes it look correct, which is why the happy-path test above
     // misses it — and why this test opens the link BOTH ways.
-    const user = await users.create();
-    await user.login();
-    await gotoSurveyList(page, user.workspaceId);
+    const { workspaceId, surveyId } = await seedRecallSurvey(
+      users,
+      `url=#recall:url/fallback:${FALLBACK_MARKER}#`
+    );
 
-    await createSurveyFromScratch(page);
-
-    await test.step("recall the url with an unmistakable fallback", async () => {
-      await openQuestionCard(page);
-      await fillRichTextEditor(page, "Question*", "url=");
-      await recallReservedFieldWithFallback(page, "URL", FALLBACK_MARKER);
-    });
-
-    const surveyUrl = await test.step("publish as a link survey", () => publishAsLinkSurvey(page));
-    expect(surveyUrl).toBeTruthy();
-
-    const surveyId = await test.step("declare a hidden field named `url`", async () => {
-      const id = /\/surveys\/([^/]+)\//.exec(page.url())?.[1];
-      expect(id, "the summary URL should carry the survey id").toBeTruthy();
-
-      const survey = await prisma.survey.findUniqueOrThrow({
-        where: { id },
-        select: { workspaceId: true },
-      });
-
+    await test.step("declare a hidden field named `url`", async () => {
       // Written directly rather than through the editor because ENG-1839's guard refuses to CREATE a
       // declared field named `url` — which is the point: the 195 surveys in production that already
       // declare it are grandfathered, and they are exactly who this bug hurt. The rows are what the
       // renderer reads (`getSurveyEmbeddedFields`), inlined onto the survey at load.
       const field = await prisma.embeddedData.create({
-        data: {
-          name: "url",
-          source: "ingested",
-          dataType: "string",
-          workspaceId: survey.workspaceId,
-          surveyId: id,
-        },
+        data: { name: "url", source: "ingested", dataType: "string", workspaceId, surveyId },
       });
       await prisma.surveyEmbeddedData.create({
-        data: {
-          storageKey: "url",
-          order: 0,
-          surveyId: id!,
-          workspaceId: survey.workspaceId,
-          embeddedDataId: field.id,
-        },
+        data: { storageKey: "url", order: 0, surveyId, workspaceId, embeddedDataId: field.id },
       });
-
-      return id!;
     });
 
     await test.step("WITHOUT the param, the headline shows the fallback and never a URL", async () => {
-      await page.goto(surveyUrl);
+      await page.goto(`/s/${surveyId}`);
 
       const headline = editorPanel(page).locator("p").filter({ hasText: "url=" }).first();
       await expect(headline).toBeVisible({ timeout: 30000 });
@@ -265,14 +243,12 @@ test.describe("Reserved fields in recall and logic", () => {
     });
 
     await test.step("WITH the param, the respondent's value wins — the grandfather rule", async () => {
-      await page.goto(`${surveyUrl}?url=SUPPLIED-BY-RESPONDENT`);
+      await page.goto(`/s/${surveyId}?url=SUPPLIED-BY-RESPONDENT`);
 
       const headline = editorPanel(page).locator("p").filter({ hasText: "url=" }).first();
       await expect(headline).toBeVisible({ timeout: 30000 });
       await expect(headline).toContainText("url=SUPPLIED-BY-RESPONDENT");
       await expect(headline).not.toContainText(FALLBACK_MARKER);
     });
-
-    expect(surveyId).toBeTruthy();
   });
 });

@@ -12,7 +12,7 @@ import { createSurveyFromScratch } from "./utils/helper";
  * items Tab must keep its default behavior and move focus out of the editor —
  * a deliberate a11y requirement (no keyboard trap).
  *
- * Both scenarios use the welcome card panel, which renders two rich text
+ * Both steps use the welcome card panel, which renders two rich text
  * editors: "Note*" (headline) and "Welcome message" (description).
  */
 
@@ -78,58 +78,63 @@ const listNestingDepth = async (input: ReturnType<typeof editorField>["input"]):
   });
 
 test.describe("Survey editor rich text editor Tab behavior", () => {
-  test("Tab nests a bullet list item and Shift+Tab flattens it back", async ({ page, users }) => {
+  test("Tab nests and flattens list items, and leaves the editor from plain text", async ({
+    page,
+    users,
+  }) => {
     await gotoFreshSurveyEditorWelcomeCard(page, users);
-    const { input, bulletListButton } = editorField(page, "Welcome message");
 
-    // Turn the cleared editor's block into a bullet list via the toolbar
-    // (the markdown "- " shortcut is not registered in this editor).
-    await clearEditor(input);
-    await bulletListButton.click();
-    await expect(input.locator("ul > li")).toHaveCount(1);
+    await test.step("Tab nests a bullet list item and Shift+Tab flattens it back", async () => {
+      const { input, bulletListButton } = editorField(page, "Welcome message");
 
-    // Two sibling items; the caret ends up at the end of the second item.
-    await input.pressSequentially("First item", { delay: 50 });
-    await input.press("Enter");
-    await input.pressSequentially("Second item", { delay: 50 });
-    await expect(input.locator("ul > li")).toHaveCount(2);
-    await expect(input.locator("li ul li")).toHaveCount(0);
+      // Turn the cleared editor's block into a bullet list via the toolbar
+      // (the markdown "- " shortcut is not registered in this editor).
+      await clearEditor(input);
+      await bulletListButton.click();
+      await expect(input.locator("ul > li")).toHaveCount(1);
 
-    // Tab keeps focus in the editor and nests the second item (li > ul > li).
-    await input.press("Tab");
-    await expect(input).toBeFocused();
-    await expect(input.locator("li ul li")).toHaveText("Second item");
-    await expect(input.locator("li.fb-editor-nested-listitem")).toBeVisible();
+      // Two sibling items; the caret ends up at the end of the second item.
+      await input.pressSequentially("First item", { delay: 50 });
+      await input.press("Enter");
+      await input.pressSequentially("Second item", { delay: 50 });
+      await expect(input.locator("ul > li")).toHaveCount(2);
+      await expect(input.locator("li ul li")).toHaveCount(0);
 
-    // Shift+Tab returns it to a single-level list.
-    await input.press("Shift+Tab");
-    await expect(input).toBeFocused();
-    await expect(input.locator("li ul li")).toHaveCount(0);
-    await expect(input.locator("ul > li")).toHaveText(["First item", "Second item"]);
-
-    // Each further Tab nests one more level until MAX_INDENT (7 levels). Past the ceiling the
-    // plugin still swallows the key, so focus stays in the editor instead of escaping mid-list.
-    for (let press = 0; press < 10; press++) {
+      // Tab keeps focus in the editor and nests the second item (li > ul > li).
       await input.press("Tab");
-    }
-    await expect(input).toBeFocused();
-    await expect.poll(() => listNestingDepth(input)).toBe(7);
-  });
+      await expect(input).toBeFocused();
+      await expect(input.locator("li ul li")).toHaveText("Second item");
+      await expect(input.locator("li.fb-editor-nested-listitem")).toBeVisible();
 
-  test("Tab in plain text moves focus out of the editor (no keyboard trap)", async ({ page, users }) => {
-    await gotoFreshSurveyEditorWelcomeCard(page, users);
-    const { input } = editorField(page, "Note*");
+      // Shift+Tab returns it to a single-level list.
+      await input.press("Shift+Tab");
+      await expect(input).toBeFocused();
+      await expect(input.locator("li ul li")).toHaveCount(0);
+      await expect(input.locator("ul > li")).toHaveText(["First item", "Second item"]);
 
-    // Caret sits in a plain paragraph, not a list item.
-    await clearEditor(input);
-    await input.pressSequentially("Plain text", { delay: 50 });
-    await expect(input.locator("li")).toHaveCount(0);
-    await expect(input).toBeFocused();
+      // Each further Tab nests one more level until MAX_INDENT (7 levels). Past the ceiling the
+      // plugin still swallows the key, so focus stays in the editor instead of escaping mid-list.
+      for (let press = 0; press < 10; press++) {
+        await input.press("Tab");
+      }
+      await expect(input).toBeFocused();
+      await expect.poll(() => listNestingDepth(input)).toBe(7);
+    });
 
-    // Tab must not be swallowed by the editor: focus leaves this contenteditable.
-    // (It may legitimately land on the page's next tab stop, e.g. another field.)
-    await input.press("Tab");
-    await expect(input).not.toBeFocused();
-    await expect.poll(() => input.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    await test.step("Tab in plain text moves focus out of the editor (no keyboard trap)", async () => {
+      const { input } = editorField(page, "Note*");
+
+      // Caret sits in a plain paragraph, not a list item.
+      await clearEditor(input);
+      await input.pressSequentially("Plain text", { delay: 50 });
+      await expect(input.locator("li")).toHaveCount(0);
+      await expect(input).toBeFocused();
+
+      // Tab must not be swallowed by the editor: focus leaves this contenteditable.
+      // (It may legitimately land on the page's next tab stop, e.g. another field.)
+      await input.press("Tab");
+      await expect(input).not.toBeFocused();
+      await expect.poll(() => input.evaluate((el) => el.contains(document.activeElement))).toBe(false);
+    });
   });
 });

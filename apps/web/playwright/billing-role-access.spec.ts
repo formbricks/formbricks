@@ -36,13 +36,10 @@ const setupOrgWithBillingMember = async (users: UsersFixture) => {
   const workspaceBase = `/workspaces/${owner.workspaceId}`;
   return {
     billingUser,
-    // Every workspace product surface flows through getWorkspaceAuth, so all of them must redirect.
-    productUrls: [
-      `${workspaceBase}/contacts`,
-      `${workspaceBase}/dashboards`,
-      `${workspaceBase}/surveys/${survey.id}/summary`,
-      `${workspaceBase}/surveys/${survey.id}/responses`,
-    ],
+    // Every workspace product surface flows through getWorkspaceAuth, so two stand for them: a
+    // workspace-level page (contacts PII) and a survey-level one (responses). The redirect decision
+    // itself is unit-tested in `modules/workspaces/lib/utils.test.ts`.
+    productUrls: [`${workspaceBase}/contacts`, `${workspaceBase}/surveys/${survey.id}/responses`],
   };
 };
 

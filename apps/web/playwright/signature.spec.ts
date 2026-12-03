@@ -1,5 +1,6 @@
 import { createId } from "@paralleldrive/cuid2";
 import {
+  type APIRequestContext,
   type Browser,
   type CDPSession,
   type Locator,
@@ -8,6 +9,7 @@ import {
   expect,
 } from "@playwright/test";
 import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { prisma } from "@formbricks/database";
 import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
@@ -15,7 +17,7 @@ import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import { type UsersFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { seedPublishedSurvey } from "./utils/seed";
+import { seedPublishedSurvey, seedResponse } from "./utils/seed";
 
 /**
  * **Signature element, end to end (ENG-6810).**
@@ -27,7 +29,8 @@ import { seedPublishedSurvey } from "./utils/seed";
  * deleting the response takes the PNG with it.
  *
  * Surveys are seeded through Prisma, and respondents run in their own browser contexts so the owner's
- * session cookie never reaches them.
+ * session cookie never reaches them. Where a stored response is only the precondition (the respondent who
+ * skips, the signatures a delete removes), it is seeded instead of drawn.
  *
  * Storage is real here, not the mock the survey-builder specs install: deleting the response has to
  * make the object disappear, and the private URL has to demand the session. CI runs RustFS for this
@@ -43,6 +46,9 @@ const SIGNATURE_URL_PATTERN = (workspaceId: string, surveyId: string, elementId:
 
 // Next uploads the PNG before the card advances, so the next card can take longer than a plain click.
 const UPLOAD_TIMEOUT = 30_000;
+
+// Any PNG the app ships will do for a seeded signature: the delete journey only checks it is served.
+const SEED_PNG = path.resolve(__dirname, "../public/favicon/android-chrome-192x192.png");
 
 const PNG_MAGIC = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -243,6 +249,37 @@ const submitDrawnSignature = async (
   }
 };
 
+/**
+ * A stored signed response without driving the pad: a PNG goes through the same client storage route the
+ * survey bundle calls when Next uploads a signature, and the response holds the URL it answers. For the
+ * journeys whose subject is what happens to a stored signature, not how it was drawn.
+ */
+const seedSignedResponse = async (request: APIRequestContext, seeded: SeededSurvey): Promise<string> => {
+  const upload = await request.post(`/api/v1/client/${seeded.workspaceId}/storage`, {
+    data: {
+      fileName: "signature.png",
+      fileType: "image/png",
+      surveyId: seeded.surveyId,
+      elementId: seeded.signatureId,
+    },
+  });
+  expect(upload.ok(), await upload.text()).toBe(true);
+  const { data } = (await upload.json()) as {
+    data: { signedUrl: string; presignedFields: Record<string, string>; fileUrl: string };
+  };
+
+  const stored = await request.post(data.signedUrl, {
+    multipart: {
+      ...data.presignedFields,
+      file: { name: "signature.png", mimeType: "image/png", buffer: await readFile(SEED_PNG) },
+    },
+  });
+  expect(stored.ok(), await stored.text()).toBe(true);
+
+  await seedResponse({ surveyId: seeded.surveyId, data: { [seeded.signatureId]: data.fileUrl } });
+  return data.fileUrl;
+};
+
 // ---- PNG checks -----------------------------------------------------------------------------------
 
 const readPngSize = (png: Buffer): { width: number; height: number } => {
@@ -406,17 +443,9 @@ test.describe("Signature element @slow", () => {
     const answer = await submitDrawnSignature(browser, baseURL, seeded);
     expect(answer).toMatch(SIGNATURE_URL_PATTERN(seeded.workspaceId, seeded.surveyId, seeded.signatureId));
 
-    const skipper = await openAsRespondent(browser, baseURL);
-    try {
-      await skipper.page.goto(`/s/${seeded.surveyId}`);
-      await expect(signaturePad(signatureCard(skipper.page, seeded.signatureId))).toBeVisible();
-      await skipper.page.getByRole("button", { name: "Next", exact: true }).click();
-      await expect.poll(() => prisma.response.count({ where: { surveyId: seeded.surveyId } })).toBe(2);
-      await skipper.page.getByRole("button", { name: "Finish" }).click();
-      await expect(skipper.page.getByText("Thank you!")).toBeVisible({ timeout: 60_000 });
-    } finally {
-      await skipper.context.close();
-    }
+    // The second passed over the optional element: how the survey records a skip is not this journey's
+    // subject, so that response is seeded.
+    await seedResponse({ surveyId: seeded.surveyId, data: {} });
     await expect.poll(() => prisma.response.count({ where: { surveyId: seeded.surveyId } })).toBe(2);
 
     await owner.login();
@@ -431,7 +460,12 @@ test.describe("Signature element @slow", () => {
 
     await test.step("the Summary counts signed and skipped and lists the signature", async () => {
       await page.goto(`${base}/summary`);
-      const summary = page.locator("div.rounded-xl").filter({ hasText: seeded.headline }).first();
+      // The element's summary card: the innermost element holding both its header and its signature list.
+      const summary = page
+        .locator("div")
+        .filter({ has: page.getByTestId(`element-summary-header-${seeded.signatureId}`) })
+        .filter({ has: page.getByTestId("signature-summary-list") })
+        .last();
       await expect(summary.getByText("Signed", { exact: true })).toBeVisible();
       await expect(summary.getByText("Skipped", { exact: true })).toBeVisible();
       await expect(summary.getByText("1 response", { exact: true })).toHaveCount(2);
@@ -461,7 +495,7 @@ test.describe("Signature element @slow", () => {
     await test.step("the response card shows the image and downloads the same PNG", async () => {
       const card = page.getByTestId("signature-response");
       await clickUntilVisible(
-        page.locator('[data-testid="signature-response-thumbnail"]').locator("xpath=ancestor::tr"),
+        page.getByRole("row").filter({ has: page.getByTestId("signature-response-thumbnail") }),
         card
       );
       await expect(card.getByRole("img", { name: "Signature" })).toBeVisible();
@@ -498,20 +532,15 @@ test.describe("Signature element @slow", () => {
     });
   });
 
-  test("deleting a response deletes its PNG and leaves other signatures alone", async ({
-    page,
-    browser,
-    baseURL,
-    users,
-  }) => {
+  test("deleting a response deletes its PNG and leaves other signatures alone", async ({ page, users }) => {
     const owner = await users.create({ skipSurveySeed: true });
     const doomed = await seedSignatureSurvey(owner, { name: "Delete me", required: false });
     const bystander = await seedSignatureSurvey(owner, { name: "Keep me", required: false });
-    const doomedUrl = await submitDrawnSignature(browser, baseURL, doomed);
-    const bystanderUrl = await submitDrawnSignature(browser, baseURL, bystander);
+    const request = page.context().request;
+    const doomedUrl = await seedSignedResponse(request, doomed);
+    const bystanderUrl = await seedSignedResponse(request, bystander);
 
     await owner.login();
-    const request = page.context().request;
 
     await test.step("both PNGs are served to the owner before the delete", async () => {
       for (const url of [doomedUrl, bystanderUrl]) {
@@ -526,7 +555,7 @@ test.describe("Signature element @slow", () => {
       const thumbnail = page.locator('[data-testid="signature-response-thumbnail"]');
       await expect(thumbnail).toHaveCount(1);
       const deleteResponse = page.getByRole("button", { name: "Delete response" });
-      await clickUntilVisible(thumbnail.locator("xpath=ancestor::tr"), deleteResponse);
+      await clickUntilVisible(page.getByRole("row").filter({ has: thumbnail }), deleteResponse);
       await deleteResponse.click();
       await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
       await expect(thumbnail).toHaveCount(0);

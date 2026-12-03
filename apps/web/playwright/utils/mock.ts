@@ -96,6 +96,7 @@ export const organizations = {
 };
 
 export const surveys = {
+  /** What `createSurvey` builds in the editor. */
   createAndSubmit: {
     welcomeCard: {
       headline: "Welcome to My Testing Survey Welcome Card!",
@@ -111,40 +112,16 @@ export const surveys = {
       description: "Single Select Description",
       options: ["Option 1", "Option 2"],
     },
-    multiSelectQuestion: {
-      question: "Multi Select Question",
-      description: "Multi Select Description",
-      options: ["Option 1", "Option 2", "Option 3"],
-    },
     ratingQuestion: {
       question: "Rating Question",
       description: "Rating Description",
       lowLabel: "My Lower Label",
       highLabel: "My Upper Label",
     },
-    npsQuestion: {
-      question: "NPS Question",
-      lowLabel: "My Lower Label",
-      highLabel: "My Upper Label",
-    },
-    ctaQuestion: {
-      question: "CTA Question",
-      buttonLabel: "My Button Label",
-    },
-    consentQuestion: {
-      question: "Consent Question",
-      checkboxLabel: "My Checkbox Label",
-    },
     pictureSelectQuestion: {
       question: "Picture Select Question",
       description: "Picture Select Description",
       firstChoiceAltText: "Blue coffee mug on a desk",
-    },
-    dateQuestion: {
-      question: "Date Question",
-    },
-    fileUploadQuestion: {
-      question: "File Upload Question",
     },
     matrix: {
       question: "How much do you love these flowers?",
@@ -152,47 +129,19 @@ export const surveys = {
       rows: ["Roses", "Trees", "Ocean"],
       columns: ["0", "1", "2", "3"],
     },
-    address: {
-      question: "Where do you live?",
-      placeholder: {
-        addressLine1: "Address Line 1",
-        city: "City",
-        zip: "Zip",
-      },
-    },
-    contactInfo: {
-      question: "Contact Info",
-      placeholder: "First Name",
-    },
-    ranking: {
-      question: "What is most important for you in life?",
-      choices: ["Work", "Money", "Travel", "Family", "Friends"],
-      otherText: "Health",
-    },
   },
+  /** What `createSurveyWithLogic` builds in the editor, before its rules. */
   createWithLogicAndSubmit: {
-    welcomeCard: {
-      headline: "Welcome to My Testing Survey Welcome Card!",
-      description: "the description of my Welcome Card!",
-    },
     openTextQuestion: {
       question: "Open Text Question",
-      description: "Open Text Description",
       placeholder: "Placeholder",
     },
     singleSelectQuestion: {
       question: "Single Select Question",
-      description: "Single Select Description",
       options: ["Option 1", "Option 2"],
-    },
-    multiSelectQuestion: {
-      question: "Multi Select Question",
-      description: "Multi Select Description",
-      options: ["Option 1", "Option 2", "Option 3"],
     },
     ratingQuestion: {
       question: "Rating Question",
-      description: "Rating Description",
       lowLabel: "My Lower Label",
       highLabel: "My Upper Label",
     },
@@ -201,140 +150,8 @@ export const surveys = {
       lowLabel: "My Lower Label",
       highLabel: "My Upper Label",
     },
-    ctaQuestion: {
-      question: "CTA Question",
-      buttonLabel: "My Button Label",
-    },
-    consentQuestion: {
-      question: "Consent Question",
-      checkboxLabel: "My Checkbox Label",
-    },
-    pictureSelectQuestion: {
-      question: "Picture Select Question",
-      description: "Picture Select Description",
-    },
-    fileUploadQuestion: {
-      question: "File Upload Question",
-    },
-    date: {
-      question: "Date Question",
-    },
-    cal: {
-      question: "cal Question",
-    },
-    matrix: {
-      question: "Matrix Question",
-      description: "0: Not at all, 3: Love it",
-      rows: ["Roses", "Trees", "Ocean"],
-      columns: ["0", "1", "2", "3"],
-    },
-    address: {
-      question: "Where do you live?",
-      placeholder: {
-        addressLine1: "Address Line 1",
-        city: "City",
-        zip: "Zip",
-      },
-    },
-    ranking: {
-      question: "Ranking Question",
-      choices: ["Work", "Money", "Travel", "Family", "Friends"],
-    },
-    endingCard: {
-      headline: "Thank you!",
-      description: "We appreciate your feedback.",
-    },
-  },
-  germanCreate: {
-    next: "Weiter",
-    back: "Zurück",
-    welcomeCard: {
-      headline: "Willkommen zu meiner Testumfrage Willkommenskarte!", // German translation
-      description: "Dies ist die Beschreibung meiner Willkommenskarte!", // German translation
-      buttonLabel: "Weiter",
-    },
-    openTextQuestion: {
-      question: "Dies ist meine offene Textfrage", // German translation
-      description: "Dies ist meine Beschreibung zum offenen Text", // German translation
-      placeholder: "Dies ist mein Platzhalter", // German translation
-    },
-    singleSelectQuestion: {
-      question: "Dies ist meine Einzelauswahlfrage", // German translation
-      description: "Dies ist meine Beschreibung zur Einzelauswahl", // German translation
-      options: ["Option 1", "Option 2"], // Translated options
-    },
-    multiSelectQuestion: {
-      question: "Dies ist meine Mehrfachauswahlfrage", // German translation
-      description: "Dies ist die Beschreibung zur Mehrfachauswahl", // German translation
-      options: ["Option 1", "Option 2", "Option 3"], // Translated options
-    },
-    ratingQuestion: {
-      question: "Dies ist meine Bewertungsfrage", // German translation
-      description: "Dies ist die Beschreibung zur Bewertung", // German translation
-      lowLabel: "Mein unteres Label", // German translation
-      highLabel: "Mein oberes Label", // German translation
-    },
-    npsQuestion: {
-      question: "Dies ist meine NPS-Frage", // German translation
-      lowLabel: "Mein unteres Label", // German translation
-      highLabel: "Mein oberes Label", // German translation
-    },
-    ctaQuestion: {
-      question: "Dies ist meine CTA-Frage", // German translation
-      buttonLabel: "Mein Knopfetikett", // German translation
-    },
-    consentQuestion: {
-      question: "Dies ist meine Zustimmungsfrage", // German translation
-      checkboxLabel: "Mein Kontrollkästchen-Label", // German translation
-    },
-    pictureSelectQuestion: {
-      question: "Dies ist meine Bildauswahlfrage", // German translation
-      description: "Dies ist die Beschreibung zur Bildauswahl", // German translation
-    },
-    fileUploadQuestion: {
-      question: "Dies ist meine Datei-Upload-Frage", // German translation
-    },
-    dateQuestion: {
-      question: "Dies ist date question", // German translation
-    },
-    calQuestion: {
-      question: "Dies ist cal question", // German translation
-    },
-    matrix: {
-      question: "Wie hoch würden Sie diese Blumen bewerten?",
-      description: "0: Überhaupt nicht, 3: Ich liebe es",
-      rows: ["Rose", "Sunflower", "Hibiscus"],
-      columns: ["0", "1", "2", "3"],
-    },
-    addressQuestion: {
-      question: "Wo wohnst du ?",
-      placeholder: {
-        addressLine1: "Adresse",
-        addressLine2: "Adresse",
-        city: "Adresse",
-        state: "Adresse",
-        zip: "Adresse",
-        country: "Adresse",
-      },
-    },
-    endingCard: {
-      headline: "Dies ist meine Dankeskarte Überschrift!", // German translation
-      description: "Dies ist meine Beschreibung zur Dankeskarte!", // German translation
-      buttonLabel: "Erstellen Sie Ihre eigene Umfrage",
-    },
-    ranking: {
-      question: "Was ist für Sie im Leben am wichtigsten?",
-      choices: ["Arbeit", "Geld", "Reisen", "Familie", "Freunde"],
-    },
   },
 };
 
 export type CreateSurveyParams = typeof surveys.createAndSubmit;
 export type CreateSurveyWithLogicParams = typeof surveys.createWithLogicAndSubmit;
-
-export const invites = {
-  addMember: {
-    name: "Organization User 2",
-    email: "organization2@formbricks.com",
-  },
-};

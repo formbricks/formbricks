@@ -5,6 +5,7 @@ import {
   surveyFlowFixture as fixture,
   SURVEY_FLOW_FIXTURE_IDS as ids,
 } from "@formbricks/types/surveys/test-fixtures/survey-flow-fixture";
+import { type UserFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 
@@ -16,10 +17,10 @@ import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
  * reach, across editor, survey bundle and server, on the same fixture survey they all read
  * (`survey-flow-fixture.ts`, "Streaming services 2026"):
  *
- *  1. The fixture is created through `POST /api/v3/surveys`, as an API client would.
- *  2. The Flow tab shows every construct: rules before the first question, block and question show-if,
+ *  1. The fixture is created through `POST /api/v3/surveys`, as an API client would, for each test.
+ *  2. The first test: the Flow tab shows every construct: rules before the first question, block and question show-if,
  *     option show-if, Hidden and copied options, Set value with a formula, Mark as low quality, endings.
- *  3. Two respondents answer the link survey. The first (Netflix and Apple TV+) sees "What would convince
+ *  3. The second test: two respondents answer the link survey. The first (Netflix and Apple TV+) sees "What would convince
  *     you to try Apple TV+?" appear and disappear live as the answer above it changes. The second
  *     (Netflix, Disney+ and Prime Video) is offered only the options their earlier answers allow, gets a
  *     Set value result stored, and trips "If hours > 112 → Mark as low quality".
@@ -127,101 +128,109 @@ const skipPage = async (page: Page, blockId: string) => {
   await current.getByRole("button", { name: "Next" }).click();
 };
 
+/**
+ * Creates the fixture through `POST /api/v3/surveys`, as an API client would, and signs the owner in.
+ * Answers the survey id.
+ */
+const createFixtureSurvey = async (page: Page, owner: UserFixture): Promise<string> => {
+  if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
+  const { workspaceId } = owner;
+  // The fixture links one field from the workspace library by its key, so the library has it.
+  const planTier = EMBEDDED_FIELDS.find((entry) => entry.field.key === "plan_tier")?.field;
+  if (!planTier || planTier.source === "reserved") throw new Error("The fixture lost its library field");
+  await prisma.embeddedData.create({
+    data: {
+      workspaceId,
+      key: "plan_tier",
+      name: planTier.name,
+      source: planTier.source,
+      dataType: planTier.dataType,
+      defaultValue: planTier.defaultValue ?? undefined,
+      locked: planTier.locked,
+    },
+  });
+
+  await owner.login();
+  // The page's session writes like the dashboard does, so it carries the browser's same-origin header.
+  const response = await page.request.post("/api/v3/surveys", {
+    data: toV3CreateBody(workspaceId),
+    headers: SAME_ORIGIN_HEADERS,
+  });
+  const body = (await response.json().catch(() => null)) as { data?: { id?: string } } | null;
+  expect(response.status(), JSON.stringify(body)).toBe(201);
+  if (typeof body?.data?.id !== "string") throw new TypeError("Survey create response carried no id");
+  return body.data.id;
+};
+
 test.describe("Survey flow @slow", () => {
-  test("a flow seeded through v3 shows on the Flow tab, runs in the link survey and reports in results", async ({
+  test("a flow created through v3 shows every construct on the Flow tab", async ({ page, users }) => {
+    const owner = await users.create({ skipSurveySeed: true });
+    const surveyId = await createFixtureSurvey(page, owner);
+    const workspaceId = owner.workspaceId as string;
+
+    await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
+    await page.getByRole("button", { name: "Flow", exact: true }).click();
+
+    await expect(page.getByText("6 blocks · 4 endings")).toBeVisible();
+    // Every block starts collapsed: open them all to see their questions and rules.
+    await page.getByRole("button", { name: "Expand", exact: true }).click();
+
+    // Rules before the first question: the screen-out on a missing panel id jumps to its ending.
+    await expect(page.getByText("Before the first question", { exact: true })).toBeVisible();
+    for (const rule of fixture.startLogic ?? []) {
+      await expect(page.locator(`[id="${rule.id}"]`)).toBeVisible();
+    }
+    const screenOut = page.locator(`[id="${fixture.startLogic?.[0].id}"]`);
+    await expect(screenOut).toContainText(endingLabel(ids.endings.notForYou));
+
+    // Every block, by name.
+    for (const surveyBlock of fixture.blocks) {
+      await expect(page.locator(`[id="flow-${surveyBlock.id}"]`)).toContainText(surveyBlock.name);
+    }
+
+    // Block show-if, question show-if, option show-if, a Hidden option and copied options' show-ifs.
+    await expect(page.locator(`[id="flow-${ids.blocks.heavyUsers}"]`)).toContainText("Show block if ");
+    const question = (blockId: string, elementId: string) =>
+      page
+        .locator(`[id="flow-${blockId}"]`)
+        .getByRole("listitem")
+        .filter({ hasText: headline(elementId) });
+    // Each question's "Show question if…" and "Show options if…" cells (ENG-6969 T10).
+    await expect(
+      question(ids.blocks.overall, "apple_reason").getByRole("button", { name: /^Edit show-if: / })
+    ).toBeVisible();
+    await expect(question(ids.blocks.overall, "fav")).toContainText("1 option");
+    await expect(question(ids.blocks.overall, "bundle")).toContainText("1 hidden");
+    // Copied options carry the "picked in the source" show-ifs the copy gave them (the copy itself has
+    // no badge of its own any more, P70).
+    await expect(question(ids.blocks.profile, "recommend")).toContainText("4 options");
+
+    // Set value with a formula, and Mark as low quality.
+    // The row draws the field and the questions as chips, without the @ (ENG-6969 T3); its accessible
+    // name keeps the expression's text form.
+    const scoreRule = page.locator(`[id="${ids.setValue.scoreRule}"]`);
+    await expect(scoreRule).toContainText(
+      "score = round(ifEmpty(sat_netflix, 0) + ifEmpty(sat_disney, 0) * 2, 1)"
+    );
+    await expect(scoreRule.locator('[role="button"][aria-expanded]').first()).toHaveAttribute(
+      "aria-label",
+      /score = round\(ifEmpty\(@sat_netflix, 0\) \+ ifEmpty\(@sat_disney, 0\) \* 2, 1\)/
+    );
+    await expect(page.locator(`[id="${ids.lowQuality.rule}"]`)).toContainText("Mark response as Low quality");
+
+    // Endings, the redirect one by its label, without an "End:" prefix under "Endings" (ENG-6969 T14).
+    for (const ending of fixture.endings) {
+      await expect(page.locator(`[id="flow-${ending.id}"]`)).toContainText(endingLabel(ending.id));
+    }
+  });
+
+  test("a flow created through v3 runs in the link survey and reports in results", async ({
     page,
     users,
   }) => {
     const owner = await users.create({ skipSurveySeed: true });
-    if (!owner.workspaceId) throw new Error("users.create() did not return a workspaceId");
-    const { workspaceId } = owner;
-
-    const surveyId = await test.step("the fixture survey is created through v3", async () => {
-      // The fixture links one field from the workspace library by its key, so the library has it.
-      const planTier = EMBEDDED_FIELDS.find((entry) => entry.field.key === "plan_tier")?.field;
-      if (!planTier || planTier.source === "reserved") throw new Error("The fixture lost its library field");
-      await prisma.embeddedData.create({
-        data: {
-          workspaceId,
-          key: "plan_tier",
-          name: planTier.name,
-          source: planTier.source,
-          dataType: planTier.dataType,
-          defaultValue: planTier.defaultValue ?? undefined,
-          locked: planTier.locked,
-        },
-      });
-
-      await owner.login();
-      // The page's session writes like the dashboard does, so it carries the browser's same-origin header.
-      const response = await page.request.post("/api/v3/surveys", {
-        data: toV3CreateBody(workspaceId),
-        headers: SAME_ORIGIN_HEADERS,
-      });
-      const body = (await response.json().catch(() => null)) as { data?: { id?: string } } | null;
-      expect(response.status(), JSON.stringify(body)).toBe(201);
-      if (typeof body?.data?.id !== "string") throw new TypeError("Survey create response carried no id");
-      return body.data.id;
-    });
-
-    await test.step("the Flow tab shows every construct of the fixture", async () => {
-      await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/edit`);
-      await page.getByRole("button", { name: "Flow", exact: true }).click();
-
-      await expect(page.getByText("6 blocks · 4 endings")).toBeVisible();
-      // Every block starts collapsed: open them all to see their questions and rules.
-      await page.getByRole("button", { name: "Expand", exact: true }).click();
-
-      // Rules before the first question: the screen-out on a missing panel id jumps to its ending.
-      await expect(page.getByText("Before the first question", { exact: true })).toBeVisible();
-      for (const rule of fixture.startLogic ?? []) {
-        await expect(page.locator(`[id="${rule.id}"]`)).toBeVisible();
-      }
-      const screenOut = page.locator(`[id="${fixture.startLogic?.[0].id}"]`);
-      await expect(screenOut).toContainText(endingLabel(ids.endings.notForYou));
-
-      // Every block, by name.
-      for (const surveyBlock of fixture.blocks) {
-        await expect(page.locator(`[id="flow-${surveyBlock.id}"]`)).toContainText(surveyBlock.name);
-      }
-
-      // Block show-if, question show-if, option show-if, a Hidden option and copied options' show-ifs.
-      await expect(page.locator(`[id="flow-${ids.blocks.heavyUsers}"]`)).toContainText("Show block if ");
-      const question = (blockId: string, elementId: string) =>
-        page
-          .locator(`[id="flow-${blockId}"]`)
-          .getByRole("listitem")
-          .filter({ hasText: headline(elementId) });
-      // Each question's "Show question if…" and "Show options if…" cells (ENG-6969 T10).
-      await expect(
-        question(ids.blocks.overall, "apple_reason").getByRole("button", { name: /^Edit show-if: / })
-      ).toBeVisible();
-      await expect(question(ids.blocks.overall, "fav")).toContainText("1 option");
-      await expect(question(ids.blocks.overall, "bundle")).toContainText("1 hidden");
-      // Copied options carry the "picked in the source" show-ifs the copy gave them (the copy itself has
-      // no badge of its own any more, P70).
-      await expect(question(ids.blocks.profile, "recommend")).toContainText("4 options");
-
-      // Set value with a formula, and Mark as low quality.
-      // The row draws the field and the questions as chips, without the @ (ENG-6969 T3); its accessible
-      // name keeps the expression's text form.
-      const scoreRule = page.locator(`[id="${ids.setValue.scoreRule}"]`);
-      await expect(scoreRule).toContainText(
-        "score = round(ifEmpty(sat_netflix, 0) + ifEmpty(sat_disney, 0) * 2, 1)"
-      );
-      await expect(scoreRule.locator('[role="button"][aria-expanded]').first()).toHaveAttribute(
-        "aria-label",
-        /score = round\(ifEmpty\(@sat_netflix, 0\) \+ ifEmpty\(@sat_disney, 0\) \* 2, 1\)/
-      );
-      await expect(page.locator(`[id="${ids.lowQuality.rule}"]`)).toContainText(
-        "Mark response as Low quality"
-      );
-
-      // Endings, the redirect one by its label, without an "End:" prefix under "Endings" (ENG-6969 T14).
-      for (const ending of fixture.endings) {
-        await expect(page.locator(`[id="flow-${ending.id}"]`)).toContainText(endingLabel(ending.id));
-      }
-    });
+    const surveyId = await createFixtureSurvey(page, owner);
+    const workspaceId = owner.workspaceId as string;
 
     // The last page holds a Cal.com booking question, which loads its embed from cal.com. Nobody books
     // here, so the embed is refused: the journey never waits on, or fails with, outbound network.
@@ -254,8 +263,7 @@ test.describe("Survey flow @slow", () => {
       await expect(appleReason).toBeHidden();
 
       await overall.getByRole("button", { name: "Next" }).click();
-      // The ending renders once the response write resolves; the first one of a run can be slow.
-      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 60000 });
+      await expect(page.getByText(THANKS)).toBeVisible();
     });
 
     await test.step("later questions offer only what earlier answers allow, and Low quality fires", async () => {
@@ -295,7 +303,7 @@ test.describe("Survey flow @slow", () => {
       }
       await expect(recommend.getByRole("checkbox", { name: "Apple TV+" })).toHaveCount(0);
       await profile.getByRole("button", { name: "Finish" }).click();
-      await expect(page.getByText(THANKS)).toBeVisible({ timeout: 60000 });
+      await expect(page.getByText(THANKS)).toBeVisible();
 
       // The stored response: marked Low quality, with the Set value result
       // score = max(min(abs(150 − 40), 100), 150 ÷ 2) = 100, and its not-shown record.

@@ -2,7 +2,7 @@ import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { type TShowConditionGroup } from "@formbricks/types/show-conditions";
 import { type UserFixture, type UsersFixture } from "../fixtures/users";
-import { seedPublishedSurvey } from "./seed";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./seed";
 
 /**
  * Self-seeding helper for app-survey widget specs.
@@ -30,6 +30,8 @@ export interface SeedAppSurveyOptions {
   placement?: "bottomRight" | "bottomLeft" | "topRight" | "topLeft" | "center";
   /** Show conditions the survey is checked against when its trigger fires (ENG-3926). */
   showConditions?: TShowConditionGroup;
+  /** The survey's questions, in the legacy shape. Defaults to `seedPublishedSurvey`'s one open text. */
+  elements?: TLegacyQuestions;
 }
 
 /**
@@ -41,7 +43,7 @@ export const seedAppSurvey = async (
   users: UsersFixture,
   options: SeedAppSurveyOptions = {}
 ): Promise<SeededAppSurvey> => {
-  const { overlay = "none", placement = "bottomRight", showConditions } = options;
+  const { overlay = "none", placement = "bottomRight", showConditions, elements } = options;
 
   const user = await users.create({ skipSurveySeed: true });
   const workspaceId = user.workspaceId;
@@ -59,6 +61,7 @@ export const seedAppSurvey = async (
     userId: user.id,
     type: "app",
     name: "App survey (non-blocking widget spec)",
+    ...(elements && { elements }),
     ...(showConditions && {
       data: { showConditions: showConditions as unknown as Prisma.InputJsonValue },
     }),

@@ -1,7 +1,7 @@
-import { expect } from "@playwright/test";
+import { type Locator, type Page, expect } from "@playwright/test";
 import http from "http";
 import { type AddressInfo } from "net";
-import { test } from "./lib/fixtures";
+import { type Fixtures, test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
 import { configuredAppUrl } from "./utils/sdk-host-page";
 
@@ -13,7 +13,8 @@ import { configuredAppUrl } from "./utils/sdk-host-page";
  * bottom-right survey stole the caret, wiped text selections mid-drag, trapped Tab,
  * claimed Escape and Cmd/Ctrl+Enter document-wide, and told screen readers to ignore
  * the host page. Mouse clicks kept working the whole time, which is what made it hard
- * to spot. These specs pin the non-blocking contract, and the overlay case pins the
+ * to spot. The overlay:none tests pin the non-blocking contract one part each (keys and focus,
+ * announcements, the card rectangle a native host reads), and the overlay case pins the
  * modal behaviour that must survive it — otherwise someone "simplifies" the gate away.
  */
 
@@ -64,12 +65,6 @@ const buildHostPage = (appUrl: string): string => `<!doctype html>
       window.__hostEscapeDefaultPrevented = null;
       window.__hostChordDefaultPrevented = null;
 
-      // Stand in for a native SDK. Only the mobile SDKs pass \`onCardRectChange\` — a web host has
-      // no use for it, since CSS pointer-events already keeps a no-overlay survey from swallowing
-      // clicks. So there is no way to observe the contract through the normal widget path, and it
-      // is wrapped here instead. Worth the artificiality: this exact contract silently stopped
-      // firing for the Flutter SDK once (it scraped the DOM for the card, and an a11y fix moved the
-      // attribute it matched on), and nothing failed anywhere until a user reported a dead survey.
       window.__cardRects = [];
       // Stand in for a native SDK. Only the mobile SDKs pass \`onCardRectChange\` — a web host has no
       // use for it, since CSS pointer-events already keeps a no-overlay survey from swallowing
@@ -136,8 +131,6 @@ test.describe("App survey widget does not block the host page", () => {
   let server: http.Server;
   let hostUrl = "";
 
-  test.setTimeout(3 * 60 * 1000);
-
   // The port is ephemeral so parallel workers do not fight over it, and the response is
   // a constant so the server holds no per-test state.
   test.beforeAll(async () => {
@@ -158,70 +151,129 @@ test.describe("App survey widget does not block the host page", () => {
     await new Promise((resolve) => server.close(resolve));
   });
 
-  test("overlay:none leaves the host page fully usable", async ({ page, users }) => {
-    const seeded = await seedAppSurvey(users, { overlay: "none", placement: "bottomRight" });
+  /** Seeds a survey with `overlay`, opens the host page and triggers it; resolves once it is fully open. */
+  const openSurveyOnHost = async (
+    page: Page,
+    users: Fixtures["users"],
+    options: { overlay: "none" | "dark"; placement: "bottomRight" | "center" },
+    beforeTrigger?: () => Promise<void>
+  ): Promise<Locator> => {
+    const seeded = await seedAppSurvey(users, options);
 
     await page.addInitScript((workspaceId) => {
       window.__workspaceId = workspaceId;
     }, seeded.workspaceId);
     await page.goto(hostUrl);
     await page.waitForFunction(() => Boolean(window.formbricks), null, { timeout: 120000 });
-
-    // The status region is mounted at SDK setup — long before any survey opens — because screen
-    // readers only reliably announce changes to a live region that already existed.
-    const liveRegion = page.locator("#formbricks-live-region");
-    await expect(liveRegion).toBeAttached({ timeout: 120000 });
-    await expect(liveRegion).toHaveAttribute("role", "status");
-    await expect(liveRegion).toBeEmpty();
-
-    // Park the caret in a host field first — this is the customer's scenario: a survey
-    // firing mid-form must not pull the user out of what they are typing.
-    await page.locator("#host-input").fill("BEFORE");
+    await beforeTrigger?.();
 
     await page.evaluate(trackAction, seeded.actionKey);
 
     const dialog = page.locator("#fbjs [role='dialog']");
     await expect(dialog).toBeVisible({ timeout: 120000 });
     // The card fades in over 500ms (survey-container.tsx); opacity 1 marks the survey fully open, by
-    // which point any mount-time focus move has had its chance to land.
+    // which point any mount-time focus move (or, with an overlay, the trap) has had its chance to land.
     await expect(dialog).toHaveCSS("opacity", "1");
+    return dialog;
+  };
 
-    // The card's rect reaches the host. A native host embeds this renderer in a full-screen WebView
-    // that hit-tests its whole rectangle no matter what CSS says, so without this it cannot tell
-    // which touches belong to the survey and which belong to the app underneath — and it has no way
-    // to work the card's position out for itself.
-    // Both values are read in the same browser frame, inside the poll. The first report can land
-    // while the card is still settling, so reading the report and the DOM in separate round-trips
-    // compares two different animation states. Tolerance is 2px because the rect is deduped on
-    // whole pixels.
-    await expect
-      .poll(
-        () =>
-          page.evaluate(() => {
-            const reported = window.__cardRects.filter((r) => r !== null);
-            const latest = reported[reported.length - 1];
-            const card = document.querySelector("#fbjs [role='dialog']");
-            if (!latest || !card) return Number.POSITIVE_INFINITY;
-            const box = card.getBoundingClientRect();
-            return Math.max(
-              Math.abs(latest.x - box.left),
-              Math.abs(latest.y - box.top),
-              Math.abs(latest.width - box.width),
-              Math.abs(latest.height - box.height)
-            );
-          }),
-        { timeout: 30000 }
-      )
-      .toBeLessThanOrEqual(2);
+  test("overlay:none leaves the host page's caret, selection and keys alone", async ({ page, users }) => {
+    // Park the caret in a host field first — this is the customer's scenario: a survey
+    // firing mid-form must not pull the user out of what they are typing.
+    const dialog = await openSurveyOnHost(page, users, { overlay: "none", placement: "bottomRight" }, () =>
+      page.locator("#host-input").fill("BEFORE")
+    );
 
-    // The survey must not have taken the caret.
-    await expect(page.locator("#host-input")).toBeFocused();
-    await page.keyboard.type("-AFTER");
-    await expect(page.locator("#host-input")).toHaveValue("BEFORE-AFTER");
+    await test.step("the survey does not take the caret or claim to be modal", async () => {
+      await expect(page.locator("#host-input")).toBeFocused();
+      await page.keyboard.type("-AFTER");
+      await expect(page.locator("#host-input")).toHaveValue("BEFORE-AFTER");
 
-    // A survey that does not block the page must not claim to be a modal dialog:
-    // aria-modal makes assistive tech ignore everything outside it.
-    await expect(dialog).not.toHaveAttribute("aria-modal", /.*/);
+      // A survey that does not block the page must not claim to be a modal dialog:
+      // aria-modal makes assistive tech ignore everything outside it.
+      await expect(dialog).not.toHaveAttribute("aria-modal", /.*/);
+    });
+
+    await test.step("text on the host page stays selectable", async () => {
+      // The focus trap used to wipe the selection ~17ms into the drag by pulling focus back into the
+      // survey, leaving nothing selected.
+      const prose = page.locator("#prose");
+      const box = await prose.boundingBox();
+      if (!box) throw new Error("host prose has no bounding box");
+      const startY = box.y + 4;
+      const endY = box.y + box.height - 4;
+      await page.mouse.move(box.x + 2, startY);
+      await page.mouse.down();
+      for (let step = 1; step <= 6; step++) {
+        await page.mouse.move(
+          box.x + 2 + ((box.width - 6) * step) / 6,
+          startY + ((endY - startY) * step) / 6,
+          { steps: 3 }
+        );
+      }
+      await page.mouse.up();
+      // Where the drag ends depends on how the machine's fonts wrap the prose, so the assertion is on
+      // a selection that survived the drag, not on its exact length: a wiped one is empty.
+      const selected = await page.evaluate(() => String(window.getSelection() ?? ""));
+      expect(HOST_PROSE.startsWith(selected), `"${selected}" is the start of the prose`).toBe(true);
+      expect(selected.length).toBeGreaterThan(HOST_PROSE.length / 2);
+      // Pin the mechanism, not just the effect: the trap wiped the selection by pulling focus
+      // into the survey mid-drag.
+      expect(
+        await page.evaluate(() => Boolean(document.getElementById("fbjs")?.contains(document.activeElement)))
+      ).toBe(false);
+    });
+
+    await test.step("Tab, Escape and Cmd/Ctrl+Enter stay with the host page", async () => {
+      // Tab must be able to move through the host page instead of cycling in the survey.
+      await page.locator("#host-input").focus();
+      await page.keyboard.press("Tab");
+      await expect(page.locator("#host-textarea")).toBeFocused();
+
+      // Escape belongs to the host page while focus is on the host page: the survey neither
+      // closes on it nor cancels it.
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeVisible();
+      await expect.poll(() => page.evaluate(() => window.__hostEscapeDefaultPrevented)).toBe(false);
+
+      // Same for the Cmd/Ctrl+Enter chord: the survey must neither cancel it nor act on it.
+      const surveyInput = page.locator("#fbjs input[type='text'], #fbjs textarea").first();
+      await expect(surveyInput).toBeVisible();
+      await page.locator("#host-textarea").focus();
+      await page.keyboard.press("ControlOrMeta+Enter");
+      await expect.poll(() => page.evaluate(() => window.__hostChordDefaultPrevented)).toBe(false);
+      // And the survey must still be on the question card. Asserting the dialog is visible is
+      // not enough: submitting advances to the ending card, which has no text input but still
+      // matches [role="dialog"].
+      await expect(surveyInput).toBeVisible();
+    });
+
+    await test.step("the survey itself stays usable, and Escape inside it closes it", async () => {
+      const surveyInput = page.locator("#fbjs input[type='text'], #fbjs textarea").first();
+      await surveyInput.click();
+      await surveyInput.fill("still works");
+      await expect(surveyInput).toHaveValue("still works");
+
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+    });
+  });
+
+  test("overlay:none announces its open and close through the live region", async ({ page, users }) => {
+    const liveRegion = page.locator("#formbricks-live-region");
+
+    // The status region is mounted at SDK setup — long before any survey opens — because screen
+    // readers only reliably announce changes to a live region that already existed.
+    const dialog = await openSurveyOnHost(
+      page,
+      users,
+      { overlay: "none", placement: "bottomRight" },
+      async () => {
+        await expect(liveRegion).toBeAttached({ timeout: 120000 });
+        await expect(liveRegion).toHaveAttribute("role", "status");
+        await expect(liveRegion).toBeEmpty();
+      }
+    );
 
     // It takes nothing from the page, so the open is announced through the pre-existing status
     // region instead of a focus move — otherwise screen-reader users get no signal it appeared.
@@ -229,130 +281,111 @@ test.describe("App survey widget does not block the host page", () => {
     // promising a keystroke: Tab follows DOM order, so one Tab press would not reach it.
     await expect(liveRegion).toHaveText("A survey has opened at the end of the page.");
 
-    // Text on the host page must stay selectable — the focus trap used to wipe the
-    // selection ~17ms into the drag by pulling focus back into the survey.
-    const prose = page.locator("#prose");
-    const box = await prose.boundingBox();
-    if (!box) throw new Error("host prose has no bounding box");
-    // Drag corner to corner so the selection covers every line wherever the text wraps. A
-    // horizontal drag through the middle samples only the last wrapped line, whose length is
-    // a function of the machine's fonts (measured: 30 chars at 16px, 18 at 14px).
-    const startY = box.y + 4;
-    const endY = box.y + box.height - 4;
-    await page.mouse.move(box.x + 2, startY);
-    await page.mouse.down();
-    for (let step = 1; step <= 6; step++) {
-      await page.mouse.move(box.x + 2 + ((box.width - 6) * step) / 6, startY + ((endY - startY) * step) / 6, {
-        steps: 3,
-      });
-    }
-    await page.mouse.up();
-    expect(await page.evaluate(() => String(window.getSelection() ?? ""))).toBe(HOST_PROSE);
-    // Pin the mechanism, not just the effect: the trap wiped the selection by pulling focus
-    // into the survey mid-drag.
-    expect(
-      await page.evaluate(() => Boolean(document.getElementById("fbjs")?.contains(document.activeElement)))
-    ).toBe(false);
-
-    // Tab must be able to move through the host page instead of cycling in the survey.
-    await page.locator("#host-input").focus();
-    await page.keyboard.press("Tab");
-    await expect(page.locator("#host-textarea")).toBeFocused();
-
-    // Escape belongs to the host page while focus is on the host page: the survey neither
-    // closes on it nor cancels it.
-    await page.keyboard.press("Escape");
-    await expect(dialog).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__hostEscapeDefaultPrevented)).toBe(false);
-
-    // Same for the Cmd/Ctrl+Enter chord: the survey must neither cancel it nor act on it.
-    const surveyInput = page.locator("#fbjs input[type='text'], #fbjs textarea").first();
-    await expect(surveyInput).toBeVisible();
-    await page.locator("#host-textarea").focus();
-    await page.keyboard.press("ControlOrMeta+Enter");
-    await expect.poll(() => page.evaluate(() => window.__hostChordDefaultPrevented)).toBe(false);
-    // And the survey must still be on the question card. Asserting the dialog is visible is
-    // not enough: submitting advances to the ending card, which has no text input but still
-    // matches [role="dialog"].
-    await expect(surveyInput).toBeVisible();
-
-    // The survey itself is still fully usable — it just does not grab anything.
-    await surveyInput.click();
-    await surveyInput.fill("still works");
-    await expect(surveyInput).toHaveValue("still works");
-
-    // Reported again when the viewport changes. Every assertion above is satisfied by a single
-    // report on open, so without this the resize listener could be deleted and nothing would go
-    // red — leaving a host masking touches to where the card used to be after a rotation.
-    const xBeforeResize = await page.evaluate(() => {
-      const reported = window.__cardRects.filter((r) => r !== null);
-      return Math.round(reported[reported.length - 1]!.x);
-    });
-
-    await page.setViewportSize({ width: 900, height: 700 });
-
-    // Assert the reported geometry moved with the viewport, not merely that another report
-    // arrived. A count alone would also be satisfied by a stray sample from the opening
-    // animation, so it would not pin the resize listener at all.
-    await expect
-      .poll(
-        () =>
-          page.evaluate((previousX) => {
-            const reported = window.__cardRects.filter((r) => r !== null);
-            const latest = reported[reported.length - 1];
-            const card = document.querySelector("#fbjs [role='dialog']");
-            if (!latest || !card) return false;
-            const box = card.getBoundingClientRect();
-            const tracksCard = Math.abs(latest.x - box.left) <= 2 && Math.abs(latest.width - box.width) <= 2;
-            return tracksCard && Math.round(latest.x) !== previousX;
-          }, xBeforeResize),
-        { timeout: 30000 }
-      )
-      .toBe(true);
-
-    // No two consecutive reports are identical. The card animates over 500ms and the rect is
-    // sampled per frame, so without the whole-pixel dedupe a native host takes roughly thirty
-    // bridge hops per open instead of a handful.
-    const hasRepeatedReport = await page.evaluate(() => {
-      const key = (r: (typeof window.__cardRects)[number]) =>
-        r ? [r.x, r.y, r.width, r.height].map(Math.round).join(",") : "none";
-      return window.__cardRects.some((r, i) => i > 0 && key(r) === key(window.__cardRects[i - 1]));
-    });
-    expect(hasRepeatedReport).toBe(false);
-
-    // Escape closes the survey when focus is inside it.
+    await page.locator("#fbjs input[type='text'], #fbjs textarea").first().focus();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
     // Closing clears the announcement: identical text twice is not a change, so without the clear
     // a later open would stay silent.
     await expect(liveRegion).toBeEmpty();
+  });
 
-    // And the host is told the card has gone. Without this last report it would keep masking
-    // touches to a rect that is no longer on screen, leaving a dead patch over the app.
-    await expect
-      .poll(() => page.evaluate(() => window.__cardRects[window.__cardRects.length - 1]), {
-        timeout: 30000,
-      })
-      .toBeNull();
+  test("overlay:none reports its card rectangle to a native host on open, resize and close", async ({
+    page,
+    users,
+  }) => {
+    const dialog = await openSurveyOnHost(page, users, { overlay: "none", placement: "bottomRight" });
+
+    await test.step("the reported rectangle matches the card", async () => {
+      // A native host embeds this renderer in a full-screen WebView that hit-tests its whole rectangle
+      // no matter what CSS says, so without this it cannot tell which touches belong to the survey and
+      // which belong to the app underneath — and it has no way to work the card's position out itself.
+      // Both values are read in the same browser frame, inside the poll. The first report can land
+      // while the card is still settling, so reading the report and the DOM in separate round-trips
+      // compares two different animation states. Tolerance is 2px because the rect is deduped on
+      // whole pixels.
+      await expect
+        .poll(
+          () =>
+            page.evaluate(() => {
+              const reported = window.__cardRects.filter((r) => r !== null);
+              const latest = reported[reported.length - 1];
+              const card = document.querySelector("#fbjs [role='dialog']");
+              if (!latest || !card) return Number.POSITIVE_INFINITY;
+              const box = card.getBoundingClientRect();
+              return Math.max(
+                Math.abs(latest.x - box.left),
+                Math.abs(latest.y - box.top),
+                Math.abs(latest.width - box.width),
+                Math.abs(latest.height - box.height)
+              );
+            }),
+          { timeout: 30000 }
+        )
+        .toBeLessThanOrEqual(2);
+    });
+
+    await test.step("it is reported again when the viewport changes", async () => {
+      // Every assertion above is satisfied by a single report on open, so without this the resize
+      // listener could be deleted and nothing would go red — leaving a host masking touches to where
+      // the card used to be after a rotation.
+      const xBeforeResize = await page.evaluate(() => {
+        const reported = window.__cardRects.filter((r) => r !== null);
+        return Math.round(reported[reported.length - 1]!.x);
+      });
+
+      await page.setViewportSize({ width: 900, height: 700 });
+
+      // Assert the reported geometry moved with the viewport, not merely that another report
+      // arrived. A count alone would also be satisfied by a stray sample from the opening
+      // animation, so it would not pin the resize listener at all.
+      await expect
+        .poll(
+          () =>
+            page.evaluate((previousX) => {
+              const reported = window.__cardRects.filter((r) => r !== null);
+              const latest = reported[reported.length - 1];
+              const card = document.querySelector("#fbjs [role='dialog']");
+              if (!latest || !card) return false;
+              const box = card.getBoundingClientRect();
+              const tracksCard =
+                Math.abs(latest.x - box.left) <= 2 && Math.abs(latest.width - box.width) <= 2;
+              return tracksCard && Math.round(latest.x) !== previousX;
+            }, xBeforeResize),
+          { timeout: 30000 }
+        )
+        .toBe(true);
+
+      // No two consecutive reports are identical. The card animates over 500ms and the rect is
+      // sampled per frame, so without the whole-pixel dedupe a native host takes roughly thirty
+      // bridge hops per open instead of a handful.
+      const hasRepeatedReport = await page.evaluate(() => {
+        const key = (r: (typeof window.__cardRects)[number]) =>
+          r ? [r.x, r.y, r.width, r.height].map(Math.round).join(",") : "none";
+        return window.__cardRects.some((r, i) => i > 0 && key(r) === key(window.__cardRects[i - 1]));
+      });
+      expect(hasRepeatedReport).toBe(false);
+    });
+
+    await test.step("closing reports that the card is gone", async () => {
+      await page.locator("#fbjs input[type='text'], #fbjs textarea").first().focus();
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+
+      // Without this last report the host would keep masking touches to a rect that is no longer on
+      // screen, leaving a dead patch over the app.
+      await expect
+        .poll(() => page.evaluate(() => window.__cardRects[window.__cardRects.length - 1]), {
+          timeout: 30000,
+        })
+        .toBeNull();
+    });
   });
 
   test("overlay:dark keeps the modal behaviour", async ({ page, users }) => {
-    const seeded = await seedAppSurvey(users, { overlay: "dark", placement: "center" });
-
-    await page.addInitScript((workspaceId) => {
-      window.__workspaceId = workspaceId;
-    }, seeded.workspaceId);
-    await page.goto(hostUrl);
-    await page.waitForFunction(() => Boolean(window.formbricks), null, { timeout: 120000 });
-
-    await page.locator("#host-input").fill("BEFORE");
-    await page.evaluate(trackAction, seeded.actionKey);
-
-    const dialog = page.locator("#fbjs [role='dialog']");
-    await expect(dialog).toBeVisible({ timeout: 120000 });
-    // Same observable wait as the no-overlay spec: fully faded in means the trap has armed and focused.
-    await expect(dialog).toHaveCSS("opacity", "1");
+    const dialog = await openSurveyOnHost(page, users, { overlay: "dark", placement: "center" }, () =>
+      page.locator("#host-input").fill("BEFORE")
+    );
 
     // A survey that does block the page is a real modal: it announces itself as one,
     // takes focus, and keeps it.

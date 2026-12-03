@@ -2,62 +2,113 @@ import { expect } from "playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { clickUntilVisible } from "./utils/click-until";
-import { invites } from "./utils/mock";
 import { seedPublishedSurvey } from "./utils/seed";
 
-test.describe("Invite, accept and remove organization member", async () => {
-  let workspaceId: string | undefined;
-
-  test.beforeEach(async ({ users }) => {
+test.describe("Inviting organization members", () => {
+  test("invites a member and a Dashboard viewer one at a time, shares a link, and bulk-invites from a CSV", async ({
+    page,
+    users,
+  }) => {
     const user = await users.create();
+    if (!user.organizationId || !user.workspaceId) throw new Error("Organization not seeded for test user");
+    const organizationId = user.organizationId;
+    const stamp = `${Date.now()}-${test.info().workerIndex}`;
+    const team = await prisma.team.create({
+      data: {
+        name: `Field team ${stamp}`,
+        organizationId,
+        workspaceTeams: { create: { workspaceId: user.workspaceId, permission: "read" } },
+      },
+      select: { id: true, name: true },
+    });
+    const memberEmail = `org-invite-${stamp}@example.com`;
+    const viewerEmail = `viewer-${stamp}@example.com`;
+
     await user.login();
-    workspaceId = user.workspaceId;
-  });
+    // Old workspace-scoped org settings URL is redirected to the org-scoped route.
+    await page.goto(`/workspaces/${user.workspaceId}/settings/organization/teams`);
+    await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
+    await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
 
-  test("Invite organization member", async ({ page }) => {
-    const inviteEmail = `org-invite-${Date.now()}@formbricks.com`;
-
-    await test.step("Invite User", async () => {
-      // Old workspace-scoped org settings URL is redirected to the org-scoped route.
-      await page.goto(`/workspaces/${workspaceId}/settings/organization/teams`);
-      await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-
-      await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
-
-      // Fill the member name and email form, in the dialog: the page's Member attributes list has a
-      // "Copy email" badge too. The click is retried: one that lands before hydration is dropped.
-      const inviteDialog = page.getByRole("dialog");
-      await clickUntilVisible(
+    const membersTable = page.getByTestId("members-table");
+    const inviteDialog = page.getByRole("dialog");
+    const openInviteDialog = () =>
+      // The click is retried: one that lands before hydration is dropped.
+      clickUntilVisible(
         page.getByRole("button", { name: "Invite member" }),
         inviteDialog.getByLabel("Email")
       );
-      await inviteDialog.getByLabel("Full Name").fill(invites.addMember.name);
-      await inviteDialog.getByLabel("Email").fill(inviteEmail);
 
-      await page.getByRole("button", { name: "Invite", exact: true }).click();
+    await test.step("invite a member", async () => {
+      await openInviteDialog();
+      // Filled in the dialog: the page's Member attributes list has a "Copy email" badge too.
+      await inviteDialog.getByLabel("Full Name").fill("Organization User 2");
+      await inviteDialog.getByLabel("Email").fill(memberEmail);
+      await inviteDialog.getByRole("button", { name: "Invite", exact: true }).click();
 
       await expect(page.locator(".formbricks__toast__success")).toBeVisible({ timeout: 15000 });
+      const row = membersTable.getByRole("row").filter({ hasText: memberEmail });
+      await expect(row.getByText("Invited", { exact: true })).toBeVisible();
     });
 
-    await test.step("Copy invite Link", async () => {
-      const membersTable = page.getByTestId("members-table");
-      await expect(membersTable).toBeVisible();
-
-      const invitedMemberInfo = membersTable.getByRole("row").filter({ hasText: inviteEmail });
-      await expect(invitedMemberInfo).toBeVisible({ timeout: 10000 });
-
-      await expect(invitedMemberInfo.getByText("Invited", { exact: true })).toBeVisible();
-
+    await test.step("share the member's invite link", async () => {
       // Share invite link lives in the row's menu (ENG-7474).
-      await invitedMemberInfo.getByTestId("member-row-menu").click();
+      const row = membersTable.getByRole("row").filter({ hasText: memberEmail });
+      await row.getByTestId("member-row-menu").click();
       await page.getByRole("menuitem", { name: "Share invite link" }).click();
 
-      const inviteLinkText = await page.waitForSelector("#inviteLinkText");
-      expect(inviteLinkText).toBeTruthy();
+      // The link is an input's value, not its text.
+      await expect(page.locator("#inviteLinkText")).toHaveValue(/\/invite\?token=/);
+      await page.keyboard.press("Escape");
+      await expect(inviteDialog).toBeHidden();
+    });
 
-      // invite link text is an input element, so we need to get its value instead of textContent
-      const inviteLinkTextContent = await inviteLinkText.inputValue();
-      expect(inviteLinkTextContent).toBeTruthy();
+    await test.step("invite a Dashboard viewer", async () => {
+      await openInviteDialog();
+      await inviteDialog.getByLabel("Full Name").fill("Area Manager");
+      await inviteDialog.getByLabel("Email").fill(viewerEmail);
+      await inviteDialog.getByRole("combobox").first().click();
+      await page.getByRole("option", { name: /Dashboard Viewer/ }).click();
+      await expect(inviteDialog.getByText(/Dashboard Viewers only see dashboards/)).toBeVisible();
+
+      await inviteDialog.getByRole("button", { name: "Invite", exact: true }).click();
+      await expect(inviteDialog).toBeHidden();
+
+      const row = membersTable.getByRole("row").filter({ hasText: viewerEmail });
+      await expect(row.getByText("Invited", { exact: true })).toBeVisible();
+      await expect(row.getByText("Dashboard Viewer")).toBeVisible();
+      const invite = await prisma.invite.findFirstOrThrow({ where: { email: viewerEmail, organizationId } });
+      expect(invite.role).toBe("dashboard_viewer");
+    });
+
+    await test.step("bulk-invite Dashboard viewers into a team from a CSV", async () => {
+      // Three rows: the journey is the upload and the import. The row bounds are unit-tested, client side
+      // in `member-csv-import.test.ts` (a 200-row file, the 500-row cap) and server side in
+      // `app/api/internal/invites/route.test.ts` (exactly 500 rows).
+      const rows = Array.from(
+        { length: 3 },
+        (_, i) => `Rep ${i},rep-${i}-${stamp}@example.com,Dashboard viewer,"${team.name}"`
+      );
+      const csv = ["Full Name,Email Address,Organization Role,Teams", ...rows].join("\n");
+
+      await openInviteDialog();
+      await inviteDialog.getByText("Bulk Invite", { exact: true }).click();
+      await page.locator('input[type="file"][accept=".csv"]').setInputFiles({
+        name: "viewers.csv",
+        mimeType: "text/csv",
+        buffer: Buffer.from(csv),
+      });
+      await expect(page.getByText("3 rows detected")).toBeVisible();
+      await page.getByRole("button", { name: "Import" }).click();
+
+      await expect
+        .poll(() =>
+          prisma.invite.findMany({
+            where: { organizationId, email: { startsWith: "rep-", endsWith: `${stamp}@example.com` } },
+            select: { role: true, teamIds: true },
+          })
+        )
+        .toEqual(Array.from({ length: 3 }, () => ({ role: "dashboard_viewer", teamIds: [team.id] })));
     });
   });
 });
