@@ -1,4 +1,4 @@
-import { isDebugEnabled, sendToShell } from "@/bridge/host";
+import { isDebugEnabled } from "@/bridge/host";
 import { startRepeatingTimer } from "@/bridge/timers";
 import { Config } from "@/lib/common/config";
 import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
@@ -359,12 +359,17 @@ const applyLegacyMigration = (config: Config): boolean => {
 /**
  * What a saved error state means for this setup: `"skip"` while it lasts, `"ignore"` in debug mode
  * (ENG-7620 #4: debug mode skips it), `"continue"` once it has run out or when there is none.
+ * iOS/Android `force` skips it too, but keeps the saved data: its untied Old SDK user carries over.
  */
-const checkErrorState = (saved: TConfig | undefined, isDebug: boolean): "skip" | "ignore" | "continue" => {
+const checkErrorState = (
+  saved: TConfig | undefined,
+  isDebug: boolean,
+  force: boolean
+): "skip" | "ignore" | "continue" => {
   const logger = Logger.getInstance();
   // Read loosely: saved data that has no status has no error.
   const savedStatus = (saved as Partial<TConfig> | undefined)?.status;
-  if (savedStatus?.value !== "error") return "continue";
+  if (force || savedStatus?.value !== "error") return "continue";
 
   if (isDebug) {
     // The old JS Core reset the config here and then returned without setting up, while saying it
@@ -481,7 +486,7 @@ export const setup = async (
   let existingConfig = config.peek() ?? undefined;
   logger.debug(existingConfig ? "Found existing configuration." : "No existing configuration found.");
 
-  const errorState = checkErrorState(existingConfig, isDebug);
+  const errorState = checkErrorState(existingConfig, isDebug, force);
   if (errorState === "skip") return okVoid();
   if (errorState === "ignore") existingConfig = undefined;
 
@@ -539,6 +544,12 @@ export const tearDown = (): void => {
   closeSurvey();
 };
 
+/** For iOS `cleanup`: drops a saved error state, and the user it holds, so the next setup starts fresh. */
+export const dropSavedErrorState = (): void => {
+  const config = Config.getInstance();
+  if (config.hasSavedErrorState()) config.resetConfig();
+};
+
 /** Logs the code and status only: the server's message is response-body text, which no log line holds (ENG-7729). */
 export const handleErrorOnFirstSetup = (
   e: { code: string; status?: number },
@@ -563,9 +574,7 @@ export const handleErrorOnFirstSetup = (
     ...(oldSdkUser ? { user: oldSdkUser } : {}),
   };
 
-  // Saved straight to the shell, like the old JS Core wrote it straight to `localStorage`: the config in
-  // memory stays empty, so this run is not set up, and the next start reads the error state.
-  sendToShell({ type: "storage.save", value: JSON.stringify(initialErrorConfig) });
+  Config.getInstance().saveErrorState(initialErrorConfig);
 
   // The code tells the shell why (`forbidden` or `network_error`) in the command's answer.
   throw Object.assign(new Error("Could not set up formbricks"), {

@@ -68,6 +68,21 @@ export class Config {
     return this.config;
   }
 
+  /**
+   * Saves a failed first setup's error state straight to the shell, like the old JS Core wrote it straight
+   * to `localStorage`: the config in memory stays as it is, so this run is not set up, and the next start
+   * reads the error state.
+   */
+  public saveErrorState(errorConfig: Partial<TConfig>): void {
+    this.saved = errorConfig;
+    sendToShell({ type: "storage.save", value: JSON.stringify(errorConfig) });
+  }
+
+  /** Whether the shell holds an error state: loaded at start, or saved by this run's failed first setup. */
+  public hasSavedErrorState(): boolean {
+    return (this.saved as Partial<TConfig> | null)?.status?.value === "error";
+  }
+
   /** The loaded config as it is, or `null`: for the upgrade of an older saved shape. */
   public peek(): TConfig | null {
     return this.config;

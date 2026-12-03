@@ -109,10 +109,12 @@ const handlers: Record<
     return okVoid();
   },
   logout: () => queue().add(User.logout, CommandType.GeneralAction),
-  // iOS only: logs out, clears Embedded Data and closes the survey; the shell then sends `stop`.
+  // iOS only: logs out, clears Embedded Data and closes the survey; the shell then sends `stop`. Not set
+  // up, it also drops a saved error state, so the next `setup` doesn't wait it out.
   cleanup: async (args) => {
     if (args.waitForOperations === true) await UpdateQueue.getInstance().whenSettled();
     if (getIsSetup()) return queue().add(User.logout, CommandType.GeneralAction, false);
+    Setup.dropSavedErrorState();
     EmbeddedDataStore.getInstance().clearEmbeddedData();
     closeOpenShows();
     return okVoid();

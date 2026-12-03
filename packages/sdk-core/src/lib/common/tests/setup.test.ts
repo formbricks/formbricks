@@ -10,6 +10,7 @@ import {
   userBody,
 } from "@/tests/fixtures";
 import { type THarness, createHarness, isEnvironmentRequest, isUserRequest } from "@/tests/harness";
+import { DESKTOP, FRESH_STORAGE, PAGE } from "@/web/tests/web-harness";
 
 /*
  * Moved from packages/js-core/src/lib/common/tests/setup.test.ts, setup-appearance.test.ts, status.test.ts
@@ -189,6 +190,85 @@ describe("the error state", () => {
     const next = await startWith(harness.messages("storage.save").at(-1)?.value ?? null);
     expect(await next.run("setup", SETUP)).toMatchObject({ ok: true });
     expect(next.requests()).toEqual([]);
+  });
+
+  test("a web setup still waits out a saved error state", async () => {
+    const harness = await createHarness({ build: "web" });
+    harness.serve({ workspace: makeWorkspaceState() });
+    harness.start({ platform: "web-shell", saved: inErrorState(inMinutes(5)) });
+    harness.receive({ type: "web.start", device: DESKTOP, page: PAGE, stored: FRESH_STORAGE });
+
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+
+    expect(harness.requests()).toEqual([]);
+  });
+
+  test("setup with force skips a saved error state", async () => {
+    const harness = await startWith(inErrorState(inMinutes(5)));
+
+    expect(await harness.run("setup", { ...SETUP, force: true })).toMatchObject({ ok: true });
+
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
+    expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+  });
+
+  /** An error state as a failed first setup saves it, still holding the untied Old SDK user. */
+  const errorStateWithOldSdkUser = (): string =>
+    JSON.stringify({
+      status: { value: "error", expiresAt: inMinutes(5) },
+      user: makeUserState({ displays: [{ surveyId: "survey-once", createdAt: inMinutes(-60) }] }),
+    });
+
+  test("setup with force keeps the untied Old SDK user the error state holds", async () => {
+    const harness = await createHarness();
+    harness.serve({
+      workspace: makeWorkspaceState({
+        surveys: [makeSurvey({ id: "survey-once", displayOption: "displayOnce" })],
+      }),
+    });
+    harness.start({ saved: errorStateWithOldSdkUser() });
+
+    expect(await harness.run("setup", { ...SETUP, force: true })).toMatchObject({ ok: true });
+    await harness.run("track", { code: "checkout" });
+
+    expect(harness.shownSurveyIds()).toEqual([]);
+    expect(harness.lastSaved()).toMatchObject({
+      workspaceId: WORKSPACE_ID,
+      user: { data: { displays: [{ surveyId: "survey-once" }] } },
+    });
+  });
+
+  test("cleanup drops a saved error state and, like logout, its user: the next setup runs", async () => {
+    const harness = await startWith(errorStateWithOldSdkUser());
+
+    expect(await harness.run("cleanup")).toMatchObject({ ok: true });
+    expect(harness.messages("storage.remove")).toHaveLength(1);
+
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
+    expect(harness.lastSaved()).toMatchObject({ workspaceId: WORKSPACE_ID, user: makeUserState() });
+  });
+
+  test("cleanup after a failed first setup drops the error state it saved, so the next start runs", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start();
+    expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code: "network_error" } });
+
+    await harness.run("cleanup");
+
+    const storageWrites = harness.sent.filter(
+      ({ type }) => type === "storage.save" || type === "storage.remove"
+    );
+    expect(storageWrites.at(-1)).toEqual({ type: "storage.remove" });
+  });
+
+  test("cleanup leaves saved data that holds no error state alone", async () => {
+    const harness = await startWith(makeSavedData());
+
+    await harness.run("cleanup");
+
+    expect(harness.messages("storage.remove")).toEqual([]);
   });
 });
 
