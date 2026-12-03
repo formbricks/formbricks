@@ -389,10 +389,16 @@ export const upsertDirectoryContactsBulk = async ({
       const upserts = keysToUpsert(plan, existingByKey, types);
 
       if (maxAttributeKeys !== undefined) {
-        const newKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key)).length;
-        if (newKeys > 0) {
+        const plannedNewKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key));
+        if (plannedNewKeys.length > 0) {
           // Last of the batch's locks, after the contact rows and the per-value locks.
           const current = await countDirectoryAttributeKeysForCap(tx, directory.id);
+          // A writer that held the lock before this one may have created some of them since `readState`:
+          // those are in `current` already, and the batch only upserts them.
+          const createdMeanwhile = await tx.contactAttributeKey.count({
+            where: { ...whereAttributeKeysOfDirectory(directory.id), key: { in: plannedNewKeys } },
+          });
+          const newKeys = plannedNewKeys.length - createdMeanwhile;
           if (current + newKeys > maxAttributeKeys) {
             return refuse({ reason: "too_many_keys", newKeys, max: maxAttributeKeys });
           }

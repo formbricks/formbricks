@@ -2,7 +2,9 @@ import { createId } from "@paralleldrive/cuid2";
 import { beforeEach, describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
+import { countDirectoryAttributeKeysForCap } from "./attribute-key-cap";
 import { ContactAttributeKeyLimitError, createContactAttributeKey } from "./contact-attribute-keys";
 import { upsertDirectoryContactsBulk } from "./directory-contact-bulk-upsert";
 
@@ -96,6 +98,27 @@ describe("the attribute key cap under concurrent writers", () => {
     );
 
     expect(outcomes.filter((outcome) => outcome === "created")).toHaveLength(1);
+    expect(await keysOf(directoryId)).toBe(CAP);
+  });
+
+  test("a bulk upsert adding a key another writer took the last slot with goes through", async () => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+    let bulk: Promise<"created" | "refused"> | undefined;
+
+    // The other writer holds the cap lock and creates the key; the bulk, started meanwhile, read the
+    // directory before that commit and so planned the key as new.
+    await prisma.$transaction(
+      async (tx) => {
+        expect(await countDirectoryAttributeKeysForCap(tx, directoryId)).toBe(CAP - 1);
+        await tx.contactAttributeKey.create({ data: { key: "shared", directoryId, workspaceId } });
+        bulk = bulkWithNewKey(workspaceId, directoryId, "shared");
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    // The key exists once the bulk holds the lock, so the batch adds none and the cap isn't reached.
+    expect(await bulk).toBe("created");
     expect(await keysOf(directoryId)).toBe(CAP);
   });
 });
