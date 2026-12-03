@@ -88,7 +88,7 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ userId: "user_1" }),
-      "Stuck two-factor turn-on couldn't be repaired at sign-in"
+      "Two-factor state couldn't be settled at sign-in"
     );
   });
 
@@ -106,15 +106,52 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(user.twoFactorEnabled).toBe(true);
   });
 
-  test("does nothing for another path, a failed password, or 2FA off", async () => {
+  test("does nothing for another path or a failed password", async () => {
     await repairStuckTwoFactorAfterHandler(signedIn("/two-factor/verify-totp").ctx);
     await repairStuckTwoFactorAfterHandler({
       path: "/sign-in/email",
       context: { newSession: null },
     } as never);
-    await repairStuckTwoFactorAfterHandler(signedIn("/sign-in/email", false).ctx);
 
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
+  });
+
+  // Better Auth read the flag before the password check; a confirmation committed since then must still
+  // get the sign-in a challenge, or the session would outlive the change's sign-out.
+  test("raises the flag when 2FA turned on after Better Auth read it, so the plugin asks for the code", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      twoFactorEnabled: true,
+      twoFactor: { verified: true },
+    } as never);
+    const { ctx, user } = signedIn("/sign-in/email", false);
+
+    await repairStuckTwoFactorAfterHandler(ctx);
+
+    expect(user.twoFactorEnabled).toBe(true);
+    expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
+  });
+
+  test("leaves a sign-in with 2FA still off alone", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({ twoFactorEnabled: false, twoFactor: null } as never);
+    const { ctx, user } = signedIn("/sign-in/email", false);
+
+    await repairStuckTwoFactorAfterHandler(ctx);
+
+    expect(user.twoFactorEnabled).toBe(false);
+    expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
+  });
+
+  // Lowering the flag is only ever the undo's, under the lock: a read can't let a 2FA user skip the code.
+  test("never lowers a flag Better Auth read as on, outside the undo", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({
+      twoFactorEnabled: false,
+      twoFactor: { verified: true },
+    } as never);
+    const { ctx, user } = signedIn();
+
+    await repairStuckTwoFactorAfterHandler(ctx);
+
+    expect(user.twoFactorEnabled).toBe(true);
   });
 
   test("keeps 2FA on when a confirmation finished meanwhile", async () => {

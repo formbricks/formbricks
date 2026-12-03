@@ -33,9 +33,10 @@ export const runAfterAuthHooks = async (ctx: AuthHookContext): Promise<Response 
   // ENG-7599: audit a failed second factor at sign-in (`twoFactorAttempted` / failure with a reason).
   // Only touches `/two-factor/verify-*`, so it is path-disjoint from everything else here.
   await auditTwoFactorFailureAfterHandler(ctx);
-  // ENG-7727: a password sign-in on an account left with 2FA on over a pending setup turns it back off,
-  // before the twoFactor plugin's after hook (root hooks run first) would turn it into a challenge that
-  // refuses. Only touches `/sign-in/email`, after the password passed, and never ends the request.
+  // ENG-7727: settle a password sign-in's 2FA flag before the twoFactor plugin's after hook (root hooks run
+  // first) decides on the challenge: a turn-on committed since Better Auth read the user gets its
+  // challenge, and an account left with 2FA on over a pending setup is turned back off. Only touches
+  // `/sign-in/email`, after the password passed, and never ends the request.
   await repairStuckTwoFactorAfterHandler(ctx);
   // ENG-2562: mint the post-verification session only for the browser that signed up. Only touches
   // `/verify-email`, so it is order-independent with respect to the SSO redirects above — placed last

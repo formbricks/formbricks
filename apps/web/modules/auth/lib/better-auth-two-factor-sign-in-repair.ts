@@ -9,50 +9,57 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 const PASSWORD_SIGN_IN_PATH = "/sign-in/email";
 
 /**
- * The state a failed confirmation leaves: 2FA on over a pending row (a user has at most one). Sign-in can't
- * use that account in any way: Better Auth refuses a pending row, and the verify hook copies an old setup
- * from the `User` columns only when there is no row at all, so old columns left beside it are dead too. An
- * account with a verified row, or with only an old setup, has a factor and goes on to the challenge. One
- * indexed read per sign-in of a 2FA user.
+ * The user's 2FA flag as committed now, and the state of their `TwoFactor` row (a user has at most one).
+ * One indexed read per password sign-in.
  */
-const isStuckTurnOn = async (userId: string): Promise<boolean> => {
-  const account = await prisma.user.findUnique({
+const readTwoFactorState = (userId: string) =>
+  prisma.user.findUnique({
     where: { id: userId },
-    select: { twoFactor: { select: { verified: true } } },
+    select: { twoFactorEnabled: true, twoFactor: { select: { verified: true } } },
   });
-  return account?.twoFactor?.verified === false;
-};
 
 /**
- * Turns 2FA back off at a password sign-in when it was left on over a pending row (ENG-7727).
+ * Settles a password sign-in's 2FA state before the twoFactor plugin decides on the challenge (ENG-7727).
+ * Root `hooks.after` run before the plugins', so this runs before the plugin's after hook, and only once
+ * the password has passed (`newSession` is set). It does two things:
  *
- * That state is a confirmation that failed partway: Better Auth turned the flag on and replaced the
- * session, then failed before it marked the row verified, and the undo failed too. Sign-in refuses a
- * pending row, and the session that the settings routes would repair it from (`requireTwoFactorUser`)
- * is gone, so nothing else can reach the account. The setup was never confirmed and its backup codes
- * were never shown, so turning it off is the same undo the confirmation would have run.
+ * - **A turn-on that committed during the sign-in gets its challenge.** Better Auth read the user before
+ *   it checked the password, so a confirmation committed since then left the flag off on `newSession.user`,
+ *   and the plugin would let the sign-in through without a second factor. The flag is read again here and
+ *   raised when it is on now. When it is still off, the turn-on hasn't committed, so the session row, which
+ *   exists by now, is older than the change: the change's sign-out of the other sessions, and its retry,
+ *   both end it.
+ * - **A stuck turn-on is undone.** 2FA left on over a pending row is a confirmation that failed partway:
+ *   Better Auth turned the flag on and replaced the session, then failed before it marked the row verified,
+ *   and the undo failed too. Sign-in can't use that account in any way: Better Auth refuses a pending row,
+ *   and the verify hook copies an old setup from the `User` columns only when there is no row at all, so
+ *   old columns left beside it are dead too. The session that the settings routes would repair it from
+ *   (`requireTwoFactorUser`) is gone. The setup was never confirmed and its backup codes were never shown,
+ *   so turning it off is the same undo the confirmation would have run. Clearing the flag on
+ *   `newSession.user` lets the plugin's hook let the sign-in through.
  *
- * Root `hooks.after` run before the plugins', so this runs before the twoFactor plugin turns the sign-in
- * into a challenge, and only once the password has passed (`newSession` is set). Clearing the flag on
- * `newSession.user` lets the plugin's hook let the sign-in through. It runs under the user's operation
- * lock, so a confirmation still in flight from another session isn't undone. If the lock or the repair
- * fails, the sign-in goes on as before, to the challenge that refuses it, and the next sign-in tries
- * again: it fails closed, like the challenge. The row and the step its last code claimed are kept, so
- * that code can't be replayed to confirm the setup again. The session cache keeps the old flag until it
- * expires; nothing reads 2FA state from it.
+ * The undo runs under the user's operation lock, so a confirmation still in flight from another session
+ * isn't undone. If the read, the lock or the undo fails, the sign-in goes on as Better Auth read it and the
+ * next sign-in tries again; a stuck account fails closed, at the challenge that refuses it. The row and the
+ * step its last code claimed are kept, so that code can't be replayed to confirm the setup again. The
+ * session cache keeps the old flag until it expires; nothing reads 2FA state from it.
  */
 export const repairStuckTwoFactorAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
   const user = ctx.context.newSession?.user;
-  if (!user?.twoFactorEnabled) return;
+  if (!user) return;
 
   try {
-    if (!(await isStuckTurnOn(user.id))) return;
+    const account = await readTwoFactorState(user.id);
+    if (!account) return;
+    // Only ever raised here: lowering it is the undo's, under the lock.
+    if (account.twoFactorEnabled) user.twoFactorEnabled = true;
+    if (!user.twoFactorEnabled || account.twoFactor?.verified !== false) return;
     await repairUnderLock(user);
   } catch (error) {
     logger.error(
       { ...loggableError(error), userId: user.id },
-      "Stuck two-factor turn-on couldn't be repaired at sign-in"
+      "Two-factor state couldn't be settled at sign-in"
     );
   }
 };
