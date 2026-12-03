@@ -122,3 +122,80 @@ describe("the attribute key cap under concurrent writers", () => {
     expect(await keysOf(directoryId)).toBe(CAP);
   });
 });
+
+/** A bulk upsert of one contact with `attribute` beside its email, with or without a key cap. */
+const bulkWith = (
+  workspaceId: string,
+  directoryId: string,
+  attribute: { attributeKey: { key: string; name?: string }; value: string },
+  maxAttributeKeys?: number
+) =>
+  upsertDirectoryContactsBulk({
+    directory: { id: directoryId, matchingKey: "email" },
+    workspaceId,
+    rows: [
+      { attributes: [{ attributeKey: { key: "email" }, value: `${createId()}@example.com` }, attribute] },
+    ],
+    ...(maxAttributeKeys === undefined ? {} : { maxAttributeKeys }),
+  });
+
+/**
+ * Another writer creates, under the directory's key lock, a key the bulk planned as new from a read taken
+ * before; the bulk started meanwhile and runs once that commits.
+ */
+const racingKeyCreate = async (
+  directoryId: string,
+  workspaceId: string,
+  key: { key: string; name: string; dataType: "string" | "number" },
+  bulk: () => ReturnType<typeof upsertDirectoryContactsBulk>
+) => {
+  let result: ReturnType<typeof upsertDirectoryContactsBulk> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      await countDirectoryAttributeKeysForCap(tx, directoryId);
+      await tx.contactAttributeKey.create({ data: { ...key, directoryId, workspaceId } });
+      result = bulk();
+      await waitForBlockOn(tx);
+    },
+    { timeout: 25_000, maxWait: 25_000 }
+  );
+  return result;
+};
+
+describe("a bulk upsert adding a key another writer created meanwhile", () => {
+  test.each([
+    ["with the cap", CAP],
+    ["without a cap", undefined],
+  ])("%s, refuses a value the created key's type can't store, and writes nothing", async (_, max) => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+
+    const result = await racingKeyCreate(
+      directoryId,
+      workspaceId,
+      { key: "score", name: "Score", dataType: "number" },
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "score" }, value: "abc" }, max)
+    );
+
+    expect(result).toMatchObject({ ok: false, refusal: { reason: "invalid_values" } });
+    expect(await prisma.contact.count({ where: { directoryId } })).toBe(0);
+  });
+
+  test.each([
+    ["with the cap", CAP],
+    ["without a cap", undefined],
+  ])("%s, keeps the created key's name when the row sends none", async (_, max) => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+
+    const result = await racingKeyCreate(
+      directoryId,
+      workspaceId,
+      { key: "plan", name: "Plan tier", dataType: "string" },
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "plan" }, value: "pro" }, max)
+    );
+
+    expect(result).toMatchObject({ ok: true });
+    expect(
+      await prisma.contactAttributeKey.findFirstOrThrow({ where: { directoryId, key: "plan" } })
+    ).toMatchObject({ name: "Plan tier" });
+  });
+});

@@ -16,11 +16,22 @@ const ATTRIBUTE_KEY_CAP_LOCK_PREFIX = "contact-attribute-key-cap:";
  * of those afterwards: the bulk upsert takes it after its contact and value locks, the single key create
  * holds no contact or value lock at all. A lock always taken last can't be part of a wait cycle.
  */
+/**
+ * The same per-directory lock alone, for a writer that creates keys without a cap to check: what it reads
+ * of the directory's keys after taking it includes every key a writer holding it before committed.
+ */
+export const lockDirectoryAttributeKeyCreation = async (
+  tx: Prisma.TransactionClient,
+  directoryId: string
+): Promise<void> => {
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ATTRIBUTE_KEY_CAP_LOCK_PREFIX + directoryId}))`;
+};
+
 export const countDirectoryAttributeKeysForCap = async (
   tx: Prisma.TransactionClient,
   directoryId: string
 ): Promise<number> => {
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${ATTRIBUTE_KEY_CAP_LOCK_PREFIX + directoryId}))`;
+  await lockDirectoryAttributeKeyCreation(tx, directoryId);
   // Read committed takes a snapshot per statement: this count sees what the lock's last holder committed.
   return tx.contactAttributeKey.count({ where: whereAttributeKeysOfDirectory(directoryId) });
 };

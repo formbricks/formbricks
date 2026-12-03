@@ -3,7 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
-import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
+import { lockDirectoryAttributeKeyCreation } from "@/modules/ee/contacts/lib/attribute-key-cap";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
@@ -54,7 +54,10 @@ import {
  * the creating workspace's directory (`withWorkspaceDirectory`), then the rows of the contacts the batch
  * matches (`FOR UPDATE`, by id, as an update locks its contact), then the advisory lock of every unique
  * value the batch holds (`lockUniqueValues`, as a create or an update takes them). The matched rows are
- * locked once more after the advisory locks, for a contact created by a write that held them. Every read
+ * locked once more after the advisory locks, for a contact created by a write that held them. A batch
+ * that creates keys then takes the directory's key lock (`lockDirectoryAttributeKeyCreation`), last, and
+ * re-reads its new keys under it, so a key another writer holding that lock created meanwhile keeps its
+ * type and name. Every read
  * the decision depends on runs after those locks, in the same transaction: a constant number of queries,
  * whatever the batch size.
  */
@@ -248,6 +251,61 @@ const keysToUpsert = (
   return upserts;
 };
 
+type TKeyUpserts = ReturnType<typeof keysToUpsert>;
+
+/**
+ * For a batch that creates keys: takes the directory's key lock, last of the batch's locks, after the
+ * contact rows and the per-value locks, cap or not, and re-reads the new keys under it. A writer that held
+ * the lock before this one may have created some of them since `readState`. They are existing keys now
+ * (added to `existingByKey`): they keep their own type and name, and a value of the batch their type can't
+ * store refuses it as for any existing key. Then the cap, when there is one. Returns the refusal, or the
+ * types and key upserts to write.
+ */
+const settleNewKeysUnderLock = async (
+  tx: TTransaction,
+  directoryId: string,
+  {
+    plan,
+    valuesByKey,
+    existingByKey,
+    types,
+    upserts,
+    maxAttributeKeys,
+  }: {
+    plan: TPlan;
+    valuesByKey: ReturnType<typeof collectValuesByKey>;
+    existingByKey: Map<string, TExistingKey>;
+    types: Map<string, TContactAttributeDataType>;
+    upserts: TKeyUpserts;
+    maxAttributeKeys: number | undefined;
+  }
+): Promise<TBulkContactRefusal | { types: Map<string, TContactAttributeDataType>; upserts: TKeyUpserts }> => {
+  const plannedNewKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key));
+  if (plannedNewKeys.length === 0) return { types, upserts };
+
+  await lockDirectoryAttributeKeyCreation(tx, directoryId);
+  const createdMeanwhile = await tx.contactAttributeKey.findMany({
+    where: { ...whereAttributeKeysOfDirectory(directoryId), key: { in: plannedNewKeys } },
+    select: { id: true, key: true, name: true, dataType: true },
+  });
+  let settled = { types, upserts };
+  if (createdMeanwhile.length > 0) {
+    for (const key of createdMeanwhile) existingByKey.set(key.key, key);
+    const resolved = resolveAttributeTypes(valuesByKey, existingByKey);
+    if (resolved.issues.length > 0) return { reason: "invalid_values", issues: resolved.issues };
+    settled = { types: resolved.types, upserts: keysToUpsert(plan, existingByKey, resolved.types) };
+  }
+
+  if (maxAttributeKeys !== undefined) {
+    // Read committed takes a snapshot per statement: this count sees what the lock's last holder committed.
+    const current = await tx.contactAttributeKey.count({ where: whereAttributeKeysOfDirectory(directoryId) });
+    const newKeys = [...settled.upserts.keys()].filter((key) => !existingByKey.has(key)).length;
+    if (current + newKeys > maxAttributeKeys)
+      return { reason: "too_many_keys", newKeys, max: maxAttributeKeys };
+  }
+  return settled;
+};
+
 /** The attribute rows the plan writes, ordered by contact then key, the order identify locks them in. */
 const attributeRowsOf = (
   plan: TPlan,
@@ -382,28 +440,20 @@ export const upsertDirectoryContactsBulk = async ({
       const newKeysProblem = newKeysRefusal([...valuesByKey.keys()].filter((key) => !existingByKey.has(key)));
       if (newKeysProblem) return refuse(newKeysProblem);
 
-      const { types, issues } = resolveAttributeTypes(valuesByKey, existingByKey);
-      if (issues.length > 0) return refuse({ reason: "invalid_values", issues });
+      const planned = resolveAttributeTypes(valuesByKey, existingByKey);
+      if (planned.issues.length > 0) return refuse({ reason: "invalid_values", issues: planned.issues });
 
       const plan = planRows(rows, identityKey, matches, takenOtherValues);
-      const upserts = keysToUpsert(plan, existingByKey, types);
-
-      if (maxAttributeKeys !== undefined) {
-        const plannedNewKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key));
-        if (plannedNewKeys.length > 0) {
-          // Last of the batch's locks, after the contact rows and the per-value locks.
-          const current = await countDirectoryAttributeKeysForCap(tx, directory.id);
-          // A writer that held the lock before this one may have created some of them since `readState`:
-          // those are in `current` already, and the batch only upserts them.
-          const createdMeanwhile = await tx.contactAttributeKey.count({
-            where: { ...whereAttributeKeysOfDirectory(directory.id), key: { in: plannedNewKeys } },
-          });
-          const newKeys = plannedNewKeys.length - createdMeanwhile;
-          if (current + newKeys > maxAttributeKeys) {
-            return refuse({ reason: "too_many_keys", newKeys, max: maxAttributeKeys });
-          }
-        }
-      }
+      const settled = await settleNewKeysUnderLock(tx, directory.id, {
+        plan,
+        valuesByKey,
+        existingByKey,
+        types: planned.types,
+        upserts: keysToUpsert(plan, existingByKey, planned.types),
+        maxAttributeKeys,
+      });
+      if ("reason" in settled) return refuse(settled);
+      const { types, upserts } = settled;
 
       const attributeKeyIds = new Map([...existingByKey.values()].map((key) => [key.key, key.id]));
       if (upserts.size > 0) {
