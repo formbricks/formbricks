@@ -163,34 +163,30 @@ const racingKeyCreate = async (
 };
 
 describe("a bulk upsert adding a key another writer created meanwhile", () => {
-  test.each([
-    ["with the cap", CAP],
-    ["without a cap", undefined],
-  ])("%s, refuses a value the created key's type can't store, and writes nothing", async (_, max) => {
+  // With a cap the bulk takes the key lock and re-reads; without one, the unlocked-writer cases below
+  // cover the same race through the key INSERT.
+  test("refuses a value the created key's type can't store, and writes nothing", async () => {
     const { workspaceId, directoryId } = await nearlyFullDirectory();
 
     const result = await racingKeyCreate(
       directoryId,
       workspaceId,
       { key: "score", name: "Score", dataType: "number" },
-      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "score" }, value: "abc" }, max)
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "score" }, value: "abc" }, CAP)
     );
 
     expect(result).toMatchObject({ ok: false, refusal: { reason: "invalid_values" } });
     expect(await prisma.contact.count({ where: { directoryId } })).toBe(0);
   });
 
-  test.each([
-    ["with the cap", CAP],
-    ["without a cap", undefined],
-  ])("%s, keeps the created key's name when the row sends none", async (_, max) => {
+  test("keeps the created key's name when the row sends none", async () => {
     const { workspaceId, directoryId } = await nearlyFullDirectory();
 
     const result = await racingKeyCreate(
       directoryId,
       workspaceId,
       { key: "plan", name: "Plan tier", dataType: "string" },
-      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "plan" }, value: "pro" }, max)
+      () => bulkWith(workspaceId, directoryId, { attributeKey: { key: "plan" }, value: "pro" }, CAP)
     );
 
     expect(result).toMatchObject({ ok: true });

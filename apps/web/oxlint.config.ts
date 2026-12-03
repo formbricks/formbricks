@@ -241,7 +241,7 @@ export default defineConfig(
                   paths: SERVED_CODE_RESTRICTED_IMPORTS,
                   patterns: [
                     {
-                      group: ["**/directories/lib/directory-save"],
+                      group: ["**/directory-save"],
                       message:
                         "Internal to the contact directory service: use updateContactDirectory, linkWorkspaceToContactDirectory or unlinkWorkspaceFromContactDirectory.",
                     },

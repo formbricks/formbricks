@@ -82,6 +82,8 @@ export const upsertAttributeKeysInBatches = async (
       SELECT "id", "key", "name", ${workspaceId}, ${directoryId}, "dataType", NOW(), NOW() FROM "input"
       ON CONFLICT ("directoryId", "key")
       DO UPDATE SET
+        -- Correlated per conflicting row: a batch's keys are its distinct attribute names, a few dozen
+        -- at most (v3 caps the directory's keys), so the lookup in "input" stays small.
         "name" = CASE
           WHEN (SELECT "rename" FROM "input" WHERE "input"."key" = EXCLUDED."key") THEN EXCLUDED."name"
           ELSE "ContactAttributeKey"."name"

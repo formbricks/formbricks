@@ -3,7 +3,7 @@ import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
-import { lockDirectoryAttributeKeyCreation } from "@/modules/ee/contacts/lib/attribute-key-cap";
+import { countDirectoryAttributeKeysForCap } from "@/modules/ee/contacts/lib/attribute-key-cap";
 import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
@@ -55,10 +55,10 @@ import {
  * the creating workspace's directory (`withWorkspaceDirectory`), then the rows of the contacts the batch
  * matches (`FOR UPDATE`, by id, as an update locks its contact), then the advisory lock of every unique
  * value the batch holds (`lockUniqueValues`, as a create or an update takes them). The matched rows are
- * locked once more after the advisory locks, for a contact created by a write that held them. A batch
- * that creates keys then takes the directory's key lock (`lockDirectoryAttributeKeyCreation`), last, and
- * re-reads its new keys under it, so a key another writer holding that lock created meanwhile keeps its
- * type and name. Every read
+ * locked once more after the advisory locks, for a contact created by a write that held them. A capped
+ * batch that creates keys then takes the directory's key lock, last, and re-reads its new keys under it
+ * (`settleNewKeysUnderLock`). Whatever lock another writer takes, a key it created meanwhile keeps its type
+ * and name: the key INSERT returns the stored types and checks them (`typesAsStored`). Every read
  * the decision depends on runs after those locks, in the same transaction: a constant number of queries,
  * whatever the batch size.
  */
@@ -293,12 +293,14 @@ const typesAsStored = (
 };
 
 /**
- * For a batch that creates keys: takes the directory's key lock, last of the batch's locks, after the
- * contact rows and the per-value locks, cap or not, and re-reads the new keys under it. A writer that held
- * the lock before this one may have created some of them since `readState`. They are existing keys now
- * (added to `existingByKey`): they keep their own type and name, and a value of the batch their type can't
- * store refuses it as for any existing key. Then the cap, when there is one. Returns the refusal, or the
- * types and key upserts to write.
+ * For a capped batch that creates keys: counts the directory's keys under its key lock
+ * (`countDirectoryAttributeKeysForCap`), last of the batch's locks, after the contact rows and the
+ * per-value locks, and re-reads the new keys under it. A writer that held the lock before this one may
+ * have created some of them since `readState`: they are existing keys now (added to `existingByKey`), so
+ * they don't count against the cap, keep their own type and name, and a value of the batch their type
+ * can't store refuses it as for any existing key. An uncapped batch takes no lock (v2 batches don't
+ * serialize on the directory): its key INSERT checks a key created meanwhile instead (`typesAsStored`).
+ * Returns the refusal, or the types and key upserts to write.
  */
 const settleNewKeysUnderLock = async (
   tx: TTransaction,
@@ -320,9 +322,9 @@ const settleNewKeysUnderLock = async (
   }
 ): Promise<TBulkContactRefusal | { types: Map<string, TContactAttributeDataType>; upserts: TKeyUpserts }> => {
   const plannedNewKeys = [...upserts.keys()].filter((key) => !existingByKey.has(key));
-  if (plannedNewKeys.length === 0) return { types, upserts };
+  if (plannedNewKeys.length === 0 || maxAttributeKeys === undefined) return { types, upserts };
 
-  await lockDirectoryAttributeKeyCreation(tx, directoryId);
+  const current = await countDirectoryAttributeKeysForCap(tx, directoryId);
   const createdMeanwhile = await tx.contactAttributeKey.findMany({
     where: { ...whereAttributeKeysOfDirectory(directoryId), key: { in: plannedNewKeys } },
     select: { id: true, key: true, name: true, dataType: true },
@@ -335,13 +337,9 @@ const settleNewKeysUnderLock = async (
     settled = { types: resolved.types, upserts: keysToUpsert(plan, existingByKey, resolved.types) };
   }
 
-  if (maxAttributeKeys !== undefined) {
-    // Read committed takes a snapshot per statement: this count sees what the lock's last holder committed.
-    const current = await tx.contactAttributeKey.count({ where: whereAttributeKeysOfDirectory(directoryId) });
-    const newKeys = [...settled.upserts.keys()].filter((key) => !existingByKey.has(key)).length;
-    if (current + newKeys > maxAttributeKeys)
-      return { reason: "too_many_keys", newKeys, max: maxAttributeKeys };
-  }
+  const newKeys = [...settled.upserts.keys()].filter((key) => !existingByKey.has(key)).length;
+  if (current + newKeys > maxAttributeKeys)
+    return { reason: "too_many_keys", newKeys, max: maxAttributeKeys };
   return settled;
 };
 
