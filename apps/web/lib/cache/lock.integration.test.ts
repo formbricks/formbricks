@@ -67,32 +67,34 @@ describe("acquireLock against Valkey", () => {
     const key = freshKey();
     const lock = await acquireLock(
       key,
-      { ttlMs: 300, whenUnavailable: "refuse", keepAlive: { maxHoldMs: 1_200 } },
+      { ttlMs: 1_500, whenUnavailable: "refuse", keepAlive: { maxHoldMs: 4_000 } },
       LABEL
     );
     if (lock.status !== "acquired") throw new Error(`expected the lock, got ${lock.status}`);
 
-    await sleep(700);
+    // Renewals every 500 ms: a stalled event loop has a second to spare before the lease could lapse.
+    await sleep(2_500);
     expect(await valueAt(key)).not.toBeNull();
-    await sleep(900);
+    // The last renewal ends the lease at the 4 s maximum hold.
+    await sleep(2_100);
     expect(await cache.exists(key)).toEqual({ ok: true, data: false });
 
     await lock.release();
-  });
+  }, 10_000);
 
   test("renewal never extends another holder's lease", async () => {
     const key = freshKey();
     const lock = await acquireLock(
       key,
-      { ttlMs: 300, whenUnavailable: "refuse", keepAlive: { maxHoldMs: 10_000 } },
+      { ttlMs: 1_500, whenUnavailable: "refuse", keepAlive: { maxHoldMs: 10_000 } },
       LABEL
     );
     if (lock.status !== "acquired") throw new Error(`expected the lock, got ${lock.status}`);
-    // The next caller took the key; the 100 ms renewal comes before its 200 ms lease runs out.
-    await cache.runRedisOperation((redis) => redis.set(key, "next-holder", { PX: 200 }));
+    // The next caller took the key; the 500 ms renewal comes before its 1 s lease runs out.
+    await cache.runRedisOperation((redis) => redis.set(key, "next-holder", { PX: 1_000 }));
 
-    // Had the renewal reset it to 300 ms at 100 ms, it would still stand at 300 ms.
-    await sleep(300);
+    // Had the renewal reset it to 1.5 s at 500 ms, it would still stand at 1.5 s.
+    await sleep(1_500);
     expect(await cache.exists(key)).toEqual({ ok: true, data: false });
 
     await lock.release();

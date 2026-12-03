@@ -44,9 +44,12 @@ export const BILLING_WEBHOOK_SYNC_LOCK_WAIT_MS = 5 * 1000;
 export type TBillingLockAcquisition = TLockAcquisition;
 
 /**
- * Take the organization's billing lock, retrying until `waitMs` has passed. Its holders sync on
- * `unavailable` anyway, so a `SET` Redis applied after the command deadline stays until its TTL
+ * Take the organization's billing lock, retrying until `waitMs` has passed. The syncs and plan changes run
+ * on `unavailable` anyway, so a `SET` Redis applied after the command deadline stays until its TTL
  * (`runUnlocked`): freeing it would let the next sync run beside that one and write an older snapshot last.
+ * The cost is that such a `SET` holds the lock for up to `BILLING_SYNC_LOCK_TTL_MS` with no holder to give
+ * it back: until then a waiting caller takes its `busy` path, and the background refresh serves its cached
+ * snapshot.
  */
 export const acquireOrganizationBillingLock = (
   organizationId: string,
