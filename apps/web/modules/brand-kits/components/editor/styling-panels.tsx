@@ -417,6 +417,7 @@ const LogoPanelFields = (props: Readonly<StylingPanelsProps>) => {
         onChange={props.onLogoChange}
         uploadFile={(file) => uploadBrandKitImage(file, props.kitImages.uploadTarget)}
         isStorageConfigured={props.isStorageConfigured}
+        onUploadingChange={(isUploading) => props.kitImages.onUploadingChange?.("logo", isUploading)}
       />
       <KitLogoPlacementField value={props.logoPlacement} onChange={props.onLogoPlacementChange} />
       <KitImagesField {...props.kitImages} />

@@ -4,6 +4,12 @@ import type { MigrationScript } from "../../src/scripts/migration-runner";
 
 const CHUNK_SIZE = 1000;
 
+/**
+ * The app's `BRAND_KIT_ORGANIZATION_LIMIT` (apps/web/modules/brand-kits/types.ts), repeated because a
+ * migration can't import from the app. Keep the two equal.
+ */
+const ORGANIZATION_KIT_LIMIT = 100;
+
 /** `brand_kit_free_name` in the schema step: the longest kit name, in characters. */
 const NAME_MAX_LENGTH = 100;
 
@@ -61,7 +67,10 @@ export const nameBrandKits = (
  * - The CSS and its previous revision are copied, and the organization's favicon goes into every kit.
  *
  * Then an organization with exactly one workspace gets that workspace's kit as its Organization default
- * kit; others get none.
+ * kit. So does one whose kits reach the organization limit: a new workspace without an Organization
+ * default kit gets a fresh one, which the limit refuses, and every kit here is some workspace's default,
+ * so none could be deleted to make room. Its oldest workspace's kit is the default (ties by id). Other
+ * organizations get none.
  *
  * Workspaces are read by id in chunks (a keyset cursor), and the copy happens in SQL, so the CSS (up to
  * ~400 KB per workspace) never passes through here. Only workspaces still without a default kit are
@@ -151,12 +160,25 @@ export const createBrandKits: MigrationScript = {
       WHERE o."id" = single."organizationId" AND o."defaultBrandKitId" IS NULL
     `;
 
+    const overLimitDefaults = await tx.$executeRaw`
+      UPDATE "Organization" o SET "defaultBrandKitId" = oldest."kitId"
+      FROM (
+        SELECT DISTINCT ON (w."organizationId") w."organizationId", w."defaultBrandKitId" AS "kitId"
+        FROM "Workspace" w
+        WHERE w."defaultBrandKitId" IS NOT NULL
+        ORDER BY w."organizationId", w."created_at", w."id"
+      ) oldest
+      WHERE o."id" = oldest."organizationId"
+        AND o."defaultBrandKitId" IS NULL
+        AND (SELECT count(*) FROM "BrandKit" b WHERE b."organizationId" = o."id") >= ${ORGANIZATION_KIT_LIMIT}
+    `;
+
     const [{ workspacesWithoutKit }] = await tx.$queryRaw<{ workspacesWithoutKit: number }[]>`
       SELECT count(*)::INT AS "workspacesWithoutKit" FROM "Workspace" WHERE "defaultBrandKitId" IS NULL
     `;
 
     logger.info(
-      { kitsCreated, organizationDefaults, workspacesWithoutKit },
+      { kitsCreated, organizationDefaults, overLimitDefaults, workspacesWithoutKit },
       "Brand kits: created one per workspace"
     );
   },

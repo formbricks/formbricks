@@ -717,8 +717,6 @@ export const SurveyEditor = ({
 
           {activeView === "styling" && (
             <StylingView
-              // A kit switch starts the form again from the new kit's values; the survey's own styling stays.
-              key={selectedBrandKit.id}
               colors={colors}
               workspaceId={workspace.id}
               localSurvey={localSurvey}

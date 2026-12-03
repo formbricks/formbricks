@@ -2,7 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { PaintbrushIcon, SettingsIcon } from "lucide-react";
-import { useCallback, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { FormProvider, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
@@ -26,6 +27,7 @@ import {
 } from "@/modules/custom-css/components/lib/draft";
 import { getCustomCssEditMode, getWorkspaceCssSaveStep } from "@/modules/custom-css/components/lib/edit-mode";
 import { Alert, AlertTitle } from "@/modules/ui/components/alert";
+import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
 import { EditorTabBar, type TEditorTabBarItem } from "@/modules/ui/components/editor-tab-bar";
@@ -45,6 +47,7 @@ import {
   type TBrandKitAvailabilityInput,
   type TBrandKitLogoPlacement,
 } from "../../types";
+import { hasUnsavedKitChanges, usePendingUploads } from "./kit-editor-state";
 import { SettingsTab } from "./settings-tab";
 import { StylingPanels } from "./styling-panels";
 
@@ -112,6 +115,7 @@ export const BrandKitEditor = ({
   upgradeHref,
 }: Readonly<BrandKitEditorProps>) => {
   const { t } = useTranslation();
+  const router = useRouter();
   const { data: kit = initialKit } = useBrandKit({ organizationId, brandKitId: initialKit.id });
   const update = useUpdateBrandKit({ organizationId });
   // The kit version the drafts are based on. The query can refetch a newer version saved elsewhere; the
@@ -138,11 +142,28 @@ export const BrandKitEditor = ({
     []
   );
 
+  const [isLeaveDialogOpen, setIsLeaveDialogOpen] = useState(false);
+  const { isUploading, setUploading } = usePendingUploads();
+
   // Decision 4: an uploaded background is filed under the kit, not the workspace the editor previews in.
-  const backgroundUpload = useMemo(
-    () => brandKitBackgroundUpload({ organizationId, brandKitId: kit.id }),
-    [organizationId, kit.id]
-  );
+  // The background card owns its upload state, so its pending state is tracked around the upload itself.
+  const backgroundUpload = useMemo(() => {
+    const upload = brandKitBackgroundUpload({ organizationId, brandKitId: kit.id });
+    let inFlight = 0;
+    return {
+      ...upload,
+      uploadFile: async (file: File) => {
+        inFlight += 1;
+        setUploading("background", true);
+        try {
+          return await upload.uploadFile(file);
+        } finally {
+          inFlight -= 1;
+          setUploading("background", inFlight > 0);
+        }
+      },
+    };
+  }, [organizationId, kit.id, setUploading]);
 
   const cssValidation = useCustomCssValidation({
     workspaceId: uploadWorkspaceId,
@@ -223,6 +244,26 @@ export const BrandKitEditor = ({
     }
   });
 
+  const hasUnsavedChanges =
+    form.formState.isDirty ||
+    hasUnsavedKitChanges(baseline, { name, logo, logoPlacement, images, availability }, cssDraft);
+
+  useEffect(() => {
+    if (!hasUnsavedChanges) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = t("workspace.settings.brand_kits.editor.unsaved_changes_warning");
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsavedChanges, t]);
+
+  const backHref = brandKitsSettingsPath(organizationId);
+  const handleBack = () => {
+    if (hasUnsavedChanges) setIsLeaveDialogOpen(true);
+    else router.push(backHref);
+  };
+
   const tabs: TEditorTabBarItem<TEditorTab>[] = [
     {
       id: "style",
@@ -247,7 +288,7 @@ export const BrandKitEditor = ({
     <FormProvider {...form}>
       <div className="flex h-full flex-col">
         <EditorMenuBar
-          back={{ href: brandKitsSettingsPath(organizationId) }}
+          back={{ onClick: handleBack }}
           prefix={t("workspace.settings.brand_kits.title")}
           nameInputProps={{
             value: name,
@@ -268,12 +309,26 @@ export const BrandKitEditor = ({
             loading={update.isPending}
             disabled={
               update.isPending ||
+              isUploading ||
               name.trim() === "" ||
               (availability.type === "workspaces" && availability.workspaceIds.length === 0)
             }>
             {t("common.save")}
           </Button>
         </EditorMenuBar>
+        <AlertDialog
+          open={isLeaveDialogOpen}
+          setOpen={setIsLeaveDialogOpen}
+          headerText={t("workspace.settings.brand_kits.editor.unsaved_changes_title")}
+          mainText={t("workspace.settings.brand_kits.editor.unsaved_changes_warning")}
+          confirmBtnLabel={t("workspace.settings.brand_kits.editor.keep_editing")}
+          declineBtnLabel={t("common.discard")}
+          declineBtnVariant="destructive"
+          onDecline={() => {
+            setIsLeaveDialogOpen(false);
+            router.push(backHref);
+          }}
+        />
 
         <div className="flex min-h-0 flex-1">
           <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-2/3">
@@ -320,6 +375,7 @@ export const BrandKitEditor = ({
                     isRemoveBrandingAllowed,
                     isFormbricksCloud,
                     upgradeHref,
+                    onUploadingChange: setUploading,
                   }}
                 />
               ) : (

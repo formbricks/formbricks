@@ -19,6 +19,8 @@ export interface KitImagesFieldProps {
   isFormbricksCloud: boolean;
   /** Billing on Cloud, the licence request form self-hosted. */
   upgradeHref: string;
+  /** Said when an upload of the kit starts or ends, under a key per field (`logo`, `favicon`, ...). */
+  onUploadingChange?: (key: string, isUploading: boolean) => void;
 }
 
 /**
@@ -35,6 +37,7 @@ export const KitImagesField = ({
   isRemoveBrandingAllowed,
   isFormbricksCloud,
   upgradeHref,
+  onUploadingChange,
 }: Readonly<KitImagesFieldProps>) => {
   const { t } = useTranslation();
   const hasStoredImage = images.faviconUrl !== null || images.linkPreviewImageUrl !== null;
@@ -54,6 +57,7 @@ export const KitImagesField = ({
         imageAlt={t("workspace.settings.brand_kits.editor.favicon")}
         url={images.faviconUrl}
         onChange={(faviconUrl) => onChange({ faviconUrl })}
+        onUploadingChange={(isUploading) => onUploadingChange?.("favicon", isUploading)}
         allowedFileExtensions={["png", "jpeg", "jpg", "ico", "webp"]}
         maxSizeMb={BRAND_KIT_FAVICON_MAX_SIZE_MB}
         tooLargeMessage={t("workspace.settings.brand_kits.editor.favicon_too_large")}
@@ -67,6 +71,7 @@ export const KitImagesField = ({
         imageAlt={t("workspace.settings.brand_kits.editor.link_preview_image")}
         url={images.linkPreviewImageUrl}
         onChange={(linkPreviewImageUrl) => onChange({ linkPreviewImageUrl })}
+        onUploadingChange={(isUploading) => onUploadingChange?.("linkPreview", isUploading)}
         allowedFileExtensions={["png", "jpeg", "jpg", "webp"]}
         shape="wide"
       />

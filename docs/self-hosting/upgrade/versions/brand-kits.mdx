@@ -64,8 +64,12 @@ steps 2 and 3 in one command, `formbricks-authzed-prepare`, which runs the migra
 preparation. On one-click, `./formbricks.sh update` stops with a schema drift (exit `2`) if preparation hasn't
 run; nothing has been stopped or migrated at that point, so run the preparation step and then the update again.
 
-After the upgrade, open **Organization settings → Brand kits**: you find one kit per workspace. Consider choosing
-an Organization default kit, so new workspaces start with your look instead of a fresh kit.
+After the upgrade, open **Organization settings → Brand kits**: you find one kit per workspace. An organization with
+a single workspace gets that workspace's kit as its Organization default kit. So does one with 100 or more
+workspaces, the most kits an organization can have: without a default, a new workspace needs a fresh kit, which the
+limit refuses, and none of the kits can be deleted because each is a workspace's default. Its default is the kit of
+its oldest workspace, and you can choose another. Other organizations have none: consider choosing one, so new
+workspaces start with your look instead of a fresh kit.
 
 ## If something goes wrong
 

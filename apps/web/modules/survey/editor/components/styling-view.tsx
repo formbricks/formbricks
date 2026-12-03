@@ -2,7 +2,7 @@
 
 import { RotateCcwIcon } from "lucide-react";
 import Link from "next/link";
-import React, { useCallback, useEffect, useId, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import { Trans, useTranslation } from "react-i18next";
@@ -99,13 +99,27 @@ export const StylingView = ({
     ? Object.fromEntries(Object.entries(localSurvey.styling).filter(([, v]) => v != null))
     : {};
 
-  const form = useForm<TSurveyStyling>({
-    defaultValues: {
-      ...STYLE_DEFAULTS,
-      ...cleanWorkspace,
-      ...cleanSurvey,
-    },
-  });
+  const seedValues: TSurveyStyling = {
+    ...STYLE_DEFAULTS,
+    ...cleanWorkspace,
+    ...cleanSurvey,
+  };
+
+  const form = useForm<TSurveyStyling>({ defaultValues: seedValues });
+
+  // The form starts again from the new kit's values on a kit switch; the survey's own styling stays. The
+  // view is not remounted for it: the picker above would lose keyboard focus on every arrow key.
+  const seededKitIdRef = useRef(selectedBrandKit.id);
+  const isReseedingRef = useRef(false);
+  useEffect(() => {
+    if (seededKitIdRef.current === selectedBrandKit.id) return;
+    seededKitIdRef.current = selectedBrandKit.id;
+    // reset() notifies watchers, which would write the kit's values into the survey's own styling.
+    isReseedingRef.current = true;
+    form.reset(seedValues);
+    isReseedingRef.current = false;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a kit switch reseeds the form
+  }, [selectedBrandKit.id]);
 
   const overwriteThemeStyling = form.watch("overwriteThemeStyling");
   const showPanels = !isKitLocked && !!overwriteThemeStyling;
@@ -139,6 +153,7 @@ export const StylingView = ({
 
   useEffect(() => {
     const subscription = form.watch((data) => {
+      if (isReseedingRef.current) return;
       setLocalSurvey((prev) => ({
         ...prev,
         styling: {

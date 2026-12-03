@@ -37,6 +37,7 @@ import {
   findUnplaceableKitImageField,
   kitImageStorageIds,
   lockKitImageWorkspaces,
+  moveKitFilesToSurveys,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
 import { readUsage, writeAvailability } from "./kit-usage";
@@ -476,6 +477,8 @@ export const deleteBrandKit = async (
         throw new BrandKitInUseError(usage);
       }
       await tx.brandKit.delete({ where: { id: brandKitId } });
+      // Surveys that copied the kit's styling keep their background: it moves to their workspace.
+      await moveKitFilesToSurveys(tx, { organizationId, brandKitId });
       // An upgraded kit's logo is filed under its workspace: it goes too once nothing else shows it.
       legacyKeys = await selectUnreferencedLegacyKitKeys(tx, { organizationId, brandKitId, kit: deleted });
       return { name: deleted.name, styling: deleted.styling, logo: deleted.logo ?? null };

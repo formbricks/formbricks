@@ -57,12 +57,17 @@ const CSS_PREVIOUS = { light: ".old{}", dark: "", processorVersion: 1 };
 
 const SURVEYS = 2_500;
 
+// `ORGANIZATION_KIT_LIMIT` of the kit upgrade, and the app's `BRAND_KIT_ORGANIZATION_LIMIT`.
+const BRAND_KIT_ORGANIZATION_LIMIT = 100;
+
 const SEED = `
   INSERT INTO "Organization" ("id", "name", "whitelabel") VALUES
     ('org_multi', 'Electrolux', '{"logoUrl": "https://cdn.example.com/email.png", "faviconUrl": "https://cdn.example.com/favicon.ico"}'),
     ('org_single', 'Solo', '{}'),
     ('org_long', 'Long names', '{}'),
-    ('org_empty', 'No workspaces', '{}');
+    ('org_empty', 'No workspaces', '{}'),
+    ('org_big', 'At the kit limit', '{}'),
+    ('org_almost', 'One under the kit limit', '{}');
   INSERT INTO "Workspace" ("id", "name", "organizationId", "styling", "logo", "customCss", "customCssPrevious") VALUES
     ('ws_themed', 'Germany', 'org_multi', '${JSON.stringify(THEME)}', '${JSON.stringify(COLUMN_LOGO)}', '${JSON.stringify(CSS)}', '${JSON.stringify(CSS_PREVIOUS)}'),
     ('ws_locked', 'Sweden', 'org_multi', '${JSON.stringify(LOCKED_THEME)}', NULL, NULL, NULL),
@@ -75,6 +80,13 @@ const SEED = `
     ('ws_long_1', repeat('L', 100) || ' one', 'org_long'),
     ('ws_long_2', repeat('L', 100) || ' two', 'org_long'),
     ('ws_long_z', repeat('L', 100), 'org_long');
+  -- Oldest first by created_at, so the order of the ids says nothing about which is the oldest.
+  INSERT INTO "Workspace" ("id", "name", "organizationId", "created_at")
+  SELECT 'ws_big_' || lpad(n::text, 3, '0'), 'Big ' || n, 'org_big', now() - make_interval(secs => n)
+  FROM generate_series(1, ${BRAND_KIT_ORGANIZATION_LIMIT}) AS n;
+  INSERT INTO "Workspace" ("id", "name", "organizationId")
+  SELECT 'ws_almost_' || lpad(n::text, 3, '0'), 'Almost ' || n, 'org_almost'
+  FROM generate_series(1, ${BRAND_KIT_ORGANIZATION_LIMIT - 1}) AS n;
   INSERT INTO "Survey" ("id", "workspaceId", "styling")
   SELECT 's' || lpad(n::text, 6, '0'),
     (ARRAY['ws_themed', 'ws_locked', 'ws_api_logo', 'ws_hidden_logo', 'ws_plain', 'ws_long_1'])[1 + n % 6],
@@ -166,7 +178,9 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     await runCreateKits();
     await runCreateKits();
 
-    expect(await rows(`SELECT 1 FROM "BrandKit"`)).toHaveLength(8);
+    expect(await rows(`SELECT 1 FROM "BrandKit"`)).toHaveLength(
+      8 + BRAND_KIT_ORGANIZATION_LIMIT + (BRAND_KIT_ORGANIZATION_LIMIT - 1)
+    );
     const themed = await kitOfWorkspace("ws_themed");
     const { id: themedId, ...themedKit } = themed;
     expect(themedId).toMatch(/^[0-9a-z]+$/);
@@ -235,8 +249,14 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect((await kitOfWorkspace("ws_long_3")).name).toBe(`${"L".repeat(96)} (4)`);
   });
 
-  test("only an organization with exactly one workspace gets an Organization default kit", async () => {
+  test("only an organization with one workspace or at the kit limit gets an Organization default kit", async () => {
     expect(await organizationDefault("org_single")).toBe((await kitOfWorkspace("ws_plain")).id);
+    // A fresh kit for the next workspace would be refused at the limit, and no kit can be deleted.
+    // The oldest workspace's, though it is last by id.
+    expect(await organizationDefault("org_big")).toBe(
+      (await kitOfWorkspace(`ws_big_${BRAND_KIT_ORGANIZATION_LIMIT}`)).id
+    );
+    expect(await organizationDefault("org_almost")).toBeNull();
     expect(await organizationDefault("org_multi")).toBeNull();
     expect(await organizationDefault("org_long")).toBeNull();
     expect(await organizationDefault("org_empty")).toBeNull();

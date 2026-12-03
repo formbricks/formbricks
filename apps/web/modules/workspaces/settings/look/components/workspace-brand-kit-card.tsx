@@ -50,17 +50,21 @@ export const WorkspaceBrandKitCard = ({
   const setDefault = useSetWorkspaceDefaultBrandKit({ workspaceId: workspace.id });
 
   const { kits } = getPickerBrandKits({ usable: brandKitsQuery.data, current: defaultBrandKit });
-  // While a change is saving, the picked kit shows at once; the refetched list confirms it.
-  const defaultKitId = setDefault.isPending
-    ? setDefault.variables
-    : (brandKitsQuery.data?.find((kit) => kit.isWorkspaceDefault)?.id ?? defaultBrandKit.id);
-  const selected = kits.find((kit) => kit.id === defaultKitId) ?? defaultBrandKit;
+  const savedDefaultId = brandKitsQuery.data?.find((kit) => kit.isWorkspaceDefault)?.id ?? defaultBrandKit.id;
+  // Picking only previews a kit (arrow keys select too); the Workspace default changes on Save.
+  const [draftKitId, setDraftKitId] = useState<string | null>(null);
+  const selected =
+    kits.find((kit) => kit.id === (draftKitId ?? savedDefaultId)) ??
+    kits.find((kit) => kit.id === savedDefaultId) ??
+    defaultBrandKit;
+  const hasUnsavedChange = draftKitId !== null && draftKitId !== savedDefaultId;
 
-  const handleChange = (brandKitId: string) => {
-    const kit = kits.find((candidate) => candidate.id === brandKitId);
-    setDefault.mutate(brandKitId, {
+  const handleSave = () => {
+    if (!hasUnsavedChange) return;
+    setDefault.mutate(selected.id, {
+      // The draft stays until the refetched list confirms it, so the card never flashes the old default.
       onSuccess: () =>
-        toast.success(t("workspace.look.workspace_default_kit_updated", { name: kit?.name ?? "" })),
+        toast.success(t("workspace.look.workspace_default_kit_updated", { name: selected.name })),
       onError: (error) =>
         toast.error(getV3ApiErrorMessage(error, t("workspace.look.workspace_default_kit_update_failed"))),
     });
@@ -77,9 +81,21 @@ export const WorkspaceBrandKitCard = ({
           className="xl:grid-cols-2"
           kits={kits}
           value={selected.id}
-          onChange={handleChange}
-          disabled={!canManage || setDefault.isPending}
+          onChange={setDraftKitId}
+          disabled={!canManage}
         />
+        {canManage && (
+          <div>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSave}
+              disabled={!hasUnsavedChange}
+              loading={setDefault.isPending}>
+              {t("common.save")}
+            </Button>
+          </div>
+        )}
         {brandKitsQuery.isError && (
           <output className="block text-sm text-slate-500">
             {t("workspace.look.brand_kits_could_not_be_loaded")}

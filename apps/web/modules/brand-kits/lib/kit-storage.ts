@@ -1,8 +1,10 @@
 import "server-only";
+import { Readable } from "node:stream";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
-import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
+import { deleteFile, deleteFilesByPrefix, getFileStream, uploadFileStream } from "@formbricks/storage";
 import { parseStorageFileUrl } from "@/modules/storage/utils";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
 import type { TBrandKitImageField } from "./kit-errors";
@@ -249,6 +251,46 @@ export const selectUnreferencedLegacyKitKeys = async (
   const referenced = await readKitReferencedKeys(db, { ...scope, exceptBrandKitId: brandKitId });
   for (const key of await readWorkspaceReferencedKeys(db, scope)) referenced.add(key);
   return legacy.filter((key) => !referenced.has(key));
+};
+
+/**
+ * A survey that takes on a kit's look copies the kit's styling, background image included, into its own
+ * styling (`/storage/{kitId}/public/…`), and keeps it after it moves to another kit. The storage route
+ * serves a kit's folder only while the kit exists, and deleting a kit removes its folder, so before the
+ * kit goes each such survey gets its own copy of the files, filed under its workspace (deleted with it),
+ * and its styling is pointed at them. Run in the delete's transaction, after the kit row is deleted: a
+ * copy that fails fails the delete, and the copies of a rolled-back delete are harmless extra files.
+ */
+export const moveKitFilesToSurveys = async (
+  db: Prisma.TransactionClient,
+  { organizationId, brandKitId }: { organizationId: string; brandKitId: string }
+): Promise<void> => {
+  const kitPath = `/storage/${brandKitId}/public/`;
+  const surveys = await db.$queryRaw<{ id: string; workspaceId: string; styling: unknown }[]>`
+    SELECT s."id", s."workspaceId", s."styling" FROM "Survey" s
+    JOIN "Workspace" w ON w."id" = s."workspaceId"
+    WHERE w."organizationId" = ${organizationId}
+      AND s."styling"::TEXT LIKE ${`%${kitPath}%`}
+  `;
+  for (const { id, workspaceId, styling } of surveys) {
+    const keys = [...publicStorageKeysIn(styling)].filter((key) => storageIdOf(key) === brandKitId);
+    for (const key of keys) await copyStorageFile(key, `${workspaceId}${key.slice(brandKitId.length)}`);
+    const rewritten = JSON.parse(
+      JSON.stringify(styling).replaceAll(kitPath, `/storage/${workspaceId}/public/`)
+    );
+    await db.survey.update({ where: { id }, data: { styling: rewritten as Prisma.InputJsonValue } });
+  }
+};
+
+const copyStorageFile = async (sourceKey: string, targetKey: string): Promise<void> => {
+  const file = await getFileStream(sourceKey);
+  if (!file.ok) throw new Error(`Could not read brand kit image ${sourceKey}: ${file.error.code}`);
+  const uploaded = await uploadFileStream(
+    targetKey,
+    Readable.fromWeb(file.data.body as NodeReadableStream<Uint8Array>),
+    { contentType: file.data.contentType }
+  );
+  if (!uploaded.ok) throw new Error(`Could not copy brand kit image ${sourceKey}: ${uploaded.error.code}`);
 };
 
 /** Whether a storage id names a brand kit, so the storage route serves its public images. */

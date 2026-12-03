@@ -483,7 +483,6 @@ export const PreviewSurvey = ({
         <div className={cn("absolute", getPreviewLogoClassName(logoLayout.align))}>
           <ClientLogo
             workspaceLogo={workspace.logo}
-            workspaceId={workspace.id}
             surveyLogo={styling.logo}
             previewSurvey
             // In flow, so the wrapper takes the logo's width and center or end alignment lands right.
@@ -682,7 +681,6 @@ export const PreviewSurvey = ({
         {isCardless && previewType !== "modal" && !styling.isLogoHidden && (
           <CardlessPreviewLogo
             workspaceLogo={workspace.logo}
-            workspaceId={workspace.id}
             surveyLogo={styling.logo}
             mountKey={`${previewMode}-${survey.id}`}
             align={logoLayout.align}

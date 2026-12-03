@@ -201,7 +201,12 @@ const DefaultKitAlert = ({ kit, rows }: Readonly<{ kit: TBrandKit; rows: TBrandK
             {defaultIn.map((row, index) => (
               <span key={row.id}>
                 {index > 0 && ", "}
-                <Link href={workspaceSettingsPath(row.id, "look")} className="underline underline-offset-2">
+                <Link
+                  href={workspaceSettingsPath(row.id, "look")}
+                  // A new tab, so following it can't discard the editor's unsaved edits.
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline underline-offset-2">
                   {row.name}
                 </Link>
               </span>

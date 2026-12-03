@@ -218,13 +218,6 @@ export const ThemeStylingPreviewSurvey = ({
   // This ensures the survey remounts when switching between app and link
   const surveyKey = `${previewType}-${surveyFormKey}`;
 
-  const scrollToEditLogoSection = () => {
-    const editLogoSection = document.getElementById("edit-logo");
-    if (editLogoSection) {
-      editLogoSection.scrollIntoView({ behavior: "smooth" });
-    }
-  };
-
   // Cardless surveys span the full width; card-based surveys are capped to the configured width.
   const cardMaxWidthStyle = isCardless ? undefined : { maxWidth: linkSurveyCardMaxWidth };
   const linkPreviewLogoOffsetClass = isLogoAbovePreview && !isFullScreenPreview ? "mt-12" : "";
@@ -276,19 +269,14 @@ export const ThemeStylingPreviewSurvey = ({
           isCardless ? "h-full min-h-0 flex-1 flex-col items-stretch overflow-hidden" : "h-full items-center"
         )}>
         {isLogoAbovePreview && !isCardless && (
-          <button
-            type="button"
-            className={cn("absolute", getPreviewLogoClassName(logoLayout.align))}
-            onClick={scrollToEditLogoSection}>
+          <div className={cn("absolute", getPreviewLogoClassName(logoLayout.align))}>
             <ClientLogo
               workspaceLogo={workspace.logo ?? null}
-              workspaceId={workspace.id}
               previewSurvey
-              disableLinks
-              // In flow, so the button takes the logo's width and center or end alignment lands right.
+              // In flow, so the wrapper takes the logo's width and center or end alignment lands right.
               position="inline"
             />
-          </button>
+          </div>
         )}
         <div
           className={cn(
@@ -379,9 +367,7 @@ export const ThemeStylingPreviewSurvey = ({
         {isCardless && !isLinkPreview && !workspace.styling?.isLogoHidden && (
           <CardlessPreviewLogo
             workspaceLogo={workspace.logo ?? null}
-            workspaceId={workspace.id}
             mountKey={surveyKey}
-            onLogoClick={scrollToEditLogoSection}
             align={logoLayout.align}
           />
         )}

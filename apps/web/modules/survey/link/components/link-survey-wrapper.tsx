@@ -18,7 +18,6 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
   workspace: Pick<Workspace, "linkSurveyBranding"> & TKitLookFields;
-  workspaceId: string;
   isWelcomeCardEnabled: boolean;
   surveyId: string;
   surveyType: SurveyType;
@@ -38,7 +37,6 @@ interface LinkSurveyWrapperProps {
 export const LinkSurveyWrapper = ({
   children,
   workspace,
-  workspaceId,
   isWelcomeCardEnabled,
   surveyType,
   surveyId,
@@ -124,7 +122,6 @@ export const LinkSurveyWrapper = ({
             <header>
               <ClientLogo
                 workspaceLogo={workspace.logo}
-                workspaceId={workspaceId}
                 surveyLogo={styling.logo}
                 dir={dir}
                 align={logoLayout.align}
@@ -170,7 +167,6 @@ export const LinkSurveyWrapper = ({
       {showCardlessLogo && (
         <CardlessPreviewLogo
           workspaceLogo={workspace.logo}
-          workspaceId={workspaceId}
           surveyLogo={styling.logo}
           previewSurvey={false}
           align={logoLayout.align}

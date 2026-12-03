@@ -17,7 +17,11 @@ import {
   BrandKitNotFoundError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
-import { deleteBrandKitFilesBestEffort, selectUnreferencedLegacyKitKeys } from "./kit-storage";
+import {
+  deleteBrandKitFilesBestEffort,
+  moveKitFilesToSurveys,
+  selectUnreferencedLegacyKitKeys,
+} from "./kit-storage";
 import { readUsage, writeAvailability } from "./kit-usage";
 import {
   createBrandKit,
@@ -47,6 +51,7 @@ vi.mock("./kit-cache", () => ({ invalidateBrandKitCaches: vi.fn() }));
 vi.mock("./kit-storage", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./kit-storage")>()),
   deleteBrandKitFilesBestEffort: vi.fn(),
+  moveKitFilesToSurveys: vi.fn(),
   selectUnreferencedLegacyKitKeys: vi.fn(),
 }));
 vi.mock("./kit-usage", async (importOriginal) => ({
@@ -498,6 +503,10 @@ describe("deleteBrandKit", () => {
     });
 
     expect(prisma.brandKit.delete).toHaveBeenCalledWith({ where: { id: "kit-1" } });
+    expect(moveKitFilesToSurveys).toHaveBeenCalledWith(prisma, {
+      organizationId: "org-1",
+      brandKitId: "kit-1",
+    });
     expect(selectUnreferencedLegacyKitKeys).toHaveBeenCalledWith(prisma, {
       organizationId: "org-1",
       brandKitId: "kit-1",

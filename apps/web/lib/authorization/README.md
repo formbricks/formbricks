@@ -83,7 +83,10 @@ workspace. The `feedbackDirectoryAssignment` resource therefore requires both th
 
 Brand kits (ADR-0066) use `brandKit` as their application resource, projected as `brand_kit`.
 `brandKit.manage` (create, edit, set availability, delete) belongs to organization owners and managers
-and is decided on the kit's organization; API keys never manage kits. Using a kit in a workspace is asked
+and is decided on the kit's organization. `brandKit.manage` admits users only: an API key reaches its
+organization's kits through organization access instead, `organization.read_access` (Access Control read)
+to list and read them and `organization.manage_access` (Access Control write) to manage them (see
+`app/api/v3/brand-kits/lib/access.ts`). Using a kit in a workspace is asked
 by `assertCanUseBrandKit` in `modules/brand-kits/lib/authorization.ts`: `workspace.write` on that
 workspace, and the kit's `available_in` for that workspace (or, for a kit available in all workspaces,
 its organization).

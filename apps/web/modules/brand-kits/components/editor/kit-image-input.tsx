@@ -37,6 +37,11 @@ interface UseKitImageUploadOptions {
   uploadFile: TKitImageUploadFile;
   isStorageConfigured: boolean;
   onUploaded: (url: string) => void;
+  /**
+   * Said when an upload starts and ends, so the kit editor can hold Save meanwhile. Called straight from
+   * the upload, not an effect: the end still reaches it if the field unmounted mid-upload.
+   */
+  onUploadingChange?: (isUploading: boolean) => void;
 }
 
 export type TKitImageUploadFile = (file: File) => ReturnType<typeof uploadBrandKitImage>;
@@ -53,6 +58,7 @@ export const useKitImageUpload = ({
   uploadFile,
   isStorageConfigured,
   onUploaded,
+  onUploadingChange,
 }: UseKitImageUploadOptions) => {
   const { t } = useTranslation();
   const [isUploading, setIsUploading] = useState(false);
@@ -72,6 +78,7 @@ export const useKitImageUpload = ({
       return;
     }
     setIsUploading(true);
+    onUploadingChange?.(true);
     try {
       const result = await uploadFile(file);
       if (result.error) {
@@ -83,6 +90,7 @@ export const useKitImageUpload = ({
       toast.error(uploadFailedMessage);
     } finally {
       setIsUploading(false);
+      onUploadingChange?.(false);
     }
   };
 
@@ -187,6 +195,8 @@ interface KitImageInputProps {
   isStorageConfigured: boolean;
   /** Without the plan: no new image, but a stored one can still be removed. */
   isUploadDisabled: boolean;
+  /** Said when this image's upload starts and ends. */
+  onUploadingChange?: (isUploading: boolean) => void;
 }
 
 /** One kit image (favicon or link preview image): upload, replace or remove it. Saved with the kit. */
@@ -204,6 +214,7 @@ export const KitImageInput = ({
   uploadTarget,
   isStorageConfigured,
   isUploadDisabled,
+  onUploadingChange,
 }: Readonly<KitImageInputProps>) => {
   const { t } = useTranslation();
   const labelId = useId();
@@ -215,6 +226,7 @@ export const KitImageInput = ({
     uploadFile: (file) => uploadBrandKitImage(file, uploadTarget),
     isStorageConfigured,
     onUploaded: onChange,
+    onUploadingChange,
   });
 
   return (

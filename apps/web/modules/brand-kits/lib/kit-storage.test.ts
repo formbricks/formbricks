@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { deleteFile, deleteFilesByPrefix } from "@formbricks/storage";
+import { deleteFile, deleteFilesByPrefix, getFileStream, uploadFileStream } from "@formbricks/storage";
 import {
   brandKitImageKeys,
   deleteBrandKitFilesBestEffort,
@@ -10,12 +10,18 @@ import {
   isBrandKitStorageId,
   kitImageStorageIds,
   lockKitImageWorkspaces,
+  moveKitFilesToSurveys,
   readKitReferencedKeys,
   retainKitReferencedFiles,
   selectUnreferencedLegacyKitKeys,
 } from "./kit-storage";
 
-vi.mock("@formbricks/storage", () => ({ deleteFile: vi.fn(), deleteFilesByPrefix: vi.fn() }));
+vi.mock("@formbricks/storage", () => ({
+  deleteFile: vi.fn(),
+  deleteFilesByPrefix: vi.fn(),
+  getFileStream: vi.fn(),
+  uploadFileStream: vi.fn(),
+}));
 vi.mock("@formbricks/logger", () => ({ logger: { error: vi.fn() } }));
 
 const KIT = "clkit11111111111111111111";
@@ -34,6 +40,10 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(deleteFile).mockResolvedValue({ ok: true, data: undefined });
   vi.mocked(deleteFilesByPrefix).mockResolvedValue({ ok: true, data: undefined });
+  vi.mocked(getFileStream).mockImplementation(
+    async () => ({ ok: true, data: { body: new ReadableStream(), contentType: "image/png" } }) as never
+  );
+  vi.mocked(uploadFileStream).mockResolvedValue({ ok: true, data: undefined } as never);
 });
 
 describe("brandKitImageKeys", () => {
@@ -327,5 +337,54 @@ describe("isBrandKitStorageId", () => {
 
     expect(await isBrandKitStorageId(KIT)).toBe(true);
     expect(await isBrandKitStorageId(WS)).toBe(false);
+  });
+});
+
+describe("moveKitFilesToSurveys", () => {
+  const styling = {
+    background: { bgType: "image", bg: `/storage/${KIT}/public/bg--fid--1.png` },
+    cardBackgroundColor: { light: "#fff" },
+  };
+
+  test("copies a survey's kit-filed background under its workspace and points the survey at the copy", async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{ id: "s1", workspaceId: WS, styling }]);
+
+    await moveKitFilesToSurveys(prisma, { organizationId: "org", brandKitId: KIT });
+
+    expect(getFileStream).toHaveBeenCalledWith(`${KIT}/public/bg--fid--1.png`);
+    expect(uploadFileStream).toHaveBeenCalledWith(`${WS}/public/bg--fid--1.png`, expect.anything(), {
+      contentType: "image/png",
+    });
+    expect(prisma.survey.update).toHaveBeenCalledWith({
+      where: { id: "s1" },
+      data: {
+        styling: {
+          ...styling,
+          background: { bgType: "image", bg: `/storage/${WS}/public/bg--fid--1.png` },
+        },
+      },
+    });
+  });
+
+  test("reads only the organization's surveys that mention the kit's folder", async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([]);
+
+    await moveKitFilesToSurveys(prisma, { organizationId: "org", brandKitId: KIT });
+
+    const [strings, ...values] = prisma.$queryRaw.mock.calls[0];
+    expect((strings as unknown as string[]).join("?")).toContain('w."organizationId" = ?');
+    expect(values).toEqual(["org", `%/storage/${KIT}/public/%`]);
+    expect(prisma.survey.update).not.toHaveBeenCalled();
+    expect(uploadFileStream).not.toHaveBeenCalled();
+  });
+
+  test("fails, so the delete rolls back, when a file can't be copied", async () => {
+    prisma.$queryRaw.mockResolvedValueOnce([{ id: "s1", workspaceId: WS, styling }]);
+    vi.mocked(getFileStream).mockResolvedValueOnce({ ok: false, error: { code: "not_found" } } as never);
+
+    await expect(moveKitFilesToSurveys(prisma, { organizationId: "org", brandKitId: KIT })).rejects.toThrow(
+      "Could not read brand kit image"
+    );
+    expect(prisma.survey.update).not.toHaveBeenCalled();
   });
 });

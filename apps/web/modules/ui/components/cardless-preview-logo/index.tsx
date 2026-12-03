@@ -10,10 +10,8 @@ const CARDLESS_PREVIEW_LOGO_SLOT_ID = "formbricks-cardless-preview-logo-slot";
 
 interface CardlessPreviewLogoProps {
   workspaceLogo: TLogo | null | undefined;
-  workspaceId: string;
   surveyLogo?: TLogo | null;
   mountKey?: string | number;
-  onLogoClick?: () => void;
   previewSurvey?: boolean;
   /** The brand kit's logo placement along the row (ENG-7668). */
   align?: TLogoAlign;
@@ -21,10 +19,8 @@ interface CardlessPreviewLogoProps {
 
 export const CardlessPreviewLogo = ({
   workspaceLogo,
-  workspaceId,
   surveyLogo,
   mountKey,
-  onLogoClick,
   previewSurvey = true,
   align = "start",
 }: Readonly<CardlessPreviewLogoProps>) => {
@@ -51,27 +47,12 @@ export const CardlessPreviewLogo = ({
     return null;
   }
 
-  // When the logo is clickable, render it inside a button with a non-linked logo variant to avoid
-  // nesting interactive elements and to keep the action keyboard-accessible.
-  const content = onLogoClick ? (
-    <button type="button" onClick={onLogoClick} className="cursor-pointer text-left">
-      <ClientLogo
-        workspaceLogo={workspaceLogo}
-        workspaceId={workspaceId}
-        surveyLogo={surveyLogo}
-        previewSurvey={previewSurvey}
-        position="inline"
-        disableLinks
-      />
-    </button>
-  ) : (
+  const content = (
     <ClientLogo
       workspaceLogo={workspaceLogo}
-      workspaceId={workspaceId}
       surveyLogo={surveyLogo}
       previewSurvey={previewSurvey}
       position="inline"
-      disableLinks={!previewSurvey}
     />
   );
 

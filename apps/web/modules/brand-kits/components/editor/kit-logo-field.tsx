@@ -28,6 +28,8 @@ interface KitLogoFieldProps {
   isStorageConfigured: boolean;
   /** Said after the label, e.g. that a survey's logo is for that survey only. */
   hint?: string;
+  /** Said when the logo's upload starts and ends. */
+  onUploadingChange?: (isUploading: boolean) => void;
 }
 
 /** The kit's logo, or a survey's own: upload, replace or remove it, and an optional background color behind it. Saved with the kit. */
@@ -37,6 +39,7 @@ export const KitLogoField = ({
   uploadFile,
   isStorageConfigured,
   hint,
+  onUploadingChange,
 }: Readonly<KitLogoFieldProps>) => {
   const { t } = useTranslation();
   const labelId = useId();
@@ -48,6 +51,7 @@ export const KitLogoField = ({
     isStorageConfigured,
     // The current logo, not the one captured at upload start: a background picked meanwhile stays.
     onUploaded: (url) => onChange((current) => ({ ...current, url })),
+    onUploadingChange,
   });
 
   return (

@@ -3585,6 +3585,7 @@ checksums:
     workspace/settings/brand_kits/editor/images_kept_ignored: 4f80b883660de86a6792431689fe4344
     workspace/settings/brand_kits/editor/images_upgrade_description: eafd6c444d6d6fc83df7ccfa1eda0139
     workspace/settings/brand_kits/editor/images_upgrade_title: d5c9229a772a4a4adf0e41aec03c8f51
+    workspace/settings/brand_kits/editor/keep_editing: 9778ce7d47a83d1d43b204fc177d2c4a
     workspace/settings/brand_kits/editor/link_preview_image: 7336500acb121dcf7940cf1fac487c59
     workspace/settings/brand_kits/editor/link_preview_image_hint: e3a003d6950b8e0fb0c27ff38e2656cf
     workspace/settings/brand_kits/editor/link_preview_image_spec: 653c4cdac0e80eb6c64767bfdf87a3d0
@@ -3608,6 +3609,8 @@ checksums:
     workspace/settings/brand_kits/editor/selected_workspaces: 296bff062ff816debc442b01c9150f6d
     workspace/settings/brand_kits/editor/selected_workspaces_count: b383eb489c2fdadf9faca3e15293c5c2
     workspace/settings/brand_kits/editor/style: 495987fe12e3d7cbb9802e422de06f74
+    workspace/settings/brand_kits/editor/unsaved_changes_title: 52df2800f7b0e8a1d04c47113e019a3e
+    workspace/settings/brand_kits/editor/unsaved_changes_warning: d20d0a3dd51375e8b57ab5126a2079a4
     workspace/settings/brand_kits/editor/workspaces: 8ba082a84aa35cf851af1cf874b853e2
     workspace/settings/brand_kits/editor/workspaces_load_failed: 87d1d1ffbb3cd054d45f5c8dda8cb6ae
     workspace/settings/brand_kits/empty_state: 72bc30db13786721f07bd24eaa594ba9
@@ -4847,7 +4850,6 @@ checksums:
     workspace/surveys/edit/logic_error_warning_text: f2afad8852a95ed169a39959efbf592c
     workspace/surveys/edit/logic_fallback_destination_missing: 93c798da330d37866f75b49ac5ca72e3
     workspace/surveys/edit/logic_jump_destination_missing: b21842473f9dbb8b0d8a19c0413ef6ad
-    workspace/surveys/edit/logo_settings: 9f54ca6684e989cc38bf177425b6d366
     workspace/surveys/edit/logo_this_survey_only: ed3d11487884d57f1e57f557a81526bd
     workspace/surveys/edit/long_answer: 3a97f8d2e90aba6e679917a0c5670c53
     workspace/surveys/edit/long_answer_toggle_description: 86bcdfeb74d9825c2f2d5a215e92d111
