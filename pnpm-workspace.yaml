@@ -311,12 +311,13 @@ overrides:
   # GHSA-r292-9mhp-454m: node-tar <=7.5.20 has uncontrolled recursion in
   # mapHas/filesFilter, allowing an uncatchable stack-overflow DoS via a crafted
   # long-path tar entry during member selection; patched in 7.5.21.
-  # load-bearing: the sqlite3 / node-gyp@8 chain resolves the tar 6.x line (6.2.1).
+  # load-bearing: only the sqlite3 / node-gyp@8 / cacache@15 chain pulls tar (declared ^6; this override forces past it).
   # ENG-7690-ENG-7703 (Dependabot #1030-#1045): sixteen further node-tar advisories (symlink containment bypasses,
-  # PAX header parsing and size handling, NUL-byte name truncation, path-reservation memory exhaustion) cover <8.0.0
-  # and are patched in 8.0.0; GHSA-7c32-79xj-j3jp (path-reservation bookkeeping) needs 8.0.2, the lowest version
-  # that closes all sixteen. tar 8 is ESM-only and needs Node >=22; the tree runs Node 26, and `require()` of it
-  # from the CJS node-gyp@8 / cacache@15 callers works.
+  # PAX header parsing and size handling, NUL-byte name truncation, path-reservation memory exhaustion). Most cover
+  # <8.0.0; #1036 covers <7.5.24 and #1037 (GHSA-7c32-79xj-j3jp, path-reservation bookkeeping) covers <8.0.2, so 8.0.2
+  # is the lowest version that closes all sixteen. tar 8 is ESM-only and needs Node >=22; the tree runs Node 26.
+  # Known gap: node-gyp@8 uses `tar.extract()` as a stream, which tar 8 no longer returns without `file`, so
+  # sqlite3's source-build fallback is unsupported. Installs use sqlite3's prebuilt binaries and never reach it.
   tar: 8.0.2
   # ENG-1527-batch / GHSA-mh29-5h37-fv8m + GHSA-h67p-54hq-rp68: js-yaml <4.1.2 quadratic-complexity
   # DoS via merge keys / repeated aliases (dev-only, via @redocly/cli). No 4.1.2 published; 4.2.0 is the
