@@ -80,16 +80,20 @@ const verifyTotp = (cookie: string, code: string) =>
  * The same verify over HTTP, the way the login form sends it. A before hook that throws escapes
  * `auth.api.*` as an `APIError`; only the router turns it into the response the browser reads.
  */
-const verifyTotpOverHttp = (cookie: string, code: string): Promise<Response> =>
-  runWithSsoRequestContext(() =>
-    auth.handler(
-      new Request(`${ORIGIN}/api/auth/two-factor/verify-totp`, {
-        method: "POST",
-        headers: { "content-type": "application/json", origin: ORIGIN, cookie },
-        body: JSON.stringify({ code }),
-      })
-    )
-  );
+const verifyOverHttp =
+  (route: "verify-totp" | "verify-backup-code") =>
+  (cookie: string, code: string): Promise<Response> =>
+    runWithSsoRequestContext(() =>
+      auth.handler(
+        new Request(`${ORIGIN}/api/auth/two-factor/${route}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", origin: ORIGIN, cookie },
+          body: JSON.stringify({ code }),
+        })
+      )
+    );
+const verifyTotpOverHttp = verifyOverHttp("verify-totp");
+const verifyBackupCodeOverHttp = verifyOverHttp("verify-backup-code");
 
 const verifyBackupCode = (cookie: string, code: string) =>
   auth.api.verifyBackupCode({ body: { code }, headers: { cookie }, asResponse: true });
@@ -265,6 +269,9 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
   });
 });
 
+// Same length and encoding as the configured key (32 Latin-1 characters or 64 hex), every character changed.
+const WRONG_KEY = ENCRYPTION_KEY.replaceAll(/./g, (char) => (char === "0" ? "1" : "0"));
+
 describe("unreadable setups", () => {
   test("a row the auth secret can't decrypt gets the coded error, audited, without counting an attempt", async () => {
     const userId = await createUser("unreadable@example.com");
@@ -286,15 +293,26 @@ describe("unreadable setups", () => {
   });
 
   test("old columns that don't decrypt with ENCRYPTION_KEY get the coded error, and no row is written", async () => {
-    // Same length and encoding as the configured key (32 Latin-1 characters or 64 hex), every character changed.
-    const wrongKey = ENCRYPTION_KEY.replaceAll(/./g, (char) => (char === "0" ? "1" : "0"));
-    const { userId, secret } = await createLegacyUser("wrong-key@example.com", wrongKey);
+    const { userId, secret } = await createLegacyUser("wrong-key@example.com", WRONG_KEY);
 
     const res = await verifyTotpOverHttp(await challenge("wrong-key@example.com"), codeAt(secret));
 
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
     expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
+  });
+
+  test("a backup code against old columns that don't decrypt gets the same coded error, audited", async () => {
+    const { userId } = await createLegacyUser("wrong-key-backup@example.com", WRONG_KEY);
+
+    const res = await verifyBackupCodeOverHttp(await challenge("wrong-key-backup@example.com"), "aaaaabbbbb");
+
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({ code: TWO_FACTOR_UNREADABLE_CODE });
+    expect(await prisma.twoFactor.count({ where: { userId } })).toBe(0);
+    expect(twoFactorAudits()).toEqual([
+      expect.objectContaining({ newObject: expect.objectContaining({ failureReason: "unreadable" }) }),
+    ]);
   });
 });
 

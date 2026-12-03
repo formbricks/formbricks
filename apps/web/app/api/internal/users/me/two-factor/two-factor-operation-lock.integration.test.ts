@@ -83,9 +83,15 @@ const overlap = async <A, B>({
       }),
     ]);
     const lock = await watchLockContention(userId);
-    secondRequest = second();
-    secondRequest.catch(() => undefined);
-    await lock.contended;
+    const started = second();
+    secondRequest = started;
+    started.catch(() => undefined);
+    await Promise.race([
+      lock.contended,
+      started.then(() => {
+        throw new Error("the second request finished without waiting for the lock");
+      }),
+    ]);
     await whileHeld?.();
   } catch (error) {
     failure = { error };
