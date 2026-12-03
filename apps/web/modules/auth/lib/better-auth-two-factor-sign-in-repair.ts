@@ -53,28 +53,43 @@ const isStuckTurnOn = (account: NonNullable<Awaited<ReturnType<typeof readTwoFac
  *   so turning it off is the same undo the confirmation would have run. Clearing the flag on
  *   `newSession.user` lets the plugin's hook let the sign-in through.
  *
+ * When the read fails, whether 2FA turned on is unknown, so the sign-in fails closed: the flag is raised,
+ * and the plugin deletes the password-only session and asks for the second factor. An account without 2FA
+ * can't pass that challenge and signs in again once the database answers; one with 2FA signs in with it.
+ *
  * The undo runs under the user's operation lock, so a confirmation still in flight from another session
- * isn't undone. If the read, the lock or the undo fails, the sign-in goes on as Better Auth read it and the
- * next sign-in tries again; a stuck account fails closed, at the challenge that refuses it. The row and the
- * step its last code claimed are kept, so that code can't be replayed to confirm the setup again. The
- * session cache keeps the old flag until it expires; nothing reads 2FA state from it.
+ * isn't undone. If the lock or the undo fails, the flag stays on and the next sign-in tries again; a stuck
+ * account fails closed, at the challenge that refuses it. The row and the step its last code claimed are
+ * kept, so that code can't be replayed to confirm the setup again. The session cache keeps the old flag
+ * until it expires; nothing reads 2FA state from it.
  */
 export const repairStuckTwoFactorAfterHandler = async (ctx: AuthHookContext): Promise<void> => {
   if (ctx.path !== PASSWORD_SIGN_IN_PATH) return;
   const user = ctx.context.newSession?.user;
   if (!user) return;
 
+  let account: Awaited<ReturnType<typeof readTwoFactorState>>;
   try {
-    const account = await readTwoFactorState(user.id);
-    if (!account) return;
-    // Only ever raised here: lowering it is the undo's, under the lock.
-    if (account.twoFactorEnabled) user.twoFactorEnabled = true;
-    if (!user.twoFactorEnabled || !isStuckTurnOn(account)) return;
+    account = await readTwoFactorState(user.id);
+  } catch (error) {
+    user.twoFactorEnabled = true;
+    logger.error(
+      { ...loggableError(error), userId: user.id },
+      "Two-factor state couldn't be read at sign-in; asking for the second factor"
+    );
+    return;
+  }
+  if (!account) return;
+  // Only ever raised here: lowering it is the undo's, under the lock.
+  if (account.twoFactorEnabled) user.twoFactorEnabled = true;
+  if (!user.twoFactorEnabled || !isStuckTurnOn(account)) return;
+
+  try {
     await repairUnderLock(user);
   } catch (error) {
     logger.error(
       { ...loggableError(error), userId: user.id },
-      "Two-factor state couldn't be settled at sign-in"
+      "Stuck two-factor turn-on couldn't be repaired at sign-in"
     );
   }
 };

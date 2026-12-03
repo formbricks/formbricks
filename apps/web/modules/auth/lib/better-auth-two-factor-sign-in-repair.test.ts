@@ -79,19 +79,25 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
-  test("a failed state read never ends the sign-in: it is logged, and the challenge goes on", async () => {
-    prisma.user.findUnique.mockRejectedValueOnce(new Error("connection reset"));
-    const { ctx, user } = signedIn();
+  // Whether a turn-on committed during the sign-in is unknown: the plugin must delete the password-only
+  // session and ask for the second factor, whatever Better Auth read.
+  test.each([true, false])(
+    "a failed state read sends the sign-in to the challenge (flag read as %s), logged without its message",
+    async (readAsOn) => {
+      prisma.user.findUnique.mockRejectedValueOnce(new Error("connection reset for user@example.com"));
+      const { ctx, user } = signedIn("/sign-in/email", readAsOn);
 
-    await expect(repairStuckTwoFactorAfterHandler(ctx)).resolves.toBeUndefined();
+      await expect(repairStuckTwoFactorAfterHandler(ctx)).resolves.toBeUndefined();
 
-    expect(user.twoFactorEnabled).toBe(true);
-    expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: "user_1" }),
-      "Two-factor state couldn't be settled at sign-in"
-    );
-  });
+      expect(user.twoFactorEnabled).toBe(true);
+      expect(acquireTwoFactorOperationLock).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        expect.objectContaining({ userId: "user_1" }),
+        "Two-factor state couldn't be read at sign-in; asking for the second factor"
+      );
+      expect(JSON.stringify(vi.mocked(logger.error).mock.calls)).not.toContain("user@example.com");
+    }
+  );
 
   test.each([
     ["a verified row", { ...stuck, twoFactor: { verified: true } }],
