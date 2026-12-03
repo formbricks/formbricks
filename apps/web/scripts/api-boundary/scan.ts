@@ -96,21 +96,48 @@ const readReexportedNames = (source: string): Set<string> => {
 };
 
 /** Keywords after which a `/` starts a regular expression rather than dividing. */
-const REGEX_AFTER_KEYWORD =
-  /\b(?:return|typeof|instanceof|case|do|else|in|of|new|delete|void|throw|yield|await)$/;
+const REGEX_AFTER_KEYWORDS = new Set([
+  "return",
+  "typeof",
+  "instanceof",
+  "case",
+  "do",
+  "else",
+  "in",
+  "of",
+  "new",
+  "delete",
+  "void",
+  "throw",
+  "yield",
+  "await",
+]);
+/** The end of a value: what a postfix `!`, `++` or `--` follows. */
+const VALUE_END = /[\w$)\]]/;
 
 /**
  * Whether a `/` (not `//` or `/*`) after `before` opens a regular-expression literal: it does at the start
  * of an expression, so after an operator, an opening bracket, a separator or one of the keywords above, and
- * never after a value (`a / b`, `f() / 2`). `before` is the source up to the `/` with its comments already
- * blanked, so a comment between the two (`= /* c *\/ /[/*]/`) is skipped like whitespace.
+ * never after a value (`a / b`, `f() / 2`, `x! / 2`, `i++ / 2`, `a.in / 2`). `before` is the source up to
+ * the `/` with its comments already blanked, so a comment between the two (`= /* c *\/ /[/*]/`) is skipped
+ * like whitespace.
  */
 const opensRegex = (before: string): boolean => {
   let j = before.length - 1;
   while (j >= 0 && /\s/.test(before[j])) j--;
   if (j < 0) return true;
-  if ("([{,;:=!&|?+-*%<>^~".includes(before[j])) return true;
-  return /[\w$]/.test(before[j]) && REGEX_AFTER_KEYWORD.test(before.slice(Math.max(0, j - 15), j + 1));
+  const char = before[j];
+  // A postfix operator ends a value: TypeScript's non-null `x!`, and `i++` / `i--`.
+  if (char === "!" && VALUE_END.test(before[j - 1] ?? "")) return false;
+  if ((char === "+" || char === "-") && before[j - 1] === char && VALUE_END.test(before[j - 2] ?? "")) {
+    return false;
+  }
+  if ("([{,;:=!&|?+-*%<>^~".includes(char)) return true;
+  if (!/[\w$]/.test(char)) return false;
+  let start = j;
+  while (start > 0 && /[\w$]/.test(before[start - 1])) start--;
+  // `a.in` is a property, not the keyword.
+  return REGEX_AFTER_KEYWORDS.has(before.slice(start, j + 1)) && before[start - 1] !== ".";
 };
 
 /** Where the regular-expression literal opening at `i` ends, flags included, or `null` if it doesn't close. */
@@ -137,22 +164,29 @@ const regexEnd = (source: string, i: number): number | null => {
 
 const isComment = (token: string): boolean => token.startsWith("//") || token.startsWith("/*");
 
+/** Where the comment or regular expression opening with the `/` at `i` ends, or `null` for neither. */
+const slashTokenEnd = (source: string, i: number, before: string): number | null => {
+  const next = source[i + 1];
+  if (next === "/") {
+    const newline = source.indexOf("\n", i);
+    return newline === -1 ? source.length : newline;
+  }
+  if (next === "*") {
+    const close = source.indexOf("*/", i + 2);
+    return close === -1 ? source.length : close + 2;
+  }
+  // `</div>` closes a JSX element; `<` would otherwise read as an operator.
+  if (before.endsWith("<") && /[A-Za-z>]/.test(next ?? "")) return null;
+  return opensRegex(before) ? regexEnd(source, i) : null;
+};
+
 /**
  * Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. Regular
  * expressions count as literals, so the `/*` in `/[/*]/` doesn't open a comment.
  */
 const tokenEnd = (source: string, i: number, before: string): number | null => {
   const char = source[i];
-  const pair = source.slice(i, i + 2);
-  if (pair === "//") {
-    const newline = source.indexOf("\n", i);
-    return newline === -1 ? source.length : newline;
-  }
-  if (pair === "/*") {
-    const close = source.indexOf("*/", i + 2);
-    return close === -1 ? source.length : close + 2;
-  }
-  if (char === "/") return opensRegex(before) ? regexEnd(source, i) : null;
+  if (char === "/") return slashTokenEnd(source, i, before);
   if (char !== '"' && char !== "'" && char !== "`") return null;
   let j = i + 1;
   while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
