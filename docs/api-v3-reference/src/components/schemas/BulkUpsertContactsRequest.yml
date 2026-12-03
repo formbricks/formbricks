@@ -1,0 +1,53 @@
+type: object
+description: >
+  Up to 250 contacts to create or update in the contact directory, each as its attribute values **keyed
+  by attribute key** (`ContactAttributeKeyResource.key`), as in `CreateContactRequest`. More than 250
+  rows answers **422** `limit_exceeded` on `contacts`.
+
+
+  Every row needs a non-empty value for the directory's matching key (`matchingKey`: `email` or
+  `userId`); `email` must be a valid email. A row matches the existing contacts with its matching
+  key's value: the one that also has the row's `userId` is updated, otherwise the oldest; the other
+  matches are left alone. A row that matches no contact creates one. An update sets the keys the row
+  names and leaves the contact's other values alone.
+
+
+  `email` and `userId` are unique within the directory: two rows with the same value for either answer
+  **422** `duplicate_identifier`, naming every row after the first, and nothing is written. A row that
+  would take an `email` or `userId` another contact holds is reported `failed` and writes nothing; the
+  other rows still apply.
+
+
+  A key the directory doesn't have is created, named after the key, with a data type detected from
+  the batch's values (a number, an ISO 8601 date, otherwise a string). A new key must be a safe
+  identifier (a letter, then lowercase letters, numbers and underscores) and not one of the reserved
+  default keys, and the directory can hold at most 150 keys; otherwise the request answers **422** and
+  nothing is written. A value for an existing `number` or `date` key must parse as one (**422**,
+  naming the row and key); a JSON number is sent as its text.
+required:
+  - contacts
+properties:
+  contacts:
+    type: array
+    minItems: 1
+    maxItems: 250
+    description: Up to 250 rows, applied in one transaction.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - attributes
+      properties:
+        attributes:
+          $ref: ./ContactAttributesInput.yml
+additionalProperties: false
+example:
+  contacts:
+    - attributes:
+        email: ada@example.com
+        firstName: Ada
+        plan: Pro
+    - attributes:
+        email: grace@example.com
+        userId: user-1815
+        seats: 12

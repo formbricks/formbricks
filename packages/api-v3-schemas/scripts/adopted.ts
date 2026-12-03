@@ -49,6 +49,7 @@ export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
     "listContactsV3",
     "listContactAttributeValuesV3",
     "createContactV3",
+    "bulkUpsertContactsV3",
     "getContactV3",
     "patchContactV3",
     "deleteContactV3",

@@ -20,7 +20,7 @@ info:
 
     **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
 
-    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read (to read) or write (to change them); a directory created with workspaces, and a workspace linked or unlinked, also need manage on each workspace. There is no delete. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares, read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**, **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read, changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's rules (advanced targeting, and write on every survey a changed segment targets). Those follow workspace permissions, as in the app: read (or write) on any workspace linked to the directory reaches them; a directory with no linked workspace has none reachable. The directories themselves (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH /api/v3/contact-directories/{contactDirectoryId}**; **POST …/archive** and **POST …/restore**, which return the full directory; **PUT** and **DELETE …/workspaces/{workspaceId}**, which link and unlink a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read (to read) or write (to change them); a directory created with workspaces, and a workspace linked or unlinked, also need manage on each workspace. There is no delete. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
 
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
 
@@ -8904,6 +8904,63 @@ paths:
                 detail: This contact is in a contact directory that other workspaces use, or has responses in another workspace, so it can't be deleted.
                 code: contact_in_shared_directory
                 requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk:
+    put:
+      operationId: bulkUpsertContactsV3
+      summary: Create or update contacts in bulk
+      description: |
+        Creates or updates up to 250 contacts of the contact directory in one transaction, matched on the directory's matching key as the app's CSV import and the v2 bulk upload match them (see `BulkUpsertContactsRequest`). Keys the directory doesn't have yet are created. Every workspace linked to the directory sees the result.
+
+        The response reports every row: `created`, `updated`, or `failed` with its `error` (another contact holds the row's `email` or `userId`). A failed row writes nothing; the other rows still apply. A request the rows can't all pass — more than 250 rows, a row without its matching key's value, an `email` or `userId` repeated across rows, a new key that isn't a safe identifier, a mistyped value — answers **422** and writes nothing. Idempotent: resending the same rows reports them `updated` and changes nothing.
+
+        Write on any workspace linked to the directory; an unknown directory, a directory with no linked workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403** without it). A bulk upsert counts once against the per-workspace contact write limit the app applies (**429**). One audit event per request, listing the contacts it created and updated. Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contacts
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BulkUpsertContactsRequest'
+      responses:
+        '200':
+          description: What each row did
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/BulkUpsertContactsResult'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -21363,6 +21420,133 @@ components:
           seats: 20
           nickname: null
         expectedUpdatedAt: '2026-11-20T14:12:00.000Z'
+    BulkUpsertContactsRequest:
+      type: object
+      description: |
+        Up to 250 contacts to create or update in the contact directory, each as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`), as in `CreateContactRequest`. More than 250 rows answers **422** `limit_exceeded` on `contacts`.
+
+        Every row needs a non-empty value for the directory's matching key (`matchingKey`: `email` or `userId`); `email` must be a valid email. A row matches the existing contacts with its matching key's value: the one that also has the row's `userId` is updated, otherwise the oldest; the other matches are left alone. A row that matches no contact creates one. An update sets the keys the row names and leaves the contact's other values alone.
+
+        `email` and `userId` are unique within the directory: two rows with the same value for either answer **422** `duplicate_identifier`, naming every row after the first, and nothing is written. A row that would take an `email` or `userId` another contact holds is reported `failed` and writes nothing; the other rows still apply.
+
+        A key the directory doesn't have is created, named after the key, with a data type detected from the batch's values (a number, an ISO 8601 date, otherwise a string). A new key must be a safe identifier (a letter, then lowercase letters, numbers and underscores) and not one of the reserved default keys, and the directory can hold at most 150 keys; otherwise the request answers **422** and nothing is written. A value for an existing `number` or `date` key must parse as one (**422**, naming the row and key); a JSON number is sent as its text.
+      required:
+        - contacts
+      properties:
+        contacts:
+          type: array
+          minItems: 1
+          maxItems: 250
+          description: Up to 250 rows, applied in one transaction.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - attributes
+            properties:
+              attributes:
+                $ref: '#/components/schemas/ContactAttributesInput'
+      additionalProperties: false
+      example:
+        contacts:
+          - attributes:
+              email: ada@example.com
+              firstName: Ada
+              plan: Pro
+          - attributes:
+              email: grace@example.com
+              userId: user-1815
+              seats: 12
+    BulkUpsertContactsResult:
+      type: object
+      description: What each row of a bulk upsert did, in request order, with the totals.
+      additionalProperties: false
+      required:
+        - summary
+        - rows
+      properties:
+        summary:
+          type: object
+          additionalProperties: false
+          required:
+            - created
+            - updated
+            - failed
+          properties:
+            created:
+              type: integer
+              minimum: 0
+            updated:
+              type: integer
+              minimum: 0
+            failed:
+              type: integer
+              minimum: 0
+        rows:
+          type: array
+          description: One outcome per request row, in request order.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - index
+              - status
+            properties:
+              index:
+                type: integer
+                minimum: 0
+                description: The row's position in the request.
+              status:
+                type: string
+                enum:
+                  - created
+                  - updated
+                  - failed
+                description: '`created`: the row matched no contact and created one. `updated`: the row matched a contact, which now has the row''s values (sending the same row again reports `updated` and changes nothing). `failed`: the row wrote nothing; `error` says why, so you can fix and resend only that row.'
+              contactId:
+                type: string
+                format: cuid2
+                description: The contact created or updated. Absent for `failed`.
+              error:
+                type: object
+                additionalProperties: false
+                description: Why the row failed. Present only for `failed`.
+                required:
+                  - code
+                  - detail
+                  - attribute
+                properties:
+                  code:
+                    type: string
+                    enum:
+                      - contact_attribute_value_taken
+                    description: '`contact_attribute_value_taken`: another contact of the directory holds the row''s value for `attribute`.'
+                  detail:
+                    type: string
+                  attribute:
+                    type: string
+                    enum:
+                      - email
+                      - userId
+                    description: The attribute whose value is taken.
+      example:
+        summary:
+          created: 1
+          updated: 1
+          failed: 1
+        rows:
+          - index: 0
+            status: created
+            contactId: clh2v8x0m0000l9n1a2b3c4d5
+          - index: 1
+            status: updated
+            contactId: clh2v8x0m0001l9n1e6f7g8h9
+          - index: 2
+            status: failed
+            error:
+              code: contact_attribute_value_taken
+              detail: Another contact in this contact directory already has this userId.
+              attribute: userId
     ContactAttributeKeyResource:
       type: object
       description: |

@@ -64,6 +64,7 @@ const webUrl = (schema: string, path: string): TUnenforced =>
 export const EXPECTED_UNENFORCED: readonly TUnenforced[] = [
   pin("BatchDeleteResponsesRequest", "$.ids", "uniqueItems", true),
   pin("BatchSetResponsesOutcomeRequest", "$.ids", "uniqueItems", true),
+  pin("BulkUpsertContactsRequest", "$.contacts[].attributes", "maxProperties", 250, CONTACTS),
   pin("ContactAttributesInput", "$", "maxProperties", 250, CONTACTS),
   pin("CreateContactRequest", "$.attributes", "maxProperties", 250, CONTACTS),
   pin("CreateResponseRequest", "$.data", "maxProperties", 2_000),

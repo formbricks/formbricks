@@ -1265,6 +1265,15 @@ async function main(): Promise<void> {
         },
       },
       deleteContactV3: { path: { contactId: CONTRACT_IDS.CONTACT_DELETE } },
+      // ENG-7746: the bulk upsert writes one contact by email and a key the directory has. Safe to rerun:
+      // the first run creates the contact, every later run matches it and reports it `updated`.
+      bulkUpsertContactsV3: {
+        body: {
+          contacts: [
+            { attributes: { email: "contract-bulk@example.com", [CONTRACT_ATTRIBUTE_KEY]: "Starter" } },
+          ],
+        },
+      },
       // ENG-7746: the single-segment writes, each on its own segment (seedSegmentWrites). The filters name
       // only the contract attribute key; the patch pins the seeded `updatedAt`.
       createSegmentV3: {

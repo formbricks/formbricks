@@ -16,3 +16,6 @@ export const V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH = ATTRIBUTE_KEY_MAX_LENGTH;
 
 /** Characters in a string value: the longest cell the app's CSV import takes. */
 export const V3_CONTACT_MAX_ATTRIBUTE_VALUE_LENGTH = CSV_IMPORT_MAX_VALUE_LENGTH;
+
+/** Rows in one bulk upsert (`PUT …/contacts/bulk`), as in the v2 bulk upload. More answers 422. */
+export const V3_CONTACTS_BULK_MAX_ROWS = 250;

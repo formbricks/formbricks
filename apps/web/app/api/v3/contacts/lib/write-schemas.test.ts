@@ -2,11 +2,17 @@ import { describe, expect, test } from "vitest";
 import type { z } from "zod";
 import { EXPECTED_UNENFORCED, unenforcedKey } from "@formbricks/api-v3-schemas/testing";
 import {
+  V3_CONTACTS_BULK_MAX_ROWS,
   V3_CONTACT_MAX_ATTRIBUTES,
   V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH,
   V3_CONTACT_MAX_ATTRIBUTE_VALUE_LENGTH,
 } from "./limits";
-import { ZV3ContactIdParams, ZV3CreateContactBody, ZV3PatchContactBody } from "./write-schemas";
+import {
+  ZV3BulkUpsertContactsBody,
+  ZV3ContactIdParams,
+  ZV3CreateContactBody,
+  ZV3PatchContactBody,
+} from "./write-schemas";
 
 const issuePaths = (schema: z.ZodType, input: unknown): PropertyKey[][] => {
   const parsed = schema.safeParse(input);
@@ -18,7 +24,17 @@ const attributesOf = (count: number): Record<string, string> =>
 
 describe("attribute caps the generated schemas cannot carry", () => {
   /** Every `maxProperties` pin this module owns gets a counterexample: one attribute over the cap. */
-  const CASES: Record<string, { schema: z.ZodType; input: unknown }> = {
+  const CASES: Record<string, { schema: z.ZodType; input: unknown; at?: PropertyKey[] }> = {
+    "BulkUpsertContactsRequest $.contacts[].attributes maxProperties": {
+      schema: ZV3BulkUpsertContactsBody,
+      input: {
+        contacts: [
+          { attributes: { email: "a@example.com" } },
+          { attributes: attributesOf(V3_CONTACT_MAX_ATTRIBUTES + 1) },
+        ],
+      },
+      at: ["contacts", 1, "attributes"],
+    },
     "ContactAttributesInput $ maxProperties": {
       schema: ZV3CreateContactBody,
       input: { attributes: attributesOf(V3_CONTACT_MAX_ATTRIBUTES + 1) },
@@ -49,8 +65,8 @@ describe("attribute caps the generated schemas cannot carry", () => {
     expect(new Set(pins.map((pin) => pin.specValue))).toEqual(new Set([V3_CONTACT_MAX_ATTRIBUTES]));
   });
 
-  test.each(Object.entries(CASES))("%s is refused at attributes", (_key, { schema, input }) => {
-    expect(issuePaths(schema, input)).toContainEqual(["attributes"]);
+  test.each(Object.entries(CASES))("%s is refused at attributes", (_key, { schema, input, at }) => {
+    expect(issuePaths(schema, input)).toContainEqual(at ?? ["attributes"]);
   });
 
   test("exactly the cap is accepted", () => {
@@ -122,6 +138,46 @@ describe("ZV3PatchContactBody", () => {
     expect(ZV3PatchContactBody.safeParse({ attributes: {}, expectedUpdatedAt: "yesterday" }).success).toBe(
       false
     );
+  });
+});
+
+describe("ZV3BulkUpsertContactsBody", () => {
+  const rows = (count: number) =>
+    Array.from({ length: count }, (_, index) => ({
+      attributes: { email: `p${index}@example.com`, seats: 1 },
+    }));
+
+  test("takes rows of strings and numbers", () => {
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts: rows(2) }).success).toBe(true);
+  });
+
+  test("refuses an empty batch, unknown keys at every level, and null values", () => {
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts: [] }).success).toBe(false);
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts: rows(1), extra: 1 }).success).toBe(false);
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts: [{ attributes: {}, extra: 1 }] }).success).toBe(
+      false
+    );
+    expect(ZV3BulkUpsertContactsBody.safeParse({ contacts: [{ attributes: { a: null } }] }).success).toBe(
+      false
+    );
+  });
+
+  test("leaves the row cap to the operation, which answers it 422", () => {
+    expect(
+      ZV3BulkUpsertContactsBody.safeParse({ contacts: rows(V3_CONTACTS_BULK_MAX_ROWS + 1) }).success
+    ).toBe(true);
+  });
+
+  test("refuses a NULL byte and an over-long key at that row's attribute", () => {
+    const tooLong = "k".repeat(V3_CONTACT_MAX_ATTRIBUTE_KEY_LENGTH + 1);
+    expect(
+      issuePaths(ZV3BulkUpsertContactsBody, {
+        contacts: [{ attributes: { email: "a@example.com" } }, { attributes: { key: "a\u0000b" } }],
+      })
+    ).toContainEqual(["contacts", 1, "attributes", "key"]);
+    expect(
+      issuePaths(ZV3BulkUpsertContactsBody, { contacts: [{ attributes: { [tooLong]: "v" } }] })
+    ).toContainEqual(["contacts", 0, "attributes", tooLong]);
   });
 });
 

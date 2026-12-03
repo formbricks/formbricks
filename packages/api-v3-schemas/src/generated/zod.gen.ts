@@ -1850,6 +1850,56 @@ export const zPatchContactRequest = z.strictObject({
 export type PatchContactRequestZodType = z.infer<typeof zPatchContactRequest>;
 
 /**
+ * Up to 250 contacts to create or update in the contact directory, each as its attribute values **keyed by attribute key** (`ContactAttributeKeyResource.key`), as in `CreateContactRequest`. More than 250 rows answers **422** `limit_exceeded` on `contacts`.
+ *
+ * Every row needs a non-empty value for the directory's matching key (`matchingKey`: `email` or `userId`); `email` must be a valid email. A row matches the existing contacts with its matching key's value: the one that also has the row's `userId` is updated, otherwise the oldest; the other matches are left alone. A row that matches no contact creates one. An update sets the keys the row names and leaves the contact's other values alone.
+ *
+ * `email` and `userId` are unique within the directory: two rows with the same value for either answer **422** `duplicate_identifier`, naming every row after the first, and nothing is written. A row that would take an `email` or `userId` another contact holds is reported `failed` and writes nothing; the other rows still apply.
+ *
+ * A key the directory doesn't have is created, named after the key, with a data type detected from the batch's values (a number, an ISO 8601 date, otherwise a string). A new key must be a safe identifier (a letter, then lowercase letters, numbers and underscores) and not one of the reserved default keys, and the directory can hold at most 150 keys; otherwise the request answers **422** and nothing is written. A value for an existing `number` or `date` key must parse as one (**422**, naming the row and key); a JSON number is sent as its text.
+ *
+ */
+export const zBulkUpsertContactsRequest = z.strictObject({
+  contacts: z
+    .array(
+      z.strictObject({
+        attributes: zContactAttributesInput,
+      })
+    )
+    .min(1)
+    .max(250),
+});
+
+export type BulkUpsertContactsRequestZodType = z.infer<typeof zBulkUpsertContactsRequest>;
+
+/**
+ * What each row of a bulk upsert did, in request order, with the totals.
+ */
+export const zBulkUpsertContactsResult = z.strictObject({
+  summary: z.strictObject({
+    created: z.int().gte(0),
+    updated: z.int().gte(0),
+    failed: z.int().gte(0),
+  }),
+  rows: z.array(
+    z.strictObject({
+      index: z.int().gte(0),
+      status: z.enum(["created", "updated", "failed"]),
+      contactId: z.cuid2().optional(),
+      error: z
+        .strictObject({
+          code: z.enum(["contact_attribute_value_taken"]),
+          detail: z.string(),
+          attribute: z.enum(["email", "userId"]),
+        })
+        .optional(),
+    })
+  ),
+});
+
+export type BulkUpsertContactsResultZodType = z.infer<typeof zBulkUpsertContactsResult>;
+
+/**
  * Workspace identifier. This is the canonical container ID for v3 APIs.
  */
 export const zWorkspaceIdQuery = z.cuid2();
@@ -2224,6 +2274,16 @@ export const zPatchContactV3Path = z.object({
 });
 
 export type PatchContactV3PathZodType = z.infer<typeof zPatchContactV3Path>;
+
+export const zBulkUpsertContactsV3Body = zBulkUpsertContactsRequest;
+
+export type BulkUpsertContactsV3BodyZodType = z.infer<typeof zBulkUpsertContactsV3Body>;
+
+export const zBulkUpsertContactsV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type BulkUpsertContactsV3PathZodType = z.infer<typeof zBulkUpsertContactsV3Path>;
 
 export const zListContactAttributeValuesV3Path = z.object({
   contactDirectoryId: z.cuid2(),

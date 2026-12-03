@@ -79,8 +79,9 @@ info:
     can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact
     directory holds the contacts, attribute keys and segments that every workspace linked to it shares,
     read under **/api/v3/contact-directories/{contactDirectoryId}/contacts**, **…/contacts/attribute-values**,
-    **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, and
-    read, changed and deleted with **GET**, **PATCH** and **DELETE …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
+    **…/contact-attribute-keys** and **…/segments**. Contacts are created with **POST …/contacts**, created or updated up to 250 at a time with
+    **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE
+    …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
     changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
     rules (advanced targeting, and write on every survey a changed segment targets). Those follow
     workspace permissions, as in the app: read (or write) on any workspace linked to the directory
@@ -586,6 +587,8 @@ paths:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_{contactId}.yml
+  /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_bulk.yml
   /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values:
     $ref: paths/api_v3_contact-directories_{contactDirectoryId}_contacts_attribute-values.yml
   /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys:
