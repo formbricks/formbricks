@@ -209,7 +209,7 @@ describe("the mobile file in a bare engine", () => {
 });
 
 describe("the mobile file's version", () => {
-  test("a changed mobile file comes with a version bump (mobile-build.json)", () => {
+  test("mobile-build.json records the current mobile file", () => {
     const record = JSON.parse(readFileSync(resolve(PACKAGE_ROOT, "mobile-build.json"), "utf8")) as {
       version: string;
       sha256: string;
@@ -219,9 +219,9 @@ describe("the mobile file's version", () => {
     };
 
     const fix =
-      "The mobile file changed, so two different files would share a version. Bump `version` in " +
-      "packages/sdk-core/package.json (patch = a fix, minor = a new optional message, major = a protocol " +
-      "bump), then run `pnpm --filter @formbricks/sdk-core build && pnpm --filter @formbricks/sdk-core record-mobile-build`.";
+      "The mobile file changed. Run `pnpm --filter @formbricks/sdk-core build && pnpm --filter " +
+      "@formbricks/sdk-core record-mobile-build`. Bump `version` in packages/sdk-core/package.json only " +
+      "when releasing (patch = a fix, minor = a new optional message, major = a protocol bump).";
     expect({ version, sha256: mobile.sha256 }, fix).toEqual(record);
   });
 });

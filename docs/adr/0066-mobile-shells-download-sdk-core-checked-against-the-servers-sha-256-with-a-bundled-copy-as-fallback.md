@@ -19,5 +19,5 @@ A fix to targeting reaches mobile users only after we release an SDK, the custom
 - The manifest's `url` is relative to the manifest, so it works under any host and `BASE_PATH`, and always points at the server the manifest came from. Shells resolve it against the manifest's URL.
 - A server from before 6.3 has no manifest and answers 404, so the shell runs its bundled copy and no SDK needs a newer server. A 404 also deletes a stored copy; network errors and 5xx delete nothing.
 - There is no "is it newer?" check: a rollback is the manifest naming an older copy. A stored copy that throws during `start`, sends no `ready` within 10 s or reports another protocol is stopped, deleted and its hash never downloaded again.
-- CI fails when the mobile file changes without a version bump (`packages/sdk-core/mobile-build.json`), and the deployment check downloads the file the manifest names and checks its hash.
+- CI fails when the mobile file changes without a new record in `packages/sdk-core/mobile-build.json` (the version itself is bumped once per release), and the deployment check downloads the file the manifest names and checks its hash.
 - No opt-out in Part 1. If an app review ever objects, a "bundled copy only" setting is a small shell change, because the bundled copy already exists.

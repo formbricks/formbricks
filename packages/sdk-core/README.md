@@ -59,8 +59,8 @@ It provides only `setTimeout` and `clearTimeout`; SDK Core assumes nothing else 
   is in its bundle, and fails if either file contains `eval(` or `new Function(`.
 - **Versions.** The package's `version` is SDK Core's own semver: patch = a fix, minor = a new optional
   message or feature, major = a protocol bump. `mobile-build.json` records the mobile file's
-  `{ version, sha256 }`, and the boundary test fails when the file changes without it. After a change, bump
-  the version, then record the new file (the script refuses a new hash under the recorded version):
+  `{ version, sha256 }`, and the boundary test fails when the file changes without it. After a change,
+  record the new file. Bump the version once per release, not with every change:
 
   ```sh
   pnpm --filter @formbricks/sdk-core build && pnpm --filter @formbricks/sdk-core record-mobile-build
