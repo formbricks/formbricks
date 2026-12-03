@@ -29,6 +29,7 @@ const ids = {
   organization: "",
   workspaceA: "",
   workspaceN: "",
+  directoryD: "",
   owner: "",
   member: "",
   apiKey: "",
@@ -102,6 +103,7 @@ beforeAll(async () => {
   const a = await createWorkspaceWithContactDirectory(organization.id, "A");
   const c = await createWorkspaceWithContactDirectory(organization.id, "C");
   ids.workspaceA = a.workspaceId;
+  ids.directoryD = a.directoryId;
   ids.workspaceN = (
     await prisma.workspace.create({
       data: { name: "N", organizationId: organization.id },
@@ -238,13 +240,95 @@ describe("PATCH targeting.segmentId (ENG-7746)", () => {
     expect(await segmentIdOf(surveyId)).toBe(ownSegmentId);
   });
 
-  test("a survey on a shared segment still can't change its filters", async () => {
+  test("filters on a survey on a shared segment detach it onto its own segment; the shared one is untouched", async () => {
     const { surveyId } = await createSurveyOnOwnSegment();
     expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(200);
+    const sharedBefore = await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentS } });
+
     const response = await target(surveyId, { filters: [planIsPro] });
-    expect(response.status).toBe(422);
-    expect(await invalidParamsOf(response)).toEqual(["targeting.filters"]);
+    expect(await outcomeOf(response)).toEqual({ status: 200 });
+    expect(((await response.json()) as { data: { targeting: unknown } }).data.targeting).toEqual({
+      filters: [planIsPro],
+    });
+
+    const ownSegmentId = await segmentIdOf(surveyId);
+    expect(ownSegmentId).not.toBe(ids.segmentS);
+    expect(
+      await prisma.segment.findUniqueOrThrow({
+        where: { id: ownSegmentId! },
+        select: { title: true, isPrivate: true, filters: true, workspaceId: true, directoryId: true },
+      })
+    ).toEqual({
+      title: surveyId,
+      isPrivate: true,
+      filters: [planIsPro],
+      workspaceId: ids.workspaceA,
+      directoryId: ids.directoryD,
+    });
+    expect(await prisma.segment.findUniqueOrThrow({ where: { id: ids.segmentS } })).toEqual(sharedBefore);
+
+    const read = await getV3Survey({
+      surveyId,
+      authentication: sessionOf(ids.owner),
+      requestId: "req",
+      instance,
+    });
+    expect(((await read.json()) as { data: { targeting: unknown } }).data.targeting).toEqual({
+      filters: [planIsPro],
+    });
+  });
+
+  test("empty filters detach too, and an API key with write on the workspace may do it", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect((await target(surveyId, { segmentId: ids.segmentS }, writeKeyOnA())).status).toBe(200);
+
+    expect(await outcomeOf(await target(surveyId, { filters: [] }, writeKeyOnA()))).toEqual({ status: 200 });
+    const ownSegment = await prisma.segment.findUniqueOrThrow({
+      where: { id: (await segmentIdOf(surveyId))! },
+      select: { title: true, isPrivate: true, filters: true },
+    });
+    expect(ownSegment).toEqual({ title: surveyId, isPrivate: true, filters: [] });
+  });
+
+  test("a detach is refused like any other targeting change without the licence or survey.write", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(200);
+
+    expect([403, 404]).toContain((await target(surveyId, { filters: [] }, sessionOf(ids.member))).status);
+    entitlement.contacts = false;
+    expect((await target(surveyId, { filters: [] })).status).toBe(403);
     expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+  });
+
+  test("a detach refuses new filters that name an unknown attribute key, writing nothing", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(200);
+    const unknownKey = {
+      ...planIsPro,
+      resource: { ...planIsPro.resource, root: { type: "attribute", contactAttributeKey: "nope" } },
+    };
+
+    expect((await target(surveyId, { filters: [unknownKey] })).status).toBe(422);
+    expect(await segmentIdOf(surveyId)).toBe(ids.segmentS);
+    expect(await prisma.segment.findFirst({ where: { title: surveyId } })).toBeNull();
+  });
+
+  test("two concurrent detaches leave the survey on one own segment and never a server error", async () => {
+    const { surveyId } = await createSurveyOnOwnSegment();
+    expect((await target(surveyId, { segmentId: ids.segmentS })).status).toBe(200);
+
+    const responses = await Promise.all([
+      target(surveyId, { filters: [planIsPro] }),
+      target(surveyId, { filters: [] }),
+    ]);
+    const statuses = responses.map(({ status }) => status).sort();
+    expect([
+      [200, 409],
+      [200, 200],
+    ]).toContainEqual(statuses);
+    const own = await prisma.segment.findMany({ where: { title: surveyId }, select: { id: true } });
+    expect(own).toHaveLength(1);
+    expect(await segmentIdOf(surveyId)).toBe(own[0].id);
   });
 
   test("two concurrent attaches leave one consistent segment and never a server error", async () => {

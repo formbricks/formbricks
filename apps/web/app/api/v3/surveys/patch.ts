@@ -56,10 +56,11 @@ import {
   assertV3OwnSegmentNotNestedElsewhere,
   assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
+  chargeV3SurveySegmentWrite,
+  detachV3SurveyToOwnSegment,
   getV3SurveyTargetingChange,
   lockV3SurveySegmentTarget,
   setV3SurveySegmentFilters,
-  sharedSegmentTargetingError,
 } from "./targeting";
 import { resolveV3SurveyTriggers } from "./triggers";
 import { getV3SurveyIntroducedMediaInvalidParams } from "./validation";
@@ -172,6 +173,12 @@ type TV3SurveyTargetingWrite =
       expectedSegmentId: string | null;
       /** The survey's own private segment it leaves, deleted once nothing uses or nests it. */
       leavesOwnSegmentId: string | null;
+    }
+  | {
+      /** Leave a segment the survey doesn't own alone for a private segment of its own with `filters`. */
+      kind: "detach";
+      expectedSegmentId: string;
+      filters: TV3SurveyTargetingFilters;
     };
 
 const assertV3SurveySegmentInWorkspaceDirectory = async (
@@ -274,9 +281,19 @@ async function buildV3AppSurveyPatchWrites(params: {
   await assertV3SurveySegmentInWorkspaceDirectory(currentSurvey.workspaceId, segmentId, transaction?.tx);
   // ENG-7269: only the survey's own private segment carries its targeting. A shared segment is the
   // targeting of every survey on it, so it is written through the segment endpoints, which authorize each
-  // of those surveys and audit the segment change — never as a side effect of a survey PATCH.
+  // of those surveys and audit the segment change — never as a side effect of a survey PATCH. Filters
+  // sent to a survey on one move the survey onto a private segment of its own instead (ENG-7746).
   if (!isOwnPrivateSegment(currentSurvey, segmentId)) {
-    throw sharedSegmentTargetingError();
+    await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
+    // New filters on a new segment: none of the left segment's references counts as already there.
+    await assertV3SurveyTargetingFilterReferences(
+      currentSurvey.workspaceId,
+      nextFilters,
+      visibleSurveyWhere,
+      transaction?.tx,
+      []
+    );
+    return { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters };
   }
   // ENG-7269: and no other segment nests it (data from before nesting a private segment was refused).
   await assertV3OwnSegmentNotNestedElsewhere(segmentId, transaction?.tx);
@@ -304,6 +321,7 @@ async function buildV3SurveySegmentTargetWrite(
   data: Prisma.SurveyUpdateInput,
   actor: TSurveyActorContext
 ): Promise<TV3SurveyTargetingWrite> {
+  await chargeV3SurveySegmentWrite(currentSurvey.workspaceId);
   const { directoryId } = await assertV3SurveySegmentTarget({
     workspaceId: currentSurvey.workspaceId,
     segmentId,
@@ -607,6 +625,14 @@ export async function executeV3SurveyPatch(params: {
         },
         tx
       );
+    }
+    if (targetingWrite?.kind === "detach") {
+      const ownSegmentId = await detachV3SurveyToOwnSegment(tx, {
+        surveyId: currentSurvey.id,
+        workspaceId: currentSurvey.workspaceId,
+        filters: targetingWrite.filters,
+      });
+      data.segment = { connect: { id: ownSegmentId } };
     }
     if (targetingWrite?.kind === "segment") {
       await lockV3SurveySegmentTarget(tx, {

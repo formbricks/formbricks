@@ -2,9 +2,16 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
-import { DatabaseError, InvalidInputError, ResourceNotFoundError } from "@formbricks/types/errors";
+import {
+  DatabaseError,
+  InvalidInputError,
+  ResourceNotFoundError,
+  TooManyRequestsError,
+} from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import {
   getWorkspaceContactDirectoryId,
@@ -21,10 +28,13 @@ import { V3SurveyReferenceValidationError } from "./reference-validation";
 import type { TV3SurveyTargetingFilters } from "./schemas";
 import {
   V3SurveyTargetingChangedError,
+  V3SurveyTargetingRateLimitedError,
   areV3SurveyTargetingFiltersEqual,
   assertV3OwnSegmentNotNestedElsewhere,
   assertV3SurveySegmentTarget,
   assertV3SurveyTargetingFilterReferences,
+  chargeV3SurveySegmentWrite,
+  detachV3SurveyToOwnSegment,
   getV3SurveyTargetingChange,
   lockV3SurveySegmentTarget,
   resolveV3ContactsEntitlement,
@@ -50,6 +60,10 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
 
 vi.mock("@/modules/ee/contacts/segments/lib/access", () => ({
   assertActorCanTargetWithSegment: vi.fn(),
+}));
+
+vi.mock("@/modules/core/rate-limit/helpers", () => ({
+  applyRateLimit: vi.fn(),
 }));
 
 vi.mock("@/lib/organization/service", () => ({
@@ -214,22 +228,14 @@ describe("setV3SurveySegmentFilters", () => {
     expect(prisma.segment.update).not.toHaveBeenCalled();
   });
 
-  test("refuses a segment shared since the survey was read as a shared-segment targeting change (ENG-7269)", async () => {
+  test("answers a guard miss (filters changed, survey moved, or segment shared since the read) with V3SurveyTargetingChangedError: a re-read and retry rewrites or detaches (ENG-7746)", async () => {
     vi.mocked(prisma.segment.update).mockRejectedValueOnce(notFound());
-    vi.mocked(prisma.segment.findFirst).mockResolvedValueOnce(null);
-
-    await expect(setV3SurveySegmentFilters(write("seg_3"))).rejects.toMatchObject({
-      invalidParams: [{ name: "targeting.filters", reason: expect.stringContaining("shared segment") }],
-    });
-  });
-
-  test("answers a filter change made since the read with V3SurveyTargetingChangedError (ENG-7269)", async () => {
-    vi.mocked(prisma.segment.update).mockRejectedValueOnce(notFound());
-    vi.mocked(prisma.segment.findFirst).mockResolvedValueOnce({ id: "seg_3" } as never);
 
     await expect(setV3SurveySegmentFilters(write("seg_3"))).rejects.toBeInstanceOf(
       V3SurveyTargetingChangedError
     );
+    // No follow-up read to tell the cases apart: the re-read does.
+    expect(prisma.segment.findFirst).not.toHaveBeenCalled();
   });
 
   test("maps other known Prisma errors to a DatabaseError", async () => {
@@ -598,8 +604,15 @@ describe("collectV3TargetingAttributeKeys", () => {
 });
 
 describe("getV3SurveyTargetingChange (ENG-7746)", () => {
-  const survey = (segment: unknown) => ({ segment }) as unknown as Pick<TSurvey, "segment">;
-  const SEGMENT = { id: "clsgshared0000000000000001", filters: [] };
+  const survey = (segment: unknown) =>
+    ({ id: "clsv1234567890123456789012", segment }) as unknown as Pick<TSurvey, "id" | "segment">;
+  const SEGMENT = { id: "clsgshared0000000000000001", isPrivate: false, surveys: [], filters: [] };
+  const OWN = {
+    id: "clsgown0000000000000000001",
+    isPrivate: true,
+    surveys: ["clsv1234567890123456789012"],
+    filters: [],
+  };
 
   test("a segment other than the stored one is a segment change; the stored one is none", () => {
     expect(getV3SurveyTargetingChange(survey(SEGMENT), { segmentId: "clsgother00000000000000001" })).toEqual({
@@ -613,12 +626,26 @@ describe("getV3SurveyTargetingChange (ENG-7746)", () => {
     });
   });
 
-  test("filters change only when they differ from the stored ones", () => {
+  test("on the survey's own segment, filters change only when they differ from the stored ones", () => {
     const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
-    expect(getV3SurveyTargetingChange(survey(SEGMENT), { filters })).toEqual({ kind: "filters", filters });
-    expect(getV3SurveyTargetingChange(survey({ ...SEGMENT, filters }), { filters })).toEqual({
+    expect(getV3SurveyTargetingChange(survey(OWN), { filters })).toEqual({ kind: "filters", filters });
+    expect(getV3SurveyTargetingChange(survey({ ...OWN, filters }), { filters })).toEqual({
       kind: "none",
     });
+    expect(getV3SurveyTargetingChange(survey(OWN), undefined)).toEqual({ kind: "none" });
+  });
+
+  test("on a shared segment, any filters sent are a change, even the segment's own: they detach the survey", () => {
+    const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
+    expect(getV3SurveyTargetingChange(survey({ ...SEGMENT, filters }), { filters })).toEqual({
+      kind: "filters",
+      filters,
+    });
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), { filters: [] })).toEqual({
+      kind: "filters",
+      filters: [],
+    });
+    // Leaving targeting out keeps the segment.
     expect(getV3SurveyTargetingChange(survey(SEGMENT), undefined)).toEqual({ kind: "none" });
   });
 });
@@ -730,5 +757,131 @@ describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
     await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toMatchObject({
       invalidParams: [{ name: "targeting.segmentId", code: "invalid_reference" }],
     });
+  });
+});
+
+describe("chargeV3SurveySegmentWrite (ENG-7746)", () => {
+  test("spends the workspace's state-mutation budget, as the app's segment attach and reset do", async () => {
+    await chargeV3SurveySegmentWrite("ws_1");
+
+    expect(applyRateLimit).toHaveBeenCalledWith(rateLimitConfigs.actions.stateMutation, "ws_1");
+  });
+
+  test("turns a spent budget into its own error, keeping the limiter's refusal", async () => {
+    const refusal = new TooManyRequestsError("Maximum number of requests reached. Try again in 30s", 30);
+    vi.mocked(applyRateLimit).mockRejectedValueOnce(refusal);
+
+    const error = await chargeV3SurveySegmentWrite("ws_1").catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(V3SurveyTargetingRateLimitedError);
+    expect((error as V3SurveyTargetingRateLimitedError).refusal).toBe(refusal);
+  });
+
+  test("rethrows anything but the limiter's refusal", async () => {
+    vi.mocked(applyRateLimit).mockRejectedValueOnce(new Error("valkey down"));
+
+    await expect(chargeV3SurveySegmentWrite("ws_1")).rejects.toThrow("valkey down");
+  });
+});
+
+describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
+  const SURVEY_ID = "clsv1234567890123456789012";
+  const OWN_ID = "clsgown0000000000000000001";
+  const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
+  const detach = (tx: unknown) =>
+    detachV3SurveyToOwnSegment(tx as never, { surveyId: SURVEY_ID, workspaceId: "ws_1", filters });
+  const makeTx = (existing: unknown) => ({
+    segment: {
+      findUnique: vi.fn().mockResolvedValue(existing),
+      upsert: vi.fn().mockResolvedValue({ id: OWN_ID }),
+    },
+  });
+
+  beforeEach(() => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
+    vi.mocked(isNestedByAnotherSegment).mockResolvedValue(false);
+  });
+
+  test("holds the directory and gives the survey a new private segment with the filters, never connecting it", async () => {
+    const tx = makeTx(null);
+
+    await expect(detach(tx)).resolves.toBe(OWN_ID);
+
+    expect(lockWorkspaceDirectory).toHaveBeenCalledWith(tx, "ws_1");
+    expect(tx.segment.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { directoryId_title: { directoryId: "dir_1", title: SURVEY_ID } } })
+    );
+    expect(tx.segment.upsert).toHaveBeenCalledWith({
+      where: {
+        directoryId_title: { directoryId: "dir_1", title: SURVEY_ID },
+        isPrivate: true,
+        surveys: { every: { id: SURVEY_ID } },
+      },
+      create: {
+        title: SURVEY_ID,
+        isPrivate: true,
+        filters,
+        workspaceId: "ws_1",
+        directoryId: "dir_1",
+      },
+      update: { filters },
+      select: { id: true },
+    });
+    // The survey update connects it, under the survey's compare-and-set.
+    expect(JSON.stringify(tx.segment.upsert.mock.calls[0][0])).not.toContain("connect");
+  });
+
+  test("keys the segment in the workspace while it has no directory", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue(null);
+    const tx = makeTx(null);
+
+    await detach(tx);
+
+    expect(tx.segment.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ workspaceId_title: { workspaceId: "ws_1", title: SURVEY_ID } }),
+        create: expect.objectContaining({ directoryId: null }),
+      })
+    );
+  });
+
+  test("reuses the survey's own private segment left from before, used by nothing else", async () => {
+    const tx = makeTx({ id: OWN_ID, isPrivate: true, filters: [], surveys: [] });
+
+    await expect(detach(tx)).resolves.toBe(OWN_ID);
+    expect(isNestedByAnotherSegment).toHaveBeenCalledWith(OWN_ID, tx);
+    expect(tx.segment.upsert).toHaveBeenCalled();
+  });
+
+  test.each([
+    ["another survey uses it", { id: OWN_ID, isPrivate: true, filters: [], surveys: [{ id: "clsvother" }] }],
+    ["it is a shared segment", { id: OWN_ID, isPrivate: false, filters: [], surveys: [] }],
+  ])("refuses when the survey's own segment key is taken: %s", async (_label, existing) => {
+    const tx = makeTx(existing);
+
+    await expect(detach(tx)).rejects.toMatchObject({ invalidParams: [{ name: "targeting.filters" }] });
+    expect(tx.segment.upsert).not.toHaveBeenCalled();
+  });
+
+  test("refuses new filters on a left-over private segment another segment nests (ENG-7269)", async () => {
+    vi.mocked(isNestedByAnotherSegment).mockResolvedValue(true);
+    const tx = makeTx({ id: OWN_ID, isPrivate: true, filters: [], surveys: [] });
+
+    await expect(detach(tx)).rejects.toMatchObject({
+      invalidParams: [{ name: "targeting.filters", reason: expect.stringContaining("another segment") }],
+    });
+    expect(tx.segment.upsert).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["P2002", "a concurrent detach created it first"],
+    ["P2025", "another survey linked it since the read"],
+  ])("answers a %s (%s) as a targeting conflict", async (code) => {
+    const tx = makeTx(null);
+    tx.segment.upsert.mockRejectedValue(
+      new Prisma.PrismaClientKnownRequestError("conflict", { code, clientVersion: "7" })
+    );
+
+    await expect(detach(tx)).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
   });
 });

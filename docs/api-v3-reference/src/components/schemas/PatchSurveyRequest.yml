@@ -186,8 +186,8 @@ properties:
     description: >-
       App-survey contact targeting. Only valid for stored app surveys. Either `{ filters }`, the survey's
       own filters, or `{ segmentId }`, a saved segment of the workspace's contact directory; sending both
-      is a 422. A survey targeted with a saved segment can't change its `filters` (422): the saved segment
-      is the targeting of every survey on it.
+      is a 422. Sending `filters` to a survey targeted with a saved segment moves it onto a private segment
+      of its own holding them; the saved segment, the targeting of every survey on it, is never changed.
   customCss:
     anyOf:
       - $ref: ./CustomCssInput.yml

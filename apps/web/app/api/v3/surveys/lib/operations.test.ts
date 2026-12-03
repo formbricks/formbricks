@@ -46,7 +46,7 @@ import {
   serializeV3SurveyListItem,
   serializeV3SurveyResource,
 } from "../serializers";
-import { V3SurveyTargetingChangedError } from "../targeting";
+import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from "../targeting";
 import { V3SurveyWritePermissionError } from "../write-permissions";
 import {
   archiveV3Survey,
@@ -2502,6 +2502,22 @@ describe("editV3SurveyBlocksResponse", () => {
     expect(response.status).toBe(409);
     expect((await response.json()).detail).toBe(
       "The survey's targeting changed since it was read. Re-read the survey and retry."
+    );
+  });
+
+  test("maps a spent segment budget to 429 with the limiter's message and Retry-After (ENG-7746)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyTargetingRateLimitedError(
+        new TooManyRequestsError("Maximum number of requests reached. Please try again in 30 seconds.", 30)
+      )
+    );
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect((await response.json()).detail).toBe(
+      "Maximum number of requests reached. Please try again in 30 seconds."
     );
   });
 });

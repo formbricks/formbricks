@@ -20,7 +20,7 @@ import {
 } from "@/app/api/v3/lib/custom-css-rate-limit";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { loggableError } from "@/app/api/v3/lib/loggable-error";
-import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
+import { applyV3OperationRateLimit, rateLimitedResponse } from "@/app/api/v3/lib/operation-rate-limit";
 import {
   type InvalidParam,
   createdResponse,
@@ -118,7 +118,7 @@ import {
   serializeV3SurveyResource,
   serializeV3SurveyVisibilityFields,
 } from "../serializers";
-import { V3SurveyTargetingChangedError } from "../targeting";
+import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from "../targeting";
 import { resolveV3SurveyResourceVisibility, resolveV3SurveyVisibilityContext } from "../visibility-context";
 import { type TV3SurveyWriteConfirmation, getV3SurveyWriteConfirmationRefusal } from "../write-confirmation";
 import { V3SurveyWritePermissionError } from "../write-permissions";
@@ -1100,6 +1100,12 @@ export function mapV3SurveyPatchError(
   if (err instanceof V3SurveyArchivedError) {
     log.warn({ statusCode: 422, workspaceId }, "Survey was archived while the request was in flight");
     return problemSurveyArchived(requestId, instance);
+  }
+
+  if (err instanceof V3SurveyTargetingRateLimitedError) {
+    // The workspace's segment-write budget (ENG-7746): the limiter's own message says when to retry.
+    log.warn({ statusCode: 429, workspaceId }, "Survey segment write rate limited");
+    return rateLimitedResponse(err.refusal, { requestId, instance });
   }
 
   if (err instanceof V3SurveyTargetingChangedError) {

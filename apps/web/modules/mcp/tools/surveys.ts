@@ -360,7 +360,7 @@ export function registerSurveyTools(server: McpServer): void {
       title: "Target survey at saved segment",
       description: [
         "Target an app survey at a saved segment of its workspace's contact directory, replacing the survey's own filters: it then shows to whoever the segment matches. Risky: it changes which real people see the survey, so confirm the survey and the segment with the user first.",
-        "Find segments with list_segments. Sending the segment the survey already has changes nothing.",
+        "Find segments with list_segments. Sending the segment the survey already has changes nothing. To give the survey its own filters again, send targeting.filters with patch_survey: the survey leaves the segment, which stays as it is.",
         "On a survey that is not a draft and already has responses, nothing changes until you pass confirm: true. Pass expectedUpdatedAt (the survey's updatedAt) to refuse the change with 409 if the survey changed since you read it.",
         "Returns a concise acknowledgement: id, updatedAt (the next call's expectedUpdatedAt) and segmentId.",
       ].join(" "),

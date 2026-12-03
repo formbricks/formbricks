@@ -297,6 +297,11 @@ patch:
             value:
               targeting:
                 segmentId: clsgshared0000000000000001
+          detachToOwnFilters:
+            summary: Give an app survey its own filters, leaving the saved segment it was targeted with
+            value:
+              targeting:
+                filters: []
           replaceMetadata:
             summary: Replace metadata
             value:
@@ -431,9 +436,10 @@ patch:
         `distribution.triggers[].actionClassId` referencing an action class that does not exist in
         the workspace (discover valid ids via `GET /api/v3/action-classes`), or a `targeting.filters`
         entry that cannot resolve in the workspace — an unknown contact-attribute key or segment, an
-        unsupported person identifier, or an unknown device value. A survey targeted with a shared segment is
-        refused at `name: targeting.filters` when the patch changes its filters: a shared segment is the
-        targeting of every survey that uses it, so only the app edits it. A patch may not add a filter that
+        unsupported person identifier, or an unknown device value. A survey targeted with a saved segment
+        that is sent `targeting.filters` leaves that segment for a private segment of its own holding those
+        filters; the saved segment is never changed, so this is refused at `name: targeting.filters` only
+        when the survey's own private segment is used by another survey or nested in another segment. A patch may not add a filter that
         nests another survey's own (private) targeting segment, and a survey whose own segment another
         segment nests can't change its filters. `targeting` with both `filters` and `segmentId` is refused
         at `name: targeting`. A `targeting.segmentId` that names no saved segment of the survey's contact
