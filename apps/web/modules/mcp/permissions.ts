@@ -21,9 +21,8 @@ import type { TMcpGrantAccess } from "./grant";
 export type TMcpAccessLevel = "none" | "read" | "write";
 
 /**
- * A scope family that caps a permission. `audience` and `organization` are read-only
- * (`MCP_READ_ONLY_SCOPE_FAMILIES`): each has `<family>:read` and no write scope, so their permissions offer
- * No access and Read only.
+ * A scope family that caps a permission. `organization` is read-only (`MCP_READ_ONLY_SCOPE_FAMILIES`): it
+ * has `organization:read` and no write scope, so its permissions offer No access and Read only.
  */
 export type TMcpPermissionScopeFamily = TMcpScopeFamily;
 
@@ -73,14 +72,17 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "feedbackRecords",
     levels: READ_ONLY,
   },
-  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
+  // ENG-7746: the Audience category gains Write (`audience:write`) for a contact directory's contents:
+  // contacts, their attribute keys and segments. The write tools come per resource (contacts first);
+  // action classes stay read-only.
+  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: READ_WRITE },
   contactAttributes: {
     name: "Contact attributes",
     category: "audience",
     scopeFamily: "audience",
-    levels: READ_ONLY,
+    levels: READ_WRITE,
   },
-  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
+  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: READ_WRITE },
   actionClasses: { name: "Action classes", category: "audience", scopeFamily: "audience", levels: READ_ONLY },
   // ENG-7479: the Organization category holds organization settings an agent may read, capped by the
   // read-only `organization` family. Owners and Managers only (the v3 operations decide); no writes.

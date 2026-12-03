@@ -8,6 +8,8 @@ import { grantDashboardsScopesToClients } from "../../../packages/database/migra
 // Later scope families ship their own repair, so the chain runs as an upgraded instance runs it (ENG-7151).
 import { grantAudienceScope } from "../../../packages/database/migration/20261112130000_grant_audience_scope/migration";
 import { grantOrganizationScope } from "../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
+// And the audience write repair (ENG-7746).
+import { grantAudienceWriteScope } from "../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
 
 /**
  * ENG-6581 against real Postgres: the two repairs that let upgraded instances grant `dashboards:*`.
@@ -81,6 +83,7 @@ describe("ENG-6581 dashboards scope grant on the MCP resource", () => {
     await runResourceGrant();
     await grantAudienceScope.run!({ prisma, tx: prisma as never });
     await grantOrganizationScope.run!({ prisma, tx: prisma as never });
+    await grantAudienceWriteScope.run!({ prisma, tx: prisma as never });
 
     const allowed = new Set(await resourceScopesOf(MCP_IDENTIFIER));
     expect(MCP_OAUTH_SCOPES.filter((scope) => !allowed.has(scope))).toEqual([]);

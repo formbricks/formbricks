@@ -17,6 +17,8 @@ import { grantAudienceScope } from "../../../../packages/database/migration/2026
 import { grantAudienceScopeToClients } from "../../../../packages/database/migration/20261112130001_grant_audience_scope_to_clients/migration";
 import { grantOrganizationScope } from "../../../../packages/database/migration/20261123130000_grant_organization_scope/migration";
 import { grantOrganizationScopeToClients } from "../../../../packages/database/migration/20261123130001_grant_organization_scope_to_clients/migration";
+import { grantAudienceWriteScope } from "../../../../packages/database/migration/20261203140000_grant_audience_write_scope/migration";
+import { grantAudienceWriteScopeToClients } from "../../../../packages/database/migration/20261203140001_grant_audience_write_scope_to_clients/migration";
 import type { TMcpGrantPermissions } from "./grant";
 import { getMcpGrant, lockMcpGrant, writeMcpGrant } from "./grant-store";
 
@@ -45,7 +47,8 @@ const EMAIL = "mcp-audience@example.com";
 const EVERYTHING = MCP_OAUTH_SCOPES.join(" ");
 
 /** What a client registered, and its user consented to, before ENG-7151: every scope but `audience:read`. */
-const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter((scope) => scope !== "audience:read");
+// Neither audience scope existed then (`audience:write` came later still, ENG-7746).
+const PRE_AUDIENCE_SCOPES = MCP_OAUTH_SCOPES.filter((scope) => !scope.startsWith("audience:"));
 
 type TSetup = {
   cookie: string;
@@ -326,10 +329,13 @@ describe("a client connected before audience:read existed", () => {
     // The later organization family's repairs too, since the client reconnects asking for everything advertised.
     await grantOrganizationScope.run!({ prisma: prisma as never, tx: prisma as never });
     await grantOrganizationScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantAudienceWriteScope.run!({ prisma: prisma as never, tx: prisma as never });
+    await grantAudienceWriteScopeToClients.run!({ prisma: prisma as never, tx: prisma as never });
     const after = await grant(setup.cookie, setup.clientId, EVERYTHING);
 
     expect(after.scope.split(" ")).toContain("audience:read");
-    expect((await getMcpGrant(setup.userId, setup.clientId))?.permissions.contacts).toBe("read");
+    // The reconnect asks for every advertised scope, audience:write included (ENG-7746).
+    expect((await getMcpGrant(setup.userId, setup.clientId))?.permissions.contacts).toBe("write");
     const contacts = await callTool(after.access_token, setup, "list_contacts");
     expect(succeeded(contacts), toolText(contacts)).toBe(true);
   }, 120_000);

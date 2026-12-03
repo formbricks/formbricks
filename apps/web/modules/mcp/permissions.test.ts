@@ -75,14 +75,24 @@ const SPEC_CATALOGUE = {
     scopeFamily: "feedbackRecords",
     levels: ["none", "read"],
   },
-  contacts: { name: "Contacts", category: "audience", scopeFamily: "audience", levels: ["none", "read"] },
+  contacts: {
+    name: "Contacts",
+    category: "audience",
+    scopeFamily: "audience",
+    levels: ["none", "read", "write"],
+  },
   contactAttributes: {
     name: "Contact attributes",
     category: "audience",
     scopeFamily: "audience",
-    levels: ["none", "read"],
+    levels: ["none", "read", "write"],
   },
-  segments: { name: "Segments", category: "audience", scopeFamily: "audience", levels: ["none", "read"] },
+  segments: {
+    name: "Segments",
+    category: "audience",
+    scopeFamily: "audience",
+    levels: ["none", "read", "write"],
+  },
   actionClasses: {
     name: "Action classes",
     category: "audience",
@@ -223,7 +233,7 @@ describe("isMcpPermissionRequirement", () => {
 
   test("refuses a level the permission does not offer", () => {
     expect(isMcpPermissionRequirement({ permission: "workflowRuns", level: "write" })).toBe(false);
-    expect(isMcpPermissionRequirement({ permission: "contacts", level: "write" })).toBe(false);
+    expect(isMcpPermissionRequirement({ permission: "actionClasses", level: "write" })).toBe(false);
   });
 
   test("refuses an unknown permission or level", () => {

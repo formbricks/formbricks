@@ -23,7 +23,7 @@ const EVERY_SCOPE = [
   "workflows:write",
   "dashboards:write",
   "feedbackRecords:write",
-  "audience:read",
+  "audience:write",
   "organization:read",
 ];
 const FULL_CAP = getMcpGrantPermissionsForScopes(EVERY_SCOPE);
@@ -107,6 +107,11 @@ describe("getMcpLevelOptions", () => {
       { level: "write", disabled: true },
     ]);
     expect(getMcpLevelOptions(["contacts", "segments"], FULL_CAP)).toEqual([
+      { level: "none", disabled: false },
+      { level: "read", disabled: false },
+      { level: "write", disabled: false },
+    ]);
+    expect(getMcpLevelOptions(["actionClasses"], FULL_CAP)).toEqual([
       { level: "none", disabled: false },
       { level: "read", disabled: false },
     ]);
@@ -211,7 +216,8 @@ describe("presets", () => {
       surveys: "write",
       tags: "write",
       workflowRuns: "read",
-      contacts: "read",
+      contacts: "write",
+      actionClasses: "read",
       // Select all ticks the Organization category too (ENG-7479).
       memberAttributes: "read",
       accessSettings: "read",
