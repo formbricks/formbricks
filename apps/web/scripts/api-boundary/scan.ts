@@ -138,7 +138,24 @@ const opensRegex = (before: string): boolean => {
 const keywordEndsAt = (before: string, j: number): boolean => {
   let start = j;
   while (start > 0 && /[\w$]/.test(before[start - 1])) start--;
-  return REGEX_AFTER_KEYWORDS.has(before.slice(start, j + 1)) && before[start - 1] !== ".";
+  const word = before.slice(start, j + 1);
+  if (!REGEX_AFTER_KEYWORDS.has(word) || before[start - 1] === ".") return false;
+  return word !== "of" || bindsForOf(before, start);
+};
+
+/**
+ * `of` is a keyword only after a for-of binding (`x`, `[a, b]`, `{ a }`); anywhere else it is a name like any
+ * other, so `of / 2` divides.
+ */
+const bindsForOf = (before: string, start: number): boolean => {
+  let j = start - 1;
+  while (j >= 0 && /\s/.test(before[j])) j--;
+  if (j < 0) return false;
+  if (before[j] === "]" || before[j] === "}") return true;
+  if (!/[\w$]/.test(before[j])) return false;
+  let wordStart = j;
+  while (wordStart > 0 && /[\w$]/.test(before[wordStart - 1])) wordStart--;
+  return !REGEX_AFTER_KEYWORDS.has(before.slice(wordStart, j + 1));
 };
 
 /**

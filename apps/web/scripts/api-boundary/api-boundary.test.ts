@@ -186,6 +186,20 @@ export async function save(value: string) {
     );
   });
 
+  test("`of` is a keyword only after a for-of binding; as a name it divides", () => {
+    expect(
+      readServerActions(
+        `"use server";\nconst of = 8;\nconst half = of / 2; const punctuation = /[/*]/; export async function save() {}`
+      )
+    ).toEqual(["save"]);
+    expect(stripComments(`for (const x of /[/*]/.exec(s)) {} // c`)).toBe(
+      `for (const x of /[/*]/.exec(s)) {}  `
+    );
+    expect(stripComments(`for (const [a] of /[/*]/.exec(s)) {} // c`)).toBe(
+      `for (const [a] of /[/*]/.exec(s)) {}  `
+    );
+  });
+
   test("counts exports that follow another statement on the same line", () => {
     expect(readServerActions(`"use server"; export const save = async () => {};`)).toEqual(["save"]);
     expect(
