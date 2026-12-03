@@ -29,16 +29,15 @@ const params = (authentication: TV3Authentication) => ({
   instance: "/api/mcp",
 });
 
-// A workspace as the services return it: full entity. The operation must serialize it down to the DTO.
-const ws = (id: string, name: string, organizationId: string) =>
+// A workspace as the services return it, plus a field the DTO must not carry: the operation serializes
+// it down to the DTO whatever the service hands it.
+const ws = (id: string, name: string, organizationId: string, contactDirectoryId: string | null = null) =>
   ({
     id,
     name,
     organizationId,
-    createdAt: new Date(),
-    updatedAt: new Date(),
+    contactDirectoryId,
     config: { secret: "should-not-leak" },
-    styling: {},
   }) as unknown as Awaited<ReturnType<typeof getWorkspacesByIds>>[number];
 
 describe("listV3Workspaces", () => {
@@ -50,9 +49,9 @@ describe("listV3Workspaces", () => {
   test("session user: aggregates + dedupes across orgs and returns the minimal DTO only", async () => {
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["w1", "w2", "w3"]);
     vi.mocked(getOrganizationScopedWorkspacesByIdsForUser).mockResolvedValue([
-      ws("w1", "Alpha", "org_1"),
-      ws("w2", "Beta", "org_1"),
-      ws("w2", "Beta", "org_1"),
+      ws("w1", "Alpha", "org_1", "dir_1"),
+      ws("w2", "Beta", "org_1", "dir_1"),
+      ws("w2", "Beta", "org_1", "dir_1"),
       ws("w3", "Gamma", "org_2"),
     ]);
 
@@ -61,13 +60,13 @@ describe("listV3Workspaces", () => {
 
     const body = await res.json();
     expect(body.data).toEqual([
-      { id: "w1", name: "Alpha", organizationId: "org_1" },
-      { id: "w2", name: "Beta", organizationId: "org_1" },
-      { id: "w3", name: "Gamma", organizationId: "org_2" },
+      { id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" },
+      { id: "w2", name: "Beta", organizationId: "org_1", contactDirectoryId: "dir_1" },
+      { id: "w3", name: "Gamma", organizationId: "org_2", contactDirectoryId: null },
     ]);
     expect(body.meta.totalCount).toBe(3);
     // Only the DTO fields — no config/styling/entity internals leak.
-    expect(Object.keys(body.data[0])).toEqual(["id", "name", "organizationId"]);
+    expect(Object.keys(body.data[0])).toEqual(["id", "name", "organizationId", "contactDirectoryId"]);
     expect(lookupAuthorizedWorkspaceIds).toHaveBeenCalledExactlyOnceWith({ id: "user_1", type: "user" });
     expect(getOrganizationScopedWorkspacesByIdsForUser).toHaveBeenCalledExactlyOnceWith("user_1", [
       "w1",
@@ -113,12 +112,14 @@ describe("listV3Workspaces", () => {
       ],
     } as unknown as TV3Authentication;
     vi.mocked(lookupAuthorizedWorkspaceIds).mockResolvedValue(["w1", "w9"]);
-    vi.mocked(getWorkspacesByIds).mockResolvedValue([ws("w1", "Alpha", "org_1")]);
+    vi.mocked(getWorkspacesByIds).mockResolvedValue([ws("w1", "Alpha", "org_1", "dir_1")]);
 
     const res = await listV3Workspaces(params(keyAuth));
     const body = await res.json();
 
-    expect(body.data).toEqual([{ id: "w1", name: "Alpha", organizationId: "org_1" }]);
+    expect(body.data).toEqual([
+      { id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" },
+    ]);
     expect(getWorkspacesByIds).toHaveBeenCalledExactlyOnceWith("org_1", ["w1", "w9"]);
     // API-key path must never use the user membership resolver.
     expect(getOrganizationScopedWorkspacesByIdsForUser).not.toHaveBeenCalled();

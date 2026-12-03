@@ -1,0 +1,102 @@
+get:
+  operationId: listContactDirectoriesV3
+  summary: List contact directories
+  description: >
+    Returns the organization's contact directories, archived ones included, oldest first, each with its
+    linked workspaces and contact count. Never returns contacts. Needs the Contact directories permission
+    (read): an Owner or Manager session, or an API key of `organizationId` with Contact directories read
+    or write. An API key may only name its own organization. Workspace permissions alone answer **403**.
+
+
+    **Pagination is keyset** on `createdAt` and `id`. The `cursor` is opaque and bound to the organization
+    it was issued for; changing it answers **400**. `meta.nextCursor` being `null` is the only
+    end-of-collection signal.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - in: query
+      name: organizationId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Organization identifier. An API key only ever reaches its own organization.
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 50
+      description: Page size (max 250). Treat `meta.nextCursor` as the only end-of-collection signal.
+    - $ref: ../components/parameters/CursorQuery.yml
+  responses:
+    "200":
+      description: Contact directories retrieved successfully
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/ContactDirectoryResource.yml
+              meta:
+                $ref: ../components/schemas/ContactDirectoryListMeta.yml
+          examples:
+            page:
+              summary: One shared directory and one archived directory
+              value:
+                data:
+                  - id: clcd1234567890123456789012
+                    organizationId: clorg123456789012345678901
+                    name: Northwind EU
+                    matchingKey: email
+                    isArchived: false
+                    workspaces:
+                      - id: clws1234567890123456789012
+                        name: HCP portal
+                      - id: clws2234567890123456789012
+                        name: Patient app
+                    contactCount: 18402
+                    createdAt: "2026-11-02T09:00:00.000Z"
+                    updatedAt: "2026-11-20T14:12:00.000Z"
+                  - id: clcd2234567890123456789012
+                    organizationId: clorg123456789012345678901
+                    name: Legacy CRM import
+                    matchingKey: userId
+                    isArchived: true
+                    workspaces: []
+                    contactCount: 312
+                    createdAt: "2026-11-03T10:00:00.000Z"
+                    updatedAt: "2026-11-28T08:30:00.000Z"
+                meta:
+                  limit: 50
+                  nextCursor: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

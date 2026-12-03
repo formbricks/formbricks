@@ -36,6 +36,24 @@ const selectWorkspace = {
   customHeadScripts: true,
 };
 
+/**
+ * What a workspace list returns about each workspace: its name, its organization and the contact directory
+ * it uses (null when it has none). Never its configuration, styling or scripts.
+ */
+export type TWorkspaceSummary = {
+  id: string;
+  name: string;
+  organizationId: string;
+  contactDirectoryId: string | null;
+};
+
+const selectWorkspaceSummary = {
+  id: true,
+  name: true,
+  organizationId: true,
+  contactDirectoryId: true,
+} as const;
+
 export const getUserWorkspaces = reactCache(
   async (userId: string, organizationId: string, page?: number): Promise<TWorkspace[]> => {
     validateInputs([userId, ZString], [organizationId, ZId], [page, ZOptionalNumber]);
@@ -102,7 +120,7 @@ export const getWorkspaces = reactCache(
  * discarding foreign-organization rows afterwards.
  */
 export const getWorkspacesByIds = reactCache(
-  async (organizationId: string, workspaceIds: string[]): Promise<TWorkspace[]> => {
+  async (organizationId: string, workspaceIds: string[]): Promise<TWorkspaceSummary[]> => {
     validateInputs([organizationId, ZId], [workspaceIds, ZId.array()]);
 
     if (workspaceIds.length === 0) return [];
@@ -113,7 +131,7 @@ export const getWorkspacesByIds = reactCache(
           id: { in: workspaceIds },
           organizationId,
         },
-        select: selectWorkspace,
+        select: selectWorkspaceSummary,
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
@@ -131,7 +149,7 @@ export const getWorkspacesByIds = reactCache(
  * membership before returning application data, and never re-evaluates roles or team grants.
  */
 export const getOrganizationScopedWorkspacesByIdsForUser = reactCache(
-  async (userId: string, workspaceIds: string[]): Promise<TWorkspace[]> => {
+  async (userId: string, workspaceIds: string[]): Promise<TWorkspaceSummary[]> => {
     validateInputs([userId, ZId], [workspaceIds, ZId.array()]);
     if (workspaceIds.length === 0) return [];
 
@@ -141,7 +159,7 @@ export const getOrganizationScopedWorkspacesByIdsForUser = reactCache(
           id: { in: workspaceIds },
           organization: { memberships: { some: { userId } } },
         },
-        select: selectWorkspace,
+        select: selectWorkspaceSummary,
       });
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {

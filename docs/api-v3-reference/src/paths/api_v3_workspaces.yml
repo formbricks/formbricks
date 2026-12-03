@@ -1,0 +1,84 @@
+get:
+  operationId: listWorkspacesV3
+  summary: List workspaces
+  description: >
+    Returns every workspace the caller can access, ordered by name, each with the contact directory it
+    uses (`contactDirectoryId`, `null` when it has none). For a session, the workspaces of every
+    organization the user belongs to that they can read, plus those where they are a Dashboard Viewer;
+    for an API key, the workspaces of its organization it holds a permission on. Takes no input: any
+    query parameter answers **400**.
+
+
+    **Not paginated.** A caller's workspaces are bounded by its memberships or key grants, so the whole
+    list comes back at once: `meta.nextCursor` is always `null` and `meta.totalCount` counts the list.
+  tags:
+    - V3 Workspaces
+  responses:
+    "200":
+      description: Workspaces retrieved successfully
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/WorkspaceListItem.yml
+              meta:
+                type: object
+                additionalProperties: false
+                required:
+                  - nextCursor
+                  - totalCount
+                properties:
+                  nextCursor:
+                    type: "null"
+                    description: Always `null`; the list is not paginated.
+                  totalCount:
+                    type: integer
+                    minimum: 0
+          examples:
+            workspaces:
+              summary: Two workspaces sharing a contact directory, and one without
+              value:
+                data:
+                  - id: clws1234567890123456789012
+                    name: HCP portal
+                    organizationId: clorg123456789012345678901
+                    contactDirectoryId: clcd1234567890123456789012
+                  - id: clws3234567890123456789012
+                    name: Internal pulse
+                    organizationId: clorg123456789012345678901
+                    contactDirectoryId: null
+                  - id: clws2234567890123456789012
+                    name: Patient app
+                    organizationId: clorg123456789012345678901
+                    contactDirectoryId: clcd1234567890123456789012
+                meta:
+                  nextCursor: null
+                  totalCount: 3
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

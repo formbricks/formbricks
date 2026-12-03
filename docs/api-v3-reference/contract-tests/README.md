@@ -98,6 +98,10 @@ Three things to know before reading the result:
   Dashboards in the licence. `read.organizationId` points them at the seed organization, so each is
   checked against its documented 403 on a real organization; their 200/409/422 shapes are covered by
   the unit suites.
+- **The contact directory reads run against real data** (ENG-7746). The seed key holds Contact
+  directories read (`seed.ts`), `read.organizationId` names the seed organization for the list, and
+  `read.contactDirectoryId` names the seed workspace's directory for the single read. Both need
+  Contacts in the licence, which CI's licence grants.
 - **Rate limiting.** Set `RATE_LIMITING_DISABLED=1`, otherwise a burst of cases can turn into
   documented-but-uninteresting 429s.
 

@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Creatives, V3 Responses, V3 Contact Directories — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 /**
@@ -1662,6 +1662,38 @@ export const zCreativeStats = z.strictObject({
 export type CreativeStatsZodType = z.infer<typeof zCreativeStats>;
 
 /**
+ * A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0065). The resource describes the directory itself and never carries its contacts, only how many it holds.
+ */
+export const zContactDirectoryResource = z.strictObject({
+  id: z.cuid2(),
+  organizationId: z.cuid2(),
+  name: z.string().min(1),
+  matchingKey: z.enum(["email", "userId"]),
+  isArchived: z.boolean(),
+  workspaces: z.array(
+    z.strictObject({
+      id: z.cuid2(),
+      name: z.string(),
+    })
+  ),
+  contactCount: z.int().gte(0),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type ContactDirectoryResourceZodType = z.infer<typeof zContactDirectoryResource>;
+
+/**
+ * The list `meta` for contact directories — pagination only.
+ */
+export const zContactDirectoryListMeta = z.strictObject({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+});
+
+export type ContactDirectoryListMetaZodType = z.infer<typeof zContactDirectoryListMeta>;
+
+/**
  * Workspace identifier. This is the canonical container ID for v3 APIs.
  */
 export const zWorkspaceIdQuery = z.cuid2();
@@ -1723,6 +1755,13 @@ export type ResponseIdPathZodType = z.infer<typeof zResponseIdPath>;
 export const zCreativeIdPath = z.cuid2();
 
 export type CreativeIdPathZodType = z.infer<typeof zCreativeIdPath>;
+
+/**
+ * Contact directory identifier.
+ */
+export const zContactDirectoryIdPath = z.cuid2();
+
+export type ContactDirectoryIdPathZodType = z.infer<typeof zContactDirectoryIdPath>;
 
 export const zGetResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
@@ -1883,3 +1922,17 @@ export const zGetCreativeStatsV3Query = z.object({
 });
 
 export type GetCreativeStatsV3QueryZodType = z.infer<typeof zGetCreativeStatsV3Query>;
+
+export const zListContactDirectoriesV3Query = z.object({
+  organizationId: z.cuid2(),
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+});
+
+export type ListContactDirectoriesV3QueryZodType = z.infer<typeof zListContactDirectoriesV3Query>;
+
+export const zGetContactDirectoryV3Path = z.object({
+  contactDirectoryId: z.cuid2(),
+});
+
+export type GetContactDirectoryV3PathZodType = z.infer<typeof zGetContactDirectoryV3Path>;

@@ -20,6 +20,8 @@ info:
 
     **Member attributes**: an organization's Member attribute keys (**GET**, **POST /api/v3/organizations/{organizationId}/member-attribute-keys**; **GET**, **PATCH**, **DELETE /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}**) and members' values for them (**GET /api/v3/organizations/{organizationId}/member-attributes**, **PUT /api/v3/organizations/{organizationId}/member-attributes/bulk**), which Dashboard Viewer access matches on. Owners and Managers, or an API key with Access Control read or write; they need Access Control and Dashboards.
 
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact directory holds the contacts, attribute keys and segments that every workspace linked to it shares. The directories themselves (**GET /api/v3/contact-directories**, **GET /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories permission: Owners and Managers, or an API key with Contact directories read or write. That permission never reaches contacts, and workspace permissions never reach the directories. They need Contacts on the organization's plan.
+
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
 
     **Charts and dashboards**: charts on a Feedback Dataset (**GET**, **POST /api/v3/charts**; **GET**, **PATCH**, **DELETE /api/v3/charts/{chartId}**; **POST /api/v3/charts/{chartId}/duplicate**), their numbers (**GET /api/v3/charts/{chartId}/data**, **POST /api/v3/charts/preview**), the field catalog (**GET /api/v3/charts/fields**, **GET /api/v3/charts/fields/{field}/values**), and dashboards (**GET**, **POST /api/v3/dashboards**; **GET**, **PATCH**, **PUT**, **DELETE /api/v3/dashboards/{dashboardId}**; **POST /api/v3/dashboards/{dashboardId}/duplicate**; its pages (**POST /api/v3/dashboards/{dashboardId}/pages**; **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/pages/{pageId}**); **POST /api/v3/dashboards/{dashboardId}/widgets**; **GET**, **PATCH**, **DELETE /api/v3/dashboards/{dashboardId}/widgets/{widgetId}**; a widget's numbers through its dashboard, **GET /api/v3/dashboards/{dashboardId}/charts/{chartId}/data**; a dashboard filter's values, **GET /api/v3/dashboards/{dashboardId}/filters/{filterId}/values**; the embedded-data fields its filters can use, **GET /api/v3/dashboards/{dashboardId}/filter-fields**).
@@ -8034,6 +8036,85 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
+  /api/v3/workspaces:
+    get:
+      operationId: listWorkspacesV3
+      summary: List workspaces
+      description: |
+        Returns every workspace the caller can access, ordered by name, each with the contact directory it uses (`contactDirectoryId`, `null` when it has none). For a session, the workspaces of every organization the user belongs to that they can read, plus those where they are a Dashboard Viewer; for an API key, the workspaces of its organization it holds a permission on. Takes no input: any query parameter answers **400**.
+
+        **Not paginated.** A caller's workspaces are bounded by its memberships or key grants, so the whole list comes back at once: `meta.nextCursor` is always `null` and `meta.totalCount` counts the list.
+      tags:
+        - V3 Workspaces
+      responses:
+        '200':
+          description: Workspaces retrieved successfully
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WorkspaceListItem'
+                  meta:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - nextCursor
+                      - totalCount
+                    properties:
+                      nextCursor:
+                        type: 'null'
+                        description: Always `null`; the list is not paginated.
+                      totalCount:
+                        type: integer
+                        minimum: 0
+              examples:
+                workspaces:
+                  summary: Two workspaces sharing a contact directory, and one without
+                  value:
+                    data:
+                      - id: clws1234567890123456789012
+                        name: HCP portal
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: clcd1234567890123456789012
+                      - id: clws3234567890123456789012
+                        name: Internal pulse
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: null
+                      - id: clws2234567890123456789012
+                        name: Patient app
+                        organizationId: clorg123456789012345678901
+                        contactDirectoryId: clcd1234567890123456789012
+                    meta:
+                      nextCursor: null
+                      totalCount: 3
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
   /api/v3/workspaces/{workspaceId}/custom-css:
     get:
       operationId: getWorkspaceCustomCssV3
@@ -8188,6 +8269,166 @@ paths:
                       line: 3
                       column: 1
                       reason: Unexpected end of input
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories:
+    get:
+      operationId: listContactDirectoriesV3
+      summary: List contact directories
+      description: |
+        Returns the organization's contact directories, archived ones included, oldest first, each with its linked workspaces and contact count. Never returns contacts. Needs the Contact directories permission (read): an Owner or Manager session, or an API key of `organizationId` with Contact directories read or write. An API key may only name its own organization. Workspace permissions alone answer **403**.
+
+        **Pagination is keyset** on `createdAt` and `id`. The `cursor` is opaque and bound to the organization it was issued for; changing it answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization identifier. An API key only ever reaches its own organization.
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size (max 250). Treat `meta.nextCursor` as the only end-of-collection signal.
+        - $ref: '#/components/parameters/CursorQuery'
+      responses:
+        '200':
+          description: Contact directories retrieved successfully
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ContactDirectoryResource'
+                  meta:
+                    $ref: '#/components/schemas/ContactDirectoryListMeta'
+              examples:
+                page:
+                  summary: One shared directory and one archived directory
+                  value:
+                    data:
+                      - id: clcd1234567890123456789012
+                        organizationId: clorg123456789012345678901
+                        name: Northwind EU
+                        matchingKey: email
+                        isArchived: false
+                        workspaces:
+                          - id: clws1234567890123456789012
+                            name: HCP portal
+                          - id: clws2234567890123456789012
+                            name: Patient app
+                        contactCount: 18402
+                        createdAt: '2026-11-02T09:00:00.000Z'
+                        updatedAt: '2026-11-20T14:12:00.000Z'
+                      - id: clcd2234567890123456789012
+                        organizationId: clorg123456789012345678901
+                        name: Legacy CRM import
+                        matchingKey: userId
+                        isArchived: true
+                        workspaces: []
+                        contactCount: 312
+                        createdAt: '2026-11-03T10:00:00.000Z'
+                        updatedAt: '2026-11-28T08:30:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/contact-directories/{contactDirectoryId}:
+    get:
+      operationId: getContactDirectoryV3
+      summary: Get a contact directory
+      description: |
+        Returns one contact directory with its linked workspaces and contact count. Never returns contacts. Same access as the list: the Contact directories permission (read) in the directory's organization. A directory that does not exist, or that the caller can't reach, answers **403**. Takes no query parameters: any query parameter answers **400**.
+      tags:
+        - V3 Contact Directories
+      parameters:
+        - $ref: '#/components/parameters/ContactDirectoryIdPath'
+      responses:
+        '200':
+          description: The contact directory
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ContactDirectoryResource'
+              examples:
+                directory:
+                  summary: A directory two workspaces share
+                  value:
+                    data:
+                      id: clcd1234567890123456789012
+                      organizationId: clorg123456789012345678901
+                      name: Northwind EU
+                      matchingKey: email
+                      isArchived: false
+                      workspaces:
+                        - id: clws1234567890123456789012
+                          name: HCP portal
+                        - id: clws2234567890123456789012
+                          name: Patient app
+                      contactCount: 18402
+                      createdAt: '2026-11-02T09:00:00.000Z'
+                      updatedAt: '2026-11-20T14:12:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3ContactDirectoriesForbidden'
         '429':
           $ref: '#/components/responses/V3TooManyRequests'
         '500':
@@ -19811,6 +20052,30 @@ components:
           type: integer
           minimum: 0
           description: Responses currently carrying this tag. `0` when the tag exists but has never been applied.
+    WorkspaceListItem:
+      type: object
+      additionalProperties: false
+      description: A workspace the caller can access, and the contact directory it uses.
+      required:
+        - id
+        - name
+        - organizationId
+        - contactDirectoryId
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+        organizationId:
+          type: string
+          format: cuid2
+        contactDirectoryId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The contact directory the workspace uses, or `null` when it has none. Its contacts, attribute keys and segments are shared with every other workspace linked to the same directory.
     WorkspaceCustomCssResource:
       type: object
       description: 'A workspace''s shared survey CSS (ENG-3641): editable source for authorized readers, never compiled output. It applies to every survey in the workspace, beneath each survey''s own CSS.'
@@ -19865,6 +20130,70 @@ components:
             - type: 'null'
           description: Replaces both fields. `null` clears all workspace CSS. Adding or editing CSS needs the Scale plan on Formbricks Cloud; clearing either field or all CSS never does.
       additionalProperties: false
+    ContactDirectoryResource:
+      type: object
+      additionalProperties: false
+      description: 'A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0065). The resource describes the directory itself and never carries its contacts, only how many it holds.'
+      required:
+        - id
+        - organizationId
+        - name
+        - matchingKey
+        - isArchived
+        - workspaces
+        - contactCount
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        organizationId:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          description: Unique within the organization, ignoring case.
+        matchingKey:
+          type: string
+          enum:
+            - email
+            - userId
+          description: The attribute a contact is matched on when contacts are added or imported. Set when the directory is created and never changes.
+        isArchived:
+          type: boolean
+          description: An archived directory has no linked workspaces.
+        workspaces:
+          type: array
+          description: The workspaces linked to the directory, by name.
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: cuid2
+              name:
+                type: string
+        contactCount:
+          type: integer
+          minimum: 0
+          description: How many contacts the directory holds.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    ContactDirectoryListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+      unevaluatedProperties: false
+      description: The list `meta` for contact directories — pagination only.
     MemberAttributeKeyListItem:
       type: object
       additionalProperties: false
@@ -21231,6 +21560,21 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3ContactDirectoriesForbidden:
+      description: 'Forbidden, `code: forbidden`. Returned when the caller is not an Owner or Manager of the organization, when an API key belongs to another organization or lacks the Contact directories permission (Contact directories read for reads), when an MCP grant does not select the whole organization, when the contact directory does not exist in a reachable organization (404 is not used, to avoid leaking existence), or when the organization''s plan does not include Contacts — checked after authorization, so a caller without access never learns the organization''s plan. Workspace permissions alone never grant access.'
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
     V3MemberAttributesForbidden:
       description: 'Forbidden. `code: forbidden` when the caller is not an Owner or Manager of the organization (or, for writes, is below the organization''s user-management floor), when an API key belongs to another organization or lacks Access Control read (reads) or write (writes), or when the key named does not exist in the organization (404 is not used, to avoid leaking existence). `code: member_attributes_plan_required` when the caller is authorized but the organization does not have Access Control and Dashboards — checked after authorization, so a caller without access never learns the organization''s plan.'
       headers:
@@ -21576,6 +21920,14 @@ components:
         type: string
         format: cuid2
       description: Workspace identifier.
+    ContactDirectoryIdPath:
+      in: path
+      name: contactDirectoryId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Contact directory identifier.
     OrganizationIdPath:
       in: path
       name: organizationId

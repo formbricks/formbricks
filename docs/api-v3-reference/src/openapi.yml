@@ -75,6 +75,16 @@ info:
     Control and Dashboards.
 
 
+    **Workspaces and contact directories**: **GET /api/v3/workspaces** lists the workspaces the caller
+    can access, each with `contactDirectoryId`, the contact directory it uses (or `null`). A contact
+    directory holds the contacts, attribute keys and segments that every workspace linked to it shares.
+    The directories themselves (**GET /api/v3/contact-directories**, **GET
+    /api/v3/contact-directories/{contactDirectoryId}**) need the organization-level Contact directories
+    permission: Owners and Managers, or an API key with Contact directories read or write. That
+    permission never reaches contacts, and workspace permissions never reach the directories. They need
+    Contacts on the organization's plan.
+
+
     **Dashboard access**: a Feedback Dataset's Dashboard Viewer access (**GET**, **PUT
     /api/v3/feedback-datasets/{datasetId}/dashboard-viewer-access**) and a team's dashboard limits
     (**GET**, **PUT /api/v3/teams/{teamId}/dashboard-limits**). Same access and plan as Member attributes.
@@ -551,8 +561,14 @@ paths:
     $ref: paths/api_v3_tags_{tagId}.yml
   /api/v3/tags/{tagId}/merge:
     $ref: paths/api_v3_tags_{tagId}_merge.yml
+  /api/v3/workspaces:
+    $ref: paths/api_v3_workspaces.yml
   /api/v3/workspaces/{workspaceId}/custom-css:
     $ref: paths/api_v3_workspaces_{workspaceId}_custom-css.yml
+  /api/v3/contact-directories:
+    $ref: paths/api_v3_contact-directories.yml
+  /api/v3/contact-directories/{contactDirectoryId}:
+    $ref: paths/api_v3_contact-directories_{contactDirectoryId}.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:

@@ -1,0 +1,65 @@
+get:
+  operationId: getContactDirectoryV3
+  summary: Get a contact directory
+  description: >
+    Returns one contact directory with its linked workspaces and contact count. Never returns contacts.
+    Same access as the list: the Contact directories permission (read) in the directory's organization.
+    A directory that does not exist, or that the caller can't reach, answers **403**. Takes no query
+    parameters: any query parameter answers **400**.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  responses:
+    "200":
+      description: The contact directory
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactDirectoryResource.yml
+          examples:
+            directory:
+              summary: A directory two workspaces share
+              value:
+                data:
+                  id: clcd1234567890123456789012
+                  organizationId: clorg123456789012345678901
+                  name: Northwind EU
+                  matchingKey: email
+                  isArchived: false
+                  workspaces:
+                    - id: clws1234567890123456789012
+                      name: HCP portal
+                    - id: clws2234567890123456789012
+                      name: Patient app
+                  contactCount: 18402
+                  createdAt: "2026-11-02T09:00:00.000Z"
+                  updatedAt: "2026-11-20T14:12:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

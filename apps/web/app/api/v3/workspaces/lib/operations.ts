@@ -7,7 +7,11 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import type { TAuthorizationActor } from "@/lib/authorization";
 import { lookupAuthorizedWorkspaceIds } from "@/lib/authorization/resource-list";
 import { AuthzedError } from "@/lib/authzed/errors";
-import { getOrganizationScopedWorkspacesByIdsForUser, getWorkspacesByIds } from "@/lib/workspace/service";
+import {
+  type TWorkspaceSummary,
+  getOrganizationScopedWorkspacesByIdsForUser,
+  getWorkspacesByIds,
+} from "@/lib/workspace/service";
 import { listDashboardViewerWorkspacesForUser } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 
 type TListV3WorkspacesParams = {
@@ -16,25 +20,27 @@ type TListV3WorkspacesParams = {
   instance: string;
 };
 
-/** Minimal DTO — never return the raw Workspace entity (no config/env/styling internals). */
+/**
+ * Minimal DTO — never return the raw Workspace entity (no config/env/styling internals). `contactDirectoryId`
+ * is the contact directory the workspace uses, or null: how a caller with only workspace permissions finds
+ * its contacts (ADR 0065).
+ */
 type TV3WorkspaceListItem = {
   id: string;
   name: string;
   organizationId: string;
+  contactDirectoryId: string | null;
 };
 
 type TResolvedWorkspaceList = Readonly<{
   items: ReadonlyArray<TV3WorkspaceListItem>;
 }>;
 
-const serializeV3WorkspaceListItem = (workspace: {
-  id: string;
-  name: string;
-  organizationId: string;
-}): TV3WorkspaceListItem => ({
+const serializeV3WorkspaceListItem = (workspace: TWorkspaceSummary): TV3WorkspaceListItem => ({
   id: workspace.id,
   name: workspace.name,
   organizationId: workspace.organizationId,
+  contactDirectoryId: workspace.contactDirectoryId,
 });
 
 /** Session user's accessible workspaces from one authoritative `LookupResources(workspace, read)`. */

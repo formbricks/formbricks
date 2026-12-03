@@ -476,10 +476,14 @@ async function seedApiKey(organizationId: string, workspaceId: string, secret: s
 
   // Keyed on the fixed seed id, not on `lookupHash`: re-seeding with a different `SEED_API_KEY`
   // produces a different lookup hash, which would miss the row and then collide on the id.
-  // Workspace-scoped access only. The organization-level grants exist for the RBAC endpoints, which
-  // nothing driving the seeded data needs — no reason for this key to carry them. Shared by both
+  // Workspace-scoped access, plus Contact directories read so the contract tests check the contact
+  // directory reads against the seeded directory rather than only their 403. No Access Control: the RBAC
+  // endpoints are nothing the seeded data needs, and no write at organization level. Shared by both
   // branches below so they cannot drift.
-  const seedApiKeyOrgAccess = { accessControl: { read: false, write: false } };
+  const seedApiKeyOrgAccess = {
+    accessControl: { read: false, write: false },
+    contactDirectories: { read: true, write: false },
+  };
 
   const apiKey = await prisma.apiKey.upsert({
     where: { id: SEED_IDS.API_KEY },

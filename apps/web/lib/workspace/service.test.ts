@@ -459,7 +459,7 @@ describe("Workspace Service", () => {
         id: { in: workspaceIds },
         organizationId,
       },
-      select: expect.any(Object),
+      select: { id: true, name: true, organizationId: true, contactDirectoryId: true },
     });
   });
 
@@ -482,7 +482,7 @@ describe("Workspace Service", () => {
         id: { in: workspaceIds },
         organization: { memberships: { some: { userId } } },
       },
-      select: expect.any(Object),
+      select: { id: true, name: true, organizationId: true, contactDirectoryId: true },
     });
   });
 

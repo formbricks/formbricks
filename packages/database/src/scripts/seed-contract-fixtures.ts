@@ -789,6 +789,14 @@ async function main(): Promise<void> {
   if (!workspace) {
     throw new Error(`Workspace ${SEED_IDS.WORKSPACE} is missing — run \`db:seed\` before this script.`);
   }
+  // `db:seed` links the workspace to a contact directory of its own; the contact directory operations
+  // read it, and every contacts fixture below lands in it.
+  const contactDirectoryId = workspace.contactDirectoryId;
+  if (!contactDirectoryId) {
+    throw new Error(
+      `Workspace ${SEED_IDS.WORKSPACE} has no contact directory — re-run \`db:seed\` before this script.`
+    );
+  }
 
   await seedSurvey(CONTRACT_IDS.SURVEY_READ, "Contract fixture — read", false);
   await seedSurveyLanguages(CONTRACT_IDS.SURVEY_READ, READ_SURVEY_LANGUAGES);
@@ -999,6 +1007,9 @@ async function main(): Promise<void> {
       // Access Control grant (seed.ts), so they are checked against their documented 403 on a real
       // organization rather than a generated id.
       organizationId: SEED_IDS.ORGANIZATION,
+      // The seed workspace's directory. The seed key holds Contact directories read (seed.ts), so the
+      // contact directory reads are checked against a real directory, not only their documented 403.
+      contactDirectoryId,
     },
     operations: {
       getResponseV3: { path: { responseId: CONTRACT_IDS.RESPONSE_READ } },
