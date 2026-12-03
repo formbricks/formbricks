@@ -503,6 +503,33 @@ describe("updating an attribute key", () => {
     });
   });
 
+  test("is audited from the key as the update found it under its lock", async () => {
+    const key = await insertKey();
+    const auditLog = {} as TV3AuditLog;
+    let update: Promise<Response> | undefined;
+
+    // A write holding the key changes its description; the rename, started meanwhile, must audit the key
+    // it changed, not the one it read before the lock.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = ${key.id} FOR UPDATE`;
+        await tx.contactAttributeKey.update({
+          where: { id: key.id },
+          data: { description: "Changed meanwhile" },
+        });
+        update = patch(keyAuth("writeA"), layout.directoryD, key.id, { name: "Renamed" }, auditLog);
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect((await update)?.status).toBe(200);
+    expect(auditLog).toMatchObject({
+      oldObject: expect.objectContaining({ name: "Plan", description: "Changed meanwhile" }),
+      newObject: expect.objectContaining({ name: "Renamed", description: "Changed meanwhile" }),
+    });
+  });
+
   test("the current expectedUpdatedAt goes through", async () => {
     const key = await insertKey();
     const response = await patch(keyAuth("writeA"), layout.directoryD, key.id, {

@@ -28,7 +28,7 @@ import {
   createContactAttributeKey,
   deleteContactAttributeKey,
   selectContactAttributeKey,
-  updateContactAttributeKey,
+  updateContactAttributeKeyReturningBefore,
 } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import { type TV3ContactAttributeKeyResource, serializeV3ContactAttributeKey } from "../serializers";
@@ -290,16 +290,21 @@ export async function patchV3ContactAttributeKey({
     if (readOnly.length > 0) return invalidKey(context, readOnly);
     if (Object.keys(data).length === 0) return successResponse(stored, { requestId });
 
-    let updated: Awaited<ReturnType<typeof updateContactAttributeKey>>;
+    let written: Awaited<ReturnType<typeof updateContactAttributeKeyReturningBefore>>;
     try {
-      updated = await updateContactAttributeKey(contactAttributeKeyId, access.workspaceIds[0], data, {
-        expectedDirectoryId: access.contactDirectoryId,
-        // The precondition, repeated under the key's lock, so a change committed since the check above
-        // still refuses the write.
-        ...(body.expectedUpdatedAt === undefined
-          ? {}
-          : { expectedUpdatedAt: new Date(body.expectedUpdatedAt) }),
-      });
+      written = await updateContactAttributeKeyReturningBefore(
+        contactAttributeKeyId,
+        access.workspaceIds[0],
+        data,
+        {
+          expectedDirectoryId: access.contactDirectoryId,
+          // The precondition, repeated under the key's lock, so a change committed since the check above
+          // still refuses the write.
+          ...(body.expectedUpdatedAt === undefined
+            ? {}
+            : { expectedUpdatedAt: new Date(body.expectedUpdatedAt) }),
+        }
+      );
     } catch (error) {
       if (error instanceof ContactAttributeKeyStaleError) {
         return staleProblem(body.expectedUpdatedAt, error.currentUpdatedAt, context);
@@ -309,9 +314,10 @@ export async function patchV3ContactAttributeKey({
       throw error;
     }
 
-    const resource = serializeV3ContactAttributeKey(updated);
+    // Both sides as read under the key's lock: a write committed since the read above is in `before`.
+    const resource = serializeV3ContactAttributeKey(written.after);
     recordAudit(auditLog, access.organizationId, contactAttributeKeyId, {
-      oldObject: stored,
+      oldObject: serializeV3ContactAttributeKey(written.before),
       newObject: resource,
     });
     return successResponse(resource, { requestId });

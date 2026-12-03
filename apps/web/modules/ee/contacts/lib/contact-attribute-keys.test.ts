@@ -15,6 +15,7 @@ import {
   getContactAttributeKeys,
   getContactAttributeKeysOfDirectory,
   updateContactAttributeKey,
+  updateContactAttributeKeyReturningBefore,
 } from "./contact-attribute-keys";
 import { ContactDirectoryMissingError, requireWorkspaceContactDirectory } from "./contact-directory";
 
@@ -29,6 +30,7 @@ vi.mock("@formbricks/database", () => ({
       count: vi.fn(),
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       findFirst: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
@@ -344,6 +346,26 @@ describe("updateContactAttributeKey", () => {
       select: expect.any(Object),
     });
     expect(result).toEqual({ ...updated, workspaceId });
+  });
+
+  test("returns the key as it was, read after the key's lock, and as saved", async () => {
+    const id = "custom-id";
+    lockedKey({ type: "custom" });
+    const before = { id, key: "plan", type: "custom", name: "Plan", description: "Old" };
+    const after = { ...before, name: "Tier" };
+    vi.mocked(prisma.contactAttributeKey.findUniqueOrThrow).mockResolvedValue(
+      before as unknown as ContactAttributeKey
+    );
+    vi.mocked(prisma.contactAttributeKey.update).mockResolvedValue(after as unknown as ContactAttributeKey);
+
+    const result = await updateContactAttributeKeyReturningBefore(id, workspaceId, { name: "Tier" });
+
+    expect(result).toEqual({ before: { ...before, workspaceId }, after: { ...after, workspaceId } });
+    const lockOrder = vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0];
+    const readOrder = vi.mocked(prisma.contactAttributeKey.findUniqueOrThrow).mock.invocationCallOrder[0];
+    const updateOrder = vi.mocked(prisma.contactAttributeKey.update).mock.invocationCallOrder[0];
+    expect(lockOrder).toBeLessThan(readOrder);
+    expect(readOrder).toBeLessThan(updateOrder);
   });
 });
 

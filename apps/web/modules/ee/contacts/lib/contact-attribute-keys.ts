@@ -242,6 +242,41 @@ type TKeyWriteOptions = {
   expectedUpdatedAt?: Date;
 };
 
+/**
+ * Updates a key of the workspace's contact directory and returns it as it was and as saved, both read under
+ * the key's lock, so an audit's `before` is the row this write changed (ENG-7746).
+ * `ResourceNotFoundError` for any other key.
+ */
+export const updateContactAttributeKeyReturningBefore = async (
+  id: string,
+  workspaceId: string,
+  data: {
+    name?: string;
+    description?: string | null;
+  },
+  options: TKeyWriteOptions = {}
+): Promise<{ before: TContactAttributeKey; after: TContactAttributeKey }> => {
+  const { before, after } = await writeCustomKeyOfWorkspace(
+    id,
+    workspaceId,
+    "update",
+    async (tx) => ({
+      before: await tx.contactAttributeKey.findUniqueOrThrow({
+        where: { id },
+        select: selectContactAttributeKey,
+      }),
+      after: await tx.contactAttributeKey.update({
+        where: { id },
+        data: { name: data.name, description: data.description },
+        select: selectContactAttributeKey,
+      }),
+    }),
+    options
+  );
+
+  return { before: withCallerWorkspace(before, workspaceId), after: withCallerWorkspace(after, workspaceId) };
+};
+
 /** Updates a key of the workspace's contact directory; `ResourceNotFoundError` for any other key. */
 export const updateContactAttributeKey = async (
   id: string,
@@ -251,22 +286,8 @@ export const updateContactAttributeKey = async (
     description?: string | null;
   },
   options: TKeyWriteOptions = {}
-): Promise<TContactAttributeKey> => {
-  const updatedKey = await writeCustomKeyOfWorkspace(
-    id,
-    workspaceId,
-    "update",
-    (tx) =>
-      tx.contactAttributeKey.update({
-        where: { id },
-        data: { name: data.name, description: data.description },
-        select: selectContactAttributeKey,
-      }),
-    options
-  );
-
-  return withCallerWorkspace(updatedKey, workspaceId);
-};
+): Promise<TContactAttributeKey> =>
+  (await updateContactAttributeKeyReturningBefore(id, workspaceId, data, options)).after;
 
 /**
  * Deletes a key of the workspace's contact directory; `ResourceNotFoundError` for any other key, and
