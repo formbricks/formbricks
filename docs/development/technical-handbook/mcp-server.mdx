@@ -129,7 +129,7 @@ Supported scopes:
 | `dashboards:read`       | `list_dashboards`, `get_dashboard`, `list_charts`, `get_chart`; with `feedbackRecords:read`, `list_chart_fields`, `get_chart_data`, `list_dashboard_filter_fields`, `list_dashboard_filter_values`, `preview_chart`, `list_chart_field_values` (a Dashboard viewer's token reads `get_chart_data` with a `dashboardId`, `list_dashboard_filter_fields` and `list_dashboard_filter_values` on `dashboards:read` alone) |
 | `dashboards:write`      | `create_chart`, `update_chart`, `duplicate_chart`, `create_dashboard`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page`; with `dashboards:read` (Charts: Read, since their answers carry each widget's chart, as `get_dashboard` does), `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`                                                         |
 | `audience:read`         | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`, `get_contact`, `get_segment` |
-| `audience:write`        | `create_contact`, `update_contact`, `create_segment`, `update_segment` (no delete tool) |
+| `audience:write`        | `create_contact`, `update_contact`, `bulk_upsert_contacts`, `create_segment`, `update_segment` (no delete tool) |
 | `organization:read`     | `list_member_attribute_keys`, `list_member_attributes`, `list_contact_directories`, `get_contact_directory`, `get_team_dashboard_limits`, `get_dashboard_viewer_access`; with `surveys:read` (it names surveys), `list_contact_directory_targeted_surveys` |
 | `organization:write`    | `create_contact_directory`, `update_contact_directory`, `archive_contact_directory`, `restore_contact_directory`, `link_workspace_to_contact_directory`; with `surveys:write` (it may pause surveys), `unlink_workspace_from_contact_directory` (no delete tool) |
 | `openid`                | OpenID Connect subject interoperability                                                                                                                                                                                                                                                                                                                                                                               |
@@ -411,7 +411,7 @@ API key permissions are enforced through the same workspace access checks as the
 | `update_chart`, `create_dashboard`, `update_dashboard`, `duplicate_dashboard`, `update_dashboard_layout`, `set_dashboard_filters`, `add_chart_to_dashboard`, `update_widget`, `remove_chart_from_dashboard`, `add_dashboard_block`, `create_dashboard_page`, `update_dashboard_page`, `delete_dashboard_page` | `write` or `manage`                                                                                                                                                           |
 | `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values`, `list_segments`, `list_action_classes`                                                                                     | `read`; all but `list_action_classes` also need the Contacts entitlement                                                                                                      |
 | `get_contact` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
-| `create_contact`, `update_contact` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
+| `create_contact`, `update_contact`, `bulk_upsert_contacts` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `get_segment` | `read` on any workspace linked to the contact directory, and the Contacts entitlement |
 | `create_segment`, `update_segment` | `write` or `manage` on any workspace linked to the contact directory, and the Contacts entitlement; `update_segment` also needs write on every survey using the segment in those workspaces |
 
@@ -2211,7 +2211,7 @@ directories permission is not needed and does not reach them. `list_action_class
 
 #### Contact tools
 
-Three tools over the v3 single-contact operations (`modules/mcp/tools/contacts.ts`, ENG-7746). There is no delete
+Four tools over the v3 contact operations (`modules/mcp/tools/contacts.ts`, ENG-7746). There is no delete
 tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` stays REST and the app.
 
 | Tool             | REST operation                                                                  | Permission                                  |
@@ -2219,13 +2219,20 @@ tool: an agent never deletes (ENG-7008), and `DELETE …/contacts/{contactId}` s
 | `get_contact`    | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`     | Contacts: Read and Contact attributes: Read |
 | `create_contact` | `POST /api/v3/contact-directories/{contactDirectoryId}/contacts`                | Contacts: Write and Contact attributes: Read |
 | `update_contact` | `PATCH /api/v3/contact-directories/{contactDirectoryId}/contacts/{contactId}`   | Contacts: Write and Contact attributes: Read |
+| `bulk_upsert_contacts` | `PUT /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk`      | Contacts: Write and Contact attributes: Write |
 
-- **Risky writes.** Both writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009), as
+- **Risky writes.** All three writes carry `DESTRUCTIVE_WRITE_ANNOTATIONS` and a "Risky:" description (ENG-7009), as
   `set_survey_segment` does: they change real people's data and who surveys reach, so a client asks first.
 - **The shared rules.** The operations call `modules/ee/contacts/lib/directory-contact-writes.ts`, which the v2
   management create calls too: the directory's matching key is required (422), an email or userId another contact
   holds is a 409 naming it, keys must already exist (the tools never create keys), and the uniqueness check runs
   under a transaction-scoped advisory lock per value.
+- **Bulk upsert.** `bulk_upsert_contacts` takes up to 250 rows and reports each `created`, `updated` or `failed`
+  (another contact holds its email or userId). It shares `modules/ee/contacts/lib/directory-contact-bulk-upsert.ts`
+  with the v2 bulk upload: v2's matching (the contact with the row's userId, else the oldest), missing keys created
+  (so it needs Contact attributes: Write), and a 422 that writes nothing for a missing matching key, a value
+  repeated across rows, a bad new key or a mistyped value. It locks the matched contacts' rows, then the same
+  per-value advisory locks as the single-contact writes, so it serializes with them without deadlocking.
 - **Merge, with a precondition.** `update_contact` sets the keys it sends, `null` removes one, and the rest stay;
   `expectedUpdatedAt` refuses the write with a 409 if the contact changed.
 

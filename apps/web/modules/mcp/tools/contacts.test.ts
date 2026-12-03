@@ -1,15 +1,22 @@
 import type { McpServer } from "@modelcontextprotocol/server";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
-import { createV3Contact, getV3Contact, patchV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
+import {
+  bulkUpsertV3Contacts,
+  createV3Contact,
+  getV3Contact,
+  patchV3Contact,
+} from "@/app/api/v3/contacts/lib/contact-operations";
 import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import { createdResponse, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { TMcpGrantPermissions } from "../grant";
+import { ZMcpBulkUpsertContactsInput } from "./contact-schemas";
 import { registerContactTools } from "./contacts";
 import { FULL_MCP_GRANT } from "./test-utils";
 
 vi.mock("@/app/api/v3/contacts/lib/contact-operations", () => ({
+  bulkUpsertV3Contacts: vi.fn(),
   createV3Contact: vi.fn(),
   getV3Contact: vi.fn(),
   patchV3Contact: vi.fn(),
@@ -92,9 +99,32 @@ const INPUTS = {
   get_contact: { contactDirectoryId, contactId },
   create_contact: { contactDirectoryId, attributes: { email: "ada@example.com", plan: "pro" } },
   update_contact: { contactDirectoryId, contactId, attributes: { plan: null, seats: 3 } },
+  bulk_upsert_contacts: {
+    contactDirectoryId,
+    contacts: [
+      { attributes: { email: "ada@example.com", plan: "pro" } },
+      { attributes: { email: "b@example.com" } },
+    ],
+  },
 } as const;
 
-const WRITE_TOOLS = ["create_contact", "update_contact"] as const;
+const WRITE_TOOLS = ["create_contact", "update_contact", "bulk_upsert_contacts"] as const;
+
+const bulkResult = {
+  summary: { created: 1, updated: 0, failed: 1 },
+  rows: [
+    { index: 0, status: "created", contactId },
+    {
+      index: 1,
+      status: "failed",
+      error: {
+        code: "contact_attribute_value_taken",
+        detail: "Another contact in this contact directory already has this userId.",
+        attribute: "userId",
+      },
+    },
+  ],
+};
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -104,14 +134,20 @@ beforeEach(() => {
   vi.mocked(createV3Contact).mockResolvedValue(
     createdResponse(contact, { requestId: "req_tool", location: `/api/v3/contacts/${contactId}` })
   );
+  vi.mocked(bulkUpsertV3Contacts).mockResolvedValue(successResponse(bulkResult, { requestId: "req_tool" }));
 });
 
 describe("the registered surface", () => {
-  test("is get, create and update, and no delete tool", () => {
-    expect([...createToolServer().keys()]).toEqual(["get_contact", "create_contact", "update_contact"]);
+  test("is get, create, update and bulk upsert, and no delete tool", () => {
+    expect([...createToolServer().keys()]).toEqual([
+      "get_contact",
+      "create_contact",
+      "update_contact",
+      "bulk_upsert_contacts",
+    ]);
   });
 
-  test("marks the read honest and both writes risky", () => {
+  test("marks the read honest and every write risky", () => {
     const tools = createToolServer();
 
     expect(tools.get("get_contact")?.config.annotations).toMatchObject({
@@ -155,6 +191,7 @@ describe("scope and grant gating", () => {
       });
       expect(createV3Contact).not.toHaveBeenCalled();
       expect(patchV3Contact).not.toHaveBeenCalled();
+      expect(bulkUpsertV3Contacts).not.toHaveBeenCalled();
     }
   );
 
@@ -180,6 +217,7 @@ describe("scope and grant gating", () => {
   test.each([
     ["create_contact", "created", undefined],
     ["update_contact", "updated", contactId],
+    ["bulk_upsert_contacts", "bulkCreated", contactDirectoryId],
   ] as const)("a refused %s is audited as a failed %s attempt", async (name, action, targetId) => {
     const auditLog = { status: "failure" } as { status: string; targetId?: string };
     vi.mocked(buildV3AuditLog).mockReturnValue(auditLog as unknown as TV3AuditLog);
@@ -194,6 +232,18 @@ describe("scope and grant gating", () => {
     );
     expect(auditLog.targetId).toBe(targetId);
     expect(queueV3AuditLog).toHaveBeenCalledWith(auditLog, "req_tool", expect.any(Object));
+  });
+
+  test("bulk_upsert_contacts needs Contact attributes: Write too, since it creates missing keys", async () => {
+    const result = await call(
+      "bulk_upsert_contacts",
+      INPUTS.bulk_upsert_contacts,
+      oauthAuthInfo(["audience:read", "audience:write"], { contacts: "write", contactAttributes: "read" })
+    );
+
+    expect(result.isError).toBe(true);
+    expect(JSON.stringify(result.structuredContent)).toContain("Contact attributes: Write");
+    expect(bulkUpsertV3Contacts).not.toHaveBeenCalled();
   });
 
   test("get_contact needs Contact attributes: Read too, since the contact carries its values", async () => {
@@ -276,6 +326,34 @@ describe("adapter mapping", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.error).toMatchObject({ status: 400 });
     expect(createV3Contact).not.toHaveBeenCalled();
+  });
+
+  test("bulk_upsert_contacts hands the rows to the operation and relays each row's outcome", async () => {
+    const auditLog = { status: "failure" };
+    vi.mocked(buildV3AuditLog).mockReturnValue(auditLog as unknown as TV3AuditLog);
+
+    const result = await call("bulk_upsert_contacts", INPUTS.bulk_upsert_contacts, writer);
+
+    expect(bulkUpsertV3Contacts).toHaveBeenCalledWith({
+      contactDirectoryId,
+      body: { contacts: INPUTS.bulk_upsert_contacts.contacts },
+      ...context,
+      auditLog,
+    });
+    expect(auditLog.status).toBe("success");
+    expect(result.structuredContent).toEqual({ data: bulkResult, requestId: "req_tool" });
+  });
+
+  test("bulk_upsert_contacts' input schema takes at most 250 rows", () => {
+    const rows = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({ attributes: { email: `p${index}@example.com` } }));
+
+    expect(ZMcpBulkUpsertContactsInput.safeParse({ contactDirectoryId, contacts: rows(250) }).success).toBe(
+      true
+    );
+    expect(ZMcpBulkUpsertContactsInput.safeParse({ contactDirectoryId, contacts: rows(251) }).success).toBe(
+      false
+    );
   });
 
   test("relays an operation's 409 naming the attribute", async () => {

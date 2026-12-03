@@ -1,4 +1,4 @@
-import { zContactResource } from "@formbricks/api-v3-schemas";
+import { zBulkUpsertContactsResult, zContactResource } from "@formbricks/api-v3-schemas";
 import { mcpToolOutput } from "./output-schemas";
 
 /**
@@ -7,3 +7,6 @@ import { mcpToolOutput } from "./output-schemas";
  * `schemas.test.ts` holds to "no open object", because the shared error envelope is deliberately loose.
  */
 export const ZMcpContactOutput = mcpToolOutput(zContactResource);
+
+/** `bulk_upsert_contacts`: the totals and each row's outcome, from the generated v3 result schema. */
+export const ZMcpBulkUpsertContactsOutput = mcpToolOutput(zBulkUpsertContactsResult);

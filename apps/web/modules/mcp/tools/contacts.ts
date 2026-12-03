@@ -1,13 +1,24 @@
 import type { McpServer } from "@modelcontextprotocol/server";
-import { createV3Contact, getV3Contact, patchV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
-import { ZV3CreateContactBody, ZV3PatchContactBody } from "@/app/api/v3/contacts/lib/write-schemas";
+import {
+  bulkUpsertV3Contacts,
+  createV3Contact,
+  getV3Contact,
+  patchV3Contact,
+} from "@/app/api/v3/contacts/lib/contact-operations";
+import {
+  ZV3BulkUpsertContactsBody,
+  ZV3CreateContactBody,
+  ZV3PatchContactBody,
+} from "@/app/api/v3/contacts/lib/write-schemas";
 import { MCP_API_ROUTE } from "@/modules/mcp/constants";
 import { responseToMcpToolResult } from "../errors";
-import { ZMcpContactOutput } from "./contact-output-schemas";
+import { ZMcpBulkUpsertContactsOutput, ZMcpContactOutput } from "./contact-output-schemas";
 import {
+  type TMcpBulkUpsertContactsInput,
   type TMcpCreateContactInput,
   type TMcpGetContactInput,
   type TMcpUpdateContactInput,
+  ZMcpBulkUpsertContactsInput,
   ZMcpCreateContactInput,
   ZMcpGetContactInput,
   ZMcpUpdateContactInput,
@@ -18,8 +29,8 @@ import { runMcpMutation } from "./run-mcp-mutation";
 import { DESTRUCTIVE_WRITE_ANNOTATIONS, READ_ANNOTATIONS, toolContext } from "./tool-context";
 
 /**
- * MCP tools over the v3 single-contact operations (ENG-7746): read, create and update one contact of a
- * contact directory. There is no delete tool: an agent never deletes (ENG-7008), and the delete stays a
+ * MCP tools over the v3 contact operations (ENG-7746): read, create and update one contact of a
+ * contact directory, and bulk upsert its contacts. There is no delete tool: an agent never deletes (ENG-7008), and the delete stays a
  * REST operation and an action in the app.
  *
  * Thin adapters: the operations own the access check (write on any workspace linked to the directory, the
@@ -141,6 +152,47 @@ export function registerContactTools(server: McpServer): void {
           return patchV3Contact({
             contactDirectoryId,
             contactId,
+            body: body.data,
+            authentication,
+            requestId,
+            instance: MCP_API_ROUTE,
+            auditLog,
+          });
+        }
+      )
+  );
+
+  registerMcpTool(
+    server,
+    "bulk_upsert_contacts",
+    {
+      title: "Bulk upsert contacts",
+      description: [
+        "Create or update up to 250 contacts of a contact directory in one call, as the app's CSV import does, and get a status per row: created, updated, or failed with its error (another contact holds the row's email or userId).",
+        "Rows match on the directory's matchingKey (from list_workspaces or get_contact_directory); keys the directory lacks are created, named after the key.",
+        "A batch with a row missing the matchingKey, an email or userId repeated across rows, or a mistyped value is refused with 422 and writes nothing.",
+        "Risky: it changes real people's contact data in bulk, which decides who surveys reach, so confirm the import with the user first.",
+      ].join(" "),
+      inputSchema: ZMcpBulkUpsertContactsInput,
+      outputSchema: ZMcpBulkUpsertContactsOutput,
+      audit: { action: "bulkCreated", targetType: "contact", targetIdArg: "contactDirectoryId" },
+      // Overwritten values are gone; and risky (ENG-7009).
+      annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
+    },
+    // It creates the attribute keys the directory lacks, so it writes Contact attributes too.
+    [
+      { permission: "contacts", level: "write" },
+      { permission: "contactAttributes", level: "write" },
+    ],
+    async ({ contactDirectoryId, contacts }: TMcpBulkUpsertContactsInput, ctx) =>
+      runMcpMutation(
+        ctx,
+        { action: "bulkCreated", resource: "contact", logContext: { contactDirectoryId } },
+        async ({ authentication, requestId, auditLog }) => {
+          const body = parseOperationBody(ZV3BulkUpsertContactsBody, { contacts }, requestId);
+          if (!body.ok) return body.response;
+          return bulkUpsertV3Contacts({
+            contactDirectoryId,
             body: body.data,
             authentication,
             requestId,

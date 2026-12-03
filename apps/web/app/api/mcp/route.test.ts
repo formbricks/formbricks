@@ -647,6 +647,7 @@ describe("POST /api/mcp", () => {
       "get_contact",
       "create_contact",
       "update_contact",
+      "bulk_upsert_contacts",
       "get_segment",
       "create_segment",
       "update_segment",

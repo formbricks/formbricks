@@ -196,6 +196,7 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // the operation, so the map is free-form by design (ENG-7746).
   ZMcpCreateContactInput: ["ZMcpCreateContactInput.attributes"],
   ZMcpUpdateContactInput: ["ZMcpUpdateContactInput.attributes"],
+  ZMcpBulkUpsertContactsInput: ["ZMcpBulkUpsertContactsInput.contacts[].attributes"],
   // A segment's filter tree is recursive, so each node is free-form here and the operation parses it with
   // the shared segment filter schema (ENG-7746).
   ZMcpCreateSegmentInput: ["ZMcpCreateSegmentInput.filters[]"],
