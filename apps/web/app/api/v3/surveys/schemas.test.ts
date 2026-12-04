@@ -258,6 +258,7 @@ describe("ZV3CreateSurveyBody", () => {
   test.each([
     ["a missing", "nowhere", "dangling_reference"],
     ["a later", "later", "misordered_reference"],
+    ["a self", "favourite", "invalid_reference"],
   ])(
     "reports %s copy source at optionsCopiedFrom, not as missing choices (ENG-7264)",
     (_, sourceId, code) => {

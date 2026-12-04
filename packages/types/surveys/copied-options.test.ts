@@ -510,6 +510,16 @@ describe("filling requested copies (ENG-7264)", () => {
     ]);
   });
 
+  test("stores a question that sends only other and none as sent when its source has nothing to copy", () => {
+    const reservedOnly = [
+      { id: "other", label: { default: "Other" } },
+      { id: "none", label: { default: "None" } },
+    ];
+    const blocks = [blockOf({ ...sourceMulti, choices: reservedOnly }, target({ choices: reservedOnly }))];
+
+    expect(fill(blocks)).toEqual({ ok: true, blocks });
+  });
+
   test("refuses a write that asks for more copies than the budget, before building any", () => {
     const manyOptions = Array.from({ length: 1000 }, (_, index) => ({
       id: `opt${String(index)}`,

@@ -279,12 +279,19 @@ export const fillRequestedCopiedOptions = (
     if (typeof element.id === "string" && !byId.has(element.id)) byId.set(element.id, element);
   }
   const filledCounts = new Map<string, number>();
+  const toFill = new Set<TRecord>();
   for (const { blockIndex, elementIndex, element } of requested) {
     const sourceId = getOptionsCopiedFrom(element) as string;
     const count = filledCounts.get(sourceId) ?? getCopyableOptions(byId.get(sourceId)).length;
     const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
     const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
     if (count === 0) {
+      // A question that sends its own (reserved) options is stored as sent, as before copies were
+      // filled: there is nothing to add. One that sends none has no options at all.
+      if (Array.isArray(element.choices)) {
+        filledCounts.set(element.id as string, 0);
+        continue;
+      }
       return {
         ok: false,
         issues: [
@@ -307,9 +314,9 @@ export const fillRequestedCopiedOptions = (
       };
     }
     filledCounts.set(element.id as string, count);
+    toFill.add(element);
   }
 
-  const toFill = new Set(requested.map(({ element }) => element));
   const seen = new Map<string, TRecord>();
   const filledBlocks = blocks.map((block) => {
     if (!isRecord(block) || !Array.isArray(block.elements)) return block;

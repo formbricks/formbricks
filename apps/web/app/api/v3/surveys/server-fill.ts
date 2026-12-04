@@ -37,7 +37,6 @@ const toInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): Invalid
         missingId: issue.sourceId,
       };
     case "later_source":
-    case "self_source":
       return {
         name,
         reason,
