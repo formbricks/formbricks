@@ -19,7 +19,7 @@ import { waitForAuthzedOutbox } from "./authzed";
  */
 export const createUserWithApiKey = async (
   users: UsersFixture
-): Promise<{ workspaceId: string; organizationId: string; apiKey: string }> => {
+): Promise<{ userId: string; workspaceId: string; organizationId: string; apiKey: string }> => {
   const user = await users.create();
   const { workspaceId, organizationId } = user;
   if (!workspaceId || !organizationId) {
@@ -44,5 +44,5 @@ export const createUserWithApiKey = async (
   // The key's grants reach SpiceDB through the projection outbox, like the user's own tenant does.
   await waitForAuthzedOutbox([user.id, organizationId, workspaceId, apiKey.id]);
 
-  return { workspaceId, organizationId, apiKey: `fbk_${secret}` };
+  return { userId: user.id, workspaceId, organizationId, apiKey: `fbk_${secret}` };
 };

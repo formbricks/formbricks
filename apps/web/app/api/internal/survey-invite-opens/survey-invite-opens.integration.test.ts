@@ -4,7 +4,12 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
 import { resetDb } from "@/integration/reset-db";
-import { inviteTimestamps, seedInvite, seedInviteSurvey } from "@/integration/survey-invite-fixture";
+import {
+  INVITE_FIXTURE_QUESTIONS,
+  inviteTimestamps,
+  seedInvite,
+  seedInviteSurvey,
+} from "@/integration/survey-invite-fixture";
 import { getSurveyInviteLink } from "@/modules/survey/link/lib/invite-link";
 import { POST } from "./route";
 
@@ -36,7 +41,11 @@ const openInvite = async (token: unknown) => {
 const PAST = new Date("2026-01-01T00:00:00.000Z");
 
 type TOpenBody = {
-  data: { survey: { id: string; pin: string | null }; embeddedData: Record<string, unknown> };
+  data: {
+    survey: { id: string; pin: string | null };
+    embeddedData: Record<string, unknown>;
+    continuedResponse?: Record<string, unknown>;
+  };
 };
 
 describe("the first open is the call that fetches the survey", () => {
@@ -97,6 +106,46 @@ describe("which Embedded Data reaches the browser", () => {
     const { body } = await openInvite(invite.token);
 
     expect(body.data.embeddedData).toEqual({ agent: "Kim" });
+  });
+});
+
+describe("continuing an unfinished invite", () => {
+  test("returns the response's ID, answers to questions, time per question and language, and no Embedded Data", async () => {
+    const fixture = await seedInviteSurvey();
+    const invite = await seedInvite(fixture, { embeddedData: { agent: "Kim", order: "A-1001" } });
+    const response = await prisma.response.create({
+      data: {
+        surveyId: fixture.surveyId,
+        finished: false,
+        inviteId: invite.id,
+        language: "de",
+        // An answer, the invite's Embedded Data, and the answer to a question removed since.
+        data: { [INVITE_FIXTURE_QUESTIONS.rating]: "Great", agent: "Kim", order: "A-1001", gone: "x" },
+        // A value a Set value computed.
+        variables: { score: 3 },
+        ttc: { [INVITE_FIXTURE_QUESTIONS.rating]: 1200, gone: 300, _total: 1500 },
+      },
+      select: { id: true },
+    });
+
+    const { status, body } = await openInvite(invite.token);
+
+    expect(status).toBe(200);
+    expect(body.data.continuedResponse).toEqual({
+      id: response.id,
+      data: { [INVITE_FIXTURE_QUESTIONS.rating]: "Great" },
+      ttc: { [INVITE_FIXTURE_QUESTIONS.rating]: 1200 },
+      language: "de",
+    });
+  });
+
+  test("an invite without a response gets none", async () => {
+    const fixture = await seedInviteSurvey();
+    const invite = await seedInvite(fixture);
+
+    const { body } = await openInvite(invite.token);
+
+    expect(body.data).not.toHaveProperty("continuedResponse");
   });
 });
 

@@ -2,6 +2,7 @@ import "server-only";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { problemNotFound, successResponse } from "@/app/api/v3/lib/response";
 import {
+  getSurveyInviteContinuedResponse,
   pickBrowserReadValues,
   recordSurveyInviteOpen,
   resolveSurveyInviteEmbeddedData,
@@ -16,7 +17,8 @@ import { serializeSurveyInviteOpen } from "../serializers";
 /**
  * `POST /api/internal/survey-invite-opens`: open an invite (ADR 0070). Runs the gate the `/i/` page ran,
  * again, and when the link is live returns the survey with the invite's Embedded Data the browser reads
- * (ADR 0072), and sets `openedAt` if it is empty. So the values leave the server in the request that locks
+ * (ADR 0072) and, for an unfinished invite, the earlier answers to continue (ADR 0090), and sets
+ * `openedAt` if it is empty. So the values leave the server in the request that locks
  * them, and a fetch of the page alone, by a mail scanner or a link preview, opens nothing.
  *
  * With a valid token the survey's PIN, email verification and single-use link don't apply. Any link that
@@ -42,12 +44,17 @@ export async function openSurveyInviteOperation({
     survey,
   });
   const { data } = resolveSurveyInviteEmbeddedData(survey, invite.embeddedData);
+  // ADR 0090: the link alone continues an unfinished response, in any browser.
+  const continuedResponse = invite.response
+    ? await getSurveyInviteContinuedResponse(invite.response.id, survey)
+    : null;
 
   return successResponse(
     serializeSurveyInviteOpen({
       survey: { ...omitCustomCssSource(survey), pin: null },
       customCss,
       embeddedData: pickBrowserReadValues(data, getBrowserReadStorageKeys(survey)),
+      continuedResponse,
     }),
     { requestId }
   );
