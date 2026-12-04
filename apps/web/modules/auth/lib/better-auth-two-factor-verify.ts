@@ -18,6 +18,7 @@ import {
 import { LegacyTwoFactorUnreadableError, copyUserLegacyTwoFactor } from "./legacy-two-factor-copy";
 import { claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 import { TWO_FACTOR_UNREADABLE_CODE, TWO_FACTOR_UNREADABLE_MESSAGE } from "./two-factor-error-codes";
+import { TWO_FACTOR_CODE_MAX_LENGTH, TWO_FACTOR_CODE_TOO_LONG_CODE } from "./two-factor-limits";
 import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
 
 /** A root hook's context; declared here rather than imported from `modules/ee/sso` (OSS code). */
@@ -63,6 +64,8 @@ interface VerifyingUser {
   isSignIn: boolean;
   /** The signed challenge identifier, at sign-in only. */
   challenge?: string;
+  /** When that challenge expires (epoch ms), at sign-in only. */
+  challengeExpiresAt?: number;
   /** Set when the user's setup only lives in the old columns and they don't decrypt (the copy threw). */
   legacyCopyError?: unknown;
   user: {
@@ -122,7 +125,7 @@ const loadUser = (userId: string) =>
  */
 const resolveVerifyingUserId = async (
   ctx: AuthHookContext
-): Promise<{ userId: string; isSignIn: boolean; challenge?: string } | null> => {
+): Promise<{ userId: string; isSignIn: boolean; challenge?: string; challengeExpiresAt?: number } | null> => {
   const session = await getAuthoritativeSessionFromCtx(ctx);
   if (session?.user?.id) return { userId: session.user.id, isSignIn: false };
 
@@ -135,7 +138,7 @@ const resolveVerifyingUserId = async (
   // An expiry that doesn't parse counts as expired.
   const expiresAt = new Date(verification.expiresAt).getTime();
   if (Number.isNaN(expiresAt) || expiresAt <= Date.now()) return null;
-  return { userId: verification.value, isSignIn: true, challenge: identifier };
+  return { userId: verification.value, isSignIn: true, challenge: identifier, challengeExpiresAt: expiresAt };
 };
 
 /** How often, and how far apart, a missing attempt counter is read again before it counts as gone. */
@@ -207,9 +210,9 @@ const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | 
 
   const user = await loadUser(resolved.userId);
   if (!user) return null;
-  const { isSignIn, challenge } = resolved;
+  const { isSignIn, challenge, challengeExpiresAt } = resolved;
   if (user.twoFactor || !user.twoFactorEnabled || !user.twoFactorSecret) {
-    return { isSignIn, challenge, user };
+    return { isSignIn, challenge, challengeExpiresAt, user };
   }
 
   try {
@@ -217,10 +220,10 @@ const loadVerifyingUser = async (ctx: AuthHookContext): Promise<VerifyingUser | 
   } catch (error) {
     // Only a decrypt or decode failure is "unreadable"; a database error fails the request as one.
     if (!(error instanceof LegacyTwoFactorUnreadableError)) throw error;
-    return { isSignIn, challenge, user, legacyCopyError: error };
+    return { isSignIn, challenge, challengeExpiresAt, user, legacyCopyError: error };
   }
   const healed = await loadUser(resolved.userId);
-  return healed ? { isSignIn, challenge, user: healed } : null;
+  return healed ? { isSignIn, challenge, challengeExpiresAt, user: healed } : null;
 };
 
 const auditSignInFailure = async (attempt: SignInAttempt, reason: FailureReason): Promise<void> => {
@@ -283,15 +286,29 @@ const refuseLocked = async (
 };
 
 /**
+ * Refuses a typed code over `TWO_FACTOR_CODE_MAX_LENGTH` with a 422 that names the cap, before either hook
+ * reads the account or decrypts anything. Better Auth bounds neither code field.
+ */
+const refuseOversizedCode = (code: string): void => {
+  if (code.length <= TWO_FACTOR_CODE_MAX_LENGTH) return;
+  throw APIError.from("UNPROCESSABLE_ENTITY", {
+    code: TWO_FACTOR_CODE_TOO_LONG_CODE,
+    message: `The code can be at most ${TWO_FACTOR_CODE_MAX_LENGTH} characters long.`,
+  });
+};
+
+/**
  * Finds the step `code` matches with the row's secret and claims it, recording the sign-in attempt; `true`
  * when this request now owns the step. A sign-in whose account was locked by the time of the claim gets
- * the lock error, as one locked before the hook ran does. A secret the configured auth secret can't read is
+ * the lock error, as one locked before the hook ran does. A sign-in challenge that expired while the code
+ * was checked is answered as Better Auth answers it (401 `INVALID_TWO_FACTOR_COOKIE`) before the claim, so
+ * an expired challenge never spends the step a fresh one would need. A secret the configured auth secret can't read is
  * refused here with the coded error, before Better Auth runs, so it doesn't count toward the attempt budget
  * or the lockout.
  */
 const claimCodeStep = async (
   ctx: AuthHookContext,
-  { user, isSignIn }: VerifyingUser,
+  { user, isSignIn, challengeExpiresAt }: VerifyingUser,
   twoFactor: { id: string; secret: string },
   code: string
 ): Promise<boolean> => {
@@ -305,6 +322,9 @@ const claimCodeStep = async (
   }
 
   const step = await findTotpStep(key, code);
+  if (challengeExpiresAt !== undefined && challengeExpiresAt <= Date.now()) {
+    throw APIError.from("UNAUTHORIZED", TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE);
+  }
   const claim = step === null ? null : await claimTotpStep(twoFactor.id, step, { atSignIn: isSignIn });
   // Another challenge locked the account while this one waited: answered as the lock, the step unspent.
   if (claim === "locked") return refuseLocked({ userId: user.id, email: user.email }, "authenticatorCode");
@@ -339,6 +359,7 @@ const verifyTotpBeforeHandler = async (
   const body = ctx.body as Record<string, unknown> | undefined;
   const code = body?.code;
   if (!body || typeof code !== "string") return undefined;
+  refuseOversizedCode(code);
 
   const refused = { context: { body: { ...body, code: REFUSED_TOTP_CODE } } };
 
@@ -406,6 +427,7 @@ const verifyBackupCodeBeforeHandler = async (
   const body = ctx.body as Record<string, unknown> | undefined;
   const code = body?.code;
   if (!body || typeof code !== "string") return undefined;
+  refuseOversizedCode(code);
 
   const verifying = await loadVerifyingUser(ctx);
   if (!verifying) return backupCodePatch(body, code, null);

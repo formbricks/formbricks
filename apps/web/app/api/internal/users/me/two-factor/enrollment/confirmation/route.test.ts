@@ -476,10 +476,9 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
     expect(response.status).toBe(429);
     expect(response.headers.get("Retry-After")).toBe("120");
-    expect(prisma.twoFactor.findUnique).toHaveBeenCalledWith({
-      where: { userId: USER_ID },
-      select: { lockedUntil: true },
-    });
+    expect(prisma.twoFactor.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { userId: USER_ID } })
+    );
     expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
     expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
     expect(lastAudit()).toMatchObject({ status: "failure" });

@@ -159,15 +159,18 @@ const clearOldSetupColumns = async (userId: string): Promise<void> => {
  * Ends a removal after Better Auth's disable, which turns the flag off and then deletes the row in two
  * statements. A confirmation that lands between them sets the flag again for a row that is about to go,
  * which would leave 2FA on with nothing to check a code against. Under the user's lock this turns the flag
- * back off unless a verified row is there, and clears the old setup columns from before 6.3. The operation
+ * back off unless a verified row is there, and clears the old setup columns from before 6.3 (with the flag off,
+ * even beside a verified row a failed delete left). The operation
  * lock keeps confirmations out of a removal, so that ordering needs a holder that outlived the lock's TTL;
  * the repair stays as the backstop.
  */
 export const finishTwoFactorRemoval = (userId: string): Promise<void> =>
   prisma.$transaction(async (tx) => {
     await lockUser(tx, userId);
+    // The flag already off covers a verified row whose delete failed (`settleFailedRemoval`): it is inert, and
+    // the old columns must not outlive the removal beside it.
     await tx.user.updateMany({
-      where: withoutVerifiedRow(userId),
+      where: { OR: [withoutVerifiedRow(userId), { id: userId, twoFactorEnabled: false }] },
       data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
     });
   });

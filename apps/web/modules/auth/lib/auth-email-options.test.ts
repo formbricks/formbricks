@@ -138,7 +138,15 @@ describe("emailVerificationOptions", () => {
     vi.mocked(sendVerificationLinkEmail).mockRejectedValue(smtp);
 
     await expect(sendVerification()).rejects.toBe(smtp);
-    const [fields] = vi.mocked(logger.error).mock.calls[0] as [Record<string, unknown>, string];
+    // One log, with the fixed message as its only text: the error's message goes nowhere else either.
+    expect(logger.error).toHaveBeenCalledOnce();
+    const [fields, message, ...rest] = vi.mocked(logger.error).mock.calls[0] as unknown[] as [
+      Record<string, unknown>,
+      string,
+      ...unknown[],
+    ];
+    expect(message).toBe("Failed to send verification email");
+    expect(rest).toEqual([]);
     expect(fields).toMatchObject({ userId: "user_1", emailDomain: "example.com" });
     expect(Object.values(fields).some((value) => value instanceof Error)).toBe(false);
     expect(fields).toMatchObject({ errName: "Error", errStack: "    at sendMail (/app/smtp.js:12:3)" });

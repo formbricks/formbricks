@@ -1,4 +1,5 @@
 import {
+  decryptStored,
   hookContext,
   stubHookDefaults,
   twoFactorRow,
@@ -204,14 +205,21 @@ describe("twoFactorVerifyBeforeHandler", () => {
       );
     });
 
-    test("copies an old setup that decrypts, then cleans the typed code up", async () => {
+    test("copies an old setup that decrypts, then checks the code against the copied row", async () => {
       const legacy = userRow({ twoFactor: null, twoFactorSecret: "old" });
-      prisma.user.findUnique.mockResolvedValueOnce(legacy as never);
-      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde12345" });
+      // The row the copy wrote holds a mixed-case list, which keeps the typed case; without reading it back
+      // the code would be lowercased as for no row at all.
+      const copied = userRow({ twoFactor: { ...twoFactorRow, backupCodes: "copied-codes" } });
+      prisma.user.findUnique.mockResolvedValueOnce(legacy as never).mockResolvedValueOnce(copied as never);
+      vi.mocked(symmetricDecrypt).mockImplementation(async ({ data }) =>
+        data === "copied-codes" ? JSON.stringify(["ABCDE-12345"]) : decryptStored({ data })
+      );
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "ABCDE12345" });
 
       const patch = await twoFactorVerifyBeforeHandler(ctx);
       expect(copyUserLegacyTwoFactor).toHaveBeenCalledWith(legacy, "auth-secret");
-      expect(patch?.context.body.code).toBe("abcde-12345");
+      expect(symmetricDecrypt).toHaveBeenCalledWith({ key: "auth-secret", data: "copied-codes" });
+      expect(patch?.context.body.code).toBe("ABCDE-12345");
     });
   });
 });

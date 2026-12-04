@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { TWO_FACTOR_CODE_MAX_LENGTH } from "@/modules/auth/lib/two-factor-limits";
 
 /**
  * Caps for the 2FA routes (CODING_STANDARDS.md "Input Limits"). The password is checked, never stored, so
@@ -7,7 +8,7 @@ import { z } from "zod";
  * hyphens; anything up to the cap that isn't one fails the check like any wrong code.
  */
 export const TWO_FACTOR_PASSWORD_MAX_LENGTH = 1024;
-export const TWO_FACTOR_CODE_MAX_LENGTH = 64;
+export { TWO_FACTOR_CODE_MAX_LENGTH };
 
 const ZPassword = z.string().min(1).max(TWO_FACTOR_PASSWORD_MAX_LENGTH);
 // The cap applies to the raw value, before trimming, so padding can't carry an oversized one past it.

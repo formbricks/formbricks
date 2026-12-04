@@ -101,9 +101,10 @@ describe("readSessionTokenToKeep", () => {
 });
 
 describe("withSetCookies", () => {
-  test("appends every cookie Better Auth set to the response", () => {
-    const response = withSetCookies(new Response(null), setCookies("a=1; Path=/", "b=2; Path=/"));
+  test("appends every cookie Better Auth set to the response, keeping the ones it had", () => {
+    const own = new Response(null, { headers: { "Set-Cookie": "own=0; Path=/" } });
+    const response = withSetCookies(own, setCookies("a=1; Path=/", "b=2; Path=/"));
 
-    expect(response.headers.getSetCookie()).toEqual(["a=1; Path=/", "b=2; Path=/"]);
+    expect(response.headers.getSetCookie()).toEqual(["own=0; Path=/", "a=1; Path=/", "b=2; Path=/"]);
   });
 });

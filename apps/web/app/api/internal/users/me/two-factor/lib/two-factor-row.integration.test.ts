@@ -196,6 +196,15 @@ describe("finishTwoFactorRemoval", () => {
     });
   });
 
+  test("clears the columns with 2FA off beside a verified row whose delete failed", async () => {
+    const userId = await seed(false, true);
+    await finishTwoFactorRemoval(userId);
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+      row: { verified: true },
+    });
+  });
+
   test("clears the columns and keeps 2FA off with a pending row", async () => {
     const userId = await seed(false, false);
     await finishTwoFactorRemoval(userId);

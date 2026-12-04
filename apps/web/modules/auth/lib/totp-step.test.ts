@@ -102,16 +102,8 @@ describe("claimTotpStep", () => {
       prisma.twoFactor.updateMany.mockResolvedValueOnce({ count: 0 });
       prisma.twoFactor.findUnique.mockResolvedValueOnce({ lockedUntil } as never);
       expect(await claimTotpStep("tf_1", STEP, { atSignIn: true })).toBe(outcome);
-      // The lock is part of the claim itself, not a read before it; Postgres runs it in the integration test.
-      expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: expect.objectContaining({
-            AND: expect.arrayContaining([
-              { OR: [{ lockedUntil: null }, { lockedUntil: { lte: expect.any(Date) } }] },
-            ]),
-          }),
-        })
-      );
+      // That the lock is part of the write itself, not a read before it, is shown on Postgres: "claiming a
+      // step at sign-in" in better-auth-two-factor-verify.integration.test.ts locks the row mid-claim.
     }
   );
 });

@@ -96,16 +96,11 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
 
     const response = await enroll({ password: "Correct-horse-1" });
 
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: {
-        id: USER_ID,
-        twoFactorEnabled: true,
-        twoFactorSecret: null,
-        backupCodes: null,
-        twoFactor: { is: { verified: false } },
-      },
-      data: { twoFactorEnabled: false },
-    });
+    // Which accounts the repair may touch (never one with a verified setup or a 6.2 setup beside it) is
+    // shown on Postgres in two-factor-row.integration.test.ts ("settleFailedConfirmation").
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: expect.objectContaining({ id: USER_ID }) })
+    );
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
       { userId: USER_ID },
       "Two-factor was on with only a pending setup; turned back off"

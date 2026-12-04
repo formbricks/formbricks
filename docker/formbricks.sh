@@ -1770,7 +1770,10 @@ authzed_ops_matches_app_bindings() {
 # its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
 # on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
 # and the file is unchanged, 2 when a restore failed, 3 when an interrupted run left a file the operator has to
-# reconcile first. Sets authzed_ops_rewrite_backup when this call rewrote it.
+# reconcile first. Sets authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the
+# rewritten file's checksum, so a later restore can tell the file was not edited since. With COMPOSE_FILE set in
+# .env, Compose may not load this file at all, so the step leaves it alone, with a warning, as the port and IPv6
+# steps do.
 #
 # The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
 # putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
@@ -1782,6 +1785,7 @@ migrate_authzed_ops_environment() {
   local unchecked_backup="${backup_file}.unchecked"
   local temp_file="${compose_file}.tmp"
   authzed_ops_rewrite_backup=""
+  authzed_ops_rewrite_cksum=""
 
   if [[ ! -f "$compose_file" ]]; then
     echo "❌ Cannot update the authzed-ops service because $compose_file does not exist."
@@ -1955,6 +1959,15 @@ migrate_authzed_ops_environment() {
     fi
   fi
 
+  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the project the checks render may not
+  # hold this file. Compose accepts both `=` and `:` there.
+  local env_file
+  env_file="$(dirname "$compose_file")/.env"
+  if [[ -f "$env_file" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+    echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file holds the authzed-ops service and left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+    return 0
+  fi
+
   # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
   if ! cp -p "$compose_file" "$temp_file"; then
     rm -f "$temp_file"
@@ -1995,6 +2008,7 @@ migrate_authzed_ops_environment() {
     return 1
   fi
   authzed_ops_rewrite_backup="$backup_file"
+  authzed_ops_rewrite_cksum="$(cksum <"$compose_file")"
 
   echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."
   echo "   Backup: $backup_file"
@@ -2594,10 +2608,15 @@ update_formbricks() {
   local check_status=0
   sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check || check_status=$?
   if [[ $check_status -ne 0 ]]; then
-    # The update stops here, before the running stack is touched: so a rewrite this run made goes back too.
+    # The update stops here, before the running stack is touched: so a rewrite this run made goes back too, unless
+    # the file was saved again while the check ran. That edit is the operator's, and stays.
     if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
-      restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
-        echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."
+      if [[ "$(cksum <docker-compose.yml)" != "$authzed_ops_rewrite_cksum" ]]; then
+        echo "❌ docker-compose.yml changed while the upgrade check ran, so the update left it as it is. The file from before this update is $authzed_ops_rewrite_backup: reconcile the two, then run the update again."
+      else
+        restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
+          echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."
+      fi
     fi
     exit "$check_status"
   fi

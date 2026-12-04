@@ -1,13 +1,17 @@
 import { Page } from "playwright";
 import { CreateSurveyWithLogicParams } from "@/playwright/utils/mock";
-import { addFlowRule, setConditionDate, setExpressionMode } from "@/playwright/utils/survey-logic-editor";
+import {
+  addFlowRule,
+  selectConditionLeftOperand,
+  setConditionDate,
+  setExpressionMode,
+} from "@/playwright/utils/survey-logic-editor";
 
 /** The logic of blocks 7–14 (ranking to address), still on the Flow tab. */
 export const addLogicRulesToBlocks7To14 = async (page: Page, params: CreateSurveyWithLogicParams) => {
   // Block 7 (Ranking Question)
   await addFlowRule(page, 7);
-  await page.locator("#condition-0-0-conditionValue").click();
-  await page.getByRole("option", { name: params.ranking.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.ranking.question);
   await page.locator("#condition-0-0-conditionOperator").click();
   await page.getByRole("option", { name: "is skipped" }).click();
   await page.locator("#action-0-objective").first().click();
@@ -72,8 +76,7 @@ export const addLogicRulesToBlocks7To14 = async (page: Page, params: CreateSurve
 
   // Block 9 (CTA Question)
   await addFlowRule(page, 9);
-  await page.locator("#condition-0-0-conditionValue").click();
-  await page.getByRole("option", { name: params.ctaQuestion.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.ctaQuestion.question);
   await page.locator("#condition-0-0-conditionOperator").click();
   await page.getByRole("option", { name: "is not clicked" }).click();
   await page.locator("#condition-0-0-dropdown").click();
@@ -82,12 +85,10 @@ export const addLogicRulesToBlocks7To14 = async (page: Page, params: CreateSurve
   await page.getByRole("option", { name: "or", exact: true }).click();
   await page.locator("#condition-0-1-dropdown").click();
   await page.getByRole("menuitem", { name: "Create group" }).click();
-  await page.locator("#condition-1-0-conditionValue").click();
-  await page.getByRole("option", { name: params.ctaQuestion.question }).click();
+  await selectConditionLeftOperand(page, "condition-1-0-conditionValue", params.ctaQuestion.question);
   await page.locator("#condition-1-0-dropdown").click();
   await page.getByRole("menuitem", { name: "Add condition below" }).click();
-  await page.locator("#condition-1-1-conditionValue").click();
-  await page.getByRole("option", { name: "secret" }).click();
+  await selectConditionLeftOperand(page, "condition-1-1-conditionValue", "secret");
   await page.locator("#condition-1-1-conditionOperator").click();
   await page.getByRole("option", { name: "contains" }).click();
   await page.getByPlaceholder("Value").click();
@@ -133,27 +134,23 @@ export const addLogicRulesToBlocks7To14 = async (page: Page, params: CreateSurve
 
   await addFlowRule(page, 12);
 
-  await page.locator("#condition-0-0-conditionValue").click();
-  await page.getByRole("option", { name: params.date.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.date.question);
   await setConditionDate(page, "condition-0-0-conditionMatchValue", today);
   await page.locator("#condition-0-0-dropdown").click();
   await page.getByRole("menuitem", { name: "Add condition below" }).click();
-  await page.locator("#condition-0-1-conditionValue").click();
-  await page.getByRole("option", { name: params.date.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-1-conditionValue", params.date.question);
   await page.locator("#condition-0-1-conditionOperator").click();
   await page.getByRole("option", { name: "does not equal" }).click();
   await setConditionDate(page, "condition-0-1-conditionMatchValue", yesterday);
   await page.locator("#condition-0-1-dropdown").click();
   await page.getByRole("menuitem", { name: "Add condition below" }).click();
-  await page.locator("#condition-0-2-conditionValue").click();
-  await page.getByRole("option", { name: params.date.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-2-conditionValue", params.date.question);
   await page.locator("#condition-0-2-conditionOperator").click();
   await page.getByRole("option", { name: "is before" }).click();
   await setConditionDate(page, "condition-0-2-conditionMatchValue", tomorrow);
   await page.locator("#condition-0-2-dropdown").click();
   await page.getByRole("menuitem", { name: "Add condition below" }).click();
-  await page.locator("#condition-0-3-conditionValue").click();
-  await page.getByRole("option", { name: params.date.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-3-conditionValue", params.date.question);
   await page.locator("#condition-0-3-conditionOperator").click();
   await page.getByRole("option", { name: "is after" }).click();
   await setConditionDate(page, "condition-0-3-conditionMatchValue", yesterday);
@@ -169,8 +166,7 @@ export const addLogicRulesToBlocks7To14 = async (page: Page, params: CreateSurve
 
   // Block 13 (Cal Question)
   await addFlowRule(page, 13);
-  await page.locator("#condition-0-0-conditionValue").click();
-  await page.getByRole("option", { name: params.cal.question }).click();
+  await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.cal.question);
   await page.locator("#condition-0-0-conditionOperator").click();
   await page.getByRole("option", { name: "is skipped" }).click();
   await page.locator("#action-0-objective").first().click();

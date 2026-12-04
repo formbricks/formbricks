@@ -33,10 +33,11 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       headers: expect.any(Headers),
       returnHeaders: true,
     });
-    expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: USER_ID, NOT: { twoFactor: { is: { verified: true } } } },
-      data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
-    });
+    // Which rows the cleanup may touch is shown on Postgres ("finishTwoFactorRemoval" in
+    // two-factor-row.integration.test.ts).
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ data: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null } })
+    );
     expect(lastAudit()).toMatchObject({
       status: "success",
       targetId: USER_ID,
@@ -87,9 +88,15 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   // The first sweep ends every other session; its retry runs later, so it ends only those created by the
   // removal: a sign-in since then met 2FA off by its own choice, and stays.
   test("retries the sign-out for the sessions created by the time 2FA turned off", async () => {
-    const turnedOffAt = Date.parse("2026-12-03T12:00:00.000Z");
-    vi.useFakeTimers({ toFake: ["Date"], now: turnedOffAt });
-    // The removal's own write, after Better Auth's disable: the clock moves on before the sign-out starts.
+    const requestedAt = Date.parse("2026-12-03T12:00:00.000Z");
+    const turnedOffAt = requestedAt + 60_000;
+    vi.useFakeTimers({ toFake: ["Date"], now: requestedAt });
+    // Better Auth's disable takes a minute, and the removal's own write after it another: the cutoff is
+    // the moment the disable returned, neither when the request began nor once the cleanup ran.
+    mocks.disableTwoFactor.mockImplementationOnce(async () => {
+      vi.setSystemTime(turnedOffAt);
+      return { headers: replacedSessionCookies(), response: { status: true } };
+    });
     prisma.user.updateMany.mockImplementationOnce((() => {
       vi.setSystemTime(turnedOffAt + 60_000);
       return Promise.resolve({ count: 1 });

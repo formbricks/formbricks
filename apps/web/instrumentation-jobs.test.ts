@@ -43,6 +43,7 @@ const mockProcessDeletionCleanupDrainJob = vi.fn();
 const mockProcessDataRetentionSweepJob = vi.fn();
 const mockProcessCreativeStatsFlushJob = vi.fn();
 const mockProcessEmailAuditMaintenanceJob = vi.fn();
+const mockProcessTwoFactorSessionRevocationJob = vi.fn();
 const TEST_TIMEOUT_MS = 15_000;
 
 const slowTest = (name: string, fn: () => Promise<void>): void => {
@@ -231,6 +232,9 @@ vi.mock("@/modules/auth/lib/oauth-client-cleanup", () => ({
 }));
 vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
   processEmailAuditMaintenanceJob: mockProcessEmailAuditMaintenanceJob,
+}));
+vi.mock("@/modules/auth/lib/two-factor-session-revocation-job", () => ({
+  processTwoFactorSessionRevocationJob: mockProcessTwoFactorSessionRevocationJob,
 }));
 
 vi.mock("@/lib/authzed/outbox-processor", () => ({
@@ -508,6 +512,21 @@ describe("instrumentation-jobs", () => {
         queueName: "background-jobs",
       }
     );
+
+    const revocation = {
+      userId: "user_123",
+      cutoff: "2026-12-03T12:00:00.000Z",
+      keepSessionTokenHash: "a".repeat(64),
+    };
+    const revocationContext = {
+      attempt: 2,
+      jobId: "job_2fa",
+      jobName: "two-factor-session-revocation.process",
+      maxAttempts: 5,
+      queueName: "background-jobs",
+    };
+    await overrides?.["two-factor-session-revocation.process"]?.(revocation, revocationContext);
+    expect(mockProcessTwoFactorSessionRevocationJob).toHaveBeenCalledWith(revocation, revocationContext);
   });
 
   slowTest("reuses the in-flight startup promise", async () => {

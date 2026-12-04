@@ -1426,16 +1426,6 @@ volumes:
 describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", () => {
   // The head of the authzed-ops service as docker/docker-compose.yml ships it from 6.3, and verbatim as
   // release/6.2 shipped it. The rest of the 6.2 file differs only in comments and image pins this step never reads.
-  const authzedOps63Head = `    # Upgrade preparation (\`--entrypoint formbricks-authzed-prepare\`) runs the app's database migrations, and
-    # the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore
-    # takes the app's own environment and .env; only the values below override it.
-    env_file:
-      - path: .env
-        required: false
-    environment:
-      <<: *app-environment
-      # Inert placeholders for the shared server environment validator: no operation here calls these.
-`;
   const authzedOps62Head = `    environment:
       # Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are
       # inert placeholders for the shared server environment validator and are not application secrets.
@@ -1460,9 +1450,41 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
 
   const template = (): string => readFileSync(dockerComposeTemplatePath, "utf8");
 
+  // The authzed-ops service exactly as 6.2 shipped it (release/6.2 docker/docker-compose.yml). The 6.2 input
+  // swaps it in whole, so it doesn't depend on how the 6.3 template words its own block.
+  const authzedOps62Service = `  authzed-ops:
+    profiles: ["authzed-ops"]
+    image: ghcr.io/formbricks/formbricks:latest
+    entrypoint: ["formbricks-authzed"]
+    command: ["health"]
+    environment:
+      # Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are
+      # inert placeholders for the shared server environment validator and are not application secrets.
+      <<: *formbricks-database
+      ENCRYPTION_KEY: authzed-ops-unused
+      CUBEJS_API_SECRET: authzed-ops-unused
+      CUBEJS_API_URL: http://localhost
+      HUB_API_KEY: authzed-ops-unused
+      HUB_API_URL: http://localhost
+      REDIS_URL: redis://localhost
+      LOG_LEVEL: fatal
+      AUTHZED_ENABLED: \${AUTHZED_ENABLED:-true}
+      AUTHZED_ENDPOINT: \${AUTHZED_ENDPOINT:-spicedb:50051}
+      AUTHZED_TOKEN: \${AUTHZED_TOKEN:?AUTHZED_TOKEN is required}
+      AUTHZED_SYSTEM_KEY: \${AUTHZED_SYSTEM_KEY:-formbricks}
+      AUTHZED_INSECURE: \${AUTHZED_INSECURE:-true}
+      AUTHZED_CONSISTENCY: \${AUTHZED_CONSISTENCY:-fully_consistent}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      spicedb:
+        condition: service_healthy`;
+
   const asReleased62 = (contents: string): string => {
-    expect(contents).toContain(authzedOps63Head);
-    return contents.replace(authzedOps63Head, authzedOps62Head);
+    const start = contents.indexOf("\n  authzed-ops:\n") + 1;
+    expect(start).toBeGreaterThan(0);
+    const end = contents.indexOf("\n\n", start);
+    return contents.slice(0, start) + authzedOps62Service + contents.slice(end);
   };
 
   const writeCompose = (contents: string): string => {
@@ -1876,12 +1898,22 @@ x-environment: &environment
     }
   );
 
-  const runUpdate = (
+  const runUpdate = ({
     failProfileRender = false,
     failUpgradeCheck = false,
     startFrom63 = false,
-    interruptedThenEdited = false
-  ) => {
+    interruptedThenEdited = false,
+    editedDuringCheck = false,
+    envExtra = "",
+  }: {
+    failProfileRender?: boolean;
+    failUpgradeCheck?: boolean;
+    startFrom63?: boolean;
+    interruptedThenEdited?: boolean;
+    /** The operator saves docker-compose.yml while the upgrade check runs. */
+    editedDuringCheck?: boolean;
+    envExtra?: string;
+  } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
     const binDir = join(tempDir, "bin");
@@ -1896,7 +1928,10 @@ x-environment: &environment
       writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
       writeFileSync(composePath, `${withOneClickSecrets(template())}# edited by hand\n`);
     }
-    writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
+    writeFileSync(
+      join(installationDir, ".env"),
+      `FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n${envExtra}`
+    );
     writeFileSync(
       join(binDir, "sudo"),
       `#!/bin/sh
@@ -1904,7 +1939,9 @@ printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1; printf "%s" "$BINDINGS" ;;
-  *"upgrade check") [ "$FAIL_CHECK" = "1" ] && exit 3 ;;
+  *"upgrade check")
+    [ "$EDIT_DURING_CHECK" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_CHECK" = "1" ] && exit 3 ;;
 esac
 exit 0
 `,
@@ -1919,6 +1956,7 @@ exit 0
         COMMAND_LOG: commandLog,
         FAIL_PROFILE: failProfileRender ? "1" : "0",
         FAIL_CHECK: failUpgradeCheck ? "1" : "0",
+        EDIT_DURING_CHECK: editedDuringCheck ? "1" : "0",
         BINDINGS: matchingBindings,
         PATH: `${binDir}:${process.env.PATH ?? ""}`,
       },
@@ -1948,7 +1986,7 @@ exit 0
 
   // The one-click runbook says a failed check stops the update before it changes anything.
   test("the updater puts the 6.2 file back and stops when the upgrade check fails", () => {
-    const { result, composePath, original, commands } = runUpdate(false, true);
+    const { result, composePath, original, commands } = runUpdate({ failUpgradeCheck: true });
 
     expect(result.status).toBe(3);
     expect(readFileSync(composePath, "utf8")).toBe(original);
@@ -1960,8 +1998,34 @@ exit 0
     ).toEqual([]);
   });
 
+  test("the updater keeps a file saved while the upgrade check ran, and stops", () => {
+    const { result, composePath } = runUpdate({ failUpgradeCheck: true, editedDuringCheck: true });
+
+    expect(result.status).toBe(3);
+    const kept = readFileSync(composePath, "utf8");
+    expect(kept).toContain("# saved during the check");
+    expect(getServiceBlock(kept, "authzed-ops")).toBe(
+      getServiceBlock(withOneClickSecrets(template()), "authzed-ops")
+    );
+    expect(result.stdout).toContain("docker-compose.yml changed while the upgrade check ran");
+    expect(result.stdout).not.toContain("Restored docker-compose.yml");
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(true);
+  });
+
+  test("the updater leaves authzed-ops alone when .env picks the Compose files", () => {
+    const { result, composePath, original, commands } = runUpdate({
+      envExtra: "COMPOSE_FILE=compose.prod.yml\n",
+    });
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(false);
+    expect(result.stdout).toContain(".env sets COMPOSE_FILE");
+    expect(commands).not.toContain("docker compose --profile authzed-ops config formbricks authzed-ops");
+  });
+
   test("the updater stops before pulling when an interrupted rewrite was edited since", () => {
-    const { result, composePath, commands } = runUpdate(false, false, false, true);
+    const { result, composePath, commands } = runUpdate({ interruptedThenEdited: true });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toContain("Reconcile docker-compose.yml as above, then rerun it.");
@@ -1973,7 +2037,7 @@ exit 0
   });
 
   test("the updater leaves a file it did not rewrite alone when the upgrade check fails", () => {
-    const { result, composePath, original } = runUpdate(false, true, true);
+    const { result, composePath, original } = runUpdate({ failUpgradeCheck: true, startFrom63: true });
 
     expect(result.status).toBe(3);
     expect(readFileSync(composePath, "utf8")).toBe(original);
@@ -1981,7 +2045,7 @@ exit 0
   });
 
   test("the updater restores the file and still updates when authzed-ops does not render", () => {
-    const { result, composePath, original, commands } = runUpdate(true);
+    const { result, composePath, original, commands } = runUpdate({ failProfileRender: true });
 
     expect(result.status).toBe(0);
     expect(getServiceBlock(readFileSync(composePath, "utf8"), "authzed-ops")).toBe(

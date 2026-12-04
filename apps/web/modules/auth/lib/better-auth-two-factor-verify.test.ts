@@ -23,6 +23,24 @@ import { logTwoFactorAttempt, shouldLogAuthFailure } from "./utils";
 describe("twoFactorVerifyBeforeHandler", () => {
   beforeEach(stubHookDefaults);
 
+  describe.each(["/two-factor/verify-totp", "/two-factor/verify-backup-code"])("%s code cap", (path) => {
+    test("refuses a code over 64 characters with a 422, before reading the account", async () => {
+      await expect(
+        twoFactorVerifyBeforeHandler(hookContext(path, { code: "1".repeat(65) }))
+      ).rejects.toMatchObject({
+        statusCode: 422,
+        body: { code: "TWO_FACTOR_CODE_TOO_LONG" },
+      });
+      expect(prisma.user.findUnique).not.toHaveBeenCalled();
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
+    test("checks a code of exactly 64 characters as usual", async () => {
+      await twoFactorVerifyBeforeHandler(hookContext(path, { code: "1".repeat(64) }));
+      expect(prisma.user.findUnique).toHaveBeenCalled();
+    });
+  });
+
   test("ignores every other path", async () => {
     expect(await twoFactorVerifyBeforeHandler(hookContext("/sign-in/email", { code: "1" }))).toBeUndefined();
     expect(prisma.user.findUnique).not.toHaveBeenCalled();
@@ -134,9 +152,39 @@ describe("twoFactorVerifyBeforeHandler", () => {
         expect(ctx.context.internalAdapter.findVerificationValue).toHaveBeenCalledWith(
           "2fa-attempts-2fa-identifier"
         );
+        expect(symmetricDecrypt).not.toHaveBeenCalled();
         expect(claimTotpStep).not.toHaveBeenCalled();
       }
     );
+
+    // The challenge was live when the account was read and ran out while the code was being checked:
+    // Better Auth would refuse it as expired, so the step must stay free for the next challenge.
+    test("at sign-in, answers a challenge that expired during the check with Better Auth's 401, claiming nothing", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+        const read = ctx.context.internalAdapter.findVerificationValue;
+        const defaultRead = read.getMockImplementation()!;
+        read.mockImplementation(async (identifier: string) =>
+          identifier.startsWith("2fa-attempts-")
+            ? defaultRead(identifier)
+            : { value: "user_1", expiresAt: new Date(Date.now() + 1_000) }
+        );
+        const decrypt = vi.mocked(symmetricDecrypt).getMockImplementation()!;
+        vi.mocked(symmetricDecrypt).mockImplementationOnce(async (input) => {
+          vi.setSystemTime(Date.now() + 2_000);
+          return decrypt(input);
+        });
+
+        await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+          statusCode: 401,
+          body: { code: "INVALID_TWO_FACTOR_COOKIE" },
+        });
+        expect(claimTotpStep).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
 
     test("at sign-in, claims a correct code on the challenge's last attempt", async () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", 4);

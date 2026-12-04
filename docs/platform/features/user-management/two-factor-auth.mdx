@@ -12,7 +12,7 @@ Two-factor authentication (2FA) adds an extra layer of security to user accounts
 
 To use two-factor authentication, users must:
 
-- Sign in with a password. Accounts that sign in only through single sign-on (such as Google or SAML) don't get the setting: their identity provider handles the second factor.
+- Sign in with a password. Accounts that sign in only through single sign-on (such as Google or SAML) don't get the setting. Formbricks doesn't ask those sign-ins for a second factor: whether they need one depends on how the identity provider is set up.
 - Have a TOTP-compatible authenticator app installed on their device (such as Google Authenticator, Authy, or 1Password)
 
 ## Turning on two-factor authentication
@@ -90,4 +90,4 @@ Formbricks signs you out on your other devices. If that fails, the confirmation 
 
 ### Turning 2FA on again
 
-If you need to set up 2FA again (for example, after getting a new device), turn it off, then follow the steps in [Turning on two-factor authentication](#turning-on-two-factor-authentication). You get a new QR code and new backup codes; the old ones stopped working when 2FA was turned off.
+If you need to set up 2FA again (for example, after getting a new device) and it is still on, first [turn it off](#turning-off-2fa); if you no longer have your old authenticator, use one of your unused backup codes for that. Then follow the steps in [Turning on two-factor authentication](#turning-on-two-factor-authentication). You get a new QR code and new backup codes; the old ones stopped working when 2FA was turned off.

@@ -16,6 +16,7 @@ import { createOTP } from "@better-auth/utils/otp";
 import { symmetricEncrypt as betterAuthEncrypt } from "better-auth/crypto";
 import { describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { startWhileLocked } from "@/integration/postgres-locks";
 import { auth } from "@/modules/auth/lib/auth";
 import { TOTP_OPTIONS, claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 
@@ -54,7 +55,10 @@ describe("reused authenticator codes (ENG-7599)", () => {
   test("of two concurrent challenges with the same code, exactly one signs in", async () => {
     const userId = await createUser("race@example.com");
     const secret = await enrol("race@example.com");
+    // A step whose code differs from the one before it, so neither request finds the step enrolment
+    // claimed: both contend for a fresh one, whatever digits the random secret gives.
     advanceSteps(1);
+    while (codeAt(secret) === codeAt(secret, -1)) advanceSteps(1);
     const [first, second] = [await challenge("race@example.com"), await challenge("race@example.com")];
 
     const results = await atTheSpendTogether(userId, () => [
@@ -202,6 +206,25 @@ describe("claiming a step at sign-in", () => {
     await prisma.twoFactor.update({ where: { id }, data: { lockedUntil: new Date(Date.now() - 1) } });
     expect(await claimTotpStep(id, next + 1, { atSignIn: true })).toBe("claimed");
     expect(await claimTotpStep(id, next + 1, { atSignIn: true })).toBe("used");
+  });
+
+  // The lock lands while the claim waits on the row: a claim that read the lock first and wrote after would
+  // see no lock and spend the step; the lock condition in the write itself sees the committed lock.
+  test("on an account locked while the claim waits on the row, spends nothing and reports the lock", async () => {
+    const userId = await createUser("claim-racing-lock@example.com");
+    await enrol("claim-racing-lock@example.com");
+    const { id, lastAcceptedStep } = await prisma.twoFactor.findUniqueOrThrow({ where: { userId } });
+    const next = (lastAcceptedStep ?? 0) + 1;
+
+    const claim = await startWhileLocked(
+      (tx) => tx.twoFactor.update({ where: { id }, data: { lockedUntil: new Date(Date.now() + 60_000) } }),
+      () => claimTotpStep(id, next, { atSignIn: true })
+    );
+
+    expect(claim).toBe("locked");
+    expect((await prisma.twoFactor.findUniqueOrThrow({ where: { id } })).lastAcceptedStep).toBe(
+      lastAcceptedStep
+    );
   });
 });
 
