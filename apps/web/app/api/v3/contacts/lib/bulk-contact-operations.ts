@@ -203,7 +203,7 @@ export async function bulkUpsertV3Contacts({
     }
     if (!result.ok) return invalidContact(requestId, instance, bulkRefusalParams(result.refusal, rows));
 
-    const resultRows = result.rows.map(toResultRow);
+    const resultRows = result.rows.map((outcome, index) => toResultRow(outcome, index));
     const idsOf = (status: TBulkContactRowOutcome["status"]) =>
       resultRows.flatMap((row) => (row.status === status && row.contactId ? [row.contactId] : []));
     const created = idsOf("created");

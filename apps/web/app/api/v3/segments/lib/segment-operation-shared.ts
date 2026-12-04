@@ -104,7 +104,8 @@ export const readableLinkedWorkspaceIds = async (
       .then((rows) => rows.map(({ id }) => id))
   );
   const all = new Set([...access.workspaceIds, ...readable]);
-  const [first, ...rest] = [...all].sort();
+  // Code-unit order, not locale order: ids are ASCII and the order must be the same everywhere.
+  const [first, ...rest] = [...all].sort((a, b) => Number(a > b) - Number(a < b));
   return [first ?? access.workspaceIds[0], ...rest];
 };
 
