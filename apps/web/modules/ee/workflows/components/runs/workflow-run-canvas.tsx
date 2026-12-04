@@ -86,7 +86,10 @@ const RunFlow = ({
   const toRunBadge = useRunBadgeLabel();
   const direction = getCanvasDirection(definition);
   const highlight = useMemo(() => getRunCanvasHighlight(run), [run]);
-  const badges = useMemo(() => (rows ? getRunCanvasBadges(definition, rows) : null), [definition, rows]);
+  const badges = useMemo(
+    () => (rows && run ? getRunCanvasBadges(definition, rows, run.status) : null),
+    [definition, rows, run]
+  );
 
   const derivedNodes = useMemo(() => {
     const flowNodes = workflowDefinitionToFlowNodes(definition, t, { isDraft: false, direction });
