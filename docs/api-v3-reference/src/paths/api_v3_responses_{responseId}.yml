@@ -378,7 +378,9 @@ delete:
 
 
     Deletion cascades to any files uploaded with the response, which are removed from storage after
-    the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists.
+    the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response
+    that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops
+    working, and its external reference is free again.
 
 
     **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays
