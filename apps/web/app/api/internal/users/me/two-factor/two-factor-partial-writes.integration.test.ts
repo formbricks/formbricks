@@ -1,7 +1,6 @@
 import {
   PERIOD_MS,
   advanceSteps,
-  applySetCookies,
   callTwoFactorRoute,
   codeAt,
   removal,
@@ -13,6 +12,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { seedOwner } from "@/integration/api-routes";
 import { signIn } from "@/integration/oauth-flow";
+import { applySetCookies } from "@/integration/set-cookies";
 import { auth } from "@/modules/auth/lib/auth";
 import { sendEmail } from "@/modules/email/lib/send-email";
 import { POST as CONFIRM } from "./enrollment/confirmation/route";

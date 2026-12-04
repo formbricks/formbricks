@@ -110,6 +110,9 @@ describe("reused authenticator codes (ENG-7599)", () => {
     await createUser("stepup@example.com");
     const secret = await enrol("stepup@example.com");
     advanceSteps(1);
+    // A random secret can give two neighbouring steps the same digits (one in a million): move on until
+    // this step's code and the next differ, or the step-up below would claim the later step at sign-in.
+    while (codeAt(secret) === codeAt(secret, 1)) advanceSteps(1);
     const code = codeAt(secret);
 
     const signedIn = await verifyTotp(await challenge("stepup@example.com"), code);

@@ -1,6 +1,5 @@
 import {
   advanceSteps,
-  applySetCookies,
   callTwoFactorRoute,
   codeAt,
   removal,
@@ -13,6 +12,7 @@ import { createCacheKey } from "@formbricks/cache";
 import { prisma } from "@formbricks/database";
 import { seedOwner } from "@/integration/api-routes";
 import { handle, signIn } from "@/integration/oauth-flow";
+import { applySetCookies } from "@/integration/set-cookies";
 import { acquireLock } from "@/lib/cache/lock";
 import { getTranslate } from "@/lingodotdev/server";
 import { auth } from "@/modules/auth/lib/auth";

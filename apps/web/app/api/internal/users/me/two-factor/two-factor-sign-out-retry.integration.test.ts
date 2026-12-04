@@ -1,8 +1,9 @@
-import { advanceSteps, applySetCookies, sessionTokens, turnOn } from "./__mocks__/two-factor-integration";
+import { advanceSteps, sessionTokens, turnOn } from "./__mocks__/two-factor-integration";
 import { describe, expect, test, vi } from "vitest";
 import type { TTwoFactorSessionRevocationJobData } from "@formbricks/jobs";
 import { seedOwner } from "@/integration/api-routes";
 import { signIn } from "@/integration/oauth-flow";
+import { applySetCookies } from "@/integration/set-cookies";
 import { auth } from "@/modules/auth/lib/auth";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { processTwoFactorSessionRevocationJob } from "@/modules/auth/lib/two-factor-session-revocation-job";
