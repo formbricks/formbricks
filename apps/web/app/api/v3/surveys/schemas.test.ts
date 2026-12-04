@@ -219,6 +219,54 @@ describe("ZV3CreateSurveyBody", () => {
     );
   });
 
+  describe("an unknown validation rule type names the element type's rules (ENG-7264)", () => {
+    const withRule = (element: Record<string, unknown>, ruleType: string) => ({
+      ...validCreateBody,
+      blocks: [
+        {
+          ...validCreateBody.blocks[0],
+          elements: [
+            { ...element, validation: { logic: "and", rules: [{ type: ruleType, params: { min: 1 } }] } },
+          ],
+        },
+      ],
+    });
+    const ruleTypeIssue = (body: unknown) => {
+      const result = ZV3CreateSurveyBody.safeParse(body);
+      expect(result.success).toBe(false);
+      return formatV3ZodInvalidParams(result.error!, "data").find(
+        (param) => param.name === "blocks.0.elements.0.validation.rules.0.type"
+      );
+    };
+    const ranking = {
+      id: "brands",
+      type: "ranking",
+      headline: { "en-US": "Rank these" },
+      required: true,
+      choices: [
+        { id: "acme", label: { "en-US": "Acme" } },
+        { id: "globex", label: { "en-US": "Globex" } },
+      ],
+    };
+
+    test("lists the rules a ranking takes", () => {
+      expect(ruleTypeIssue(withRule(ranking, "maxRanks"))?.reason).toBe(
+        "Unknown validation rule type 'maxRanks'. A ranking element takes: minRanked, maxRanked, rankAll"
+      );
+    });
+
+    test("says when the element type takes no rules", () => {
+      const signature = { id: "sig", type: "signature", headline: { "en-US": "Sign" }, required: true };
+      expect(ruleTypeIssue(withRule(signature, "minLength2"))?.reason).toBe(
+        "Unknown validation rule type 'minLength2'. A signature element takes: no validation rules"
+      );
+    });
+
+    test("leaves a known rule type to the schema", () => {
+      expect(ZV3CreateSurveyBody.safeParse(withRule(ranking, "maxRanked")).success).toBe(true);
+    });
+  });
+
   test("normalizes locale maps and language codes before shared survey validation", () => {
     const parsed = ZV3CreateSurveyBody.parse({
       ...validCreateBody,

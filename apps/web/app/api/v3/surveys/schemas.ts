@@ -19,6 +19,7 @@ import {
   ZSurveyVisibility,
   ZSurveyWelcomeCard,
 } from "@formbricks/types/surveys/types";
+import { APPLICABLE_RULES, ZValidationRuleType } from "@formbricks/types/surveys/validation-rules";
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
 import { BoundedInvalidParams } from "@/app/api/v3/lib/invalid-params";
@@ -879,7 +880,42 @@ function validateToggleInput(
   }
 }
 
-function validateValidation(value: unknown, path: string, issues: SurveyDocumentProblems): void {
+const KNOWN_VALIDATION_RULE_TYPES = new Set<string>(ZValidationRuleType.options);
+
+/**
+ * A rule type no element knows is reported with the rules this element type takes (ENG-7264), so an
+ * agent that guessed `maxRanks` learns `maxRanked` instead of reading the whole enum. Known types are
+ * left to the schema.
+ */
+function addUnknownRuleTypeIssue(
+  rule: unknown,
+  elementType: unknown,
+  path: string,
+  issues: SurveyDocumentProblems
+): void {
+  if (!isPlainObject(rule) || typeof rule.type !== "string" || KNOWN_VALIDATION_RULE_TYPES.has(rule.type)) {
+    return;
+  }
+  const ruleType = rule.type;
+  const applicable =
+    typeof elementType === "string" && Object.hasOwn(APPLICABLE_RULES, elementType)
+      ? APPLICABLE_RULES[elementType]
+      : undefined;
+  const allowed = applicable?.length ? applicable.join(", ") : "no validation rules";
+  issues.push(() => ({
+    name: `${path}.type`,
+    reason: applicable
+      ? `Unknown validation rule type '${ruleType}'. A ${String(elementType)} element takes: ${allowed}`
+      : `Unknown validation rule type '${ruleType}'. Rule types: ${ZValidationRuleType.options.join(", ")}`,
+  }));
+}
+
+function validateValidation(
+  value: unknown,
+  elementType: unknown,
+  path: string,
+  issues: SurveyDocumentProblems
+): void {
   addUnknownKeyIssues(value, VALIDATION_KEYS, path, issues);
   if (!isPlainObject(value) || !Array.isArray(value.rules)) {
     return;
@@ -888,6 +924,7 @@ function validateValidation(value: unknown, path: string, issues: SurveyDocument
   value.rules.forEach((rule, index) => {
     const rulePath = `${path}.rules.${index}`;
     addUnknownKeyIssues(rule, VALIDATION_RULE_KEYS, rulePath, issues);
+    addUnknownRuleTypeIssue(rule, elementType, rulePath, issues);
   });
 }
 
@@ -1059,7 +1096,7 @@ function validateElement(
     addUnknownKeyIssues(value.charLimit, CHAR_LIMIT_KEYS, `${path}.charLimit`, issues);
   }
 
-  validateValidation(value.validation, `${path}.validation`, issues);
+  validateValidation(value.validation, value.type, `${path}.validation`, issues);
 
   if (value.showIf !== undefined) {
     validateConditionGroup(value.showIf, `${path}.showIf`, issues);

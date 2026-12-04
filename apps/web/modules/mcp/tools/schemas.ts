@@ -14,6 +14,7 @@ import {
   ZSurveyType,
   ZSurveyVisibility,
 } from "@formbricks/types/surveys/types";
+import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   MAX_FEEDBACK_RECORDS_PER_BATCH,
   ZV3FeedbackRecordCreateBodyFields,
@@ -301,6 +302,21 @@ const SURVEY_ID_RULES_DESCRIPTION = [
   `digits, \`_\` and \`-\`; block, ending, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
 ].join(" ");
 
+/**
+ * Which validation rule types each element type takes (ENG-7264 #3), read from `APPLICABLE_RULES` so the
+ * list cannot drift from what the editor offers. Agents guessed names (`maxRanks`) without it.
+ */
+const SURVEY_VALIDATION_RULES_DESCRIPTION = [
+  "Validation: an element may carry `validation: { logic: and|or, rules: [{ type, params, field? }] }`.",
+  "Rule types by element type:",
+  `${Object.entries(APPLICABLE_RULES)
+    .filter(([, rules]) => rules.length > 0)
+    .map(([elementType, rules]) => `${elementType}: ${rules.join(", ")}`)
+    .join("; ")}.`,
+  "Other element types take no validation rules. An `openText` rule should suit its `inputType` (the value rules",
+  "for `number`), and an `address` or `contactInfo` rule names its sub-field in `field`.",
+].join(" ");
+
 const SURVEY_BLOCKS_DESCRIPTION = [
   "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
@@ -359,6 +375,7 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   '`"value": { "type": "static", "value": "<text>" }` for an openText (a number as text when it takes a number).',
   "Option ids, not labels, so it works in every language. The respondent can change it; the response stores only",
   "what they submit, so a question on a page they never see stays unanswered. It never sets a computed field.",
+  SURVEY_VALIDATION_RULES_DESCRIPTION,
   `Example block: ${JSON.stringify(SURVEY_BLOCK_EXAMPLE)}`,
   SURVEY_LOGIC_DESCRIPTION,
 ].join(" ");
