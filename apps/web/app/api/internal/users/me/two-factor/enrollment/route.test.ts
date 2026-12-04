@@ -176,7 +176,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
   });
 
   test("sends no email and signs nobody out: nothing changes for sign-in yet", async () => {
-    await enroll({ password: "Correct-horse-1" });
+    expect((await enroll({ password: "Correct-horse-1" })).status).toBe(201);
 
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
     expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();

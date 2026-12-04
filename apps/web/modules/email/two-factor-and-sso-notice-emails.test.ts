@@ -142,8 +142,8 @@ describe("renderSsoIdentityLinkedEmail (ENG-7420)", () => {
 
     expect(html).toContain("GitHub sign-in added");
     expect(html).toContain("You can now sign in to Formbricks with GitHub.");
-    // React escapes the apostrophe.
-    expect(html).toContain("If this wasn&#x27;t you");
+    // However the renderer escapes the apostrophe.
+    expect(html).toMatch(/If this wasn(?:'|&#x27;|&#39;|&apos;)t you/);
     expect(html).toContain(PROFILE);
     expect(unresolvedKeys(html)).toEqual([]);
   });

@@ -394,8 +394,12 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   });
 
   test("does not schedule a retry when the sign-out succeeds", async () => {
-    await confirm({ code: "123456" });
+    expect((await confirm({ code: "123456" })).status).toBe(200);
 
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: NEW_TOKEN,
+    });
     expect(mocks.enqueueTwoFactorSessionRevocationJob).not.toHaveBeenCalled();
   });
 

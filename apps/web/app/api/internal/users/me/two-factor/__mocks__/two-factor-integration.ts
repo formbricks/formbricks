@@ -49,15 +49,24 @@ export const callTwoFactorRoute = async (...args: Parameters<typeof callRoute>) 
   return response;
 };
 
-/** Whether a `Set-Cookie` removes its cookie, as a browser reads it: `Max-Age` ≤ 0 or a past `Expires`. */
+/**
+ * Whether a `Set-Cookie` removes its cookie, as a browser reads it (RFC 6265 §5.3): a valid `Max-Age` decides
+ * (≤ 0 removes) and overrides `Expires`; without one, a past `Expires` removes it.
+ */
 const expiresCookie = (setCookie: string): boolean => {
-  const [, ...attributes] = setCookie.split(";").map((part) => part.trim());
-  return attributes.some((attribute) => {
-    const [name, value = ""] = attribute.split("=");
-    if (name.toLowerCase() === "max-age") return Number(value) <= 0;
-    if (name.toLowerCase() === "expires") return Date.parse(value) <= Date.now();
-    return false;
-  });
+  const attributes = new Map(
+    setCookie
+      .split(";")
+      .slice(1)
+      .map((part) => {
+        const [name, value = ""] = part.trim().split("=");
+        return [name.toLowerCase(), value.trim()] as const;
+      })
+  );
+  const maxAge = attributes.get("max-age");
+  if (maxAge !== undefined && /^-?\d+$/.test(maxAge)) return Number(maxAge) <= 0;
+  const expires = attributes.get("expires");
+  return expires !== undefined && Date.parse(expires) <= Date.now();
 };
 
 /**
