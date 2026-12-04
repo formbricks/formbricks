@@ -178,6 +178,29 @@ describe("ENG-7620 #6: one survey at a time", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
     expect(harness.logs("debug")).toContain("A survey is already running. Skipping.");
   });
+
+  test.each([
+    ["logout", "logout", undefined],
+    ["a switch to another user", "setUserId", { userId: "user-2" }],
+  ])("a survey still waiting out its delay is called off by %s", async (_, name, args) => {
+    // A segment with no filters: user-1, the anonymous user after logout and user-2 all see it.
+    const harness = await createSetUpHarness({
+      workspace: makeWorkspaceState({ surveys: [makeSurvey({ delay: 10, segment: OPEN_SEGMENT })] }),
+      user: makeUserState({ userId: "user-1", segments: [OPEN_SEGMENT.id] }, inMinutes(60)),
+      setupArgs: { userId: "user-1" },
+    });
+
+    harness.command("track", { code: "checkout" });
+    await harness.advance(1_000);
+    await harness.run(name, args);
+    await harness.advance(10_000);
+    expect(harness.shownSurveyIds()).toEqual([]);
+
+    // Nothing is left holding the one-survey guard: the next match shows, once.
+    harness.command("track", { code: "checkout" });
+    await harness.advance(11_000);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
 });
 
 describe("ENG-7620 #7: unknown values from the server", () => {

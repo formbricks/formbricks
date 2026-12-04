@@ -398,13 +398,20 @@ export const updateOpenSurveyAppearance = (appearance: string): void => {
 };
 
 /**
- * Closes the open survey, or the one `surveyId` names. With no argument (logout, cleanup, stop) SDK Core
- * also tells the shell to take every open survey off the screen.
+ * Closes the open survey, or the one `surveyId` names. With no argument (logout, a user switch, a forced
+ * setup) SDK Core also tells the shell to take every open survey off the screen, and calls off the
+ * surveys still waiting out their delay: they were picked for the user that just left.
  */
 export const closeSurvey = (surveyId?: string): void => {
   const config = Config.getInstance();
 
-  if (surveyId === undefined) closeOpenShows();
+  if (surveyId === undefined) {
+    closeOpenShows();
+    const timeoutStack = TimeoutStack.getInstance();
+    for (const { timeoutId, fired } of timeoutStack.getTimeouts()) {
+      if (!fired) timeoutStack.remove(timeoutId);
+    }
+  }
 
   const { workspace, user } = config.get();
   const filteredSurveys = filterSurveys(workspace, user);
