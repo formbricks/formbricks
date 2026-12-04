@@ -85,6 +85,24 @@ const storedDefaultCode = async (): Promise<string | undefined> =>
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/**
+ * Wait until a backend is blocked on a lock, so a test releases its competing transaction only once the
+ * save under test has actually requested the lock. Time alone would also pass if the save were slow.
+ * `advisory` waits for the save lock; omitted, any ungranted lock counts, such as a row lock.
+ */
+const waitUntilBlockedOnLock = async (locktype?: "advisory"): Promise<void> => {
+  for (let attempt = 0; attempt < 200; attempt += 1) {
+    const [{ waiting }] = locktype
+      ? await prisma.$queryRaw<{ waiting: bigint }[]>`
+          SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted AND locktype = 'advisory'`
+      : await prisma.$queryRaw<{ waiting: bigint }[]>`
+          SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted`;
+    if (Number(waiting) > 0) return;
+    await pause(25);
+  }
+  throw new Error("The save never blocked on the lock it was expected to wait for.");
+};
+
 describe("a default language change on save", () => {
   beforeEach(async () => {
     await resetDb();
@@ -127,27 +145,27 @@ describe("a default language change on save", () => {
       responseInserted();
       await responseMayCommit;
     });
-    await inserted;
 
-    let saveSettled = false;
-    const save = updateSurveyInternal(withDefault(survey, "de"), true).finally(() => {
-      saveSettled = true;
-    });
-    // Without the row lock the save would count zero responses and finish here.
-    const saveOutcome = save.then(
-      () => "saved",
-      (error: Error) => error.message
-    );
-    await pause(500);
-    expect(saveSettled).toBe(false);
+    try {
+      await inserted;
+      // Without the row lock the save would count zero responses and finish instead of waiting.
+      const saveOutcome = updateSurveyInternal(withDefault(survey, "de"), true).then(
+        () => "saved",
+        (error: Error) => error.message
+      );
+      await waitUntilBlockedOnLock();
 
-    releaseResponse();
-    await responseTransaction;
+      releaseResponse();
+      await responseTransaction;
 
-    expect(await saveOutcome).toBe(
-      "The default language cannot be changed because this survey already has responses."
-    );
-    expect(await storedDefaultCode()).toBe("en");
+      expect(await saveOutcome).toBe(
+        "The default language cannot be changed because this survey already has responses."
+      );
+      expect(await storedDefaultCode()).toBe("en");
+    } finally {
+      releaseResponse();
+      await responseTransaction.catch(() => undefined);
+    }
   });
 
   test("decides from the stored default, not from the one the save read first", async () => {
@@ -174,25 +192,26 @@ describe("a default language change on save", () => {
       });
       await tx.response.create({ data: { surveyId } });
     });
-    await holding;
 
-    let saveSettled = false;
-    const save = updateSurveyInternal(withDefault(survey, "en"), true).then(
-      () => "saved",
-      (error: Error) => error.message
-    );
-    void save.finally(() => {
-      saveSettled = true;
-    });
-    await pause(500);
-    expect(saveSettled).toBe(false);
+    try {
+      await holding;
+      const saveOutcome = updateSurveyInternal(withDefault(survey, "en"), true).then(
+        () => "saved",
+        (error: Error) => error.message
+      );
+      // Only now has the save read the survey with default `en` and asked for the save lock.
+      await waitUntilBlockedOnLock("advisory");
 
-    releaseOther();
-    await other;
+      releaseOther();
+      await other;
 
-    expect(await save).toBe(
-      "The default language cannot be changed because this survey already has responses."
-    );
-    expect(await storedDefaultCode()).toBe("de");
+      expect(await saveOutcome).toBe(
+        "The default language cannot be changed because this survey already has responses."
+      );
+      expect(await storedDefaultCode()).toBe("de");
+    } finally {
+      releaseOther();
+      await other.catch(() => undefined);
+    }
   });
 });
