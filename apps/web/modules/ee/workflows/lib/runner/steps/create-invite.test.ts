@@ -155,6 +155,10 @@ describe("createInviteStepExecutor", () => {
       created: true,
       maskedLink: `${DOMAIN}/i/••••••?lang=de`,
     });
+    // An output without a link (a step that failed before making one) hands on no link at all.
+    expect(createInviteStepExecutor.variablesFromOutput?.({ inviteId: "inv_1" })).toStrictEqual({
+      inviteId: "inv_1",
+    });
   });
 
   test("an external reference that already had an invite hands on created false, and no contact ID when it has none", async () => {

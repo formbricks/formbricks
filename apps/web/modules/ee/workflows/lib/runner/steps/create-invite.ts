@@ -190,12 +190,15 @@ export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
     };
   },
   // The stored link is masked; the runner rebuilds the real one from the invite before a step uses it.
-  variablesFromOutput: (output) => ({
-    ...(typeof output.inviteId === "string" ? { inviteId: output.inviteId } : {}),
-    ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
-    ...(typeof output.created === "boolean" ? { created: output.created } : {}),
-    ...(typeof output.link === "string" && !output.link.includes(WORKFLOW_SECRET_MASK)
-      ? { link: output.link }
-      : { maskedLink: output.link }),
-  }),
+  variablesFromOutput: (output) => {
+    const link = typeof output.link === "string" ? output.link : null;
+    let linkVariable = {};
+    if (link !== null) linkVariable = link.includes(WORKFLOW_SECRET_MASK) ? { maskedLink: link } : { link };
+    return {
+      ...(typeof output.inviteId === "string" ? { inviteId: output.inviteId } : {}),
+      ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
+      ...(typeof output.created === "boolean" ? { created: output.created } : {}),
+      ...linkVariable,
+    };
+  },
 };
