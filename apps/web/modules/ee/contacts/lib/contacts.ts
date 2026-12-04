@@ -10,9 +10,13 @@ import {
   ResourceNotFoundError,
   ValidationError,
 } from "@formbricks/types/errors";
+import { deleteResponsesInTransaction } from "@/lib/response/delete-responses";
 import { getSurvey } from "@/lib/survey/service";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
+import { drainDeletionCleanups } from "@/modules/deletion-cleanup/lib/drain";
+import { enqueueResponsesDeletionCleanups } from "@/modules/deletion-cleanup/lib/enqueue";
 import {
   whereContactsOfWorkspace,
   withCreatingOrCallerWorkspace,
@@ -25,6 +29,7 @@ import {
 import { segmentFilterToPrismaQuery } from "@/modules/ee/contacts/segments/lib/filter/prisma-query";
 import { segmentFiltersReadHiddenSurvey } from "@/modules/ee/contacts/segments/lib/helper";
 import { getSegment, isSegmentOfWorkspace } from "@/modules/ee/contacts/segments/lib/segments";
+import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { TContact } from "../types/contact";
 
 export const getContactsInSegment = reactCache(async (segmentId: string, workspaceId: string) => {
@@ -189,11 +194,90 @@ export class ContactInSharedDirectoryError extends OperationNotAllowedError {
 }
 
 /**
+ * Responses of a contact deleted per transaction: the v3 batch delete's and the retention sweep's batch,
+ * so one transaction never reads an unbounded number of rows or files.
+ */
+export const CONTACT_DELETE_RESPONSE_BATCH_SIZE = 100;
+
+/** The contact, when it may be deleted: an unshared directory and no response or display elsewhere. */
+const whereDeletableContact = (contactId: string, workspaceId: string): Prisma.ContactWhereInput => ({
+  id: contactId,
+  directory: { workspaces: { some: { id: workspaceId }, every: { id: workspaceId } } },
+  responses: { none: { survey: { workspaceId: { not: workspaceId } } } },
+  displays: { none: { survey: { workspaceId: { not: workspaceId } } } },
+});
+
+type TContactDeleteBatch =
+  | { status: "refused"; drainNowIds: string[] }
+  | { status: "more"; drainNowIds: string[] }
+  | { status: "deleted"; drainNowIds: string[] };
+
+/**
+ * One transaction of a contact's delete: up to a batch of its responses, through
+ * `deleteResponsesInTransaction` like every other response delete, so their email audit entries are marked
+ * for erasure and their files and Hub records queued for cleanup (`ON DELETE CASCADE` reaches only
+ * Postgres). The contact row goes in the transaction that finds fewer than a batch left.
+ */
+const deleteContactBatch = (contactId: string, workspaceId: string): Promise<TContactDeleteBatch> =>
+  prisma.$transaction(async (tx) => {
+    // A response or display being written for the contact holds a key-share lock on its row until it
+    // commits. Waiting for it here means the checks below see that row, so its cascade never deletes it,
+    // and no response joins the contact while this transaction runs.
+    await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
+    // Re-checked in every batch, before anything is deleted: a workspace joining the directory meanwhile
+    // stops the delete.
+    const deletable = await tx.contact.findFirst({
+      where: whereDeletableContact(contactId, workspaceId),
+      select: { id: true },
+    });
+    if (!deletable) return { status: "refused", drainNowIds: [] };
+
+    const batch = await tx.response.findMany({
+      where: { contactId, survey: { workspaceId } },
+      select: { id: true },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      take: CONTACT_DELETE_RESPONSE_BATCH_SIZE,
+    });
+
+    let drainNowIds: string[] = [];
+    if (batch.length > 0) {
+      const { deletedIds, bySurvey } = await deleteResponsesInTransaction(tx, {
+        contactId,
+        id: { in: batch.map((row) => row.id) },
+        survey: { workspaceId },
+      });
+      await requestEmailAuditErasureRequired({ responseIds: deletedIds }, tx);
+      if (bySurvey.length > 0) {
+        const { organizationId } = await tx.workspace.findUniqueOrThrow({
+          where: { id: workspaceId },
+          select: { organizationId: true },
+        });
+        ({ drainNowIds } = await enqueueResponsesDeletionCleanups(tx, {
+          organizationId,
+          workspaceId,
+          surveys: bySurvey,
+        }));
+      }
+    }
+    if (batch.length === CONTACT_DELETE_RESPONSE_BATCH_SIZE) return { status: "more", drainNowIds };
+
+    const { count } = await tx.contact.deleteMany({ where: whereDeletableContact(contactId, workspaceId) });
+    // A refusal here still commits this batch's response deletes, so its cleanups are drained too.
+    return count === 0 ? { status: "refused", drainNowIds } : { status: "deleted", drainNowIds };
+  });
+
+/**
  * Deletes a contact of the workspace's contact directory (decision 9). Refused with
  * {@link ContactInSharedDirectoryError} when another workspace uses the directory too, or when the
  * contact has a response or display in another workspace's survey (one that left the directory), and with
  * `ResourceNotFoundError` when the contact is not in the directory. The share check is part of the
  * delete itself, so a workspace joining the directory meanwhile cannot slip past it.
+ *
+ * Its responses are deleted first, a batch per transaction ({@link CONTACT_DELETE_RESPONSE_BATCH_SIZE}),
+ * each queuing its files and Hub records for cleanup and marking its email audit entries for erasure; the
+ * storage cleanups are drained after each commit, as the v3 batch delete does. A refusal can only come
+ * before the first batch, unless the directory became shared in the middle of the delete: then the
+ * responses already deleted stay deleted (they were the caller's to delete) and the contact stays.
  */
 export const deleteContactInWorkspace = async (contactId: string, workspaceId: string): Promise<TContact> => {
   validateInputs([contactId, ZId], [workspaceId, ZId]);
@@ -207,21 +291,20 @@ export const deleteContactInWorkspace = async (contactId: string, workspaceId: s
       throw new ResourceNotFoundError("contact", contactId);
     }
 
-    const { count } = await prisma.$transaction(async (tx) => {
-      // A response or display being written for the contact holds a key-share lock on its row until it
-      // commits. Waiting for it here means the checks below see that row, so its cascade never deletes it.
-      await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
-      return tx.contact.deleteMany({
-        where: {
-          id: contactId,
-          directory: { workspaces: { some: { id: workspaceId }, every: { id: workspaceId } } },
-          responses: { none: { survey: { workspaceId: { not: workspaceId } } } },
-          displays: { none: { survey: { workspaceId: { not: workspaceId } } } },
-        },
-      });
-    });
-    if (count === 0) {
-      throw new ContactInSharedDirectoryError();
+    for (;;) {
+      const batch = await deleteContactBatch(contactId, workspaceId);
+      try {
+        await drainDeletionCleanups({ ids: batch.drainNowIds });
+      } catch (error) {
+        logger.error(
+          { ...loggableError(error), workspaceId, contactId },
+          "Deferred the deleted contact's response file cleanup to the drain job"
+        );
+      }
+      if (batch.status === "refused") {
+        throw new ContactInSharedDirectoryError();
+      }
+      if (batch.status === "deleted") break;
     }
 
     return withCreatingOrCallerWorkspace(contact, workspaceId);
