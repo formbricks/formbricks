@@ -254,13 +254,16 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean | nul
  *   be locked out. The flag is turned back off, and the next code confirms the setup again. So it is with
  *   no row at all and no old setup, when an SSO recovery removed the setup while Better Auth confirmed it
  *   (`turnOffWithoutFactor`): the user starts over.
- * - `unchanged`: none of Better Auth's writes landed, 2FA is on with no row over a setup from before 6.3 (the
- *   common case from `requireTwoFactorUser`, which settles every account with 2FA on and no verified row), or
- *   2FA is on over a pending row beside a setup from before 6.3 (`twoFactorSecret` or `backupCodes` set). That is a 6.2 setup written during a mixed
- *   rollout, not a failed confirmation, and a session alone must not turn off a factor nobody presented:
- *   2FA stays on. Sign-in then refuses every code (the pending row is the one checked), so the account
- *   fails closed until an operator resets its two-factor setup, as `repairStuckTwoFactorAfterHandler`
- *   leaves it.
+ * - `unchanged`, in three cases:
+ *   - none of Better Auth's writes landed;
+ *   - 2FA is on with no row over a setup from before 6.3, which signs in through the copy of the old setup
+ *     (`requireTwoFactorUser` settles every account with 2FA on and no verified row, so this is its common
+ *     case);
+ *   - 2FA is on over a pending row beside a setup from before 6.3 (`twoFactorSecret` or `backupCodes` set).
+ *     That is a 6.2 setup written during a mixed rollout, not a failed confirmation, and a session alone must
+ *     not turn off a factor nobody presented: 2FA stays on. Sign-in then refuses every code (the pending row
+ *     is the one checked), so the account fails closed until an operator resets its two-factor setup, as
+ *     `repairStuckTwoFactorAfterHandler` leaves it.
  *
  * The confirmation only runs while 2FA is off, and the operation lock keeps every other 2FA change out (an SSO
  * recovery, which doesn't take it, only ever removes a setup), so what is found here is that confirmation's own

@@ -16,6 +16,12 @@ import {
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
+
+vi.mock("@/modules/auth/lib/session-cookie", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/auth/lib/session-cookie")>()),
+  getSessionTokenFromCookieHeader: vi.fn(() => null),
+}));
 
 /** `POST /api/internal/users/me/two-factor/enrollment/confirmation`. */
 describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () => {
@@ -93,9 +99,55 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(response.status).toBe(409);
     expect((await response.json()).code).toBe("two_factor_setup_not_started");
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
-    // The recovery took the account back: the session Better Auth just minted goes, and its cookie is not sent.
+    // The recovery took the account back: the session Better Auth just minted goes, and the response expires
+    // the session cookies, overriding the new cookie `nextCookies` mirrored into Next's store.
     expect(mocks.revokeSessionByToken).toHaveBeenCalledWith(NEW_TOKEN);
-    expect(response.headers.getSetCookie().join(";")).not.toContain(NEW_TOKEN);
+    const setCookies = response.headers.getSetCookie();
+    expect(setCookies).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^formbricks\.session_token=; Max-Age=0;/),
+        expect.stringMatching(/^formbricks\.session_data=; Max-Age=0;/),
+      ])
+    );
+    expect(setCookies.join(";")).not.toContain(NEW_TOKEN);
+  });
+
+  test("signs this browser out of its own session when the recovery overtook a confirmation that minted none", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.twoFactor.findUnique.mockResolvedValueOnce(null);
+    mocks.verifyTOTP.mockResolvedValue({ headers: new Headers(), response: {} });
+    vi.mocked(getSessionTokenFromCookieHeader).mockReturnValueOnce("old");
+    prisma.session.findUnique.mockResolvedValue({
+      userId: USER_ID,
+      expires: new Date(Date.now() + 60_000),
+      user: { isActive: true },
+    } as never);
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(409);
+    expect(mocks.revokeSessionByToken).toHaveBeenCalledWith("old");
+    expect(response.headers.getSetCookie()).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^formbricks\.session_token=; Max-Age=0;/)])
+    );
+  });
+
+  test("still refuses and expires the cookies when the overtaken confirmation's session can't be revoked", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.twoFactor.findUnique.mockResolvedValueOnce(null);
+    mocks.revokeSessionByToken.mockRejectedValueOnce(new Error("connection reset"));
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_setup_not_started");
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID }),
+      "Could not revoke the session of a confirmation an SSO recovery overtook"
+    );
+    expect(response.headers.getSetCookie()).toEqual(
+      expect.arrayContaining([expect.stringMatching(/^formbricks\.session_token=; Max-Age=0;/)])
+    );
   });
 
   test("doesn't turn 2FA on when the setup is back to pending by the time the flag is set, and asks for the next code", async () => {

@@ -52,7 +52,13 @@ vi.mock("@/modules/ee/license-check/lib/utils", () => ({
 }));
 vi.mock("@/modules/auth/lib/auth", () => ({
   auth: {
-    $context: Promise.resolve({ authCookies: { sessionToken: { name: "formbricks.session_token" } } }),
+    $context: Promise.resolve({
+      authCookies: {
+        sessionToken: { name: "formbricks.session_token", attributes: { path: "/", httpOnly: true } },
+        sessionData: { name: "formbricks.session_data", attributes: { path: "/", httpOnly: true } },
+        dontRememberToken: { name: "formbricks.dont_remember", attributes: { path: "/", httpOnly: true } },
+      },
+    }),
     api: {
       enableTwoFactor: mocks.enableTwoFactor,
       verifyTOTP: mocks.verifyTOTP,
@@ -111,9 +117,8 @@ vi.mock("../lib/removal-proof", () => ({
 }));
 
 export const USER_ID = "cluser1111111111111111111";
-/** Runs a `$transaction` on the mocked client: an interactive one gets it as its client, a batch one awaits its queries. */
-export const runTransactionOnMock = (arg: unknown): unknown =>
-  typeof arg === "function" ? (arg as (tx: typeof prisma) => unknown)(prisma) : Promise.all(arg as unknown[]);
+/** Runs an interactive `$transaction` on the mocked client, handing it the mock as its transaction client. */
+export const runTransactionOnMock = (fn: (tx: typeof prisma) => unknown): unknown => fn(prisma);
 
 export const NEW_TOKEN = "newSessionToken123";
 export const TOTP_URI =
@@ -178,7 +183,7 @@ beforeEach(() => {
   mockUserRow(user());
   prisma.user.update.mockResolvedValue({} as never);
   prisma.user.updateMany.mockResolvedValue({ count: 1 });
-  // The row writes run in an interactive transaction, and the account read in a batch one; both run on the mock.
+  // The account read and the row writes run in interactive transactions; here they run on the same mock.
   prisma.$transaction.mockImplementation(runTransactionOnMock as never);
   mocks.verifyUserPassword.mockResolvedValue(true);
   mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(true);

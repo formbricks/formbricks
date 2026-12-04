@@ -27,10 +27,9 @@ export type TTwoFactorAccount = {
  * between them could otherwise pair the flag still off with a row already verified.
  */
 export const getTwoFactorAccount = async (userId: string): Promise<TTwoFactorAccount | null> => {
-  // A batch transaction: one snapshot without an interactive transaction's connection wait (`maxWait`).
-  const [user] = await prisma.$transaction(
-    [
-      prisma.user.findUnique({
+  const user = await prisma.$transaction(
+    (tx) =>
+      tx.user.findUnique({
         where: { id: userId },
         select: {
           id: true,
@@ -41,7 +40,6 @@ export const getTwoFactorAccount = async (userId: string): Promise<TTwoFactorAcc
           accounts: { where: credentialPasswordAccountWhere(userId), select: { id: true }, take: 1 },
         },
       }),
-    ],
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
   );
   if (!user) return null;

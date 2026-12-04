@@ -69,7 +69,11 @@ const expiryOf = (name: string, attributes: TCookieAttributes): string =>
  * `deleteSessionCookie` would have: the token, the cache cookie and its chunks (`<name>.0`, `<name>.1`, …),
  * and the remember flag. The token and the cache cookie are always expired.
  */
-export const expiredSessionCookies = (request: Request, cookies: TSessionCookies): string[] => {
+export const expiredSessionCookies = (request: Request, cookies: TSessionCookies): string[] =>
+  expiredSessionCookiesFor(request.headers.get("cookie"), cookies);
+
+/** `expiredSessionCookies` for a request known only by its `Cookie` header (a route handler's `headers()`). */
+export const expiredSessionCookiesFor = (cookieHeader: string | null, cookies: TSessionCookies): string[] => {
   const { sessionToken, sessionData, dontRememberToken } = cookies;
   const attributesOf = (name: string): TCookieAttributes | null => {
     if (name === sessionToken.name) return sessionToken.attributes;
@@ -80,7 +84,7 @@ export const expiredSessionCookies = (request: Request, cookies: TSessionCookies
   };
 
   const names = new Set([sessionToken.name, sessionData.name]);
-  for (const pair of (request.headers.get("cookie") ?? "").split(";")) {
+  for (const pair of (cookieHeader ?? "").split(";")) {
     const name = cookieNameOf(pair);
     if (name !== null && attributesOf(name) !== null) names.add(name);
   }

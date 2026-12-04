@@ -15,6 +15,7 @@ import {
   WRONG_CODE_ERROR_CODES,
   betterAuthErrorCode,
 } from "@/modules/auth/lib/better-auth-two-factor-errors";
+import { expiredSessionCookiesFor } from "@/modules/auth/lib/committed-change-response";
 import { revokeSessionByToken } from "@/modules/auth/lib/session-revocation";
 import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody } from "../schemas";
@@ -225,19 +226,21 @@ const answerOutcomeUnknown = async (
 };
 
 /**
- * The answer to a confirmation whose setup an SSO recovery removed while Better Auth verified it. Better Auth
- * has already replaced this browser's session, possibly after the recovery's own sign-out ran, so the session it
- * minted is revoked here and its cookie is not passed on: the account belongs to whoever recovered it.
+ * The answer to a confirmation whose setup an SSO recovery removed while Better Auth verified it: the account now
+ * belongs to whoever recovered it, so this browser is signed out. Better Auth may already have replaced its session,
+ * possibly after the recovery's own sign-out ran: that session (or, when it minted none, the request's own) is
+ * revoked, and the response expires the session cookies. `nextCookies` has mirrored the new cookie into Next's
+ * store, and the response's own cookies win over it by name, so the expiry is what the browser keeps.
  */
 const refuseAfterReclaim = async (
   userId: string,
   setCookies: Headers,
   context: TRequestContext
 ): Promise<Response> => {
-  const minted = await readSessionTokenToKeep(userId, setCookies);
-  if (minted) {
+  const browserSession = await readSessionTokenToKeep(userId, setCookies);
+  if (browserSession) {
     try {
-      await revokeSessionByToken(minted);
+      await revokeSessionByToken(browserSession);
     } catch (error) {
       logger.error(
         { ...loggableError(error), userId },
@@ -245,7 +248,15 @@ const refuseAfterReclaim = async (
       );
     }
   }
-  return setupNotStarted(context);
+  const response = setupNotStarted(context);
+  const { authCookies } = await auth.$context;
+  const expired = expiredSessionCookiesFor((await headers()).get("cookie"), {
+    sessionToken: authCookies.sessionToken,
+    sessionData: authCookies.sessionData,
+    dontRememberToken: authCookies.dontRememberToken,
+  });
+  for (const cookie of expired) response.headers.append("Set-Cookie", cookie);
+  return response;
 };
 
 /**
