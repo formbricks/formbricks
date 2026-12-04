@@ -40,6 +40,7 @@ import {
   getSegmentsByIds,
   getSurveyIdsTargetedThroughNesting,
   getSurveyWorkspaceIdMap,
+  hasPrivateSegmentInDirectory,
   resetSegmentInSurvey,
   selectSegment,
   transformPrismaSegment,
@@ -356,6 +357,50 @@ describe("Segment Service Tests", () => {
       );
 
       await expect(getSegmentsByIds(["segment-1"], workspaceId)).rejects.toThrow(DatabaseError);
+    });
+  });
+
+  describe("hasPrivateSegmentInDirectory (ENG-7756)", () => {
+    const workspaceId = "workspace-1";
+
+    test("looks for a private segment anywhere in the directory, not only the workspace's own", async () => {
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue({ id: "segment-1" } as Awaited<
+        ReturnType<typeof prisma.segment.findFirst>
+      >);
+
+      await expect(hasPrivateSegmentInDirectory(["segment-1", "segment-2"], workspaceId)).resolves.toBe(true);
+      expect(prisma.segment.findFirst).toHaveBeenCalledWith({
+        where: { id: { in: ["segment-1", "segment-2"] }, isPrivate: true, directoryId: "directory-id-mock" },
+        select: { id: true },
+      });
+    });
+
+    test("looks among the workspace's own segments while it has no directory", async () => {
+      vi.mocked(getWorkspaceContactDirectory).mockResolvedValueOnce(null);
+      vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
+
+      await expect(hasPrivateSegmentInDirectory(["segment-1"], workspaceId)).resolves.toBe(false);
+      expect(prisma.segment.findFirst).toHaveBeenCalledWith({
+        where: { id: { in: ["segment-1"] }, isPrivate: true, workspaceId },
+        select: { id: true },
+      });
+    });
+
+    test("reads through the caller's transaction client", async () => {
+      const findFirst = vi.fn().mockResolvedValue(null);
+      const client = { segment: { findFirst } } as unknown as Prisma.TransactionClient;
+
+      await expect(hasPrivateSegmentInDirectory(["segment-1"], workspaceId, client)).resolves.toBe(false);
+      expect(findFirst).toHaveBeenCalledTimes(1);
+      expect(prisma.segment.findFirst).not.toHaveBeenCalled();
+    });
+
+    test("maps a Prisma failure to DatabaseError", async () => {
+      vi.mocked(prisma.segment.findFirst).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("boom", { code: "P1", clientVersion: "5" })
+      );
+
+      await expect(hasPrivateSegmentInDirectory(["segment-1"], workspaceId)).rejects.toThrow(DatabaseError);
     });
   });
 

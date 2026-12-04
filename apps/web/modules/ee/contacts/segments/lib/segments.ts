@@ -179,6 +179,35 @@ export const getSegmentsByIds = async (
 };
 
 /**
+ * ENG-7756: whether any of `segmentIds` is a private segment of the workspace's contact directory, whichever
+ * workspace's survey it targets (of the workspace's own segments while it has none, decision 3). Unlike
+ * `getSegmentsByIds`, not scoped to what the workspace sees: another workspace's private segment is one
+ * survey's targeting all the same, and a lookup that can't see it can't refuse it. Answers a yes or no, so
+ * nothing of a segment the workspace can't see leaves this function.
+ */
+export const hasPrivateSegmentInDirectory = async (
+  segmentIds: string[],
+  workspaceId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<boolean> => {
+  validateInputs([segmentIds, z.array(ZId)], [workspaceId, ZId]);
+  try {
+    const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+    const privateSegment = await client.segment.findFirst({
+      where: {
+        id: { in: segmentIds },
+        isPrivate: true,
+        ...whereSegmentsOfDirectoryOrWorkspace(directoryId, workspaceId),
+      },
+      select: { id: true },
+    });
+    return privateSegment !== null;
+  } catch (error) {
+    return rethrowAsDatabaseError(error);
+  }
+};
+
+/**
  * `getSegments`' survey-reference scope for the server-side callers that need every survey of the workspace
  * a segment is attached to, visible to the viewer or not — reference validation and copy naming, whose
  * results never reach a browser. A shared constant, not an inline `{}`, so `reactCache` keeps its dedupe and every
