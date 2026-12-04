@@ -429,7 +429,10 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
     expect(prisma.user.updateMany).toHaveBeenNthCalledWith(
       1,
-      expect.objectContaining({ data: { twoFactorSecret: null, backupCodes: null } })
+      expect.objectContaining({
+        where: expect.objectContaining({ id: USER_ID, twoFactorEnabled: false }),
+        data: { twoFactorSecret: null, backupCodes: null },
+      })
     );
     expect(prisma.user.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.verifyTOTP.mock.invocationCallOrder[0]

@@ -84,6 +84,24 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     );
   });
 
+  // The first sweep ends every other session; its retry runs later, so it ends only those created by the
+  // removal: a sign-in since then met 2FA off by its own choice, and stays.
+  test("retries the sign-out for the sessions created by the time 2FA turned off", async () => {
+    const turnedOffAt = Date.parse("2026-12-03T12:00:00.000Z");
+    vi.useFakeTimers({ toFake: ["Date"], now: turnedOffAt });
+    prisma.user.updateMany.mockImplementationOnce(async () => {
+      vi.setSystemTime(turnedOffAt + 60_000);
+      return { count: 1 };
+    });
+    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new Error("Redis down"));
+
+    expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
+
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith(
+      expect.objectContaining({ cutoff: new Date(turnedOffAt).toISOString() })
+    );
+  });
+
   test("queues no retry on an instance with no job consumer, and logs that none was scheduled", async () => {
     mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
     mocks.jobsQueueingEnabled.mockReturnValue(false);
