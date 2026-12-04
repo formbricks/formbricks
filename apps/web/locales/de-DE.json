@@ -164,6 +164,9 @@
           "write": "Schreiben"
         },
         "needs_permission": "Benötigt {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Einladungslinks werden nur mit Schreibberechtigung angezeigt."
+        },
         "permissions": {
           "access_settings": "Zugriffseinstellungen",
           "action_classes": "Aktionsklassen",

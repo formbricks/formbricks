@@ -3,6 +3,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import type { TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import type { TResponseData } from "@formbricks/types/responses";
 import type { TIngestContractSurvey } from "@/lib/response/ingest";
+import { omitKeys } from "@/lib/utils/object";
 import { type TSurveyInviteAccess, type TSurveyInviteGateSurvey, decideSurveyInviteAccess } from "./gate";
 import { type TSurveyInviteForLink, lockSurveyInvite, resolveSurveyInviteEmbeddedData } from "./link";
 
@@ -95,8 +96,7 @@ export const assertSurveyInviteUpdate = async (
 export const withoutSurveyInviteFields = (
   data: TResponseData | undefined,
   heldKeys: ReadonlySet<string>
-): TResponseData | undefined =>
-  data && Object.fromEntries(Object.entries(data).filter(([key]) => !heldKeys.has(key)));
+): TResponseData | undefined => data && omitKeys(data, heldKeys);
 
 /**
  * The invite's Embedded Data over what the browser sent (ADR 0071, 0072): every field the invite holds takes

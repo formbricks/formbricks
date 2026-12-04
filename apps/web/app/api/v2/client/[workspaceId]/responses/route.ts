@@ -5,13 +5,6 @@ import { InvalidInputError, UniqueConstraintError } from "@formbricks/types/erro
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { isPlainRecord, pickAutoCapturedResponseMeta } from "@formbricks/types/responses";
 import { findRecentDuplicateResponse } from "@/app/api/client/[workspaceId]/responses/lib/duplicate-response";
-import {
-  checkSurveyInviteCreate,
-  continueSurveyInviteResponse,
-  getSurveyInviteResponseContactId,
-  surveyInviteRefusalResponse,
-  toSurveyInviteGateSurvey,
-} from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { checkSurveyValidity } from "@/app/api/v2/client/[workspaceId]/responses/lib/utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
@@ -31,6 +24,13 @@ import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution"
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { validateClientFileUploads } from "@/modules/storage/utils";
+import {
+  checkSurveyInviteCreate,
+  continueSurveyInviteResponse,
+  getSurveyInviteResponseContactId,
+  surveyInviteRefusalResponse,
+  toSurveyInviteGateSurvey,
+} from "@/modules/survey-invites/lib/client-responses";
 import {
   SurveyInviteResponseExistsError,
   SurveyInviteWriteRefusedError,
@@ -262,8 +262,11 @@ const getSurveyInviteCheck = async (
         carriesIdentity: Boolean(responseInputData.contactId || responseInputData.singleUseId),
       });
 
-/** The invite's Embedded Data over the browser's, in place on the input; the browser's alone without one. */
-const overlayInviteEmbeddedData = (
+/**
+ * Write the invite's Embedded Data over the browser's into `responseInputData.data`, in place (as the ingest
+ * contract writes its result), and return the flags and held keys; the browser's alone without an invite.
+ */
+const applySurveyInviteEmbeddedDataToInput = (
   survey: TResponseSurvey,
   inviteCheck: TAllowedSurveyInviteCheck | null,
   responseInputData: TResponseInputV2,
@@ -279,10 +282,11 @@ const overlayInviteEmbeddedData = (
 };
 
 /**
- * A create the gate let through with an invite: one for an unfinished response continues it; otherwise
- * the input gets the invite's contact and is tied to the invite, which the transaction claims.
+ * A create the gate let through with an invite: one for an unfinished response continues it and returns
+ * that answer; otherwise it sets the input's contact to the invite's and ties the input to the invite, in
+ * place, for the transaction to claim, and returns null.
  */
-const prepareSurveyInviteCreate = async (
+const continueOrTieInputToSurveyInvite = async (
   inviteCheck: TAllowedSurveyInviteCheck,
   survey: TResponseSurvey,
   workspaceId: string,
@@ -378,7 +382,12 @@ export const POST = async (request: Request, context: Context): Promise<Response
     const ingestResult = applyIngestContractToResponseInput(survey, responseInputData);
     // An invite's Embedded Data wins over the browser's and the link's (ADR 0072), so validation and quotas
     // see the invite's values.
-    const embedded = overlayInviteEmbeddedData(survey, inviteCheck, responseInputData, ingestResult.flags);
+    const embedded = applySurveyInviteEmbeddedDataToInput(
+      survey,
+      inviteCheck,
+      responseInputData,
+      ingestResult.flags
+    );
 
     const validationResponse = await validateResponseSubmission(
       workspaceId,
@@ -403,7 +412,13 @@ export const POST = async (request: Request, context: Context): Promise<Response
       });
 
     const earlyResponse = inviteCheck
-      ? await prepareSurveyInviteCreate(inviteCheck, survey, workspaceId, responseInputData, continueInvite)
+      ? await continueOrTieInputToSurveyInvite(
+          inviteCheck,
+          survey,
+          workspaceId,
+          responseInputData,
+          continueInvite
+        )
       : await foldDuplicateSubmission(survey, responseInputData);
     if (earlyResponse) return earlyResponse;
 

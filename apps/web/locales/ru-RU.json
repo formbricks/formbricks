@@ -164,6 +164,9 @@
           "write": "Запись"
         },
         "needs_permission": "Требуется разрешение «{permission}»: {level}.",
+        "permission_notes": {
+          "invites": "Ссылки-приглашения отображаются только при наличии права на запись."
+        },
         "permissions": {
           "access_settings": "Настройки доступа",
           "action_classes": "Классы действий",

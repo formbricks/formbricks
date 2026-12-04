@@ -282,26 +282,23 @@ export function Survey({
     if (appUrl && workspaceId) {
       // A continued response (ADR 0090) is updated, never created again.
       if (mode === "inline") {
-        return new SurveyState(
-          survey.id,
+        return new SurveyState(survey.id, {
           singleUseId,
-          continuedResponse?.id ?? singleUseResponseId,
+          responseId: continuedResponse?.id ?? singleUseResponseId,
           userId,
           contactId,
           pinAuthToken,
-          inviteToken
-        );
+          inviteToken,
+        });
       }
 
-      return new SurveyState(
-        survey.id,
-        null,
-        continuedResponse?.id ?? null,
+      return new SurveyState(survey.id, {
+        responseId: continuedResponse?.id ?? null,
         userId,
         contactId,
         pinAuthToken,
-        inviteToken
-      );
+        inviteToken,
+      });
     }
     return null;
   }, [

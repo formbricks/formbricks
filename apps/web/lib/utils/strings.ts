@@ -43,6 +43,15 @@ const LOG_UNSAFE_CHARACTERS =
   // eslint-disable-next-line no-control-regex -- matching control characters is the point
   /[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u2028\u2029\u202a-\u202e\u2066-\u2069]/g;
 
+/** One match is enough to tell, and a pattern without the `g` flag keeps no state between calls. */
+const LOG_UNSAFE_CHARACTER = new RegExp(LOG_UNSAFE_CHARACTERS.source);
+
+/**
+ * Whether text holds a character `toLogText` would replace: for an identifier that is refused rather than
+ * cleaned, because it is matched exactly.
+ */
+export const hasLogUnsafeCharacters = (value: string): boolean => LOG_UNSAFE_CHARACTER.test(value);
+
 /**
  * Untrusted text made safe to log: control and bidi-override characters replaced by `?`, and the result capped
  * at `limit` characters. `undefined` for anything that is not a string, so a field is simply left out.

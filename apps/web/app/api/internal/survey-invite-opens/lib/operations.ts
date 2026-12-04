@@ -1,9 +1,9 @@
 import "server-only";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { problemNotFound, successResponse } from "@/app/api/v3/lib/response";
+import { pickKeys } from "@/lib/utils/object";
 import {
   getSurveyInviteContinuedResponse,
-  pickBrowserReadValues,
   recordSurveyInviteOpen,
   resolveSurveyInviteEmbeddedData,
 } from "@/modules/survey-invites/lib/link";
@@ -35,7 +35,9 @@ export async function openSurveyInviteOperation({
     return problemNotFound(requestId, "Survey invite", null, instance);
   }
 
-  await recordSurveyInviteOpen(invite.id);
+  // The Embedded Data as the write that opened the invite left it, not as the gate's read saw it.
+  const opened = await recordSurveyInviteOpen(invite.id);
+  if (!opened) return problemNotFound(requestId, "Survey invite", null, instance);
 
   const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
   const customCss = await getLinkSurveyCustomCss({
@@ -43,7 +45,7 @@ export async function openSurveyInviteOperation({
     allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,
     survey,
   });
-  const { data } = resolveSurveyInviteEmbeddedData(survey, invite.embeddedData);
+  const { data } = resolveSurveyInviteEmbeddedData(survey, opened.embeddedData);
   // ADR 0090: the link alone continues an unfinished response, in any browser.
   const continuedResponse = invite.response
     ? await getSurveyInviteContinuedResponse(invite.response.id, survey)
@@ -53,7 +55,8 @@ export async function openSurveyInviteOperation({
     serializeSurveyInviteOpen({
       survey: { ...omitCustomCssSource(survey), pin: null },
       customCss,
-      embeddedData: pickBrowserReadValues(data, getBrowserReadStorageKeys(survey)),
+      // Only what the browser reads (ADR 0072): the rest of an invite's values stay on the server.
+      embeddedData: pickKeys(data, getBrowserReadStorageKeys(survey)),
       continuedResponse,
     }),
     { requestId }

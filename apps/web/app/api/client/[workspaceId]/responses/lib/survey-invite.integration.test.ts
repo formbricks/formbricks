@@ -9,6 +9,7 @@ import {
   INVITE_FIXTURE_QUESTIONS as Q,
   type TInviteFixture,
   inviteTimestamps,
+  seedEndingQuota,
   seedInvite,
   seedInviteSurvey,
 } from "@/integration/survey-invite-fixture";
@@ -162,6 +163,37 @@ describe("a response created with the token", () => {
 
     expect(second.status).toBe(200);
     await expect(stored(second.body.data.id)).resolves.toMatchObject({ inviteId: gone.id, contactId: null });
+  });
+});
+
+describe("a quota that ends the survey completes the invite", () => {
+  test("on the create that the quota finishes", async () => {
+    const fixture = await seedInviteSurvey();
+    await seedEndingQuota(fixture);
+    const invite = await seedInvite(fixture, { embeddedData: { segment: "vip" } });
+
+    const res = await create(fixture, { inviteToken: invite.token, data: { [Q.rating]: "Ok" } });
+
+    expect(res.status).toBe(200);
+    expect((await stored(res.body.data.id)).finished).toBe(true);
+    expect((await inviteTimestamps(invite.id)).completedAt).toBeInstanceOf(Date);
+  });
+
+  test("on the update that the quota finishes", async () => {
+    const fixture = await seedInviteSurvey();
+    const invite = await seedInvite(fixture, { embeddedData: { segment: "vip" } });
+    const responseId = (await create(fixture, { inviteToken: invite.token })).body.data.id;
+    await seedEndingQuota(fixture);
+
+    const res = await update(fixture, responseId, {
+      inviteToken: invite.token,
+      finished: false,
+      data: { [Q.rating]: "Ok" },
+    });
+
+    expect(res.status).toBe(200);
+    expect((await stored(responseId)).finished).toBe(true);
+    expect((await inviteTimestamps(invite.id)).completedAt).toBeInstanceOf(Date);
   });
 });
 

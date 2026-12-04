@@ -10,6 +10,7 @@ import { updateResponseWithQuotaEvaluation } from "./response";
 
 vi.mock("@/lib/response/service");
 vi.mock("@/modules/ee/quotas/lib/evaluation-service");
+vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));
 
 const mockUpdateResponse = vi.mocked(updateResponse);
 const mockEvaluateResponseQuotas = vi.mocked(evaluateResponseQuotas);

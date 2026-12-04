@@ -164,6 +164,9 @@
           "write": "Escrita"
         },
         "needs_permission": "Requer {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Os links de convite só são exibidos com permissão de escrita."
+        },
         "permissions": {
           "access_settings": "Configurações de acesso",
           "action_classes": "Classes de ação",

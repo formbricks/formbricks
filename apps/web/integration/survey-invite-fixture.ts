@@ -142,6 +142,34 @@ export const seedInviteSurvey = async (
   return { organizationId: organization.id, workspaceId, surveyId: survey.id };
 };
 
+/**
+ * A quota on the fixture's survey that is already full and ends the survey: a response whose `segment` is
+ * "vip" is finished by quota evaluation, not by the call that saved it.
+ */
+export const seedEndingQuota = async ({ surveyId }: Pick<TInviteFixture, "surveyId">): Promise<void> => {
+  await prisma.surveyQuota.create({
+    data: {
+      surveyId,
+      name: "VIP",
+      limit: 0,
+      logic: {
+        connector: "and",
+        conditions: [
+          {
+            id: "invitequotacond000000002",
+            leftOperand: { type: "hiddenField", value: "segment" },
+            operator: "equals",
+            rightOperand: { type: "static", value: "vip" },
+          },
+        ],
+      },
+      action: "endSurvey",
+      endingCardId: "inviteending000000000001",
+      countPartialSubmissions: true,
+    },
+  });
+};
+
 export const seedInvite = async (
   { surveyId, workspaceId }: Pick<TInviteFixture, "surveyId" | "workspaceId">,
   data: {

@@ -6,23 +6,21 @@ import {
 import { TClientResponseUpdateInput, TResponse } from "@formbricks/types/responses";
 import { TResponseNotShown } from "@formbricks/types/surveys/not-shown";
 import { TSurvey } from "@formbricks/types/surveys/types";
-import {
-  checkSurveyInviteUpdate,
-  surveyInviteRefusalResponse,
-  toSurveyInviteGateSurvey,
-} from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { type ApiErrorResult, handleApiError } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams } from "@/app/lib/api/with-api-logging";
-import { sendToPipeline } from "@/app/lib/pipelines";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
 import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { validateOtherOptionLengthForMultipleChoice } from "@/modules/api/v2/lib/element";
-import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { validateClientFileUploads } from "@/modules/storage/utils";
+import {
+  checkSurveyInviteUpdate,
+  surveyInviteRefusalResponse,
+  toSurveyInviteGateSurvey,
+} from "@/modules/survey-invites/lib/client-responses";
 import type { TSurveyInviteGateSurvey } from "@/modules/survey-invites/lib/gate";
 import { resolveSurveyInviteEmbeddedData } from "@/modules/survey-invites/lib/link";
 import {
@@ -32,6 +30,7 @@ import {
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { VERIFIED_EMAIL_RESPONSE_KEY } from "@/modules/survey/link/lib/verify-email-gate";
 import { getStoredResponseNotShown, updateResponseWithQuotaEvaluation } from "./response";
+import { answerClientResponseUpdate } from "./update-answer";
 import { getValidatedResponseUpdateInput } from "./validated-response-update-input";
 
 type TRouteResult = ApiErrorResult;
@@ -229,12 +228,12 @@ const getUpdatedResponse = async (
 };
 
 type TSurveyInviteForUpdateResult =
-  | { surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey } }
+  | { surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey }; heldKeys?: Set<string> }
   | TRouteResult;
 
 /**
- * The invite the update's token names, checked by the gate, or nothing when it carries none. The fields
- * the invite holds are dropped from the incoming data: the browser can't change them (ADR 0071).
+ * The invite the update's token names, checked by the gate, and the storage keys of the fields it holds,
+ * which the browser can't change (ADR 0071); nothing when the update carries no token.
  */
 const getSurveyInviteForUpdate = async (
   responseUpdateInput: TClientResponseUpdateInput,
@@ -249,8 +248,10 @@ const getSurveyInviteForUpdate = async (
   if ("response" in checked) return { response: checked.response };
 
   const { heldKeys } = resolveSurveyInviteEmbeddedData(survey, checked.invite.embeddedData);
-  responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
-  return { surveyInvite: { inviteId: checked.invite.id, survey: toSurveyInviteGateSurvey(survey) } };
+  return {
+    surveyInvite: { inviteId: checked.invite.id, survey: toSurveyInviteGateSurvey(survey) },
+    heldKeys,
+  };
 };
 
 export const putResponseHandler = async ({
@@ -305,7 +306,8 @@ export const putResponseHandler = async ({
   if ("response" in inviteCheck) {
     return inviteCheck;
   }
-  const { surveyInvite } = inviteCheck;
+  const { surveyInvite, heldKeys } = inviteCheck;
+  if (heldKeys) responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
 
   // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
   // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
@@ -363,36 +365,12 @@ export const putResponseHandler = async ({
   if ("response" in updatedResponseResult) {
     return updatedResponseResult;
   }
-  const { updatedResponse } = updatedResponseResult;
-
-  const { quotaFull, ...responseData } = updatedResponse;
-
-  await sendToPipeline({
-    event: "responseUpdated",
-    workspaceId: survey.workspaceId,
-    surveyId: survey.id,
-    response: responseData,
-  });
-
-  // The update ran on a locked, unfinished row, so `finished` here is this request's own transition: the
-  // finish event fires once per response, never again for a later write.
-  if (updatedResponse.finished) {
-    await sendToPipeline({
-      event: "responseFinished",
+  // `survey` is the stored response's own, so its workspace is the one the pipeline answers for.
+  return {
+    response: await answerClientResponseUpdate({
       workspaceId: survey.workspaceId,
       surveyId: survey.id,
-      response: responseData,
-    });
-  }
-
-  const quotaObj = createQuotaFullObject(quotaFull);
-
-  const responseDataWithQuota = {
-    id: responseData.id,
-    ...quotaObj,
-  };
-
-  return {
-    response: responses.successResponse(responseDataWithQuota, true),
+      updated: updatedResponseResult.updatedResponse,
+    }),
   };
 };

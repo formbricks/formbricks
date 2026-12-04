@@ -9,6 +9,7 @@ import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { indexFieldsByName, matchDeclaredField } from "@/app/api/v3/responses/lib/write-plan";
 import type { TIngestContractSurvey } from "@/lib/response/ingest";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
+import { pickKeys } from "@/lib/utils/object";
 import type { TSurveyInviteEmbeddedData } from "./embedded-data";
 import type { TSurveyInviteGateInvite } from "./gate";
 import { type TSurveyInviteLinkSurface, recordSurveyInviteLinkLookup } from "./metrics";
@@ -80,12 +81,22 @@ export const lockSurveyInvite = async (
   return tx.surveyInvite.findUnique({ where: { id: inviteId }, select: inviteForLinkSelect });
 };
 
-/** The first open (ADR 0070): `openedAt`, once. Only the open call writes it, never the page request. */
-export const recordSurveyInviteOpen = async (inviteId: string): Promise<void> => {
-  await prisma.surveyInvite.updateMany({
-    where: { id: inviteId, openedAt: null },
-    data: { openedAt: new Date() },
-  });
+/**
+ * The first open (ADR 0070): `openedAt`, once, and the invite's Embedded Data as that same statement left
+ * it, or null when the invite is gone. Only the open call writes it, never the page request. One statement,
+ * so an Embedded Data change (which locks the row and refuses once `openedAt` is set) either commits
+ * before it, and its values are the ones returned, or waits and is refused: none slips in between.
+ */
+export const recordSurveyInviteOpen = async (
+  inviteId: string
+): Promise<{ embeddedData: TSurveyInviteEmbeddedData } | null> => {
+  const [opened] = await prisma.$queryRaw<{ embeddedData: TSurveyInviteEmbeddedData }[]>`
+    UPDATE "SurveyInvite"
+    SET "openedAt" = COALESCE("openedAt", now()),
+        "updated_at" = CASE WHEN "openedAt" IS NULL THEN now() ELSE "updated_at" END
+    WHERE "id" = ${inviteId}
+    RETURNING "embeddedData"`;
+  return opened ?? null;
 };
 
 /**
@@ -106,6 +117,28 @@ export const recordSurveyInviteProgress = async (
         "completedAt" = CASE WHEN ${finished} THEN COALESCE("completedAt", now()) ELSE "completedAt" END,
         "updated_at" = now()
     WHERE "id" = ${inviteId}`;
+};
+
+/**
+ * What finishing a response writes on its invite when the write did not come through the link (spec 5.1):
+ * a quota that ends the survey, or a Management API update. Call it in the transaction that finished the
+ * response; it writes `completedAt` (and `startedAt`, which a response implies) only when the response is
+ * finished and tied to an invite whose `completedAt` is empty, so on any other response it changes nothing.
+ */
+export const recordSurveyInviteCompletion = async (
+  client: Prisma.TransactionClient,
+  responseId: string
+): Promise<void> => {
+  await client.$executeRaw`
+    UPDATE "SurveyInvite" AS i
+    SET "startedAt" = COALESCE(i."startedAt", now()),
+        "completedAt" = now(),
+        "updated_at" = now()
+    FROM "Response" AS r
+    WHERE r."id" = ${responseId}
+      AND r."finished"
+      AND i."id" = r."inviteId"
+      AND i."completedAt" IS NULL`;
 };
 
 /** The gate's repair: write the missing `completedAt` (and any earlier timestamp) of a finished invite. */
@@ -152,12 +185,6 @@ export const resolveSurveyInviteEmbeddedData = (
   return { data: result.data, flags: result.flags, heldKeys };
 };
 
-/** Only the keys of `record` that are in `keys`. */
-const pickKeys = <TValue>(
-  record: Record<string, TValue>,
-  keys: ReadonlySet<string>
-): Record<string, TValue> => Object.fromEntries(Object.entries(record).filter(([key]) => keys.has(key)));
-
 /**
  * What continuing an unfinished invite hands the browser (ADR 0090): the response's ID, its answers to
  * the survey's questions as they are now, the time spent per question and its language. Not its
@@ -183,9 +210,3 @@ export const getSurveyInviteContinuedResponse = async (
     language: response.language,
   };
 };
-
-/** Only what the browser reads (ADR 0072): the rest of an invite's values stay on the server. */
-export const pickBrowserReadValues = (
-  data: TResponseData,
-  browserReadKeys: ReadonlySet<string>
-): TResponseData => Object.fromEntries(Object.entries(data).filter(([key]) => browserReadKeys.has(key)));

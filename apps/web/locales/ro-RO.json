@@ -164,6 +164,9 @@
           "write": "Scriere"
         },
         "needs_permission": "Necesită {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Linkurile de invitație sunt afișate doar cu permisiunea de scriere."
+        },
         "permissions": {
           "access_settings": "Setări de acces",
           "action_classes": "Clase de acțiuni",
