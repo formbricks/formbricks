@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import type { TLinkedEmbeddedField } from "../embedded-data-resolver";
-import { RESERVED_FIELD_NAMES, WORKFLOW_RESPONSE_VALUE_NAMES } from "../reserved-field-names";
+import { RESERVED_FIELD_NAMES, isWorkflowResponseValueName } from "../reserved-field-names";
 import { type TSurveyHiddenFields, ZSurveyVariables } from "./types";
 import {
   LINK_SURVEY_SYSTEM_PARAM_KEYS,
@@ -431,7 +431,7 @@ const describeReservedReason = (field: string): string => {
 
   // Checked before the catalog half: these two are in `RESERVED_FIELD_NAMES` too, but nothing
   // captures them; a workflow reads them from the stored response (ADR 0089).
-  if (WORKFLOW_RESPONSE_VALUE_NAMES.some((name) => name.toLowerCase() === field.toLowerCase())) {
+  if (isWorkflowResponseValueName(field)) {
     return "it names a value workflows read from every response, so a field under that name would hide it from them";
   }
 

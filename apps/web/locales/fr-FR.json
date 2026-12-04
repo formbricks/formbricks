@@ -2998,7 +2998,7 @@
       "public_value_in_recall": "Le questionnaire utilise ce champ de données intégrées dans un rappel de données à la question {questionIndex}. Ses valeurs sont donc envoyées au navigateur de chaque personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu n’ajoutes cette utilisation.",
       "public_value_in_recall_ending": "Le questionnaire utilise ce champ de données intégrées dans un rappel de données sur une carte de fin. Ses valeurs sont donc envoyées au navigateur de chaque personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu n’ajoutes cette utilisation.",
       "public_value_in_recall_welcome": "Le questionnaire utilise ce champ de données intégrées dans un rappel de données sur la carte de bienvenue. Ses valeurs sont donc envoyées au navigateur de chaque personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu n’ajoutes cette utilisation.",
-      "public_value_in_show_if": "Le questionnaire utilise ce champ de données intégrées dans une condition « affichée uniquement si » de la question {questionIndex}. Ses valeurs sont donc envoyées au navigateur de chaque personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu n’ajoutes cette utilisation.",
+      "public_value_in_show_if": "Le questionnaire utilise ce champ de données intégrées dans une condition d’affichage de la question {questionIndex}. Ses valeurs sont donc envoyées au navigateur de toute personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu ajoutes cette utilisation.",
       "public_value_in_start_logic": "Le questionnaire utilise ce champ de données intégrées dans une règle placée avant la première question. Ses valeurs sont donc envoyées au navigateur de chaque personne qui ouvre le questionnaire, y compris via les invitations créées avant que tu n’ajoutes cette utilisation.",
       "remove_field_title": "Retirer {name} ?",
       "remove_local_field_text": "Cette enquête cesse de la collecter. Les valeurs déjà enregistrées dans les réponses sont conservées.",
@@ -3034,6 +3034,7 @@
       "value_true": "Vrai",
       "warning_clashing_address": "Un autre champ de cette enquête répond à ce nom. Le rappel et la logique en résolvent un des deux.",
       "warning_reserved_address": "Ce nom est maintenant un champ auto-capturé réservé. Cette enquête conserve le sien, qui a la priorité ici, donc la valeur auto-capturée n'est pas disponible sous ce nom.",
+      "warning_reserved_workflow_value": "Ce nom désigne désormais une valeur que les workflows lisent dans chaque réponse. Ce questionnaire conserve sa propre valeur, qui est prioritaire ici. Les workflows ne reçoivent donc pas la valeur attendue sous ce nom.",
       "warning_system_param_address": "Ce nom est un paramètre d'URL de sondage-lien, donc une URL ne peut jamais remplir ce champ.",
       "warning_unsafe_address": "Ce nom date d'avant la règle de nommage actuelle. Il continue de fonctionner ; un nouveau champ ne pourrait pas être nommé ainsi.",
       "when_anonymized": "Lors de l'anonymisation"

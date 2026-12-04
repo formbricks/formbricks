@@ -2998,7 +2998,7 @@
       "public_value_in_recall": "A pesquisa usa este campo de dados incorporados em uma referência a dados na pergunta {questionIndex}, por isso seus valores são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso inclui os convites criados antes de você adicionar esse uso.",
       "public_value_in_recall_ending": "A pesquisa usa este campo de dados incorporados em uma referência a dados em um cartão de encerramento, por isso seus valores são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso inclui os convites criados antes de você adicionar esse uso.",
       "public_value_in_recall_welcome": "A pesquisa usa este campo de dados incorporados em uma referência a dados no cartão de boas-vindas, por isso seus valores são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso inclui os convites criados antes de você adicionar esse uso.",
-      "public_value_in_show_if": "A pesquisa usa este campo de dados incorporados em uma condição de “mostrar apenas se” da pergunta {questionIndex}, por isso seus valores são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso inclui os convites criados antes de você adicionar esse uso.",
+      "public_value_in_show_if": "A pesquisa usa este campo de dados incorporados em uma condição de exibição da pergunta {questionIndex}, então os valores desse campo são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso também vale para os convites feitos antes de você adicionar esse uso.",
       "public_value_in_start_logic": "A pesquisa usa este campo de dados incorporados em uma regra antes da primeira pergunta, por isso seus valores são enviados ao navegador de todas as pessoas que abrem a pesquisa. Isso inclui os convites criados antes de você adicionar esse uso.",
       "remove_field_title": "Remover {name}?",
       "remove_local_field_text": "Esta pesquisa para de coletá-lo. Os valores já registrados nas respostas são mantidos.",
@@ -3034,6 +3034,7 @@
       "value_true": "Verdadeiro",
       "warning_clashing_address": "Outro campo nesta pesquisa responde por este nome. A recuperação e a lógica resolvem um deles.",
       "warning_reserved_address": "Este nome agora é um campo auto-capturado reservado. Esta pesquisa mantém o próprio, que tem prioridade aqui, então o valor auto-capturado não fica disponível sob este nome.",
+      "warning_reserved_workflow_value": "Este nome agora corresponde a um valor que os fluxos de trabalho leem de cada resposta. Esta pesquisa mantém seu próprio valor, que tem prioridade aqui, então os fluxos de trabalho não recebem esse valor com este nome.",
       "warning_system_param_address": "Este nome é um parâmetro de URL de pesquisa de link, então uma URL nunca pode preencher este campo.",
       "warning_unsafe_address": "Este nome é anterior à regra de nomenclatura atual. Ele continua funcionando; um novo campo não poderia ser nomeado assim.",
       "when_anonymized": "Quando anonimizado"

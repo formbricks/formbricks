@@ -2998,7 +2998,7 @@
       "public_value_in_recall": "Anket, bu Gömülü Veri alanını {questionIndex}. soruda önceki bir değeri göstermek için kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Bu durum, bu kullanımı eklemeden önce oluşturduğun davetler için de geçerli.",
       "public_value_in_recall_ending": "Anket, bu Gömülü Veri alanını bir Bitiş kartında önceki bir değeri göstermek için kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Bu durum, bu kullanımı eklemeden önce oluşturduğun davetler için de geçerli.",
       "public_value_in_recall_welcome": "Anket, bu Gömülü Veri alanını Hoş Geldin kartında önceki bir değeri göstermek için kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Bu durum, bu kullanımı eklemeden önce oluşturduğun davetler için de geçerli.",
-      "public_value_in_show_if": "Anket, bu Gömülü Veri alanını {questionIndex}. sorunun “yalnızca şu koşulda göster” koşulunda kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Bu durum, bu kullanımı eklemeden önce oluşturduğun davetler için de geçerli.",
+      "public_value_in_show_if": "Anket, bu Gömülü Veri alanını {questionIndex} numaralı sorunun gösterilme koşulunda kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Alanı bu koşulda kullanmaya başlamadan önce oluşturduğun davetler de buna dahil.",
       "public_value_in_start_logic": "Anket, bu Gömülü Veri alanını ilk sorudan önceki bir kuralda kullanıyor. Bu nedenle alanın değerleri, anketi açan herkesin tarayıcısına gönderiliyor. Bu durum, bu kullanımı eklemeden önce oluşturduğun davetler için de geçerli.",
       "remove_field_title": "{name} kaldırılsın mı?",
       "remove_local_field_text": "Bu anket bunu toplamayı bırakır. Yanıtlarda daha önce kaydedilmiş olan değerler saklanır.",
@@ -3034,6 +3034,7 @@
       "value_true": "Doğru",
       "warning_clashing_address": "Bu anketteki başka bir alan da bu isme yanıt veriyor. Geri çağırma ve mantık bunlardan birini çözümler.",
       "warning_reserved_address": "Bu isim artık ayrılmış bir otomatik yakalanan alandır. Bu anket kendininkini tutar ve burada kazanır, dolayısıyla otomatik yakalanan değer bu isimle kullanılamaz.",
+      "warning_reserved_workflow_value": "Bu ad artık iş akışlarının her yanıttan okuduğu bir değere ait. Bu anket kendi değerini koruyor ve burada öncelik bu değerde olduğu için iş akışları söz konusu değeri bu ad altında alamıyor.",
       "warning_system_param_address": "Bu isim bir bağlantı-anket URL parametresidir, bu nedenle bu alan asla bir URL ile doldurulamaz.",
       "warning_unsafe_address": "Bu isim mevcut adlandırma kuralından önce vardır. Çalışmaya devam eder; yeni bir alan bu şekilde adlandırılamazdı.",
       "when_anonymized": "Anonimleştirildiğinde"

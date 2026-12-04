@@ -2998,7 +2998,7 @@
       "public_value_in_recall": "De enquête gebruikt dit veld met ingesloten gegevens als ingevoegde tekst in vraag {questionIndex}. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dit geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
       "public_value_in_recall_ending": "De enquête gebruikt dit veld met ingesloten gegevens als ingevoegde tekst op een eindkaart. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dit geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
       "public_value_in_recall_welcome": "De enquête gebruikt dit veld met ingesloten gegevens als ingevoegde tekst op de welkomstkaart. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dit geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
-      "public_value_in_show_if": "De enquête gebruikt dit veld met ingesloten gegevens in een voorwaarde ‘alleen tonen als’ voor vraag {questionIndex}. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dit geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
+      "public_value_in_show_if": "De enquête gebruikt dit veld voor ingesloten gegevens in een voorwaarde die bepaalt of vraag {questionIndex} wordt weergegeven. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dat geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
       "public_value_in_start_logic": "De enquête gebruikt dit veld met ingesloten gegevens in een regel vóór de eerste vraag. Daarom worden de waarden ervan naar de browser gestuurd van iedereen die de enquête opent. Dit geldt ook voor uitnodigingen die zijn aangemaakt voordat je dit gebruik toevoegde.",
       "remove_field_title": "{name} verwijderen?",
       "remove_local_field_text": "Deze enquête stopt met het verzamelen ervan. Waarden die al zijn vastgelegd in antwoorden worden bewaard.",
@@ -3034,6 +3034,7 @@
       "value_true": "Waar",
       "warning_clashing_address": "Een ander veld in deze enquête reageert op deze naam. Recall en logica lossen er één van op.",
       "warning_reserved_address": "Deze naam is nu een gereserveerd automatisch vastgelegd veld. Deze enquête behoudt zijn eigen veld, dat hier voorrang heeft, dus de automatisch vastgelegde waarde is niet beschikbaar onder deze naam.",
+      "warning_reserved_workflow_value": "Deze naam wordt nu gebruikt voor een waarde die workflows uit elke respons lezen. Deze enquête behoudt zijn eigen waarde, die hier voorrang krijgt. Daardoor ontvangen workflows die waarde niet onder deze naam.",
       "warning_system_param_address": "Deze naam is een URL-parameter voor een linkenquête, dus een URL kan dit veld nooit invullen.",
       "warning_unsafe_address": "Deze naam dateert van vóór de huidige naamgevingsregel. Het blijft werken; een nieuw veld kan niet zo worden genoemd.",
       "when_anonymized": "Wanneer geanonimiseerd"

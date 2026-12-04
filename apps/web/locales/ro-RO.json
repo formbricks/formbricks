@@ -2998,7 +2998,7 @@
       "public_value_in_recall": "Sondajul folosește acest câmp de date încorporate pentru a relua informații în întrebarea {questionIndex}, așa că valorile sale sunt trimise către browserul tuturor celor care deschid sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare.",
       "public_value_in_recall_ending": "Sondajul folosește acest câmp de date încorporate pentru a relua informații într-un card de încheiere, așa că valorile sale sunt trimise către browserul tuturor celor care deschid sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare.",
       "public_value_in_recall_welcome": "Sondajul folosește acest câmp de date încorporate pentru a relua informații în cardul de bun venit, așa că valorile sale sunt trimise către browserul tuturor celor care deschid sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare.",
-      "public_value_in_show_if": "Sondajul folosește acest câmp de date încorporate într-o condiție de tip „afișează doar dacă” pentru întrebarea {questionIndex}, așa că valorile sale sunt trimise către browserul tuturor celor care deschid sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare.",
+      "public_value_in_show_if": "Sondajul folosește acest câmp de date încorporate într-o condiție de afișare a întrebării {questionIndex}, așa că valorile sale sunt trimise către browserul fiecărei persoane care deschide sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare a câmpului.",
       "public_value_in_start_logic": "Sondajul folosește acest câmp de date încorporate într-o regulă aplicată înainte de prima întrebare, așa că valorile sale sunt trimise către browserul tuturor celor care deschid sondajul. Acest lucru este valabil și pentru invitațiile create înainte să adaugi această utilizare.",
       "remove_field_title": "Elimini {name}?",
       "remove_local_field_text": "Acest sondaj oprește colectarea acestuia. Valorile deja înregistrate pe răspunsuri sunt păstrate.",
@@ -3034,6 +3034,7 @@
       "value_true": "Adevărat",
       "warning_clashing_address": "Un alt câmp din acest sondaj răspunde la acest nume. Revizuiește și rezolvă conflictul în logică pentru unul dintre ele.",
       "warning_reserved_address": "Acest nume este acum un câmp rezervat preluat automat. Acest sondaj își păstrează propriul câmp, care are prioritate aici, deci valoarea preluată automat nu este disponibilă cu acest nume.",
+      "warning_reserved_workflow_value": "Acest nume desemnează acum o valoare pe care fluxurile de lucru o citesc din fiecare răspuns. Acest sondaj își păstrează propria valoare, care are prioritate aici, așa că fluxurile de lucru nu primesc acea valoare sub acest nume.",
       "warning_system_param_address": "Acest nume este un parametru URL de tip link-survey, deci un URL nu poate completa niciodată acest câmp.",
       "warning_unsafe_address": "Acest nume este mai vechi decât regula actuală de denumire. Rămâne funcțional; un câmp nou nu ar putea primi acest nume.",
       "when_anonymized": "Când este anonimizat"
