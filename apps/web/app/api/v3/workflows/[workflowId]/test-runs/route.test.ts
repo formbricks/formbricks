@@ -44,6 +44,7 @@ vi.mock("@/app/api/v3/lib/auth", async (importOriginal) => ({
 }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({
   getIsWorkflowsEnabled: mocks.getIsWorkflowsEnabled,
+  getIsContactsEnabled: async () => false,
 }));
 vi.mock("@/modules/ee/audit-logs/lib/handler", () => ({ queueAuditEvent: mocks.queueAuditEvent }));
 vi.mock("@/lib/utils/helper", () => ({ getOrganizationIdFromWorkspaceId: async () => "org_1" }));

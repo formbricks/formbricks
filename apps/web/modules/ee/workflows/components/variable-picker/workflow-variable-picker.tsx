@@ -16,6 +16,7 @@ import {
   type TWorkflowVariableTypeHint,
   WORKFLOW_STEP_VARIABLE_PROVIDERS,
   filterWorkflowVariableGroups,
+  getHighlightedWorkflowVariable,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
   DropdownMenu,
@@ -96,6 +97,8 @@ export const WorkflowVariablePicker = ({
 }: Readonly<WorkflowVariablePickerProps>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  // The row the author points at or moved to, which the line under the list describes.
+  const [activePath, setActivePath] = useState<string | null>(null);
   // Picking also closes the menu; the close after a pick is not "closed without a pick".
   const hasPickedRef = useRef(false);
   const idPrefix = useId();
@@ -112,6 +115,7 @@ export const WorkflowVariablePicker = ({
   }, [groups, excludedPaths]);
 
   const list = useMemo(() => filterWorkflowVariableGroups(visibleGroups, search), [visibleGroups, search]);
+  const highlighted = getHighlightedWorkflowVariable(list, activePath);
   const payloadGroup = groups.find((group) => group.kind === "payload");
   const needsSample = payloadGroup?.kind === "payload" && !payloadGroup.hasSample;
   const isTruncated = payloadGroup?.kind === "payload" && payloadGroup.truncated;
@@ -196,6 +200,7 @@ export const WorkflowVariablePicker = ({
                         onSelect(option);
                       }}
                       className="flex w-full cursor-pointer items-center rounded-md p-2 focus:bg-slate-200 focus:outline-hidden"
+                      onFocus={() => setActivePath(option.path)}
                       onKeyDown={(event) => {
                         if (
                           (event.key === "ArrowUp" && index === 0) ||
@@ -231,6 +236,18 @@ export const WorkflowVariablePicker = ({
             </p>
           )}
         </div>
+        {highlighted && (
+          // The highlighted Variable's path and an example value: where an author sees the form of a
+          // timestamp before inserting it.
+          <div className="flex items-baseline gap-2 border-t border-slate-200 px-2 pt-2 text-xs text-slate-500">
+            <span className="shrink-0 font-mono text-slate-700">{highlighted.path}</span>
+            {highlighted.example && (
+              <span className="min-w-0 truncate" title={highlighted.example}>
+                {t("workspace.workflows.variable_picker_example", { example: highlighted.example })}
+              </span>
+            )}
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );

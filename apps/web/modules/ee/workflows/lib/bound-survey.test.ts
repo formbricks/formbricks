@@ -24,6 +24,7 @@ const contextWithSurvey = (surveyId: string | null): TWorkflowEmailAuthoringCont
   userEmail: "",
   mailFrom: "noreply@example.com",
   locale: "en-US",
+  isContactsEnabled: false,
 });
 
 describe("resolveBoundTriggerSurvey", () => {

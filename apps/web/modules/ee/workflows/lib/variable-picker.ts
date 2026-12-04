@@ -1,10 +1,6 @@
 import type { TFunction } from "i18next";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
-import {
-  RESERVED_FIELD_CATALOG,
-  getSurveyEmbeddedFields,
-  listMidSurveyReservedEntries,
-} from "@formbricks/types/embedded-data-resolver";
+import { getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
@@ -26,6 +22,11 @@ import {
 } from "@formbricks/workflows";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { extractCompleteRecallIds, replaceRecallInfoWithUnderline } from "@/lib/utils/recall";
+import {
+  getWorkflowSurveyDeclaredKeys,
+  getWorkflowSurveyInfoExample,
+  listWorkflowSurveyInfo,
+} from "@/modules/ee/workflows/lib/response-variables";
 import { getVariableDisplayName } from "@/modules/ee/workflows/lib/variable-name";
 import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { isRecallExcludedElementType } from "@/modules/survey/components/element-form-input/utils";
@@ -66,6 +67,11 @@ export interface TWorkflowVariableOption {
   section?: TWorkflowResponseSection;
   /** A survey question's code (or id), which a canvas chip shows, as in the survey flow editor. */
   code?: string;
+  /**
+   * Survey info only: an example value in the form a run reads it, shown under the picker with the
+   * highlighted Variable's path.
+   */
+  example?: string;
 }
 
 /** The survey editor's field groups, in its order. */
@@ -179,6 +185,8 @@ export interface TBuildWorkflowVariableGroupsInput {
   stepContext?: TWorkflowStepVariableContext;
   /** For the built-in (Survey info) fields' labels; without it they read by their key. */
   t?: TFunction;
+  /** The organization has the contacts licence: Survey info then lists the contact's ID (ADR 0076). */
+  isContactsEnabled?: boolean;
 }
 
 const SAMPLE_VALUE_TYPE_HINTS = {
@@ -294,11 +302,15 @@ const getElementTypeHint = (element: TSurveyElement): TWorkflowVariableTypeHint 
 /**
  * The survey's fields as the survey editor's field pickers list them (toSentenceFieldGroups):
  * Questions ("q1 · text", type icon), Hidden fields (links, URL parameters, the SDK) and Embedded Data
- * (computed by Set value rules) with their data type icon, then Survey info, the built-in fields
- * Formbricks captures itself (URL, language, device, …) that a survey's own field doesn't shadow. A
- * run reads all of them under `response.<id>` (createInitialRunContext).
+ * (computed by Set value rules) with their data type icon, then Survey info, the built-in values
+ * (the response's ID and link, timings, URL, device, …) that a survey's own field doesn't shadow, in
+ * their fixed order (ADR 0089). A run reads all of them under `response.<id>` (createInitialRunContext).
  */
-const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOption[] => {
+const getResponseOptions = (
+  survey: TSurvey,
+  t?: TFunction,
+  isContactsEnabled = false
+): TWorkflowVariableOption[] => {
   const questions = getElementsFromBlocks(survey.blocks)
     .filter((element) => !isRecallExcludedElementType(element))
     .map(
@@ -327,19 +339,20 @@ const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOp
       section: field.source === "ingested" ? "hiddenFields" : "embeddedData",
     })
   );
-  const declaredKeys = [
-    ...getElementsFromBlocks(survey.blocks).map((element) => element.id),
-    ...getSurveyEmbeddedFields(survey).map(({ link }) => link.storageKey),
-  ];
-  const surveyInfo = listMidSurveyReservedEntries(RESERVED_FIELD_CATALOG, declaredKeys).map(
-    (entry): TWorkflowVariableOption => ({
-      path: `response.${entry.name}`,
-      label: t ? getReservedFieldLabel(entry.name, t) : entry.name,
-      typeHint: EMBEDDED_DATA_TYPE_HINTS[entry.dataType],
-      isPickable: true,
-      iconKey: `reserved:${entry.name}`,
-      section: "surveyInfo",
-    })
+  const declaredKeys = getWorkflowSurveyDeclaredKeys(survey);
+  const surveyInfo = listWorkflowSurveyInfo({ declaredKeys, isContactsEnabled }).map(
+    (entry): TWorkflowVariableOption => {
+      const example = getWorkflowSurveyInfoExample(entry.name);
+      return {
+        path: `response.${entry.name}`,
+        label: t ? getReservedFieldLabel(entry.name, t) : entry.name,
+        typeHint: EMBEDDED_DATA_TYPE_HINTS[entry.dataType],
+        isPickable: true,
+        iconKey: `reserved:${entry.name}`,
+        section: "surveyInfo",
+        ...(example === undefined ? {} : { example }),
+      };
+    }
   );
   return [...questions, ...embedded, ...surveyInfo];
 };
@@ -347,9 +360,14 @@ const getResponseOptions = (survey: TSurvey, t?: TFunction): TWorkflowVariableOp
 /** A survey's `response.<id>` Variables by path, with their labels, for anywhere they show as text. */
 export const getSurveyVariableLabels = (
   survey: TSurvey | null | undefined,
-  t?: TFunction
+  t?: TFunction,
+  isContactsEnabled = false
 ): Map<string, string> =>
-  new Map(survey ? getResponseOptions(survey, t).map((option) => [option.path, option.label] as const) : []);
+  new Map(
+    survey
+      ? getResponseOptions(survey, t, isContactsEnabled).map((option) => [option.path, option.label] as const)
+      : []
+  );
 
 /**
  * How a survey's `response.<id>` Variables draw as chips in canvas summaries, as the survey flow
@@ -358,11 +376,12 @@ export const getSurveyVariableLabels = (
  */
 export const getSurveyVariableRefs = (
   survey: TSurvey | null | undefined,
-  t?: TFunction
+  t?: TFunction,
+  isContactsEnabled = false
 ): Map<string, TReferenceChip> =>
   new Map(
     survey
-      ? getResponseOptions(survey, t).map((option): [string, TReferenceChip] => {
+      ? getResponseOptions(survey, t, isContactsEnabled).map((option): [string, TReferenceChip] => {
           switch (option.section) {
             case "questions":
               return [
@@ -402,6 +421,7 @@ export const buildWorkflowVariableGroups = ({
   stepProviders = WORKFLOW_STEP_VARIABLE_PROVIDERS,
   stepContext = EMPTY_STEP_CONTEXT,
   t,
+  isContactsEnabled = false,
 }: TBuildWorkflowVariableGroupsInput): TWorkflowVariableGroup[] => {
   const groups: TWorkflowVariableGroup[] = [];
 
@@ -420,7 +440,7 @@ export const buildWorkflowVariableGroups = ({
 
   if (isResponseCompletedTrigger(definition?.trigger) && survey) {
     // One group per survey editor field group, in its order; an empty one is left out.
-    const options = getResponseOptions(survey, t);
+    const options = getResponseOptions(survey, t, isContactsEnabled);
     for (const section of WORKFLOW_RESPONSE_SECTIONS) {
       const sectionOptions = options.filter((option) => option.section === section);
       if (sectionOptions.length > 0) groups.push({ kind: "response", section, options: sectionOptions });
@@ -509,6 +529,22 @@ export const filterWorkflowVariableGroups = (
     if (options.length > 0) listed.push({ ...group, options });
   }
   return { groups: listed, pickableCount };
+};
+
+/**
+ * The row the line under the picker describes: the one the author points at or moved to with the
+ * arrow keys while it is still listed, else the first row that can be picked.
+ */
+export const getHighlightedWorkflowVariable = (
+  list: TWorkflowVariableList,
+  activePath: string | null
+): TWorkflowVariableListOption | null => {
+  const options = list.groups.flatMap((group) => group.options);
+  return (
+    options.find((option) => option.path === activePath) ??
+    options.find((option) => option.isPickable) ??
+    null
+  );
 };
 
 /**
