@@ -2,7 +2,7 @@
 import react from "@vitejs/plugin-react";
 import { PluginOption, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 // CI runs the suite in shards (`vitest run --shard=<i>/<n> --reporter=blob`, see
 // .github/workflows/test.yml) and merges them with `vitest run --merge-reports --coverage`. A shard
@@ -15,7 +15,15 @@ export default defineConfig({
   test: {
     // Integration tests run only via `pnpm test:integration` (vitest.integration.config.mts) against a
     // real Postgres + Redis; the unit config mocks the DB, so they must be excluded here (ENG-1054).
-    exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
+    // `lintFixtures` (packages/config-oxlint/testing.mjs) writes throwaway `oxlint-fixtures-*/` dirs,
+    // some holding `*.test.ts` files, and deletes them while other suites collect (ENG-7783).
+    exclude: [
+      "playwright/**",
+      "node_modules/**",
+      ".next/**",
+      "**/*.integration.test.ts",
+      "**/oxlint-fixtures-*/**",
+    ],
     setupFiles: ["./vitestSetup.ts"],
     env: loadEnv("", process.cwd(), ""),
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
@@ -37,6 +45,7 @@ export default defineConfig({
             "**/*.integration.test.ts",
             "**/*.test.tsx",
             "**/*.rsc.test.ts",
+            "**/oxlint-fixtures-*/**",
           ],
         },
       },
@@ -64,6 +73,7 @@ export default defineConfig({
           name: "rsc",
           environment: "node",
           include: ["**/*.rsc.test.ts"],
+          exclude: [...configDefaults.exclude, "**/oxlint-fixtures-*/**"],
           env: loadEnv("", process.cwd(), ""),
           setupFiles: ["./vitestSetup.rsc.ts"],
         },

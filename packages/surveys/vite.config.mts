@@ -143,7 +143,9 @@ const config = ({ mode }) => {
     ...sharedConfig,
     test: {
       setupFiles: ["./vitestSetup.ts"],
-      exclude: ["dist/**", "node_modules/**"],
+      // `lintFixtures` (packages/config-oxlint/testing.mjs) writes throwaway `oxlint-fixtures-*/` dirs,
+      // some holding `*.test.ts` files, and deletes them while other suites collect (ENG-7783).
+      exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
       env: env,
       // Environment selection (ENG-1680): Vitest 4 removed `environmentMatchGlobs`, so environments
       // are assigned via projects. *.test.tsx (component tests) run in happy-dom automatically;
@@ -156,7 +158,7 @@ const config = ({ mode }) => {
             name: "surveys-unit",
             environment: "node",
             include: ["**/*.test.ts"],
-            exclude: ["dist/**", "node_modules/**"],
+            exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
           },
         },
         {
@@ -165,7 +167,7 @@ const config = ({ mode }) => {
             name: "surveys-components",
             environment: "happy-dom",
             include: ["**/*.test.tsx"],
-            exclude: ["dist/**", "node_modules/**"],
+            exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
             // Component tests render the real survey-ui controls, whose React dependencies (Radix,
             // react-day-picker, floating-ui, auto-animate, …) import `react` from node_modules.
             // Externalized, they would bypass the preact/compat alias above and call hooks on a
