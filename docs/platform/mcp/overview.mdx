@@ -42,8 +42,8 @@ delete require the `:write` scope. Everything below is offered on the consent sc
 
 | Scope | Tools | What it allows |
 | --- | --- | --- |
-| `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats` | Read surveys, their visibility, creatives and their counts, and surveys' custom CSS, and validate survey documents and CSS |
-| `surveys:write` | `create_survey`, `generate_survey`⁴, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, update, delete, archive and restore creatives; and save a workspace's shared survey CSS — which additionally needs an organization owner or manager |
+| `surveys:read` | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite` | Read surveys, their visibility, creatives and their counts, survey invites (without their links), and surveys' custom CSS, and validate survey documents and CSS |
+| `surveys:write` | `create_survey`, `generate_survey`⁴, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey`⁷, `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite` | Create, update, archive, restore and delete surveys; change a survey's visibility; create, update, delete, archive and restore creatives; make, change, revoke and delete survey invites; and save a workspace's shared survey CSS — which additionally needs an organization owner or manager |
 | `workflows:read` | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`¹ | Read workflows and their runs |
 | `workflows:write` | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, `enable_workflow`, `disable_workflow`, `archive_workflow`, `unarchive_workflow`, `get_webhook_url`⁶, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, `run_test` | Create, update, and delete workflows, and manage Webhook Secret URLs |
 | `feedbackRecords:read` | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records` | Read, count and search feedback records in a workspace's feedback dataset |
@@ -102,14 +102,15 @@ needs a workspace id.
 What you allow a client is stored by Formbricks as its **grant**: an access level for each permission —
 **No access**, **Read** or **Write** — where Write also lets the client read and delete. When you click
 **Allow**, the grant gives each permission the level of the scope the client asked for: approve
-`surveys:write` and Surveys, Creatives and Survey styling are at Write. Each permission belongs to the scope
-group of its category: Surveys, Creatives and Survey styling to `surveys`; Responses and Tags to
+`surveys:write` and Surveys, Creatives, Survey styling and Invites are at Write. Each permission belongs to the scope
+group of its category: Surveys, Creatives, Survey styling and Invites to `surveys`; Responses and Tags to
 `responses`; Workflows and Workflow runs to `workflows`; Charts and Dashboards to `dashboards`; Feedback
 records and Feedback datasets to `feedbackRecords`; Contacts, Contact attributes, Segments and Action classes
 (the Audience category) to `audience`; Member attributes (the Organization category) to `organization`. Workflow runs, Feedback datasets, the four Audience permissions and
 Member attributes only offer Read. Some tools need a second permission because they return its data: `list_contacts` and
 `list_segments` need Contact attributes: Read (contacts carry their attribute values, and segment filters name
-them). The consent screen shows these as hints. `get_workflow_run` needs only Workflow runs: Read, but leaves
+them). The consent screen shows these as hints. Invites at Read returns every invite with `link: null`: only Invites: Write
+shows invite links, and the consent screen says so. `get_workflow_run` needs only Workflow runs: Read, but leaves
 out a run's trigger payload, data and step inputs and outputs, which carry respondents' answers, unless the
 grant also gives Responses: Read. `run_test` leaves the same fields out of the test run it returns. A chart definition needs Charts: Read alone; only chart numbers need
 Feedback records: Read too. A response's contact id and tags are response data; only the contact's
