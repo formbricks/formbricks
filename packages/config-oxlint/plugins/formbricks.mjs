@@ -563,13 +563,13 @@ const sharedUiControl = {
     const { components, guide } = context.options[0] ?? { components: {} };
     // `type="hidden"` and `type={"hidden"}`.
     const literalOf = (value) => (value?.type === "JSXExpressionContainer" ? value.expression : value);
-    const isHiddenInput = (node) =>
-      node.attributes.some(
-        (attribute) =>
-          attribute.type === "JSXAttribute" &&
-          attribute.name.name === "type" &&
-          literalOf(attribute.value)?.value === "hidden"
+    // The last `type` attribute or spread decides: a spread after `type="hidden"` can override it.
+    const isHiddenInput = (node) => {
+      const decisive = node.attributes.findLast(
+        (attribute) => attribute.type === "JSXSpreadAttribute" || attribute.name.name === "type"
       );
+      return decisive?.type === "JSXAttribute" && literalOf(decisive.value)?.value === "hidden";
+    };
     return {
       JSXOpeningElement(node) {
         if (node.name.type !== "JSXIdentifier" || !Object.hasOwn(components, node.name.name)) return;

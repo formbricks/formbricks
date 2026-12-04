@@ -21,6 +21,9 @@ const flagged: Record<string, string> = {
   "modules/survey/list/textarea.tsx": component("<textarea />"),
   "modules/survey/list/table.tsx": component("<table><tbody /></table>"),
   "modules/survey/list/dialog.tsx": component("<dialog open>Hello</dialog>"),
+  // A spread after `type="hidden"` can set another type.
+  "modules/survey/list/hidden-then-spread.tsx":
+    'declare const props: { type: string };\nexport const Example = () => <input type="hidden" {...props} />;\n',
   "app/(app)/example/page.tsx": component('<button type="button">Save</button>'),
 };
 
@@ -32,6 +35,8 @@ const allowed: Record<string, string> = {
   "modules/survey/list/hidden.tsx": component('<input type="hidden" name="token" value="1" />'),
   "modules/survey/list/shared.tsx": `declare const Button: (props: { children: string }) => null;\n${component("<Button>Save</Button>")}`,
   "modules/survey/list/layout.tsx": component("<div><form><label>Name</label></form></div>"),
+  "modules/survey/list/spread-then-hidden.tsx":
+    'declare const props: { type: string };\nexport const Example = () => <input {...props} type="hidden" />;\n',
   "modules/survey/list/hidden-expression.tsx": component('<input type={"hidden"} name="token" value="1" />'),
   // Open Graph images are drawn from raw HTML.
   "app/api/v1/example/og/route.tsx": component("<table><tbody /></table>"),
