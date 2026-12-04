@@ -23,7 +23,6 @@ export {
 } from "@/playwright/utils/file-uploads";
 export {
   createSurveyFromScratch,
-  createXMTemplateSurvey,
   useSelectedTemplate,
   waitForSurveyCreateResponse,
   waitForSurveyEditor,

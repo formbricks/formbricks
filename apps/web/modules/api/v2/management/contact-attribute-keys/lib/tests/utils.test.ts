@@ -37,9 +37,7 @@ describe("getContactAttributeKeysQuery", () => {
         directoryId: { in: directoryIds },
       },
       take: 10,
-      orderBy: {
-        createdAt: "asc",
-      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
   });
 
@@ -64,9 +62,7 @@ describe("getContactAttributeKeysQuery", () => {
         },
       },
       take: 10,
-      orderBy: {
-        createdAt: "asc",
-      },
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
     });
   });
 
@@ -86,9 +82,7 @@ describe("getContactAttributeKeysQuery", () => {
       },
       take: 5,
       skip: 10,
-      orderBy: {
-        updatedAt: "asc",
-      },
+      orderBy: [{ updatedAt: "asc" }, { id: "asc" }],
     });
   });
 });
