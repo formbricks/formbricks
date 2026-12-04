@@ -34,7 +34,8 @@ export type TRunDetailBadge =
   | "would_call"
   | "sending"
   | "sent"
-  | "delivery_failed";
+  | "delivery_failed"
+  | "outcome_unknown";
 
 interface TRunDetailStepRowBase {
   /** 1-based, the trigger being 1. */
@@ -156,6 +157,8 @@ const TEST_RUN_BADGES: Record<string, TRunDetailBadge> = {
 
 const getBadge = (step: TWorkflowRunStep, isDryRun: boolean): TRunDetailBadge => {
   const { detail } = step;
+  // In progress when the run was interrupted (ADR 0088): its email or call may have gone out.
+  if (step.outcomeUnknown) return "outcome_unknown";
   // A Don't wait request finishes its step at once; what the reader wants is whether it arrived.
   if (detail?.kind === "http_request" && detail.mode === "dont_wait" && detail.delivery) {
     return DELIVERY_BADGES[detail.delivery];

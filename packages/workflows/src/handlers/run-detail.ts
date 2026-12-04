@@ -138,6 +138,8 @@ export const describeWorkflowRunSteps = (
     error: log.error,
     startedAt: toIso(log.startedAt),
     finishedAt: toIso(log.finishedAt),
+    // Written by the repair job on a step that was in progress when its run was interrupted (ADR 0088).
+    outcomeUnknown: log.output.outcomeUnknown === true,
     detail: withDetail ? describeLog(log) : null,
   })),
   ...(notTaken ?? []).map((step) => ({
@@ -147,6 +149,7 @@ export const describeWorkflowRunSteps = (
     error: null,
     startedAt: null,
     finishedAt: null,
+    outcomeUnknown: false,
     detail: null,
   })),
 ];

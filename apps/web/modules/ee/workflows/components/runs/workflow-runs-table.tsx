@@ -10,7 +10,11 @@ import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-t
 import { useWorkflowRuns } from "@/modules/ee/workflows/hooks/use-workflow-runs";
 import { trackWorkflowEvent } from "@/modules/ee/workflows/lib/analytics";
 import { WORKFLOW_CLIENT_EVENTS } from "@/modules/ee/workflows/lib/analytics-events";
-import { getWorkflowRunStatusBadge, getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
+import {
+  getWorkflowRunQueuedReasonText,
+  getWorkflowRunStatusBadge,
+  getWorkflowTriggerTypeLabel,
+} from "@/modules/ee/workflows/lib/display";
 import {
   DEFAULT_RUN_SORT,
   RUN_SORT_VALUES,
@@ -61,8 +65,9 @@ const getRunColumns = (
     size: 160,
     cell: ({ row }) => {
       const badge = getWorkflowRunStatusBadge(row.original.status, t);
+      const queuedReason = getWorkflowRunQueuedReasonText(row.original.queuedReason, "short", t);
       return (
-        <span className="flex items-center gap-2">
+        <span className="flex min-w-0 items-center gap-2">
           <Badge
             text={badge.label}
             type={badge.type}
@@ -70,6 +75,7 @@ const getRunColumns = (
             icon={badge.tick ? <RunBadgeTick tick={badge.tick} /> : undefined}
           />
           {isWorkspaceScope ? null : <TestBadge run={row.original} />}
+          {queuedReason ? <span className="truncate text-xs text-slate-500">{queuedReason}</span> : null}
         </span>
       );
     },

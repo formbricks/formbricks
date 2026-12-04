@@ -203,7 +203,7 @@ export const admitHttpRequestDelivery = async ({
           { output: { path: ["deliveryStartedAt"], equals: Prisma.DbNull } },
         ],
       },
-      data: { output: { ...output, deliveryStartedAt: now.toISOString() } as Prisma.InputJsonObject },
+      data: { output: { ...output, deliveryStartedAt: now.toISOString() } },
     });
     return claimed.count > 0;
   });

@@ -120,7 +120,7 @@ export const reconcileStuckRunningWorkflowRuns = async ({
             data: {
               status: "skipped",
               error: getWorkflowStepInterruptedError(step.stepType),
-              output: { ...toJsonRecord(step.output), outcomeUnknown: true } as Prisma.InputJsonObject,
+              output: { ...toJsonRecord(step.output), outcomeUnknown: true },
               finishedAt: now,
             },
           });
@@ -213,7 +213,7 @@ export const failStuckSendingHttpRequests = async ({
             ? WORKFLOW_HTTP_REQUEST_STUCK_SENDING_ERROR
             : WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR,
           finishedAt: now,
-          output: { ...output, delivery: "failed" } as Prisma.InputJsonObject,
+          output: { ...output, delivery: "failed" },
         },
       });
       failed += written.count;

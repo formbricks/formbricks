@@ -14802,7 +14802,8 @@ components:
         Workflow run lifecycle state. `completed`, `failed`, and `canceled` are terminal. Valid
         transitions: `queued` → `running`, `running` → `queued` (retry/backoff), `queued` →
         `canceled`, and `running` → `completed`/`failed`/`canceled`. Retries do not introduce a
-        separate status; retry state is exposed via `attempt` and `nextAttemptAt`.
+        separate status; retry state is exposed via `attempt`. A run waiting behind its
+        organization's cap stays `queued`: `queuedReason` says so and `nextAttemptAt` when it is checked next.
     WorkflowRunSummary:
       type: object
       description: |
@@ -14824,6 +14825,7 @@ components:
         - updatedAt
         - startedAt
         - finishedAt
+        - queuedReason
       properties:
         id:
           type: string
@@ -14889,6 +14891,14 @@ components:
             - string
             - 'null'
           format: date-time
+        queuedReason:
+          type:
+            - string
+            - 'null'
+          enum:
+            - organization_concurrency_limit
+            - null
+          description: Why a `queued` run has not started. `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once; it starts as soon as one of them finishes, and fails after 24 hours of waiting. `null` for any run that isn't waiting.
     WorkflowListItem:
       type: object
       description: |
@@ -16249,6 +16259,7 @@ components:
         - error
         - startedAt
         - finishedAt
+        - outcomeUnknown
         - detail
       properties:
         stepId:
@@ -16282,6 +16293,9 @@ components:
             - string
             - 'null'
           format: date-time
+        outcomeUnknown:
+          type: boolean
+          description: '`true` for a step that was in progress when the run was interrupted: its email or call may or may not have gone out, and the step is never run again. Its `status` is `skipped`.'
         detail:
           description: What the step did, by step type (`kind`). Null for a step not taken and for a step type without detail.
           oneOf:
@@ -16329,7 +16343,7 @@ components:
                 - string
                 - 'null'
               format: date-time
-              description: When the next retry attempt is scheduled. `null` when no retry is pending.
+              description: When a run waiting behind its organization's cap is checked next (see `queuedReason`). `null` when it doesn't wait.
             lastErrorAt:
               type:
                 - string

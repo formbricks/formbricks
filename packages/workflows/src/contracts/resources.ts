@@ -18,6 +18,13 @@ import { ZWorkflowRunStep } from "./run-detail";
  * intentionally distinct from row shapes in `@formbricks/database`.
  */
 
+/**
+ * Why a `queued` run has not started (ADR 0087). One value: it waits behind its organization's cap on
+ * runs in progress at once. Null for any run that isn't waiting.
+ */
+export const ZWorkflowRunQueuedReason = z.enum(["organization_concurrency_limit"]);
+export type TWorkflowRunQueuedReason = z.infer<typeof ZWorkflowRunQueuedReason>;
+
 export const ZWorkflowRunSummary = z
   .object({
     id: z.cuid2(),
@@ -43,6 +50,9 @@ export const ZWorkflowRunSummary = z
     updatedAt: ZIsoDateTime,
     startedAt: ZIsoDateTime.nullable(),
     finishedAt: ZIsoDateTime.nullable(),
+    queuedReason: ZWorkflowRunQueuedReason.nullable().describe(
+      "Why a queued run has not started: `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once. Null otherwise."
+    ),
   })
   .describe("Slim run shape embedded as lastRun in workflow resources.");
 export type TWorkflowRunSummary = z.infer<typeof ZWorkflowRunSummary>;
@@ -73,7 +83,9 @@ export const ZWorkflowRunResource = ZWorkflowRunSummary.extend({
     .array(ZWorkflowRunLogResource)
     .describe("Persisted step-by-step trace ordered by sequence. Empty while the run is queued."),
   idempotencyKey: z.string().nullable().describe("Deduplication key for this run, unique per workflow."),
-  nextAttemptAt: ZIsoDateTime.nullable(),
+  nextAttemptAt: ZIsoDateTime.nullable().describe(
+    "When a run waiting behind its organization's cap is checked next. Null when it doesn't wait."
+  ),
   lastErrorAt: ZIsoDateTime.nullable(),
   callerIp: z
     .string()
