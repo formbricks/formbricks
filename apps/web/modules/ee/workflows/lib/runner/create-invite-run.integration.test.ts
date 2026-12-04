@@ -10,6 +10,7 @@ import {
 } from "@formbricks/jobs";
 import { resetDb } from "@/integration/reset-db";
 import { hashSha256 } from "@/lib/crypto";
+import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
 import { createWorkflowInvite } from "../create-invite/invite-effects";
 import type { WorkflowHttpCall, WorkflowHttpCallResult } from "../http-request/send-http-request";
 import { createWorkflowHttpRequestDeliveryJobHandler } from "./deliver-http-request-job";
@@ -145,9 +146,9 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
       organizationConcurrency: () => 5,
     });
     const overrides: JobHandlerOverrides = {
-      [ONE_SHOT_JOB_NAMES.workflowRun]: (data, context) => runHandler(data as never, context),
-      [ONE_SHOT_JOB_NAMES.workflowHttpRequestDelivery]: (data, context) =>
-        deliveryHandler(data as never, context),
+      // Through the adapter the app registers its handlers with, as the app does.
+      [ONE_SHOT_JOB_NAMES.workflowRun]: toJobHandlerOverride(runHandler),
+      [ONE_SHOT_JOB_NAMES.workflowHttpRequestDelivery]: toJobHandlerOverride(deliveryHandler),
     };
     runtime = await startJobsRuntime({
       redisUrl: process.env.REDIS_URL ?? "",

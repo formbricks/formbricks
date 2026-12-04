@@ -133,6 +133,12 @@ vi.mock("@/lib/organization/service", () => ({
   getOrganizationByWorkspaceId: mockGetOrganizationByWorkspaceId,
 }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMemberEmails: mockGetWorkspaceMemberEmails }));
+// The run reads the contacts licence for `response.contactId`; this file's database is mocked, so the
+// licence check would reach for it in the background and reject unhandled.
+vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
+  getIsContactsEnabled: vi.fn(async () => false),
+}));
 
 vi.mock("@formbricks/logger", () => {
   const mockLogger = {
