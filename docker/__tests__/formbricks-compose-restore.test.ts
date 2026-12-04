@@ -182,7 +182,7 @@ describe("report_compose_file_left_aside", () => {
       [
         "-c",
         `source "$1"; cd "$2"; status=0
-        report_compose_file_left_aside docker-compose.yml compose.override.yml docker-compose.override.yml || status=$?
+        report_compose_file_left_aside docker-compose.yml "\${COMPOSE_OVERRIDE_NAMES[@]}" || status=$?
         echo "status=$status"`,
         "bash",
         scriptPath,

@@ -57,7 +57,8 @@ export const signOutOtherSessions = async (
   if (!keepSessionToken) {
     logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
   }
-  // Null until the sweep hands over the sessions it read; a read that failed hands none.
+  // Null until the sweep hands over the sessions it read; a read that failed hands none. Set in a callback, so
+  // TypeScript types it as `null` below: don't narrow on it there.
   let sessionIds: string[] | null = null;
   try {
     await revokeUserSessionsExcept({

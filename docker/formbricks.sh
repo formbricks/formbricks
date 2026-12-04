@@ -1569,12 +1569,15 @@ compose_loads_file() {
   return 1
 }
 
-# The override file `docker compose` loads next to a Compose file: the first of these names that exists, in the
-# order Compose looks for them. Prints nothing when there is none.
+# The override files `docker compose` loads next to a Compose file, in the order it looks for them.
+COMPOSE_OVERRIDE_NAMES=(compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml)
+
+# The override file `docker compose` loads next to a Compose file: the first of COMPOSE_OVERRIDE_NAMES that exists.
+# Prints nothing when there is none.
 compose_override_file() {
   local dir name
   dir="$(dirname "$1")"
-  for name in compose.override.yml compose.override.yaml docker-compose.override.yml docker-compose.override.yaml; do
+  for name in "${COMPOSE_OVERRIDE_NAMES[@]}"; do
     if [[ "$dir" != "." ]]; then
       name="$dir/$name"
     fi
@@ -2772,8 +2775,7 @@ update_formbricks() {
   echo "🔄 Updating Formbricks..."
   cd formbricks
 
-  report_compose_file_left_aside docker-compose.yml compose.override.yml compose.override.yaml \
-    docker-compose.override.yml docker-compose.override.yaml || exit 1
+  report_compose_file_left_aside docker-compose.yml "${COMPOSE_OVERRIDE_NAMES[@]}" || exit 1
 
   local compose_services
   if ! compose_services=$(sudo docker compose config --services); then
