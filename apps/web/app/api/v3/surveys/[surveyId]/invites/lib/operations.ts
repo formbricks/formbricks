@@ -25,17 +25,19 @@ import { refuseUnlessV3SurveyVisible } from "@/app/api/v3/responses/lib/visibili
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationAction } from "@/lib/authorization/permission-action";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
-import { SURVEY_INVITES_MAX_ROWS_PER_CREATE } from "@/modules/survey-invites/lib/limits";
 import {
   type TSurveyInviteStateRefusal,
-  type TSurveyInviteSurvey,
-  createSurveyInvites,
   deleteSurveyInvite,
-  getSurveyInvite,
-  getSurveyInviteSurvey,
-  listSurveyInvites,
   revokeSurveyInvite,
   updateSurveyInvite,
+} from "@/modules/survey-invites/lib/changes";
+import { SURVEY_INVITES_MAX_ROWS_PER_CREATE } from "@/modules/survey-invites/lib/limits";
+import { listSurveyInvites } from "@/modules/survey-invites/lib/list";
+import {
+  type TSurveyInviteSurvey,
+  createSurveyInvites,
+  getSurveyInvite,
+  getSurveyInviteSurvey,
 } from "@/modules/survey-invites/lib/service";
 import { SURVEY_INVITES_CURSOR_KIND, parseV3SurveyInvitesListQuery } from "./list-query";
 import type { TV3CreateSurveyInvitesBody, TV3PatchSurveyInviteBody } from "./schemas";

@@ -16,7 +16,7 @@ import {
   SURVEY_INVITES_LIST_DEFAULT_LIMIT,
   SURVEY_INVITES_LIST_MAX_LIMIT,
 } from "@/modules/survey-invites/lib/limits";
-import type { TSurveyInviteListFilter } from "@/modules/survey-invites/lib/service";
+import type { TSurveyInviteListFilter } from "@/modules/survey-invites/lib/list";
 
 /**
  * `GET /api/v3/surveys/{surveyId}/invites` query parsing. A query arrives as strings, some repeated, which
