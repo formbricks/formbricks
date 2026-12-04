@@ -11,6 +11,7 @@ import {
   resolveBoundWorkflowSecret,
 } from "@formbricks/workflows";
 import { env } from "@/lib/env";
+import { getSurveyInviteTokens } from "@/modules/survey-invites/lib/service";
 import {
   type TWorkflowHttpRequestRecord,
   capRequestRecord,
@@ -24,6 +25,7 @@ import {
   sendWorkflowHttpRequest,
 } from "../http-request/send-http-request";
 import { loadWorkflowSecretValues } from "../secret-headers/workflow-secret-store";
+import { putBackInviteTokens } from "./invite-links";
 import { toJsonRecord } from "./json-record";
 import { admitHttpRequestDelivery } from "./run-admission";
 import { WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR } from "./run-errors";
@@ -85,6 +87,31 @@ const rebuildCall = (
       ...(request.body === undefined ? {} : { body: request.body }),
     },
   };
+};
+
+/** A "Don't wait" request whose invite is gone (spec 5.3): it fails for good, unsent. */
+export const WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR =
+  "The invite whose link this request carries no longer exists, so the request was not sent.";
+
+/**
+ * The stored request with its masked invite links put back, read from the invites in the order the step
+ * masked them (`maskedInviteIds`), and the tokens, so an echo of one in the response is masked again.
+ */
+const putBackInviteLinks = async (
+  request: TWorkflowHttpRequestRecord,
+  maskedInviteIds: unknown,
+  workspaceId: string
+): Promise<{ request: TWorkflowHttpRequestRecord; tokens: string[] } | { error: string }> => {
+  const inviteIds = Array.isArray(maskedInviteIds)
+    ? maskedInviteIds.filter((id): id is string => typeof id === "string")
+    : [];
+  if (inviteIds.length === 0) return { request, tokens: [] };
+  const tokensById = await getSurveyInviteTokens(workspaceId, inviteIds);
+  const tokens = inviteIds.map((id) => tokensById.get(id));
+  if (tokens.some((token) => token === undefined)) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
+  const restored = putBackInviteTokens(request, tokens as string[]);
+  if (!restored) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
+  return { request: restored, tokens: [...new Set(tokens as string[])] };
 };
 
 /** The step's final row: what run detail shows for a "Don't wait" call. The request body is capped now. */
@@ -217,7 +244,13 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
       workspaceId: data.workspaceId,
       secretIds,
     });
-    const rebuilt = rebuildCall(request, node, secretValues);
+    // Invite links in the request were saved masked (ADR 0081): each goes back from its invite as it is now.
+    const links = await putBackInviteLinks(request, output.maskedInviteIds, data.workspaceId);
+    if ("error" in links) {
+      await finish("failed", links.error, null);
+      return;
+    }
+    const rebuilt = rebuildCall(links.request, node, secretValues);
     if ("error" in rebuilt) {
       await finish("failed", rebuilt.error, null);
       return;
@@ -249,12 +282,11 @@ export const createWorkflowHttpRequestDeliveryJobHandler =
 
     const result = await send(rebuilt.call, { isStopping: context.isStopping ?? (() => false) });
     const error = failureMessage(result);
-    await finish(
-      error ? "failed" : "succeeded",
-      error,
-      result,
-      collectSentSecretValues(rebuilt.call, request)
-    );
+    // A response that echoes a secret or an invite link is kept masked.
+    await finish(error ? "failed" : "succeeded", error, result, [
+      ...collectSentSecretValues(rebuilt.call, request),
+      ...links.tokens,
+    ]);
     if (error)
       logger.warn({ ...logContext, attempts: result.attempts }, "Workflow HTTP request delivery failed");
   };

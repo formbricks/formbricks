@@ -1,16 +1,19 @@
 "use client";
 
 import type { TFunction } from "i18next";
+import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { useBoundTriggerSurvey } from "@/modules/ee/workflows/hooks/use-bound-trigger-survey";
+import { useWorkflowSurveyOptions } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { getSurveyChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
 import { describeWorkflowCondition } from "@/modules/ee/workflows/lib/if-else-summary";
 import type {
   TRunDetailBadge,
   TRunDetailConditionResult,
+  TRunDetailCreateInviteRow,
   TRunDetailFilterRow,
   TRunDetailHttpRequestRow,
   TRunDetailIfElseRow,
@@ -49,6 +52,8 @@ export const getRunDetailBadge = (
       return { label: t("workspace.workflows.run_step_would_send"), type: "gray", tick: "single" };
     case "would_call":
       return { label: t("workspace.workflows.run_step_would_call"), type: "gray", tick: "single" };
+    case "would_create":
+      return { label: t("workspace.workflows.run_step_would_create"), type: "gray", tick: "single" };
     case "sending":
       return { label: t("workspace.workflows.run_step_sending"), type: "warning" };
     case "sent":
@@ -74,6 +79,8 @@ const getStepTypeLabel = (stepType: string, t: TFunction): string => {
       return t("workspace.workflows.send_email");
     case "http_request":
       return t("workspace.workflows.http_request");
+    case "create_invite":
+      return t("workspace.workflows.create_invite");
     default:
       return stepType;
   }
@@ -307,6 +314,93 @@ const HttpRequestBody = ({ row }: { readonly row: TRunDetailHttpRequestRow }) =>
   );
 };
 
+/**
+ * A Create invite step (ADR 0081): the invite's ID as text with no link to it, the link with its token
+ * masked for everyone alike, and what the step filled in. A Test run says what it would create.
+ */
+const CreateInviteBody = ({
+  row,
+  isTestRun,
+}: {
+  readonly row: TRunDetailCreateInviteRow;
+  readonly isTestRun: boolean;
+}) => {
+  const { t, i18n } = useTranslation();
+  const params = useParams<{ workspaceId?: string }>();
+  const surveys = useWorkflowSurveyOptions(params?.workspaceId ?? "");
+  const surveyName = surveys.options.find((survey) => survey.id === row.surveyId)?.name ?? row.surveyId;
+  let created: string | null = null;
+  if (row.created === true) {
+    created = isTestRun
+      ? t("workspace.workflows.run_invite_would_create")
+      : t("workspace.workflows.run_invite_created_by_run");
+  } else if (row.created === false) {
+    created = t("workspace.workflows.run_invite_existed");
+  }
+  return (
+    <>
+      <dl className="flex flex-col gap-1">
+        {surveyName ? (
+          <FieldLine label={t("workspace.workflows.create_invite_survey")} value={surveyName} />
+        ) : null}
+        {row.inviteId ? (
+          <FieldLine
+            label={t("workspace.workflows.create_invite_output_invite_id")}
+            value={<span className="font-mono">{row.inviteId}</span>}
+          />
+        ) : null}
+        {created ? (
+          <FieldLine label={t("workspace.workflows.create_invite_output_created")} value={created} />
+        ) : null}
+        {row.contactId ? (
+          <FieldLine
+            label={t("workspace.workflows.create_invite_output_contact_id")}
+            value={<span className="font-mono">{row.contactId}</span>}
+          />
+        ) : null}
+        {row.externalReference ? (
+          <FieldLine
+            label={t("workspace.workflows.create_invite_external_reference")}
+            value={row.externalReference}
+          />
+        ) : null}
+        <FieldLine
+          label={t("workspace.workflows.create_invite_expires")}
+          value={
+            row.expiresAt
+              ? new Date(row.expiresAt).toLocaleString(i18n.language, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                })
+              : t("workspace.workflows.create_invite_expires_never")
+          }
+        />
+        {row.link ? (
+          <FieldLine
+            label={t("workspace.workflows.create_invite_output_link")}
+            value={<span className="font-mono">{row.link}</span>}
+          />
+        ) : null}
+        {row.embeddedData.length > 0 ? (
+          <FieldLine
+            label={t("workspace.workflows.create_invite_embedded_data")}
+            value={row.embeddedData.map(([field, value]) => (
+              <span key={field} className="block">
+                {field}: {String(value)}
+              </span>
+            ))}
+          />
+        ) : null}
+      </dl>
+      <p className="text-xs text-slate-500">
+        {isTestRun
+          ? t("workspace.workflows.run_invite_test_run_note")
+          : t("workspace.workflows.run_invite_link_note")}
+      </p>
+    </>
+  );
+};
+
 /** A step's error; an unknown outcome is not a failure of the step: it says what may have happened. */
 const StepError = ({
   error,
@@ -323,6 +417,26 @@ const StepError = ({
     {error}
   </p>
 );
+
+/** What a step did, by its kind. */
+const StepBody = ({ row }: { readonly row: TRunDetailStepRow }) => {
+  switch (row.kind) {
+    case "if_else":
+      return <IfElseBody row={row} />;
+    case "filter":
+      return <FilterBody row={row} />;
+    case "switch":
+      return <SwitchBody row={row} />;
+    case "send_email":
+      return <SendEmailBody row={row} />;
+    case "http_request":
+      return <HttpRequestBody row={row} />;
+    case "create_invite":
+      return <CreateInviteBody row={row} isTestRun={row.badge === "would_create"} />;
+    default:
+      return null;
+  }
+};
 
 const StepRow = ({ row, onSelect }: { readonly row: TRunDetailStepRow; readonly onSelect?: () => void }) => {
   const { t } = useTranslation();
@@ -357,11 +471,7 @@ const StepRow = ({ row, onSelect }: { readonly row: TRunDetailStepRow; readonly 
   return (
     <RowFrame position={row.position} title={title} duration={row.duration} badge={badge} onSelect={onSelect}>
       {row.error ? <StepError error={row.error} outcomeUnknown={row.badge === "outcome_unknown"} /> : null}
-      {row.kind === "if_else" ? <IfElseBody row={row} /> : null}
-      {row.kind === "filter" ? <FilterBody row={row} /> : null}
-      {row.kind === "switch" ? <SwitchBody row={row} /> : null}
-      {row.kind === "send_email" ? <SendEmailBody row={row} /> : null}
-      {row.kind === "http_request" ? <HttpRequestBody row={row} /> : null}
+      <StepBody row={row} />
     </RowFrame>
   );
 };

@@ -32,6 +32,7 @@ export type TRunDetailBadge =
   | TWorkflowRunStep["status"]
   | "would_send"
   | "would_call"
+  | "would_create"
   | "sending"
   | "sent"
   | "delivery_failed"
@@ -119,6 +120,22 @@ export interface TRunDetailHttpRequestRow extends TRunDetailStepRowBase {
   httpError: string | null;
 }
 
+/**
+ * What a Create invite step filled in (ADR 0081): the invite's ID as text, never a link to it, and the
+ * link with its token masked, as the run kept it. In a Test run, what it would create.
+ */
+export interface TRunDetailCreateInviteRow extends TRunDetailStepRowBase {
+  kind: "create_invite";
+  surveyId: string | null;
+  inviteId: string | null;
+  created: boolean | null;
+  contactId: string | null;
+  externalReference: string | null;
+  expiresAt: string | null;
+  link: string | null;
+  embeddedData: [string, string | number | boolean][];
+}
+
 export interface TRunDetailNotTakenRow extends TRunDetailStepRowBase {
   kind: "not_taken";
   /** The If/else branch the step sits on, or null when it sits on a Switch branch or the definition doesn't say. */
@@ -137,6 +154,7 @@ export type TRunDetailStepRow =
   | TRunDetailSwitchRow
   | TRunDetailSendEmailRow
   | TRunDetailHttpRequestRow
+  | TRunDetailCreateInviteRow
   | TRunDetailNotTakenRow
   | TRunDetailOtherRow;
 
@@ -153,6 +171,7 @@ const DELIVERY_BADGES: Record<NonNullable<THttpDetail["delivery"]>, TRunDetailBa
 const TEST_RUN_BADGES: Record<string, TRunDetailBadge> = {
   send_email: "would_send",
   http_request: "would_call",
+  create_invite: "would_create",
 };
 
 const getBadge = (step: TWorkflowRunStep, isDryRun: boolean): TRunDetailBadge => {
@@ -334,6 +353,19 @@ const toStepRow = (
           : null,
         testSample: detail.testSample,
         httpError: detail.error,
+      };
+    case "create_invite":
+      return {
+        ...base,
+        kind: "create_invite",
+        surveyId: detail.surveyId,
+        inviteId: detail.inviteId,
+        created: detail.created,
+        contactId: detail.contactId,
+        externalReference: detail.externalReference,
+        expiresAt: detail.expiresAt,
+        link: detail.link,
+        embeddedData: Object.entries(detail.embeddedData ?? {}),
       };
     default:
       return toUndecidedRow(base, step.stepType);

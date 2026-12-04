@@ -460,10 +460,12 @@ const validateExecutableNodes = (
 ): void => {
   const upstream = getUpstreamStepIds(definition);
   const availableSources = new Set(WORKFLOW_TRIGGER_VARIABLE_SOURCES[definition.trigger.triggerType]);
+  const stepTypes = new Map(definition.nodes.map((node) => [node.id, getWorkflowStepType(node)]));
 
   for (const [index, node] of definition.nodes.entries()) {
     const context: TWorkflowExecutableCheckContext = {
       upstreamStepIds: upstream.get(node.id) ?? new Set(),
+      stepTypes,
       availableSources,
       addIssue: (message, path = []) =>
         ctx.addIssue({ code: "custom", message, path: ["nodes", index, ...path] }),

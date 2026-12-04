@@ -88,6 +88,7 @@ const verifyTriggerSurvey = vi.fn<WorkflowApiContext["verifyTriggerSurvey"]>();
 const verifyRecipientsAllowed = vi.fn<WorkflowApiContext["verifyRecipientsAllowed"]>();
 const listUnreadableSurveyIds = vi.fn<WorkflowApiContext["listUnreadableSurveyIds"]>();
 const verifySurveyLinkSurveys = vi.fn<WorkflowApiContext["verifySurveyLinkSurveys"]>();
+const loadCreateInviteChecks = vi.fn<WorkflowApiContext["loadCreateInviteChecks"]>();
 const logger: WorkflowsLogger = { warn: vi.fn(), error: vi.fn() };
 
 const authorized: AuthorizedWorkspace = { workspaceId, organizationId: "cm9zr5org00000000000000000" };
@@ -102,6 +103,7 @@ const makeCtx = (overrides: Partial<WorkflowApiContext> = {}): WorkflowApiContex
   verifyRecipientsAllowed,
   listUnreadableSurveyIds,
   verifySurveyLinkSurveys,
+  loadCreateInviteChecks,
   ...overrides,
 });
 
@@ -118,6 +120,7 @@ beforeEach(() => {
   verifyRecipientsAllowed.mockResolvedValue({ disallowedEmails: [] });
   listUnreadableSurveyIds.mockResolvedValue([]);
   verifySurveyLinkSurveys.mockResolvedValue([]);
+  loadCreateInviteChecks.mockResolvedValue({ surveys: [], isContactsEnabled: true });
 });
 
 describe("get", () => {
@@ -1640,6 +1643,91 @@ describe("survey link checks on enable and test (ENG-7180)", () => {
     await handlers.enable({ ctx: makeCtx(), params: { workflowId } });
 
     expect(verifySurveyLinkSurveys).not.toHaveBeenCalled();
+  });
+});
+
+describe("Create invite checks on enable and test (ENG-7792)", () => {
+  const inviteSurveyId = "cm9zr4mps000008l8invsrvyx";
+  const withInvite = makeRow({
+    status: "draft",
+    definition: {
+      ...definition,
+      nodes: [
+        {
+          id: "invite",
+          type: "action" as const,
+          actionType: "create_invite" as const,
+          label: "Invite the customer",
+          config: {
+            surveyId: inviteSurveyId,
+            embeddedData: [{ field: "advisor", value: "J. Okafor" }],
+            contact: null,
+            onContactNotFound: "reject" as const,
+            externalReference: "",
+            expiry: { type: "never" as const },
+            linkParameters: [],
+          },
+        },
+      ],
+      edges: [{ id: "e1", source: "trigger", target: "invite" }],
+    },
+  });
+  const facts = (overrides: Record<string, unknown> = {}) => ({
+    surveyId: inviteSurveyId,
+    status: "ok" as const,
+    fields: [{ name: "advisor", settable: true }],
+    questionIds: [],
+    ...overrides,
+  });
+
+  test("enable refuses an archived survey with a code that names the step and the setting", async () => {
+    service.getWorkflowById.mockResolvedValue(withInvite);
+    loadCreateInviteChecks.mockResolvedValue({
+      surveys: [facts({ status: "archived" })],
+      isContactsEnabled: true,
+    });
+
+    const res = await handlers.enable({ ctx: makeCtx(), params: { workflowId } });
+
+    expect(loadCreateInviteChecks).toHaveBeenCalledWith({ workspaceId, surveyIds: [inviteSurveyId] });
+    expect(res.status).toBe(422);
+    const body = await readJson<{ detail: string; invalid_params: { name: string; reason: string }[] }>(res);
+    expect(body.invalid_params.map((param) => param.name)).toEqual(["definition.nodes.0.config.surveyId"]);
+    expect(body.invalid_params[0].reason).toMatch(/^Step Invite the customer: The survey is archived/);
+    expect(body.detail).toMatch(/archived/);
+    expect(service.enableWorkflow).not.toHaveBeenCalled();
+  });
+
+  test("the test check reports a locked field as a create_invite_ problem", async () => {
+    service.getWorkflowById.mockResolvedValue(withInvite);
+    loadCreateInviteChecks.mockResolvedValue({
+      surveys: [facts({ fields: [{ name: "advisor", settable: false }] })],
+      isContactsEnabled: true,
+    });
+
+    const body = await readJson<TestResultBody>(
+      await handlers.testWorkflow({ ctx: makeCtx(), params: { workflowId } })
+    );
+
+    expect(body.data.ok).toBe(false);
+    expect(body.data.problems).toEqual([
+      expect.objectContaining({
+        code: "create_invite_field_locked",
+        field: "definition.nodes.0.config.embeddedData.0.field",
+      }),
+    ]);
+  });
+
+  test("a step whose survey takes its values is enabled, and a workflow without one looks nothing up", async () => {
+    service.getWorkflowById.mockResolvedValue(withInvite);
+    service.enableWorkflow.mockResolvedValue(makeRow({ status: "enabled" }));
+    loadCreateInviteChecks.mockResolvedValue({ surveys: [facts()], isContactsEnabled: true });
+    expect((await handlers.enable({ ctx: makeCtx(), params: { workflowId } })).status).toBe(200);
+
+    loadCreateInviteChecks.mockClear();
+    service.getWorkflowById.mockResolvedValue(makeRow({ status: "draft" }));
+    await handlers.enable({ ctx: makeCtx(), params: { workflowId } });
+    expect(loadCreateInviteChecks).not.toHaveBeenCalled();
   });
 });
 

@@ -9,6 +9,7 @@ import {
   MailIcon,
   MessageCircleIcon,
   SplitIcon,
+  TicketIcon,
   TriangleAlertIcon,
   WebhookIcon,
 } from "lucide-react";
@@ -32,6 +33,7 @@ export const NODE_ICONS: Record<TWorkflowNodeIcon, LucideIcon> = {
   switch: SplitIcon,
   email: MailIcon,
   http: GlobeIcon,
+  invite: TicketIcon,
 };
 
 // Shared with the add-trigger / add-action pickers so selector icons carry the same category

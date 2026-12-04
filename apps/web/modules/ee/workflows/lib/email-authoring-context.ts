@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { ZWorkflowDefinition, getTriggerSurveyId } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { DEFAULT_LOCALE, MAIL_FROM } from "@/lib/constants";
+import { getReportingTimeZone } from "@/lib/date-ranges";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getWorkspaceMembers } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
@@ -51,6 +52,7 @@ export const getWorkflowEmailAuthoringContext = async ({
     mailFrom,
     locale: DEFAULT_LOCALE,
     isContactsEnabled: false,
+    displayTimeZone: getReportingTimeZone(null),
   };
 
   if (!session?.user) {
@@ -61,13 +63,24 @@ export const getWorkflowEmailAuthoringContext = async ({
   // gate and the runner's send-time backstop check against (`getWorkspaceMemberEmails`), so the
   // picker can never offer an address the runtime would refuse to send to — and stops offering one
   // as soon as that access is revoked (ENG-2186).
-  const [workflow, workspaceMembers, userEmail, locale, isContactsEnabled] = await Promise.all([
+  const [workflow, workspaceMembers, userEmail, locale, organization] = await Promise.all([
     workflowsService.getWorkflowById(workflowId),
     getWorkspaceMembers(workspaceId),
     getUserEmail(session.user.id),
     getUserLocale(session.user.id),
-    getOrganizationIdFromWorkspaceId(workspaceId).then(getIsContactsEnabled),
+    getOrganizationIdFromWorkspaceId(workspaceId).then(async (organizationId) => ({
+      isContactsEnabled: await getIsContactsEnabled(organizationId),
+      // A Create invite step's picked expiry date reads in it.
+      displayTimeZone: (
+        await prisma.organization.findUnique({
+          where: { id: organizationId },
+          select: { displayTimeZone: true },
+        })
+      )?.displayTimeZone,
+    })),
   ]);
+  const isContactsEnabled = organization.isContactsEnabled;
+  const displayTimeZone = getReportingTimeZone(organization.displayTimeZone);
 
   // Only serve context for a workflow that belongs to the URL workspace (defense in depth; the page
   // auth already gates workspace access).
@@ -77,6 +90,7 @@ export const getWorkflowEmailAuthoringContext = async ({
       userEmail: userEmail ?? "",
       locale: locale ?? DEFAULT_LOCALE,
       isContactsEnabled,
+      displayTimeZone,
     };
   }
 
@@ -97,5 +111,6 @@ export const getWorkflowEmailAuthoringContext = async ({
     mailFrom,
     locale: locale ?? DEFAULT_LOCALE,
     isContactsEnabled,
+    displayTimeZone,
   };
 };

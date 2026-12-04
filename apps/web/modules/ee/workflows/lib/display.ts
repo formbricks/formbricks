@@ -156,6 +156,9 @@ const getStepProblemField = (node: TWorkflowDefinition["nodes"][number]): string
   if (node.type === "action" && node.actionType === "http_request" && !node.config.url.trim()) {
     return "url";
   }
+  if (node.type === "action" && node.actionType === "create_invite" && !node.config.surveyId) {
+    return "surveyId";
+  }
   return WORKFLOW_STEP_PANEL_FIELD;
 };
 

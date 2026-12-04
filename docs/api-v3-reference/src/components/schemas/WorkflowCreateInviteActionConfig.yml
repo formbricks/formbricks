@@ -1,0 +1,202 @@
+type: object
+description: >-
+  Create invite action. Runs the invites API's create operation with one row, so every rule of
+  `POST /surveys/{surveyId}/invites` holds. Text settings take Variables
+  (`#recall:<path>/fallback:<text>#`), filled in when the step runs. Only `surveyId` is required.
+
+
+  Enabling (**422** `workflow_not_executable`) needs a survey of this workspace that is a link survey,
+  not archived and visible to the whole workspace; Embedded Data rows for fields the survey declares and
+  an invite can set (not locked, reserved or computed); prefills of questions the survey has; a picked
+  expiry date that has not passed; the contacts licence when a contact is set; and Variables that exist
+  at this step. A draft, paused or completed survey doesn't stop enabling.
+
+
+  At run time the operation checks again, and any refusal fails the step and the run without a retry,
+  naming the field or the Variable, never the value: a field removed or locked since, an archived
+  survey, a contact that isn't found (unless `onContactNotFound` is `createWithoutContact`), a lapsed
+  contacts licence, an external reference that fills in empty or invalid (1 to 255 characters), an
+  expiry that is not later than now or a bare date, Embedded Data over 16 KB, or a finished link over
+  2 KB. A Test run makes no invite: it runs the checks, looks the contact up and hands later steps a
+  placeholder link, `<public domain>/i/TEST-RUN`.
+required:
+  - surveyId
+properties:
+  surveyId:
+    type: string
+    description: >-
+      A link survey of this workflow's workspace, picked from a list; never a Variable. Empty in a
+      draft.
+  embeddedData:
+    type: array
+    maxItems: 100
+    default: []
+    description: >-
+      Values the invite's response starts with, one row per field (each field once, case-insensitive).
+      Stored with the invite, never in the link. A row that fills in empty is left off the invite; a
+      value that is one Variable and nothing else keeps its type.
+    items:
+      type: object
+      required:
+        - field
+        - value
+      properties:
+        field:
+          type: string
+          minLength: 1
+          maxLength: 255
+          description: The name of an Embedded Data field of the survey.
+        value:
+          type: string
+          description: Text that may insert Variables, at most 2 KB.
+      additionalProperties: false
+  contact:
+    description: >-
+      The contact the invite and its response belong to, looked up in the workspace's contact
+      directory. Needs the contacts licence. Null for none.
+    default: null
+    oneOf:
+      - type: object
+        required:
+          - by
+          - value
+        properties:
+          by:
+            type: string
+            enum:
+              - id
+              - email
+              - userId
+          value:
+            type: string
+            description: Text that may insert Variables, at most 2 KB.
+        additionalProperties: false
+      - type: "null"
+  onContactNotFound:
+    type: string
+    enum:
+      - reject
+      - createWithoutContact
+    default: reject
+    description: >-
+      `reject`: no matching contact fails the step. `createWithoutContact`: the invite is made without
+      a contact and `contactId` is empty. Neither covers a lapsed contacts licence, which always fails
+      the step.
+  externalReference:
+    type: string
+    default: ""
+    description: >-
+      Your own ID for the occasion, text that may insert Variables, at most 2 KB before they are filled
+      in. A survey has one invite per external reference: a run with the same one gets the existing
+      invite back unchanged, with `created` false. Empty: every run makes a new invite.
+  expiry:
+    description: When the invite link stops opening. An external reference that already has an invite keeps its own.
+    default:
+      type: never
+    oneOf:
+      - type: object
+        required:
+          - type
+        properties:
+          type:
+            type: string
+            enum:
+              - never
+        additionalProperties: false
+      - type: object
+        required:
+          - type
+          - days
+        properties:
+          type:
+            type: string
+            enum:
+              - afterDays
+          days:
+            type: integer
+            minimum: 1
+            maximum: 3650
+            description: Days counted from the moment the step runs.
+        additionalProperties: false
+      - type: object
+        required:
+          - type
+          - date
+        properties:
+          type:
+            type: string
+            enum:
+              - onDate
+          date:
+            type: string
+            format: date-time
+            description: An exact moment, with an offset.
+        additionalProperties: false
+      - type: object
+        required:
+          - type
+          - value
+        properties:
+          type:
+            type: string
+            enum:
+              - fromVariable
+          value:
+            type: string
+            description: >-
+              Text that inserts a Variable holding a full time with an offset, such as
+              `2026-12-31T23:59:00+01:00`. A bare date fails the step.
+        additionalProperties: false
+  linkParameters:
+    type: array
+    maxItems: 30
+    default: []
+    description: >-
+      Added to the invite link when the step runs, URL-encoded; a value that fills in empty leaves its
+      parameter off. Each key once, a prefill once per question. Anyone holding the link can read and
+      change them: a value that must stay private belongs in `embeddedData`. Saving refuses any other
+      key; enabling refuses a key that is also the name of one of the survey's Embedded Data fields.
+    items:
+      oneOf:
+        - type: object
+          required:
+            - key
+            - value
+          properties:
+            key:
+              type: string
+              enum:
+                - lang
+                - startAt
+                - skipPrefilled
+                - source
+                - utm_source
+                - utm_medium
+                - utm_campaign
+                - utm_term
+                - utm_content
+                - country
+            value:
+              type: string
+              description: Text that may insert Variables, at most 2 KB.
+          additionalProperties: false
+        - type: object
+          required:
+            - key
+            - questionId
+            - value
+          properties:
+            key:
+              type: string
+              enum:
+                - prefill
+            questionId:
+              type: string
+              minLength: 1
+              maxLength: 255
+              description: The question of the survey this answer prefills; sent as the parameter's name.
+            value:
+              type: string
+              description: Text that may insert Variables, at most 2 KB.
+          additionalProperties: false
+additionalProperties: false

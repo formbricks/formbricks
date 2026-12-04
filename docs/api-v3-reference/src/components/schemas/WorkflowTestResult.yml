@@ -38,6 +38,16 @@ properties:
             - recipient_not_allowed
             - survey_link_survey_not_found
             - survey_link_survey_not_link
+            - create_invite_survey_missing
+            - create_invite_survey_not_link
+            - create_invite_survey_archived
+            - create_invite_survey_restricted
+            - create_invite_field_unknown
+            - create_invite_field_locked
+            - create_invite_prefill_question_unknown
+            - create_invite_link_parameter_is_field
+            - create_invite_expiry_passed
+            - create_invite_contacts_not_entitled
           description: Machine-readable problem category.
         field:
           type: string

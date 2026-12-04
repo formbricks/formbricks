@@ -55,4 +55,8 @@ export const isSurveyInviteTokenShape = (value: string): boolean => TOKEN_SHAPE.
  * domain change moves existing invites with it. Always bare: link parameters are the caller's to append.
  */
 export const buildSurveyInviteLink = (tokenEncrypted: string): string =>
-  `${getPublicDomain()}/i/${symmetricDecrypt(tokenEncrypted, ENCRYPTION_KEY)}`;
+  `${getPublicDomain()}/i/${readSurveyInviteToken(tokenEncrypted)}`;
+
+/** The token in plaintext, from its stored encrypted copy. */
+export const readSurveyInviteToken = (tokenEncrypted: string): string =>
+  symmetricDecrypt(tokenEncrypted, ENCRYPTION_KEY);
