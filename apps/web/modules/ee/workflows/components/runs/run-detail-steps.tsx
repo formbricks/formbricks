@@ -4,10 +4,13 @@ import type { TFunction } from "i18next";
 import { useParams } from "next/navigation";
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { useOrganization } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { cn } from "@/lib/cn";
+import { getReportingTimeZone } from "@/lib/date-ranges";
 import { useBoundTriggerSurvey } from "@/modules/ee/workflows/hooks/use-bound-trigger-survey";
 import { useWorkflowSurveyOptions } from "@/modules/ee/workflows/hooks/use-trigger-survey-picker";
 import { getSurveyChoiceLabels } from "@/modules/ee/workflows/lib/choice-conditions";
+import { formatInviteExpiresAt } from "@/modules/ee/workflows/lib/create-invite-panel";
 import { getWorkflowTriggerTypeLabel } from "@/modules/ee/workflows/lib/display";
 import { describeWorkflowCondition } from "@/modules/ee/workflows/lib/if-else-summary";
 import type {
@@ -320,6 +323,8 @@ const CreateInviteBody = ({
   const params = useParams<{ workspaceId?: string }>();
   const surveys = useWorkflowSurveyOptions(params?.workspaceId ?? "");
   const surveyName = surveys.options.find((survey) => survey.id === row.surveyId)?.name ?? row.surveyId;
+  const { organization } = useOrganization();
+  const timeZone = getReportingTimeZone(organization?.displayTimeZone);
   let created: string | null = null;
   if (row.created === true) {
     created = isTestRun
@@ -359,10 +364,7 @@ const CreateInviteBody = ({
           label={t("workspace.workflows.create_invite_expires")}
           value={
             row.expiresAt
-              ? new Date(row.expiresAt).toLocaleString(i18n.language, {
-                  dateStyle: "medium",
-                  timeStyle: "short",
-                })
+              ? formatInviteExpiresAt(row.expiresAt, i18n.language, timeZone)
               : t("workspace.workflows.create_invite_expires_never")
           }
         />

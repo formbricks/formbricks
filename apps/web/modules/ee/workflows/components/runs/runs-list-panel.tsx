@@ -123,15 +123,6 @@ const RUN_STATUS_DOT: Record<TWorkflowRunListItem["status"], string> = {
   skipped: "border border-slate-400 bg-white",
 };
 
-const RUN_STATUS_PILL: Record<TWorkflowRunListItem["status"], "success" | "error" | "gray"> = {
-  completed: "success",
-  failed: "error",
-  running: "gray",
-  queued: "gray",
-  canceled: "gray",
-  skipped: "gray",
-};
-
 const RunListRow = ({
   run,
   locale,
@@ -186,7 +177,7 @@ export const RunsListPill = ({
   onExpand,
 }: Readonly<{ shownRun: TWorkflowRunListItem | null; onExpand: () => void }>) => {
   const { t } = useTranslation();
-  const status = shownRun ? RUN_STATUS_PILL[shownRun.status] : undefined;
+  const status = shownRun ? getWorkflowRunStatusBadge(shownRun.status, t).type : undefined;
   return (
     <WorkflowPanelPill
       side="left"

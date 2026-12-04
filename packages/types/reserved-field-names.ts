@@ -41,6 +41,14 @@
 export const WORKFLOW_RESPONSE_VALUE_NAMES = ["contactId", "responseLink"] as const;
 export type TWorkflowResponseValueName = (typeof WORKFLOW_RESPONSE_VALUE_NAMES)[number];
 
+const WORKFLOW_RESPONSE_VALUE_NAMES_LOWERCASE: ReadonlySet<string> = new Set(
+  WORKFLOW_RESPONSE_VALUE_NAMES.map((name) => name.toLowerCase())
+);
+
+/** Whether `name`, in any case, is one of the values workflows read from every response. */
+export const isWorkflowResponseValueName = (name: string): boolean =>
+  WORKFLOW_RESPONSE_VALUE_NAMES_LOWERCASE.has(name.toLowerCase());
+
 export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set([
   "source",
   "url",

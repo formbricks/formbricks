@@ -1,22 +1,37 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import {
   type TScheduleTriggerConfig,
   type TWorkflowScheduleSkip,
   type TWorkflowTriggerRunPayload,
+  WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES,
   WORKFLOW_TRIGGERS,
   summarizeMissedFirings,
   toScheduleVariables,
 } from "@formbricks/workflows";
+import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { recordWorkflowRunCreatedMeterEvent } from "@/modules/ee/billing/lib/metering";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { type DispatchWorkflowRun, dispatchWorkflowRunViaJobs } from "../runner/dispatch";
 import { markWorkflowRunDispatched } from "../runner/mark-dispatched";
 import { WORKFLOW_SCHEDULE_TICK_BATCH_SIZE, WORKFLOW_SCHEDULE_TICK_TIME_BUDGET_MS } from "./constants";
 
-/** Run states that keep a schedule's next firing from starting a run (ADR 0084). */
-const UNFINISHED_RUN_STATUSES = new Set(["queued", "running"]);
+const UNFINISHED_RUN_STATUSES: ReadonlySet<string> = new Set(WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES);
+
+/**
+ * The failures that belong to one schedule's firing: the database refusing its rows (a key already
+ * taken, a version gone) or the client refusing them, and a time zone the runtime doesn't know. The tick
+ * logs them and goes on; the schedule stays due. Anything else, such as an exhausted connection pool or a
+ * database that is down, fails the tick, and the next minute's tick tries again.
+ */
+const isScheduleFiringError = (error: unknown): boolean =>
+  !isDatabasePoolExhaustionError(error) &&
+  (error instanceof Prisma.PrismaClientKnownRequestError ||
+    error instanceof Prisma.PrismaClientValidationError ||
+    error instanceof RangeError);
 
 /** `schedule:` and the scheduled time in UTC to the minute: one run per firing (spec 5.4). */
 export const toScheduleIdempotencyKey = (scheduledAt: Date): string =>
@@ -190,13 +205,50 @@ const startRun = async (
   try {
     await dispatch({ workflowRunId: run.id, workflowId, workspaceId });
   } catch (error) {
+    // Any failure to queue is carried on from on purpose: the queued row is durable and the
+    // reconciler, which owns its retry, dispatches it again.
     logger.error(
-      { workflowRunId: run.id, workflowId, workspaceId, err: error },
+      { workflowRunId: run.id, workflowId, workspaceId, ...loggableError(error) },
       "Scheduled workflow run persisted but dispatch failed; queued run is orphaned until the reconciler re-dispatches it"
     );
     return;
   }
   await markWorkflowRunDispatched(run.id, workspaceId, new Date(), { workflowId });
+};
+
+/** One due schedule in a tick: how many runs it started and how many firings it skipped. */
+const tickSchedule = async (
+  schedule: TDueSchedule,
+  now: Date,
+  dispatch: DispatchWorkflowRun,
+  isWorkflowsEnabled: (organizationId: string) => Promise<boolean>
+): Promise<{ started: number; skipped: number }> => {
+  const logContext = { workflowId: schedule.workflowId, workspaceId: schedule.workspaceId };
+  const version = schedule.workflow.versions[0];
+  const trigger = version?.definition.trigger;
+  if (schedule.workflow.status !== "enabled" || trigger?.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) {
+    // Enable, disable and archive keep the row in step; one that isn't belongs to nothing that fires.
+    await prisma.workflowSchedule.deleteMany({
+      where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
+    });
+    logger.warn(logContext, "Schedule row of a workflow that is not an enabled Schedule workflow; removed");
+    return { started: 0, skipped: 0 };
+  }
+
+  if (!(await isWorkflowsEnabled(schedule.workflow.workspace.organizationId))) {
+    const { next } = summarizeMissedFirings(trigger.config, schedule.nextRunAt, now);
+    await prisma.workflowSchedule.updateMany({
+      where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
+      data: { nextRunAt: next },
+    });
+    logger.info(logContext, "Workflows entitlement missing for organization; scheduled firing starts no run");
+    return { started: 0, skipped: 0 };
+  }
+
+  const firing = await fireSchedule(schedule, trigger.config, version.id, now);
+  if (firing.kind === "none") return { started: 0, skipped: 0 };
+  if (firing.run) await startRun(schedule, firing.run, dispatch);
+  return { started: firing.run ? 1 : 0, skipped: firing.skipped };
 };
 
 /**
@@ -223,45 +275,17 @@ export const runWorkflowScheduleTick = async ({
 
   for (const schedule of due) {
     if (elapsed() - startedAt > timeBudgetMs) break;
-    const logContext = { workflowId: schedule.workflowId, workspaceId: schedule.workspaceId };
     try {
-      const version = schedule.workflow.versions[0];
-      const trigger = version?.definition.trigger;
-      if (schedule.workflow.status !== "enabled" || trigger?.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) {
-        // Enable, disable and archive keep the row in step; one that isn't belongs to nothing that fires.
-        await prisma.workflowSchedule.deleteMany({
-          where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
-        });
-        logger.warn(
-          logContext,
-          "Schedule row of a workflow that is not an enabled Schedule workflow; removed"
-        );
-        continue;
-      }
-
-      if (!(await isWorkflowsEnabled(schedule.workflow.workspace.organizationId))) {
-        const { next } = summarizeMissedFirings(trigger.config, schedule.nextRunAt, now);
-        await prisma.workflowSchedule.updateMany({
-          where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
-          data: { nextRunAt: next },
-        });
-        logger.info(
-          logContext,
-          "Workflows entitlement missing for organization; scheduled firing starts no run"
-        );
-        continue;
-      }
-
-      const firing = await fireSchedule(schedule, trigger.config, version.id, now);
-      if (firing.kind === "none") continue;
-      result.skipped += firing.skipped;
-      if (firing.run) {
-        result.started += 1;
-        await startRun(schedule, firing.run, dispatch);
-      }
+      const fired = await tickSchedule(schedule, now, dispatch, isWorkflowsEnabled);
+      result.started += fired.started;
+      result.skipped += fired.skipped;
     } catch (error) {
       // One schedule's failure leaves its next-run time where it was, so the next tick tries it again.
-      logger.error({ ...logContext, err: error }, "Scheduled workflow firing failed");
+      if (!isScheduleFiringError(error)) throw error;
+      logger.error(
+        { workflowId: schedule.workflowId, workspaceId: schedule.workspaceId, ...loggableError(error) },
+        "Scheduled workflow firing failed"
+      );
     }
   }
 

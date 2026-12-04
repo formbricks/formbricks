@@ -20,6 +20,8 @@ A Schedule trigger (`triggerType: "schedule"`) keeps its schedule in the trigger
 
 **The next time is computed on the server** with `Temporal`, which is built into the Node version the app requires. No cron library is added. The editor reads "Next run" from the API (ADR 0083).
 
+> Update: the next time is computed with the `Intl` API instead of `Temporal`, because TypeScript 5.9 in the repo has no `Temporal` types. The wall-clock helper lives in `packages/workflows/src/schedule/time-zone.ts`; the daylight saving rules above are unchanged, and the Create invite step's picked expiry date uses the same helper.
+
 The field names are final in the engineering spec.
 
 ## Considered Options

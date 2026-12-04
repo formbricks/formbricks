@@ -25,4 +25,12 @@ export {
   summarizeMissedFirings,
   toScheduleVariables,
 } from "./schedule/next-run";
-export { formatInstantWithOffset, isKnownWorkflowTimeZone } from "./schedule/time-zone";
+export {
+  type TWallClock,
+  formatInstantWithOffset,
+  formatWallDate,
+  getInstantOfWallClock,
+  getWallClock,
+  isKnownWorkflowTimeZone,
+  padClockNumber,
+} from "./schedule/time-zone";

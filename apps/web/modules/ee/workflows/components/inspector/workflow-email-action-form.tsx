@@ -24,6 +24,7 @@ import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/var
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
 import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-workflow-node-field-focus";
 import { resolveBoundTriggerSurvey } from "@/modules/ee/workflows/lib/bound-survey";
+import { getStepOutputRecallGroups } from "@/modules/ee/workflows/lib/email-body-recall";
 import {
   fromRecipientSelectValue,
   getRecipientVariableOptions,
@@ -234,13 +235,19 @@ export const WorkflowEmailActionForm = ({
     if (bodyRecall === "variables" || bodyRecall === "inviteLinks") return variablePicker.recallSource;
     if (bodyRecall === "survey" && survey) {
       // The survey picker as before; Variable tokens written through the API still show as chips.
+      // Earlier steps' outputs (a Create invite link) join it as groups of their own (5.3).
       return withWorkflowVariableItems(
-        createSurveyRecallSource(survey, node.id, DEFAULT_LANGUAGE_CODE),
+        createSurveyRecallSource(
+          survey,
+          node.id,
+          DEFAULT_LANGUAGE_CODE,
+          getStepOutputRecallGroups(variablePicker.groups, t)
+        ),
         variablePicker.groups
       );
     }
     return undefined;
-  }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups]);
+  }, [bodyRecall, survey, node.id, variablePicker.recallSource, variablePicker.groups, t]);
 
   const isVariableRecipient = isVariableEmailRecipient(node.config.to);
   // The body's link button: each earlier Create invite step's link, behind a text the author types;

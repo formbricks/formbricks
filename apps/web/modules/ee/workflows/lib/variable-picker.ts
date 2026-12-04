@@ -599,8 +599,8 @@ export const getWorkflowInviteLinkTargets = (
  *   its content must be fixed, and its body inserts Create invite links and nothing else (ENG-7169,
  *   ADR 0082, checked on Enable);
  * - `none` before there is a trigger.
- * - `survey` for a Response completed trigger: the recall picker it has always had, which also
- *   offers Embedded Data and auto-captured fields a `response.` path can't reach.
+ * - `survey` for a Response completed trigger: the recall picker it has always had (answers,
+ *   Embedded Data, auto-captured fields), with the earlier steps' outputs added as groups.
  * - `variables` for a Webhook trigger: the Variable picker.
  */
 export const getSendEmailBodyRecall = (

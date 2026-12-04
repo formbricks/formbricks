@@ -84,6 +84,7 @@ const prisma: WorkflowsDb = {
       workflow,
       workflowVersion,
       workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+      workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
       $executeRaw: vi.fn(),
     }),
 };
@@ -606,6 +607,29 @@ describe("listWorkflowRuns", () => {
     // List omits the large JSON columns and joins the workflow name (omit + include compose in Prisma).
     expect(args.omit).toEqual({ triggerPayload: true, data: true, testRunDefinition: true });
     expect(args.include).toEqual({ workflow: { select: { name: true } } });
+  });
+
+  test("reads back only the trigger payload of the page's Schedule runs", async () => {
+    const payload = {
+      type: "schedule",
+      workspaceId,
+      scheduledAt: "2026-12-04T10:00:00+01:00",
+      date: "2026-12-04",
+      timeZone: "Europe/Berlin",
+      triggeredAt: "2026-12-04T09:00:10.000Z",
+    } as TWorkflowTriggerRunPayload;
+    runFindMany
+      .mockResolvedValueOnce([
+        makeRunListRow({ id: "run_schedule", triggerType: "schedule" }),
+        makeRunListRow({ id: "run_webhook", triggerType: "webhook" }),
+      ])
+      .mockResolvedValueOnce([makeRunListRow({ id: "run_schedule", triggerPayload: payload })]);
+
+    const { runs } = await service.listWorkflowRuns({ workspaceId, limit: 20 });
+
+    expect(runFindMany).toHaveBeenCalledTimes(2);
+    expect(runFindMany.mock.calls[1][0].where).toEqual({ id: { in: ["run_schedule"] } });
+    expect(runs.map((run) => run.triggerPayload)).toEqual([payload, undefined]);
   });
 
   test("applies workflowId, responseId, statusIn, triggerTypeIn, and isDryRun filters", async () => {

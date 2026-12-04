@@ -8,12 +8,12 @@ import {
   WORKFLOW_INVITE_PREFILL_KEY,
   checkCreateInviteStepSurvey,
 } from "@formbricks/workflows";
-import { getInstantOfWallClockInTimeZone, getWallClockInTimeZone } from "@/lib/date-ranges";
+import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 
 /**
  * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
  * read it, the problems Enable would refuse by setting, the Embedded Data rows, the link parameter keys
- * still free, and a picked expiry date in the organization's display time zone.
+ * still free, and an invite's expiry as run detail shows it.
  */
 
 /** What the panel reads of `GET /api/v3/surveys/{id}`. */
@@ -151,20 +151,14 @@ export const changeLinkParameterKey = (
   return { key, questionId: questionIds.find((id) => !prefilled.has(id)) ?? questionIds[0] ?? "", value };
 };
 
-const pad = (value: number): string => value.toString().padStart(2, "0");
-
-/** A stored expiry moment as the date picker shows it (`2026-12-31T23:59`) in `timeZone`. */
-export const toExpiryPickerValue = (iso: string, timeZone: string): string => {
-  const wall = getWallClockInTimeZone(new Date(iso), timeZone);
-  return `${wall.year.toString()}-${pad(wall.month)}-${pad(wall.day)}T${pad(wall.hour)}:${pad(wall.minute)}`;
-};
-
-const PICKER_VALUE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
-
-/** A picked date and time in `timeZone`, stored as the exact moment; null for an incomplete value. */
-export const fromExpiryPickerValue = (value: string, timeZone: string): string | null => {
-  const match = PICKER_VALUE.exec(value);
-  if (!match) return null;
-  const [year, month, day, hour, minute] = match.slice(1).map(Number);
-  return getInstantOfWallClockInTimeZone({ year, month, day, hour, minute }, timeZone).toISOString();
-};
+/**
+ * An invite's expiry as run detail shows it: on the clock of the zone the panel picks it in (the
+ * organization's display time zone), with that zone named, never the browser's.
+ */
+export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZone: string): string =>
+  `${formatDateTimeForDisplay(new Date(expiresAt), locale, {
+    ...DATE_DISPLAY_OPTIONS,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  })} (${timeZone})`;

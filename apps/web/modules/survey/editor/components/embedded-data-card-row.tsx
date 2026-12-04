@@ -12,10 +12,12 @@ import {
 } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resolver";
+import { isWorkflowResponseValueName } from "@formbricks/types/reserved-field-names";
 import { EMBEDDED_FIELD_ICON_BY_DATA_TYPE } from "@/modules/embedded-data/lib/field-display";
 import { FieldSourceIndicator, StatusIcon } from "@/modules/embedded-data/settings/components/field-status";
 import { getDataTypeLabel } from "@/modules/embedded-data/settings/lib/field-labels";
 import { type TEmbeddedFieldWarning } from "@/modules/survey/editor/lib/embedded-field-guards";
+import { declaredEmbeddedFieldName } from "@/modules/survey/editor/lib/embedded-fields";
 import { type TBrowserFieldUse } from "@/modules/survey/lib/field-use";
 import { Alert } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
@@ -86,7 +88,10 @@ export const EmbeddedDataCardRow = ({
       case "unsafeAddress":
         return t("workspace.embedded_data.warning_unsafe_address");
       case "reservedAddress":
-        return t("workspace.embedded_data.warning_reserved_address");
+        // contactId and responseLink are reserved too, but nothing captures them: workflows read them.
+        return isWorkflowResponseValueName(declaredEmbeddedFieldName(entry))
+          ? t("workspace.embedded_data.warning_reserved_workflow_value")
+          : t("workspace.embedded_data.warning_reserved_address");
       case "systemParamAddress":
         return t("workspace.embedded_data.warning_system_param_address");
       case "clashingAddress":

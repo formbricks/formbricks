@@ -27,6 +27,7 @@ import {
 } from "lucide-react";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
+import { formatTimeAmount } from "@/lib/utils/datetime";
 import { DATA_TYPE_ICONS } from "@/modules/ui/components/data-type-badge/lib/data-types";
 
 /**
@@ -123,9 +124,7 @@ export const getReservedFieldLabel = (name: string, t: TFunction): string =>
  */
 export const formatReservedFieldValue = (name: string, value: string, locale: string): string => {
   if (name !== "visitTimeOnSite" || value.trim() === "" || !Number.isFinite(Number(value))) return value;
-  return new Intl.NumberFormat(locale, { style: "unit", unit: "second", unitDisplay: "short" }).format(
-    Number(value)
-  );
+  return formatTimeAmount(Number(value), "second", locale);
 };
 /**
  * Column and row icons, by catalog entry name. Deliberately sparse — the UTM family shares one icon

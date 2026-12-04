@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { WORKFLOW_SCHEDULE_LIMITS } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { resetDb } from "@/integration/reset-db";
@@ -236,6 +237,45 @@ describe("the Schedule trigger's tick (real Postgres)", () => {
     licensed.mockResolvedValue(true);
   });
 
+  test("a firing the database refuses is logged and the tick goes on to the next schedule", async () => {
+    const refused = await seedScheduledWorkflow(at("2026-12-04T09:00:00.000Z"));
+    const next = await seedScheduledWorkflow(at("2026-12-04T09:00:20.000Z"));
+    // A row already holding the firing's key: the run's insert hits the unique constraint.
+    await prisma.workflowRun.create({
+      data: {
+        workflowId: refused.workflowId,
+        workspaceId,
+        triggerType: "schedule",
+        status: "completed",
+        idempotencyKey: "schedule:2026-12-04T09:00Z",
+        triggerPayload: {},
+      },
+    });
+
+    const result = await tick(at("2026-12-04T09:00:30.000Z"));
+
+    expect(result.started).toBe(1);
+    expect(await runsOf(next.workflowId)).toHaveLength(1);
+    // The refused firing stays due, for the next tick to try again.
+    expect((await scheduleOf(refused.workflowId))?.nextRunAt).toEqual(at("2026-12-04T09:00:00.000Z"));
+  });
+
+  test("an infrastructure error, such as an exhausted connection pool, fails the tick", async () => {
+    await seedScheduledWorkflow(at("2026-12-04T09:00:00.000Z"));
+    const exhausted = new Prisma.PrismaClientKnownRequestError("Timed out fetching a new connection", {
+      code: "P2024",
+      clientVersion: "test",
+    });
+
+    await expect(
+      runWorkflowScheduleTick({
+        now: at("2026-12-04T09:00:30.000Z"),
+        dispatch,
+        isWorkflowsEnabled: async () => Promise.reject(exhausted),
+      })
+    ).rejects.toBe(exhausted);
+  });
+
   test("stops at the batch size, oldest first, and leaves the rest due for the next tick", async () => {
     const early = await seedScheduledWorkflow(at("2026-12-04T09:00:00.000Z"));
     const late = await seedScheduledWorkflow(at("2026-12-04T09:00:20.000Z"));
@@ -306,6 +346,52 @@ describe("enabling and disabling a Schedule workflow (real Postgres)", () => {
 
     await service.setStatus({ workflowId, workspaceId }, "archived");
     expect(await scheduleOf(workflowId)).toBeNull();
+  });
+
+  test("a run still waiting after disable keeps blocking the schedule once it is enabled again", async () => {
+    const workflowId = await createDraft();
+    await enable(workflowId);
+    const firstDueAt = (await scheduleOf(workflowId))!.nextRunAt;
+    await tick(new Date(firstDueAt.getTime() + 10_000));
+    const [waiting] = await runsOf(workflowId);
+    expect(waiting.status).toBe("queued");
+    // A Test run is never a schedule's run, so it doesn't block.
+    await prisma.workflowRun.create({
+      data: {
+        workflowId,
+        workspaceId,
+        triggerType: "schedule",
+        isDryRun: true,
+        status: "queued",
+        triggerPayload: waiting.triggerPayload as never,
+      },
+    });
+
+    await service.disableWorkflow({ workflowId, workspaceId });
+    await enable(workflowId);
+
+    expect((await scheduleOf(workflowId))?.lastRunId).toBe(waiting.id);
+    // The test's clock ran ahead of the real one; the next firing is the one after the waiting run's.
+    const nextDueAt = new Date(firstDueAt.getTime() + 10 * MINUTE);
+    await prisma.workflowSchedule.update({ where: { workflowId }, data: { nextRunAt: nextDueAt } });
+    await tick(new Date(nextDueAt.getTime() + 10_000));
+    const live = (await runsOf(workflowId)).filter((run) => !run.isDryRun);
+    expect(live.map((run) => run.status)).toEqual(["queued", "skipped"]);
+    expect(live[1].triggerPayload).toMatchObject({ skip: { reason: "previous_run_unfinished" } });
+  });
+
+  test("enable after a finished schedule run leaves the schedule free to start the next run", async () => {
+    const workflowId = await createDraft();
+    await enable(workflowId);
+    const firstDueAt = (await scheduleOf(workflowId))!.nextRunAt;
+    await tick(new Date(firstDueAt.getTime() + 10_000));
+    const [finished] = await runsOf(workflowId);
+    await prisma.workflowRun.update({ where: { id: finished.id }, data: { status: "completed" } });
+
+    await service.disableWorkflow({ workflowId, workspaceId });
+    await enable(workflowId);
+
+    expect((await scheduleOf(workflowId))?.lastRunId).toBeNull();
   });
 
   test("deleting the workflow deletes its schedule", async () => {

@@ -31,6 +31,7 @@ vi.mock("@formbricks/workflows/server", () => ({
 }));
 // Keep ZWorkflowDefinition real so trigger surveyId parsing is exercised end-to-end.
 vi.mock("@/lib/constants", () => ({ MAIL_FROM: undefined, DEFAULT_LOCALE: "en-US" }));
+vi.mock("@/lib/env", () => ({ env: { WORKFLOW_HTTP_REQUEST_TIMEOUT_MS: 45_000 } }));
 vi.mock("@/lib/workspace/service", () => ({ getWorkspaceMembers: mockGetWorkspaceMembers }));
 vi.mock("@/modules/ee/workflows/lib/webhook/token", () => ({ webhookTokenIssuer: {} }));
 vi.mock("@/modules/auth/lib/session", () => ({ getSession: mockGetSession }));
@@ -90,6 +91,18 @@ describe("getWorkflowEmailAuthoringContext", () => {
     expect(ctx.isContactsEnabled).toBe(true);
     // A Create invite step's picked expiry date reads in the organization's display time zone.
     expect(ctx.displayTimeZone).toBe("Europe/Berlin");
+  });
+
+  test("says how long a waiting HTTP request step waits, from the configured timeout", async () => {
+    const ctx = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+    expect(ctx.httpRequestTimeoutSeconds).toBe(45);
+
+    mockGetSession.mockResolvedValue(null);
+    const signedOut = await getWorkflowEmailAuthoringContext({
+      workflowId: "wf1",
+      workspaceId: WORKSPACE_ID,
+    });
+    expect(signedOut.httpRequestTimeoutSeconds).toBe(45);
   });
 
   test("reads as no contacts licence without a session", async () => {

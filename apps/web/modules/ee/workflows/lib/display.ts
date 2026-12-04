@@ -17,7 +17,8 @@ import {
   workflowProblemFields,
 } from "@/modules/ee/workflows/state/editor";
 
-type TBadgeType = "warning" | "success" | "error" | "gray";
+/** The colours a status badge, and the status dot that restates it, come in. */
+export type TBadgeType = "warning" | "success" | "error" | "gray";
 
 interface TStatusBadge {
   label: string;

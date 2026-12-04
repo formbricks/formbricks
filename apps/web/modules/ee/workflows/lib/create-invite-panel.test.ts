@@ -6,11 +6,10 @@ import {
 import {
   changeLinkParameterKey,
   createLinkParameterRow,
-  fromExpiryPickerValue,
+  formatInviteExpiresAt,
   getAvailableLinkParameterKeys,
   getCreateInviteEmbeddedRows,
   setCreateInviteEmbeddedValue,
-  toExpiryPickerValue,
   toInviteSurveyFacts,
 } from "./create-invite-panel";
 
@@ -123,11 +122,13 @@ describe("link parameter keys", () => {
   });
 });
 
-describe("expiry date in the organization's time zone", () => {
-  test("a picked wall time in Berlin is stored as the exact moment, and read back the same", () => {
-    expect(fromExpiryPickerValue("2026-12-31T23:59", "Europe/Berlin")).toBe("2026-12-31T22:59:00.000Z");
-    expect(fromExpiryPickerValue("2026-07-01T12:00", "Europe/Berlin")).toBe("2026-07-01T10:00:00.000Z");
-    expect(toExpiryPickerValue("2026-12-31T22:59:00.000Z", "Europe/Berlin")).toBe("2026-12-31T23:59");
-    expect(fromExpiryPickerValue("2026-12-31", "UTC")).toBeNull();
+describe("an invite's expiry in run detail", () => {
+  test("is shown on the organization's clock with its zone, whatever the browser's zone", () => {
+    expect(formatInviteExpiresAt("2026-12-31T22:59:00.000Z", "en-US", "Europe/Berlin")).toBe(
+      "Dec 31, 2026, 11:59 PM (Europe/Berlin)"
+    );
+    expect(formatInviteExpiresAt("2026-12-31T22:59:00.000Z", "en-US", "America/New_York")).toBe(
+      "Dec 31, 2026, 5:59 PM (America/New_York)"
+    );
   });
 });

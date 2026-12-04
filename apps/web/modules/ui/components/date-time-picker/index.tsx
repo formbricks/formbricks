@@ -8,6 +8,7 @@ import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { Button } from "@/modules/ui/components/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/modules/ui/components/popover";
 import { DateTimePanel } from "./date-time-panel";
+import { fromZonedWallDate, toZonedWallDate } from "./lib/date-time";
 import { useEditorTimeZone } from "./use-editor-time-zone";
 
 export { getEditorTimeZone, validateDateTimeRange, type TDateTimeRangeError } from "./lib/date-time";
@@ -46,10 +47,16 @@ interface DateTimePickerProps {
   align?: "start" | "center" | "end";
   /** Links the trigger to a field's description, e.g. the "Times in …" note. The error is linked for you. */
   "aria-describedby"?: string;
+  /**
+   * The IANA zone whose wall clock the picker shows and reads, such as the organization's display time
+   * zone. Without it the picker works in the editor's own zone (the browser's).
+   */
+  timeZone?: string;
 }
 
 /**
- * Picks a date and a time to the minute, in the editor's own time zone. The trigger follows the
+ * Picks a date and a time to the minute, in the editor's own time zone or the given `timeZone`. The
+ * trigger follows the
  * kit's outline button; the popover is the kit Calendar plus a typed time field, Today and Clear.
  * Range rules (end after start) belong to the form: validate with `validateDateTimeRange` and hand the
  * message back as `error`.
@@ -67,14 +74,22 @@ export const DateTimePicker = ({
   className,
   align = "start",
   "aria-describedby": ariaDescribedBy,
+  timeZone: pickerTimeZone,
 }: Readonly<DateTimePickerProps>) => {
   const { t } = useTranslation();
   const errorId = useId();
-  const timeZone = useEditorTimeZone();
+  const editorTimeZone = useEditorTimeZone();
+  const timeZone = pickerTimeZone ?? editorTimeZone;
   const [isOpen, setIsOpen] = useState(false);
+  // The calendar and the time field work on local dates; a given zone's wall clock is shown as one.
+  const toWall = (date: Date): Date => (pickerTimeZone ? toZonedWallDate(date, pickerTimeZone) : date);
+  const fromWall = (date: Date): Date => (pickerTimeZone ? fromZonedWallDate(date, pickerTimeZone) : date);
 
   // The server's zone isn't the editor's, so a value is only written out once the browser has taken over.
-  const valueText = value && timeZone ? formatDateTimeForDisplay(value, locale, DISPLAY_OPTIONS) : "";
+  const valueText =
+    value && timeZone
+      ? formatDateTimeForDisplay(value, locale, { ...DISPLAY_OPTIONS, timeZone: pickerTimeZone })
+      : "";
   const triggerText = value ? valueText : (placeholder ?? t("common.pick_a_date_and_time"));
   const describedBy = [ariaDescribedBy, error ? errorId : undefined].filter(Boolean).join(" ") || undefined;
 
@@ -100,11 +115,12 @@ export const DateTimePicker = ({
         </PopoverTrigger>
         <PopoverContent className="w-auto p-0" align={align} aria-label={t("common.pick_a_date_and_time")}>
           <DateTimePanel
-            value={value}
-            onChange={onChange}
+            value={value ? toWall(value) : null}
+            onChange={(next) => onChange(next ? fromWall(next) : null)}
             locale={locale}
-            minDate={minDate}
+            minDate={minDate ? toWall(minDate) : undefined}
             timeZone={timeZone}
+            now={() => toWall(new Date())}
             onClose={() => setIsOpen(false)}
           />
         </PopoverContent>

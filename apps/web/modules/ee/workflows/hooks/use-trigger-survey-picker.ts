@@ -1,9 +1,9 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { extractFallbackValue, extractId, extractRecallInfo } from "@/lib/utils/recall";
-import { parseV3ApiError } from "@/modules/api/lib/v3-client";
+import { getApiData } from "@/modules/api/lib/internal-api-client";
 import { initialFilters } from "@/modules/survey/list/lib/constants";
 import { listSurveys } from "@/modules/survey/list/lib/v3-surveys-client";
 import type { TOutboundSurvey } from "@/modules/survey/visibility/lib/outbound";
@@ -13,7 +13,7 @@ const SURVEY_LIST_PAGE_SIZE = 100;
 // Ceiling so a runaway cursor can't spin forever; covers 2,000 surveys, then the picker truncates.
 const SURVEY_LIST_MAX_PAGES = 20;
 
-interface TWorkflowSurveyOption extends TOutboundSurvey {
+export interface TWorkflowSurveyOption extends TOutboundSurvey {
   id: string;
   name: string;
   /** Only a link survey can be sent as a Send email survey link (ENG-7180). */
@@ -54,13 +54,34 @@ const pickDefaultLanguageString = (value: unknown, defaultLanguage: string): str
  */
 type RecallLabels = Record<string, string>;
 
-interface RawSurveyBody {
+/** `GET /api/v3/surveys/{id}` as the editor reads it: untyped below the fields each hook checks. */
+export interface TRawWorkflowSurvey {
+  id?: unknown;
+  type?: string;
+  archivedAt?: string | null;
   defaultLanguage?: unknown;
-  endings: unknown;
+  endings?: unknown;
   blocks?: unknown;
   hiddenFields?: unknown;
   variables?: unknown;
+  embeddedFields?: { name: string; storageKey: string; source: string; locked: boolean }[];
 }
+
+/**
+ * One survey, fetched once and shared by every editor hook that reads it (the trigger's endings, the
+ * Create invite panel): each derives what it needs with `select` from the same cache entry.
+ */
+export const workflowSurveyQueryOptions = (surveyId: string) =>
+  queryOptions({
+    queryKey: ["workflow-survey", surveyId],
+    queryFn: ({ signal }) => getApiData<TRawWorkflowSurvey>(`/api/v3/surveys/${surveyId}`, { signal }),
+  });
+
+/** The survey's default language, or "default" for a payload that names none. */
+export const getRawSurveyDefaultLanguage = (survey: TRawWorkflowSurvey): string =>
+  typeof survey.defaultLanguage === "string" && survey.defaultLanguage.length > 0
+    ? survey.defaultLanguage
+    : "default";
 
 /** The v3 payload is untyped at this point, so walk blocks → elements defensively. */
 export const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
@@ -99,7 +120,7 @@ const collectHiddenFieldLabels = (hiddenFields: unknown): RecallLabels => {
   return labels;
 };
 
-const buildRecallLabels = (data: RawSurveyBody, defaultLanguage: string): RecallLabels => ({
+const buildRecallLabels = (data: TRawWorkflowSurvey, defaultLanguage: string): RecallLabels => ({
   // Later spreads win, so the order spells out `getRecallItemLabel`'s precedence: a hidden field
   // beats an element, and an element beats a variable.
   ...collectVariableLabels(data.variables),
@@ -199,38 +220,29 @@ export const useWorkflowSurveyOptions = (workspaceId: string) => {
   return { ...query, options: query.data ?? [] };
 };
 
+/** The endings of a fetched survey, with the survey's own id (see `resolvedSurveyId`). */
+const selectSurveyEndings = (
+  survey: TRawWorkflowSurvey
+): { surveyId: string | null; endings: TWorkflowSurveyEnding[] } => {
+  const surveyId = typeof survey.id === "string" ? survey.id : null;
+  // Throw on a malformed shape rather than returning an empty list: a "successful" empty result
+  // is indistinguishable from "all endings deleted" and would trigger a destructive auto-prune.
+  if (!isEndingArray(survey.endings)) {
+    throw new Error(`Unexpected survey endings response shape for survey ${surveyId ?? "unknown"}`);
+  }
+  const defaultLanguage = getRawSurveyDefaultLanguage(survey);
+  const recallLabels = buildRecallLabels(survey, defaultLanguage);
+  const endings: TWorkflowSurveyEnding[] = survey.endings
+    .filter((raw): raw is RawEnding & { id: string } => typeof raw.id === "string" && raw.id.length > 0)
+    .map((raw) => ({ id: raw.id, label: endingDisplayLabel(raw, defaultLanguage, recallLabels) }));
+  return { surveyId, endings };
+};
+
 export const useWorkflowSurveyEndings = (surveyId: string | null | undefined) => {
   const query = useQuery({
-    queryKey: ["workflow-trigger", "survey-endings", surveyId],
+    ...workflowSurveyQueryOptions(surveyId ?? ""),
     enabled: Boolean(surveyId),
-    queryFn: async ({ signal }): Promise<{ surveyId: string | null; endings: TWorkflowSurveyEnding[] }> => {
-      // Unreachable (`enabled` gates on a truthy id); keeps the resolved id non-optional for callers.
-      if (!surveyId) return { surveyId: null, endings: [] };
-
-      const response = await fetch(`/api/v3/surveys/${surveyId}`, {
-        method: "GET",
-        cache: "no-store",
-        signal,
-      });
-      if (!response.ok) {
-        throw await parseV3ApiError(response);
-      }
-      const body = (await response.json()) as { data: RawSurveyBody };
-      const defaultLanguage =
-        typeof body.data.defaultLanguage === "string" && body.data.defaultLanguage.length > 0
-          ? body.data.defaultLanguage
-          : "default";
-      // Throw on a malformed shape rather than returning an empty list: a "successful" empty result
-      // is indistinguishable from "all endings deleted" and would trigger a destructive auto-prune.
-      if (!isEndingArray(body.data.endings)) {
-        throw new Error(`Unexpected survey endings response shape for survey ${surveyId}`);
-      }
-      const recallLabels = buildRecallLabels(body.data, defaultLanguage);
-      const endings: TWorkflowSurveyEnding[] = body.data.endings
-        .filter((raw): raw is RawEnding & { id: string } => typeof raw.id === "string" && raw.id.length > 0)
-        .map((raw) => ({ id: raw.id, label: endingDisplayLabel(raw, defaultLanguage, recallLabels) }));
-      return { surveyId, endings };
-    },
+    select: selectSurveyEndings,
   });
   return {
     ...query,
