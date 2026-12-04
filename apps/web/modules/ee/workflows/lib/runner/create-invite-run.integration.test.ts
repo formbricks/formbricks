@@ -264,7 +264,7 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
     });
 
     // The waiting request got the real link, with `?lang=de`, in its query and its body.
-    const notify = sent.find((call) => call.url.startsWith("https://crm.example.com"));
+    const notify = sent.find((call) => new URL(call.url).host === "crm.example.com");
     const body = JSON.parse(notify?.body ?? "{}") as { invite: string; link: string; created: boolean };
     const token = INVITE_PATH.exec(body.link)?.[1] ?? "";
     expect(hashSha256(token)).toBe(
@@ -313,7 +313,7 @@ describe("a run with a Create invite step (real worker, queue and database)", ()
     const run = await readRun(second);
     expect(run.logs[0].output).toMatchObject({ created: false });
     const notifyBodies = sent
-      .filter((call) => call.url.startsWith("https://crm"))
+      .filter((call) => new URL(call.url).host === "crm.example.com")
       .map((call) => JSON.parse(call.body ?? "{}"));
     expect(notifyBodies.map((sentBody: { created: boolean }) => sentBody.created)).toEqual([true, false]);
   }, 30_000);
