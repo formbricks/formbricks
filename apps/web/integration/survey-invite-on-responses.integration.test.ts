@@ -6,7 +6,9 @@ import { GET as listV3Responses } from "@/app/api/v3/responses/route";
 import { type TApiOwner, callRoute, createOwnerApiKey, seedOwner } from "@/integration/api-routes";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
-import { getResponseSnapshotForPipeline } from "@/lib/response/service";
+import { getResponse, getResponseSnapshotForPipeline, getResponses } from "@/lib/response/service";
+import { getSurvey } from "@/lib/survey/service";
+import { buildWorkflowResponseRunData } from "@/modules/ee/workflows/lib/response-variables";
 import { processResponsePipelineJob } from "@/modules/response-pipeline/lib/process-response-pipeline-job";
 import { buildWebhookDeliveryBody } from "@/modules/response-pipeline/lib/process-webhook-delivery-job";
 
@@ -14,7 +16,8 @@ import { buildWebhookDeliveryBody } from "@/modules/response-pipeline/lib/proces
  * Where a survey invite shows up on its response outside the invites API (ADR 0079, spec 5.2), against
  * real Postgres: `Response.inviteId` is omitted from every read by default, so only the real client shows
  * which reads select it. API v3 returns it on the read of one response and filters the list by it, and
- * the webhook body carries it, `null` without an invite. API v1 and v2 are pinned by
+ * the webhook body carries it, `null` without an invite. In the app it is one more built-in value, read
+ * and filtered from one catalog entry, and a Response completed run reads it. API v1 and v2 are pinned by
  * `management-response-payload.integration.test.ts`.
  */
 
@@ -120,6 +123,51 @@ describe("API v3 responses", () => {
     const refused = await list({ inviteId: "not an id" });
 
     expect(refused.status).toBe(400);
+  });
+});
+
+describe("in the app and in Workflows", () => {
+  test("the responses page reads each response's invite and filters by whether it has one", async () => {
+    const invite = await makeInvite();
+    const fromInvite = await makeResponse(invite.id);
+    await makeResponse(null);
+
+    const withInvite = await getResponses(
+      surveyId,
+      10,
+      0,
+      { reserved: { inviteId: { op: "isSet" } } },
+      undefined,
+      { withInviteId: true }
+    );
+    const without = await getResponses(surveyId, 10, 0, { reserved: { inviteId: { op: "isNotSet" } } });
+
+    expect(withInvite.map(({ id, inviteId }) => ({ id, inviteId }))).toEqual([
+      { id: fromInvite, inviteId: invite.id },
+    ]);
+    expect(without).toHaveLength(1);
+    expect(without[0].id).not.toBe(fromInvite);
+  });
+
+  test("a run reads the invite as response.inviteId, and v1's read still leaves it out", async () => {
+    const invite = await makeInvite();
+    const responseId = await makeResponse(invite.id);
+    const survey = await getSurvey(surveyId);
+    if (!survey) throw new Error("survey not found");
+
+    const forRun = await getResponse(responseId, { withInviteId: true });
+    const forV1 = await getResponse(responseId);
+    if (!forRun) throw new Error("response not found");
+    const runData = buildWorkflowResponseRunData({
+      survey,
+      response: forRun,
+      workspaceId: owner.workspaceId,
+      webappUrl: "https://app.example.com",
+      isContactsEnabled: false,
+    });
+
+    expect(runData.data.inviteId).toBe(invite.id);
+    expect(forV1).not.toHaveProperty("inviteId");
   });
 });
 

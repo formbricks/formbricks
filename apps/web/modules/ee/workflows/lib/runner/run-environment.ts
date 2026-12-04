@@ -1,5 +1,5 @@
 import "server-only";
-import type { TResponse } from "@formbricks/types/responses";
+import type { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TWorkflowExecutableDefinition,
@@ -36,7 +36,8 @@ export class WorkflowRunNotExecutableError extends Error {
 /** The survey response a Response completed run was started by, with the survey it belongs to. */
 export interface WorkflowRunSurveyResponse {
   survey: TSurvey;
-  response: TResponse;
+  /** With the survey invite it came from, which a run reads as `response.inviteId` (ADR 0089). */
+  response: TResponse & Pick<TResponseWithQuotas, "inviteId">;
 }
 
 /** What a run's steps run against, loaded once per run before the first step. */
@@ -92,7 +93,8 @@ const loadSurveyResponse = async (
   workspaceId: string
 ): Promise<WorkflowRunSurveyResponse> => {
   const [response, survey] = await Promise.all([
-    getResponse(trigger.responseId),
+    // A run reads the survey invite the response came from as `response.inviteId` (ADR 0089).
+    getResponse(trigger.responseId, { withInviteId: true }),
     getSurvey(trigger.surveyId),
   ]);
 
