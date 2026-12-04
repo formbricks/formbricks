@@ -55,6 +55,7 @@ const LIST_QUERY_PARAMS = [
   "cursor",
   "surveyId",
   "contactId",
+  "inviteId",
   "includeTotalCount",
   CREATED_AT_GTE,
   CREATED_AT_GT,
@@ -80,6 +81,8 @@ export interface TV3ResponsesFilter {
   workspaceId: string;
   surveyId?: string;
   contactId?: string;
+  /** The survey invite the response came from (ADR 0079): at most one response. */
+  inviteId?: string;
   createdAtGte?: Date;
   createdAtGt?: Date;
   createdAtLte?: Date;
@@ -125,6 +128,7 @@ const ZScope = {
   workspaceId: cuid2,
   surveyId: cuid2.optional(),
   contactId: cuid2.optional(),
+  inviteId: cuid2.optional(),
   [CREATED_AT_GTE]: ZDateBound.optional(),
   [CREATED_AT_GT]: ZDateBound.optional(),
   [CREATED_AT_LTE]: ZDateBound.optional(),
@@ -194,6 +198,7 @@ const readScope = (searchParams: URLSearchParams) => {
     workspaceId: searchParams.get("workspaceId") ?? undefined,
     surveyId: searchParams.get("surveyId")?.trim() || undefined,
     contactId: searchParams.get("contactId")?.trim() || undefined,
+    inviteId: searchParams.get("inviteId")?.trim() || undefined,
     [CREATED_AT_GTE]: searchParams.get(CREATED_AT_GTE)?.trim() || undefined,
     [CREATED_AT_GT]: searchParams.get(CREATED_AT_GT)?.trim() || undefined,
     [CREATED_AT_LTE]: searchParams.get(CREATED_AT_LTE)?.trim() || undefined,
@@ -215,6 +220,7 @@ const toFilter = (parsed: TParsedScope): TV3ResponsesFilter => ({
   workspaceId: parsed.workspaceId,
   surveyId: parsed.surveyId,
   contactId: parsed.contactId,
+  inviteId: parsed.inviteId,
   createdAtGte: parsed[CREATED_AT_GTE],
   createdAtGt: parsed[CREATED_AT_GT],
   createdAtLte: parsed[CREATED_AT_LTE],

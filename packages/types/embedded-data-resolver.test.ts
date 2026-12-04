@@ -1039,7 +1039,24 @@ describe("RESERVED_FIELD_CATALOG", () => {
         display: "secondary",
         capturedWhen: { kind: "creative" },
       },
+      {
+        name: "inviteId",
+        dataType: "string",
+        availability: "server",
+        privacy: "keep",
+        display: "secondary",
+        capturedWhen: { kind: "surveyInvite" },
+      },
     ]);
+  });
+
+  // ADR 0079: the only fact about a survey invite that travels with its response.
+  test("reads the survey invite the response came from, and nothing without one", () => {
+    expect(projectCatalog({ ...historicalResponse, inviteId: "clin1234567890123456789012" })).toEqual(
+      expect.objectContaining({ inviteId: "clin1234567890123456789012" })
+    );
+    expect(projectCatalog({ ...historicalResponse, inviteId: null })).not.toHaveProperty("inviteId");
+    expect(projectCatalog(historicalResponse)).not.toHaveProperty("inviteId");
   });
 
   test("reads the creative that opened the survey off its meta, and nothing when none did", () => {
@@ -2037,6 +2054,7 @@ describe("listDisplayableReservedFields", () => {
       openedByCreativeId: "clh7m1qkx0000qwer1234abcd",
       openedByCreativeName: "Feedback tab",
     },
+    inviteId: "clin1234567890123456789012",
   };
 
   const names = (display: "primary" | "secondary" | "none", response = captured): string[] =>
@@ -2057,7 +2075,7 @@ describe("listDisplayableReservedFields", () => {
     ]);
   });
 
-  test("secondary carries the browser-runtime context and the visit, plus ipAddress and the opening creative", () => {
+  test("secondary carries the browser-runtime context and the visit, plus ipAddress, the opening creative and the invite", () => {
     expect(names("secondary")).toStrictEqual([
       "ipAddress",
       "pagePath",
@@ -2080,6 +2098,7 @@ describe("listDisplayableReservedFields", () => {
       "visitUrls",
       "openedByCreativeId",
       "openedByCreativeName",
+      "inviteId",
     ]);
   });
 
@@ -2092,7 +2111,7 @@ describe("listDisplayableReservedFields", () => {
   test("a response that carries nothing yields nothing — no empty rows, no placeholders", () => {
     // The pre-ENG-1841 case, and the acceptance criterion: such a response must render exactly as it
     // did before. Values are omitted, not blanked, so the surfaces need no rule of their own.
-    const sparse = { ...captured, meta: {} };
+    const sparse = { ...captured, meta: {}, inviteId: null };
 
     expect(names("secondary", sparse)).toStrictEqual([]);
     // The primary group survives on whatever is not in `meta`: nothing here, since all seven read it.
@@ -2108,7 +2127,8 @@ describe("listDisplayableReservedFields", () => {
     };
 
     expect(names("primary", anonymized)).toStrictEqual(["source", "url"]);
-    expect(names("secondary", anonymized)).toStrictEqual(["pagePath"]);
+    // The invite's ID is not respondent context, and it is not in `meta`: anonymizing keeps it.
+    expect(names("secondary", anonymized)).toStrictEqual(["pagePath", "inviteId"]);
   });
 
   test("values are rendered strings, and inherit the projection's redaction", () => {

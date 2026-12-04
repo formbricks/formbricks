@@ -1022,6 +1022,12 @@ export const ZResponseWithQuotas = ZResponse.extend({
    * exactly as before.
    */
   notShown: ZResponseNotShown.nullish(),
+  /**
+   * The survey invite the response came from (ADR 0079); `null` without one. Read for the app's own
+   * results, the export and Workflows, and served by the webhook body and API v3 through their own
+   * reads. Not on `ZResponse` for the reason `notShown` isn't: the v1 and v2 payloads stay as they were.
+   */
+  inviteId: z.string().nullish(),
 });
 
 export type TResponseWithQuotas = z.infer<typeof ZResponseWithQuotas>;

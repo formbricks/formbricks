@@ -31,7 +31,10 @@ const collectPaths = (schema: TJsonSchema, path = "", out = new Map<string, bool
   }
   for (const [name, property] of Object.entries(schema.properties ?? {})) {
     const next = path ? `${path}.${name}` : name;
-    out.set(next, out.get(next) === true || property.format === "cuid2" || /Id$/.test(name) || name === "id");
+    out.set(
+      next,
+      out.get(next) === true || property.format === "cuid2" || name.endsWith("Id") || name === "id"
+    );
     collectPaths(property, next, out);
   }
   if (schema.items) {

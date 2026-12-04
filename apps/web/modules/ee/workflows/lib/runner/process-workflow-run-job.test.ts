@@ -333,7 +333,8 @@ describe("processWorkflowRunJob", () => {
     await expect(processWorkflowRunJob(data, baseContext)).resolves.toBeUndefined();
 
     // Survey + response + org loaded once for the run.
-    expect(mockGetResponse).toHaveBeenCalledWith(triggerPayload.responseId);
+    // With the survey invite it came from, which a run reads as `response.inviteId` (ADR 0089).
+    expect(mockGetResponse).toHaveBeenCalledWith(triggerPayload.responseId, { withInviteId: true });
     expect(mockGetSurvey).toHaveBeenCalledWith(triggerPayload.surveyId);
     expect(mockGetOrganizationByWorkspaceId).toHaveBeenCalledWith(data.workspaceId);
 

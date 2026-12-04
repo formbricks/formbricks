@@ -80,6 +80,8 @@ export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set([
   // Opened by creative, stamped by the ingest routes (ENG-4001).
   "openedbycreativeid",
   "openedbycreativename",
+  // The survey invite the response came from (ADR 0079).
+  "inviteid",
   // Read only by Workflows, not catalog entries (ADR 0089).
   ...WORKFLOW_RESPONSE_VALUE_NAMES.map((name) => name.toLowerCase()),
 ]);

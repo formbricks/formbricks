@@ -38,7 +38,7 @@ describe("resolveResponseCountry", () => {
     expect(resolveResponseCountry(undefined, new Headers({ "CF-IPCountry": "de" }))).toBe("DE");
     expect(
       resolveResponseCountry(undefined, new Headers({ "CF-IPCountry": "<script>alert(1)</script>" }))
-    ).toBe(undefined);
+    ).toBeUndefined();
     expect(resolveResponseCountry(undefined, new Headers({ "CF-IPCountry": "Germany" }))).toBeUndefined();
     expect(
       resolveResponseCountry(
@@ -48,7 +48,7 @@ describe("resolveResponseCountry", () => {
     ).toBe("US");
     expect(
       resolveResponseCountry(undefined, new Headers({ "CloudFront-Viewer-Country": "x".repeat(500) }))
-    ).toBe(undefined);
+    ).toBeUndefined();
   });
 });
 

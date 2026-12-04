@@ -948,6 +948,7 @@ export const zResponseResource = z.strictObject({
   contact: zResponseContact.nullable(),
   displayId: z.string().nullable(),
   singleUseId: z.string().nullable(),
+  inviteId: z.cuid2().nullable(),
 });
 
 export type ResponseResourceZodType = z.infer<typeof zResponseResource>;
@@ -1976,6 +1977,7 @@ export const zGetResponsesV3Query = z.object({
   cursor: z.string().optional(),
   surveyId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
+  inviteId: z.cuid2().optional(),
   includeTotalCount: z.boolean().optional().default(false),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][gt]": z.iso.datetime({ offset: true }).optional(),
@@ -1997,6 +1999,7 @@ export const zCountResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
   surveyId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
+  inviteId: z.cuid2().optional(),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][gt]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][lte]": z.iso.datetime({ offset: true }).optional(),
