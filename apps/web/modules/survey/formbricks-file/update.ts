@@ -22,6 +22,7 @@ import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import { selectSurveyWithCustomCss } from "@/lib/survey/service";
 import { transformPrismaSurvey } from "@/lib/survey/utils";
 import { runInSurveyWriteTransaction } from "@/lib/survey/write-transaction";
+import { lockWorkspaceDirectory } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
 import type { TSurveyImportFileDraft } from "@/modules/survey/import/core/draft";
 import { nameFromSurvey } from "@/modules/survey/import/core/errors";
@@ -407,6 +408,10 @@ export const updateSurveyFromFormbricksFile = async ({
 
   return await runInSurveyWriteTransaction(async (transaction) => {
     const { tx } = transaction;
+    // The workspace's directory, then the workspace, before the survey: a directory save locks them in
+    // that order and then pauses the directory's surveys, and this write locks the directory again later
+    // (the file's attribute keys, its targeting). Taking the survey first could deadlock with an unlink.
+    await lockWorkspaceDirectory(tx, workspaceId);
     const locked = await lockSurvey(tx, surveyId, workspaceId);
     if (!locked) throw new ResourceNotFoundError("Survey", surveyId);
     if (locked.archivedAt) throw new V3SurveyArchivedError();
