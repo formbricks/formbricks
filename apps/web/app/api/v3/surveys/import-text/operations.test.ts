@@ -153,7 +153,7 @@ describe("importV3SurveyText (ENG-7264)", () => {
 
   test("names the text, not a file, when the import refuses its kind", async () => {
     vi.mocked(openSurveyImportUpload).mockRejectedValue(
-      new SurveyImportUnsupportedFileError("The import does not read this kind of file", "json")
+      new SurveyImportUnsupportedFileError("The import does not read this kind of file", "legacy_office")
     );
 
     const response = await run();
