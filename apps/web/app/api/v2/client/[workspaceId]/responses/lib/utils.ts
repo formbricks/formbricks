@@ -70,10 +70,41 @@ const checkSingleUseLink = (
   return null;
 };
 
-export const checkSurveyValidity = async (
+/** The PIN, the single-use link and email verification: the gates an invite's token stands in for. */
+const checkLinkSurveyGates = (
   survey: TSurvey,
   workspaceId: string,
   responseInput: TResponseInputV2
+): Response | null => {
+  if (survey.pin && !verifyLinkSurveyPinToken(responseInput.pinAuthToken, survey.id)) {
+    return responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id });
+  }
+
+  if (survey.type === "link" && survey.singleUse?.enabled) {
+    const singleUseError = checkSingleUseLink(survey, survey.singleUse, workspaceId, responseInput);
+    if (singleUseError) return singleUseError;
+  }
+
+  // Email verification, like the PIN above, must be enforced here and not only in the page renderer:
+  // this endpoint is public, so a caller could otherwise submit any `verifiedEmail` they like.
+  // Shared with the v1 endpoint so the two versions cannot drift apart.
+  return enforceVerifiedEmailGate({
+    survey,
+    responseData: responseInput.data,
+    metaUrl: responseInput.meta?.url,
+  });
+};
+
+/**
+ * Whether the survey takes this create. `viaSurveyInvite`: the gate already let the call's invite token
+ * through, and with a valid token the PIN, email verification and single-use link don't apply (ADR 0071);
+ * the survey's status and spam protection still do.
+ */
+export const checkSurveyValidity = async (
+  survey: TSurvey,
+  workspaceId: string,
+  responseInput: TResponseInputV2,
+  { viaSurveyInvite = false }: { viaSurveyInvite?: boolean } = {}
 ): Promise<Response | null> => {
   if (survey.workspaceId !== workspaceId) {
     return responses.badRequestResponse(
@@ -91,25 +122,9 @@ export const checkSurveyValidity = async (
     });
   }
 
-  if (survey.pin && !verifyLinkSurveyPinToken(responseInput.pinAuthToken, survey.id)) {
-    return responses.forbiddenResponse("Survey is protected by a PIN", true, { surveyId: survey.id });
-  }
-
-  if (survey.type === "link" && survey.singleUse?.enabled) {
-    const singleUseError = checkSingleUseLink(survey, survey.singleUse, workspaceId, responseInput);
-    if (singleUseError) return singleUseError;
-  }
-
-  // Email verification, like the PIN above, must be enforced here and not only in the page renderer:
-  // this endpoint is public, so a caller could otherwise submit any `verifiedEmail` they like.
-  // Shared with the v1 endpoint so the two versions cannot drift apart.
-  const verifiedEmailErrorResponse = enforceVerifiedEmailGate({
-    survey,
-    responseData: responseInput.data,
-    metaUrl: responseInput.meta?.url,
-  });
-  if (verifiedEmailErrorResponse) {
-    return verifiedEmailErrorResponse;
+  if (!viaSurveyInvite) {
+    const linkGateError = checkLinkSurveyGates(survey, workspaceId, responseInput);
+    if (linkGateError) return linkGateError;
   }
 
   // Shared with the v1 endpoint so the two versions cannot drift apart again.

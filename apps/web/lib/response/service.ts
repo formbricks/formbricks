@@ -585,9 +585,9 @@ export const getResponsesByWorkspaceId = reactCache(
 export const lockResponseForUpdate = async (
   tx: Prisma.TransactionClient,
   { responseId, workspaceId }: { responseId: string; workspaceId: string }
-): Promise<{ finished: boolean } | null> => {
-  const [locked] = await tx.$queryRaw<{ finished: boolean }[]>`
-    SELECT r."finished"
+): Promise<{ finished: boolean; inviteId: string | null } | null> => {
+  const [locked] = await tx.$queryRaw<{ finished: boolean; inviteId: string | null }[]>`
+    SELECT r."finished", r."inviteId"
     FROM "Response" r
     JOIN "Survey" s ON s."id" = r."surveyId"
     WHERE r."id" = ${responseId} AND s."workspaceId" = ${workspaceId}

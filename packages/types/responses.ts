@@ -3,6 +3,7 @@ import type { TWithCalBookings } from "./cal-booking";
 import { ZId } from "./common";
 import { ISO_COUNTRY_CODES } from "./country-codes";
 import { ZSurveyQuota } from "./quota";
+import { ZSurveyInviteToken } from "./survey-invite";
 import { MAX_NOT_SHOWN_ID_LENGTH, ZResponseNotShown, ZResponseNotShownInput } from "./surveys/not-shown";
 import { ZSurvey } from "./surveys/types";
 import { ZTag } from "./tags";
@@ -906,6 +907,7 @@ export const ZResponseMarkLowQuality = z.literal(true);
 export const ZClientResponseInput = ZResponseInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -933,6 +935,7 @@ export type TResponseUpdateInput = z.infer<typeof ZResponseUpdateInput> & TWithC
 export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;

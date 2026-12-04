@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { validateSingleUseResponseInput } from "@/app/api/client/[workspaceId]/responses/lib/single-use";
+import { checkSurveyInviteCreate } from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
@@ -55,7 +56,14 @@ const getUploadSurveyRefusal = (
     pinAuthToken,
     singleUseId,
     url,
-  }: { pinAuthToken?: string | null; singleUseId?: string | null; url?: string | null }
+    viaSurveyInvite,
+  }: {
+    pinAuthToken?: string | null;
+    singleUseId?: string | null;
+    url?: string | null;
+    /** The gate let the call's invite token through: the PIN and single-use link don't apply (ADR 0071). */
+    viaSurveyInvite: boolean;
+  }
 ): { response: Response } | null => {
   if (survey.workspaceId !== workspaceId) {
     return {
@@ -80,6 +88,8 @@ const getUploadSurveyRefusal = (
     };
   }
 
+  if (viaSurveyInvite) return null;
+
   // Same gates the client response APIs apply: an upload URL is only useful to someone who could
   // go on to submit, so a caller without the PIN token or a valid single-use link gets neither.
   if (survey.pin && !verifyLinkSurveyPinToken(pinAuthToken, survey.id)) {
@@ -98,6 +108,27 @@ const getUploadSurveyRefusal = (
   }
 
   return null;
+};
+
+/**
+ * An invite link's upload (ADR 0071), checked as a save through the link would be: the gate's refusal, or
+ * null when the call carries no token or the gate let it through.
+ */
+const getUploadSurveyInviteRefusal = async (
+  inviteToken: string | null | undefined,
+  survey: TSurvey,
+  workspaceId: string,
+  singleUseId: string | null | undefined
+): Promise<{ response: Response } | null> => {
+  if (inviteToken == null) return null;
+  const checked = await checkSurveyInviteCreate({
+    token: inviteToken,
+    survey,
+    workspaceId,
+    carriesIdentity: Boolean(singleUseId),
+    surface: "client_upload",
+  });
+  return "response" in checked ? { response: checked.response } : null;
 };
 
 /** The largest file this element takes: the plan's limit, or the element's own when lower. */
@@ -155,7 +186,8 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url } = parsedInputResult.data;
+    const { fileName, surveyId, elementId, pinAuthToken, singleUseId, url, inviteToken } =
+      parsedInputResult.data;
 
     const [survey, organizationId] = await Promise.all([
       getSurvey(surveyId),
@@ -175,7 +207,15 @@ export const POST = withV1ApiWrapper({
       };
     }
 
-    const surveyRefusal = getUploadSurveyRefusal(survey, workspaceId, { pinAuthToken, singleUseId, url });
+    const inviteRefusal = await getUploadSurveyInviteRefusal(inviteToken, survey, workspaceId, singleUseId);
+    if (inviteRefusal) return inviteRefusal;
+
+    const surveyRefusal = getUploadSurveyRefusal(survey, workspaceId, {
+      pinAuthToken,
+      singleUseId,
+      url,
+      viaSurveyInvite: inviteToken != null,
+    });
     if (surveyRefusal) return surveyRefusal;
 
     try {
