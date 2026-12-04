@@ -9,7 +9,7 @@ Two rules for the Create invite step whose link goes into a fixed email:
 - **Its extra link parameters may use payload Variables and fixed text, but no other step's output.** Parameters are visible in the URL, so an HTTP request's answer in one of them would be mailed to an address the caller picked. Enable refuses it. This is the rule the chip's Embedded Data had.
 - **Its Embedded Data may use any Variable.** The values stay on the invite and reach a browser only where the survey's own page evaluates them (ADR 0072).
 
-In an email body the link shows as a clickable address, as the chip's link did.
+The link can stand in an email body in two ways. Inserted with @, it is sent as a clickable address, as the chip's link was. Or it is the target of a link whose text the author typed, such as "Start the survey", set with the body toolbar's link button. That text is fixed, and the target is the step's link and nothing else: no other Variable can be a link's target, and nothing stands before or after the link in it. So whoever calls a Webhook Secret URL still picks neither the email's wording nor where its link leads. In a fixed email an invite link is the only target the button offers.
 
 ## Considered Options
 
@@ -17,10 +17,12 @@ In an email body the link shows as a clickable address, as the chip's link did.
 - **Any Variable in the link parameters**: `lang` from a CRM lookup would work in a fixed email too, but so would any fetched value, sent to whoever the caller names.
 - **No step output in the Embedded Data either**, as on the chip: there the values were in the URL. On an invite they stay on the server.
 - **The parameter rule for every Create invite step**, wherever its link goes: one rule to explain, but it would stop a Response completed workflow from taking the language from a lookup, where nobody outside picks the recipient.
+- **The link only as a visible address**: nothing to add to the email editor, but the email then shows an address that ends in 22 random characters where the author wants "Start the survey". The text is the author's either way.
+- **Any Variable as a link's target**: a payload value there would let the caller choose where the email's link leads.
 
 ## Consequences
 
 - Enable checks across two steps: a fixed email that inserts a link makes that Create invite step's parameters subject to the rule.
 - A leaked Webhook Secret URL lets its holder have invite links mailed to addresses of their choice. Each link is one entry to the survey, with the Embedded Data that the caller's payload set. The cap of 50 emails an hour per workflow for an address from a Variable bounds it.
 - A survey that shows an Embedded Data field to the respondent, with recall, shows it to whoever opens the link. A field filled from a step's output then reaches the address the caller picked through the survey itself. That is the survey author's choice, and the docs say so.
-- Whether the link can sit behind a text of the author's choosing, such as "Start the survey", is the email editor's question, not this rule's.
+- Enable also reads the links in the body: a link whose target is a Variable has to name the link of a Create invite step that runs before the email. The code that cleans the body's HTML has to keep such a target.
