@@ -116,6 +116,59 @@ describe("ZV3CreateSurveyBody", () => {
     expect(parsed.variables[0].id.length).toBeGreaterThan(0);
   });
 
+  test("generates every structural id a create leaves out (ENG-7264)", () => {
+    const parsed = ZV3CreateSurveyBody.parse({
+      ...validCreateBody,
+      blocks: [
+        {
+          name: "No ids anywhere",
+          elements: [
+            {
+              type: "multipleChoiceSingle",
+              headline: { "en-US": "Pick one" },
+              required: true,
+              choices: [{ label: { "en-US": "Yes" } }, { label: { "en-US": "No" } }],
+            },
+          ],
+          logic: [
+            {
+              conditions: { connector: "and", conditions: [] },
+              actions: [{ objective: "markLowQuality" }],
+            },
+          ],
+        },
+      ],
+      endings: [{ type: "endScreen", headline: { "en-US": "Thanks" } }],
+    });
+
+    const [block] = parsed.blocks;
+    const [element] = block.elements;
+    expect(element.id).toMatch(/^[0-9a-z]+$/);
+    expect(element.type === "multipleChoiceSingle" && element.choices.map((choice) => choice.id)).toEqual([
+      expect.stringMatching(/^[0-9a-z]+$/),
+      expect.stringMatching(/^[0-9a-z]+$/),
+    ]);
+    expect(block.logic?.[0]).toMatchObject({
+      id: expect.any(String),
+      conditions: { id: expect.any(String) },
+      actions: [{ id: expect.any(String) }],
+    });
+    expect(parsed.endings[0].id).toMatch(/^[0-9a-z]+$/);
+  });
+
+  test("states the real id rule instead of 'Invalid cuid2' (ENG-7264)", () => {
+    const result = ZV3CreateSurveyBody.safeParse({
+      ...validCreateBody,
+      blocks: [{ ...validCreateBody.blocks[0], id: "blk_a1" }],
+    });
+
+    expect(result.success).toBe(false);
+    const issue = result.error?.issues.find((candidate) => candidate.path.join(".") === "blocks.0.id");
+    expect(issue?.message).toBe(
+      "Invalid id: use lowercase letters a–z and digits 0–9 only, no capitals, `_` or `-`"
+    );
+  });
+
   test("normalizes locale maps and language codes before shared survey validation", () => {
     const parsed = ZV3CreateSurveyBody.parse({
       ...validCreateBody,
@@ -928,12 +981,12 @@ describe("ZV3CreateSurveyBody", () => {
         const params = formatV3ZodInvalidParams(result.error, "body");
         expect(params).toHaveLength(V3_INVALID_PARAMS_MAX);
         expect(params[0]).toMatchObject({
-          name: "blocks.0.elements.0.id",
+          name: "blocks.0.elements.0.type",
           code: "missing_required_field",
         });
-        // 1,000 elements x 4 missing fields, minus the 49 listed.
+        // 1,000 elements x 3 missing fields (create generates the id, ENG-7264), minus the 49 listed.
         expect(params.at(-1)?.reason).toBe(
-          "3951 further problems with this survey document were not reported; fix the ones above and retry"
+          "2951 further problems with this survey document were not reported; fix the ones above and retry"
         );
       }
     });
@@ -944,7 +997,7 @@ describe("ZV3CreateSurveyBody", () => {
       expect(result.success).toBe(false);
       if (!result.success) {
         const params = formatV3ZodInvalidParams(result.error, "body");
-        expect(params).toHaveLength(48);
+        expect(params).toHaveLength(36);
         expect(params.every((param) => param.code === "missing_required_field")).toBe(true);
       }
     });
@@ -1366,7 +1419,7 @@ describe("ZV3CreateSurveyBody", () => {
     });
   });
 
-  test("reports missing required ending fields before shared ending union errors", () => {
+  test("generates a missing ending id on create instead of reporting it (ENG-7264)", () => {
     const result = ZV3CreateSurveyBody.safeParse({
       ...validCreateBody,
       endings: [
@@ -1375,6 +1428,15 @@ describe("ZV3CreateSurveyBody", () => {
           headline: { "en-US": "Thanks!" },
         },
       ],
+    });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.endings[0].id).toMatch(/^[0-9a-z]+$/);
+  });
+
+  test("still reports a missing ending id on patch, where endings keep their ids", () => {
+    const result = ZV3PatchSurveyBody.safeParse({
+      endings: [{ type: "endScreen", headline: { "en-US": "Thanks!" } }],
     });
 
     expect(result.success).toBe(false);
@@ -1477,6 +1539,31 @@ describe("ZV3PatchSurveyBody", () => {
     });
     expect(ZV3PatchSurveyBody.parse({ autoSelectLanguage: null })).toEqual({ autoSelectLanguage: null });
     expect(ZV3PatchSurveyBody.safeParse({ autoSelectLanguage: "yes" }).success).toBe(false);
+  });
+
+  test("generates rule and condition ids but never an element's (ENG-7264)", () => {
+    const block = {
+      id: "clbk1234567890123456789012",
+      name: "Main Block",
+      elements: [{ ...validCreateBody.blocks[0].elements[0] }],
+      logic: [
+        { conditions: { connector: "and", conditions: [] }, actions: [{ objective: "markLowQuality" }] },
+      ],
+    };
+
+    const parsed = ZV3PatchSurveyBody.parse({ blocks: [block] });
+    expect(parsed.blocks?.[0].logic?.[0]).toMatchObject({
+      id: expect.any(String),
+      conditions: { id: expect.any(String) },
+      actions: [{ id: expect.any(String) }],
+    });
+
+    const { id: _dropped, ...elementWithoutId } = block.elements[0];
+    const missing = ZV3PatchSurveyBody.safeParse({ blocks: [{ ...block, elements: [elementWithoutId] }] });
+    expect(missing.success).toBe(false);
+    expect(missing.error?.issues.some((issue) => issue.path.join(".") === "blocks.0.elements.0.id")).toBe(
+      true
+    );
   });
 
   test("rejects an empty patch body", () => {
@@ -1583,7 +1670,7 @@ describe("ZV3PatchSurveyBody", () => {
     });
   });
 
-  test("does not generate missing ids for canonical patch documents", () => {
+  test("generates a missing block id on patch but never a variable's (ENG-7264)", () => {
     const result = ZV3PatchSurveyBody.safeParse({
       blocks: [
         {
@@ -1601,9 +1688,7 @@ describe("ZV3PatchSurveyBody", () => {
     });
 
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(
-      expect.arrayContaining(["blocks.0.id", "variables.0.id"])
-    );
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["variables.0.id"]);
   });
 
   test("rejects distribution and targeting when patching a link survey", () => {

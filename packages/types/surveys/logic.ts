@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "../common";
+import { ZSurveyStructureId } from "../common";
 
 // Logic operators
 export const ZSurveyLogicConditionsOperator = z.enum([
@@ -168,7 +168,7 @@ export const operatorsWithoutRightOperand = [
 // Single condition
 export const ZSingleCondition = z
   .object({
-    id: ZId,
+    id: ZSurveyStructureId,
     leftOperand: ZDynamicLogicFieldValue,
     operator: ZSurveyLogicConditionsOperator,
     rightOperand: ZRightOperand.optional(),
@@ -208,7 +208,7 @@ export type TSingleCondition = z.infer<typeof ZSingleCondition>;
 // DEPRECATED: Backward compatibility for API - accepts "question" type
 export const ZSingleConditionDeprecated = z
   .object({
-    id: ZId,
+    id: ZSurveyStructureId,
     leftOperand: ZDynamicLogicFieldValueDeprecated,
     operator: ZSurveyLogicConditionsOperator,
     rightOperand: ZRightOperandDeprecated.optional(),
@@ -248,7 +248,7 @@ export type TSingleConditionDeprecated = z.infer<typeof ZSingleConditionDeprecat
 export const ZConditionGroup: z.ZodType<TConditionGroup> = z
   .lazy(() =>
     z.object({
-      id: ZId,
+      id: ZSurveyStructureId,
       connector: ZConnector,
       conditions: z.array(z.union([ZSingleCondition, ZConditionGroup])),
     })
@@ -264,7 +264,7 @@ export interface TConditionGroup {
 // DEPRECATED: Backward compatibility for API
 export const ZConditionGroupDeprecated: z.ZodType<TConditionGroupDeprecated> = z.lazy(() =>
   z.object({
-    id: ZId,
+    id: ZSurveyStructureId,
     connector: ZConnector,
     conditions: z.array(z.union([ZSingleConditionDeprecated, ZConditionGroupDeprecated])),
   })

@@ -1,4 +1,3 @@
-import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
@@ -23,6 +22,7 @@ import { boundedSchema } from "@/app/api/v3/lib/bounded-parse";
 import { BoundedInvalidParams } from "@/app/api/v3/lib/invalid-params";
 import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response";
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
+import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
 import { normalizeV3SurveyWriteLanguageCode } from "./language";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
 
@@ -295,38 +295,13 @@ function normalizeEnding(
   return normalizePublicI18nFields(value, defaultLanguage, ENDING_I18N_KEYS, options);
 }
 
-function addGeneratedId(value: unknown): unknown {
-  if (!isPlainObject(value) || value.id !== undefined) {
-    return value;
-  }
-
-  return {
-    ...value,
-    id: createId(),
-  };
-}
-
-function addGeneratedCreateIds(value: Record<string, unknown>): Record<string, unknown> {
-  const normalized = { ...value };
-
-  if (Array.isArray(normalized.blocks)) {
-    normalized.blocks = normalized.blocks.map(addGeneratedId);
-  }
-
-  if (Array.isArray(normalized.variables)) {
-    normalized.variables = normalized.variables.map(addGeneratedId);
-  }
-
-  return normalized;
-}
-
 function normalizeV3SurveyDocumentInput(
   value: unknown,
   options: {
     fallbackDefaultLanguage: string;
     applyDefaultLanguage: boolean;
     allowInternalDefaultTranslationKey: boolean;
-    generateMissingCreateIds: boolean;
+    generateMissingIds: TV3SurveyIdReach | null;
     allowedLanguageCodes?: readonly string[];
   }
 ): unknown {
@@ -372,14 +347,17 @@ function normalizeV3SurveyDocumentInput(
       : value.endings;
   }
 
-  return options.generateMissingCreateIds ? addGeneratedCreateIds(normalized) : normalized;
+  return options.generateMissingIds
+    ? fillMissingSurveyDocumentIds(normalized, options.generateMissingIds)
+    : normalized;
 }
 
 function createV3SurveyDocumentNormalizer(options: {
   fallbackDefaultLanguage?: string;
   applyDefaultLanguage: boolean;
   allowInternalDefaultTranslationKey?: boolean;
-  generateMissingCreateIds?: boolean;
+  /** Mint the ids the caller left out (ENG-7264): `new` on create, `existing` on PATCH. */
+  generateMissingIds?: TV3SurveyIdReach;
   allowedLanguageCodes?: readonly string[];
 }) {
   return (value: unknown): unknown =>
@@ -387,7 +365,7 @@ function createV3SurveyDocumentNormalizer(options: {
       fallbackDefaultLanguage: options.fallbackDefaultLanguage ?? DEFAULT_V3_SURVEY_LANGUAGE,
       applyDefaultLanguage: options.applyDefaultLanguage,
       allowInternalDefaultTranslationKey: options.allowInternalDefaultTranslationKey ?? false,
-      generateMissingCreateIds: options.generateMissingCreateIds ?? false,
+      generateMissingIds: options.generateMissingIds ?? null,
       allowedLanguageCodes: options.allowedLanguageCodes,
     });
 }
@@ -1574,7 +1552,7 @@ const ZV3CreateSurveyDocumentObject = z.object(V3_FILE_SURVEY_DOCUMENT_SHAPE).st
 
 const normalizeV3CreateSurveyDocument = createV3SurveyDocumentNormalizer({
   applyDefaultLanguage: true,
-  generateMissingCreateIds: true,
+  generateMissingIds: "new",
 });
 
 function addCreateSurveyIssues(body: z.output<typeof ZV3CreateSurveyDocumentObject>, ctx: z.RefinementCtx) {
@@ -1611,6 +1589,15 @@ export const ZV3CreateSurveyDocument = z.preprocess(
 );
 
 /**
+ * A create mints every id the caller left out (ENG-7264), so it does so before the shape pre-pass,
+ * which would otherwise report each one as a missing required field. The normalizer's own pass is
+ * then a no-op; it stays for the callers that parse `ZV3CreateSurveyDocument` directly.
+ */
+function withGeneratedCreateIds(value: unknown): unknown {
+  return isPlainObject(value) ? fillMissingSurveyDocumentIds(value, "new") : value;
+}
+
+/**
  * {@link ZV3CreateSurveyDocument} as a reader of untrusted input: every key the document does not know,
  * at any depth, is reported as an `unsupported_field` issue at that key, exactly as the create body
  * reports it. A Formbricks file's survey is read with this (ENG-6850); the plain document schema stays
@@ -1618,6 +1605,7 @@ export const ZV3CreateSurveyDocument = z.preprocess(
  */
 export const ZV3CreateSurveyDocumentInput = z
   .unknown()
+  .transform(withGeneratedCreateIds)
   .superRefine((value, ctx) => {
     for (const issue of getUnsupportedV3SurveyDocumentFields(value, DOCUMENT_ROOT_KEYS)) {
       addInvalidParamZodIssue(ctx, issue);
@@ -1628,6 +1616,7 @@ export const ZV3CreateSurveyDocumentInput = z
 const createV3SurveyBodySchema = (rootKeys: Set<string>) =>
   z
     .unknown()
+    .transform(withGeneratedCreateIds)
     .superRefine((value, ctx) => {
       for (const issue of getUnsupportedV3SurveyDocumentFields(value, rootKeys)) {
         addInvalidParamZodIssue(ctx, issue);
@@ -1670,6 +1659,7 @@ function createV3PatchSurveyBodyBase(
     createV3SurveyDocumentNormalizer({
       fallbackDefaultLanguage: defaultLanguage,
       applyDefaultLanguage: false,
+      generateMissingIds: "existing",
       allowedLanguageCodes: options?.allowedLanguageCodes,
     }),
     z

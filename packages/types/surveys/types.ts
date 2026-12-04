@@ -10,6 +10,7 @@ import {
   ZOverlay,
   ZPlacement,
   ZStorageUrl,
+  ZSurveyStructureId,
   getZSafeUrl,
 } from "../common";
 import { ZContactAttributes } from "../contact-attribute";
@@ -95,7 +96,7 @@ import {
 import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
 const ZSurveyEndingBase = z.object({
-  id: z.cuid2(),
+  id: ZSurveyStructureId,
 });
 
 export const ZSurveyEndScreenCard = ZSurveyEndingBase.extend({
@@ -244,13 +245,13 @@ export type TSurveyHiddenFields = z.infer<typeof ZSurveyHiddenFields>;
 export const ZSurveyVariable = z
   .discriminatedUnion("type", [
     z.object({
-      id: z.cuid2(),
+      id: ZSurveyStructureId,
       name: z.string(),
       type: z.literal("number"),
       value: z.number().prefault(0),
     }),
     z.object({
-      id: z.cuid2(),
+      id: ZSurveyStructureId,
       name: z.string(),
       type: z.literal("text"),
       value: z.string().prefault(""),

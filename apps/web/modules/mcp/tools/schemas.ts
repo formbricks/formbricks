@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "@formbricks/types/common";
+import { SURVEY_STRUCTURE_ID_RULE, ZId } from "@formbricks/types/common";
 import { ZCustomCssScope } from "@formbricks/types/custom-css";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
@@ -287,11 +287,25 @@ const SURVEY_LOGIC_DESCRIPTION = [
   })}.`,
 ].join(" ");
 
+/**
+ * Which ids the server mints (ENG-7264 #4, `apps/web/app/api/v3/surveys/generated-ids.ts`) and the rule
+ * the structural ones follow. "cuid2" made agents invent fake cuid2s or send `blk_a1`.
+ */
+const SURVEY_ID_RULES_DESCRIPTION = [
+  "every id is optional on create_survey and in an inserted block — the server generates the ids of blocks,",
+  "elements, options, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
+  "leave out. Send an id only when something in the same call refers to it (a jump target, a condition operand,",
+  "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, elements, options, matrix",
+  "rows and columns, endings and variables must keep their ids, since collected answers are keyed by them;",
+  "rule, condition, action and validation-rule ids are still generated. Element and option ids allow letters,",
+  `digits, \`_\` and \`-\`; block, ending, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
+].join(" ");
+
 const SURVEY_BLOCKS_DESCRIPTION = [
   "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
-  "Element ids are caller-supplied and become immutable once the survey leaves draft; block ids are",
-  "generated when omitted. Every element except `cta` may carry an optional `code` (the question code",
+  `Ids: ${SURVEY_ID_RULES_DESCRIPTION}`,
+  "Element ids become immutable once the survey leaves draft. Every element except `cta` may carry an optional `code` (the question code",
   "used in exports and links), and every choice, matrix row/column and picture choice an optional `code`",
   "(the answer code). Codes start with a lowercase letter (answer codes may start with a digit) followed",
   "by lowercase letters, digits and `_`, with no `__` and no trailing `_`, at most 30 (question) or 20",
@@ -335,10 +349,10 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   "copy's code always follows its source's. Matrix rows are never copied: give them a row `showIf` instead.",
   "Block rules (`logic`) run when the block is submitted; their actions are `jumpToBlock` (a block or ending id),",
   "`requireAnswer` (a later element id), `calculate` (set a computed field) and `markLowQuality`,",
-  '`{ "id": "<cuid2>", "objective": "markLowQuality" }` with no target: when the rule fires the response is marked',
+  '`{ "objective": "markLowQuality" }` with no target: when the rule fires the response is marked',
   "Low quality, as a reviewer would mark it (it leaves the Analysis export and Dashboards and can be restored);",
   "the respondent sees nothing and carries on. `preselectAnswer` opens a later question with an answer already",
-  'given: `{ "id": "<cuid2>", "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices",',
+  'given: `{ "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices",',
   '"choiceIds": ["<option id>"] } }` for a multipleChoiceSingle (exactly one, never `other`) or multipleChoiceMulti,',
   '`"value": { "type": "static", "value": "<text>" }` for an openText (a number as text when it takes a number).',
   "Option ids, not labels, so it works in every language. The respondent can change it; the response stores only",
@@ -354,7 +368,7 @@ const SURVEY_BLOCKS_DESCRIPTION = [
 const START_LOGIC_DESCRIPTION = [
   "Rules before the first question (`startLogic`): run as soon as the survey loads, before the welcome card,",
   "and also when a start-at link skips ahead. Same rule shape as `blocks[].logic`:",
-  "`{ id, conditions: { id, connector: and|or, conditions[] }, actions[] }`, ids cuid2.",
+  "`{ id?, conditions: { id?, connector: and|or, conditions[] }, actions[] }`, ids generated when omitted.",
   "Allowed actions: `jumpToBlock` to a block id, or to an ending id to screen the respondent out (they see only",
   "that ending, and a finished response is stored that counts as completed), `calculate` to set a",
   "computed field (variable), and `markLowQuality` with no target, which marks the response Low quality with",
@@ -365,9 +379,9 @@ const START_LOGIC_DESCRIPTION = [
   "Conditions and values may read `hiddenField` (URL parameters), `variable` and `reserved` operands only:",
   "nothing has been answered yet, so an `element` operand is refused. The first jump wins; every calculate",
   "runs; with no jump the respondent goes to the first block (or the start-at target).",
-  'Example: [{ "id": "<cuid2>", "conditions": { "id": "<cuid2>", "connector": "and", "conditions": [{ "id": "<cuid2>",',
+  'Example: [{ "conditions": { "connector": "and", "conditions": [{',
   '"leftOperand": { "type": "hiddenField", "value": "panel_id" }, "operator": "isNotSet" }] },',
-  '"actions": [{ "id": "<cuid2>", "objective": "jumpToBlock", "target": "<ending id>" }] }].',
+  '"actions": [{ "objective": "jumpToBlock", "target": "<ending id>" }] }].',
 ].join(" ");
 
 /**
@@ -376,8 +390,8 @@ const START_LOGIC_DESCRIPTION = [
  */
 export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
   "Typed Embedded Data fields: `{ storageKey?, key?, name, source, dataType?, defaultValue?, locked? }`.",
-  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, a cuid2",
-  "generated when omitted; dataType string, number, boolean or date — a date is set with a Set value",
+  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, lowercase",
+  "a–z and 0–9 only, generated when omitted; dataType string, number, boolean or date — a date is set with a Set value",
   "expression, a boolean (true/false) only with a one-step assign of true, false or another boolean field,",
   "and both are left out of the legacy `variables`) or `ingested` (arrives by URL parameter or SDK:",
   "`hiddenField` operands name its storageKey, which defaults to its name; dataType string, number, boolean",

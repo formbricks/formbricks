@@ -360,7 +360,7 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
       properties: Record<string, { description?: string }>;
     };
 
-    expect(blocks).toContain('{ "id": "<cuid2>", "objective": "markLowQuality" }');
+    expect(blocks).toContain('{ "objective": "markLowQuality" }');
     expect(blocks).toContain("Low quality");
     expect(advertised.properties.startLogic.description).toContain(
       "`markLowQuality` with no target, which marks the response Low quality"
