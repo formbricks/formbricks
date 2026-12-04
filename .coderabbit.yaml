@@ -122,7 +122,7 @@ reviews:
           or `toLocale*` calls, and never an implicit/`undefined` locale.
         - Don't ask for `useMemo`/`useCallback` unless there is a measured re-render problem.
         - Do scrutinise effects and closures. `apps/web/oxlint.config.ts` turns
-          `incompatible-library` off, since the app does not run the React Compiler.
+          `incompatible-library` off: the React Compiler skips those components on its own.
           `exhaustive-deps`, `set-state-in-effect` and `immutability` are errors, but an inline
           disable silences them: check that its reason holds. Flag state set from an effect
           without a guard, missing or lying dependency arrays, stale closures over props or

@@ -73,8 +73,8 @@ Notes:
   (ENG-7329).
 - The React Compiler-era react-hooks rules are implemented natively by oxlint under `react/`, at the
   preset's severity in the `react` and `react-hooks` tiers. `apps/web/oxlint.config.ts` sets them
-  separately for the `next` tier, where `incompatible-library` is `off`: the app does not run the compiler,
-  and its sites are react-hook-form's `watch()` and TanStack Table, used on purpose.
+  separately for the `next` tier, where `incompatible-library` is `off`: the compiler skips those
+  components on its own, and its sites are react-hook-form's `watch()` and TanStack Table, used on purpose.
 - `sonar-parity.mjs` mirrors the SonarCloud rules that surfaced issues on PRs after local lint passed
   (`sonarjs/cognitive-complexity` at 15, `regex-complexity` at 20, `max-switch-cases` at 30, `no-nested-functions`,
   `no-nested-conditional`, `no-nested-template-literals`, `prefer-string-raw`, `prefer-optional-chain`,
