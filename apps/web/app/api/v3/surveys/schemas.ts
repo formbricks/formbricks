@@ -1667,7 +1667,8 @@ export const ZV3CreateSurveyDocumentInput = z
  * A Formbricks file's survey read to *update* a stored survey (ENG-7264): the same checks as
  * {@link ZV3CreateSurveyDocumentInput}, but ids are filled with PATCH's `existing` reach and no copies
  * are filled at read. The file replaces a live survey, so a block, question, option, ending or variable
- * without its id is a dropped id, not a new item; copies for new questions are filled by the patch.
+ * without its id is a dropped id, not a new item. The file states every option, so it takes neither
+ * `optionsCopiedFrom` without choices nor `rowsShownIf`: the create schema it is read with refuses both.
  */
 const ZV3UpdateSurveyDocument = z.preprocess(
   createV3SurveyDocumentNormalizer({ applyDefaultLanguage: true, generateMissingIds: "existing" }),
