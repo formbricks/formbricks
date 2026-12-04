@@ -218,7 +218,7 @@ type TContactDeleteBatch =
  * for erasure and their files and Hub records queued for cleanup (`ON DELETE CASCADE` reaches only
  * Postgres). The contact row goes in the transaction that finds fewer than a batch left.
  */
-const deleteContactBatch = async (contactId: string, workspaceId: string): Promise<TContactDeleteBatch> =>
+const deleteContactBatch = (contactId: string, workspaceId: string): Promise<TContactDeleteBatch> =>
   prisma.$transaction(async (tx) => {
     // A response or display being written for the contact holds a key-share lock on its row until it
     // commits. Waiting for it here means the checks below see that row, so its cascade never deletes it,
