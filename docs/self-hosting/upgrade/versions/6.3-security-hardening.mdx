@@ -59,6 +59,10 @@ What users notice:
   minutes, and the email doesn't claim the other sessions ended. A successful change alone doesn't prove every
   other session is gone; the log line `Two-factor change: the sign-out retry could not be scheduled` means no
   retry runs either.
+- **A setup started on 6.2 and not confirmed before the upgrade has to start over.** The copy carries over only
+  accounts with two-factor authentication on, so a code from that pending setup is refused. The user starts the
+  setup again in their settings and replaces the entry in their authenticator app with the new key. Two-factor
+  authentication that was already on is not affected.
 
 ### Before you upgrade
 
@@ -108,7 +112,13 @@ What users notice:
   (`kubectl delete job -n formbricks formbricks-v6-migrate-debug`). Either way, once the keys are right that run
   applies the migrations, which is safe. Fix the keys the preparation gets, then run preparation again with the
   same command. On Kubernetes, delete the failed Job first (`kubectl delete job -n formbricks formbricks-v6-prepare`).
-  The copy wrote nothing, so running it again is safe.
+  Running it again is safe even if the copy stopped partway: it skips setups already copied and never
+  overwrites one, so nothing has to be cleaned up first.
+- **Don't run 6.2 web or worker pods beside 6.3, not even during a rolling update.** A 6.2 worker sharing the
+  job queue has no handler for the 6.3 sign-out retry (`two-factor-session-revocation.process`): it completes
+  the job without running it, logged as `Dropping BullMQ job with no registered processor`, and other sessions
+  stay signed in until they expire. Stop every 6.2 replica and worker before 6.3 serves, as
+  [preparation](/self-hosting/upgrade/prepare) already requires for the copy.
 - **Don't run the one-click installer (`./formbricks.sh install`) on an existing instance.** It writes new secrets,
   and every user with two-factor authentication is locked out. Use `./formbricks.sh update` to upgrade.
 
