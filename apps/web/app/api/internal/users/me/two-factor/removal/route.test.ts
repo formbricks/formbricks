@@ -3,13 +3,13 @@ import {
   USER_ID,
   betterAuthError,
   enabledUser,
+  failSignOutAfterReading,
   lastAudit,
   mockUserRow,
   mocks,
   pendingUser,
   remove,
   replacedSessionCookies,
-  unrevokedSessionsError,
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
@@ -75,6 +75,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ change: "disabled", otherSessionsSignedOut: true })
@@ -101,13 +102,11 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   // clocks are compared.
   test("retries the sign-out for exactly the sessions the sweep read", async () => {
     const storeError = Object.assign(new Error("connection lost"), { name: "ReplyError" });
-    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(
-      unrevokedSessionsError(["session_a", "session_b"], storeError)
-    );
+    failSignOutAfterReading(["session_a", "session_b"], storeError);
 
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
 
-    // The log names the store's failure.
+    // Guard: side-effects logs the error the sweep threw, which is the store's own (session-revocation.test.ts).
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ errName: "ReplyError", userId: USER_ID, change: "disabled" }),
       "Two-factor change committed but other sessions were not signed out"
@@ -148,6 +147,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: undefined,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ change: "disabled" })

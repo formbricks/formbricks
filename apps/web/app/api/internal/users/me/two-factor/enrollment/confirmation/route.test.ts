@@ -5,13 +5,13 @@ import {
   betterAuthError,
   confirm,
   enabledUser,
+  failSignOutAfterReading,
   lastAudit,
   mockUserRow,
   mocks,
   pendingUser,
   replacedSessionCookies,
   runTransactionOnMock,
-  unrevokedSessionsError,
   user,
 } from "../../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
@@ -48,6 +48,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith({
       userId: USER_ID,
@@ -218,6 +219,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
     expect(mocks.viewBackupCodes).not.toHaveBeenCalled();
@@ -291,6 +293,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: undefined,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.loggerError).toHaveBeenCalledWith(
       expect.objectContaining({ userId: USER_ID }),
@@ -316,6 +319,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
       expect.objectContaining({ change: "enabled" })
@@ -340,6 +344,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
   });
 
@@ -444,13 +449,14 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
   // A sign-in since the sweep met 2FA and isn't in the set the sweep read; no clocks are compared.
   test("retries the sign-out for exactly the sessions the sweep read", async () => {
-    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(unrevokedSessionsError(["session_a"]));
+    failSignOutAfterReading(["session_a"]);
 
     await confirm({ code: "123456" });
 
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
       userId: USER_ID,
@@ -465,6 +471,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
+      onUnrevoked: expect.any(Function),
     });
     expect(mocks.enqueueTwoFactorSessionRevocationJob).not.toHaveBeenCalled();
   });
@@ -489,6 +496,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: undefined,
+      onUnrevoked: expect.any(Function),
     });
   });
 

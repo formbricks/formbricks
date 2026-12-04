@@ -46,9 +46,17 @@ import { getSessionTokensByIds, getSessionsByUserId } from "@/modules/auth/lib/a
 export const revokeUserSessionsExcept = async ({
   userId,
   keepSessionToken,
+  onUnrevoked,
 }: {
   userId: string;
   keepSessionToken?: string;
+  /**
+   * Called with the sessions it read, by row id (which can't be used to sign in), when revoking them fails,
+   * so the caller can retry exactly that set. The store's error is then rethrown as it was, so every caller
+   * logs what failed and no log carries the ids. Per call: concurrent revocations failing on one shared
+   * error (a session store's failed connect) each hand over their own user's sessions.
+   */
+  onUnrevoked?: (sessionIds: string[]) => void;
 }): Promise<number> => {
   const sessions = (await getSessionsByUserId(userId)).filter(
     (session) => session.token !== keepSessionToken
@@ -59,29 +67,10 @@ export const revokeUserSessionsExcept = async ({
       sessions.map((session) => session.token)
     );
   } catch (error) {
-    if (typeof error === "object" && error !== null) {
-      unrevokedSessionIds.set(
-        error,
-        sessions.map((session) => session.id)
-      );
-    }
+    onUnrevoked?.(sessions.map((session) => session.id));
     throw error;
   }
 };
-
-/**
- * The sessions `revokeUserSessionsExcept` read but couldn't revoke, by row id (which can't be used to sign
- * in), keyed by the error it rethrew. The error itself stays the store's, so every caller logs what failed,
- * and a logger serialising it never writes the ids.
- */
-const unrevokedSessionIds = new WeakMap<object, string[]>();
-
-/**
- * The sessions a failed `revokeUserSessionsExcept` read and left, so a caller can retry exactly that set.
- * `null` when the error didn't come from that revocation, as when reading the sessions failed.
- */
-export const getUnrevokedSessionIds = (error: unknown): string[] | null =>
-  (typeof error === "object" && error !== null && unrevokedSessionIds.get(error)) || null;
 
 /** SHA-256 of a session token, for naming a session where the token itself must not be stored. */
 export const hashSessionToken = (sessionToken: string): string =>

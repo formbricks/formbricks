@@ -5,11 +5,7 @@ import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { getJobsQueueingConfig } from "@/lib/jobs/config";
 import { loggableError } from "@/lib/utils/loggable-error";
-import {
-  getUnrevokedSessionIds,
-  hashSessionToken,
-  revokeUserSessionsExcept,
-} from "@/modules/auth/lib/session-revocation";
+import { hashSessionToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
 import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
 
 type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
@@ -61,8 +57,16 @@ export const signOutOtherSessions = async (
   if (!keepSessionToken) {
     logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
   }
+  // Null until the sweep hands over the sessions it read; a read that failed hands none.
+  let sessionIds: string[] | null = null;
   try {
-    await revokeUserSessionsExcept({ userId, keepSessionToken: keepSessionToken ?? undefined });
+    await revokeUserSessionsExcept({
+      userId,
+      keepSessionToken: keepSessionToken ?? undefined,
+      onUnrevoked: (unrevoked) => {
+        sessionIds = unrevoked;
+      },
+    });
     return true;
   } catch (error) {
     logger.error(
@@ -71,7 +75,6 @@ export const signOutOtherSessions = async (
         ? "Other sessions were not signed out after a two-factor change of unknown outcome"
         : "Two-factor change committed but other sessions were not signed out"
     );
-    const sessionIds = getUnrevokedSessionIds(error);
     await scheduleSignOutRetry(userId, keepSessionToken, sessionIds, change);
     return false;
   }

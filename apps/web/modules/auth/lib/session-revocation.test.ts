@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { getSessionTokensByIds, getSessionsByUserId } from "@/modules/auth/lib/auth-session-repository";
 import {
-  getUnrevokedSessionIds,
   hashSessionToken,
   retrySessionCacheCleanup,
   revokeRecordedUserSessions,
@@ -138,23 +137,48 @@ describe("revokeUserSessionsExcept", () => {
     const storeError = new Error("redis down");
     mocks.deleteSessions.mockRejectedValue(storeError);
 
-    const error = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: "keep-me" }).catch(
-      (thrown: unknown) => thrown
-    );
+    const onUnrevoked = vi.fn();
 
-    // The store's own error, so callers log what failed; the ids sit beside it, never on it.
+    const error = await revokeUserSessionsExcept({
+      userId: "user_1",
+      keepSessionToken: "keep-me",
+      onUnrevoked,
+    }).catch((thrown: unknown) => thrown);
+
+    // The store's own error, so callers log what failed; the ids go to this call's caller, never on the error.
     expect(error).toBe(storeError);
-    expect(getUnrevokedSessionIds(error)).toEqual(["id-a"]);
+    expect(onUnrevoked).toHaveBeenCalledExactlyOnceWith(["id-a"]);
     expect(Object.keys(storeError)).toEqual([]);
   });
 
-  test("names no sessions for an error the revocation didn't throw", async () => {
+  // A failed connect rejects every pending store call with one error object: each caller still gets its own set.
+  test("hands each concurrent caller its own sessions when they fail on one shared error", async () => {
+    vi.mocked(getSessionsByUserId).mockImplementation(async (userId) => [
+      { id: `${userId}-session`, token: `${userId}-token` },
+    ]);
+    const sharedError = new Error("connect failed");
+    mocks.deleteSessions.mockRejectedValue(sharedError);
+    const forA = vi.fn();
+    const forB = vi.fn();
+
+    await Promise.allSettled([
+      revokeUserSessionsExcept({ userId: "user_a", onUnrevoked: forA }),
+      revokeUserSessionsExcept({ userId: "user_b", onUnrevoked: forB }),
+    ]);
+
+    expect(forA).toHaveBeenCalledExactlyOnceWith(["user_a-session"]);
+    expect(forB).toHaveBeenCalledExactlyOnceWith(["user_b-session"]);
+  });
+
+  test("hands over no sessions when reading them failed", async () => {
     vi.mocked(getSessionsByUserId).mockRejectedValue(new Error("postgres down"));
+    const onUnrevoked = vi.fn();
 
-    const error = await revokeUserSessionsExcept({ userId: "user_1" }).catch((thrown: unknown) => thrown);
+    await expect(revokeUserSessionsExcept({ userId: "user_1", onUnrevoked })).rejects.toThrow(
+      "postgres down"
+    );
 
-    expect(getUnrevokedSessionIds(error)).toBeNull();
-    expect(getUnrevokedSessionIds("not an error")).toBeNull();
+    expect(onUnrevoked).not.toHaveBeenCalled();
   });
 });
 
