@@ -118,6 +118,15 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
+// This file is about the rendered email; the cap and the checks before each step read the run rows this
+// file mocks, and are proven against Postgres in run-admission.integration.test.ts and the worker test.
+vi.mock("./run-admission", () => ({
+  admitWorkflowRun: vi.fn(async ({ now }: { now: Date }) => ({ kind: "admitted", startedAt: now })),
+}));
+vi.mock("./run-step-gate", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./run-step-gate")>()),
+  checkBeforeWorkflowStep: vi.fn(async () => "go"),
+}));
 vi.mock("@/lib/response/service", () => ({ getResponse: mockGetResponse }));
 vi.mock("@/lib/survey/service", () => ({ getSurvey: mockGetSurvey }));
 vi.mock("@/lib/organization/service", () => ({

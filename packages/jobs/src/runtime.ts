@@ -8,6 +8,7 @@ import {
   JOBS_QUEUE_NAME,
   type TDedicatedJobsQueueName,
   type TJobsQueueName,
+  WORKFLOW_RUNS_QUEUE_NAME,
 } from "@/src/constants";
 import type { JobHandlerOverrides } from "@/src/contracts";
 import { processJob } from "@/src/processors/registry";
@@ -24,6 +25,12 @@ const DEFAULT_WORKER_COUNT = 1;
  */
 const DEDICATED_WORKER_CONCURRENCY = 1;
 
+/**
+ * Jobs one process works on at once on `workflow-runs` when the host passes no setting (ADR 0087). Runs
+ * mostly wait on the network, so a slot costs little CPU; each one does hold database connections.
+ */
+const DEFAULT_WORKFLOW_RUNS_CONCURRENCY = 5;
+
 export interface JobsRuntimeOptions {
   redisUrl: string;
   /** The embedding HTTP server owns shutdown when false. */
@@ -31,6 +38,13 @@ export interface JobsRuntimeOptions {
   prefix?: string;
   concurrency?: number;
   workerCount?: number;
+  /** Jobs this process works on at once on the `workflow-runs` queue, outside `concurrency`/`workerCount`. */
+  workflowRunsConcurrency?: number;
+  /**
+   * The host's "this process has been told to stop" signal (the embedding HTTP server starts draining
+   * before it closes the runtime). Handlers see it, or the runtime's own close, as `isStopping()`.
+   */
+  isStopping?: () => boolean;
   jobHandlerOverrides?: JobHandlerOverrides;
 }
 
@@ -43,6 +57,8 @@ export interface JobsRuntimeHandle {
   workers: Worker[];
   /** One worker per dedicated queue, sized independently of `workerCount` and `concurrency`. */
   dedicatedWorkers: Readonly<Record<TDedicatedJobsQueueName, Worker>>;
+  /** The worker on `workflow-runs`, running `workflowRunsConcurrency` jobs at once. */
+  workflowRunsWorker: Worker;
   close: () => Promise<void>;
 }
 
@@ -99,10 +115,16 @@ export const startJobsRuntime = async ({
   prefix = JOBS_PREFIX,
   concurrency = DEFAULT_WORKER_CONCURRENCY,
   workerCount = DEFAULT_WORKER_COUNT,
+  workflowRunsConcurrency = DEFAULT_WORKFLOW_RUNS_CONCURRENCY,
+  isStopping: isHostStopping,
   jobHandlerOverrides,
 }: JobsRuntimeOptions): Promise<JobsRuntimeHandle> => {
   const resolvedConcurrency = getPositiveInteger(concurrency, "BullMQ worker concurrency");
   const resolvedWorkerCount = getPositiveInteger(workerCount, "BullMQ worker count");
+  const resolvedWorkflowRunsConcurrency = getPositiveInteger(
+    workflowRunsConcurrency,
+    "Workflow runs worker concurrency"
+  );
   const producerConnection = createProducerConnection({
     redisUrl,
     connectionName: "formbricks-jobs-runtime-producer",
@@ -112,7 +134,9 @@ export const startJobsRuntime = async ({
   const workerConnections: { connection: IORedis; connectionName: string }[] = [];
   const workers: Worker[] = [];
   const dedicatedWorkers: Partial<Record<TDedicatedJobsQueueName, Worker>> = {};
+  let workflowRunsWorker: Worker | undefined;
   let closeRuntimePromise: Promise<void> | undefined;
+  const isStopping = (): boolean => closeRuntimePromise !== undefined || isHostStopping?.() === true;
 
   const closeRuntime = async (): Promise<void> => {
     closeRuntimePromise ??= (async () => {
@@ -145,6 +169,7 @@ export const startJobsRuntime = async ({
           const worker = dedicatedWorkers[queueName];
           return worker ? [closeWorkerSafely(worker, queueName, 1)] : [];
         }),
+        ...(workflowRunsWorker ? [closeWorkerSafely(workflowRunsWorker, WORKFLOW_RUNS_QUEUE_NAME, 1)] : []),
       ]);
 
       if (queues) {
@@ -201,10 +226,19 @@ export const startJobsRuntime = async ({
       connectionName: `formbricks-jobs-runtime-${connectionName}`,
     });
     workerConnections.push({ connection, connectionName });
-    const worker = new Worker(
+    const worker: Worker = new Worker(
       queueName,
-      async (job: Job) => {
-        await processJob(job, jobHandlerOverrides);
+      async (job: Job, token?: string) => {
+        await processJob(job, {
+          handlerOverrides: jobHandlerOverrides,
+          token,
+          isStopping,
+          // A stopping process that hands a job back must not pick it up again: pause without waiting
+          // for its other active jobs, which hand theirs back at their own next step.
+          onHandOver: async () => {
+            await worker.pause(true);
+          },
+        });
       },
       {
         connection,
@@ -236,6 +270,14 @@ export const startJobsRuntime = async ({
       );
     }
 
+    workflowRunsWorker = startWorker(
+      WORKFLOW_RUNS_QUEUE_NAME,
+      1,
+      resolvedWorkflowRunsConcurrency,
+      `${WORKFLOW_RUNS_QUEUE_NAME}-worker`
+    );
+    const startedWorkflowRunsWorker = workflowRunsWorker;
+
     // Every dedicated queue name was just assigned a worker above; the Partial only covers a startup
     // that throws midway, which `closeRuntime` has to clean up.
     const startedDedicatedWorkers = dedicatedWorkers as Record<TDedicatedJobsQueueName, Worker>;
@@ -244,6 +286,7 @@ export const startJobsRuntime = async ({
       ...Object.values(queues).map((queue) => queue.waitUntilReady()),
       ...workers.map((worker) => worker.waitUntilReady()),
       ...Object.values(startedDedicatedWorkers).map((worker) => worker.waitUntilReady()),
+      startedWorkflowRunsWorker.waitUntilReady(),
     ]);
 
     if (manageSignals) {
@@ -258,6 +301,7 @@ export const startJobsRuntime = async ({
         prefix,
         workerConcurrency: resolvedConcurrency,
         workerCount: resolvedWorkerCount,
+        workflowRunsConcurrency: resolvedWorkflowRunsConcurrency,
       },
       "BullMQ runtime started"
     );
@@ -267,6 +311,7 @@ export const startJobsRuntime = async ({
       queues,
       workers,
       dedicatedWorkers: startedDedicatedWorkers,
+      workflowRunsWorker: startedWorkflowRunsWorker,
       close: closeRuntime,
     };
   } catch (error) {

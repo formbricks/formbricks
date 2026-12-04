@@ -33,6 +33,14 @@ export const AUTHZED_RECONCILIATION_QUEUE_NAME = "authzed-reconciliation";
  */
 export const ATTACHMENT_EXPORT_QUEUE_NAME = "attachment-export";
 
+/**
+ * Workflow runs and their "Don't wait" HTTP requests get a queue of their own (ADR 0087): a run walks all
+ * its steps in one job (ADR 0047) and mostly waits on the network, so on the default queue one slow
+ * target held the slot every response pipeline run and webhook delivery waited for. Unlike the queues
+ * below, its worker's concurrency is a setting (`workflowRunsConcurrency`), since its jobs mostly wait.
+ */
+export const WORKFLOW_RUNS_QUEUE_NAME = "workflow-runs";
+
 /** Queues that each get exactly one worker of their own, outside `workerCount`/`concurrency`. */
 export const DEDICATED_JOBS_QUEUE_NAMES = [
   AUTHZED_PROJECTION_QUEUE_NAME,
@@ -41,7 +49,11 @@ export const DEDICATED_JOBS_QUEUE_NAMES = [
   ATTACHMENT_EXPORT_QUEUE_NAME,
 ] as const;
 
-export const JOBS_QUEUE_NAMES = [JOBS_QUEUE_NAME, ...DEDICATED_JOBS_QUEUE_NAMES] as const;
+export const JOBS_QUEUE_NAMES = [
+  JOBS_QUEUE_NAME,
+  ...DEDICATED_JOBS_QUEUE_NAMES,
+  WORKFLOW_RUNS_QUEUE_NAME,
+] as const;
 
 export type TJobsQueueName = (typeof JOBS_QUEUE_NAMES)[number];
 

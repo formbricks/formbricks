@@ -8,7 +8,10 @@ import {
   WorkflowPanelCollapseButton,
   WorkflowPanelPill,
 } from "@/modules/ee/workflows/components/workflow-side-panel";
-import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
+import {
+  getWorkflowRunQueuedReasonText,
+  getWorkflowRunStatusBadge,
+} from "@/modules/ee/workflows/lib/display";
 import { type TRunsViewKind, formatRunTime } from "@/modules/ee/workflows/lib/runs-view";
 import { Button } from "@/modules/ui/components/button";
 import { Skeleton } from "@/modules/ui/components/skeleton";
@@ -136,6 +139,7 @@ const RunListRow = ({
 }>) => {
   const { t } = useTranslation();
   const status = getWorkflowRunStatusBadge(run.status, t);
+  const queuedReason = getWorkflowRunQueuedReasonText(run.queuedReason, "short", t);
   return (
     <button
       type="button"
@@ -154,6 +158,9 @@ const RunListRow = ({
       <time className="text-xs text-slate-500" dateTime={run.createdAt}>
         {formatRunTime(run.createdAt, locale)}
       </time>
+      {queuedReason ? (
+        <span className="col-start-2 col-end-4 truncate text-xs text-slate-500">{queuedReason}</span>
+      ) : null}
       {run.error ? (
         <span className="col-start-2 col-end-4 truncate text-xs text-red-600">{run.error}</span>
       ) : null}

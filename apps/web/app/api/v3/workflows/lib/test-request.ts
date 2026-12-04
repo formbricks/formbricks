@@ -7,6 +7,7 @@ import {
   type TWorkflowRunContext,
   type TWorkflowTestRequestParams,
   type TWorkflowTestRequestResult,
+  WORKFLOW_HTTP_RUN_LIMITS,
   WORKFLOW_SAMPLE_TRIGGER_SOURCE,
   ZWorkflowHttpRequestActionConfig,
   getLastTestSampleSource,
@@ -210,7 +211,11 @@ export const sendWorkflowTestRequest = async ({
     const built = buildWorkflowHttpCall(config, context, resolveSecret);
     if (!built.ok) throw new WorkflowInvalidInputError(built.error);
 
-    const outcome = await sendWorkflowHttpRequest(built.call, { retries: 0 });
+    // One try of 10 s, whatever a run waits (ADR 0088): the panel's hint says so.
+    const outcome = await sendWorkflowHttpRequest(built.call, {
+      retries: 0,
+      timeoutMs: WORKFLOW_HTTP_RUN_LIMITS.testRequestTimeoutMs,
+    });
     const response = outcome.response
       ? summarizeWorkflowHttpResponse(outcome.response, collectSentSecretValues(built.call, built.record))
           .record

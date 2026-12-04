@@ -95,6 +95,7 @@ const workflowRunListItem = (id: string, workflowName: string): TWorkflowRunList
   updatedAt: "2026-06-12T10:00:30.000Z",
   startedAt: "2026-06-12T10:00:10.000Z",
   finishedAt: "2026-06-12T10:00:30.000Z",
+  queuedReason: null,
   workflowName,
 });
 

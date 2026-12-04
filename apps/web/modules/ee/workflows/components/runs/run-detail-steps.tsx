@@ -55,6 +55,8 @@ export const getRunDetailBadge = (
       return { label: t("workspace.workflows.run_step_sent"), type: "success", tick: "single" };
     case "delivery_failed":
       return { label: t("common.failed"), type: "error" };
+    case "outcome_unknown":
+      return { label: t("workspace.workflows.run_step_outcome_unknown"), type: "warning" };
   }
   const exhaustiveCheck: never = badge;
   return exhaustiveCheck;
@@ -305,6 +307,23 @@ const HttpRequestBody = ({ row }: { readonly row: TRunDetailHttpRequestRow }) =>
   );
 };
 
+/** A step's error; an unknown outcome is not a failure of the step: it says what may have happened. */
+const StepError = ({
+  error,
+  outcomeUnknown,
+}: {
+  readonly error: string;
+  readonly outcomeUnknown: boolean;
+}) => (
+  <p
+    className={cn(
+      "rounded-md px-3 py-2 text-xs",
+      outcomeUnknown ? "bg-slate-100 text-slate-700" : "bg-red-50 text-red-700"
+    )}>
+    {error}
+  </p>
+);
+
 const StepRow = ({ row, onSelect }: { readonly row: TRunDetailStepRow; readonly onSelect?: () => void }) => {
   const { t } = useTranslation();
   const title = row.label ?? getStepTypeLabel(row.stepType, t);
@@ -337,7 +356,7 @@ const StepRow = ({ row, onSelect }: { readonly row: TRunDetailStepRow; readonly 
 
   return (
     <RowFrame position={row.position} title={title} duration={row.duration} badge={badge} onSelect={onSelect}>
-      {row.error ? <p className="rounded-md bg-red-50 px-3 py-2 text-xs text-red-700">{row.error}</p> : null}
+      {row.error ? <StepError error={row.error} outcomeUnknown={row.badge === "outcome_unknown"} /> : null}
       {row.kind === "if_else" ? <IfElseBody row={row} /> : null}
       {row.kind === "filter" ? <FilterBody row={row} /> : null}
       {row.kind === "switch" ? <SwitchBody row={row} /> : null}

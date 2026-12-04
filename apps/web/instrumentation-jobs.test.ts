@@ -347,6 +347,7 @@ describe("instrumentation-jobs", () => {
     expect(mockStartJobsRuntime).toHaveBeenCalledTimes(1);
     expect(mockStartJobsRuntime).toHaveBeenCalledWith({
       manageSignals: true,
+      isStopping: expect.any(Function),
       concurrency: 4,
       jobHandlerOverrides: {
         "attachment-export.process": expect.any(Function),

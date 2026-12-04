@@ -245,7 +245,7 @@ describe("@formbricks/jobs processor registry", () => {
 
     await expect(
       processJob(job, {
-        [JOB_NAMES.responsePipeline]: overrideHandler,
+        handlerOverrides: { [JOB_NAMES.responsePipeline]: overrideHandler },
       })
     ).resolves.toBeUndefined();
 
@@ -254,13 +254,13 @@ describe("@formbricks/jobs processor registry", () => {
         workspaceId: "cm8cmpnjj000108jfdr9dfqe8",
         surveyId: "cm8cmpnjj000108jfdr9dfqe7",
       }),
-      {
+      expect.objectContaining({
         attempt: 1,
         jobId: "job-override",
         jobName: JOB_NAMES.responsePipeline,
         maxAttempts: 5,
         queueName: "background-jobs",
-      }
+      })
     );
   });
 
@@ -307,7 +307,7 @@ describe("@formbricks/jobs processor registry", () => {
           queueName: "background-jobs",
         } as never,
         {
-          [JOB_NAMES.responsePipeline]: overrideHandler,
+          handlerOverrides: { [JOB_NAMES.responsePipeline]: overrideHandler },
         }
       )
     ).resolves.toBeUndefined();
