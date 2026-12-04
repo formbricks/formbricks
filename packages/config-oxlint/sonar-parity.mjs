@@ -14,6 +14,9 @@ import { compose, jsPlugins } from "./compose.mjs";
  * sets OXLINT_SONAR_PARITY=warn and fails the commit on a rule in `STAGED_LINES_RULE_IDS` only inside
  * the staged lines, as Sonar judges a PR's new code: a NEW violation fails the commit while old ones
  * stay untouched, even in the same file. Once its backlog is fixed, move it into `sonarRules`.
+ *
+ * A staged-lines rule that applies to one workspace's folders only is listed in
+ * `WORKSPACE_STAGED_LINES_RULE_IDS` instead, and that workspace's config turns it on at `stagedSeverity()`.
  */
 const DEFAULT_SEVERITY = "off";
 const SEVERITIES = new Set(["off", "warn", "error"]);

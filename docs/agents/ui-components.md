@@ -17,8 +17,8 @@ App UI is composed from the shared components in `apps/web/modules/ui/components
 
 A feature-local component composes these; it holds no hand-rolled `<button>`, `<input>`, `<select>`,
 `<textarea>`, `<table>`, `<dialog>`, modal, popover, tooltip or spinner. The pre-commit hook fails a new raw
-element of those six (`formbricks/shared-ui-control`, configured in `apps/web/oxlint.config.ts`); one that
-has to stay raw carries `oxlint-disable-next-line formbricks/shared-ui-control -- <reason>`. Icons come from
+element of those six (`formbricks/shared-ui-control`). A file that has to hold one is added, with the reason,
+to `RAW_CONTROL_FILES` in `apps/web/oxlint.config.ts`. Icons come from
 `lucide-react`; third-party brand marks from `icons`. A view has one primary (default-variant) button; the
 destructive variant is for the confirm step of a delete, and the two AI variants are for actions that call a
 model.

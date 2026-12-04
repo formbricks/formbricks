@@ -540,7 +540,8 @@ const loggableError = {
 /*
  * A feature screen built from raw `<button>` or `<input>` looks and behaves a little differently from every
  * other screen, and the next one copies it. The options map each raw element to the shared component that
- * replaces it; an element that has to stay raw carries a disable comment with its reason.
+ * replaces it. A config that turns the rule on for staged lines only exempts a file through its
+ * `excludeFiles`: a disable comment would be reported as unused where the rule is off.
  */
 const sharedUiControl = {
   meta: {
@@ -560,13 +561,14 @@ const sharedUiControl = {
   },
   create(context) {
     const { components, guide } = context.options[0] ?? { components: {} };
+    // `type="hidden"` and `type={"hidden"}`.
+    const literalOf = (value) => (value?.type === "JSXExpressionContainer" ? value.expression : value);
     const isHiddenInput = (node) =>
       node.attributes.some(
         (attribute) =>
           attribute.type === "JSXAttribute" &&
           attribute.name.name === "type" &&
-          attribute.value?.type === "Literal" &&
-          attribute.value.value === "hidden"
+          literalOf(attribute.value)?.value === "hidden"
       );
     return {
       JSXOpeningElement(node) {

@@ -61,16 +61,22 @@ const noDirectProcessEnv = [
 
 /*
  * Feature code composes the shared components in `modules/ui/components`; a raw control there is a second
- * implementation of one. The rule has a backlog (206 elements in 149 files when it landed), so it rides
+ * implementation of one. The rule has a backlog (193 elements in 142 files when it landed), so it rides
  * the staged-lines mechanism (packages/config-oxlint/sonar-parity.mjs): the pre-commit hook fails a new
  * raw control, and the whole-repo lint leaves the rule out.
+ *
+ * A file that has to hold a raw control goes into RAW_CONTROL_FILES with its reason. An inline disable
+ * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
  */
+const RAW_CONTROL_FILES: string[] = [];
+
 const SHARED_UI_COMPONENTS = {
   button: "`Button` (@/modules/ui/components/button)",
   input: "`Input`, `Checkbox`, `RadioGroup`, `Switch` or `FileInput` (@/modules/ui/components/<name>)",
   select: "`Select` (@/modules/ui/components/select)",
   textarea: "`Textarea` (@/modules/ui/components/textarea)",
-  table: "`Table`, `SettingsTable` or `ListTable` (@/modules/ui/components/<name>)",
+  table:
+    "`Table` (@/modules/ui/components/table), `SettingsTable` (@/modules/ui/components/settings-table) or `ListTable` (@/modules/ui/components/table-toolbar)",
   dialog: "`Dialog` (@/modules/ui/components/dialog)",
 };
 
@@ -80,8 +86,16 @@ const sharedUiControl = () => {
   return [
     {
       files: ["app/**/*.tsx", "modules/**/*.tsx"],
-      // The shared components themselves, and emails, which render to HTML for mail clients.
-      excludeFiles: ["modules/ui/**", "modules/email/**", "**/*.stories.tsx", ...TEST_FILES],
+      // The shared components themselves, and emails and API routes (Open Graph images), which render
+      // to HTML outside the app.
+      excludeFiles: [
+        "modules/ui/**",
+        "modules/email/**",
+        "app/api/**",
+        "**/stories.tsx",
+        ...TEST_FILES,
+        ...RAW_CONTROL_FILES,
+      ],
       rules: {
         "formbricks/shared-ui-control": [
           severity,

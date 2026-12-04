@@ -32,11 +32,11 @@ const allowed: Record<string, string> = {
   "modules/survey/list/hidden.tsx": component('<input type="hidden" name="token" value="1" />'),
   "modules/survey/list/shared.tsx": `declare const Button: (props: { children: string }) => null;\n${component("<Button>Save</Button>")}`,
   "modules/survey/list/layout.tsx": component("<div><form><label>Name</label></form></div>"),
-  "modules/survey/list/disabled.tsx": component(
-    `(\n  // oxlint-disable-next-line formbricks/shared-ui-control -- fixture: a control no shared component covers\n  <button type="button">Save</button>\n)`
-  ),
+  "modules/survey/list/hidden-expression.tsx": component('<input type={"hidden"} name="token" value="1" />'),
+  // Open Graph images are drawn from raw HTML.
+  "app/api/v1/example/og/route.tsx": component("<table><tbody /></table>"),
   "modules/survey/list/example.test.tsx": component('<button type="button">Save</button>'),
-  "modules/survey/list/example.stories.tsx": component('<button type="button">Save</button>'),
+  "modules/survey/list/components/example/stories.tsx": component('<button type="button">Save</button>'),
 };
 
 describe(RULE, () => {
@@ -70,7 +70,7 @@ describe(RULE, () => {
     expect(hits(staged, file)).toEqual([]);
   });
 
-  // The backlog (206 elements in 149 files when the rule landed) stays out of `pnpm lint` until it is fixed.
+  // The backlog (193 elements in 142 files when the rule landed) stays out of `pnpm lint` until it is fixed.
   test("the whole-repo lint leaves the rule out", () => {
     for (const file of Object.keys(flagged)) expect(hits(wholeRepo, file)).toEqual([]);
   });
