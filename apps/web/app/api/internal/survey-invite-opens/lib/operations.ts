@@ -1,9 +1,9 @@
 import "server-only";
 import type { TRequestMeta } from "@/app/api/internal/lib/types";
 import { problemNotFound, successResponse } from "@/app/api/v3/lib/response";
+import { pickKeys } from "@/lib/utils/object";
 import {
   getSurveyInviteContinuedResponse,
-  pickBrowserReadValues,
   recordSurveyInviteOpen,
   resolveSurveyInviteEmbeddedData,
 } from "@/modules/survey-invites/lib/link";
@@ -55,7 +55,8 @@ export async function openSurveyInviteOperation({
     serializeSurveyInviteOpen({
       survey: { ...omitCustomCssSource(survey), pin: null },
       customCss,
-      embeddedData: pickBrowserReadValues(data, getBrowserReadStorageKeys(survey)),
+      // Only what the browser reads (ADR 0072): the rest of an invite's values stay on the server.
+      embeddedData: pickKeys(data, getBrowserReadStorageKeys(survey)),
       continuedResponse,
     }),
     { requestId }

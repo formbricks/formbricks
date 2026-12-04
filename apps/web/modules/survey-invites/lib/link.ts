@@ -9,6 +9,7 @@ import type { TResponseData, TResponseTtc } from "@formbricks/types/responses";
 import { indexFieldsByName, matchDeclaredField } from "@/app/api/v3/responses/lib/write-plan";
 import type { TIngestContractSurvey } from "@/lib/response/ingest";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
+import { pickKeys } from "@/lib/utils/object";
 import type { TSurveyInviteEmbeddedData } from "./embedded-data";
 import type { TSurveyInviteGateInvite } from "./gate";
 import { type TSurveyInviteLinkSurface, recordSurveyInviteLinkLookup } from "./metrics";
@@ -184,12 +185,6 @@ export const resolveSurveyInviteEmbeddedData = (
   return { data: result.data, flags: result.flags, heldKeys };
 };
 
-/** Only the keys of `record` that are in `keys`. */
-const pickKeys = <TValue>(
-  record: Record<string, TValue>,
-  keys: ReadonlySet<string>
-): Record<string, TValue> => Object.fromEntries(Object.entries(record).filter(([key]) => keys.has(key)));
-
 /**
  * What continuing an unfinished invite hands the browser (ADR 0090): the response's ID, its answers to
  * the survey's questions as they are now, the time spent per question and its language. Not its
@@ -215,9 +210,3 @@ export const getSurveyInviteContinuedResponse = async (
     language: response.language,
   };
 };
-
-/** Only what the browser reads (ADR 0072): the rest of an invite's values stay on the server. */
-export const pickBrowserReadValues = (
-  data: TResponseData,
-  browserReadKeys: ReadonlySet<string>
-): TResponseData => Object.fromEntries(Object.entries(data).filter(([key]) => browserReadKeys.has(key)));
