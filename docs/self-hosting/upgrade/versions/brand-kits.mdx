@@ -26,6 +26,9 @@ change, and the upgrade needs a maintenance window. There is no rolling upgrade 
   workspace columns `linkSurveyBranding` and `inAppSurveyBranding` are no longer read and are dropped in a later
   release. `PATCH /api/internal/workspaces/{workspaceId}/branding` is replaced by
   `PATCH /api/internal/organizations/{organizationId}/branding`.
+- The **Appearance** page no longer sets a workspace-wide app survey placement. Each app survey sets its own in its
+  **Settings** tab, starting from its workspace's placement, which stays as it was (Bottom right for a new
+  workspace). No survey moves.
 - Every survey now needs a brand kit. The last migration makes `Survey.brandKitId` and `Workspace.defaultBrandKitId`
   required.
 - The permission schema (`authzed/schema.zed`) gets a `brand_kit` definition. Brand kits are written to SpiceDB

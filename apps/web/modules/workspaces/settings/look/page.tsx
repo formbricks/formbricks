@@ -9,7 +9,6 @@ import { getWorkspaceDefaultBrandKit } from "@/modules/brand-kits/lib/service";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
-import { EditPlacementForm } from "./components/edit-placement-form";
 import { WorkspaceBrandKitCard } from "./components/workspace-brand-kit-card";
 
 export const WorkspaceLookSettingsPage = async (props: {
@@ -19,8 +18,6 @@ export const WorkspaceLookSettingsPage = async (props: {
   const t = await getTranslate();
 
   const { canManage, session, organization } = await getWorkspaceAuth(params.workspaceId);
-  // Every card on this page saves through a route that asserts `workspace.manage`.
-  const isReadOnly = !canManage;
 
   const workspace = await getWorkspace(params.workspaceId);
 
@@ -51,11 +48,6 @@ export const WorkspaceLookSettingsPage = async (props: {
             publicDomain={publicDomain}
           />
         </BrandKitsQueryClientProvider>
-      </SettingsCard>
-      <SettingsCard
-        title={t("workspace.look.app_survey_placement")}
-        description={t("workspace.look.app_survey_placement_settings_description")}>
-        <EditPlacementForm workspace={workspace} isReadOnly={isReadOnly} />
       </SettingsCard>
     </PageContentWrapper>
   );
