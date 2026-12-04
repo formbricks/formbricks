@@ -70,7 +70,7 @@ const readSelectedLinkUrl = (editor: LexicalEditor): { url: string | null; hasSe
 const applyLink = (
   editor: LexicalEditor,
   url: string,
-  attributes: { target: string | null; rel: string | null; title?: string },
+  attributes: { target: string | null; rel: string | null; title: string | null },
   text: string | null
 ): void => {
   if (text === null) {
@@ -190,9 +190,10 @@ const LinkEditorContent = ({ editor, open, setOpen, isWebAddressAllowed, linkTar
       // mailto: links keep the current tab, like auto-linked emails: handing off to the mail client
       // does not navigate the respondent away from their response. `null` clears the attributes when an
       // existing web link is edited into a mailto: link.
+      // `title: null` drops the name a link to one of the targets had.
       const linkAttributes = isMailtoUrl(linkUrl)
-        ? { target: null, rel: null }
-        : { target: "_blank", rel: "noopener noreferrer" };
+        ? { target: null, rel: null, title: null }
+        : { target: "_blank", rel: "noopener noreferrer", title: null };
       applyLink(editor, linkUrl, linkAttributes, newLinkText);
       setOpen(false);
     }
