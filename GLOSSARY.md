@@ -213,7 +213,13 @@ programming or UI concepts, and no implementation details.
 
 **Last call** — The payload the most recent call to a Webhook Secret URL sent, with its time and IP. Shown in the editor so it can be reviewed and used as the expected payload; it never becomes one on its own. _Avoid_: sample.
 
-**Schedule trigger** — The trigger that starts a run at the times its schedule sets: **Every N minutes**, **Every hour**, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
+**Schedule trigger** — The trigger that starts a run at the times its schedule sets, in the time zone chosen on it: **Every N minutes** (10, 15, 20 or 30), **Every hour** at a chosen minute, or **On days of the week at a time** (all seven days is daily). Its runs are scheduled runs. _Avoid_: cron, timer, recurring trigger, scheduled workflow, a bare "schedule" (a creative has a schedule, and a survey can be scheduled to publish).
+
+**Firing** — One due time of a Schedule trigger. A firing starts one run or is skipped. _Avoid_: tick (the job that finds due firings, code only), occurrence, execution.
+
+**Scheduled time** — The time a scheduled run was due, which a late run keeps. Its steps read it as a Variable, with that day's date. _Avoid_: run time, start time (when the run began), trigger time.
+
+**Skipped firing** — A firing that started no run: the workflow's previous scheduled run had not finished, or Formbricks was not running at the time. It is listed with the workflow's runs, with the status Skipped, and is never billed. _Avoid_: missed run, canceled (a run that was stopped), dropped; a bare "skipped" outside the Runs view (a respondent skips a question).
 
 **Step** — Anything after the trigger. Steps are grouped as Logic or Actions. _Avoid_: node (code and API only), block (a survey card), task.
 
@@ -233,7 +239,7 @@ programming or UI concepts, and no implementation details.
 
 **Secret header** — A header of an HTTP request whose value is stored encrypted and never shown again; it can only be replaced. The value is bound to the host (origin) of the step's URL when it was set and is only ever sent there; a step moved to another host needs it entered again (ADR 0051). A duplicate keeps the header but not its value. _Avoid_: credential, token (as the general word).
 
-**Variable** — A named value a run can use in later steps: part of the payload, a step's output, or a response's answers, Embedded Data and Survey info, inserted with @. _Avoid_: field (a chart-query term), data reference.
+**Variable** — A named value a run can use in later steps: part of the payload, a step's output, a response's answers, Embedded Data and Survey info, or a scheduled run's scheduled time, inserted with @. _Avoid_: field (a chart-query term), data reference.
 
 **Survey info** — The built-in values of a response that are neither answers nor Embedded Data, such as its ID, language, source and country, and the ID of the survey invite it came from. The @ picker lists them as one group. _Avoid_: response metadata, meta, reserved fields (code only), system fields.
 
@@ -241,7 +247,7 @@ programming or UI concepts, and no implementation details.
 
 **Run time limit** — The longest one run may take; a run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
 
-**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
+**Test run** — A run started from the editor with the expected payload, for a Response completed workflow against an existing response of its survey, or for a Schedule workflow with its next scheduled time. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 
 **Test request** — One real call made by an HTTP request's "Send test request" button, so the author sees the real response. It is not a run. _Avoid_: ping, test call.
 
