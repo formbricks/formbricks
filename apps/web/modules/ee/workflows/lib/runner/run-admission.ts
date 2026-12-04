@@ -22,7 +22,7 @@ import {
 const ORGANIZATION_SLOT_LOCK_PREFIX = "workflow-run-slots:";
 
 /** Runs `work` in a transaction that holds the organization's slot lock, so a count and a claim agree. */
-export const withOrganizationSlotLock = async <T>(
+export const withOrganizationSlotLock = <T>(
   organizationId: string,
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ): Promise<T> =>
