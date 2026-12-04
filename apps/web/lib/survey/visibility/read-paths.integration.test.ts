@@ -16,7 +16,7 @@ import { getTagsOnResponsesCount } from "@/lib/tagOnResponse/service";
 import { getResponses as getV2Responses } from "@/modules/api/v2/management/responses/lib/response";
 import { getSurveysWithSlugsByOrganizationId } from "@/modules/survey/lib/slug";
 import { getUserVisibleSurveyWhere } from "./actor-context";
-import { canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "./api-key";
+import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "./api-key";
 
 /**
  * ENG-3282, Gate E: the read paths outside `/api/v3/surveys` against a real PostgreSQL and SpiceDB.
@@ -121,7 +121,7 @@ describe.each([false, true])("read paths enforce stored visibility with graph re
       ids.visibleSurvey,
     ]);
 
-    const v2 = await getV2Responses([ids.workspace], { limit: 50, skip: 0 } as never, where);
+    const v2 = await getV2Responses([ids.workspace], { limit: 50, skip: 0 } as never, API_KEY_SURVEY_ACTOR);
     if (!v2.ok) throw new Error("v2 responses read failed");
     expect(surveyIdsOf(v2.data.data)).toEqual([ids.visibleSurvey]);
     expect(v2.data.meta?.total).toBe(1);

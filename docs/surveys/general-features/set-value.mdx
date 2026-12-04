@@ -164,3 +164,5 @@ The previous release also doesn't know calculated **true/false** fields at all:
 * A condition it checks on the server, such as a quota, gets such a field wrong: it never matches **equals True**, and it reads a stored `false` as not set.
 
 Only surveys saved with one of these, and their responses, are affected, and only while previous-release pods are still serving, but what fails in that window (a refused update, a background job out of retries) isn't made up afterwards. Everything else 6.2 adds, such as show-if, Hidden options, copied options and rules before the first question, is ignored by the previous release and shown as before.
+
+During a rolling upgrade to 6.3, the pods still on 6.2 don't know the **Pre-select answer** action. They reject a survey saved with one, in a block rule or a rule before the first question, wherever they validate it until the upgrade ends. Respondents a 6.2 pod serves the survey to see it without the pre-selection. Only surveys saved with the action are affected, and only while 6.2 pods are still serving.

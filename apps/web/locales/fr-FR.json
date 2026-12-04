@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Les mots de passe ne correspondent pas",
         "success": {
           "heading": "Mot de passe réinitialisé avec succès",
+          "other_sessions_active": "Ton mot de passe a bien été modifié, mais nous n'avons pas pu déconnecter tous tes autres appareils. Connecte-toi avec ton nouveau mot de passe.",
           "text": "Vous pouvez maintenant vous connecter avec votre nouveau mot de passe."
         }
       },
@@ -4822,6 +4823,12 @@
           "or": "ou",
           "otherwise_go_to": "Sinon, aller à",
           "picture_n": "Image {n}",
+          "preselect_answer": "Présélectionner une réponse",
+          "preselect_answer_in": "Présélectionner {answer} dans {question}",
+          "preselect_answer_no_questions": "Aucune question à choix unique, à choix multiples ou à texte libre ne vient plus tard",
+          "preselect_answer_options": "Choisir des options",
+          "preselect_answer_question": "Choisir une question",
+          "preselect_answer_value": "Réponse",
           "question_column": "Question",
           "read_only": "Lecture seule",
           "read_only_hint": "Défini via l’API. L’onglet Flux peut l’afficher, mais pas encore le modifier.",
@@ -5540,6 +5547,7 @@
           "jump_to": "passer à {target}",
           "mark_low_quality": "marquer la réponse comme étant de faible qualité",
           "or": "ou",
+          "preselect_answer": "présélectionner {answer} dans {question}",
           "question": "question {id}",
           "question_named": "question « {name} »",
           "question_row": "question {id}, ligne « {row} »",

@@ -36,6 +36,7 @@
         "passwords_do_not_match": "Wachtwoorden komen niet overeen",
         "success": {
           "heading": "Wachtwoord succesvol gereset",
+          "other_sessions_active": "Je wachtwoord is gewijzigd, maar we hebben niet al je andere apparaten kunnen afmelden. Log in met je nieuwe wachtwoord.",
           "text": "U kunt nu inloggen met uw nieuwe wachtwoord"
         }
       },
@@ -4822,6 +4823,12 @@
           "or": "of",
           "otherwise_go_to": "Ga anders naar",
           "picture_n": "Afbeelding {n}",
+          "preselect_answer": "Antwoord vooraf selecteren",
+          "preselect_answer_in": "Selecteer {answer} vooraf in {question}",
+          "preselect_answer_no_questions": "Er komt geen vraag met enkele keuze, meerdere keuzes of vrije tekst meer achteraan",
+          "preselect_answer_options": "Kies opties",
+          "preselect_answer_question": "Kies een vraag",
+          "preselect_answer_value": "Antwoord",
           "question_column": "Vraag",
           "read_only": "Alleen-lezen",
           "read_only_hint": "Ingesteld via de API. Het tabblad Flow kan dit weergeven, maar nog niet bewerken.",
@@ -5540,6 +5547,7 @@
           "jump_to": "ga naar {target}",
           "mark_low_quality": "markeer het antwoord als Lage kwaliteit",
           "or": "of",
+          "preselect_answer": "selecteer {answer} vooraf in {question}",
           "question": "vraag {id}",
           "question_named": "vraag “{name}”",
           "question_row": "vraag {id}, rij “{row}”",

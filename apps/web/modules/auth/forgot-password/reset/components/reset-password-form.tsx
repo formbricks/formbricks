@@ -12,6 +12,10 @@ import {
 } from "@formbricks/types/errors";
 import { ZUserPassword } from "@formbricks/types/user";
 import { getV3ApiErrorMessage, getV3ApiErrorReason } from "@/modules/api/lib/v3-client";
+import {
+  RESET_OTHER_SESSIONS_ACTIVE,
+  RESET_OTHER_SESSIONS_PARAM,
+} from "@/modules/auth/forgot-password/reset/constants";
 import { completePasswordReset } from "@/modules/auth/lib/pre-login-api-client";
 import { PasswordChecks } from "@/modules/auth/signup/components/password-checks";
 import { Button } from "@/modules/ui/components/button";
@@ -56,8 +60,13 @@ export const ResetPasswordForm = () => {
       return;
     }
     try {
-      await completePasswordReset({ token, password: data.password });
-      router.push("/auth/forgot-password/reset/success");
+      const result = await completePasswordReset({ token, password: data.password });
+      // The password changed either way; the success page says so, and whether other devices are out.
+      router.push(
+        result?.otherSessionsSignedOut === false
+          ? `/auth/forgot-password/reset/success?${RESET_OTHER_SESSIONS_PARAM}=${RESET_OTHER_SESSIONS_ACTIVE}`
+          : "/auth/forgot-password/reset/success"
+      );
     } catch (error) {
       const reason = getV3ApiErrorReason(error, "");
       if (reason === PASSWORD_COMPROMISED_ERROR_CODE) {
