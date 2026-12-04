@@ -78,9 +78,9 @@ const releaseLock = async (key: CacheKey, token: string, label: TLockLabel): Pro
 };
 
 /**
- * Renews the lease under `token` until the returned stop is called, the lease is lost, or `maxHoldMs` has
- * passed. The holder's work can't be stopped from here, so a lost lease is logged: the next holder may then
- * run beside it.
+ * Renews the lease under `token` until the returned stop is called, the lease is lost, or a renewal to
+ * `maxHoldMs` is acknowledged (or that time has passed). The holder's work can't be stopped from here, so
+ * a lost lease is logged: the next holder may then run beside it.
  */
 const keepLeaseAlive = (
   key: CacheKey,
@@ -113,8 +113,11 @@ const keepLeaseAlive = (
       }
     } catch (error) {
       if (stopped) return;
-      // The lease may still stand; the next renewal comes before its TTL runs out.
+      // The lease may still stand: try again before its TTL runs out. A failed last renewal is retried
+      // too, each time only to the maximum hold, so one blip doesn't end the lease early.
       logger.warn({ ...loggableError(error), ...label.context }, `Could not renew the ${label.name}`);
+      schedule();
+      return;
     }
     if (isLast) {
       logger.warn(label.context, `Stopped renewing the ${label.name}: held for its maximum`);

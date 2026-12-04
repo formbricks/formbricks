@@ -64,7 +64,10 @@ const lockUnavailable = ({ requestId, instance }: TRequestContext): Response =>
 
 /**
  * Runs one whole 2FA operation (starting a setup, confirming it, turning 2FA off) holding the user's lock,
- * Better Auth's writes included, so two of them never interleave (ENG-7727): a start-over can't replace the
+ * Better Auth's writes included, so two of them never interleave while the lease is held (ENG-7727). The
+ * lease is renewed up to `TWO_FACTOR_OPERATION_LOCK_MAX_HOLD_MS`; an operation still running after it lost
+ * the lease (Redis lost it, or it ran past the maximum) can interleave with the next holder, and that loss
+ * is logged. Within the lease, a start-over can't replace the
  * secret a confirmation is verifying, and a removal can't delete the row between a confirmation's verify
  * and its flag write, which would leave 2FA on with no factor behind it. `operation` reads the account
  * itself, inside the lock, so it decides from what the previous operation left.

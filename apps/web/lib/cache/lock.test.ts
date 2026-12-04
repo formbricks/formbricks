@@ -209,7 +209,8 @@ describe("acquireLock", () => {
 describe("acquireLock with keepAlive", () => {
   const TTL_MS = 60_000;
   const KEEP_ALIVE = { ...REFUSE, ttlMs: TTL_MS, keepAlive: { maxHoldMs: 150_000 } };
-  const renewals = () => mocks.redisEval.mock.calls.filter(([script]) => String(script).includes("PEXPIRE"));
+  // Taking the lock goes through `tryLock`, so every script a held lock runs before its release is a renewal.
+  const renewals = () => mocks.redisEval.mock.calls;
 
   const held = async (options: Parameters<typeof acquireLock>[1] = KEEP_ALIVE) => {
     const lock = await acquireLock(KEY, options, LABEL);
@@ -235,14 +236,16 @@ describe("acquireLock with keepAlive", () => {
   });
 
   test("stops renewing once released", async () => {
-    const { lock } = await held();
+    const { lock, token } = await held();
     await vi.advanceTimersByTimeAsync(TTL_MS / 3);
     expect(renewals()).toHaveLength(1);
 
     await lock.release();
     await vi.advanceTimersByTimeAsync(TTL_MS * 5);
 
-    expect(renewals()).toHaveLength(1);
+    // One renewal, then the release; nothing after it.
+    expect(mocks.redisEval).toHaveBeenCalledTimes(2);
+    expect(mocks.redisEval).toHaveBeenLastCalledWith(expect.any(String), { keys: [KEY], arguments: [token] });
   });
 
   test("without keepAlive, never renews", async () => {
@@ -300,6 +303,49 @@ describe("acquireLock with keepAlive", () => {
       { userId: "user_1" },
       "Stopped renewing the test lock: held for its maximum"
     );
+    await lock.release();
+  });
+
+  // Stopping after a failed last renewal would end the lease a TTL after the one before it, short of the
+  // maximum hold, while the holder still runs.
+  test("retries a last renewal Redis didn't answer, each time only to the maximum hold", async () => {
+    const { lock, token } = await held();
+    mocks.redisEval
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1)
+      .mockResolvedValueOnce(1)
+      .mockRejectedValueOnce(new Error("socket timeout"));
+
+    await vi.advanceTimersByTimeAsync(300_000);
+
+    // The last renewal at 100 s fails; the retry at 120 s ends the lease at 150 s, and none follows.
+    expect(renewals().map(([, { arguments: args }]) => args)).toEqual([
+      [token, "60000"],
+      [token, "60000"],
+      [token, "60000"],
+      [token, "60000"],
+      [token, "50000"],
+      [token, "30000"],
+    ]);
+    expect(mocks.error).not.toHaveBeenCalled();
+    await lock.release();
+  });
+
+  test("stops retrying a failing renewal once the maximum hold has passed", async () => {
+    const { lock } = await held();
+    await vi.advanceTimersByTimeAsync(80_000);
+    mocks.redisEval.mockRejectedValue(new Error("socket timeout"));
+
+    await vi.advanceTimersByTimeAsync(300_000);
+
+    // Tried at 100, 120 and 140 s; at 160 s the 150 s maximum is over.
+    expect(renewals()).toHaveLength(7);
+    expect(mocks.warn).toHaveBeenLastCalledWith(
+      { userId: "user_1" },
+      "Stopped renewing the test lock: held for its maximum"
+    );
+    mocks.redisEval.mockResolvedValue(1);
     await lock.release();
   });
 });
