@@ -13,7 +13,7 @@ const SURVEY_LIST_PAGE_SIZE = 100;
 // Ceiling so a runaway cursor can't spin forever; covers 2,000 surveys, then the picker truncates.
 const SURVEY_LIST_MAX_PAGES = 20;
 
-interface TWorkflowSurveyOption extends TOutboundSurvey {
+export interface TWorkflowSurveyOption extends TOutboundSurvey {
   id: string;
   name: string;
   /** Only a link survey can be sent as a Send email survey link (ENG-7180). */

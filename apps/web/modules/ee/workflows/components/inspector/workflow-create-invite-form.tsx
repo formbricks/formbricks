@@ -23,6 +23,7 @@ import {
   WorkflowFieldLabel,
 } from "@/modules/ee/workflows/components/inspector/workflow-field";
 import { WorkflowStepNameField } from "@/modules/ee/workflows/components/inspector/workflow-step-name-field";
+import { WorkflowSurveySelect } from "@/modules/ee/workflows/components/inspector/workflow-survey-select";
 import { WorkflowVariableInput } from "@/modules/ee/workflows/components/inspector/workflow-variable-input";
 import { useWorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/use-workflow-variable-picker";
 import { useWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/components/workflow-email-authoring-context";
@@ -46,7 +47,6 @@ import {
   toWorkflowVariableToken,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import { isSurveyVisibilityEnabledAtom, workflowDefinitionAtom } from "@/modules/ee/workflows/state/editor";
-import { RestrictedSurveyHint } from "@/modules/survey/visibility/components/restricted-survey-hint";
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
@@ -187,9 +187,16 @@ export const WorkflowCreateInviteForm = ({
         </WorkflowFieldLabel>
       }
       description={t("workspace.workflows.create_invite_survey_description")}>
-      <Select
-        value={config.surveyId || undefined}
-        disabled={!isEditable || surveyOptions.isLoading}
+      <WorkflowSurveySelect
+        id={`workflow-invite-survey-${node.id}`}
+        value={config.surveyId}
+        surveys={linkSurveys}
+        isLoading={surveyOptions.isLoading}
+        disabled={!isEditable}
+        isInvalid={Boolean(surveyError)}
+        errorId={`workflow-invite-survey-${node.id}-error`}
+        placeholder={t("workspace.workflows.create_invite_survey_placeholder")}
+        emptyText={t("workspace.workflows.create_invite_survey_empty")}
         onValueChange={(surveyId) =>
           // Fields and questions belong to the previous survey.
           updateConfig({
@@ -199,37 +206,8 @@ export const WorkflowCreateInviteForm = ({
               (parameter) => parameter.key !== WORKFLOW_INVITE_PREFILL_KEY
             ),
           })
-        }>
-        <SelectTrigger
-          id={`workflow-invite-survey-${node.id}`}
-          aria-invalid={Boolean(surveyError)}
-          className={cn("h-10 bg-white", surveyError && "border-red-500")}>
-          <SelectValue placeholder={t("workspace.workflows.create_invite_survey_placeholder")} />
-        </SelectTrigger>
-        <SelectContent>
-          {linkSurveys.length === 0 ? (
-            <div className="px-3 py-2 text-sm text-slate-500">
-              {surveyOptions.isLoading
-                ? t("common.loading")
-                : t("workspace.workflows.create_invite_survey_empty")}
-            </div>
-          ) : (
-            linkSurveys.map((survey) => {
-              const isRestrictedPick = isRestrictedSurveyPick(isSurveyVisibilityEnabled, survey, [
-                config.surveyId,
-              ]);
-              return (
-                <SelectItem key={survey.id} value={survey.id} disabled={isRestrictedPick}>
-                  <span className="flex items-center gap-x-2">
-                    {survey.name}
-                    {isRestrictedPick && <RestrictedSurveyHint kind="restricted" />}
-                  </span>
-                </SelectItem>
-              );
-            })
-          )}
-        </SelectContent>
-      </Select>
+        }
+      />
       {surveyError ? (
         <WorkflowFieldError id={`workflow-invite-survey-${node.id}-error`}>{surveyError}</WorkflowFieldError>
       ) : null}
