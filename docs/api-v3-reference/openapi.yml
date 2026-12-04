@@ -327,10 +327,7 @@ paths:
         must be declared in `languages`; undeclared locale keys return `unsupported_locale` in
         `invalid_params` instead of silently mutating workspace languages.
 
-        `blocks[].id` and `variables[].id` are stable public identifiers. They may be omitted on
-        create, in which case the server generates cuid2 ids. If the same create request needs to
-        reference a block or variable from logic, provide explicit valid ids and use those references
-        consistently.
+        Ids are stable public identifiers. Every structural id may be omitted on create and the server generates it: blocks, elements, options, matrix rows and columns, endings, variables, logic rules, conditions, actions and validation rules. Block, ending, variable, logic, condition and action ids use lowercase letters a-z and digits 0-9 only (no capitals, `_` or `-`). If the same request needs to reference something from logic or a jump, send an explicit valid id for it and use that id consistently.
 
         For normal sequential surveys, omit `logic` and `logicFallback`. `logicFallback` is only valid
         when the same block has at least one `logic` rule; otherwise the API returns
@@ -1232,7 +1229,7 @@ paths:
 
         For MCP and AI-agent workflows, fetch the current survey first, modify only the intended
         top-level fields, call `/api/v3/surveys/validate` with `operation: patch` for preflight, then
-        submit the same patch here. Missing ids in replaced arrays are treated as deletions. Variable
+        submit the same patch here. Missing ids in replaced arrays are treated as deletions. Logic rules, conditions, actions and validation rules sent without an id get a generated one; blocks, elements, options, matrix rows and columns, endings and variables must keep their ids, because stored data is keyed by them (answers, response endings, variable values, the record of which blocks a respondent saw, start-at links). Variable
         name renames are allowed but may be destructive for downstream exports or integrations.
         Element id changes are rejected once the survey and element are no longer drafts.
 
@@ -1457,6 +1454,8 @@ paths:
         Edits a survey's blocks in place — update, insert or remove whole blocks without resending the ones you are not changing. Operations apply in order against a single snapshot and are applied atomically: either all of them land or none do.
 
         Blocks are addressed by id, never by position, so a concurrent edit cannot silently redirect an operation onto a different block. An `update` replaces the target block entirely, the same whole-subtree rule `PATCH /api/v3/surveys/{surveyId}` uses, and the replacement must carry every language the survey has configured.
+
+        An inserted block is new, so every id it leaves out is generated: the block's and its elements', options', rules' and conditions'. An `update` gets generated ids only for its logic rules, conditions, actions and validation rules; its elements, options, matrix rows and columns must keep their ids, because collected answers are keyed by them.
 
         Pass `expectedUpdatedAt` (the `updatedAt` from your last read) to make the write conditional; see the **409** response. `x-api-key` or a Bearer token.
       tags:
@@ -9894,7 +9893,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         leftOperand:
           $ref: '#/components/schemas/SurveyDynamicReference'
         operator:
@@ -9944,7 +9943,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         connector:
           type: string
           enum:
@@ -10155,7 +10154,7 @@ components:
     SurveyOptionsCopiedFrom:
       type: string
       minLength: 1
-      description: 'Copied options: the id of an earlier element whose options this element copies ("only the brands you know"). Choices copy from a single select, multi select or ranking; pictures from a picture selection (matrix rows are not copied: give rows a `showIf` on the source instead). Write the copies yourself: each copied option keeps the source option''s `id` and `code`, and carries a `showIf` "picked in the source" (`includesOneOf` with its own id, or `equals` when the source is a single select), so the element offers exactly the options picked there. Copied codes follow the source''s: a code sent for a copy is replaced by the source option''s. Fixed options next to the copies (such as "None of these", id `none`) get the next code free in every linked element. The source must exist (`dangling_reference`), sit in an earlier block or above this element on its block (`misordered_reference`), and have options of the same kind (`invalid_reference`). To bring in options the source gained later, add them the same way.'
+      description: 'Copied options: the id of an earlier element whose options this element copies ("only the brands you know"). Choices copy from a single select, multi select or ranking; pictures from a picture selection (matrix rows are not copied: give rows a `showIf` on the source instead). Leave `choices` out, or send only the reserved `other` / `none`, and the server writes the copies for an element the write adds (create, PATCH and block edits alike); an element already in the survey, or one that sends any other option, is left exactly as sent, so you can also write the copies yourself. One write may have the server fill at most 10,000 options in all (`limit_exceeded`). Each copied option keeps the source option''s `id` and `code`, and carries a `showIf` "picked in the source" (`includesOneOf` with its own id, or `equals` when the source is a single select), so the element offers exactly the options picked there. Copied codes follow the source''s: a code sent for a copy is replaced by the source option''s. Fixed options next to the copies (such as "None of these", id `none`) get the next code free in every linked element. The source must exist (`dangling_reference`), sit in an earlier block or above this element on its block (`misordered_reference`), and have options of the same kind (`invalid_reference`); these are reported at `optionsCopiedFrom`. To bring in options the source gained later, add them the same way.'
     SurveyAnswerCode:
       type: string
       maxLength: 20
@@ -10454,6 +10453,21 @@ components:
             calHost:
               type: string
       unevaluatedProperties: false
+    SurveyMatrixRowsShownIf:
+      type: object
+      writeOnly: true
+      required:
+        - element
+        - columnId
+      properties:
+        element:
+          type: string
+          description: Id of an earlier matrix (an earlier block, or above this matrix on its block).
+        columnId:
+          type: string
+          description: Id of one of that matrix's columns.
+      additionalProperties: false
+      description: 'Write-only shorthand ("rate the brands you use"): show each row of this matrix only when the same row of the earlier matrix `element` was answered with `columnId`. The server writes the equivalent row `showIf` on every row (operator `equals`, left operand `meta.rowId` = the row''s id, right operand `columnId`) and does not store this key, so reads return plain row show-ifs. "The same row" is the row with the same id: give this matrix the source''s row ids. Accepted on create, PATCH and block edits. A missing source is `dangling_reference`, a source below this matrix `misordered_reference`, and a source that is not a matrix, an unknown column or a row the source lacks `invalid_reference`, each at its exact path; a row that also sends its own `showIf` is refused. Expanded rows count against the same per-write limit of 10,000 server-filled options as `optionsCopiedFrom` (`limit_exceeded`).'
     SurveyMatrixElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -10480,6 +10494,8 @@ components:
               $ref: '#/components/schemas/SurveyShuffleOption'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
+            rowsShownIf:
+              $ref: '#/components/schemas/SurveyMatrixRowsShownIf'
       unevaluatedProperties: false
     SurveyToggleInputConfig:
       type: object
@@ -10823,14 +10839,14 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
             - calculate
         variableId:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: The computed field's `storageKey` (a legacy variable id).
         operator:
           type: string
@@ -10870,7 +10886,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -10889,14 +10905,14 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
             - jumpToBlock
         target:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Target block id or ending id.
       additionalProperties: false
     SurveyMarkLowQualityAction:
@@ -10908,7 +10924,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -10925,7 +10941,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         objective:
           type: string
           enum:
@@ -11001,7 +11017,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
         conditions:
           $ref: '#/components/schemas/SurveyConditionGroup'
         actions:
@@ -11022,7 +11038,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable block id.
         name:
           type: string
@@ -11038,7 +11054,7 @@ components:
             $ref: '#/components/schemas/SurveyBlockLogic'
         logicFallback:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: |
             Block or ending id used when no logic condition matches. Only valid when this same block
             has at least one `logic` rule; omit it for normal sequential flow.
@@ -11060,7 +11076,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable ending id. `jumpToBlock.target` may point to this id.
         type:
           type: string
@@ -11098,7 +11114,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable ending id. `jumpToBlock.target` may point to this id.
         type:
           type: string
@@ -11160,7 +11176,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable variable id referenced from logic.
         name:
           type: string
@@ -11191,7 +11207,7 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: Stable variable id referenced from logic.
         name:
           type: string
@@ -12240,8 +12256,7 @@ components:
     CreateSurveyBlock:
       type: object
       description: |
-        Block accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the
-        server. Provide an explicit cuid2 id when logic in the same request needs to jump to this block.
+        Block accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the server, as may every id inside the block (see `CreateSurveyRequest`). Send an explicit id when logic in the same request needs to jump to this block.
         For normal sequential flow, omit `logic` and `logicFallback`. `logicFallback` is only valid
         when this same block has at least one `logic` rule.
       required:
@@ -12250,8 +12265,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable block id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable block id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           minLength: 1
@@ -12266,7 +12281,7 @@ components:
             $ref: '#/components/schemas/SurveyBlockLogic'
         logicFallback:
           type: string
-          format: cuid2
+          pattern: ^[0-9a-z]+$
           description: |
             Block or ending id used when no logic condition matches. Only valid when this same block
             has at least one `logic` rule; omit it for normal sequential flow.
@@ -12288,8 +12303,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable variable id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable variable id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -12312,8 +12327,8 @@ components:
       properties:
         id:
           type: string
-          format: cuid2
-          description: Optional stable variable id. Generated when omitted.
+          pattern: ^[0-9a-z]+$
+          description: Optional stable variable id (lowercase letters a–z and digits 0–9 only). Generated when omitted.
         name:
           type: string
           pattern: ^[a-z][a-z0-9_]*$
@@ -12332,9 +12347,7 @@ components:
         - $ref: '#/components/schemas/CreateSurveyNumberVariable'
         - $ref: '#/components/schemas/CreateSurveyTextVariable'
       description: |
-        Survey variable accepted by `POST /api/v3/surveys`. `id` may be omitted and will be
-        generated by the server. Provide an explicit cuid2 id when logic in the same request needs
-        to reference this variable.
+        Survey variable accepted by `POST /api/v3/surveys`. `id` may be omitted and will be generated by the server. Send an explicit id when logic in the same request needs to reference this variable.
     SurveyEmbeddedFieldInput:
       type: object
       description: |
@@ -12397,8 +12410,7 @@ components:
         `zh-Hans-CN`. Non-default locale keys must be declared in `languages`; undeclared locale
         keys in metadata, welcome cards, blocks, or endings are rejected with `unsupported_locale`.
 
-        `blocks[].id` and `variables[].id` may be omitted on create and will be generated by the
-        server. Provide explicit cuid2 ids when other fields in the same request reference them.
+        Every id may be omitted on create and is generated by the server: blocks, elements, choices and picture choices, matrix rows and columns, endings, variables, logic rules, condition groups, conditions, actions and validation rules. The element, choice, ending and logic schemas this request shares with `PATCH` and the survey resource list `id` as required; on create it is optional all the same. Send an id when something else in the same request points at it (a jump target, a condition operand, `optionsCopiedFrom`). Element ids allow letters, digits, `_` and `-` and may not be a reserved link parameter; option ids are any string; every other id is lowercase letters a–z and digits 0–9 only.
         For normal sequential flow, omit `logicFallback`. It is only valid together with a non-empty
         `logic` array on the same block.
       required:

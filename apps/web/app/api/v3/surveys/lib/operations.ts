@@ -1,5 +1,4 @@
 import "server-only";
-import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
@@ -79,6 +78,7 @@ import {
 import { getV3SurveyCreateInputInvalidParamsForDocument } from "../create-input";
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
+import { fillMissingBlockIds } from "../generated-ids";
 import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
 import {
   type TV3SurveyWritePrecondition,
@@ -1473,19 +1473,19 @@ function isPlainObjectBody(value: unknown): value is Record<string, unknown> {
 }
 
 /**
- * Mint ids for inserted blocks that omit one, matching `create_survey`, which generates block ids via
- * `addGeneratedCreateIds`. Without this the two surfaces disagree — create invents ids for you, insert
- * 422s — and since every block id a caller has seen is server-generated, omitting it is the natural
- * assumption. An explicit id is still honoured: it is the only way for a later op in the same request
- * to anchor `position.after` on a block this one inserts.
+ * Mint every id an inserted block leaves out — the block's, and its elements', options', rules' and
+ * conditions' (ENG-7264) — exactly as `create_survey` does for a new survey. An inserted block is new
+ * by construction, so nothing stored can be keyed by an id it lacks. An explicit id is still honoured:
+ * it is the only way for a later op in the same request to anchor `position.after` on a block this
+ * one inserts, or for a condition to name an element. An `update` gets only the structural ids
+ * (logic, conditions, actions, validation rules) from the PATCH normalizer: see `generated-ids.ts`.
  *
  * Done here rather than in the Zod body so the schema stays a plain object: the MCP input schema
- * extends it with `surveyId`, and wrapping it in a preprocess pipe breaks `.extend()`.
+ * extends it with `surveyId`, and wrapping it in a preprocess pipe breaks `.extend()`. Idempotent: a
+ * second pass over a filled block changes nothing.
  */
 export function withGeneratedInsertIds(ops: TV3SurveyBlockOp[]): TV3SurveyBlockOp[] {
-  return ops.map((op) =>
-    op.op === "insert" && op.block.id === undefined ? { ...op, block: { ...op.block, id: createId() } } : op
-  );
+  return ops.map((op) => (op.op === "insert" ? { ...op, block: fillMissingBlockIds(op.block, "new") } : op));
 }
 
 type TEditableBlocksRead =

@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test, vi } from "vitest";
 import { z } from "zod";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
+import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_ENDINGS,
@@ -360,11 +361,22 @@ describe("Mark as low quality discoverability (ENG-6933)", () => {
       properties: Record<string, { description?: string }>;
     };
 
-    expect(blocks).toContain('{ "id": "<cuid2>", "objective": "markLowQuality" }');
+    expect(blocks).toContain('{ "objective": "markLowQuality" }');
     expect(blocks).toContain("Low quality");
     expect(advertised.properties.startLogic.description).toContain(
       "`markLowQuality` with no target, which marks the response Low quality"
     );
+  });
+});
+
+describe("validation rule discoverability (ENG-7264)", () => {
+  test("the blocks description lists every element type's rule types from the shared map", () => {
+    const description = surveyAndFeedbackSchemas.ZMcpCreateSurveyInput.shape.blocks.description ?? "";
+
+    for (const [elementType, rules] of Object.entries(APPLICABLE_RULES)) {
+      if (rules.length > 0) expect(description).toContain(`${elementType}: ${rules.join(", ")}`);
+    }
+    expect(description).toContain("ranking: minRanked, maxRanked, rankAll");
   });
 });
 

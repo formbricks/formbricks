@@ -2599,3 +2599,165 @@ describe("Maximum ranked on the v3 survey document (ENG-7428)", () => {
     );
   });
 });
+
+describe("prepareV3SurveyPatchInput fills copies only for questions new to the survey (ENG-7264)", () => {
+  const label = (text: string) => ({ default: text });
+  const known = {
+    id: "known",
+    type: "multipleChoiceMulti",
+    headline: label("Which brands do you know?"),
+    required: true,
+    choices: [
+      { id: "acme", label: label("Acme") },
+      { id: "globex", label: label("Globex") },
+    ],
+  };
+  // Someone deleted the copies by hand and kept only `other` and `none`: later writes leave that alone.
+  const trimmed = {
+    id: "trimmed",
+    type: "multipleChoiceSingle",
+    headline: label("Which one do you like best?"),
+    required: true,
+    optionsCopiedFrom: "known",
+    choices: [
+      { id: "other", label: label("Something else") },
+      { id: "none", label: label("None of these") },
+    ],
+  };
+  const blockA = { id: "clbkaaaa000000000000000000", name: "Brands", elements: [known] };
+  const blockB = { id: "clbkbbbb000000000000000000", name: "Favourite", elements: [trimmed] };
+  const blockC = {
+    id: "clbkcccc000000000000000000",
+    name: "Comments",
+    elements: [{ id: "comments", type: "openText", headline: label("Anything else?"), required: false }],
+  };
+  const storedSurvey = {
+    ...survey,
+    languages: [survey.languages[1]],
+    blocks: [blockA, blockB, blockC],
+  } as unknown as TSurvey;
+
+  const elementIn = (document: TV3SurveyDocument, id: string) =>
+    document.blocks.flatMap((block) => block.elements).find((element) => element.id === id);
+  const choiceIds = (element: unknown) =>
+    (element as { choices?: { id: string }[] } | undefined)?.choices?.map((choice) => choice.id);
+  const asSent = (block: object) => JSON.parse(JSON.stringify(block).replaceAll('"default"', '"en-US"'));
+
+  test("an unrelated edit leaves a stored question with deleted copies unchanged", () => {
+    const renamed = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [asSent(blockA), { ...asSent(blockB), name: "Renamed" }, asSent(blockC)],
+    });
+
+    expect(renamed.ok).toBe(true);
+    expect(renamed.ok && choiceIds(elementIn(renamed.document, "trimmed"))).toEqual(["other", "none"]);
+  });
+
+  test("a reorder leaves a stored question with deleted copies unchanged", () => {
+    const reordered = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [asSent(blockC), asSent(blockA), asSent(blockB)],
+    });
+
+    expect(reordered.ok).toBe(true);
+    expect(reordered.ok && choiceIds(elementIn(reordered.document, "trimmed"))).toEqual(["other", "none"]);
+  });
+
+  test("a question the patch adds gets its copies", () => {
+    const added = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [
+        asSent(blockA),
+        {
+          ...asSent(blockB),
+          elements: [
+            ...asSent(blockB).elements,
+            {
+              id: "ranked",
+              type: "ranking",
+              headline: { "en-US": "Rank them" },
+              required: true,
+              optionsCopiedFrom: "known",
+            },
+          ],
+        },
+        asSent(blockC),
+      ],
+    });
+
+    expect(added.ok).toBe(true);
+    expect(added.ok && choiceIds(elementIn(added.document, "ranked"))).toEqual(["acme", "globex"]);
+    expect(added.ok && choiceIds(elementIn(added.document, "trimmed"))).toEqual(["other", "none"]);
+  });
+
+  test("refuses questions it adds once their copies pass the server-fill budget", () => {
+    const wide = {
+      ...asSent(blockA),
+      elements: [
+        {
+          id: "wide",
+          type: "multipleChoiceMulti",
+          headline: { "en-US": "Wide" },
+          required: false,
+          choices: Array.from({ length: 100 }, (_, index) => ({
+            id: `w${String(index)}`,
+            label: { "en-US": `Option ${String(index)}` },
+          })),
+        },
+        ...asSent(blockA).elements,
+      ],
+    };
+    const targets = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        id: `clbkt${String(index).padStart(21, "0")}`,
+        name: `Target ${String(index)}`,
+        elements: [
+          {
+            id: `target${String(index)}`,
+            type: "multipleChoiceSingle",
+            headline: { "en-US": "Target" },
+            required: false,
+            optionsCopiedFrom: "wide",
+          },
+        ],
+      }));
+    const patch = (count: number) =>
+      prepareV3SurveyPatchInput(storedSurvey, {
+        blocks: [wide, asSent(blockB), asSent(blockC), ...targets(count)],
+      });
+
+    expect(patch(100).ok).toBe(true);
+    const over = patch(101);
+    expect(over.ok).toBe(false);
+    expect(!over.ok && over.validation.invalidParams).toEqual([
+      expect.objectContaining({ name: "blocks.103.elements.0.optionsCopiedFrom", code: "limit_exceeded" }),
+    ]);
+  });
+
+  test("a new question copying from a later one is reported at its optionsCopiedFrom", () => {
+    const misordered = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [
+        {
+          ...asSent(blockA),
+          elements: [
+            {
+              id: "early",
+              type: "ranking",
+              headline: { "en-US": "Rank them" },
+              required: true,
+              optionsCopiedFrom: "trimmed",
+            },
+            ...asSent(blockA).elements,
+          ],
+        },
+        asSent(blockB),
+        asSent(blockC),
+      ],
+    });
+
+    expect(misordered.ok).toBe(false);
+    expect(!misordered.ok && misordered.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "blocks.0.elements.0.optionsCopiedFrom",
+        code: "misordered_reference",
+      }),
+    ]);
+  });
+});

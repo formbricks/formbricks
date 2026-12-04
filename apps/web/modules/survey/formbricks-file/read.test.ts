@@ -20,7 +20,12 @@ import {
   FORMBRICKS_FILE_MAX_SURVEY_BYTES,
   FORMBRICKS_FILE_MAX_TEXT_CHARS,
 } from "./limits";
-import { readFormbricksFile, readFormbricksFileContent, upgradeFormbricksFile } from "./read";
+import {
+  readFormbricksFile,
+  readFormbricksFileContent,
+  readFormbricksFileUpdateContent,
+  upgradeFormbricksFile,
+} from "./read";
 
 vi.mock("server-only", () => ({}));
 
@@ -708,6 +713,26 @@ describe("readFormbricksFileContent", () => {
       readFormbricksFileContent({ survey: { ...survey(), name: 42 }, references: references() })
     );
     expect(refusal.invalidParams).toEqual([expect.objectContaining({ name: "survey.name" })]);
+  });
+});
+
+describe("readFormbricksFileUpdateContent (ENG-7264)", () => {
+  const withoutIds = () => {
+    const { id: _blockId, ...block } = survey().blocks[0];
+    const { id: _elementId, ...element } = block.elements[0];
+    return { ...survey(), blocks: [{ ...block, elements: [element] }] };
+  };
+
+  test("a file imported as a new survey may leave its ids out", () => {
+    expect(() => readFormbricksFileContent({ survey: withoutIds(), references: references() })).not.toThrow();
+  });
+
+  test("a file that replaces a stored survey must keep its block and question ids", () => {
+    const refusal = refusalOf(() =>
+      readFormbricksFileUpdateContent({ survey: withoutIds(), references: references() })
+    );
+    // Block ids stay optional in the file shape; the patch the update becomes refuses a missing one.
+    expect(refusal.invalidParams.map((param) => param.name)).toContain("survey.blocks.0.elements.0.id");
   });
 });
 

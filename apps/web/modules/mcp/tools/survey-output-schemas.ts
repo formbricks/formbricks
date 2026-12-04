@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ZSurveyStatus, ZSurveyVisibility } from "@formbricks/types/surveys/types";
 import type { TV3SurveyGenerateResult } from "@/app/api/v3/surveys/generate/service";
+import type { TV3SurveyImportTextResult } from "@/app/api/v3/surveys/import-text/operations";
 import { mcpToolOutput } from "./output-schemas";
 
 /**
@@ -26,6 +27,31 @@ export const ZMcpGeneratedSurveyOutput = mcpToolOutput(
         .loose(),
     })
     .loose() satisfies z.ZodType<Omit<TV3SurveyGenerateResult, "payload"> & { payload: unknown }>
+);
+
+const ZMcpDraftValidation = z
+  .object({
+    valid: z.boolean(),
+    invalid_params: z.array(z.object({ name: z.string(), reason: z.string() }).loose()),
+    languages: z.array(z.object({ code: z.string(), default: z.boolean(), enabled: z.boolean() }).loose()),
+  })
+  .loose();
+
+/**
+ * `import_survey_text`'s draft (ENG-7264): the same opaque create body and verdict as a generated draft,
+ * plus the import report, which says what the text held that the draft could not (opaque: its shape is
+ * the editor's import report, read by the agent, not branched on).
+ */
+export const ZMcpImportedSurveyTextOutput = mcpToolOutput(
+  z
+    .object({
+      payload: z.record(z.string(), z.unknown()),
+      report: z.record(z.string(), z.unknown()),
+      validation: ZMcpDraftValidation,
+    })
+    .loose() satisfies z.ZodType<
+    Omit<TV3SurveyImportTextResult, "payload" | "report"> & { payload: unknown; report: unknown }
+  >
 );
 
 /**

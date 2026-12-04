@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ZId } from "@formbricks/types/common";
+import { SURVEY_STRUCTURE_ID_RULE, ZId } from "@formbricks/types/common";
 import { ZCustomCssScope } from "@formbricks/types/custom-css";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import {
@@ -14,6 +14,7 @@ import {
   ZSurveyType,
   ZSurveyVisibility,
 } from "@formbricks/types/surveys/types";
+import { APPLICABLE_RULES } from "@formbricks/types/surveys/validation-rules";
 import {
   MAX_FEEDBACK_RECORDS_PER_BATCH,
   ZV3FeedbackRecordCreateBodyFields,
@@ -28,6 +29,7 @@ import type { TV3FeedbackRecord } from "@/app/api/v3/feedbackRecords/lib/seriali
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { ZV3SurveyEmbeddedField } from "@/app/api/v3/surveys/embedded-fields";
 import { ZV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
+import { ZV3SurveyImportTextBody } from "@/app/api/v3/surveys/import-text/schemas";
 import {
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_EMBEDDED_FIELDS,
@@ -153,6 +155,9 @@ export const ZMcpListSurveysInput = z
   })
   .strict();
 
+/** Longest block id `get_survey` accepts in `blockIds`; generated ids are 24–32 characters. */
+const MCP_SURVEY_BLOCK_ID_MAX_LENGTH = 255;
+
 export const ZMcpGetSurveyInput = z
   .object({
     surveyId: z.cuid2().describe("Survey ID to fetch."),
@@ -160,6 +165,18 @@ export const ZMcpGetSurveyInput = z
       max: MCP_MAX_LANGUAGE_CODES,
       description: "Optional language codes or configured aliases used to filter translatable survey fields.",
     }).optional(),
+    // Bounded per id too: unknown ids are echoed back in `blockFilter.missing`.
+    blockIds: lengthBoundedArray(z.string().trim().min(1).max(MCP_SURVEY_BLOCK_ID_MAX_LENGTH), {
+      max: V3_SURVEY_MAX_BLOCKS,
+      description:
+        "Optional block ids: return only these blocks, in survey order. `blockFilter` (next to `data`) gives the survey's `blockCount` and any `missing` ids. A filtered survey is not whole: change its blocks with edit_survey_blocks, never by sending them back as patch_survey's `blocks`, which would delete the rest.",
+    }).optional(),
+    response_format: z
+      .enum(["full", "outline"])
+      .default("full")
+      .describe(
+        "full (default) returns the v3 survey resource. outline returns only its structure: id, name, type, status, updatedAt, defaultLanguage, each block's id, name, show-if condition count, logic rule and condition counts and elements (id, type, code, headline cut to 80 characters, required, option counts, optionsCopiedFrom, show-if condition and validation rule counts), the endings' ids and types and the start rule count."
+      ),
   })
   .strict();
 
@@ -287,11 +304,42 @@ const SURVEY_LOGIC_DESCRIPTION = [
   })}.`,
 ].join(" ");
 
+/**
+ * Which ids the server mints (ENG-7264 #4, `apps/web/app/api/v3/surveys/generated-ids.ts`) and the rule
+ * the structural ones follow. "cuid2" made agents invent fake cuid2s or send `blk_a1`.
+ */
+const SURVEY_ID_RULES_DESCRIPTION = [
+  "every id is optional on create_survey and in an inserted block — the server generates the ids of blocks,",
+  "elements, options, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
+  "leave out. Send an id only when something in the same call refers to it (a jump target, a condition operand,",
+  "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, blocks, elements, options,",
+  "matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
+  "endings, variable values, the record of which blocks a respondent saw and start-at links are keyed by them;",
+  "rule, condition, action and validation-rule ids are still generated. Element ids allow letters, digits, `_`",
+  "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...); option ids are any",
+  `string; block, ending, variable, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
+].join(" ");
+
+/**
+ * Which validation rule types each element type takes (ENG-7264 #3), read from `APPLICABLE_RULES` so the
+ * list cannot drift from what the editor offers. Agents guessed names (`maxRanks`) without it.
+ */
+const SURVEY_VALIDATION_RULES_DESCRIPTION = [
+  "Validation: an element may carry `validation: { logic: and|or, rules: [{ type, params, field? }] }`.",
+  "Rule types by element type:",
+  `${Object.entries(APPLICABLE_RULES)
+    .filter(([, rules]) => rules.length > 0)
+    .map(([elementType, rules]) => `${elementType}: ${rules.join(", ")}`)
+    .join("; ")}.`,
+  "Other element types take no validation rules. An `openText` rule should suit its `inputType` (the value rules",
+  "for `number`), and an `address` or `contactInfo` rule names its sub-field in `field`.",
+].join(" ");
+
 const SURVEY_BLOCKS_DESCRIPTION = [
-  "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id, type, headline, ... }`,",
+  "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id?, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
-  "Element ids are caller-supplied and become immutable once the survey leaves draft; block ids are",
-  "generated when omitted. Every element except `cta` may carry an optional `code` (the question code",
+  `Ids: ${SURVEY_ID_RULES_DESCRIPTION}`,
+  "Element ids become immutable once the survey leaves draft. Every element except `cta` may carry an optional `code` (the question code",
   "used in exports and links), and every choice, matrix row/column and picture choice an optional `code`",
   "(the answer code). Codes start with a lowercase letter (answer codes may start with a digit) followed",
   "by lowercase letters, digits and `_`, with no `__` and no trailing `_`, at most 30 (question) or 20",
@@ -326,23 +374,30 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   '`doesNotIncludeAllOf` with option ids ("was ranked").',
   'Copied options ("only the brands you know"): a single select, multi select or ranking may set',
   "`optionsCopiedFrom` to the id of an earlier choice element (earlier block, or above it in the same block), and",
-  "a picture selection to an earlier picture selection. Write the copies yourself: each copied option keeps the",
+  "a picture selection to an earlier picture selection. Leave `choices` out (or send only the fixed `other` /",
+  "`none` options) and the server writes the copies for a question this write adds (create_survey, patch_survey",
+  "and edit_survey_blocks alike); a question already in the survey, or one that sends any other option, is left",
+  "as sent. One write may have the server fill at most 10,000 options in all. A copy keeps the",
   'source option\'s `id` and `code` and carries the show-if "picked in the source":',
   '`{ "connector": "and", "conditions": [{ "leftOperand": { "type": "element", "value": "<source id>" },',
   '"operator": "includesOneOf", "rightOperand": { "type": "static", "value": ["<same option id>"] } }] }`',
   "(`equals` with the id as a string when the source is a single select). Fixed options may sit next to the copies,",
   'such as "None of these" with id `none`; their codes are filled with the next code free in both elements, and a',
-  "copy's code always follows its source's. Matrix rows are never copied: give them a row `showIf` instead.",
+  "copy's code always follows its source's. Matrix rows are never copied: give them a row `showIf` instead, or set",
+  '`rowsShownIf: { "element": "<earlier matrix id>", "columnId": "<its column id>" }` on the matrix and give it the',
+  "source's row ids: each row is then shown only when the same row of that matrix was answered with that column",
+  "(the server writes the row show-ifs; the key is not stored).",
   "Block rules (`logic`) run when the block is submitted; their actions are `jumpToBlock` (a block or ending id),",
   "`requireAnswer` (a later element id), `calculate` (set a computed field) and `markLowQuality`,",
-  '`{ "id": "<cuid2>", "objective": "markLowQuality" }` with no target: when the rule fires the response is marked',
+  '`{ "objective": "markLowQuality" }` with no target: when the rule fires the response is marked',
   "Low quality, as a reviewer would mark it (it leaves the Analysis export and Dashboards and can be restored);",
   "the respondent sees nothing and carries on. `preselectAnswer` opens a later question with an answer already",
-  'given: `{ "id": "<cuid2>", "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices",',
+  'given: `{ "objective": "preselectAnswer", "target": "<element id>", "value": { "type": "choices",',
   '"choiceIds": ["<option id>"] } }` for a multipleChoiceSingle (exactly one, never `other`) or multipleChoiceMulti,',
   '`"value": { "type": "static", "value": "<text>" }` for an openText (a number as text when it takes a number).',
   "Option ids, not labels, so it works in every language. The respondent can change it; the response stores only",
   "what they submit, so a question on a page they never see stays unanswered. It never sets a computed field.",
+  SURVEY_VALIDATION_RULES_DESCRIPTION,
   `Example block: ${JSON.stringify(SURVEY_BLOCK_EXAMPLE)}`,
   SURVEY_LOGIC_DESCRIPTION,
 ].join(" ");
@@ -354,7 +409,7 @@ const SURVEY_BLOCKS_DESCRIPTION = [
 const START_LOGIC_DESCRIPTION = [
   "Rules before the first question (`startLogic`): run as soon as the survey loads, before the welcome card,",
   "and also when a start-at link skips ahead. Same rule shape as `blocks[].logic`:",
-  "`{ id, conditions: { id, connector: and|or, conditions[] }, actions[] }`, ids cuid2.",
+  "`{ id?, conditions: { id?, connector: and|or, conditions[] }, actions[] }`, ids generated when omitted.",
   "Allowed actions: `jumpToBlock` to a block id, or to an ending id to screen the respondent out (they see only",
   "that ending, and a finished response is stored that counts as completed), `calculate` to set a",
   "computed field (variable), and `markLowQuality` with no target, which marks the response Low quality with",
@@ -365,9 +420,9 @@ const START_LOGIC_DESCRIPTION = [
   "Conditions and values may read `hiddenField` (URL parameters), `variable` and `reserved` operands only:",
   "nothing has been answered yet, so an `element` operand is refused. The first jump wins; every calculate",
   "runs; with no jump the respondent goes to the first block (or the start-at target).",
-  'Example: [{ "id": "<cuid2>", "conditions": { "id": "<cuid2>", "connector": "and", "conditions": [{ "id": "<cuid2>",',
+  'Example: [{ "conditions": { "connector": "and", "conditions": [{',
   '"leftOperand": { "type": "hiddenField", "value": "panel_id" }, "operator": "isNotSet" }] },',
-  '"actions": [{ "id": "<cuid2>", "objective": "jumpToBlock", "target": "<ending id>" }] }].',
+  '"actions": [{ "objective": "jumpToBlock", "target": "<ending id>" }] }].',
 ].join(" ");
 
 /**
@@ -376,8 +431,8 @@ const START_LOGIC_DESCRIPTION = [
  */
 export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
   "Typed Embedded Data fields: `{ storageKey?, key?, name, source, dataType?, defaultValue?, locked? }`.",
-  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, a cuid2",
-  "generated when omitted; dataType string, number, boolean or date — a date is set with a Set value",
+  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, lowercase",
+  "a–z and 0–9 only, generated when omitted; dataType string, number, boolean or date — a date is set with a Set value",
   "expression, a boolean (true/false) only with a one-step assign of true, false or another boolean field,",
   "and both are left out of the legacy `variables`) or `ingested` (arrives by URL parameter or SDK:",
   "`hiddenField` operands name its storageKey, which defaults to its name; dataType string, number, boolean",
@@ -558,6 +613,17 @@ export const ZMcpGenerateSurveyInput = ZV3SurveyGenerateBody.extend({
   ),
   surveyLanguage: ZV3SurveyGenerateBody.shape.surveyLanguage.describe(
     "Required language code: the draft is written in it whatever language the prompt is in."
+  ),
+}).strict();
+
+/** The v3 text-import body, extended only to describe each field: its bounds are the operation's own. */
+export const ZMcpImportSurveyTextInput = ZV3SurveyImportTextBody.extend({
+  workspaceId: ZV3SurveyImportTextBody.shape.workspaceId.describe("Workspace the draft is for."),
+  text: ZV3SurveyImportTextBody.shape.text.describe(
+    "The questionnaire as plain text: Markdown (headings, numbered questions, option lists, tables) or CSV (a question per row). Not a file, not base64."
+  ),
+  name: ZV3SurveyImportTextBody.shape.name.describe(
+    "Survey name to use when the text declares no title of its own."
   ),
 }).strict();
 
@@ -789,6 +855,7 @@ export type TMcpEditSurveyBlocksInput = z.infer<typeof ZMcpEditSurveyBlocksInput
 export type TMcpSetSurveyBlockOrderInput = z.infer<typeof ZMcpSetSurveyBlockOrderInput>;
 export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;
 export type TMcpGenerateSurveyInput = z.infer<typeof ZMcpGenerateSurveyInput>;
+export type TMcpImportSurveyTextInput = z.infer<typeof ZMcpImportSurveyTextInput>;
 export type TMcpSurveyIdInput = z.infer<typeof ZMcpSurveyIdInput>;
 export type TMcpArchiveSurveyInput = z.infer<typeof ZMcpArchiveSurveyInput>;
 export type TMcpDeleteSurveyInput = z.infer<typeof ZMcpDeleteSurveyInput>;

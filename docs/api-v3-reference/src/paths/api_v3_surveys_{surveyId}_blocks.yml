@@ -13,6 +13,12 @@ patch:
     language the survey has configured.
 
 
+    An inserted block is new, so every id it leaves out is generated: the block's and its elements',
+    options', rules' and conditions'. An `update` gets generated ids only for its logic rules,
+    conditions, actions and validation rules; its elements, options, matrix rows and columns must
+    keep their ids, because collected answers are keyed by them.
+
+
     Pass `expectedUpdatedAt` (the `updatedAt` from your last read) to make the write conditional; see
     the **409** response. `x-api-key` or a Bearer token.
   tags:

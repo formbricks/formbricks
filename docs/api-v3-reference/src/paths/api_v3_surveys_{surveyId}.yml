@@ -244,7 +244,11 @@ patch:
     for preflight, then
 
     submit the same patch here. Missing ids in replaced arrays are treated as
-    deletions. Variable
+    deletions. Logic rules, conditions, actions and validation rules sent
+    without an id get a generated one; blocks, elements, options, matrix rows
+    and columns, endings and variables must keep their ids, because stored data
+    is keyed by them (answers, response endings, variable values, the record of
+    which blocks a respondent saw, start-at links). Variable
 
     name renames are allowed but may be destructive for downstream exports or
     integrations.
