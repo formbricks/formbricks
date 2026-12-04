@@ -1,5 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
+import { PrismaErrorType } from "@formbricks/database/types/error";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { type TSurveyInviteEmbeddedValue, planSurveyInviteEmbeddedData } from "./embedded-data";
 import {
@@ -171,14 +173,23 @@ export const deleteSurveyInvite = async ({
   inviteId: string;
   now?: Date;
 }): Promise<TDeleteSurveyInviteResult> => {
-  const invite = await getSurveyInvite(surveyId, inviteId);
-  if (!invite) return { ok: false, reason: "not_found" };
+  try {
+    // The condition is the delete's own `WHERE`, and the row comes back from the delete itself.
+    const invite = await prisma.surveyInvite.delete({
+      where: { id: inviteId, surveyId, startedAt: null, completedAt: null, response: { is: null } },
+      select: surveyInviteSelect,
+    });
+    return { ok: true, invite };
+  } catch (error) {
+    if (
+      !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+      error.code !== PrismaErrorType.RecordNotFound
+    ) {
+      throw error;
+    }
+  }
 
-  const { count } = await prisma.surveyInvite.deleteMany({
-    where: { id: inviteId, surveyId, startedAt: null, completedAt: null, response: { is: null } },
-  });
-  if (count === 1) return { ok: true, invite };
-
+  // Nothing deleted: the invite is missing, or its state keeps it. Only a refusal reads it.
   const current = await getSurveyInvite(surveyId, inviteId);
   if (!current) return { ok: false, reason: "not_found" };
   return { ok: false, reason: "invalid_state", status: getSurveyInviteStatus(current, now), field: "delete" };
