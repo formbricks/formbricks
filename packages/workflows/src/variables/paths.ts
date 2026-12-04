@@ -1,3 +1,4 @@
+import type { TWorkflowStepType } from "../types/steps";
 import type { TWorkflowRunContext } from "./context";
 
 /**
@@ -31,11 +32,43 @@ export const MAX_WORKFLOW_VARIABLE_PATH_LENGTH = 512;
 const SEGMENT_PATTERN = new RegExp(`^${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE}$`);
 
 /**
- * A step gives later steps only its `status` and its `body` (an HTTP request's answer, spec "Variables").
- * Other output fields (an email's message id, an If/else's branch) are bookkeeping, not Variables.
+ * What each step type gives later steps as `steps.<id>.<output>` (ADR 0045, 0080): `value` is one value,
+ * `json` a value whose own paths can be read too (an HTTP request's answer). Other output fields (an
+ * email's message id, an If/else's branch) are bookkeeping, not Variables. Every step type before Create
+ * invite gave `status`, so they keep it; a Create invite step gives its four outputs and nothing else.
  */
+export const WORKFLOW_STEP_OUTPUTS: Record<TWorkflowStepType, Readonly<Record<string, "value" | "json">>> = {
+  send_email: { status: "value" },
+  http_request: { status: "value", body: "json" },
+  create_invite: { link: "value", inviteId: "value", contactId: "value", created: "value" },
+  if_else: { status: "value" },
+  filter: { status: "value" },
+  switch: { status: "value" },
+};
+
+/** Every output of any step type, for the grammar, which can't know a step's type from its path. */
+const ANY_STEP_OUTPUT: ReadonlyMap<string, "value" | "json"> = new Map(
+  Object.values(WORKFLOW_STEP_OUTPUTS).flatMap((outputs) => Object.entries(outputs))
+);
+
+const isOutputOfKind = (kind: "value" | "json" | undefined, rest: readonly string[]): boolean =>
+  kind === "json" || (kind === "value" && rest.length === 0);
+
 const isStepOutputPath = ([, field, ...rest]: readonly string[]): boolean =>
-  (field === "status" && rest.length === 0) || field === "body";
+  isOutputOfKind(ANY_STEP_OUTPUT.get(field), rest);
+
+/**
+ * Why `steps.<id>.<field…>` can't be read from a step of `stepType`, or null. The grammar takes any step
+ * type's outputs; the Enable checks, which know each step's type, ask this.
+ */
+export const getWorkflowStepOutputProblem = (
+  stepType: TWorkflowStepType,
+  [field, ...rest]: readonly string[]
+): string | null => {
+  const outputs = WORKFLOW_STEP_OUTPUTS[stepType];
+  if (isOutputOfKind(Object.hasOwn(outputs, field) ? outputs[field] : undefined, rest)) return null;
+  return `A ${stepType} step gives ${Object.keys(outputs).join(", ")}, not ${field}`;
+};
 
 export type TParsedWorkflowVariablePath =
   | { ok: true; source: TWorkflowVariableSource; segments: string[] }
@@ -79,7 +112,8 @@ export const parseWorkflowVariablePath = (path: string): TParsedWorkflowVariable
   if (source === "steps" && !isStepOutputPath(segments)) {
     return {
       ok: false,
-      error: "A step Variable reads steps.<stepId>.status or steps.<stepId>.body.<path>",
+      error:
+        "A step Variable reads steps.<stepId>.status, steps.<stepId>.body.<path>, or a Create invite step's link, inviteId, contactId or created",
     };
   }
 

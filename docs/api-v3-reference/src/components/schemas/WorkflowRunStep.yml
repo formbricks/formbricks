@@ -18,7 +18,7 @@ properties:
   stepType:
     type: string
     minLength: 1
-    description: "`if_else`, `filter`, `switch`, `send_email` or `http_request`."
+    description: "`if_else`, `filter`, `switch`, `send_email`, `http_request` or `create_invite`."
   status:
     type: string
     enum:
@@ -61,5 +61,6 @@ properties:
       - $ref: ./WorkflowRunSwitchDetail.yml
       - $ref: ./WorkflowRunSendEmailDetail.yml
       - $ref: ./WorkflowRunHttpRequestDetail.yml
+      - $ref: ./WorkflowRunCreateInviteDetail.yml
       - type: "null"
 additionalProperties: false

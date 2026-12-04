@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { WORKFLOW_CREATE_INVITE_PROBLEM_CODES } from "../types/actions/create-invite-survey-check";
 import { ZWorkflowStatus } from "../types/common";
 import { ZWorkflowDefinition } from "../types/document";
 import {
@@ -125,6 +126,7 @@ export const ZWorkflowTestProblemCode = z.enum([
   "recipient_not_allowed",
   "survey_link_survey_not_found",
   "survey_link_survey_not_link",
+  ...WORKFLOW_CREATE_INVITE_PROBLEM_CODES,
 ]);
 export type TWorkflowTestProblemCode = z.infer<typeof ZWorkflowTestProblemCode>;
 

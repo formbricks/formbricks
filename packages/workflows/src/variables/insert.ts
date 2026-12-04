@@ -120,7 +120,12 @@ const LINE_BREAKS = /[\r\n\u2028\u2029]/g;
 export const renderWorkflowHeaderValue = (template: string, context: TWorkflowRunContext): string =>
   renderWorkflowText(template, context).replaceAll(LINE_BREAKS, "");
 
-const renderJsonString = (value: string, context: TWorkflowRunContext): unknown => {
+/**
+ * Text whose whole value is one Variable keeps the Variable's type (a missing one becomes the fallback
+ * text, else `null`); any other text is filled in as text. A JSON body's strings and a Create invite
+ * step's Embedded Data values both go in this way.
+ */
+export const renderWorkflowTypedText = (value: string, context: TWorkflowRunContext): unknown => {
   const tokens = findWorkflowRecallTokens(value);
   const [only] = tokens;
   if (tokens.length === 1 && only.start === 0 && only.end === value.length) {
@@ -132,7 +137,7 @@ const renderJsonString = (value: string, context: TWorkflowRunContext): unknown 
 };
 
 const renderJsonValue = (value: unknown, context: TWorkflowRunContext): unknown => {
-  if (typeof value === "string") return renderJsonString(value, context);
+  if (typeof value === "string") return renderWorkflowTypedText(value, context);
   if (Array.isArray(value)) return value.map((item) => renderJsonValue(item, context));
   if (typeof value === "object" && value !== null) {
     // Keys are copied as written; only values take Variables.

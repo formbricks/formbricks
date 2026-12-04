@@ -108,6 +108,7 @@ const makeCtx = (overrides: Partial<WorkflowApiContext> = {}): WorkflowApiContex
   verifyRecipientsAllowed: vi.fn().mockResolvedValue({ disallowedEmails: [] }),
   listUnreadableSurveyIds: vi.fn().mockResolvedValue([]),
   verifySurveyLinkSurveys: vi.fn().mockResolvedValue([]),
+  loadCreateInviteChecks: vi.fn().mockResolvedValue({ surveys: [], isContactsEnabled: true }),
   recordAudit,
   ...overrides,
 });
