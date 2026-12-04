@@ -159,6 +159,34 @@ type TPlannedRow = {
   embeddedData: TSurveyInviteEmbeddedData;
   contactId: string | null;
   expiresAt: Date | null;
+  /**
+   * The invite the row's external reference already has, or null. Its values are the row's: the row's own
+   * are ignored, unchecked, so a retry after the survey changed still returns the invite (spec 5.2).
+   */
+  existing: TSurveyInviteRecord | null;
+};
+
+/** The reference's problem as an issue, or one naming the earlier row with the same reference, or null. */
+const referenceIssue = (
+  reference: string,
+  index: number,
+  firstRowOfReference: Map<string, number>
+): InvalidParam | null => {
+  const path = rowPath(index);
+  const problem = externalReferenceProblem(reference);
+  if (problem) return { name: `${path}.externalReference`, reason: problem, code: "limit_exceeded" };
+  const first = firstRowOfReference.get(reference);
+  if (first === undefined) {
+    firstRowOfReference.set(reference, index);
+    return null;
+  }
+  // Inside one call the same reference is never a retry: name both rows.
+  return {
+    name: `${path}.externalReference`,
+    reason: `Row ${first} has the same external reference; one call can't name an occasion twice.`,
+    code: "duplicate_identifier",
+    conflictsWith: `${rowPath(first)}.externalReference`,
+  };
 };
 
 const planRows = async (
@@ -168,31 +196,48 @@ const planRows = async (
   const { survey, rows, onContactNotFound } = input;
   const issues: InvalidParam[] = [];
   const firstRowOfReference = new Map<string, number>();
+  // First, so the rows whose reference already has an invite are known before anything else is checked.
+  const referenceIssues = rows.map((row, index) =>
+    row.externalReference === undefined
+      ? null
+      : referenceIssue(row.externalReference, index, firstRowOfReference)
+  );
+
+  const knownReferences = [...firstRowOfReference.keys()];
+  const existingInvites =
+    knownReferences.length === 0
+      ? []
+      : await prisma.surveyInvite.findMany({
+          where: { surveyId: survey.id, externalReference: { in: knownReferences } },
+          select: surveyInviteSelect,
+        });
+  const existingByReference = new Map(existingInvites.map((invite) => [invite.externalReference, invite]));
+  const existingOf = (row: TCreateSurveyInviteRow, index: number) =>
+    (referenceIssues[index] === null &&
+      row.externalReference !== undefined &&
+      existingByReference.get(row.externalReference)) ||
+    null;
+
   const findContact = await resolveSurveyInviteContacts(
     survey.workspaceId,
-    rows.flatMap((row) => (row.contact ? [row.contact] : []))
+    rows.flatMap((row, index) => (row.contact && !existingOf(row, index) ? [row.contact] : []))
   );
 
   const planned = rows.map((row, index): TPlannedRow => {
     const path = rowPath(index);
     const reference = row.externalReference ?? null;
-
-    if (reference !== null) {
-      const problem = externalReferenceProblem(reference);
-      const first = firstRowOfReference.get(reference);
-      if (problem) {
-        issues.push({ name: `${path}.externalReference`, reason: problem, code: "limit_exceeded" });
-      } else if (first === undefined) {
-        firstRowOfReference.set(reference, index);
-      } else {
-        // Inside one call the same reference is never a retry: name both rows.
-        issues.push({
-          name: `${path}.externalReference`,
-          reason: `Row ${first} has the same external reference; one call can't name an occasion twice.`,
-          code: "duplicate_identifier",
-          conflictsWith: `${rowPath(first)}.externalReference`,
-        });
-      }
+    const referenceProblem = referenceIssues[index];
+    if (referenceProblem) issues.push(referenceProblem);
+    const existing = existingOf(row, index);
+    if (existing) {
+      return {
+        index,
+        externalReference: reference,
+        embeddedData: existing.embeddedData as TSurveyInviteEmbeddedData,
+        contactId: existing.contactId,
+        expiresAt: existing.expiresAt,
+        existing,
+      };
     }
 
     const embedded = planSurveyInviteEmbeddedData({
@@ -220,7 +265,14 @@ const planRows = async (
       }
     }
 
-    return { index, externalReference: reference, embeddedData: embedded.values, contactId, expiresAt };
+    return {
+      index,
+      externalReference: reference,
+      embeddedData: embedded.values,
+      contactId,
+      expiresAt,
+      existing: null,
+    };
   });
 
   return { rows: planned, issues };
@@ -281,13 +333,15 @@ export const getSurveyInviteTokens = async (
 };
 
 /**
- * Make 1 to `maxRows` invites, all or nothing (ADR 0075). Every row is checked before any is written, and
- * all of them are written in one transaction.
+ * Make 1 to `maxRows` invites, all or nothing (ADR 0075). Every new row is checked before any is written,
+ * and all of them are written in one transaction.
  *
  * A row whose external reference already has an invite on the survey returns that invite unchanged with
- * `created: false`, also when another call makes it at the same moment: the insert skips a row the unique
- * rule on (survey, external reference) refuses, waiting for a concurrent insert of the same reference to
- * commit or roll back, and the rows it skipped are then read back. Nothing checks first and writes second.
+ * `created: false`, and the row's other values are ignored, unchecked (spec 5.2): a retry after the survey
+ * changed still gets its invite. Also when another call makes it at the same moment: the insert skips a row
+ * the unique rule on (survey, external reference) refuses, waiting for a concurrent insert of the same
+ * reference to commit or roll back, and the rows it skipped are then read back. Nothing checks first and
+ * writes second.
  *
  * Refusals, in this order: the row limit, a survey that is not a link survey, an archived survey, the
  * contacts licence when any row names a contact (checked before the rows, so it also refuses a row whose
@@ -300,29 +354,43 @@ export const createSurveyInvites = async (
   if (!plan.ok) return plan;
   const { rows } = plan;
 
-  const tokens = rows.map(() => issueSurveyInviteToken());
+  // A row whose reference already had an invite when it was checked is not inserted; it is read back below.
+  const tokens = rows.map((row) => (row.existing ? null : issueSurveyInviteToken()));
+
+  const newRows = rows.flatMap((row, position) => {
+    const token = tokens[position];
+    if (!token) return [];
+    return {
+      surveyId: input.survey.id,
+      workspaceId: input.survey.workspaceId,
+      tokenHash: token.hash,
+      tokenEncrypted: token.encrypted,
+      embeddedData: row.embeddedData,
+      contactId: row.contactId,
+      externalReference: row.externalReference,
+      expiresAt: row.expiresAt,
+      source: input.source,
+      workflowId: input.workflowId ?? null,
+    };
+  });
 
   const written = await prisma.$transaction(async (tx) => {
-    const inserted = await tx.surveyInvite.createManyAndReturn({
-      data: rows.map((row, position) => ({
-        surveyId: input.survey.id,
-        workspaceId: input.survey.workspaceId,
-        tokenHash: tokens[position].hash,
-        tokenEncrypted: tokens[position].encrypted,
-        embeddedData: row.embeddedData,
-        contactId: row.contactId,
-        externalReference: row.externalReference,
-        expiresAt: row.expiresAt,
-        source: input.source,
-        workflowId: input.workflowId ?? null,
-      })),
-      skipDuplicates: true,
-      select: { ...surveyInviteSelect, tokenHash: true },
-    });
+    const inserted =
+      newRows.length === 0
+        ? []
+        : await tx.surveyInvite.createManyAndReturn({
+            data: newRows,
+            skipDuplicates: true,
+            select: { ...surveyInviteSelect, tokenHash: true },
+          });
 
     const insertedByHash = new Map(inserted.map(({ tokenHash, ...invite }) => [tokenHash, invite]));
+    const madeOf = (position: number) => {
+      const token = tokens[position];
+      return token ? insertedByHash.get(token.hash) : undefined;
+    };
     const skippedReferences = rows
-      .filter((row, position) => !insertedByHash.has(tokens[position].hash) && row.externalReference !== null)
+      .filter((row, position) => !madeOf(position) && row.externalReference !== null)
       .map((row) => row.externalReference as string);
     const existing =
       skippedReferences.length === 0
@@ -334,12 +402,13 @@ export const createSurveyInvites = async (
     const existingByReference = new Map(existing.map((invite) => [invite.externalReference, invite]));
 
     return rows.map((row, position) => {
-      const made = insertedByHash.get(tokens[position].hash);
+      const made = madeOf(position);
       if (made) return { invite: made, created: true };
       const found =
         row.externalReference === null ? undefined : existingByReference.get(row.externalReference);
-      // A skipped row with no invite under its reference was skipped for its token hash: a 131-bit
-      // collision. Failing the whole transaction keeps the call all or nothing.
+      // A skipped row with no invite under its reference was skipped for its token hash (a 131-bit
+      // collision), or its invite was deleted since it was checked. Failing the whole transaction keeps
+      // the call all or nothing.
       if (!found) throw new Error("A survey invite row was skipped without an existing invite to return");
       return { invite: found, created: false };
     });

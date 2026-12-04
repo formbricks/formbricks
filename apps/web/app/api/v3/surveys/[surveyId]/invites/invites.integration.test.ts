@@ -237,6 +237,34 @@ describe("create", () => {
     expect(await inviteCount(surveyId)).toBe(2);
   });
 
+  test("a retry returns the existing invite though its other values would now be refused", async () => {
+    const surveyId = await seedSurvey(owner.workspaceId);
+    const row = { externalReference: "order-1", embeddedData: { agent: "Dana" } };
+    const first = await createOne(surveyId, row);
+    // The field was removed from the survey since: a new row with it is refused.
+    await prisma.surveyEmbeddedData.deleteMany({ where: { surveyId, storageKey: "agent" } });
+
+    const retry = await create(surveyId, {
+      invites: [
+        {
+          ...row,
+          expiresAt: new Date(Date.now() - 60_000).toISOString(),
+          contact: { email: "nobody@example.com" },
+        },
+      ],
+    });
+
+    expect(retry.status, JSON.stringify(retry.body)).toBe(200);
+    expect(retry.body.data[0]).toMatchObject({
+      id: first.id,
+      embeddedData: { agent: "Dana" },
+      contactId: null,
+      expiresAt: null,
+      created: false,
+    });
+    expect(await inviteCount(surveyId)).toBe(1);
+  });
+
   test("two calls with the same reference at once end with one invite, and both return it", async () => {
     const surveyId = await seedSurvey(owner.workspaceId);
     const [left, right] = await Promise.all([
