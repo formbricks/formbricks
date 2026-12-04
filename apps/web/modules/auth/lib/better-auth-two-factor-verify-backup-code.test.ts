@@ -96,6 +96,22 @@ describe("twoFactorVerifyBeforeHandler", () => {
       }
     );
 
+    // A verified row a removal failed to delete: a challenge issued before it must not sign in with it.
+    test.each([
+      ["at sign-in", false],
+      ["with a session", true],
+    ])("refuses a verified row once 2FA is off %s, without reading its codes", async (_, session) => {
+      if (session) withSession();
+      prisma.user.findUnique.mockResolvedValueOnce(userRow({ twoFactorEnabled: false }) as never);
+      const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" });
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 400,
+        body: { code: "BACKUP_CODES_NOT_ENABLED" },
+      });
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
     test("at sign-in, answers a locked account with the lock error before reading unreadable codes", async () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: { ...twoFactorRow, lockedUntil: new Date(Date.now() + 60_000) } }) as never
@@ -124,6 +140,26 @@ describe("twoFactorVerifyBeforeHandler", () => {
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
       expect(symmetricDecrypt).not.toHaveBeenCalled();
+    });
+
+    // Forwarded instead, the code would be checked and spent if the counter came back before Better Auth
+    // read it, on a request this hook had already given up on.
+    test("at sign-in, answers a counter that stays missing with Better Auth's 401, without reading the codes", async () => {
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      try {
+        const ctx = hookContext("/two-factor/verify-backup-code", { code: "abcde-12345" }, "user_1", null);
+        // Caught at once, so the rejection isn't unhandled while the timers advance.
+        const refusal = twoFactorVerifyBeforeHandler(ctx).then(
+          () => undefined,
+          (error: unknown) => error
+        );
+        await vi.advanceTimersByTimeAsync(400);
+        expect(await refusal).toMatchObject({ statusCode: 401, body: { code: "INVALID_TWO_FACTOR_COOKIE" } });
+      } finally {
+        vi.useRealTimers();
+      }
+      expect(symmetricDecrypt).not.toHaveBeenCalled();
+      expect(logTwoFactorAttempt).not.toHaveBeenCalled();
     });
 
     test("in settings, checks a locked account's code: Better Auth enforces the lock only at sign-in", async () => {

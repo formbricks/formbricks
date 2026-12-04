@@ -33,12 +33,12 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
-      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number));
+      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number), { atSignIn: true });
       expect(symmetricDecrypt).toHaveBeenCalledWith({ key: "auth-secret", data: "encrypted" });
     });
 
     test("rewrites a reused code (claim lost) so Better Auth fails it and counts it", async () => {
-      vi.mocked(claimTotpStep).mockResolvedValueOnce(false);
+      vi.mocked(claimTotpStep).mockResolvedValueOnce("used");
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode(), other: 1 });
 
       const patch = await twoFactorVerifyBeforeHandler(ctx);
@@ -85,17 +85,27 @@ describe("twoFactorVerifyBeforeHandler", () => {
       expect(claimTotpStep).toHaveBeenCalledOnce();
     });
 
-    // A counter Better Auth never put back: the code is refused unclaimed after a bounded wait, and Better
-    // Auth answers that the challenge is invalid.
-    test("at sign-in, refuses a code unclaimed once a missing counter stays missing", async () => {
+    // A counter Better Auth never put back: after a bounded wait the hook answers the challenge as invalid
+    // itself, as Better Auth would, so a counter put back just after the last read can't charge an attempt
+    // for a code nobody checked.
+    test("at sign-in, answers a counter that stays missing with Better Auth's 401, claiming nothing", async () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", null);
       vi.useFakeTimers({ toFake: ["setTimeout"] });
       try {
-        const refused = twoFactorVerifyBeforeHandler(ctx);
-        // Four gaps of 100 ms between five reads, and no more.
-        await vi.advanceTimersByTimeAsync(400);
+        let settled = false;
+        // Caught at once, so the rejection isn't unhandled while the timers advance.
+        const refusal = twoFactorVerifyBeforeHandler(ctx)
+          .finally(() => (settled = true))
+          .then(
+            () => undefined,
+            (error: unknown) => error
+          );
+        // Four gaps of 100 ms between five reads, and no more: still waiting before the last one.
+        await vi.advanceTimersByTimeAsync(399);
+        expect(settled).toBe(false);
+        await vi.advanceTimersByTimeAsync(1);
 
-        expect((await refused)?.context.body).toEqual({ code: "refused" });
+        expect(await refusal).toMatchObject({ statusCode: 401, body: { code: "INVALID_TWO_FACTOR_COOKIE" } });
       } finally {
         vi.useRealTimers();
       }
@@ -132,7 +142,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() }, "user_1", 4);
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
-      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number));
+      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number), { atSignIn: true });
     });
 
     test("at sign-in, checks codes again once the lock has passed", async () => {
@@ -149,6 +159,15 @@ describe("twoFactorVerifyBeforeHandler", () => {
       prisma.user.findUnique.mockResolvedValueOnce(
         userRow({ twoFactor: { ...twoFactorRow, verified: false } }) as never
       );
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
+      expect(claimTotpStep).not.toHaveBeenCalled();
+    });
+
+    // A challenge issued before a removal whose row deletion failed: 2FA is off, the verified row stayed.
+    test("at sign-in, refuses a code against a verified row once 2FA is off, claiming nothing", async () => {
+      prisma.user.findUnique.mockResolvedValueOnce(userRow({ twoFactorEnabled: false }) as never);
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
       expect((await twoFactorVerifyBeforeHandler(ctx))?.context.body).toEqual({ code: "refused" });
@@ -173,7 +192,23 @@ describe("twoFactorVerifyBeforeHandler", () => {
       const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
-      expect(claimTotpStep).toHaveBeenCalled();
+      // Settings changes don't enforce the sign-in lock, so the claim doesn't either.
+      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number), { atSignIn: false });
+    });
+
+    // Another challenge locked the account while this one waited for its counter: the claim spent nothing,
+    // and the answer is the lock, as for an account locked before the hook ran.
+    test("at sign-in, answers a claim that found the account locked with Better Auth's lock error, audited", async () => {
+      vi.mocked(claimTotpStep).mockResolvedValueOnce("locked");
+      const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
+
+      await expect(twoFactorVerifyBeforeHandler(ctx)).rejects.toMatchObject({
+        statusCode: 429,
+        body: { code: "ACCOUNT_TEMPORARILY_LOCKED" },
+      });
+      expect(logTwoFactorAttempt).toHaveBeenCalledWith(false, "totp", "user_1", "ada@example.com", "locked", {
+        verifiedWith: "authenticatorCode",
+      });
     });
 
     test("rewrites a code that matches no step, and claims nothing", async () => {
@@ -247,7 +282,7 @@ describe("twoFactorVerifyBeforeHandler", () => {
 
       expect(await twoFactorVerifyBeforeHandler(ctx)).toBeUndefined();
       expect(copyUserLegacyTwoFactor).toHaveBeenCalledWith(legacy, "auth-secret");
-      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number));
+      expect(claimTotpStep).toHaveBeenCalledWith("tf_1", expect.any(Number), { atSignIn: true });
     });
 
     test("refuses an old setup that doesn't decrypt with a coded error, audited as unreadable", async () => {
@@ -354,7 +389,7 @@ describe("auditTwoFactorFailureAfterHandler", () => {
   });
 
   test("audits a reused code as replayed", async () => {
-    vi.mocked(claimTotpStep).mockResolvedValueOnce(false);
+    vi.mocked(claimTotpStep).mockResolvedValueOnce("used");
     const ctx = hookContext("/two-factor/verify-totp", { code: await currentCode() });
     await twoFactorVerifyBeforeHandler(ctx);
     failWith(ctx, "INVALID_CODE");

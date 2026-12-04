@@ -17,7 +17,7 @@ import { symmetricEncrypt as betterAuthEncrypt } from "better-auth/crypto";
 import { describe, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
 import { auth } from "@/modules/auth/lib/auth";
-import { TOTP_OPTIONS, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
+import { TOTP_OPTIONS, claimTotpStep, findTotpStep, totpKeyFromDecryptedSecret } from "./totp-step";
 
 describe("reused authenticator codes (ENG-7599)", () => {
   test("a code accepted at one sign-in challenge is refused at the next, and counts toward the lockout", async () => {
@@ -124,9 +124,21 @@ describe("reused authenticator codes (ENG-7599)", () => {
 
 describe("parity with Better Auth's verify (ADR 0065)", () => {
   test("the step finder matches exactly the codes Better Auth accepts", async () => {
-    await createUser("parity@example.com");
-    const secret = await enrol("parity@example.com");
+    const userId = await createUser("parity@example.com");
+    await enrol("parity@example.com");
+    // A fixed secret on the pinned clock, so every offset below has its own code: a code outside the
+    // window can't share the digits of one inside it and pass for it. Stored in the bare form every row
+    // Formbricks writes uses (RFC 6238's test key); `codeAt` takes its base32 encoding.
+    const rawSecret = "12345678901234567890";
+    const secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ";
+    const { secretConfig } = await auth.$context;
+    await prisma.twoFactor.update({
+      where: { userId },
+      data: { secret: await betterAuthEncrypt({ key: secretConfig, data: rawSecret }) },
+    });
     advanceSteps(5);
+    const offsets = [-3, -2, -1, 0, 1, 2, 3];
+    expect(new Set(offsets.map((offset) => codeAt(secret, offset))).size).toBe(offsets.length);
     const cookie = cookiesOf(
       await verifyTotp(await challenge("parity@example.com"), codeAt(secret, -1)).then((res) => {
         expect(res.status).toBe(200);
@@ -163,6 +175,53 @@ describe("parity with Better Auth's verify (ADR 0065)", () => {
       expect({ offset, found }).toEqual({ offset, found: primitive });
       expect({ offset, primitive }).toEqual({ offset, primitive: accepted });
     }
+  });
+});
+
+describe("claiming a step at sign-in", () => {
+  // A lock taken by another challenge while this one waited for its attempt counter: the step stays free.
+  test("on an account locked by the time of the claim, spends nothing and reports the lock", async () => {
+    const userId = await createUser("claim-locked@example.com");
+    await enrol("claim-locked@example.com");
+    const { id, lastAcceptedStep } = await prisma.twoFactor.update({
+      where: { userId },
+      data: { lockedUntil: new Date(Date.now() + 60_000) },
+    });
+    const next = (lastAcceptedStep ?? 0) + 1;
+
+    expect(await claimTotpStep(id, next, { atSignIn: true })).toBe("locked");
+    expect((await prisma.twoFactor.findUniqueOrThrow({ where: { id } })).lastAcceptedStep).toBe(
+      lastAcceptedStep
+    );
+
+    // Settings changes don't enforce the sign-in lock; once it ran out, sign-in claims again.
+    expect(await claimTotpStep(id, next)).toBe("claimed");
+    await prisma.twoFactor.update({ where: { id }, data: { lockedUntil: new Date(Date.now() - 1) } });
+    expect(await claimTotpStep(id, next + 1, { atSignIn: true })).toBe("claimed");
+    expect(await claimTotpStep(id, next + 1, { atSignIn: true })).toBe("used");
+  });
+});
+
+describe("a challenge outliving a removal", () => {
+  // Better Auth checks only the row: a removal that turned 2FA off but couldn't delete it must not let a
+  // challenge issued before it sign in.
+  test("signs nobody in once 2FA is off, by authenticator or backup code", async () => {
+    const userId = await createUser("removed@example.com");
+    const secret = await enrol("removed@example.com");
+    const { backupCodes } = await auth.api.viewBackupCodes({ body: { userId } });
+    advanceSteps(1);
+    const [totpChallenge, backupChallenge] = [
+      await challenge("removed@example.com"),
+      await challenge("removed@example.com"),
+    ];
+    await prisma.user.update({ where: { id: userId }, data: { twoFactorEnabled: false } });
+
+    expect((await verifyTotp(totpChallenge, codeAt(secret))).status).toBe(401);
+    // The hook's refusal escapes `auth.api` as the error; the router answers it 400.
+    await expect(verifyBackupCode(backupChallenge, backupCodes[0])).rejects.toMatchObject({
+      body: { code: "BACKUP_CODES_NOT_ENABLED" },
+    });
+    expect(await prisma.session.count()).toBe(0);
   });
 });
 

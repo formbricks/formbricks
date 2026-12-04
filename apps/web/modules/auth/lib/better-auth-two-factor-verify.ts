@@ -89,13 +89,17 @@ const isLocked = (lockedUntil: Date | null): boolean =>
  *
  * - At sign-in Better Auth refuses a pending setup before it reads the code, so the hook mustn't check one
  *   there either. A locked account is answered separately (`refuseLocked`).
+ * - At sign-in, 2FA off means it was turned off after the challenge was issued: a verified row a removal
+ *   failed to delete must not sign anyone in after that removal signed the other sessions out. Better Auth
+ *   itself checks only the row, not the flag.
  * - With a session, a verified row while 2FA is off is a 5.2 leftover that sign-in ignores. Nothing
  *   legitimate checks a code against it, and a claimed step would stop enrollment from clearing it.
  */
 const refusesWithoutChecking = (
   { user, isSignIn }: Pick<VerifyingUser, "user" | "isSignIn">,
   twoFactor: NonNullable<VerifyingUser["user"]["twoFactor"]>
-): boolean => (isSignIn ? !twoFactor.verified : twoFactor.verified && !user.twoFactorEnabled);
+): boolean =>
+  isSignIn ? !twoFactor.verified || !user.twoFactorEnabled : twoFactor.verified && !user.twoFactorEnabled;
 
 const loadUser = (userId: string) =>
   prisma.user.findUnique({
@@ -148,17 +152,23 @@ const MISSING_COUNTER_READ_GAP_MS = 100;
  * usually another code for the same challenge in flight (a double submit). It is read again a few times,
  * a few hundred milliseconds in all, so this code is checked once the other one is done instead of being
  * refused and then counted against the attempts that request gives back. A counter still missing after
- * that is refused unclaimed: Better Auth's `beginAttempt` then answers 401 `INVALID_TWO_FACTOR_COOKIE` (the
- * login form's "sign-in expired"), and the challenge itself stays until it expires.
+ * that is answered here with Better Auth's own 401 `INVALID_TWO_FACTOR_COOKIE` (the login form's "sign-in
+ * expired"), which is what its `beginAttempt` answers for a missing counter. Answering here, not forwarding
+ * the refused code, means a counter put back between the last read and `beginAttempt` can't charge an
+ * attempt for a code nobody checked. The challenge itself stays until it expires.
  */
-const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string): Promise<boolean> => {
+const readChallengeAttempts = async (
+  ctx: AuthHookContext,
+  challenge: string
+): Promise<"left" | "spent" | "missing"> => {
   for (let read = 0; ; read++) {
     const counter = await ctx.context.internalAdapter.findVerificationValue(`2fa-attempts-${challenge}`);
     if (counter) {
       const attempts = Number(counter.value);
-      return Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE;
+      const left = Number.isInteger(attempts) && attempts >= 0 && attempts < SIGN_IN_ATTEMPTS_PER_CHALLENGE;
+      return left ? "left" : "spent";
     }
-    if (read === MISSING_COUNTER_READS) return false;
+    if (read === MISSING_COUNTER_READS) return "missing";
     await new Promise((resolve) => setTimeout(resolve, MISSING_COUNTER_READ_GAP_MS));
   }
 };
@@ -166,8 +176,9 @@ const challengeHasAttemptsLeft = async (ctx: AuthHookContext, challenge: string)
 /**
  * Whether a sign-in code must be refused unclaimed because its challenge is out of attempts. The attempt
  * is still recorded: for a spent or unparsable counter Better Auth answers
- * `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE`, which the after hook audits as `locked`; for a counter that stayed
- * missing it answers `INVALID_TWO_FACTOR_COOKIE`, which isn't audited, like any other dead challenge.
+ * `TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE` (and ends the challenge), which the after hook audits as `locked`.
+ * A counter that stayed missing is answered here with `INVALID_TWO_FACTOR_COOKIE`, unaudited like any
+ * other dead challenge.
  */
 const refusesSpentChallenge = async (
   ctx: AuthHookContext,
@@ -175,7 +186,11 @@ const refusesSpentChallenge = async (
   verifiedWith: SignInAttempt["verifiedWith"] = "authenticatorCode"
 ): Promise<boolean> => {
   if (verifying.challenge === undefined) return false;
-  if (await challengeHasAttemptsLeft(ctx, verifying.challenge)) return false;
+  const attempts = await readChallengeAttempts(ctx, verifying.challenge);
+  if (attempts === "left") return false;
+  if (attempts === "missing") {
+    throw APIError.from("UNAUTHORIZED", TWO_FACTOR_ERROR_CODES.INVALID_TWO_FACTOR_COOKIE);
+  }
   const { user } = verifying;
   signInAttempts.set(ctx.context, { userId: user.id, email: user.email, verifiedWith });
   return true;
@@ -269,8 +284,10 @@ const refuseLocked = async (
 
 /**
  * Finds the step `code` matches with the row's secret and claims it, recording the sign-in attempt; `true`
- * when this request now owns the step. A secret the configured auth secret can't read is refused here with
- * the coded error, before Better Auth runs, so it doesn't count toward the attempt budget or the lockout.
+ * when this request now owns the step. A sign-in whose account was locked by the time of the claim gets
+ * the lock error, as one locked before the hook ran does. A secret the configured auth secret can't read is
+ * refused here with the coded error, before Better Auth runs, so it doesn't count toward the attempt budget
+ * or the lockout.
  */
 const claimCodeStep = async (
   ctx: AuthHookContext,
@@ -288,7 +305,10 @@ const claimCodeStep = async (
   }
 
   const step = await findTotpStep(key, code);
-  const claimed = step !== null && (await claimTotpStep(twoFactor.id, step));
+  const claim = step === null ? null : await claimTotpStep(twoFactor.id, step, { atSignIn: isSignIn });
+  // Another challenge locked the account while this one waited: answered as the lock, the step unspent.
+  if (claim === "locked") return refuseLocked({ userId: user.id, email: user.email }, "authenticatorCode");
+  const claimed = claim === "claimed";
 
   if (isSignIn) {
     signInAttempts.set(ctx.context, {
@@ -404,7 +424,9 @@ const verifyBackupCodeBeforeHandler = async (
   const twoFactor = user.twoFactor;
   // No row: Better Auth refuses the request itself.
   if (!twoFactor) return backupCodePatch(body, code, null);
-  if (!twoFactor.verified) {
+  // A pending setup's codes were never shown; with 2FA off, a verified row is one a removal failed to
+  // delete (or a 5.2 leftover), and nothing legitimate checks a backup code against it.
+  if (!twoFactor.verified || !user.twoFactorEnabled) {
     throw APIError.from("BAD_REQUEST", TWO_FACTOR_ERROR_CODES.BACKUP_CODES_NOT_ENABLED);
   }
   if (isSignIn && isLocked(twoFactor.lockedUntil)) {

@@ -83,11 +83,35 @@ describe("claimTotpStep", () => {
   // Which stored steps a claim beats (none, an earlier one) and which it doesn't (the same one, a later one),
   // and concurrent claims, run against Postgres in better-auth-two-factor-verify.integration.test.ts.
   test("reports a step it claimed", async () => {
-    expect(await claimTotpStep("tf_1", STEP)).toBe(true);
+    expect(await claimTotpStep("tf_1", STEP)).toBe("claimed");
   });
 
-  test("reports a step that was already claimed", async () => {
+  test("reports a step that was already claimed, without reading the row again outside sign-in", async () => {
     prisma.twoFactor.updateMany.mockResolvedValueOnce({ count: 0 });
-    expect(await claimTotpStep("tf_1", STEP)).toBe(false);
+    expect(await claimTotpStep("tf_1", STEP)).toBe("used");
+    expect(prisma.twoFactor.findUnique).not.toHaveBeenCalled();
   });
+
+  test.each([
+    ["locked", new Date(Date.now() + 60_000)],
+    ["used", new Date(Date.now() - 1)],
+    ["used", null],
+  ] as const)(
+    "at sign-in, tells a lock from a used step: %s (lock until %s)",
+    async (outcome, lockedUntil) => {
+      prisma.twoFactor.updateMany.mockResolvedValueOnce({ count: 0 });
+      prisma.twoFactor.findUnique.mockResolvedValueOnce({ lockedUntil } as never);
+      expect(await claimTotpStep("tf_1", STEP, { atSignIn: true })).toBe(outcome);
+      // The lock is part of the claim itself, not a read before it; Postgres runs it in the integration test.
+      expect(prisma.twoFactor.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: expect.arrayContaining([
+              { OR: [{ lockedUntil: null }, { lockedUntil: { lte: expect.any(Date) } }] },
+            ]),
+          }),
+        })
+      );
+    }
+  );
 });

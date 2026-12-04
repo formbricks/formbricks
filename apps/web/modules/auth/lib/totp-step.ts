@@ -55,19 +55,41 @@ export const findTotpStep = async (
   return matched;
 };
 
+/** What a claim came to: this request owns the step, the step (or a later one) was already used, or the
+ * account was locked when the claim ran. */
+export type TTotpStepClaim = "claimed" | "used" | "locked";
+
 /**
  * Record `step` as the last accepted step of the enrollment, unless it, or a later one, already is.
  * One conditional `UPDATE`: under READ COMMITTED, of two concurrent claims for the same step the second
- * re-checks the condition after the first commits and matches no row. `true` means this request owns the
- * step; `false` means the code was already used (or a newer one was).
+ * re-checks the condition after the first commits and matches no row.
+ *
+ * At sign-in (`atSignIn`), the row must also be unlocked when the claim runs: a challenge that locked the
+ * account while this request waited would otherwise see the step spent, and Better Auth then refuses the
+ * code for the lock without checking it. Only a claim that matched nothing reads the row again, to tell a
+ * lock from a used step. Settings changes don't enforce the sign-in lock, so they skip the condition.
  */
-export const claimTotpStep = async (twoFactorId: string, step: number): Promise<boolean> => {
+export const claimTotpStep = async (
+  twoFactorId: string,
+  step: number,
+  { atSignIn = false }: { atSignIn?: boolean } = {}
+): Promise<TTotpStepClaim> => {
+  const now = new Date();
   const { count } = await prisma.twoFactor.updateMany({
     where: {
       id: twoFactorId,
-      OR: [{ lastAcceptedStep: null }, { lastAcceptedStep: { lt: step } }],
+      AND: [
+        { OR: [{ lastAcceptedStep: null }, { lastAcceptedStep: { lt: step } }] },
+        ...(atSignIn ? [{ OR: [{ lockedUntil: null }, { lockedUntil: { lte: now } }] }] : []),
+      ],
     },
     data: { lastAcceptedStep: step },
   });
-  return count === 1;
+  if (count === 1) return "claimed";
+  if (!atSignIn) return "used";
+  const row = await prisma.twoFactor.findUnique({
+    where: { id: twoFactorId },
+    select: { lockedUntil: true },
+  });
+  return row?.lockedUntil && row.lockedUntil > now ? "locked" : "used";
 };

@@ -98,7 +98,7 @@ export const withSession = () =>
 export const stubHookDefaults = () => {
   vi.mocked(getAuthoritativeSessionFromCtx).mockResolvedValue(null);
   vi.mocked(symmetricDecrypt).mockImplementation(decryptStored);
-  vi.mocked(claimTotpStep).mockResolvedValue(true);
+  vi.mocked(claimTotpStep).mockResolvedValue("claimed");
   vi.mocked(shouldLogAuthFailure).mockResolvedValue(true);
   prisma.user.findUnique.mockResolvedValue(userRow() as never);
 };
