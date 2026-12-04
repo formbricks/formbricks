@@ -24,6 +24,7 @@ import { isApiKeyCaller } from "./confirm-gate";
 import { runConfirmedDelete } from "./delete-confirmation";
 import { registerMcpTool } from "./guard-permissions";
 import { mapJsonResponseBody } from "./json-response";
+import { isRecord } from "./redacted-result";
 import { runMcpMutation } from "./run-mcp-mutation";
 import {
   type TMcpArchiveSurveyInput,
@@ -126,6 +127,13 @@ function conciseSurveyResponse(response: Response, applied: Record<string, unkno
     };
   });
 }
+
+/** True when a `patch_survey` input's `data.targeting` names a `segmentId` (a saved segment to attach). */
+const patchTargetsSegment = (input: unknown): boolean =>
+  isRecord(input) &&
+  isRecord(input.data) &&
+  isRecord(input.data.targeting) &&
+  "segmentId" in input.data.targeting;
 
 export function registerSurveyTools(server: McpServer): void {
   registerMcpTool(
@@ -325,7 +333,17 @@ export function registerSurveyTools(server: McpServer): void {
         openWorldHint: true,
       },
     },
-    [{ permission: "surveys", level: "write" }],
+    // `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does: the same
+    // Segments: Read on top of Surveys: Write.
+    {
+      byInput: (input) =>
+        patchTargetsSegment(input)
+          ? [
+              { permission: "surveys", level: "write" },
+              { permission: "segments", level: "read" },
+            ]
+          : [{ permission: "surveys", level: "write" }],
+    },
     async (input: TMcpPatchSurveyInput, ctx) => {
       const { surveyId, data, response_format: responseFormat, confirm } = input;
 

@@ -995,6 +995,76 @@ describe("registerSurveyTools", () => {
       expect(result.isError).toBe(true);
       expect(result.structuredContent.error).toMatchObject({ status: 403 });
     });
+
+    // patch_survey's free-form data can attach the same segment, so it carries the same Segments: Read bar.
+    describe("patch_survey with data.targeting.segmentId", () => {
+      const surveyWriterGrant = (permissions: Record<string, string>) => ({
+        ...readOnlyOAuthAuthInfo,
+        scopes: ["surveys:read", "surveys:write", "audience:read"],
+        extra: { ...readOnlyOAuthAuthInfo.extra, grant: { access: "all", permissions } },
+      });
+
+      test("is refused for a grant without Segments: Read, before the operation runs", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { targeting: { segmentId } } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write" }) } }
+          );
+
+        expect(result.isError).toBe(true);
+        expect(result.structuredContent.error).toMatchObject({
+          status: 403,
+          detail: expect.stringContaining("Segments: Read"),
+        });
+        expect(patchV3SurveyResponse).not.toHaveBeenCalled();
+      });
+
+      test("runs for the same grant when data does not name a segmentId", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+        vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+          successResponse(
+            { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [] },
+            { requestId: "req_tool" }
+          )
+        );
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { name: "Renamed" } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write" }) } }
+          );
+
+        expect(result.isError).toBeFalsy();
+        expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      });
+
+      test("runs for a grant with Segments: Read", async () => {
+        const { tools } = createToolServer();
+        vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+        vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+          successResponse(
+            { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blocks: [] },
+            { requestId: "req_tool" }
+          )
+        );
+
+        const result = await tools
+          .get("patch_survey")!
+          .handler(
+            { surveyId, data: { targeting: { segmentId } } },
+            { http: { authInfo: surveyWriterGrant({ surveys: "write", segments: "read" }) } }
+          );
+
+        expect(result.isError).toBeFalsy();
+        expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      });
+    });
   });
 
   test("patch_survey queues a successful audit log", async () => {

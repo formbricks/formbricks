@@ -23,7 +23,9 @@ properties:
       - "null"
     maxLength: 10000
   filters:
-    $ref: ./SegmentFilters.yml
+    allOf:
+      - $ref: ./SegmentFilters.yml
+    minItems: 1
   expectedUpdatedAt:
     type: string
     format: date-time

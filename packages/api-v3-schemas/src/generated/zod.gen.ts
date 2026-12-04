@@ -1738,6 +1738,8 @@ export type CreateContactDirectoryRequestZodType = z.infer<typeof zCreateContact
  *
  * `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back: echoing the value the directory holds changes nothing, and any other value answers **422** `read_only_field`. The matching key never changes once the directory exists; archive and restore have their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on their own endpoints too.
  *
+ * The body is strict: send only `name`, `matchingKey`, `isArchived` and `expectedUpdatedAt`; any other field of the GET response answers **400**. Copy the directory's `updatedAt` into `expectedUpdatedAt` for a stale-write check.
+ *
  */
 export const zPatchContactDirectoryRequest = z.strictObject({
   name: z.string().min(1).max(100).optional(),
@@ -1903,7 +1905,7 @@ export const zBulkUpsertContactsResult = z.strictObject({
 export type BulkUpsertContactsResultZodType = z.infer<typeof zBulkUpsertContactsResult>;
 
 /**
- * A workspace contact-attribute key. Use `key` as `targeting.filters[].root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
+ * A contact attribute key of a contact directory, shared by every workspace linked to it. Use `key` as `targeting.filters[].resource.root.contactAttributeKey` on an app survey; `dataType` indicates which operators apply (e.g. `number`/`date` attributes support arithmetic/date operators).
  *
  */
 export const zContactAttributeKeyResource = z.strictObject({

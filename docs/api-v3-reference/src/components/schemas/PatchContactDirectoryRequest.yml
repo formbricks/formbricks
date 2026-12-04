@@ -9,6 +9,11 @@ description: >
   `read_only_field`. The matching key never changes once the directory exists; archive and restore have
   their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on
   their own endpoints too.
+
+
+  The body is strict: send only `name`, `matchingKey`, `isArchived` and `expectedUpdatedAt`; any other
+  field of the GET response answers **400**. Copy the directory's `updatedAt` into `expectedUpdatedAt`
+  for a stale-write check.
 properties:
   name:
     type: string

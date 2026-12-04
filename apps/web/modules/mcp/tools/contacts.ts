@@ -81,7 +81,7 @@ export function registerContactTools(server: McpServer): void {
       title: "Create contact",
       description: [
         "Create a contact in a contact directory from its attribute values; every workspace linked to the directory sees it.",
-        "The directory's matchingKey (email or userId, from list_workspaces or get_contact_directory) is required; an email or userId another contact holds answers 409 naming it.",
+        "The directory's matchingKey (email or userId) is required: get_contact_directory shows it when the grant allows; otherwise a create without it answers 422 naming the key (attributes.<key>, missing_required_field), or ask the user. An email or userId another contact holds answers 409 naming it.",
         "Attribute keys must exist (list_contact_attribute_keys); this tool never creates keys.",
         RISKY_NOTE,
         PERSONAL_DATA_NOTE,
@@ -168,7 +168,7 @@ export function registerContactTools(server: McpServer): void {
       title: "Bulk upsert contacts",
       description: [
         "Create or update up to 250 contacts of a contact directory in one call, as the app's CSV import does, and get a status per row: created, updated, or failed with its error (another contact holds the row's email or userId).",
-        "Rows match on the directory's matchingKey (from list_workspaces or get_contact_directory); keys the directory lacks are created, named after the key.",
+        "Rows match on the directory's matchingKey (email or userId): get_contact_directory shows it when the grant allows; otherwise a batch without it answers 422 naming the key per row (missing_required_field), or ask the user. Keys the directory lacks are created, named after the key.",
         "A batch with a row missing the matchingKey, an email or userId repeated across rows, or a mistyped value is refused with 422 and writes nothing.",
         "Risky: it changes real people's contact data in bulk, which decides who surveys reach, so confirm the import with the user first.",
       ].join(" "),

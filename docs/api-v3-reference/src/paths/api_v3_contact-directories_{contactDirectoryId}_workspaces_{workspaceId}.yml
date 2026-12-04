@@ -115,7 +115,9 @@ delete:
   description: >
     Unlinks a workspace from the contact directory, which only clears the link (ADR 0063): the contacts,
     attribute keys and segments stay in the directory, and the workspace's surveys keep their segments, so
-    linking the workspace again restores everything. Unlinking a workspace the directory doesn't have
+    linking the workspace again restores its contacts and targeting. Surveys paused with
+    `targetedSurveys=pause` stay paused and scheduled ones lose their publish date, so resume or
+    reschedule them. Unlinking a workspace the directory doesn't have
     changes nothing and answers **204**, so a retry is safe. A directory left with no workspace stays
     active; archive it with **POST …/archive**.
 

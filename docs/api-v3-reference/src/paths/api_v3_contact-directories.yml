@@ -114,8 +114,9 @@ post:
 
 
     A name another directory of the organization holds, whatever its case, answers **409**
-    `contact_directory_name_taken`, so a retry after a lost response answers that **409** and tells you
-    the first request went through. A workspace that already uses another directory answers **409**
+    `contact_directory_name_taken`. Not idempotent: a retry after a lost response answers that **409**,
+    but a 409 only means the value is in use: read the existing resource and check it is the one you meant
+    to create. A workspace that already uses another directory answers **409**
     `contact_directory_workspace_in_other_directory`; one that still holds contacts written before it had
     a directory, which would merge into this one's, answers **409**
     `contact_directory_workspace_not_movable`. Both name the workspaces in `details.workspaceIds`, and

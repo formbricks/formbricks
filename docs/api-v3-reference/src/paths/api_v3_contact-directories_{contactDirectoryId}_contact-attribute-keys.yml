@@ -3,7 +3,7 @@ get:
   summary: List contact attribute keys
   description: |
     Returns a contact directory's contact attribute keys. Use the returned `key` values as
-    `targeting.filters[].root.contactAttributeKey` when targeting app surveys; `dataType` hints which
+    `targeting.filters[].resource.root.contactAttributeKey` when targeting app surveys; `dataType` hints which
     operators apply. Addressed by the contact directory (`contactDirectoryId` from `GET /api/v3/workspaces`): read on any
     workspace linked to the directory reaches its contents, as in the app. The Contact directories
     permission alone gives no contents. An unknown directory, a directory with no linked workspace and
@@ -142,7 +142,8 @@ post:
 
     A `key` the directory already has answers **409** `contact_attribute_key_taken`, a reserved key
     **422** naming `key`, and a directory at its 150 keys **422** `limit_exceeded`. Not idempotent: a
-    retry after a lost response answers that **409**, which tells you the first request went through.
+    retry after a lost response answers that **409**, but a 409 only means the value is in use: read the
+    existing resource and check it is the one you meant to create.
   tags:
     - V3 Contact Attribute Keys
   parameters:

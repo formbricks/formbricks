@@ -12,8 +12,10 @@ put:
     holds the row's `email` or `userId`). A failed row writes nothing; the other rows still apply.
     A request the rows can't all pass — more than 250 rows, a row without its matching key's value, an
     `email` or `userId` repeated across rows, a new key that isn't a safe identifier, a mistyped value —
-    answers **422** and writes nothing. Idempotent: resending the same rows reports them `updated` and
-    changes nothing. The audit log records each contact's attribute values before and after the request,
+    answers **422** and writes nothing. A body over 2 MB answers **413**; split a large batch into
+    smaller requests. Resending the same rows reports the rows that succeeded as `updated` and changes
+    nothing; a failed row fails again until its conflict is resolved, so fix and resend only those. The
+    audit log records each contact's attribute values before and after the request,
     and the keys it created.
 
 
@@ -59,6 +61,12 @@ put:
       $ref: ../components/responses/V3Unauthorized.yml
     "403":
       $ref: ../components/responses/V3Forbidden.yml
+    "413":
+      description: Payload Too Large — the request body exceeds the 2 MB limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
     "422":
       $ref: ../components/responses/V3UnprocessableContent.yml
     "429":

@@ -9,8 +9,8 @@ description: >
   them via `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys`, with the
   `contactDirectoryId` from `GET /api/v3/workspaces`) and `segment` filters reference the ids of that
   directory's segments (`GET /api/v3/contact-directories/{contactDirectoryId}/segments`) — both are
-  resources you must obtain before constructing filters (an invalid key/id targets no
-  one rather than erroring). See `SegmentFilter` for the per-`root.type` operator sets.
+  resources you must obtain before constructing filters: a key or segment id the directory lacks answers
+  **422** `invalid_reference` on create or patch. See `SegmentFilter` for the per-`root.type` operator sets.
 required:
   - filters
 properties:

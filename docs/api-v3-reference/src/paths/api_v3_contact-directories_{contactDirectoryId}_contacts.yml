@@ -140,7 +140,8 @@ post:
     The directory's matching key is required (**422**), every key must exist in the directory
     (**422** `invalid_reference`), and an `email` or `userId` another contact holds answers **409**
     `contact_attribute_value_taken`. Not idempotent: a retry after a lost response answers that
-    **409** for the matching key, which tells you the first request went through.
+    **409** for the matching key, but a 409 only means the value is in use: read the existing resource
+    and check it is the one you meant to create.
   tags:
     - V3 Contacts
   parameters:

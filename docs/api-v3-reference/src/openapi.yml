@@ -83,7 +83,8 @@ info:
     **PUT …/contacts/bulk**, and read, changed and deleted with **GET**, **PATCH** and **DELETE
     …/contacts/{contactId}**. Segments are created with **POST …/segments**, and read,
     changed and deleted with **GET**, **PATCH** and **DELETE …/segments/{segmentId}**, under the app's
-    rules (advanced targeting, and write on every survey a changed segment targets). Those follow
+    rules (advanced targeting, and write on every survey a changed segment targets in the linked
+    workspaces you can write). Those follow
     workspace permissions, as in the app: read (or write) on any workspace linked to the directory
     reaches them; a directory with no linked workspace has none reachable. The directories themselves
     (**GET**, **POST /api/v3/contact-directories**; **GET**, **PATCH
@@ -92,7 +93,11 @@ info:
     a workspace; **GET …/targeted-surveys**, the surveys an unlink would cut off) need the
     organization-level Contact directories permission: Owners and Managers, or an API key with Contact
     directories read (to read) or write (to change them); a directory created with workspaces, and a
-    workspace linked or unlinked, also need manage on each workspace. There is no delete. That
+    workspace linked or unlinked, also need manage on each workspace. Linking into a directory that has
+    workspaces also needs write on one of them; into one with no workspaces that still holds contacts,
+    custom attribute keys or shared segments, access covering the whole organization (for an API key,
+    write on every workspace of the organization). A completely empty directory needs neither. There is
+    no delete. That
     permission never reaches contacts, and workspace permissions never reach the directories. They need
     Contacts on the organization's plan.
 

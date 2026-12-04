@@ -111,7 +111,8 @@ post:
     A title another segment of the directory holds answers **409** `segment_title_taken`. Filters that
     name an attribute key or segment that isn't the directory's answer **422** `invalid_reference`, and
     filters naming a survey you can't use, or reading one hidden from you, **422**. Not idempotent: a
-    retry after a lost response answers that **409**, which tells you the first request went through.
+    retry after a lost response answers that **409**, but a 409 only means the value is in use: read the
+    existing resource and check it is the one you meant to create.
   tags:
     - V3 Segments
   parameters:

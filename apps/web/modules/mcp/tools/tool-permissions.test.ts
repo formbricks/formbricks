@@ -52,7 +52,8 @@ type TDeclaredGate = TScopeGate;
  * definition, D2), where they needed `feedbackRecords:read` too. `get_survey_visibility` is read-only but
  * was first gated at Surveys: Write; ENG-4109 lowers it to Read because the operation's
  * `survey.change_visibility` gate is what limits who may read its payload. `set_survey_segment` also needs
- * `audience:read` (Segments: Read, ENG-7746) for the segment it targets.
+ * `audience:read` (Segments: Read, ENG-7746) for the segment it targets, and so does `patch_survey` when
+ * its `data.targeting` names a `segmentId` (pinned in its own test below).
  */
 const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_surveys: ["surveys:read"],
@@ -60,7 +61,14 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
   // ENG-7746: targets a survey at a saved segment: Surveys: Write on that survey (ENG-7269), and Segments:
   // Read, since it names a segment of the directory and acts on what that segment holds.
   set_survey_segment: ["surveys:write", "audience:read"],
@@ -241,7 +249,14 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
-  patch_survey: ["surveys:write"],
+  patch_survey: {
+    byInput: {
+      viewerWithDashboard: ["surveys:write"],
+      viewerNoDashboard: ["surveys:write"],
+      otherWithDashboard: ["surveys:write"],
+      otherNoDashboard: ["surveys:write"],
+    },
+  },
   // ENG-7746: Surveys: Write on the survey (ENG-7269) and Segments: Read on the segment it is targeted at.
   set_survey_segment: ["surveys:write", "segments:read"],
   edit_survey_blocks: ["surveys:write"],
@@ -526,6 +541,32 @@ describe("MCP tool permissions", () => {
       expect(getChartData.byInput({ chartId: "c", dashboardId: "d" }, VIEWER)).toEqual([
         { permission: "dashboards", level: "read" },
       ]);
+    }
+  );
+
+  // ENG-7746: `data.targeting.segmentId` attaches a saved segment, as `set_survey_segment` does.
+  test(
+    "patch_survey needs Segments: Read only when data.targeting names a segmentId",
+    { timeout: 120_000 },
+    async () => {
+      const tools = new Map((await loadRegistrations()).map(({ name, permissions }) => [name, permissions]));
+      const patchSurvey = tools.get("patch_survey") as Extract<TDeclared, { byInput: unknown }>;
+      const surveyId = "clxx1234567890123456789012";
+
+      expect(
+        patchSurvey.byInput(
+          { surveyId, data: { targeting: { segmentId: "clsgshared0000000000000001" } } },
+          NOT_VIEWER
+        )
+      ).toEqual([
+        { permission: "surveys", level: "write" },
+        { permission: "segments", level: "read" },
+      ]);
+      for (const data of [{ name: "Renamed" }, { targeting: { filters: [] } }, { targeting: null }]) {
+        expect(patchSurvey.byInput({ surveyId, data }, NOT_VIEWER), JSON.stringify(data)).toEqual([
+          { permission: "surveys", level: "write" },
+        ]);
+      }
     }
   );
 
