@@ -34,12 +34,10 @@ import { useWorkflowNodeFieldFocus } from "@/modules/ee/workflows/hooks/use-work
 import {
   changeLinkParameterKey,
   createLinkParameterRow,
-  fromExpiryPickerValue,
   getAvailableLinkParameterKeys,
   getCreateInviteEmbeddedRows,
   getCreateInviteProblemsBySetting,
   setCreateInviteEmbeddedValue,
-  toExpiryPickerValue,
   toInviteSurveyFacts,
 } from "@/modules/ee/workflows/lib/create-invite-panel";
 import {
@@ -50,6 +48,7 @@ import { isSurveyVisibilityEnabledAtom, workflowDefinitionAtom } from "@/modules
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
+import { DateTimePicker } from "@/modules/ui/components/date-time-picker";
 import { Input } from "@/modules/ui/components/input";
 import { Label } from "@/modules/ui/components/label";
 import {
@@ -84,7 +83,7 @@ export const WorkflowCreateInviteForm = ({
   isEditable,
   onChange,
 }: Readonly<WorkflowCreateInviteFormProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const params = useParams<{ workspaceId: string }>();
   const authoringContext = useWorkflowEmailAuthoringContext();
   const isContactsEnabled = authoringContext?.isContactsEnabled ?? false;
@@ -418,23 +417,22 @@ export const WorkflowCreateInviteForm = ({
         />
         {expiry.type === "onDate" ? (
           <>
-            <Input
-              type="datetime-local"
-              value={toExpiryPickerValue(expiry.date, timeZone)}
+            <DateTimePicker
+              value={new Date(expiry.date)}
+              timeZone={timeZone}
+              locale={i18n.resolvedLanguage ?? i18n.language ?? "en-US"}
               disabled={!isEditable}
-              isInvalid={Boolean(dateError)}
-              aria-label={t("workspace.workflows.create_invite_expires_pick")}
-              onChange={(event) => {
-                const date = fromExpiryPickerValue(event.target.value, timeZone);
-                if (date) updateConfig({ expiry: { type: "onDate", date } });
-              }}
+              error={dateError ?? undefined}
+              label={t("workspace.workflows.create_invite_expires_pick")}
+              aria-describedby={`workflow-invite-date-${node.id}-zone`}
+              // Clearing the date leaves the invite without an expiry.
+              onChange={(date) =>
+                updateConfig({
+                  expiry: date ? { type: "onDate", date: date.toISOString() } : { type: "never" },
+                })
+              }
             />
-            {dateError ? (
-              <WorkflowFieldError id={`workflow-invite-date-${node.id}-error`}>
-                {dateError}
-              </WorkflowFieldError>
-            ) : null}
-            <p className="text-xs text-slate-500">
+            <p id={`workflow-invite-date-${node.id}-zone`} className="text-xs text-slate-500">
               {t("workspace.workflows.create_invite_expires_time_zone", { timeZone })}
             </p>
           </>
