@@ -57,6 +57,11 @@ export class CommandQueue {
     });
   }
 
+  /** Whether a command is running or waiting, so a command that skips the queue would jump ahead of it. */
+  public isBusy(): boolean {
+    return this.running;
+  }
+
   public async wait(): Promise<void> {
     if (this.running) {
       await this.commandPromise;

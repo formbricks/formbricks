@@ -42,6 +42,18 @@ const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult>
 
 const queue = (): CommandQueue => CommandQueue.getInstance();
 
+/**
+ * Runs an Embedded Data change at once, or behind the commands already queued. A `setUserId` or
+ * `logout` still waiting there clears the bag when it runs, so a change made after it must wait too.
+ */
+const inOrder = (change: () => void): TCommandResult | Promise<TCommandResult> => {
+  const run = (): TCommandResult => {
+    change();
+    return okVoid();
+  };
+  return queue().isBusy() ? queue().add(run, CommandType.UserAction, false) : run();
+};
+
 type TCommandHandler = (args: Record<string, unknown>) => Promise<TCommandResult> | TCommandResult;
 
 /** The commands only the mobile build answers: the mobile entry adds them with `addMobileCommand`. */
@@ -93,22 +105,26 @@ const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandle
     const properties = isRecord(args.properties) ? args.properties : undefined;
     return queue().add(Action.trackCodeAction, CommandType.GeneralAction, true, args.code, properties);
   },
-  // Synchronous and network-free, and not queued, so it works before setup (ENG-1844).
+  // Network-free and needs no setup (ENG-1844).
   setEmbeddedData: (args) => {
     if (!isRecord(args.data)) return invalidInput("setEmbeddedData needs `data` as an object");
     // Values pass through unchecked, as from a host page: the renderer applies the ingest contract.
-    EmbeddedDataStore.getInstance().setEmbeddedData(args.data as TEmbeddedDataInput);
-    return okVoid();
+    const data = args.data as TEmbeddedDataInput;
+    return inOrder(() => {
+      EmbeddedDataStore.getInstance().setEmbeddedData(data);
+    });
   },
   // Without `key`, clears the whole bag.
   clearEmbeddedData: (args) => {
-    if (args.key === undefined) {
-      EmbeddedDataStore.getInstance().clearEmbeddedData();
-      return okVoid();
+    if (args.key !== undefined && typeof args.key !== "string") {
+      return invalidInput("clearEmbeddedData needs a string `key`, or none");
     }
-    if (typeof args.key !== "string") return invalidInput("clearEmbeddedData needs a string `key`, or none");
-    EmbeddedDataStore.getInstance().clearEmbeddedData(args.key);
-    return okVoid();
+    const key = args.key;
+    return inOrder(() => {
+      const store = EmbeddedDataStore.getInstance();
+      if (key === undefined) store.clearEmbeddedData();
+      else store.clearEmbeddedData(key);
+    });
   },
   logout: () => queue().add(User.logout, CommandType.GeneralAction),
 };

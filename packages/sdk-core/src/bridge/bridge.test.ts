@@ -5,11 +5,14 @@ import {
   APP_URL,
   WORKSPACE_ID,
   environmentBody,
+  inMinutes,
   makeSavedData,
   makeSurvey,
+  makeUserState,
   makeWorkspaceState,
+  userBody,
 } from "@/tests/fixtures";
-import { createHarness, createSetUpHarness, isEnvironmentRequest } from "@/tests/harness";
+import { createHarness, createSetUpHarness, isEnvironmentRequest, isUserRequest } from "@/tests/harness";
 
 // The bridge contract (spec section 3, ENG-7623). Every test drives SDK Core as a shell would.
 
@@ -294,6 +297,35 @@ describe("commands", () => {
     await harness.advance(100);
     expect(harness.resultOf(trackId)).toMatchObject({ ok: true });
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
+  test("Embedded Data set after a user switch still waiting in the queue survives that switch", async () => {
+    const segment = { id: "open", hasFilters: false };
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "hang");
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-2", segments: [segment.id] })),
+    }));
+    harness.start({
+      saved: makeSavedData({
+        workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }),
+        user: makeUserState({ userId: "user-1", segments: [segment.id] }, inMinutes(60)),
+      }),
+    });
+
+    harness.command("setup", SETUP_ARGS);
+    harness.command("setUserId", { userId: "user-2" });
+    harness.command("setEmbeddedData", { data: { plan: "pro", screen: "home" } });
+    harness.command("clearEmbeddedData", { key: "screen" });
+    harness.respond(harness.requests(isEnvironmentRequest)[0].id, {
+      status: 200,
+      body: environmentBody(makeWorkspaceState({ surveys: [makeSurvey({ segment })] })),
+    });
+    await harness.advance(1_000);
+    await harness.run("track", { code: "checkout" });
+
+    expect(harness.messages("survey.show")[0].props.hiddenFieldsRecord).toEqual({ plan: "pro" });
   });
 
   test("answers track for an unknown code with invalid_input", async () => {
