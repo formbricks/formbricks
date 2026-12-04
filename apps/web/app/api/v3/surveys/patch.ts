@@ -152,6 +152,11 @@ export async function executeV3SurveyPatch(params: {
   // ENG-6934: the license is resolved here, outside the transaction.
   const syncQuotaMatrix = await prepareV3QuotaMatrixSync(currentSurvey, data.blocks, organizationId);
 
+  // A targeting write without a precondition still writes the whole merged document, read without a lock:
+  // it lands only on the survey as read, so a concurrent rename isn't reverted (409 instead).
+  const expectedUpdatedAt =
+    precondition?.expectedUpdatedAt ?? (targetingWrite ? currentSurvey.updatedAt : undefined);
+
   const runSurveyUpdate = (client: Prisma.TransactionClient) =>
     client.survey.update({
       // ENG-3069: compare-and-set. `updatedAt` is legal in a unique where (extendedWhereUnique), and
@@ -165,7 +170,7 @@ export async function executeV3SurveyPatch(params: {
       where: {
         id: currentSurvey.id,
         archivedAt: null,
-        ...(precondition ? { updatedAt: precondition.expectedUpdatedAt } : {}),
+        ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}),
         // ENG-7269: a targeting write goes to the segment the survey had at the read. The survey must
         // still be on it, or another save moved it after that write and the PATCH would report targeting
         // it no longer has; the miss rolls the segment write back. The same holds for connecting a saved
@@ -192,6 +197,7 @@ export async function executeV3SurveyPatch(params: {
     if (targetingWrite?.kind === "filters") {
       await lockV3SurveyOwnSegmentAttributeKeys(tx, {
         workspaceId: currentSurvey.workspaceId,
+        directoryId: targetingWrite.directoryId,
         filters: targetingWrite.filters,
         storedFilters: currentSurvey.segment?.filters ?? [],
       });
@@ -210,6 +216,7 @@ export async function executeV3SurveyPatch(params: {
       const ownSegmentId = await detachV3SurveyToOwnSegment(tx, {
         surveyId: currentSurvey.id,
         workspaceId: currentSurvey.workspaceId,
+        directoryId: targetingWrite.directoryId,
         filters: targetingWrite.filters,
       });
       data.segment = { connect: { id: ownSegmentId } };
@@ -219,6 +226,7 @@ export async function executeV3SurveyPatch(params: {
         workspaceId: currentSurvey.workspaceId,
         segmentId: targetingWrite.segmentId,
         directoryId: targetingWrite.directoryId,
+        actor: targetingActor,
       });
     }
 

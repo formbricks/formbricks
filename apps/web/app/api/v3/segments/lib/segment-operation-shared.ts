@@ -22,18 +22,20 @@ import { resolveV3SurveyTargetingActor } from "@/app/api/v3/surveys/visibility-c
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
+import { isDeadlockError } from "@/lib/utils/prisma-deadlock";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
   SegmentSurveysChangedError,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { TARGETS_UNWRITABLE_SURVEYS_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-write-rules";
 import {
   selectSegment,
   selectSegmentForWorkspaces,
   transformPrismaSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import type { TV3SegmentResource } from "../serializers";
-import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterAttributeKeys } from "./filter-references";
+import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterReferences } from "./filter-references";
 import { serializeV3SegmentsForReader } from "./visible-segments";
 
 /**
@@ -146,7 +148,7 @@ export const invalidSegment = (
     instance,
   });
 
-/** An attribute key the filters add was deleted between the reference check and the write. */
+/** An attribute key or nested segment the filters add was deleted between the reference check and the write. */
 export class SegmentFilterKeyGoneError extends Error {
   constructor(readonly issues: InvalidParam[]) {
     super("The segment's filters failed validation");
@@ -155,16 +157,52 @@ export class SegmentFilterKeyGoneError extends Error {
 }
 
 /**
- * ENG-7746: in the write's transaction, holds the attribute keys the filters add, so a concurrent key
- * delete waits and then refuses (409), or the write sees the key gone (422).
+ * Two segment writes locked each other's segments (40P01): one nests the other's segment while the other
+ * nests (or is nested by) its own. Postgres aborted this one; the other went through, so a retry
+ * re-checks against what it wrote.
  */
-export const lockAddedAttributeKeys = async (
+export class SegmentWriteContendedError extends Error {
+  constructor() {
+    super("Another write changed a segment this one reads at the same time. Re-read the segment and retry.");
+    this.name = "SegmentWriteContendedError";
+  }
+}
+
+/**
+ * ENG-7269: the re-check under the write's locks found a survey the caller can't write targeted through
+ * nesting (one attached to a parent after the pre-check). Answered as the pre-check answers it.
+ */
+export class SegmentTargetsUnwritableSurveysError extends Error {
+  constructor() {
+    super(TARGETS_UNWRITABLE_SURVEYS_MESSAGE);
+    this.name = "SegmentTargetsUnwritableSurveysError";
+  }
+}
+
+/** Runs a lock step of a segment write, answering a deadlock as {@link SegmentWriteContendedError}. */
+export const asContendedOnDeadlock = async <T>(step: () => Promise<T>): Promise<T> => {
+  try {
+    return await step();
+  } catch (error) {
+    if (isDeadlockError(error)) throw new SegmentWriteContendedError();
+    throw error;
+  }
+};
+
+/**
+ * ENG-7746: in the write's transaction, holds the attribute keys and nested segments the filters add
+ * (`lockV3SegmentFilterReferences`), so a concurrent key or segment delete waits and then refuses (409),
+ * or the write sees the reference gone (422).
+ */
+export const lockAddedFilterReferences = async (
   tx: Prisma.TransactionClient,
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
   directoryId: string
 ): Promise<void> => {
-  const issues = await lockV3SegmentFilterAttributeKeys(tx, filters, storedFilters, directoryId);
+  const issues = await asContendedOnDeadlock(() =>
+    lockV3SegmentFilterReferences(tx, filters, storedFilters, directoryId)
+  );
   if (issues.length > 0) throw new SegmentFilterKeyGoneError(issues);
 };
 
@@ -184,6 +222,12 @@ export const refusalResponse = (error: unknown, context: TV3SegmentOperationCont
       );
     }
     return invalidSegment(context, error.message);
+  }
+  if (error instanceof SegmentTargetsUnwritableSurveysError) {
+    return problemForbidden(requestId, TARGETS_UNWRITABLE_SURVEYS_MESSAGE, instance);
+  }
+  if (error instanceof SegmentWriteContendedError) {
+    return problemConflict(requestId, error.message, instance);
   }
   if (error instanceof SegmentSurveysChangedError) {
     return problemConflict(

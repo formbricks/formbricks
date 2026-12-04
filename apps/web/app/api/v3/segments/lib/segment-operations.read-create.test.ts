@@ -25,7 +25,7 @@ import {
   SegmentFilterKeyGoneError,
   authorize,
   failure,
-  lockAddedAttributeKeys,
+  lockAddedFilterReferences,
   readSegmentForReader,
   readableLinkedWorkspaceIds,
   referenceProblem,
@@ -51,7 +51,7 @@ vi.mock("./segment-operation-shared", async (importOriginal) => ({
   readSegmentForReader: vi.fn(),
   readStoredSegment: vi.fn(),
   referenceProblem: vi.fn(),
-  lockAddedAttributeKeys: vi.fn(),
+  lockAddedFilterReferences: vi.fn(),
   failure: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
@@ -64,7 +64,7 @@ vi.mock("@/lib/survey/visibility/predicate", () => ({ buildVisibleSurveyWhere: v
 vi.mock("./visible-segments", () => ({ serializeV3SegmentsForReader: vi.fn() }));
 vi.mock("./filter-references", () => ({
   findV3SegmentFilterReferenceIssues: vi.fn(),
-  lockV3SegmentFilterAttributeKeys: vi.fn(),
+  lockV3SegmentFilterReferences: vi.fn(),
 }));
 // The transaction that holds the workspace on the directory is proven by the integration suite.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
@@ -193,7 +193,7 @@ describe("createV3Segment", () => {
     expect(withWorkspaceDirectory).toHaveBeenCalledWith(workspaceId, expect.any(Function), {
       expectedDirectoryId: directoryId,
     });
-    expect(lockAddedAttributeKeys).toHaveBeenCalledWith(tx, filtersA, [], directoryId);
+    expect(lockAddedFilterReferences).toHaveBeenCalledWith(tx, filtersA, [], directoryId);
     expect(createSharedSegment).toHaveBeenCalledWith(tx, {
       directoryId,
       workspaceId,
@@ -243,7 +243,7 @@ describe("createV3Segment", () => {
       code: "invalid_reference" as const,
       identifier: "plan",
     };
-    vi.mocked(lockAddedAttributeKeys).mockRejectedValue(new SegmentFilterKeyGoneError([issue]));
+    vi.mocked(lockAddedFilterReferences).mockRejectedValue(new SegmentFilterKeyGoneError([issue]));
 
     const { status, body: problemBody } = await problem(await call());
 

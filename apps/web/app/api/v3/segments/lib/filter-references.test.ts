@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import { lockDirectoryAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
-import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterAttributeKeys } from "./filter-references";
+import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterReferences } from "./filter-references";
 
 vi.mock("server-only", () => ({}));
 
@@ -201,16 +201,16 @@ describe("findV3SegmentFilterReferenceIssues", () => {
   });
 });
 
-describe("lockV3SegmentFilterAttributeKeys", () => {
+describe("lockV3SegmentFilterReferences", () => {
   beforeEach(() => {
     vi.resetAllMocks();
   });
 
-  test("takes no lock when the filters add no attribute key", async () => {
-    const stored = filters(attributeFilter("a", "plan"));
+  test("takes no lock when the filters add no attribute key or nested segment", async () => {
+    const stored = filters(attributeFilter("a", "plan"), segmentFilter("s", "clsegshared0000000000001"));
 
     await expect(
-      lockV3SegmentFilterAttributeKeys(
+      lockV3SegmentFilterReferences(
         tx,
         filters(attributeFilter("a", "plan"), segmentFilter("s", "clsegshared0000000000001")),
         stored,
@@ -223,7 +223,7 @@ describe("lockV3SegmentFilterAttributeKeys", () => {
   test("locks the added keys in the transaction and names the ones deleted since the check", async () => {
     vi.mocked(lockDirectoryAttributeKeys).mockResolvedValue(new Set(["plan"]));
 
-    const issues = await lockV3SegmentFilterAttributeKeys(
+    const issues = await lockV3SegmentFilterReferences(
       tx,
       filters(attributeFilter("old", "legacy"), attributeFilter("a", "plan"), personFilter("p", "userId")),
       filters(attributeFilter("old", "legacy")),
@@ -239,5 +239,59 @@ describe("lockV3SegmentFilterAttributeKeys", () => {
         identifier: "userId",
       },
     ]);
+  });
+});
+
+describe("lockV3SegmentFilterReferences: nested segments", () => {
+  const queryRaw = vi.fn();
+  const lockingTx = { $queryRaw: queryRaw } as never;
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  test("locks only the added nested segments, after the keys, and names the ones gone since the check", async () => {
+    vi.mocked(lockDirectoryAttributeKeys).mockResolvedValue(new Set(["plan"]));
+    queryRaw.mockResolvedValue([{ id: "clsegshared0000000000002" }]);
+
+    const issues = await lockV3SegmentFilterReferences(
+      lockingTx,
+      filters(
+        segmentFilter("kept", "clsegshared0000000000001"),
+        attributeFilter("a", "plan"),
+        segmentFilter("s2", "clsegshared0000000000002"),
+        segmentFilter("s3", "clsegshared0000000000003")
+      ),
+      filters(segmentFilter("kept", "clsegshared0000000000001")),
+      directoryId
+    );
+
+    expect(queryRaw).toHaveBeenCalledTimes(1);
+    const [sql, ...values] = queryRaw.mock.calls[0] as [TemplateStringsArray, ...unknown[]];
+    expect(sql.join("?")).toMatch(/"isPrivate" = false\s+ORDER BY "id"\s+FOR KEY SHARE/);
+    expect(values).toEqual([["clsegshared0000000000002", "clsegshared0000000000003"], directoryId]);
+    expect(vi.mocked(lockDirectoryAttributeKeys).mock.invocationCallOrder[0]).toBeLessThan(
+      queryRaw.mock.invocationCallOrder[0]
+    );
+    expect(issues).toEqual([
+      {
+        name: "filters.3.resource.root.segmentId",
+        reason: "Segment 'clsegshared0000000000003' was not found in this contact directory",
+        code: "invalid_reference",
+        identifier: "clsegshared0000000000003",
+      },
+    ]);
+  });
+
+  test("takes no segment lock when the filters nest no new segment", async () => {
+    await expect(
+      lockV3SegmentFilterReferences(
+        lockingTx,
+        filters(segmentFilter("kept", "clsegshared0000000000001")),
+        filters(segmentFilter("kept", "clsegshared0000000000001")),
+        directoryId
+      )
+    ).resolves.toEqual([]);
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 });

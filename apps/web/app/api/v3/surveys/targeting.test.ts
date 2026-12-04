@@ -28,6 +28,7 @@ import { V3SurveyReferenceValidationError } from "./reference-validation";
 import {
   assertV3SurveySegmentTarget,
   detachV3SurveyToOwnSegment,
+  lockV3SurveyOwnSegmentAttributeKeys,
   lockV3SurveySegmentTarget,
 } from "./saved-segment-targeting";
 import type { TV3SurveyTargetingFilters } from "./schemas";
@@ -737,17 +738,15 @@ describe("assertV3SurveySegmentTarget (ENG-7746)", () => {
 });
 
 describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
-  const target = { workspaceId: "ws_1", segmentId: "clsgshared0000000000000001", directoryId: "dir_1" };
-
-  test("holds the workspace's directory, then the segment as a shared segment of it", async () => {
-    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
-    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: target.segmentId }]) };
-
-    await lockV3SurveySegmentTarget(tx as never, target);
-
-    expect(lockWorkspaceDirectory).toHaveBeenCalledWith(tx, "ws_1");
-    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
-  });
+  // Holding the rows (a delete waits, a filter edit after the checks is refused) is proven by
+  // `lib/segment-targeting.integration.test.ts`; here, the refusals and the re-check's mapping.
+  const actor = { enforced: true, kind: "apiKey" } as const;
+  const target = {
+    workspaceId: "ws_1",
+    segmentId: "clsgshared0000000000000001",
+    directoryId: "dir_1",
+    actor,
+  };
 
   test.each([
     ["the workspace moved to another directory", { id: "dir_2", matchingKey: "email" as const }, []],
@@ -759,6 +758,33 @@ describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
     await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toMatchObject({
       invalidParams: [{ name: "targeting.segmentId", code: "invalid_reference" }],
     });
+    expect(assertActorCanTargetWithSegment).not.toHaveBeenCalled();
+  });
+
+  test("re-checks the caller's sight on the filters as locked, refusing as the checks refuse", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ id: target.segmentId, filters: [] }]) };
+    vi.mocked(assertActorCanTargetWithSegment).mockRejectedValueOnce(
+      new InvalidInputError("Segment filters reference a survey you don't have access to")
+    );
+
+    await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toMatchObject({
+      invalidParams: [{ name: "targeting.segmentId", code: "invalid_reference" }],
+    });
+    expect(assertActorCanTargetWithSegment).toHaveBeenCalledWith(
+      actor,
+      { id: target.segmentId, isPrivate: false, filters: [], surveys: [] },
+      "ws_1"
+    );
+  });
+
+  test("answers a deadlock with a segment write as a targeting conflict", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
+    const tx = { $queryRaw: vi.fn().mockRejectedValue(new Error("deadlock detected")) };
+
+    await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toBeInstanceOf(
+      V3SurveyTargetingChangedError
+    );
   });
 });
 
@@ -801,8 +827,13 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
       },
     },
   ] as unknown as TV3SurveyTargetingFilters;
-  const detach = (tx: unknown) =>
-    detachV3SurveyToOwnSegment(tx as never, { surveyId: SURVEY_ID, workspaceId: "ws_1", filters });
+  const detach = (tx: unknown, directoryId: string | null = "dir_1") =>
+    detachV3SurveyToOwnSegment(tx as never, {
+      surveyId: SURVEY_ID,
+      workspaceId: "ws_1",
+      directoryId,
+      filters,
+    });
   const makeTx = (existing: unknown, presentKeys: string[] = ["plan"]) => ({
     // The `FOR KEY SHARE` read of the directory's keys the filters name.
     $queryRaw: vi.fn().mockResolvedValue(presentKeys.map((key) => ({ key }))),
@@ -878,7 +909,7 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
     vi.mocked(lockWorkspaceDirectory).mockResolvedValue(null);
     const tx = makeTx(null);
 
-    await detach(tx);
+    await detach(tx, null);
 
     // No directory has no keys to delete: nothing to hold.
     expect(tx.$queryRaw).not.toHaveBeenCalled();
@@ -888,6 +919,28 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
         create: expect.objectContaining({ directoryId: null }),
       })
     );
+  });
+
+  test.each([
+    ["was unlinked from its directory", null],
+    ["moved to another directory", { id: "dir_2", matchingKey: "email" as const }],
+  ])(
+    "refuses with 409, writing nothing, when the workspace %s since the filters were validated",
+    async (_label, directory) => {
+      vi.mocked(lockWorkspaceDirectory).mockResolvedValue(directory);
+      const tx = makeTx(null);
+
+      await expect(detach(tx)).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+      expect(tx.$queryRaw).not.toHaveBeenCalled();
+      expect(tx.segment.upsert).not.toHaveBeenCalled();
+    }
+  );
+
+  test("refuses with 409 when the workspace gained a directory since filters validated without one", async () => {
+    const tx = makeTx(null);
+
+    await expect(detach(tx, null)).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+    expect(tx.segment.upsert).not.toHaveBeenCalled();
   });
 
   test("reuses the survey's own private segment left from before, used by nothing else", async () => {
@@ -928,5 +981,52 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
     );
 
     await expect(detach(tx)).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+  });
+});
+
+describe("lockV3SurveyOwnSegmentAttributeKeys (ENG-7746)", () => {
+  const filters = [
+    {
+      id: "f",
+      connector: null,
+      resource: {
+        id: "r",
+        root: { type: "attribute", contactAttributeKey: "plan" },
+        qualifier: { operator: "equals" },
+        value: "pro",
+      },
+    },
+  ] as unknown as TV3SurveyTargetingFilters;
+  const lock = (tx: unknown, directoryId: string | null) =>
+    lockV3SurveyOwnSegmentAttributeKeys(tx as never, {
+      workspaceId: "ws_1",
+      directoryId,
+      filters,
+      storedFilters: [],
+    });
+
+  test("holds the keys in the directory the filters were validated against", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue({ id: "dir_1", matchingKey: "email" });
+    const tx = { $queryRaw: vi.fn().mockResolvedValue([{ key: "plan" }]) };
+
+    await expect(lock(tx, "dir_1")).resolves.toBeUndefined();
+    expect(lockWorkspaceDirectory).toHaveBeenCalledWith(tx, "ws_1");
+    expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+  });
+
+  test("refuses with 409, holding no key, when the workspace was unlinked since the filters were validated", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue(null);
+    const tx = { $queryRaw: vi.fn() };
+
+    await expect(lock(tx, "dir_1")).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  test("holds nothing and goes on for a workspace that had and has no directory", async () => {
+    vi.mocked(lockWorkspaceDirectory).mockResolvedValue(null);
+    const tx = { $queryRaw: vi.fn() };
+
+    await expect(lock(tx, null)).resolves.toBeUndefined();
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
   });
 });

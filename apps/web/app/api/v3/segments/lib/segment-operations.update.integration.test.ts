@@ -11,6 +11,7 @@ import {
   interactionFilter,
   keyAuth,
   layout,
+  nestedFilter,
   patch,
   problemOf,
   seed,
@@ -194,6 +195,40 @@ describe("updating a segment", () => {
         .status
     ).toBe(200);
     await prisma.survey.delete({ where: { id: survey } });
+  });
+});
+
+describe("a filter write re-checks surveys attached through nesting under its lock (ENG-7746)", () => {
+  test("waits for an attach of an unwritable survey to a nesting segment, then answers 403", async () => {
+    const child = await insertSegment(layout.directoryD, layout.workspaceA, [attributeFilter("plan", "pro")]);
+    const parent = await insertSegment(layout.directoryD, layout.workspaceA, [nestedFilter(child)]);
+    // A survey the API key can't see, so can't write: attached to the parent, it makes the child unwritable.
+    const restricted = await createSurvey(layout.workspaceA, {
+      visibility: "restricted",
+      ownerId: layout.owner,
+    });
+    let update: Promise<Response> | undefined;
+
+    // The attach, held: the parent `FOR SHARE` (as a survey attach locks its segment), then the link,
+    // uncommitted. The patch's pre-check runs meanwhile and doesn't see the survey.
+    await prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT "id" FROM "Segment" WHERE "id" = ${parent} FOR SHARE`;
+        await tx.survey.update({ where: { id: restricted }, data: { segmentId: parent } });
+        update = patch(keyAuth("writeA"), layout.directoryD, child, {
+          filters: [attributeFilter("plan", "enterprise")],
+        });
+        // The patch locks the child, then waits for the parent (`FOR NO KEY UPDATE`).
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const response = await (update as Promise<Response>);
+    expect(response.status).toBe(403);
+    const stored = await prisma.segment.findUniqueOrThrow({ where: { id: child } });
+    expect(JSON.stringify(stored.filters)).toContain('"pro"');
+    await prisma.survey.delete({ where: { id: restricted } });
   });
 });
 

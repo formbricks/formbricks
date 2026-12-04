@@ -22,9 +22,11 @@ const SORT_CURSOR_VERSION = 1 as const;
 const MAX_SORT_CURSOR_LENGTH = 2048;
 
 /**
- * Longest sort value a token carries. Names and titles have no stored maximum, so a longer one is left
- * out (`value: null`) and the list re-reads it from the row named by `id` — the token stays bounded
- * without capping what can be stored.
+ * Longest sort value a token's schema accepts. Names and titles have no stored maximum, so a value whose
+ * token would not fit {@link MAX_SORT_CURSOR_LENGTH} is left out (`value: null`) and the list re-reads it
+ * from the row named by `id`: the token stays bounded without capping what can be stored. The token
+ * length, not this one, decides: a value of multi-byte characters or JSON-escaped control characters
+ * grows several times over once encoded.
  */
 export const MAX_SORT_CURSOR_VALUE_LENGTH = 1024;
 
@@ -34,8 +36,9 @@ export type TSortCursor = {
   sortBy: string;
   fp: string;
   /**
-   * The sort column's value at the last row of the previous page, rendered as a string; `null` when it
-   * is longer than {@link MAX_SORT_CURSOR_VALUE_LENGTH} and has to be re-read from the row `id`.
+   * The sort column's value at the last row of the previous page, rendered as a string; `null` when the
+   * token carrying it would exceed {@link MAX_SORT_CURSOR_LENGTH}, so it has to be re-read from the row
+   * `id`.
    */
   value: string | null;
   id: string;
@@ -127,17 +130,25 @@ export const buildSortCursorPage = <T extends { id: string }>({
     return { page, nextCursor: null };
   }
 
-  const value = sortValue(last);
   return {
     page,
-    nextCursor: encodeSortCursor({
-      kind,
-      sortBy,
-      fp,
-      value: value.length > MAX_SORT_CURSOR_VALUE_LENGTH ? null : value,
-      id: last.id,
-    }),
+    nextCursor: encodeBoundedSortCursor({ kind, sortBy, fp, value: sortValue(last), id: last.id }),
   };
+};
+
+/**
+ * Encode with the value inline when the token stays within what `decodeSortCursor` accepts, else with
+ * `value: null` so the next page re-reads it from the row `id`. Deciding by the encoded length, not the
+ * value's character count, keeps every issued token decodable whatever the value's characters are.
+ */
+const encodeBoundedSortCursor = (
+  cursor: Omit<TSortCursor, "version" | "value"> & { value: string }
+): string => {
+  if (cursor.value.length <= MAX_SORT_CURSOR_VALUE_LENGTH) {
+    const inline = encodeSortCursor(cursor);
+    if (inline.length <= MAX_SORT_CURSOR_LENGTH) return inline;
+  }
+  return encodeSortCursor({ ...cursor, value: null });
 };
 
 /** Code-unit comparison: locale-independent, so every replica orders (and pages) identically. */

@@ -14,6 +14,7 @@ import {
 import {
   deleteSegment,
   getSurveyIdsTargetedThroughNesting,
+  lockSegmentsNestingSegment,
   lockSharedSegmentOfDirectory,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
@@ -37,7 +38,7 @@ import {
 import {
   authorize,
   failure,
-  lockAddedAttributeKeys,
+  lockAddedFilterReferences,
   readSegmentForReader,
   readStoredSegment,
   readableLinkedWorkspaceIds,
@@ -64,7 +65,7 @@ vi.mock("./segment-operation-shared", async (importOriginal) => ({
   readSegmentForReader: vi.fn(),
   readStoredSegment: vi.fn(),
   referenceProblem: vi.fn(),
-  lockAddedAttributeKeys: vi.fn(),
+  lockAddedFilterReferences: vi.fn(),
   failure: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
@@ -77,7 +78,7 @@ vi.mock("@/lib/survey/visibility/predicate", () => ({ buildVisibleSurveyWhere: v
 vi.mock("./visible-segments", () => ({ serializeV3SegmentsForReader: vi.fn() }));
 vi.mock("./filter-references", () => ({
   findV3SegmentFilterReferenceIssues: vi.fn(),
-  lockV3SegmentFilterAttributeKeys: vi.fn(),
+  lockV3SegmentFilterReferences: vi.fn(),
 }));
 // The transaction that holds the workspace on the directory is proven by the integration suite.
 vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) => ({
@@ -95,6 +96,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   createSharedSegment: vi.fn(),
   deleteSegment: vi.fn(),
   getSurveyIdsTargetedThroughNesting: vi.fn(),
+  lockSegmentsNestingSegment: vi.fn(),
   lockSharedSegmentOfDirectory: vi.fn(),
   updateSegment: vi.fn(),
   selectSegment: {},
@@ -166,7 +168,8 @@ describe("patchV3Segment", () => {
     expect(prepareEditedSegmentFilters).not.toHaveBeenCalled();
     expect(lockSharedSegmentOfDirectory).toHaveBeenCalledWith(tx, segmentId, directoryId);
     expect(readStoredSegment).toHaveBeenCalledWith(segmentId, directoryId, tx);
-    expect(lockAddedAttributeKeys).not.toHaveBeenCalled();
+    expect(lockAddedFilterReferences).not.toHaveBeenCalled();
+    expect(lockSegmentsNestingSegment).not.toHaveBeenCalled();
     expect(updateSegment).toHaveBeenCalledWith(
       segmentId,
       { title: "Renamed" },
@@ -259,10 +262,20 @@ describe("patchV3Segment", () => {
 
     expect(response.status).toBe(200);
     expect(referenceProblem).toHaveBeenCalledWith(filtersB, filtersA, directoryId, expect.anything());
-    expect(getSurveyIdsTargetedThroughNesting).toHaveBeenCalledWith(segmentId);
+    expect(getSurveyIdsTargetedThroughNesting).toHaveBeenNthCalledWith(1, segmentId, undefined);
     expect(hasUnwritableTargetedSurveys).toHaveBeenCalledWith(
       [surveyId, "clsv0000000000000000000009"],
       expect.anything()
+    );
+    // Re-checked under the lock on the segments nesting it, before the reference locks.
+    expect(lockSegmentsNestingSegment).toHaveBeenCalledWith(tx, segmentId, directoryId);
+    expect(getSurveyIdsTargetedThroughNesting).toHaveBeenNthCalledWith(2, segmentId, tx);
+    expect(hasUnwritableTargetedSurveys).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(lockSegmentsNestingSegment).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(getSurveyIdsTargetedThroughNesting).mock.invocationCallOrder[1]
+    );
+    expect(vi.mocked(hasUnwritableTargetedSurveys).mock.invocationCallOrder[1]).toBeLessThan(
+      vi.mocked(lockAddedFilterReferences).mock.invocationCallOrder[0]
     );
     expect(prepareEditedSegmentFilters).toHaveBeenCalledWith(filtersB, storedSegment, {
       workspaceScope: [workspaceId],
@@ -271,13 +284,36 @@ describe("patchV3Segment", () => {
       segmentId,
       readableWorkspaceScope: [workspaceId, readableWorkspaceId],
     });
-    expect(lockAddedAttributeKeys).toHaveBeenCalledWith(tx, filtersB, filtersA, directoryId);
+    expect(lockAddedFilterReferences).toHaveBeenCalledWith(tx, filtersB, filtersA, directoryId);
     expect(updateSegment).toHaveBeenCalledWith(
       segmentId,
       { filters: filtersB },
       { connectedSurveyIds: storedSegment.surveys, expectedFilters: filtersA },
       tx
     );
+  });
+
+  test("refuses a filter change with 403 when the re-check under the lock finds an unwritable survey", async () => {
+    vi.mocked(prepareEditedSegmentFilters).mockResolvedValue(filtersB);
+    // Clear at the pre-check; a survey attached to a parent since then shows up under the lock.
+    vi.mocked(hasUnwritableTargetedSurveys).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+
+    const { status, body } = await problem(await call({ filters: filtersB }));
+
+    expect(status).toBe(403);
+    expect(body.detail).toBe(TARGETS_UNWRITABLE_SURVEYS_MESSAGE);
+    expect(lockAddedFilterReferences).not.toHaveBeenCalled();
+    expect(updateSegment).not.toHaveBeenCalled();
+  });
+
+  test("answers 409 when locking the nesting segments deadlocks with another write", async () => {
+    vi.mocked(prepareEditedSegmentFilters).mockResolvedValue(filtersB);
+    vi.mocked(lockSegmentsNestingSegment).mockRejectedValue(new Error("deadlock detected"));
+
+    const { status } = await problem(await call({ filters: filtersB }));
+
+    expect(status).toBe(409);
+    expect(updateSegment).not.toHaveBeenCalled();
   });
 
   test("answers the reference problem of a filter change before any write", async () => {

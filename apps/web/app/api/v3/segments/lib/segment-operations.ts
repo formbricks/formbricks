@@ -1,5 +1,6 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
+import type { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import type { TSegment, TSegmentUpdateInput } from "@formbricks/types/segment";
@@ -22,15 +23,18 @@ import {
   createSharedSegment,
   deleteSegment,
   getSurveyIdsTargetedThroughNesting,
+  lockSegmentsNestingSegment,
   lockSharedSegmentOfDirectory,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import {
+  SegmentTargetsUnwritableSurveysError,
   type TReader,
   type TV3SegmentOperationContext,
+  asContendedOnDeadlock,
   authorize,
   failure,
-  lockAddedAttributeKeys,
+  lockAddedFilterReferences,
   readSegmentForReader,
   readStoredSegment,
   readableLinkedWorkspaceIds,
@@ -67,6 +71,8 @@ import type { TV3CreateSegmentBody, TV3PatchSegmentBody } from "./write-schemas"
  */
 
 type TSegmentAddress = { contactDirectoryId: string; segmentId: string };
+
+type TSegmentWriter = Parameters<typeof hasUnwritableTargetedSurveys>[1];
 
 const segmentPath = (directoryId: string, segmentId: string) =>
   `/api/v3/contact-directories/${directoryId}/segments/${segmentId}`;
@@ -138,7 +144,7 @@ export async function createV3Segment({
       created = await withWorkspaceDirectory(
         access.workspaceIds[0],
         async (tx) => {
-          await lockAddedAttributeKeys(tx, body.filters, [], directoryId);
+          await lockAddedFilterReferences(tx, body.filters, [], directoryId);
           return createSharedSegment(tx, {
             directoryId,
             workspaceId: access.workspaceIds[0],
@@ -184,14 +190,16 @@ const changedFields = (body: TV3PatchSegmentBody, stored: TSegment) => {
 /**
  * ENG-7269: the stored filters are the targeting of every survey the segment is connected to, and of every
  * survey on a segment that nests it (only a filter change reaches those), so the write needs `survey.write`
- * on each of them in the workspaces it goes through.
+ * on each of them in the workspaces it goes through. `client` is the write's transaction for the re-check
+ * under its locks (`writeGuardedSegmentUpdate`).
  */
 const targetsUnwritableSurveys = async (
   stored: TSegment,
   { filtersChange }: { filtersChange: boolean },
-  writer: Parameters<typeof hasUnwritableTargetedSurveys>[1]
+  writer: TSegmentWriter,
+  client?: Prisma.TransactionClient
 ): Promise<boolean> => {
-  const nestingSurveyIds = filtersChange ? await getSurveyIdsTargetedThroughNesting(stored.id) : [];
+  const nestingSurveyIds = filtersChange ? await getSurveyIdsTargetedThroughNesting(stored.id, client) : [];
   return hasUnwritableTargetedSurveys([...new Set([...stored.surveys, ...nestingSurveyIds])], writer);
 };
 
@@ -217,10 +225,15 @@ const staleSegmentProblem = (
 };
 
 /**
- * The update, in a transaction that holds the workspace on the directory and the segment `FOR UPDATE`, and
- * for a filter change the attribute keys it adds (`FOR KEY SHARE`, against a concurrent key delete). The
+ * The update, in a transaction that holds the workspace on the directory and the segment `FOR UPDATE`. The
  * checks before it covered the surveys connected when they ran and, for a filter change, the filters
  * stored then: the write lands only while both still hold (and, when the caller sent it, `updatedAt`).
+ *
+ * A filter change also locks, in this order, the segments that directly nest this one (`FOR NO KEY
+ * UPDATE`) and re-checks every survey it targets through nesting under that lock, so a survey the caller
+ * can't write attached to a parent meanwhile refuses the write as the pre-check would (403); then the
+ * attribute keys and nested segments the filters add (`FOR KEY SHARE`, against a concurrent delete). A
+ * deadlock with a write locking the same segments the other way round is a 409.
  * `before` is the segment as read under that lock, the one the write changed, for the audit trail.
  */
 const writeGuardedSegmentUpdate = (
@@ -228,7 +241,7 @@ const writeGuardedSegmentUpdate = (
   directoryId: string,
   stored: TSegment,
   data: TSegmentUpdateInput,
-  { checkUpdatedAt }: { checkUpdatedAt: boolean }
+  { checkUpdatedAt, writer }: { checkUpdatedAt: boolean; writer: TSegmentWriter }
 ): Promise<{ before: TSegment; after: TSegment }> =>
   withWorkspaceDirectory(
     workspaceId,
@@ -238,7 +251,13 @@ const writeGuardedSegmentUpdate = (
       }
       const before = await readStoredSegment(stored.id, directoryId, tx);
       if (!before) throw new SegmentSurveysChangedError();
-      if (data.filters) await lockAddedAttributeKeys(tx, data.filters, stored.filters, directoryId);
+      if (data.filters) {
+        await asContendedOnDeadlock(() => lockSegmentsNestingSegment(tx, stored.id, directoryId));
+        if (await targetsUnwritableSurveys(stored, { filtersChange: true }, writer, tx)) {
+          throw new SegmentTargetsUnwritableSurveysError();
+        }
+        await lockAddedFilterReferences(tx, data.filters, stored.filters, directoryId);
+      }
       const after = await updateSegment(
         stored.id,
         data,
@@ -314,6 +333,7 @@ export async function patchV3Segment({
       }
       written = await writeGuardedSegmentUpdate(access.workspaceIds[0], directoryId, stored, data, {
         checkUpdatedAt: body.expectedUpdatedAt !== undefined,
+        writer,
       });
     } catch (error) {
       return refusalResponse(error, context);

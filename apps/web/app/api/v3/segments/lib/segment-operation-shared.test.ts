@@ -13,6 +13,7 @@ import {
   SEGMENT_TITLE_TAKEN_ERROR_MESSAGE,
   SegmentSurveysChangedError,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
+import { TARGETS_UNWRITABLE_SURVEYS_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-write-rules";
 import {
   selectSegmentForWorkspaces,
   transformPrismaSegment,
@@ -28,13 +29,16 @@ import {
   segmentResource,
   visibleSurveyWhere,
 } from "./__fixtures__/segment-operations";
-import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterAttributeKeys } from "./filter-references";
+import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterReferences } from "./filter-references";
 import {
   SegmentFilterKeyGoneError,
+  SegmentTargetsUnwritableSurveysError,
+  SegmentWriteContendedError,
+  asContendedOnDeadlock,
   authorize,
   failure,
   invalidSegment,
-  lockAddedAttributeKeys,
+  lockAddedFilterReferences,
   readSegmentForReader,
   readStoredSegment,
   readableLinkedWorkspaceIds,
@@ -69,10 +73,13 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   selectSegmentForWorkspaces: vi.fn(),
   transformPrismaSegment: vi.fn(),
 }));
+vi.mock("@/modules/ee/contacts/segments/lib/segment-write-rules", () => ({
+  TARGETS_UNWRITABLE_SURVEYS_MESSAGE: "targets unwritable surveys",
+}));
 vi.mock("./visible-segments", () => ({ serializeV3SegmentsForReader: vi.fn() }));
 vi.mock("./filter-references", () => ({
   findV3SegmentFilterReferenceIssues: vi.fn(),
-  lockV3SegmentFilterAttributeKeys: vi.fn(),
+  lockV3SegmentFilterReferences: vi.fn(),
 }));
 
 const context = {
@@ -254,20 +261,38 @@ describe("invalidSegment", () => {
   });
 });
 
-describe("lockAddedAttributeKeys", () => {
+describe("lockAddedFilterReferences", () => {
   const tx = { marker: "tx" } as never;
 
   test("resolves when every added key is still there", async () => {
-    vi.mocked(lockV3SegmentFilterAttributeKeys).mockResolvedValue([]);
-    await expect(lockAddedAttributeKeys(tx, filters, [], directoryId)).resolves.toBeUndefined();
-    expect(lockV3SegmentFilterAttributeKeys).toHaveBeenCalledWith(tx, filters, [], directoryId);
+    vi.mocked(lockV3SegmentFilterReferences).mockResolvedValue([]);
+    await expect(lockAddedFilterReferences(tx, filters, [], directoryId)).resolves.toBeUndefined();
+    expect(lockV3SegmentFilterReferences).toHaveBeenCalledWith(tx, filters, [], directoryId);
   });
 
   test("throws the keys deleted since the check", async () => {
-    vi.mocked(lockV3SegmentFilterAttributeKeys).mockResolvedValue([issue]);
-    const error = await lockAddedAttributeKeys(tx, filters, [], directoryId).catch((e: unknown) => e);
+    vi.mocked(lockV3SegmentFilterReferences).mockResolvedValue([issue]);
+    const error = await lockAddedFilterReferences(tx, filters, [], directoryId).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SegmentFilterKeyGoneError);
     expect(error).toMatchObject({ issues: [issue], name: "SegmentFilterKeyGoneError" });
+  });
+});
+
+describe("asContendedOnDeadlock", () => {
+  test("answers a deadlock as SegmentWriteContendedError and passes anything else through", async () => {
+    await expect(asContendedOnDeadlock(async () => 1)).resolves.toBe(1);
+    await expect(
+      asContendedOnDeadlock(() => Promise.reject(new Error("deadlock detected")))
+    ).rejects.toBeInstanceOf(SegmentWriteContendedError);
+    const other = new Error("boom");
+    await expect(asContendedOnDeadlock(() => Promise.reject(other))).rejects.toBe(other);
+  });
+
+  test("lockAddedFilterReferences answers a deadlock in the reference locks as contended", async () => {
+    vi.mocked(lockV3SegmentFilterReferences).mockRejectedValue(new Error("SQLSTATE 40P01"));
+    await expect(
+      lockAddedFilterReferences({ marker: "tx" } as never, filters, [], directoryId)
+    ).rejects.toBeInstanceOf(SegmentWriteContendedError);
   });
 });
 
@@ -278,6 +303,17 @@ describe("refusalResponse", () => {
     const body = await response.json();
     expect(body.detail).toBe("The segment's filters failed validation");
     expect(body.invalid_params).toEqual([issue]);
+  });
+
+  test("answers a contended write as 409", async () => {
+    const response = refusalResponse(new SegmentWriteContendedError(), context);
+    expect(response.status).toBe(409);
+  });
+
+  test("answers an unwritable survey found under the write's locks as the pre-check's 403", async () => {
+    const response = refusalResponse(new SegmentTargetsUnwritableSurveysError(), context);
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe(TARGETS_UNWRITABLE_SURVEYS_MESSAGE);
   });
 
   test("answers a taken title as 409 segment_title_taken", async () => {

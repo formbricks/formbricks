@@ -20,3 +20,4 @@ Linking a workspace to a directory that already has workspaces also needs write 
 
 - The four v3 reads that took `workspaceId` move under the directory path. v3 is in private beta, so this breaking change goes in the release notes.
 - The new MCP write scope needs the two migrations from ADR 0040.
+- A segment filter edit re-checks survey write access under a lock on the segments that nest it directly, so a survey attached meanwhile to a grandparent (two or more nesting levels up) is a known residual race.

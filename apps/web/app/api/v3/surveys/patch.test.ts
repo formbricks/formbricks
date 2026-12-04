@@ -1672,6 +1672,7 @@ describe("patchV3Survey", () => {
       // can't commit between the checks and the write.
       expect(lockV3SurveyOwnSegmentAttributeKeys).toHaveBeenCalledWith(tx, {
         workspaceId,
+        directoryId: "dir_1",
         filters: attributeFilters,
         storedFilters: appCurrentSurvey.segment?.filters ?? [],
       });
@@ -1724,6 +1725,47 @@ describe("patchV3Survey", () => {
           appCurrentSurvey,
           { targeting: { filters: attributeFilters } },
           { requestId: "req_app_moved", organizationId: "org_1" }
+        )
+      ).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
+    });
+
+    test("guards a targeting write without a precondition by the updatedAt it read", async () => {
+      vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
+
+      await patchV3Survey(
+        appCurrentSurvey,
+        { targeting: { filters: attributeFilters } },
+        { requestId: "req_app_guard", organizationId: "org_1" }
+      );
+
+      // The merged document is written from an unlocked read: a rename that landed since must not be
+      // reverted by it.
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            segmentId: "clsg1234567890123456789012",
+            updatedAt: appCurrentSurvey.updatedAt,
+          }),
+        })
+      );
+    });
+
+    test("answers a targeting write that missed on updatedAt (a concurrent rename) with 409", async () => {
+      vi.mocked(areV3SurveyTargetingFiltersEqual).mockReturnValue(false);
+      vi.mocked(prisma.survey.update).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("no rows", { code: "P2025", clientVersion: "7" })
+      );
+      // Still on the same segment, so only `updatedAt` moved: a rename, or a move away and back (ABA).
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+        updatedAt: new Date("2026-04-21T11:30:00.000Z"),
+        archivedAt: null,
+      } as never);
+
+      await expect(
+        patchV3Survey(
+          appCurrentSurvey,
+          { targeting: { filters: attributeFilters } },
+          { requestId: "req_app_renamed", organizationId: "org_1" }
         )
       ).rejects.toBeInstanceOf(V3SurveyTargetingChangedError);
     });
@@ -1794,6 +1836,7 @@ describe("patchV3Survey", () => {
         expect(detachV3SurveyToOwnSegment).toHaveBeenCalledWith(prisma, {
           surveyId: survey.id,
           workspaceId,
+          directoryId: "dir_1",
           filters: attributeFilters,
         });
         expect(prisma.survey.update).toHaveBeenCalledWith(
@@ -1887,11 +1930,16 @@ describe("patchV3Survey", () => {
           workspaceId,
           segmentId: SHARED_SEGMENT_ID,
           directoryId: "dir_1",
+          actor,
         });
-        // Connected while the survey is still on the segment it was read with.
+        // Connected while the survey is still on the segment it was read with, and unchanged since the
+        // read: without a precondition, the read's `updatedAt` guards the merged document it writes.
         expect(tx.survey.update).toHaveBeenCalledWith(
           expect.objectContaining({
-            where: expect.objectContaining({ segmentId: "clsg1234567890123456789012" }),
+            where: expect.objectContaining({
+              segmentId: "clsg1234567890123456789012",
+              updatedAt: appCurrentSurvey.updatedAt,
+            }),
             data: expect.objectContaining({ segment: { connect: { id: SHARED_SEGMENT_ID } } }),
           })
         );
@@ -2071,6 +2119,7 @@ describe("patchV3Survey", () => {
         expect(detachV3SurveyToOwnSegment).toHaveBeenCalledWith(prisma, {
           surveyId: survey.id,
           workspaceId,
+          directoryId: "dir_1",
           filters: attributeFilters,
         });
         expect(prisma.survey.update).toHaveBeenCalledWith(
@@ -2664,6 +2713,18 @@ describe("patchV3Survey", () => {
       await expect(
         patchV3Survey(currentSurvey, { name: "x" }, { requestId: "req_cas_6", organizationId: "org_1" })
       ).rejects.toBeInstanceOf(V3SurveyArchivedError);
+    });
+
+    test("adds no updatedAt guard to an unconditional write without targeting", async () => {
+      await patchV3Survey(
+        currentSurvey,
+        { name: "x" },
+        { requestId: "req_cas_plain", organizationId: "org_1" }
+      );
+
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({ where: { id: currentSurvey.id, archivedAt: null } })
+      );
     });
 
     test("keeps a P2025 on a live, unarchived, unconditional row a database error", async () => {

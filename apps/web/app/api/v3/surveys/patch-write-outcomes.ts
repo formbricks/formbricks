@@ -69,7 +69,8 @@ export function assertV3SurveyPrecondition(
 
 /**
  * A P2025 from the survey UPDATE means the row no longer matched its `where`: the survey is gone, it was
- * archived under us, or — under a precondition — it moved on. One cheap re-read tells the three apart.
+ * archived under us, or — under a precondition, or for a targeting write (`expectedSegmentId`), which also
+ * matches the `updatedAt` and segment as read — it moved on. One cheap re-read tells them apart.
  * Scoped by workspace even though the caller is already authorized for this id — an unscoped
  * findUnique-by-id is the shape that gets copy-pasted somewhere it is not safe.
  */
@@ -81,7 +82,7 @@ export async function resolveUpdateMiss(
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
-    select: { updatedAt: true, archivedAt: true, segmentId: true },
+    select: { updatedAt: true, archivedAt: true },
   });
 
   if (!row) {
@@ -93,7 +94,10 @@ export async function resolveUpdateMiss(
   if (precondition) {
     return new V3SurveyStaleError(precondition.expectedUpdatedAt, row.updatedAt, "write");
   }
-  if (expectedSegmentId !== undefined && row.segmentId !== expectedSegmentId) {
+  // A targeting write also matched the survey's `updatedAt` and segment as read: the segment moved, or
+  // another write landed in between (a rename, or a move away and back to the same segment). Either way
+  // the targeting it reports is not what the survey has.
+  if (expectedSegmentId !== undefined) {
     return new V3SurveyTargetingChangedError();
   }
 

@@ -74,6 +74,26 @@ describe("sort cursor", () => {
 
     expect(decodeSortCursor(nextCursor as string, expected)).toMatchObject({ value: null, id: "a" });
   });
+
+  test.each([
+    ["500 CJK characters", "中".repeat(500)],
+    ["255 JSON-escaped control characters", "\u0001".repeat(255)],
+  ])("leaves out %s whose token would overflow, and the token still decodes", (_label, value) => {
+    expect(value.length).toBeLessThanOrEqual(MAX_SORT_CURSOR_VALUE_LENGTH);
+    const rows = [
+      { id: "a", title: value },
+      { id: "b", title: "Beta" },
+    ];
+
+    const { nextCursor } = buildSortCursorPage({
+      rows,
+      limit: 1,
+      ...expected,
+      sortValue: (row) => row.title,
+    });
+
+    expect(decodeSortCursor(nextCursor as string, expected)).toMatchObject({ value: null, id: "a" });
+  });
 });
 
 describe("pageBySortCursor (a whole collection already in memory)", () => {
@@ -128,6 +148,18 @@ describe("pageBySortCursor (a whole collection already in memory)", () => {
     expect(() =>
       pageBySortCursor([longRows[1]], { ...options, limit: 1, cursor: first.nextCursor! })
     ).toThrow(InvalidInputError);
+  });
+
+  test("reaches page 2 past a value whose token would overflow", () => {
+    const wide = [
+      { id: "id1", name: "中".repeat(500) },
+      { id: "id2", name: "中".repeat(501) },
+    ];
+    const first = pageBySortCursor(wide, { ...options, limit: 1 });
+    expect(first.page).toEqual([wide[0]]);
+    const second = pageBySortCursor(wide, { ...options, limit: 1, cursor: first.nextCursor! });
+    expect(second.page).toEqual([wide[1]]);
+    expect(second.nextCursor).toBeNull();
   });
 
   test("refuses a cursor bound to another filter set", () => {

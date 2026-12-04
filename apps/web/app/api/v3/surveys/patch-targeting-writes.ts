@@ -37,6 +37,8 @@ export type TV3SurveyTargetingWrite =
       segmentId: string;
       expectedSegmentId: string;
       filters: TV3SurveyTargetingFilters;
+      /** The workspace's contact directory the filters were validated against; null without one. */
+      directoryId: string | null;
     }
   | {
       kind: "segment";
@@ -51,13 +53,20 @@ export type TV3SurveyTargetingWrite =
       kind: "detach";
       expectedSegmentId: string;
       filters: TV3SurveyTargetingFilters;
+      /** As for `filters`: the write refuses (409) once the workspace's directory differs. */
+      directoryId: string | null;
     };
 
+/**
+ * Refuses filters for a survey on a segment of another contact directory, and answers the workspace's
+ * directory, read before the filters are validated against it: the write holds the workspace on that
+ * directory or refuses.
+ */
 const assertV3SurveySegmentInWorkspaceDirectory = async (
   workspaceId: string,
   segmentId: string,
   tx: Prisma.TransactionClient = prisma
-): Promise<void> => {
+): Promise<string | null> => {
   const [segment, directoryId] = await Promise.all([
     tx.segment.findUnique({ where: { id: segmentId }, select: { directoryId: true } }),
     getWorkspaceContactDirectoryId(workspaceId),
@@ -71,6 +80,7 @@ const assertV3SurveySegmentInWorkspaceDirectory = async (
       },
     ]);
   }
+  return directoryId;
 };
 
 /**
@@ -150,7 +160,11 @@ export async function buildV3AppSurveyPatchWrites(params: {
 
   // A survey whose workspace left the segment's contact directory keeps that segment so it reaches
   // nobody (ADR 0063). Its filters belong to the other directory and must not be rewritten from here.
-  await assertV3SurveySegmentInWorkspaceDirectory(currentSurvey.workspaceId, segmentId, transaction?.tx);
+  const directoryId = await assertV3SurveySegmentInWorkspaceDirectory(
+    currentSurvey.workspaceId,
+    segmentId,
+    transaction?.tx
+  );
   // ENG-7269: only the survey's own private segment carries its targeting. A shared segment is the
   // targeting of every survey on it, so it is written through the segment endpoints, which authorize each
   // of those surveys and audit the segment change — never as a side effect of a survey PATCH. Filters
@@ -165,7 +179,7 @@ export async function buildV3AppSurveyPatchWrites(params: {
       transaction?.tx,
       []
     );
-    return { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters };
+    return { kind: "detach", expectedSegmentId: segmentId, filters: nextFilters, directoryId };
   }
   // ENG-7269: and no other segment nests it (data from before nesting a private segment was refused).
   await assertV3OwnSegmentNotNestedElsewhere(segmentId, transaction?.tx);
@@ -179,7 +193,7 @@ export async function buildV3AppSurveyPatchWrites(params: {
     currentSurvey.segment?.filters ?? []
   );
 
-  return { kind: "filters", segmentId, expectedSegmentId: segmentId, filters: nextFilters };
+  return { kind: "filters", segmentId, expectedSegmentId: segmentId, filters: nextFilters, directoryId };
 }
 
 /**

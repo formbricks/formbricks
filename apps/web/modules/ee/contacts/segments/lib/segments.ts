@@ -607,6 +607,28 @@ export const lockSharedSegmentOfDirectory = async (
 };
 
 /**
+ * ENG-7746: locks the segments of `directoryId` whose filters directly nest `segmentId` (`FOR NO KEY
+ * UPDATE`, in id order), for a filter write of `segmentId` that re-checks the surveys it targets through
+ * nesting. The lock conflicts with an attach's `FOR SHARE` on a nesting segment and with an edit of it
+ * (`FOR UPDATE`), so a survey attached to a parent either committed before the re-check reads it or waits
+ * for the write. Answers the ids locked. A segment nesting it further up (a grandparent) is not locked.
+ */
+export const lockSegmentsNestingSegment = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string,
+  directoryId: string
+): Promise<string[]> => {
+  const rows = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "Segment"
+    WHERE "directoryId" = ${directoryId}
+      AND "id" <> ${segmentId}
+      AND jsonb_path_exists("filters", ${NESTS_SEGMENT_PATH}::jsonpath, jsonb_build_object('id', ${segmentId}::text))
+    ORDER BY "id"
+    FOR NO KEY UPDATE`;
+  return rows.map(({ id }) => id);
+};
+
+/**
  * A copy of the segment for the survey, in the segment's directory. `workspaceId` is the survey's
  * workspace, recorded as the copy's origin; the caller has checked the segment is in its directory.
  */
@@ -807,17 +829,21 @@ export const deletePrivateSegmentIfUnused = async (
 /**
  * ENG-7269: the surveys a segment targets through nesting. A `segment` filter is resolved when it is
  * evaluated, so a segment's filters are also part of the targeting of every survey on a segment that nests
- * it, directly or through other segments. The nesting edges of the segment's directory (or of its workspace
+ * it, directly or through other segments. Pass `client` to read inside a transaction that holds the
+ * nesting segments locked. The nesting edges of the segment's directory (or of its workspace
  * while it has none) are read once (one JSON-path pass per segment), then walked with an equality join
  * (O(depth × edges)); `UNION` stops at a segment already reached, so a cycle ends. Surveys are not scoped
  * to a workspace here: a shared segment reaches surveys of every workspace on its directory, and a legacy
  * link to another workspace stays in the set. The caller decides which of them its write check covers.
  */
-export const getSurveyIdsTargetedThroughNesting = async (segmentId: string): Promise<string[]> => {
+export const getSurveyIdsTargetedThroughNesting = async (
+  segmentId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<string[]> => {
   validateInputs([segmentId, ZId]);
 
   try {
-    const rows = await prisma.$queryRaw<{ id: string }[]>`
+    const rows = await client.$queryRaw<{ id: string }[]>`
       WITH RECURSIVE "edges" AS MATERIALIZED (
         SELECT DISTINCT "parent"."id" AS "parentId", "child" #>> '{}' AS "childId"
         FROM "Segment" AS "parent",

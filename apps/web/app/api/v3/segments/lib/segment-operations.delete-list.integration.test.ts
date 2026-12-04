@@ -14,7 +14,9 @@ import {
   seed,
 } from "@/app/api/v3/segments/lib/__fixtures__/segment-operations-integration";
 import { listV3Segments } from "@/app/api/v3/segments/lib/operations";
+import { lockAddedFilterReferences } from "@/app/api/v3/segments/lib/segment-operation-shared";
 import { outcomeOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 
 /**
  * Deleting a segment and listing segments through the v3 operations (ENG-7746, ADR 0065), against real PostgreSQL and SpiceDB.
@@ -64,6 +66,42 @@ describe("deleting a segment", () => {
       code: "segment_in_use",
     });
     expect(await prisma.segment.findUnique({ where: { id } })).not.toBeNull();
+  });
+});
+
+describe("deleting a segment a concurrent write nests (ENG-7746)", () => {
+  test("waits for a create holding the nested segment, then answers 409 segment_in_use", async () => {
+    const nested = await insertSegment(layout.directoryD, layout.workspaceA, [
+      attributeFilter("plan", "pro"),
+    ]);
+    const filters = [nestedFilter(nested)];
+    let deletion: Promise<Response> | undefined;
+
+    // The create's lock step, held: the nested segment `FOR KEY SHARE`, then the insert, uncommitted.
+    await prisma.$transaction(
+      async (tx) => {
+        await lockAddedFilterReferences(tx, filters as never, [], layout.directoryD);
+        await tx.segment.create({
+          data: {
+            title: `Nests ${createId()}`,
+            isPrivate: false,
+            workspaceId: layout.workspaceA,
+            directoryId: layout.directoryD,
+            filters: filters as never,
+          },
+        });
+        deletion = remove(keyAuth("writeA"), layout.directoryD, nested);
+        // The delete's `FOR UPDATE` on the nested segment queues behind the create's key-share lock.
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect(await outcomeOf(await (deletion as Promise<Response>))).toEqual({
+      status: 409,
+      code: "segment_in_use",
+    });
+    expect(await prisma.segment.findUnique({ where: { id: nested } })).not.toBeNull();
   });
 });
 

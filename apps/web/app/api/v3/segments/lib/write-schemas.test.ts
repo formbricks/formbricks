@@ -116,6 +116,47 @@ describe("ZV3CreateSegmentBody", () => {
   });
 });
 
+describe("unknown keys inside the filter tree (strict at every level)", () => {
+  const withExtraRootKey = [
+    { ...FILTERS[0], resource: { ...FILTERS[0].resource, root: { ...FILTERS[0].resource.root, extra: 1 } } },
+  ];
+  const nestedGroupWithExtraKey = [{ ...FILTERS[0], resource: [{ ...FILTERS[0], extra: true }] }];
+
+  const unrecognized = (schema: z.ZodType, input: unknown) => {
+    const parsed = schema.safeParse(input);
+    return parsed.success
+      ? []
+      : parsed.error.issues
+          .filter((issue) => issue.code === "unrecognized_keys")
+          .map((issue) => ({ path: issue.path.join("."), keys: "keys" in issue ? issue.keys : [] }));
+  };
+
+  test("refuses an extra key in a filter's root, naming its path, on create and patch", () => {
+    const expectedIssue = [{ path: "filters.0.resource.root", keys: ["extra"] }];
+    expect(unrecognized(ZV3CreateSegmentBody, { title: "Pro", filters: withExtraRootKey })).toEqual(
+      expectedIssue
+    );
+    expect(unrecognized(ZV3PatchSegmentBody, { filters: withExtraRootKey })).toEqual(expectedIssue);
+  });
+
+  test("refuses an extra key on a node of a nested group", () => {
+    expect(unrecognized(ZV3PatchSegmentBody, { filters: nestedGroupWithExtraKey })).toEqual([
+      { path: "filters.0.resource.0", keys: ["extra"] },
+    ]);
+  });
+
+  test("still answers the shared schema's own issues first", () => {
+    const badConnector = [{ ...FILTERS[0], connector: "xor", extra: 1 }];
+    expect(issuePaths(ZV3CreateSegmentBody, { title: "Pro", filters: badConnector })).toContain(
+      "filters.0.connector"
+    );
+  });
+
+  test("keeps a tree without unknown keys as parsed", () => {
+    expect(ZV3PatchSegmentBody.parse({ filters: FILTERS })).toEqual({ filters: FILTERS });
+  });
+});
+
 describe("ZV3PatchSegmentBody", () => {
   test("takes an empty body", () => {
     expect(ZV3PatchSegmentBody.parse({})).toEqual({});
