@@ -12,6 +12,8 @@ info:
 
     **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
+    **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external reference and an expiry; its link carries only a random token. `link` is returned only to callers who can write.
+
     **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**, **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST /api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a feedback button or a banner the web SDK renders on the customer's site; pressing it opens its Destination, a survey or a link. Writes set the author's `status`; reads add the derived `displayStatus`; `stats` returns its daily Impressions and Clicks.
 
     Creatives needs a self-hosted license that includes it; Formbricks Cloud does not offer it. With one, every operation is available. Without one, a workspace that still has creatives is in **wind-down**: its creatives are no longer shown on sites, and they can only be listed, read (stats included), paused (a PATCH that sets nothing but `status`, or **POST /api/v3/creatives/pause**), closed (the same PATCH) or deleted. A workspace with no creatives has no access at all. Anything not allowed answers **403** `creatives_not_entitled`.
@@ -2132,6 +2134,499 @@ paths:
           $ref: '#/components/responses/V3InternalServerError'
         '503':
           $ref: '#/components/responses/V3ProjectionPending'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites:
+    get:
+      operationId: getSurveyInvitesV3
+      summary: List survey invites
+      description: |
+        Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets `link: null`.
+
+        **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time, so an invite can change status between two pages. `filter[externalReference][in]` takes up to **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a workflow is deleted, the `workflowId` filter no longer finds its invites.
+
+        **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in `meta.totalCount`; it is off by default.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - in: query
+          name: limit
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 250
+            default: 50
+          description: Page size. A value above the maximum is rejected with **400**.
+        - $ref: '#/components/parameters/CursorQuery'
+        - in: query
+          name: filter[status][in]
+          schema:
+            type: array
+            items:
+              $ref: '#/components/schemas/SurveyInviteStatus'
+          style: form
+          explode: true
+          description: Statuses to include. Repeat the parameter or use comma-separated values.
+        - in: query
+          name: filter[externalReference][in]
+          schema:
+            type: array
+            items:
+              type: string
+          style: form
+          explode: true
+          description: External references to include, matched exactly. Repeat the parameter for each value; commas are part of the value. At most 100 values (**422** over it).
+        - in: query
+          name: contactId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites of this contact.
+        - in: query
+          name: workflowId
+          schema:
+            type: string
+            format: cuid2
+          description: Only the invites this workflow made.
+        - $ref: '#/components/parameters/CreatedAtGteQuery'
+        - $ref: '#/components/parameters/CreatedAtGtQuery'
+        - $ref: '#/components/parameters/CreatedAtLteQuery'
+        - $ref: '#/components/parameters/CreatedAtLtQuery'
+        - in: query
+          name: sortBy
+          schema:
+            type: string
+            enum:
+              - '-createdAt'
+              - createdAt
+            default: '-createdAt'
+          description: '`-createdAt` newest first, `createdAt` oldest first. The `cursor` is bound to it.'
+        - in: query
+          name: includeTotalCount
+          schema:
+            type: boolean
+            default: false
+          description: Adds the number of invites matching the filters, across all pages, as `meta.totalCount`.
+      responses:
+        '200':
+          description: Survey invites retrieved successfully
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                  - meta
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/SurveyInvite'
+                  meta:
+                    $ref: '#/components/schemas/CountedListMeta'
+              examples:
+                page:
+                  summary: One page, read by a caller who can write
+                  value:
+                    data:
+                      - id: clin1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        status: opened
+                        link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                        externalReference: order-10442
+                        embeddedData:
+                          agent: Dana
+                          orderValue: 129.5
+                        contactId: null
+                        expiresAt: '2026-12-18T09:00:00.000Z'
+                        openedAt: '2026-12-04T10:12:00.000Z'
+                        startedAt: null
+                        completedAt: null
+                        revokedAt: null
+                        source: api
+                        workflowId: null
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T10:12:00.000Z'
+                    meta:
+                      limit: 50
+                      nextCursor: null
+                      totalCount: null
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createSurveyInvitesV3
+      summary: Create survey invites
+      description: |
+        Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row is checked before any is written, and one bad row refuses the call with **422**, names each bad row by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver each `link` yourself. Needs write on the workspace and on the survey.
+
+        **The same external reference again.** A survey has at most one invite per `externalReference`. When a row's reference already has an invite, that invite comes back unchanged and the row's other values are ignored; `created` says which rows this call made. The call answers **201** when it made at least one invite and **200** when every row already existed, also when two calls with the same reference arrive together. A revoked invite keeps its reference. A row without a reference always makes a new invite. No `Idempotency-Key` header is read.
+
+        **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress, paused or completed survey takes them; an archived one answers **409** `survey_archived`.
+
+        **Contact.** A call in which any row names a `contact` needs the contacts licence and answers **403** without it, before the rows are checked. Rows without a contact need no licence.
+
+        **Rate limit.** Counted per API key or user, apart from the caller's other calls: 600 calls and 60,000 invites a minute. A call over either answers **429** with `Retry-After` and makes nothing.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateSurveyInvitesRequest'
+            examples:
+              oneOrder:
+                summary: One invite for one delivered order
+                value:
+                  invites:
+                    - externalReference: order-10442
+                      embeddedData:
+                        agent: Dana
+                        orderValue: 129.5
+                      expiresAt: '2026-12-18T09:00:00.000Z'
+      responses:
+        '200':
+          description: Every row's external reference already had an invite; nothing was made.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatedSurveyInvite'
+        '201':
+          description: At least one invite was made.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CreatedSurveyInvite'
+              examples:
+                made:
+                  summary: The invite this call made
+                  value:
+                    data:
+                      - id: clin1234567890123456789012
+                        surveyId: clsv1234567890123456789012
+                        status: created
+                        link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                        externalReference: order-10442
+                        embeddedData:
+                          agent: Dana
+                          orderValue: 129.5
+                        contactId: null
+                        expiresAt: '2026-12-18T09:00:00.000Z'
+                        openedAt: null
+                        startedAt: null
+                        completedAt: null
+                        revokedAt: null
+                        source: api
+                        workflowId: null
+                        createdAt: '2026-12-04T09:00:00.000Z'
+                        updatedAt: '2026-12-04T09:00:00.000Z'
+                        created: true
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '413':
+          description: Payload Too Large — the request body exceeds the 8 MB limit.
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites/{inviteId}:
+    get:
+      operationId: getSurveyInviteV3
+      summary: Get a survey invite
+      description: Returns one invite. Needs what reading the survey's responses needs. `link` is returned only to a caller who can write (see `SurveyInvite`). An invite of another survey, and an id that does not exist, answer **403**.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '200':
+          description: Survey invite retrieved successfully
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+              examples:
+                readOnly:
+                  summary: Read by a caller who can only read, so without its link
+                  value:
+                    data:
+                      id: clin1234567890123456789012
+                      surveyId: clsv1234567890123456789012
+                      status: completed
+                      link: null
+                      externalReference: order-10442
+                      embeddedData:
+                        agent: Dana
+                      contactId: null
+                      expiresAt: null
+                      openedAt: '2026-12-04T10:12:00.000Z'
+                      startedAt: '2026-12-04T10:13:00.000Z'
+                      completedAt: '2026-12-04T10:15:00.000Z'
+                      revokedAt: null
+                      source: api
+                      workflowId: null
+                      createdAt: '2026-12-04T09:00:00.000Z'
+                      updatedAt: '2026-12-04T10:15:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateSurveyInviteV3
+      summary: Update a survey invite
+      description: |
+        Changes an invite's Embedded Data and expiry. Needs write on the workspace and on the survey. See `PatchSurveyInviteRequest` for what can change when; anything else answers **409** `invalid_invite_state` with the invite's `status` and the `field` in `details`. Embedded Data is written only while the invite is still unopened, as a condition of the write itself. Between two callers the last write wins per field.
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchSurveyInviteRequest'
+            examples:
+              moveExpiry:
+                summary: Give the invitee more time
+                value:
+                  expiresAt: '2030-01-08T09:00:00.000Z'
+              correctValue:
+                summary: Correct one value and remove another
+                value:
+                  embeddedData:
+                    agent: Sam
+                    orderValue: null
+      responses:
+        '200':
+          description: Survey invite updated
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '422':
+          $ref: '#/components/responses/V3UnprocessableContent'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    delete:
+      operationId: deleteSurveyInviteV3
+      summary: Delete a survey invite
+      description: 'Removes an invite that has no response: created, opened, expired or revoked. Works on an archived survey too, and frees the invite''s external reference. An invite that has a response answers **409** `invalid_invite_state`: delete the response instead, and the invite goes with it. Needs write on the workspace and on the survey.'
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '204':
+          description: Survey invite deleted
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke:
+    post:
+      operationId: revokeSurveyInviteV3
+      summary: Revoke a survey invite
+      description: 'Ends an invite: its link stops working at once, also for a respondent halfway through, whose next save is refused. Works on a created, opened, started or expired invite; a completed invite answers **409** `invalid_invite_state`. Revoking is final and keeps the external reference taken. A repeat returns the same invite and changes nothing. Takes no body. Needs write on the workspace and on the survey.'
+      tags:
+        - V3 Survey Invites
+      parameters:
+        - $ref: '#/components/parameters/SurveyIdPath'
+        - $ref: '#/components/parameters/SurveyInviteIdPath'
+      responses:
+        '200':
+          description: Survey invite revoked
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/SurveyInvite'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3InvalidInviteState'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
       security:
         - sessionAuth: []
         - apiKeyAuth: []
@@ -12189,6 +12684,7 @@ components:
             - dashboards_plan_required
             - forbidden
             - internal_server_error
+            - invalid_invite_state
             - invalid_workflow_state
             - member_attribute_key_in_use
             - member_attributes_plan_required
@@ -12198,6 +12694,7 @@ components:
             - projection_pending
             - service_unavailable
             - stored_survey_invalid
+            - survey_archived
             - survey_has_linked_creatives
             - survey_not_workspace_visible
             - too_many_requests
@@ -13465,6 +13962,249 @@ components:
                   items:
                     $ref: '#/components/schemas/SurveyVisibilityBlocker'
                   description: The same list `GET …/visibility` returns as `blockers[]`.
+    SurveyInviteStatus:
+      type: string
+      enum:
+        - created
+        - opened
+        - started
+        - completed
+        - expired
+        - revoked
+      description: |
+        Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+    SurveyInviteEmbeddedData:
+      type: object
+      description: |
+        The invite's Embedded Data, **keyed by field name**, with text, number or boolean values. The values go onto the invite's response and are private: the respondent sees one only where the survey itself shows it (logic, recall, a pre-selected answer).
+
+        On a write, a name must be an Embedded Data field the survey declares; a locked field, a reserved name and a field the survey's logic computes are refused by name with **422**, as is a value that is not a text, number or boolean. The whole map is at most **16 KB** as JSON (**422** over it). On a read, a value whose field was later removed from the survey, or locked, is returned as stored.
+      additionalProperties:
+        oneOf:
+          - type: string
+          - type: number
+          - type: boolean
+    SurveyInviteBase:
+      type: object
+      description: 'The fields every survey invite shape carries. Open on purpose and never a shape by itself: each shape composes it with `allOf` and closes the result with `unevaluatedProperties: false`.'
+      required:
+        - id
+        - surveyId
+        - status
+        - link
+        - externalReference
+        - embeddedData
+        - contactId
+        - expiresAt
+        - openedAt
+        - startedAt
+        - completedAt
+        - revokedAt
+        - source
+        - workflowId
+        - createdAt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        surveyId:
+          type: string
+          format: cuid2
+        status:
+          $ref: '#/components/schemas/SurveyInviteStatus'
+        link:
+          type:
+            - string
+            - 'null'
+          description: |
+            The invite link, `<public domain>/i/<token>`. Built from the current public domain each time it is returned, never stored, and always bare: append link parameters (`lang`, UTM, answer prefill) as an ordinary query string yourself.
+
+            **This one field depends on who asks.** Only a caller who can write gets it: an API key with write on the workspace, a user who can edit the survey, or an MCP grant with write on Invites. A caller who can only read gets `null` and every other field. Whoever holds the link can answer once in the invitee's place, and while the response is unfinished sees the answers given so far and can change them.
+        externalReference:
+          type:
+            - string
+            - 'null'
+          description: The caller's own ID for the occasion (an order, a ticket). At most one invite per survey has it.
+        embeddedData:
+          $ref: '#/components/schemas/SurveyInviteEmbeddedData'
+        contactId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The contact the response is tied to.
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        openedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When a browser first loaded the invite's survey. A plain fetch or a link preview does not count.
+        startedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the invite's response was created.
+        completedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When the invite's response was finished.
+        revokedAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+        source:
+          type: string
+          enum:
+            - api
+            - workflow
+          description: Where it was made. An invite made over MCP is `api`.
+        workflowId:
+          type:
+            - string
+            - 'null'
+          format: cuid2
+          description: The workflow whose Create invite step made it. Emptied when the workflow is deleted.
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    SurveyInvite:
+      allOf:
+        - $ref: '#/components/schemas/SurveyInviteBase'
+      unevaluatedProperties: false
+      description: 'A survey invite: one entry to a link survey that is answered once, made for one recipient and one occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token''s hash or the workspace. There is no `responseId`.'
+    CountedListMeta:
+      allOf:
+        - $ref: '#/components/schemas/ListPaginationMeta'
+        - type: object
+          required:
+            - totalCount
+          properties:
+            totalCount:
+              type:
+                - integer
+                - 'null'
+              minimum: 0
+              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
+      unevaluatedProperties: false
+      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+    SurveyInviteContact:
+      description: 'The contact the invite''s response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace''s contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.'
+      oneOf:
+        - type: object
+          title: By ID
+          required:
+            - id
+          additionalProperties: false
+          properties:
+            id:
+              type: string
+              format: cuid2
+        - type: object
+          title: By email
+          required:
+            - email
+          additionalProperties: false
+          properties:
+            email:
+              type: string
+              minLength: 1
+        - type: object
+          title: By user ID
+          required:
+            - userId
+          additionalProperties: false
+          properties:
+            userId:
+              type: string
+              minLength: 1
+    CreateSurveyInviteRow:
+      type: object
+      description: |
+        One invite to make. Every field is optional; an empty row makes an invite with nothing attached.
+      additionalProperties: false
+      properties:
+        externalReference:
+          type: string
+          description: |
+            Your own ID for the occasion (an order, a ticket, a visit), not for the person. 1 to 255 characters, exact and case-sensitive; control characters and leading or trailing spaces are refused with **422**, not trimmed. A survey has at most one invite per reference: when the reference already has one, that invite comes back unchanged with `created: false`. The same reference twice in one call is **422**. Fixed once the invite exists.
+        embeddedData:
+          $ref: '#/components/schemas/SurveyInviteEmbeddedData'
+        contact:
+          $ref: '#/components/schemas/SurveyInviteContact'
+        expiresAt:
+          type: string
+          format: date-time
+          description: When the link stops opening, as a time with an offset. A time that is not later than now is **422**. There is no longest expiry.
+    CreateSurveyInvitesRequest:
+      type: object
+      description: |
+        The rows to make, and one setting for the whole call. The call is all or nothing: every row is checked before any is written, and one bad row refuses the call with **422** naming each bad row by its position (at most 50 are named), and makes no invite.
+
+        **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
+      required:
+        - invites
+      additionalProperties: false
+      properties:
+        invites:
+          type: array
+          minItems: 1
+          items:
+            $ref: '#/components/schemas/CreateSurveyInviteRow'
+        onContactNotFound:
+          type: string
+          enum:
+            - reject
+            - createWithoutContact
+          default: reject
+          description: 'What a row whose `contact` matches nobody does, also when the workspace has no contact directory: `reject` fails the row (**422**), `createWithoutContact` makes the invite with `contactId: null`.'
+    CreatedSurveyInvite:
+      allOf:
+        - $ref: '#/components/schemas/SurveyInviteBase'
+        - type: object
+          required:
+            - created
+          properties:
+            created:
+              type: boolean
+              description: 'Whether this call made the invite. `false` when the row''s `externalReference` already had an invite on the survey: that invite is returned unchanged and the row''s other values are ignored.'
+      unevaluatedProperties: false
+      description: One row of the create answer, in the order of the rows sent.
+    PatchSurveyInviteRequest:
+      type: object
+      description: |
+        What to change. Both fields in one call are all or nothing; a field left out stays as it is.
+
+        **What can change when.** `embeddedData` can change while the invite was never opened and is not revoked, also when it has expired. `expiresAt` can change until the invite is completed or revoked. Anything else answers **409** `invalid_invite_state`, naming the invite's status and the field.
+      additionalProperties: false
+      properties:
+        embeddedData:
+          description: 'Merged into the stored values: a named field is set, `null` removes it, and fields left out stay. The same field checks as on create apply (**422**), and the merged map is at most 16 KB. A stored value whose field was since removed from the survey never blocks an update.'
+          type: object
+          additionalProperties:
+            oneOf:
+              - type: string
+              - type: number
+              - type: boolean
+              - type: 'null'
+        expiresAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: The new expiry, as a time with an offset, or `null` to remove it. A time that is not later than now is **422**.
     ResponseNotShown:
       type: object
       additionalProperties: false
@@ -14970,21 +15710,6 @@ components:
           type: integer
           minimum: 0
           description: Number of real runs for this workflow; Test runs (dry runs) are not counted.
-    CountedListMeta:
-      allOf:
-        - $ref: '#/components/schemas/ListPaginationMeta'
-        - type: object
-          required:
-            - totalCount
-          properties:
-            totalCount:
-              type:
-                - integer
-                - 'null'
-              minimum: 0
-              description: Total number of items matching the current filters (and search) across all pages. `null` when the request did not ask for it — see the operation's `includeTotalCount` parameter, whose default differs per collection.
-      unevaluatedProperties: false
-      description: A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
     WorkflowNodeUi:
       type: object
       description: Builder-only UI metadata that does not affect workflow execution. Additional keys are preserved.
@@ -21016,6 +21741,30 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    V3InvalidInviteState:
+      description: Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or `delete`). Nothing was written.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            title: Conflict
+            status: 409
+            detail: Embedded Data can't change once the invite was opened.
+            code: invalid_invite_state
+            requestId: req_123
+            details:
+              status: opened
+              field: embeddedData
     WorkflowEnableResponse:
       description: |
         Workflow enabled. `meta.warnings` is present only when something will not stop the workflow from running but probably needs a look, such as a survey link Embedded Data key the survey doesn't accept.
@@ -21368,23 +22117,14 @@ components:
           schema:
             $ref: '#/components/schemas/HubProblem'
   parameters:
-    WorkspaceIdQuery:
-      in: query
-      name: workspaceId
+    SurveyIdPath:
+      in: path
+      name: surveyId
       required: true
       schema:
         type: string
         format: cuid2
-      description: Workspace identifier. This is the canonical container ID for v3 APIs.
-    LimitQuery:
-      in: query
-      name: limit
-      schema:
-        type: integer
-        minimum: 1
-        maximum: 250
-        default: 20
-      description: Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
+      description: Survey identifier. A survey the caller can't see answers **403**, whether or not it exists.
     CursorQuery:
       in: query
       name: cursor
@@ -21419,6 +22159,31 @@ components:
         type: string
         format: date-time
       description: Only records created strictly before this instant (**exclusive**). The upper bound of a half-open `[start, end)` window, which is what makes consecutive windows tile without overlapping or dropping a record on the boundary. Mutually exclusive with `filter[createdAt][lte]` — sending both is a **400**.
+    SurveyInviteIdPath:
+      in: path
+      name: inviteId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Survey invite identifier. An invite of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
+    WorkspaceIdQuery:
+      in: query
+      name: workspaceId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Workspace identifier. This is the canonical container ID for v3 APIs.
+    LimitQuery:
+      in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 20
+      description: Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
     ResponseIdPath:
       in: path
       name: responseId

@@ -1,0 +1,26 @@
+description: >-
+  Conflict — the invite's status doesn't allow this change (`invalid_invite_state`). `details.status` is
+  the invite's status and `details.field` what can't change (`embeddedData`, `expiresAt`, `revoke` or
+  `delete`). Nothing was written.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml
+    example:
+      title: Conflict
+      status: 409
+      detail: Embedded Data can't change once the invite was opened.
+      code: invalid_invite_state
+      requestId: req_123
+      details:
+        status: opened
+        field: embeddedData
