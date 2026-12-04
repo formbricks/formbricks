@@ -187,6 +187,8 @@ programming or UI concepts, and no implementation details.
 
 **Invite link** — The survey link of one survey invite. It names its invite by a token alone, so the invite's contact and Embedded Data are never in the link. _Avoid_: personal link, unique link, individual link, magic link, token link.
 
+**Link parameter** — A key and value after a survey link's address that the link survey reads for itself, such as the language, a prefilled answer, the question to start at, `source` or a UTM value. An invite stores none: a Create invite step adds them to its invite link from a fixed list of keys, as its Extra link parameters, and anyone holding the link can read and change them. _Avoid_: URL parameter for these alone, query parameter (an HTTP request's rows), Embedded Data for a value in the link (an invite's Embedded Data is never in its link).
+
 **External reference** — The caller's own ID for the occasion a survey invite is for, such as an order, a ticket or a visit. It names the occasion, not the person, and a survey has at most one invite per external reference: asking again with the same one returns the same invite unchanged, whatever else the second request carries. It stays on the invite: a response carries its invite's ID, never the external reference. _Avoid_: reference alone (see Survey import and export), invite reference (it reads as an ID Formbricks issues), external ID (it reads as a contact's user ID), idempotency key, transaction ID.
 
 **Invite status** — Where a survey invite stands, one of six. When several apply, the first of Completed, Revoked, Expired, Started, Opened and Created is its status. **Created**: made, its survey not loaded by anyone yet. **Opened**: a browser loaded its survey at least once; from then on its Embedded Data can't change. A link preview or any other fetch of the link that doesn't run the page doesn't open it. **Started**: its response exists. **Completed**: its response is completed; this is final. **Expired**: its expiry passed before it was completed. **Revoked**: someone ended it; this is final. _Avoid_: sent, delivered, bounced (nothing is sent); pending, unopened; answered, finished, used; opened for an email that was opened.
@@ -227,7 +229,7 @@ programming or UI concepts, and no implementation details.
 
 **HTTP request** — The action that calls an outside URL with a method, headers and body, and passes the response to later steps. _Avoid_: API call, web service task, webhook action, outgoing webhook.
 
-**Create invite** — The action that makes a survey invite and gives later steps its link, its ID and its contact's ID as Variables. It sends nothing: a later step delivers the link. _Avoid_: Create invite link, Create survey link, Generate link, Send invite, Send survey.
+**Create invite** — The action that makes a survey invite and gives later steps its link, its ID, its contact's ID and whether this run made it, as Variables. It is the only step that makes a survey link, and it sends nothing: a later step delivers the link. A run never keeps the link, and a Test run makes no invite. _Avoid_: Create invite link, Create survey link, Generate link, Send invite, Send survey; Survey link chip (removed from Send email).
 
 **Secret header** — A header of an HTTP request whose value is stored encrypted and never shown again; it can only be replaced. The value is bound to the host (origin) of the step's URL when it was set and is only ever sent there; a step moved to another host needs it entered again (ADR 0051). A duplicate keeps the header but not its value. _Avoid_: credential, token (as the general word).
 
@@ -239,7 +241,7 @@ programming or UI concepts, and no implementation details.
 
 **Run time limit** — The longest one run may take; a run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
 
-**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
+**Test run** — A run started from the editor with the expected payload, or, for a Response completed workflow, against an existing response of its survey. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 
 **Test request** — One real call made by an HTTP request's "Send test request" button, so the author sees the real response. It is not a run. _Avoid_: ping, test call.
 
