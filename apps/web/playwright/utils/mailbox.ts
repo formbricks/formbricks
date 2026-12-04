@@ -26,8 +26,9 @@ const decodeQuotedPrintable = (body: string): string =>
     .replaceAll(/=\r?\n/g, "")
     .replaceAll(/=([0-9A-F]{2})/g, (_, hex: string) => String.fromCodePoint(Number.parseInt(hex, 16)));
 
+// `&amp;` last, so an escaped entity such as `&amp;#x3D;` decodes once, to `&#x3D;`, not twice.
 const decodeHtmlEntities = (value: string): string =>
-  value.replaceAll("&amp;", "&").replaceAll("&#x3D;", "=").replaceAll("&#61;", "=");
+  value.replaceAll("&#x3D;", "=").replaceAll("&#61;", "=").replaceAll("&amp;", "&");
 
 const messagesTo = async (address: string): Promise<MailHogMessage[]> => {
   const url = `${MAILHOG_API_URL}/api/v2/search?kind=to&query=${encodeURIComponent(address)}`;

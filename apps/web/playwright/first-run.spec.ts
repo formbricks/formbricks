@@ -88,12 +88,15 @@ test.describe("First run", () => {
       const respondentContext = await browser.newContext();
       try {
         await answerAsRespondent(await respondentContext.newPage(), surveyId, answer);
+        // The survey sends the response in the background; closing the context first could abort it.
+        await expect
+          .poll(async () => prisma.response.count({ where: { surveyId, finished: true } }), {
+            timeout: 20_000,
+          })
+          .toBe(1);
       } finally {
         await respondentContext.close();
       }
-      await expect
-        .poll(async () => prisma.response.count({ where: { surveyId, finished: true } }), { timeout: 20_000 })
-        .toBe(1);
     });
 
     await test.step("the response shows in the summary", async () => {

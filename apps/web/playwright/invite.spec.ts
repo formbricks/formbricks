@@ -1,5 +1,6 @@
 import { type Page, expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
+import type { OrganizationRole } from "@formbricks/database/prisma";
 import type { UserFixture } from "./fixtures/users";
 import { test } from "./lib/fixtures";
 import {
@@ -11,46 +12,33 @@ import {
 import { waitForEmailLink } from "./utils/mailbox";
 
 /**
- * Invites the address through the real UI as the signed-in `inviter` and returns the link the inviter would
- * share. `roleLabel` picks the organization role; without it the dialog's default stays.
+ * Seeds a pending invite from `inviter` and returns the link the inviter would share, minted by the same
+ * internal endpoint the members table's "Share invite link" calls. The inviter's UI is not the subject here,
+ * so it is seeded rather than clicked.
  */
-const inviteAndCopyLink = async (
+const seedInviteLink = async (
   page: Page,
   inviter: UserFixture,
-  { name, email, roleLabel }: { name: string; email: string; roleLabel?: string }
+  { name, email, role = "member" }: { name: string; email: string; role?: OrganizationRole }
 ): Promise<string> => {
-  // Navigate by the fixture's known workspace id rather than waiting on the post-login landing page, which
-  // differs depending on whether the workspace has any surveys.
-  await page.goto(`/workspaces/${inviter.workspaceId}/settings/organization/teams`);
-  await page.waitForURL(/\/organizations\/[^/]+\/settings\/teams/);
-  await page.locator('[data-testid="members-loading-card"]:first-child').waitFor({ state: "hidden" });
-
-  await page.getByRole("button", { name: "Invite member" }).click();
-  // In the dialog: the page's Member attributes list has a "Copy email" badge too.
-  const inviteDialog = page.getByRole("dialog");
-  await inviteDialog.getByLabel("Full Name").fill(name);
-  await inviteDialog.getByLabel("Email").fill(email);
-  if (roleLabel) {
-    await inviteDialog.getByRole("combobox").first().click();
-    await page.getByRole("option", { name: new RegExp(`^${roleLabel}`) }).click();
-  }
-  await page.getByRole("button", { name: "Invite", exact: true }).click();
-  await expect(page.locator(".formbricks__toast__success")).toBeVisible({ timeout: 15000 });
-
-  const invitedMemberInfo = page.getByTestId("members-table").getByRole("row").filter({ hasText: email });
-  await expect(invitedMemberInfo).toBeVisible({ timeout: 10000 });
-  // The table refetches after the invite and can re-render under an open row menu, closing it before the
-  // click lands. Open the menu again until the share dialog shows.
-  const inviteLinkText = page.locator("#inviteLinkText");
-  await expect(async () => {
-    await page.keyboard.press("Escape");
-    await invitedMemberInfo.getByTestId("member-row-menu").click();
-    await page.getByRole("menuitem", { name: "Share invite link" }).click({ timeout: 2_000 });
-    await expect(inviteLinkText).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 20_000 });
-  const inviteLink = await inviteLinkText.inputValue();
-  expect(inviteLink).toBeTruthy();
-  return inviteLink;
+  const invite = await prisma.invite.create({
+    data: {
+      name,
+      email,
+      role,
+      organizationId: inviter.organizationId,
+      creatorId: inviter.id,
+      expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    },
+    select: { id: true },
+  });
+  const baseURL = test.info().project.use.baseURL ?? "";
+  const response = await page.request.post(`/api/internal/invites/${invite.id}/share-links`, {
+    headers: { Origin: new URL(baseURL).origin },
+  });
+  expect(response.status()).toBe(201);
+  const { data } = (await response.json()) as { data: { inviteToken: string } };
+  return `${new URL(baseURL).origin}/invite?token=${data.inviteToken}`;
 };
 
 test.describe("Invite acceptance", () => {
@@ -63,10 +51,13 @@ test.describe("Invite acceptance", () => {
     const inviter = await users.create({ skipSurveySeed: true });
     await inviter.login();
 
-    const inviteLink = await test.step("invite the address and copy the link", () =>
-      // Manager: neither the dialog's default (member) nor what creating an organization gives (owner), so
-      // only a role carried over from the invite can produce it.
-      inviteAndCopyLink(page, inviter, { name: "New Invitee", email: inviteeEmail, roleLabel: "Manager" }));
+    // Manager: neither the invite's default (member) nor what creating an organization gives (owner), so
+    // only a role carried over from the invite can produce it.
+    const inviteLink = await seedInviteLink(page, inviter, {
+      name: "New Invitee",
+      email: inviteeEmail,
+      role: "manager",
+    });
 
     // A separate context so the invitee is anonymous.
     const inviteeContext = await browser.newContext();
@@ -127,8 +118,7 @@ test.describe("Invite acceptance", () => {
     const inviter = await users.create({ skipSurveySeed: true });
     await inviter.login();
 
-    const inviteLink = await test.step("invite the existing user and copy the link", () =>
-      inviteAndCopyLink(page, inviter, { name: "Existing Person", email: inviteeEmail }));
+    const inviteLink = await seedInviteLink(page, inviter, { name: "Existing Person", email: inviteeEmail });
 
     // A separate context so the invitee is anonymous — the inviter's session would otherwise trip the
     // "email does not match" branch on /invite.
