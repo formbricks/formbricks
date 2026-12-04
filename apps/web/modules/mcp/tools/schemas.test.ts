@@ -13,6 +13,7 @@ import {
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import * as audienceSchemas from "./audience-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as inviteSchemas from "./invite-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
 import * as tagSchemas from "./tag-schemas";
@@ -137,6 +138,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...tagSchemas,
   ...audienceSchemas,
   ...memberAttributeSchemas,
+  ...inviteSchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -219,6 +221,10 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // Everything else in the definition is strict (ENG-2437).
   ZMcpCreateWorkflowInput: workflowDefinitionUiPaths("ZMcpCreateWorkflowInput.definition"),
   ZMcpPatchWorkflowInput: workflowDefinitionUiPaths("ZMcpPatchWorkflowInput.data.definition"),
+  // An invite's Embedded Data is keyed by the survey's field names: the keys are data, not declared
+  // fields. The operation checks each against the survey, so a misspelled field is refused (422).
+  ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
+  ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {

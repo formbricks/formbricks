@@ -150,6 +150,7 @@ checksums:
     auth/oauth/grant/permissions/dashboards: 4bc47e48559a6b688684dcb7ac4babc9
     auth/oauth/grant/permissions/feedback_datasets: 231c23b7f5dfefb852191b8d0ed5939e
     auth/oauth/grant/permissions/feedback_records: cbf2df8d1e609331329398c45f33b873
+    auth/oauth/grant/permissions/invites: a6d48e72e03ce736cf222234130bf918
     auth/oauth/grant/permissions/member_attributes: 3fddad8ff97285cfb43ff9f48d0b83d3
     auth/oauth/grant/permissions/responses: 14bb6c69f906d7bbd1359f7ef1bb3c28
     auth/oauth/grant/permissions/segments: 271db72d5b973fbc5fadab216177eaae

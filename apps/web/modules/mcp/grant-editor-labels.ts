@@ -30,6 +30,7 @@ const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
   surveys: (t) => t("auth.oauth.grant.permissions.surveys"),
   creatives: (t) => t("auth.oauth.grant.permissions.creatives"),
   surveyStyling: (t) => t("auth.oauth.grant.permissions.survey_styling"),
+  invites: (t) => t("auth.oauth.grant.permissions.invites"),
   responses: (t) => t("auth.oauth.grant.permissions.responses"),
   tags: (t) => t("auth.oauth.grant.permissions.tags"),
   workflows: (t) => t("auth.oauth.grant.permissions.workflows"),
