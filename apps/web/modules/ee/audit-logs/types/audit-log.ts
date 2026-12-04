@@ -49,7 +49,7 @@ export const ZAuditTarget = z.enum([
   "memberAttributeKey",
   "memberAttributes",
   // A survey invite (ENG-7789): one entry to a link survey, made through the Invites API or its MCP
-  // tools. Apart from "invite", which is an invitation to join an organization.
+  // tools. Not the same as the invite target above, which is an invitation to join an organization.
   "surveyInvite",
 ]);
 export const ZAuditAction = z.enum([
