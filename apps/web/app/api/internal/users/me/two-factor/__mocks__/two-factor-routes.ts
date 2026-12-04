@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
   viewBackupCodes: vi.fn(),
   disableTwoFactor: vi.fn(),
   revokeUserSessionsExcept: vi.fn(),
+  revokeSessionByToken: vi.fn(),
   enqueueTwoFactorSessionRevocationJob: vi.fn(),
   jobsQueueingEnabled: vi.fn(),
   sendTwoFactorChangedEmail: vi.fn(),
@@ -63,6 +64,7 @@ vi.mock("@/modules/auth/lib/auth", () => ({
 }));
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
   revokeUserSessionsExcept: mocks.revokeUserSessionsExcept,
+  revokeSessionByToken: mocks.revokeSessionByToken,
   hashSessionToken: (token: string) => `sha256(${token})`,
 }));
 vi.mock("@/lib/jobs/config", () => ({
@@ -109,6 +111,10 @@ vi.mock("../lib/removal-proof", () => ({
 }));
 
 export const USER_ID = "cluser1111111111111111111";
+/** Runs a `$transaction` on the mocked client: an interactive one gets it as its client, a batch one awaits its queries. */
+export const runTransactionOnMock = (arg: unknown): unknown =>
+  typeof arg === "function" ? (arg as (tx: typeof prisma) => unknown)(prisma) : Promise.all(arg as unknown[]);
+
 export const NEW_TOKEN = "newSessionToken123";
 export const TOTP_URI =
   "otpauth://totp/Formbricks:ada%40example.com?secret=JBSWY3DPEHPK3PXP&issuer=Formbricks";
@@ -172,8 +178,8 @@ beforeEach(() => {
   mockUserRow(user());
   prisma.user.update.mockResolvedValue({} as never);
   prisma.user.updateMany.mockResolvedValue({ count: 1 });
-  // The row writes run in an interactive transaction; here it runs on the same mock.
-  prisma.$transaction.mockImplementation(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
+  // The row writes run in an interactive transaction, and the account read in a batch one; both run on the mock.
+  prisma.$transaction.mockImplementation(runTransactionOnMock as never);
   mocks.verifyUserPassword.mockResolvedValue(true);
   mocks.getIsTwoFactorAuthEnabled.mockResolvedValue(true);
   mocks.applyRateLimit.mockResolvedValue(undefined);

@@ -49,7 +49,8 @@ const isStuckTurnOn = (account: NonNullable<Awaited<ReturnType<typeof readTwoFac
  *   created by the change's time, which holds while replica clocks agree within a sign-in.
  * - **A stuck turn-on is undone.** 2FA left on over a pending row is a confirmation that failed partway:
  *   Better Auth turned the flag on and replaced the session, then failed before it marked the row verified,
- *   and the undo failed too. Sign-in can't use that account in any way: Better Auth refuses a pending row.
+ *   and the undo failed too. 2FA left on with no row and no setup from before 6.3 is one whose setup an SSO
+ *   recovery removed meanwhile. Sign-in can't use that account in any way: Better Auth refuses a pending row.
  *   The session that the settings routes would repair it from
  *   (`requireTwoFactorUser`) is gone. The setup was never confirmed and its backup codes were never shown,
  *   so turning it off is the same undo the confirmation would have run. Clearing the flag on

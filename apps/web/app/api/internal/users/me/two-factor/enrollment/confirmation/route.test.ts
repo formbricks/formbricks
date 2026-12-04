@@ -10,6 +10,7 @@ import {
   mocks,
   pendingUser,
   replacedSessionCookies,
+  runTransactionOnMock,
   user,
 } from "../../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
@@ -92,6 +93,9 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(response.status).toBe(409);
     expect((await response.json()).code).toBe("two_factor_setup_not_started");
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+    // The recovery took the account back: the session Better Auth just minted goes, and its cookie is not sent.
+    expect(mocks.revokeSessionByToken).toHaveBeenCalledWith(NEW_TOKEN);
+    expect(response.headers.getSetCookie().join(";")).not.toContain(NEW_TOKEN);
   });
 
   test("doesn't turn 2FA on when the setup is back to pending by the time the flag is set, and asks for the next code", async () => {
@@ -154,8 +158,8 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
     // The account read and the old-setup cleanup work; the settle that reads what the verify left fails.
     prisma.$transaction
-      .mockImplementationOnce(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never)
-      .mockImplementationOnce(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never)
+      .mockImplementationOnce(runTransactionOnMock as never)
+      .mockImplementationOnce(runTransactionOnMock as never)
       .mockRejectedValueOnce(new Error("connection reset"));
 
     const response = await confirm({ code: "123456" });

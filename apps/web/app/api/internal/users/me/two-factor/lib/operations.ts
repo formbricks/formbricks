@@ -15,6 +15,7 @@ import {
   WRONG_CODE_ERROR_CODES,
   betterAuthErrorCode,
 } from "@/modules/auth/lib/better-auth-two-factor-errors";
+import { revokeSessionByToken } from "@/modules/auth/lib/session-revocation";
 import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import type { TTwoFactorConfirmationBody, TTwoFactorEnrollmentBody } from "../schemas";
 import { serializeTwoFactorConfirmation, serializeTwoFactorEnrollment } from "../serializers";
@@ -224,6 +225,30 @@ const answerOutcomeUnknown = async (
 };
 
 /**
+ * The answer to a confirmation whose setup an SSO recovery removed while Better Auth verified it. Better Auth
+ * has already replaced this browser's session, possibly after the recovery's own sign-out ran, so the session it
+ * minted is revoked here and its cookie is not passed on: the account belongs to whoever recovered it.
+ */
+const refuseAfterReclaim = async (
+  userId: string,
+  setCookies: Headers,
+  context: TRequestContext
+): Promise<Response> => {
+  const minted = await readSessionTokenToKeep(userId, setCookies);
+  if (minted) {
+    try {
+      await revokeSessionByToken(minted);
+    } catch (error) {
+      logger.error(
+        { ...loggableError(error), userId },
+        "Could not revoke the session of a confirmation an SSO recovery overtook"
+      );
+    }
+  }
+  return setupNotStarted(context);
+};
+
+/**
  * `POST /api/internal/users/me/two-factor/enrollment/confirmation`: confirm the pending setup with an
  * authenticator code. Better Auth marks the row verified, turns 2FA on and replaces the session; its
  * `Set-Cookie` is passed through. The backup codes are then read once, with `viewBackupCodes`, the only
@@ -257,8 +282,9 @@ async function confirmEnrollment({
 
   const turnedOn = await turnOnForSignIn(user.id);
   if (turnedOn === null) return answerOutcomeUnknown(user.id, setCookies, context);
-  // The setup was removed meanwhile (an SSO recovery): no code can confirm it, so the user starts over.
-  if (turnedOn === "missing") return withSetCookies(setupNotStarted(context), setCookies);
+  // The setup was removed meanwhile: only an SSO recovery does that, so the account has been taken back, and
+  // the user starts over.
+  if (turnedOn === "missing") return refuseAfterReclaim(user.id, setCookies, context);
   if (turnedOn === "pending") return withSetCookies(confirmationIncomplete(context), setCookies);
 
   // From here 2FA is on: nothing below may skip the sign-out, the audit or the mail. The sign-out ends

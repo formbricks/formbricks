@@ -1426,6 +1426,7 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles = {},
     envExtra = "",
     failRestore = false,
+    editDuringValidation = false,
   }: {
     failPortValidation?: boolean;
     failUpgradeCheck?: boolean;
@@ -1436,6 +1437,8 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles?: Record<string, string>;
     envExtra?: string;
     failRestore?: boolean;
+    /** The operator saves docker-compose.yml while the update renders the narrowed project. */
+    editDuringValidation?: boolean;
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -1475,7 +1478,9 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
-  "docker compose config") [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
+  "docker compose config")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
   *"upgrade check") [ "$FAIL_UPGRADE_CHECK" = "1" ] && exit 1 ;;
   *"docker version"*) [ -n "$ENGINE_VERSION" ] && printf "%s\\n" "$ENGINE_VERSION" ;;
   *"--format json formbricks") cat "$RENDERED_JSON" ;;
@@ -1492,6 +1497,7 @@ exit 0
         ...process.env,
         COMMAND_LOG: commandLog,
         FAIL_PORT_VALIDATION: failPortValidation ? "1" : "0",
+        EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
         FAIL_UPGRADE_CHECK: failUpgradeCheck ? "1" : "0",
         ENGINE_VERSION: engineVersion,
         RENDERED_JSON: join(tempDir, "rendered.json"),
@@ -1585,6 +1591,31 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(composeContents);
     expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
     expect(commands).toContain("docker compose up -d");
+  });
+
+  // Only the file saved during the check stays as saved; the override, untouched since, goes back.
+  test("the updater stops before touching the stack when a file is saved while it validates the port", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failPortValidation: true,
+      editDuringValidation: true,
+      withOverride: true,
+      overrideContents: bareOverride,
+    });
+    const overridePath = composePath.replace("docker-compose.yml", "docker-compose.override.yml");
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(existsSync(`${composePath}.before-loopback-port`)).toBe(true);
+    expect(readFileSync(`${composePath}.before-loopback-port`, "utf8")).toBe(composeContents);
+    expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
+    expect(result.stdout).toContain(
+      "❌ docker-compose.yml changed while the update checked it, so the update left it as you saved it."
+    );
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
+    expect(commands).not.toContain("docker compose up -d");
   });
 
   const runBindWithRealCompose = (files: Record<string, string>) => {
@@ -2842,6 +2873,7 @@ volumes:
     networkInUse = false,
     postgresFailsOnce = false,
     networkAfterFailedUp = false,
+    editDuringValidation = false,
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -2868,7 +2900,9 @@ printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"docker version"*) printf "%s\\n" "$ENGINE_VERSION" ;;
-  *"config --format json") [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
+  *"config --format json")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
   *"up -d --wait postgres")
     if [ "$POSTGRES_FAILS_ONCE" = "1" ] && [ ! -f "$STATE_DIR/postgres-failed" ]; then
       touch "$STATE_DIR/postgres-failed"
@@ -2900,6 +2934,7 @@ exit 0
           COMMAND_LOG: commandLog,
           ENGINE_VERSION: engineVersion,
           FAIL_VALIDATION: failValidation ? "1" : "0",
+          EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
           HOST_HAS_IPV6: hostHasIpv6 ? "1" : "0",
           NETWORK_IN_USE: networkInUse ? "1" : "0",
           POSTGRES_FAILS_ONCE: postgresFailsOnce ? "1" : "0",
@@ -2922,6 +2957,21 @@ exit 0
     expect(validation).toBeGreaterThan(commands.indexOf("upgrade check"));
     expect(validation).toBeLessThan(commands.indexOf("docker compose down"));
     expect(commands).toContain("docker compose up -d");
+  });
+
+  test("the updater stops before touching the stack when the file is saved while it validates IPv6", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failValidation: true,
+      editDuringValidation: true,
+    });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(readFileSync(`${composePath}.before-ipv6-network`, "utf8")).toBe(composeContents);
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
   });
 
   test("the updater puts the file back when `down` leaves the network attached to an outside container", () => {

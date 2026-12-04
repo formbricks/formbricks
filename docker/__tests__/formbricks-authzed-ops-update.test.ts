@@ -190,6 +190,9 @@ exit 0
     expect(result.stdout).toContain(
       `❌ docker-compose.yml changed while the update checked it, so the update left it as you saved it. The file from before the update is docker-compose.yml${backupSuffix}.unchecked.`
     );
+    expect(result.stdout).toContain(
+      `Keep the version you want as docker-compose.yml, delete docker-compose.yml${backupSuffix}.unchecked, then run the update again.`
+    );
     expect(result.stdout).not.toContain("Restored");
     expect(commands.some((command) => command.includes("docker compose pull"))).toBe(false);
   });

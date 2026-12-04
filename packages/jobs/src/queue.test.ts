@@ -431,7 +431,7 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.twoFactorSessionRevocation, data, {
       attempts: 8,
       backoff: { type: "exponential", delay: 10_000 },
-      jobId: `two-factor-sessions-cm8cmpnjj000108jfdr9usr01-${Date.parse(data.cutoff)}-${"a".repeat(64)}`,
+      jobId: `two-factor-sessions-cm8cmpnjj000108jfdr9usr01-${Date.parse(data.cutoff)}-${"a".repeat(16)}`,
     });
   });
 

@@ -17,15 +17,15 @@ const row = (accounts: number, twoFactor: { verified: boolean } | null) =>
 
 describe("getTwoFactorAccount", () => {
   beforeEach(() => {
-    // The read runs inside a transaction; hand the callback the mocked client as its transaction client.
-    prisma.$transaction.mockImplementation(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
+    // The read runs as a batch transaction: await its queries on the mocked client.
+    prisma.$transaction.mockImplementation(((queries: unknown[]) => Promise.all(queries)) as never);
   });
 
   // Prisma reads the 2FA row with its own statement; one snapshot keeps it consistent with the flag.
   test("reads the flag and the 2FA row in one REPEATABLE READ snapshot", async () => {
     prisma.user.findUnique.mockResolvedValue(row(1, { verified: true }));
     await getTwoFactorAccount("user_1");
-    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+    expect(prisma.$transaction).toHaveBeenCalledWith([expect.anything()], {
       isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
     });
   });

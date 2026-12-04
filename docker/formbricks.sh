@@ -1658,7 +1658,10 @@ restore_unedited_compose_files() {
   local i edited=0 current
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
     current="$(cksum <"${triples[i]}" 2>/dev/null)" || current=""
-    if [[ -z "${triples[i + 2]}" || "$current" != "${triples[i + 2]}" ]]; then
+    if [[ -z "${triples[i + 2]}" ]]; then
+      echo "❌ The update could not tell whether ${triples[i]} changed while it checked it, so it left the file as it is. The file from before the update is ${triples[i + 1]}."
+      edited=1
+    elif [[ "$current" != "${triples[i + 2]}" ]]; then
       echo "❌ ${triples[i]} changed while the update checked it, so the update left it as you saved it. The file from before the update is ${triples[i + 1]}."
       edited=1
     elif ! restore_compose_files "${triples[i]}" "${triples[i + 1]}"; then
@@ -1979,6 +1982,8 @@ migrate_authzed_ops_environment() {
     }
   '
 
+  # A run killed before it removed its snapshot leaves one behind, holding the app's secrets: nothing reads it.
+  rm -f "${unchecked_backup}.snapshot"
   if [[ -e "$unchecked_backup" && ! -f "$unchecked_backup" ]]; then
     echo "❌ Could not update the authzed-ops service: $unchecked_backup is in the way and isn't a file. $compose_file is unchanged."
     return 1
@@ -2064,7 +2069,10 @@ migrate_authzed_ops_environment() {
     # Restored already, unless the restore failed (2): then the backup is what the operator restores by hand. A file
     # saved during the checks (4) stays as saved, and the `.unchecked` backup beside it is what the next run compares.
     [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
-    [[ $replace_status -eq 4 ]] && return 3
+    if [[ $replace_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
     return "$replace_status"
   fi
   # The backup is the file as it was just before the rewrite went in: an edit saved since the snapshot is in it, and
@@ -2075,7 +2083,11 @@ migrate_authzed_ops_environment() {
     echo "$edited_during_rewrite"
     restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
     [[ $restore_status -eq 2 ]] && return 2
-    [[ $restore_status -eq 0 ]] && rm -f "$unchecked_backup"
+    if [[ $restore_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
+    rm -f "$unchecked_backup"
     return 3
   fi
   rm -f "$snapshot"
@@ -2084,7 +2096,10 @@ migrate_authzed_ops_environment() {
     echo "❌ Could not keep the backup of $compose_file as $backup_file (a directory there, or the move failed). Restoring it."
     restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
     [[ $restore_status -eq 2 ]] && return 2
-    [[ $restore_status -eq 4 ]] && return 3
+    if [[ $restore_status -eq 4 ]]; then
+      echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
+    fi
     rm -f "$unchecked_backup"
     return 1
   fi
