@@ -14,6 +14,9 @@
  * component detection cost about half of apps/web's lint run (ENG-7401).
  *
  * `formbricks/loggable-error` reports a caught error handed to a logger raw (ENG-7688).
+ *
+ * `formbricks/shared-ui-control` reports a raw HTML control where a shared component exists. The config
+ * names the elements and the component that replaces each.
  */
 
 const restrictedSyntax = {
@@ -534,6 +537,50 @@ const loggableError = {
   },
 };
 
+/*
+ * A feature screen built from raw `<button>` or `<input>` looks and behaves a little differently from every
+ * other screen, and the next one copies it. The options map each raw element to the shared component that
+ * replaces it; an element that has to stay raw carries a disable comment with its reason.
+ */
+const sharedUiControl = {
+  meta: {
+    type: "suggestion",
+    docs: { description: "Use the shared UI component instead of a raw HTML control." },
+    schema: [
+      {
+        type: "object",
+        properties: {
+          components: { type: "object", additionalProperties: { type: "string" } },
+          guide: { type: "string" },
+        },
+        required: ["components"],
+        additionalProperties: false,
+      },
+    ],
+  },
+  create(context) {
+    const { components, guide } = context.options[0] ?? { components: {} };
+    const isHiddenInput = (node) =>
+      node.attributes.some(
+        (attribute) =>
+          attribute.type === "JSXAttribute" &&
+          attribute.name.name === "type" &&
+          attribute.value?.type === "Literal" &&
+          attribute.value.value === "hidden"
+      );
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || !Object.hasOwn(components, node.name.name)) return;
+        const element = node.name.name;
+        // A hidden input carries a value and draws nothing.
+        if (element === "input" && isHiddenInput(node)) return;
+        const message = `Use ${components[element]} instead of a raw <${element}>.`;
+        context.report({ node, message: guide ? `${message} ${guide}` : message });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
@@ -541,5 +588,6 @@ export default {
     "no-inline-lint-config": noInlineLintConfig,
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,
+    "shared-ui-control": sharedUiControl,
   },
 };

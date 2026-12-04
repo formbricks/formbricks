@@ -16,9 +16,12 @@ App UI is composed from the shared components in `apps/web/modules/ui/components
    Add its row to the map, a `stories.tsx`, and say in the plan and the PR which rows you ruled out and why.
 
 A feature-local component composes these; it holds no hand-rolled `<button>`, `<input>`, `<select>`,
-`<textarea>`, `<table>`, modal, popover, tooltip or spinner. Icons come from `lucide-react`; third-party brand
-marks from `icons`. A view has one primary (default-variant) button; the destructive variant is for the
-confirm step of a delete, and the two AI variants are for actions that call a model.
+`<textarea>`, `<table>`, `<dialog>`, modal, popover, tooltip or spinner. The pre-commit hook fails a new raw
+element of those six (`formbricks/shared-ui-control`, configured in `apps/web/oxlint.config.ts`); one that
+has to stay raw carries `oxlint-disable-next-line formbricks/shared-ui-control -- <reason>`. Icons come from
+`lucide-react`; third-party brand marks from `icons`. A view has one primary (default-variant) button; the
+destructive variant is for the confirm step of a delete, and the two AI variants are for actions that call a
+model.
 
 The design system artifact (https://claude.ai/artifact/HaswgR1B3Wttfihn5r8dzF) shows the components rendered
 live with their guidelines, colour and type tokens. It is a snapshot synced from this folder; when the two

@@ -125,5 +125,17 @@ export const a11yParity = () => ({
   overrides: [{ files: TEST_FILES, rules: { "jsx-a11y/no-aria-hidden-on-focusable": "off" } }],
 });
 
+/*
+ * Staged-lines rules that one workspace turns on in its own config, at `stagedSeverity()`, because they
+ * apply to its folders only.
+ */
+const WORKSPACE_STAGED_LINES_RULE_IDS = [
+  // apps/web feature code composes the shared UI components (docs/agents/ui-components.md).
+  "formbricks/shared-ui-control",
+];
+
 /** The rules the pre-commit runner holds only the staged lines to, by id. */
-export const STAGED_LINES_RULE_IDS = Object.keys(stagedLinesRules("off"));
+export const STAGED_LINES_RULE_IDS = [
+  ...Object.keys(stagedLinesRules("off")),
+  ...WORKSPACE_STAGED_LINES_RULE_IDS,
+];

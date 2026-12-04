@@ -83,7 +83,10 @@ These remain review checks until their enforcement handles the repository's exis
   same way: module layout, API shape, UI components, tests.
 - Extend what nearly fits (a prop, an option, a parameter) rather than copying it. UI reuses the components of
   similar-looking screens, found through the map in `docs/agents/ui-components.md`, so the design stays
-  consistent. A hand-rolled control where the map names a component is a finding.
+  consistent. The pre-commit hook fails a new raw `<button>`, `<input>`, `<select>`, `<textarea>`, `<table>`
+  or `<dialog>` in feature code (`formbricks/shared-ui-control`); review catches what it cannot see: a `div`
+  acting as a control, a second modal, popover, tooltip or spinner, a copy of a shared component, and a
+  disable comment whose reason does not hold.
 - Add a new component or design pattern only when no existing one can carry the interaction. Say why in the
   plan and the PR.
 - A bad pattern is the exception: name what is wrong with it and fix it. When the change already touches that
