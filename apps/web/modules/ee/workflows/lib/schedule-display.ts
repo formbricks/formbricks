@@ -6,6 +6,7 @@ import {
   type TWorkflowTriggerNode,
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_DAYS,
+  padClockNumber,
 } from "@formbricks/workflows";
 import { formatDateForDisplay, formatDateTimeForDisplay, formatTimeAmount } from "@/lib/utils/datetime";
 import { RUN_TIME_OPTIONS } from "@/modules/ee/workflows/lib/runs-view";
@@ -21,8 +22,6 @@ import { RUN_TIME_OPTIONS } from "@/modules/ee/workflows/lib/runs-view";
  * the queue was found on time and is not late.
  */
 export const WORKFLOW_SCHEDULE_LATE_AFTER_MS = 2 * 60_000;
-
-const pad2 = (value: number): string => String(value).padStart(2, "0");
 
 /** 2024-01-01 was a Monday: a fixed date per weekday, for naming the days in the user's locale. */
 const MONDAY_UTC = Date.UTC(2024, 0, 1);
@@ -47,7 +46,7 @@ export const getWeekdayOptions = (locale?: string): TWeekdayOption[] =>
 /** The first minutes of the hour an "every N minutes" schedule runs at: ":00, :10, :20, :30…". */
 export const getScheduleMinuteMarks = (minutes: number): string => {
   const marks: string[] = [];
-  for (let minute = 0; minute < 60; minute += minutes) marks.push(`:${pad2(minute)}`);
+  for (let minute = 0; minute < 60; minute += minutes) marks.push(`:${padClockNumber(minute)}`);
   return marks.length > 4 ? `${marks.slice(0, 4).join(", ")}…` : marks.join(", ");
 };
 
@@ -57,7 +56,9 @@ export const getScheduleSummary = (schedule: TWorkflowSchedule, t: TFunction, lo
     case "every_n_minutes":
       return t("workspace.workflows.schedule_summary_every_n_minutes", { minutes: schedule.minutes });
     case "every_hour":
-      return t("workspace.workflows.schedule_summary_every_hour", { minute: pad2(schedule.minute) });
+      return t("workspace.workflows.schedule_summary_every_hour", {
+        minute: padClockNumber(schedule.minute),
+      });
     case "days_of_week": {
       if (schedule.days.length === 0) return t("workspace.workflows.schedule_summary_no_days");
       if (schedule.days.length === WORKFLOW_SCHEDULE_DAYS.length) {

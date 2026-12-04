@@ -32,4 +32,5 @@ export {
   getInstantOfWallClock,
   getWallClock,
   isKnownWorkflowTimeZone,
+  padClockNumber,
 } from "./schedule/time-zone";

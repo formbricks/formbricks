@@ -8,6 +8,7 @@ import {
   type TWorkflowScheduleTriggerNode,
   WORKFLOW_SCHEDULE_DAYS,
   WORKFLOW_SCHEDULE_LIMITS,
+  padClockNumber,
 } from "@formbricks/workflows";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import {
@@ -44,8 +45,6 @@ const DEFAULT_SCHEDULES: Record<TWorkflowSchedule["type"], TWorkflowSchedule> = 
   every_hour: { type: "every_hour", minute: 0 },
   days_of_week: { type: "days_of_week", days: ["mon"], time: "09:00" },
 };
-
-const pad2 = (value: number): string => String(value).padStart(2, "0");
 
 /**
  * The Schedule trigger's panel (spec 5.4, ENG-7769 mock): a "Repeat" select with the three kinds and
@@ -151,7 +150,7 @@ export const WorkflowScheduleTriggerForm = ({
               </div>
             </div>
             <p className="text-xs text-slate-500">
-              {t("workspace.workflows.schedule_hourly_hint", { minute: pad2(schedule.minute) })}
+              {t("workspace.workflows.schedule_hourly_hint", { minute: padClockNumber(schedule.minute) })}
             </p>
           </>
         );

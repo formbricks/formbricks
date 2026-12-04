@@ -97,6 +97,9 @@ export const getInstantOfWallClock = (wall: TWallClock, timeZone: string): Date 
 
 const pad = (value: number, length = 2): string => String(Math.abs(value)).padStart(length, "0");
 
+/** A clock or calendar number in two digits: `9` → `09`, the way schedule times are written. */
+export const padClockNumber = (value: number): string => pad(value);
+
 /** `2026-12-07` for the calendar day of a wall clock. */
 export const formatWallDate = (wall: Pick<TWallClock, "year" | "month" | "day">): string =>
   `${pad(wall.year, 4)}-${pad(wall.month)}-${pad(wall.day)}`;
