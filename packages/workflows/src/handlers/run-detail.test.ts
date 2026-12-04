@@ -46,6 +46,7 @@ describe("describeWorkflowRunSteps", () => {
       error: null,
       startedAt: STARTED.toISOString(),
       finishedAt: FINISHED.toISOString(),
+      outcomeUnknown: false,
       detail: {
         kind: "if_else",
         branch: "else",
@@ -223,6 +224,7 @@ describe("describeWorkflowRunSteps", () => {
       error: null,
       startedAt: null,
       finishedAt: null,
+      outcomeUnknown: false,
       detail: null,
     });
   });

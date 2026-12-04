@@ -3,6 +3,7 @@ import {
   type TWorkflowDefinition,
   type TWorkflowRunLogStatus,
   type TWorkflowRunStatus,
+  type TWorkflowRunSummary,
   type TWorkflowStatus,
   type TWorkflowTriggerType,
   getBlankSendEmailContentFields,
@@ -53,6 +54,21 @@ export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFuncti
     default:
       return { label: t("common.queued"), type: "gray" };
   }
+};
+
+/**
+ * Why a queued run has not started, as the Runs list (`short`) and run detail (`long`) say it. Only a
+ * run waiting behind its organization's cap has a reason (ADR 0087).
+ */
+export const getWorkflowRunQueuedReasonText = (
+  queuedReason: TWorkflowRunSummary["queuedReason"],
+  length: "short" | "long",
+  t: TFunction
+): string | null => {
+  if (queuedReason !== "organization_concurrency_limit") return null;
+  return length === "short"
+    ? t("workspace.workflows.run_waiting_for_slot")
+    : t("workspace.workflows.run_waiting_for_slot_detail");
 };
 
 export const getWorkflowRunLogStatusBadge = (status: TWorkflowRunLogStatus, t: TFunction): TStatusBadge => {

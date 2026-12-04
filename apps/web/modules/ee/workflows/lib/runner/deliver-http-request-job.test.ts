@@ -7,13 +7,16 @@ import {
   processWorkflowHttpRequestDeliveryJob,
 } from "./deliver-http-request-job";
 
-const { runFindFirst, logFindFirst, logUpdateMany, loadSecrets, liveSend } = vi.hoisted(() => ({
-  runFindFirst: vi.fn(),
-  logFindFirst: vi.fn(),
-  logUpdateMany: vi.fn(),
-  loadSecrets: vi.fn(),
-  liveSend: vi.fn(),
-}));
+const { runFindFirst, logFindFirst, logUpdateMany, loadSecrets, liveSend, admitDelivery } = vi.hoisted(
+  () => ({
+    admitDelivery: vi.fn(),
+    runFindFirst: vi.fn(),
+    logFindFirst: vi.fn(),
+    logUpdateMany: vi.fn(),
+    loadSecrets: vi.fn(),
+    liveSend: vi.fn(),
+  })
+);
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -25,6 +28,35 @@ vi.mock("@formbricks/logger", () => ({ logger: { info: vi.fn(), warn: vi.fn(), e
 vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () => ({
   loadWorkflowSecretValues: loadSecrets,
 }));
+// The slot under the organization's cap is proven against Postgres in run-admission.integration.test.ts.
+// Here its claim is the stamp on the shared row, so a delivery run twice still sees it.
+vi.mock("./run-admission", () => ({ admitHttpRequestDelivery: admitDelivery }));
+const claimByStamp = async ({
+  runId,
+  stepId,
+  output,
+  now,
+}: {
+  runId: string;
+  stepId: string;
+  output: Record<string, unknown>;
+  now: Date;
+}) => {
+  const claimed = await logUpdateMany({
+    where: {
+      runId,
+      stepId,
+      status: "running",
+      AND: [
+        { output: { path: ["delivery"], equals: "sending" } },
+        { output: { path: ["deliveryStartedAt"], equals: Prisma.DbNull } },
+      ],
+    },
+    data: { output: { ...output, deliveryStartedAt: now.toISOString() } },
+  });
+  return claimed.count > 0 ? { kind: "admitted" } : { kind: "not_claimable" };
+};
+
 // Only the production handler's default sender reaches this; the other tests inject `send`.
 vi.mock("@/modules/ee/workflows/lib/http-request/send-http-request", () => ({
   sendWorkflowHttpRequest: liveSend,
@@ -87,7 +119,7 @@ const sendingRow = {
   },
 };
 
-const send = vi.fn<(call: unknown) => Promise<WorkflowHttpCallResult>>();
+const send = vi.fn<(call: unknown, options: unknown) => Promise<WorkflowHttpCallResult>>();
 const handler = createWorkflowHttpRequestDeliveryJobHandler({ send });
 
 /** The terminal write the job made to the step's log row. */
@@ -96,6 +128,7 @@ const finalWrite = () =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  admitDelivery.mockImplementation(claimByStamp);
   runFindFirst.mockResolvedValue({
     workflowId: data.workflowId,
     workflowVersion: { definition },
@@ -117,12 +150,15 @@ describe("workflow HTTP request delivery job", () => {
   test("sends the stored request with the secret decrypted, then marks the step sent", async () => {
     await handler(data, jobContext);
 
-    expect(send).toHaveBeenCalledWith({
-      method: "POST",
-      url: "https://api.example.com/hook?id=7",
-      headers: { Authorization: SECRET, "X-Team": "growth", "content-type": "application/json" },
-      body: '{"id":7}',
-    });
+    expect(send).toHaveBeenCalledWith(
+      {
+        method: "POST",
+        url: "https://api.example.com/hook?id=7",
+        headers: { Authorization: SECRET, "X-Team": "growth", "content-type": "application/json" },
+        body: '{"id":7}',
+      },
+      { isStopping: expect.any(Function) }
+    );
     expect(loadSecrets).toHaveBeenCalledWith({
       workflowId: data.workflowId,
       workspaceId: data.workspaceId,
@@ -138,13 +174,43 @@ describe("workflow HTTP request delivery job", () => {
     expect(JSON.stringify(logUpdateMany.mock.calls)).not.toContain(SECRET);
   });
 
-  test("the production handler sends with 3 retries, as a waiting step does", async () => {
-    liveSend.mockResolvedValue({ response: null, error: "The request timed out after 10 s", attempts: 4 });
+  test("the production handler sends with 3 retries of 30 s, and no further try once its server is stopping", async () => {
+    liveSend.mockResolvedValue({ response: null, error: "The request timed out after 30 s", attempts: 4 });
+    let stopping = false;
 
-    await processWorkflowHttpRequestDeliveryJob(data, jobContext);
+    await processWorkflowHttpRequestDeliveryJob(data, { ...jobContext, isStopping: () => stopping });
 
     expect(liveSend).toHaveBeenCalledTimes(1);
-    expect(liveSend.mock.calls[0][1]).toEqual({ retries: 3 });
+    const options = liveSend.mock.calls[0][1] as {
+      retries: number;
+      timeoutMs: number;
+      isStopping: () => boolean;
+    };
+    expect(options).toMatchObject({ retries: 3, timeoutMs: 30_000 });
+    stopping = true;
+    expect(options.isStopping()).toBe(true);
+  });
+
+  test("over its organization's cap the request is not sent and its job goes back to wait", async () => {
+    admitDelivery.mockResolvedValue({ kind: "wait", delayMs: 10_000 });
+
+    await expect(handler(data, jobContext)).resolves.toEqual({ putBack: "later", delayMs: 10_000 });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(logUpdateMany).not.toHaveBeenCalled();
+  });
+
+  test("a request that waited 24 hours for a slot fails on its step without being sent", async () => {
+    admitDelivery.mockResolvedValue({ kind: "waited_too_long" });
+
+    await handler(data, jobContext);
+
+    expect(send).not.toHaveBeenCalled();
+    expect(finalWrite().data).toMatchObject({
+      status: "failed",
+      error: "The request waited 24 hours for a free slot and was not sent.",
+      output: { delivery: "failed" },
+    });
   });
 
   test.each([

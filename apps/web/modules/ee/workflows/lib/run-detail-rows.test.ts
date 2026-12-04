@@ -49,6 +49,7 @@ const step = (overrides: Partial<TWorkflowRunStep> & Pick<TWorkflowRunStep, "ste
   error: null,
   startedAt: null,
   finishedAt: null,
+  outcomeUnknown: false,
   detail: null,
   ...overrides,
 });
@@ -429,6 +430,23 @@ describe("toRunDetailRows", () => {
     );
 
     expect(trigger).toMatchObject({ kind: "trigger", triggerType: "response.completed", payload: null });
+  });
+
+  test("a step that was in progress when the run was interrupted reads 'Outcome unknown' with what may have happened", () => {
+    const message =
+      "This step was in progress when the run was interrupted. The email may or may not have been sent, and the step is never run again.";
+    const rows = toRunDetailRows(
+      buildRun({
+        steps: [
+          step({ stepId: "email", status: "skipped", outcomeUnknown: true, error: message }),
+          step({ stepId: "http", stepType: "http_request", status: "skipped" }),
+        ],
+      }),
+      definition
+    );
+
+    expect(rows.slice(1).map((row) => badgeOf(row))).toEqual(["outcome_unknown", "skipped"]);
+    expect(rows[1]).toMatchObject({ error: message });
   });
 
   test("a step type without a detail is shown with its status only", () => {

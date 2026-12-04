@@ -8,6 +8,7 @@ const step = (overrides: Partial<TWorkflowRunStep> & Pick<TWorkflowRunStep, "ste
   error: null,
   startedAt: null,
   finishedAt: null,
+  outcomeUnknown: false,
   detail: null,
   ...overrides,
 });

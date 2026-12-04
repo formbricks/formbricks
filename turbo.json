@@ -116,13 +116,13 @@
     "@formbricks/jobs#test": {
       "cache": false,
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
-      "env": ["ONLINE_UPGRADE_TEST_REDIS_URL"],
+      "env": ["JOBS_INTEGRATION_TEST_REDIS_URL", "ONLINE_UPGRADE_TEST_REDIS_URL"],
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#test:coverage": {
       "cache": false,
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
-      "env": ["ONLINE_UPGRADE_TEST_REDIS_URL"],
+      "env": ["JOBS_INTEGRATION_TEST_REDIS_URL", "ONLINE_UPGRADE_TEST_REDIS_URL"],
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#typecheck": {

@@ -15,4 +15,6 @@ description: >
   `canceled`, and `running` → `completed`/`failed`/`canceled`. Retries do not
   introduce a
 
-  separate status; retry state is exposed via `attempt` and `nextAttemptAt`.
+  separate status; retry state is exposed via `attempt`. A run waiting behind its
+
+  organization's cap stays `queued`: `queuedReason` says so and `nextAttemptAt` when it is checked next.

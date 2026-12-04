@@ -21,6 +21,7 @@ required:
   - updatedAt
   - startedAt
   - finishedAt
+  - queuedReason
 properties:
   id:
     type: string
@@ -94,3 +95,14 @@ properties:
       - string
       - "null"
     format: date-time
+  queuedReason:
+    type:
+      - string
+      - "null"
+    enum:
+      - organization_concurrency_limit
+      - null
+    description: >-
+      Why a `queued` run has not started. `organization_concurrency_limit` while it waits behind
+      its organization's cap on runs in progress at once; it starts as soon as one of them
+      finishes, and fails after 24 hours of waiting. `null` for any run that isn't waiting.

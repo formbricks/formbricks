@@ -2,7 +2,13 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { PrismaErrorType } from "@formbricks/database/types/error";
-import { type JobHandler, type TWorkflowRunJobData } from "@formbricks/jobs";
+import {
+  type JobHandler,
+  type JobPutBack,
+  type TWorkflowRunJobData,
+  putJobBackFirst,
+  putJobBackLater,
+} from "@formbricks/jobs";
 import { logger } from "@formbricks/logger";
 import {
   type TWorkflowExecutableDefinition,
@@ -20,16 +26,21 @@ import {
   getWorkflowStepType,
   walkWorkflowSteps,
 } from "@formbricks/workflows";
+import { env } from "@/lib/env";
 import { isDatabasePoolExhaustionError } from "@/lib/jobs/pool-exhaustion";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { type WorkflowRunEffects, liveWorkflowRunEffects } from "./effects";
 import { toJsonRecord } from "./json-record";
+import { admitWorkflowRun } from "./run-admission";
 import {
   type WorkflowRunEnvironment,
   WorkflowRunNotExecutableError,
   createInitialRunContext,
   loadWorkflowRunEnvironment,
 } from "./run-environment";
+import { WORKFLOW_RUN_TIME_LIMIT_ERROR } from "./run-errors";
+import { recordWorkflowRunCapWait, recordWorkflowRunTimeLimitFailure } from "./run-metrics";
+import { type WorkflowRunLimits, checkBeforeWorkflowStep, getWorkflowRunDeadline } from "./run-step-gate";
 import { getWorkflowStepExecutor } from "./steps";
 import type { WorkflowStepExecutor } from "./steps/types";
 
@@ -47,6 +58,7 @@ const workflowRunSelect = {
   triggerType: true,
   triggerPayload: true,
   isDryRun: true,
+  startedAt: true,
   testRunDefinition: true,
   workflowVersion: { select: { definition: true } },
   // `createdBy` carries the per-user email limit: the respondent who triggers a run is anonymous.
@@ -162,7 +174,11 @@ const isUniqueConstraintError = (error: unknown): boolean =>
  * steps read under its id when that differs from the stored output (an HTTP response kept whole in
  * memory, ENG-7179). Neither is persisted: `ZWorkflowRunData` drops both from `data.steps`.
  */
-type StepRunResult = TWorkflowStepResult & { retryable?: false; variables?: Record<string, unknown> };
+type StepRunResult = TWorkflowStepResult & {
+  retryable?: false;
+  variables?: Record<string, unknown>;
+  runError?: string;
+};
 
 /** Everything one step needs from the run it belongs to. */
 interface StepRunInput {
@@ -174,6 +190,7 @@ interface StepRunInput {
   context: TWorkflowRunContext;
   environment: WorkflowRunEnvironment;
   effects: WorkflowRunEffects;
+  limits: WorkflowRunLimits;
 }
 
 /**
@@ -187,11 +204,12 @@ interface StepRunInput {
  */
 const executeOwnedStep = async (step: StepRunInput): Promise<StepRunResult> => {
   const where = { runId_stepId: { runId: step.runId, stepId: step.node.id } };
-  const { status, error, output, retryable, variables } = await step.executor.execute({
+  const { status, error, output, retryable, variables, runError } = await step.executor.execute({
     node: step.node,
     context: step.context,
     environment: step.environment,
     effects: step.effects,
+    limits: step.limits,
     saveOutput: async (saved) => {
       await prisma.workflowRunLog.update({ where, data: { output: saved } });
     },
@@ -235,6 +253,7 @@ const executeOwnedStep = async (step: StepRunInput): Promise<StepRunResult> => {
     finishedAt: finishedAt.toISOString(),
     ...(variables ? { variables } : {}),
     ...(failedForGood ? { retryable: false as const } : {}),
+    ...(runError ? { runError } : {}),
   };
 };
 
@@ -367,11 +386,12 @@ const claimRun = async (
   run: { id: string; status: string },
   workspaceId: string,
   attempt: number,
+  now: Date,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<boolean> => {
   const claim = await prisma.workflowRun.updateMany({
     where: { id: run.id, workspaceId, status: { in: [...CLAIMABLE_STATUSES] } },
-    data: { status: "running", startedAt: new Date(), attempt },
+    data: { status: "running", startedAt: now, attempt },
   });
 
   if (claim.count === 0 && run.status === "queued") {
@@ -383,12 +403,16 @@ const claimRun = async (
 
 type WalkOutcome =
   | { bail: true }
+  /** This process is stopping: no further step was started, the run stays `running` for another process. */
+  | { handOver: true }
   | {
       bail: false;
+      handOver?: never;
       stepResults: TWorkflowStepResult[];
       /** Steps on If/else branches the run did not take, shown as "Not taken" in run detail. */
       notTaken: TWorkflowRunNotTakenStep[];
-      failure: { message: string; retryable: boolean } | null;
+      /** `timeLimit`: the run is over its time limit, before a step or with a request cut in flight. */
+      failure: { message: string; retryable: boolean; timeLimit?: true } | null;
     };
 
 /**
@@ -406,17 +430,49 @@ const walkRun = async (
   runId: string,
   environment: WorkflowRunEnvironment,
   effects: WorkflowRunEffects,
+  limits: WorkflowRunLimits,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
 ): Promise<WalkOutcome> => {
   const context = createInitialRunContext(environment);
   const stepResults: TWorkflowStepResult[] = [];
-  let failure: { message: string; retryable: boolean } | null = null;
+  let failure: { message: string; retryable: boolean; timeLimit?: true } | null = null;
   let bailed = false;
+  let handedOver = false;
 
   const walked = await walkWorkflowSteps(definition, async (node, sequence) => {
+    // Before each step (ADR 0088): the deadline, that the run is still running, that this process isn't
+    // stopping. A step already under way is left to finish; the next one never starts.
+    const gate = await checkBeforeWorkflowStep({ runId, workspaceId: environment.workspaceId, limits });
+    if (gate === "time_limit") {
+      failure = { message: WORKFLOW_RUN_TIME_LIMIT_ERROR, retryable: false, timeLimit: true };
+      return { next: "stop" };
+    }
+    if (gate === "not_running") {
+      logger.info(
+        { ...logContext, stepId: node.id },
+        "Workflow run is no longer running; stopping before the step"
+      );
+      bailed = true;
+      return { next: "stop" };
+    }
+    if (gate === "stopping") {
+      handedOver = true;
+      return { next: "stop" };
+    }
+
     const executor = getWorkflowStepExecutor(node);
     const stepRun = await runStep(
-      { node, stepType: getWorkflowStepType(node), executor, sequence, runId, context, environment, effects },
+      {
+        node,
+        stepType: getWorkflowStepType(node),
+        executor,
+        sequence,
+        runId,
+        context,
+        environment,
+        effects,
+        limits,
+      },
       logContext
     );
     if (stepRun === STEP_BAIL) {
@@ -424,12 +480,16 @@ const walkRun = async (
       return { next: "stop" };
     }
 
-    const { retryable, ...result } = stepRun;
+    const { retryable, runError, ...result } = stepRun;
     stepResults.push(result);
     const output = result.output ?? {};
     // A handed-off step's final outcome belongs to its job and never fails the run.
     if (result.status === "failed" && !executor.handedOff?.(output)) {
-      failure = { message: result.error ?? "Workflow step failed", retryable: retryable !== false };
+      failure = {
+        message: runError ?? result.error ?? "Workflow step failed",
+        retryable: retryable !== false,
+        ...(runError === WORKFLOW_RUN_TIME_LIMIT_ERROR ? { timeLimit: true as const } : {}),
+      };
       return { next: "stop" };
     }
 
@@ -439,14 +499,19 @@ const walkRun = async (
   });
 
   if (bailed) return { bail: true };
+  if (handedOver) return { handOver: true };
   const notTaken = walked.notTaken.map((node) => ({ stepId: node.id, stepType: getWorkflowStepType(node) }));
   return { bail: false, stepResults, notTaken, failure };
 };
 
-/** Walks the claimed run to completion, throwing `WorkflowStepFailedError` (with the trace) on a failed step. */
+/**
+ * Walks the claimed run to completion, throwing `WorkflowStepFailedError` (with the trace) on a failed
+ * step. Returns `handed_over` when this process is stopping and the run must continue elsewhere.
+ */
 const executeClaimedRun = async (
   run: {
     id: string;
+    isDryRun: boolean;
     workflowVersion: { definition: unknown } | null;
     testRunDefinition?: unknown;
     workflow: { definition: unknown; createdBy: string | null };
@@ -454,8 +519,9 @@ const executeClaimedRun = async (
   data: TWorkflowRunJobData,
   triggerPayload: TWorkflowTriggerRunPayload,
   effects: WorkflowRunEffects,
+  limits: WorkflowRunLimits,
   logContext: ReturnType<typeof getWorkflowRunLogContext>
-): Promise<void> => {
+): Promise<"handed_over" | void> => {
   const definition = resolveExecutableDefinition(run);
   const environment = await loadWorkflowRunEnvironment({
     runId: run.id,
@@ -466,7 +532,13 @@ const executeClaimedRun = async (
     actorUserId: run.workflow.createdBy ?? null,
   });
 
-  const outcome = await walkRun(definition, run.id, environment, effects, logContext);
+  const outcome = await walkRun(definition, run.id, environment, effects, limits, logContext);
+
+  if ("handOver" in outcome) {
+    // It keeps its slot and its clock: another process continues it from the stored step results.
+    logger.info(logContext, "Workflow run handed to another process: this one is stopping");
+    return "handed_over";
+  }
 
   if (outcome.bail) {
     // Another live delivery / stalled attempt owns this run; leave it `running` for the owner to finish.
@@ -481,6 +553,7 @@ const executeClaimedRun = async (
   });
 
   if (outcome.failure) {
+    if (outcome.failure.timeLimit && !run.isDryRun) recordWorkflowRunTimeLimitFailure("runner");
     throw new WorkflowStepFailedError(outcome.failure.message, runData, outcome.failure.retryable);
   }
 
@@ -574,8 +647,77 @@ const classifyRunError = (error: unknown): string => {
  * attempt any failure (incl. DB pool exhaustion) is rethrown so BullMQ retries; on the final attempt a
  * terminal `failed` is recorded and swallowed so the run never stays stuck `running`.
  */
+/** What the run handler is sized by; the env settings by default, a test passes its own. */
+export interface WorkflowRunJobSettings {
+  organizationConcurrency: number;
+  timeLimitMs: number;
+  now: () => Date;
+}
+
+const defaultWorkflowRunJobSettings = (): WorkflowRunJobSettings => ({
+  organizationConcurrency: env.WORKFLOW_RUN_ORG_CONCURRENCY,
+  timeLimitMs: env.WORKFLOW_RUN_TIME_LIMIT_MS,
+  now: () => new Date(),
+});
+
+/**
+ * Takes the run's slot: a real run through the cap per organization (ADR 0087), a Test run (in the
+ * request, no queue slot, not counted) by the plain `queued → running` claim. Returns when the run
+ * first started, or what the job does instead of running it.
+ */
+const takeRunSlot = async (
+  run: { id: string; status: string; isDryRun: boolean; startedAt: Date | null; triggerType: string },
+  data: TWorkflowRunJobData,
+  context: Parameters<JobHandler<TWorkflowRunJobData>>[1],
+  settings: WorkflowRunJobSettings,
+  logContext: ReturnType<typeof getWorkflowRunLogContext>
+): Promise<{ startedAt: Date } | { done: JobPutBack | undefined }> => {
+  if (run.isDryRun) {
+    const now = settings.now();
+    const claimed = await claimRun(run, data.workspaceId, context.attempt, now, logContext);
+    return claimed ? { startedAt: run.startedAt ?? now } : { done: undefined };
+  }
+
+  const admission = await admitWorkflowRun({
+    runId: run.id,
+    workspaceId: data.workspaceId,
+    attempt: context.attempt,
+    now: settings.now(),
+    organizationConcurrency: settings.organizationConcurrency,
+  });
+  switch (admission.kind) {
+    case "admitted":
+      return { startedAt: admission.startedAt };
+    case "wait":
+      // Stays queued with its next check recorded; the job goes back without using an attempt.
+      recordWorkflowRunCapWait("run");
+      logger.debug(
+        { ...logContext, delayMs: admission.delayMs },
+        "Workflow run waits behind its organization's cap"
+      );
+      return { done: putJobBackLater(admission.delayMs) };
+    case "waited_too_long":
+      logger.warn(logContext, "Workflow run waited 24 hours behind its organization's cap; marked failed");
+      await captureWorkflowRunFailed({
+        runId: run.id,
+        workflowId: data.workflowId,
+        workspaceId: data.workspaceId,
+        triggerType: run.triggerType,
+        errorKind: "waited_for_slot",
+        attempt: context.attempt,
+      });
+      return { done: undefined };
+    case "not_claimable":
+      logger.info(logContext, "Workflow run already claimed by another delivery; skipping");
+      return { done: undefined };
+  }
+};
+
 export const createWorkflowRunJobHandler =
-  (effects: WorkflowRunEffects): JobHandler<TWorkflowRunJobData> =>
+  (
+    effects: WorkflowRunEffects,
+    settings: WorkflowRunJobSettings = defaultWorkflowRunJobSettings()
+  ): JobHandler<TWorkflowRunJobData> =>
   async (data, context) => {
     const logContext = getWorkflowRunLogContext(data, context);
 
@@ -599,12 +741,17 @@ export const createWorkflowRunJobHandler =
     try {
       const triggerPayload = ZWorkflowTriggerRunPayload.parse(run.triggerPayload);
 
-      const claimed = await claimRun(run, data.workspaceId, context.attempt, logContext);
-      if (!claimed) {
-        return;
-      }
+      const slot = await takeRunSlot(run, data, context, settings, logContext);
+      if ("done" in slot) return slot.done;
 
-      await executeClaimedRun(run, data, triggerPayload, effects, logContext);
+      const limits: WorkflowRunLimits = {
+        deadline: getWorkflowRunDeadline(slot.startedAt, settings.timeLimitMs),
+        isStopping: context.isStopping ?? (() => false),
+        now: settings.now,
+      };
+      const executed = await executeClaimedRun(run, data, triggerPayload, effects, limits, logContext);
+      // At the front of the line and without using an attempt: another process picks it up next.
+      if (executed === "handed_over") return putJobBackFirst();
     } catch (error) {
       await handleRunError(error, run, data, context, logContext);
     }

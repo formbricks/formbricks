@@ -9,6 +9,7 @@ required:
   - error
   - startedAt
   - finishedAt
+  - outcomeUnknown
   - detail
 properties:
   stepId:
@@ -45,6 +46,11 @@ properties:
       - string
       - "null"
     format: date-time
+  outcomeUnknown:
+    type: boolean
+    description: >-
+      `true` for a step that was in progress when the run was interrupted: its email or call may
+      or may not have gone out, and the step is never run again. Its `status` is `skipped`.
   detail:
     description: >-
       What the step did, by step type (`kind`). Null for a step not taken and for a step type

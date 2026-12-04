@@ -65,6 +65,11 @@ export interface WorkflowRunRow {
   error: string | null;
   startedAt: Date | null;
   finishedAt: Date | null;
+  /**
+   * When a run waiting behind its organization's cap is checked next (ADR 0087); the source of
+   * `queuedReason`. Optional on the port: rows built by hand in tests may omit it.
+   */
+  nextAttemptAt?: Date | null;
 }
 
 /** A workflow row with its most recent run eagerly loaded (for `lastRun`) and its real (non-Test) run count. */

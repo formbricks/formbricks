@@ -135,6 +135,11 @@ export const ZWorkflowRunStep = z
     error: z.string().nullable(),
     startedAt: ZIsoDateTime.nullable(),
     finishedAt: ZIsoDateTime.nullable(),
+    outcomeUnknown: z
+      .boolean()
+      .describe(
+        "`true` for a step that was in progress when the run was interrupted: its email or call may or may not have gone out, and it is never run again."
+      ),
     detail: ZWorkflowRunStepDetail.nullable().describe(
       "What the step did, by step type. Null for a step not taken and for a step type without detail."
     ),

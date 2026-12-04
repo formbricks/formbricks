@@ -45,7 +45,17 @@ export const toWorkflowRunSummary = (run: WorkflowRunRow): TWorkflowRunSummary =
   updatedAt: run.updatedAt.toISOString(),
   startedAt: toIso(run.startedAt),
   finishedAt: toIso(run.finishedAt),
+  queuedReason: getWorkflowRunQueuedReason(run),
 });
+
+/**
+ * A run waits behind its organization's cap while it is `queued` with its next check recorded: the
+ * runner sets `nextAttemptAt` when it puts the run back and clears it when the run takes its slot.
+ */
+export const getWorkflowRunQueuedReason = (
+  run: Pick<WorkflowRunRow, "status" | "nextAttemptAt">
+): TWorkflowRunSummary["queuedReason"] =>
+  run.status === "queued" && run.nextAttemptAt ? "organization_concurrency_limit" : null;
 
 export const toWorkflowRunListItem = (run: WorkflowRunListRow): TWorkflowRunListItem => ({
   ...toWorkflowRunSummary(run),

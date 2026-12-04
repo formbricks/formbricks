@@ -14,6 +14,7 @@ import {
   JOBS_QUEUE_NAMES,
   JOB_NAMES,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
+  WORKFLOW_RUNS_QUEUE_NAME,
 } from "./constants";
 import { backgroundJobDefinitions } from "./definitions";
 import {
@@ -223,7 +224,7 @@ describe("@formbricks/jobs queue helpers", () => {
   // A delivery queued behind a long sweep makes every authorization check fail closed, and the sweeps
   // themselves would hold up every default-queue job, so this pins the routing of every job: those have
   // queues of their own, everything else shares the default one.
-  test("routes AuthZed delivery, the AuthZed audits, the data retention sweep and attachment exports to their own queues, and only them", () => {
+  test("routes AuthZed delivery, the AuthZed audits, the data retention sweep, attachment exports and workflow runs to their own queues, and only them", () => {
     const queueNameByJob = Object.fromEntries(
       Object.values(backgroundJobDefinitions).map((definition) => [definition.name, definition.queueName])
     );
@@ -233,6 +234,8 @@ describe("@formbricks/jobs queue helpers", () => {
       [JOB_NAMES.authzedSurveyAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,
       [JOB_NAMES.dataRetentionSweep]: DATA_RETENTION_QUEUE_NAME,
       [JOB_NAMES.attachmentExport]: ATTACHMENT_EXPORT_QUEUE_NAME,
+      [JOB_NAMES.workflowRun]: WORKFLOW_RUNS_QUEUE_NAME,
+      [JOB_NAMES.workflowHttpRequestDelivery]: WORKFLOW_RUNS_QUEUE_NAME,
     };
 
     for (const [jobName, queueName] of Object.entries(queueNameByJob)) {

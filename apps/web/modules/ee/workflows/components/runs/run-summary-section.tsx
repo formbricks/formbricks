@@ -4,7 +4,10 @@ import { useTranslation } from "react-i18next";
 import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { RunBadgeTick } from "@/modules/ee/workflows/components/runs/run-badge-tick";
 import { formatCallerIp } from "@/modules/ee/workflows/lib/caller-ip";
-import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
+import {
+  getWorkflowRunQueuedReasonText,
+  getWorkflowRunStatusBadge,
+} from "@/modules/ee/workflows/lib/display";
 import { type TWorkflowRunSummary } from "@/modules/ee/workflows/types";
 import { Badge } from "@/modules/ui/components/badge";
 
@@ -35,6 +38,7 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
   const callerIpText =
     callerIp?.kind === "unknown" ? t("workspace.workflows.run_caller_unknown") : (callerIp?.text ?? null);
   const caller = run.isDryRun ? t("workspace.workflows.run_caller_editor_test") : callerIpText;
+  const queuedReason = getWorkflowRunQueuedReasonText(run.queuedReason, "long", t);
 
   return (
     <section className="flex flex-col gap-3">
@@ -65,6 +69,9 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
           <dd className="font-mono text-xs break-all text-slate-800">{run.id}</dd>
         </div>
       </dl>
+      {queuedReason ? (
+        <p className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">{queuedReason}</p>
+      ) : null}
       {run.error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{run.error}</p> : null}
     </section>
   );

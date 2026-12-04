@@ -157,7 +157,8 @@ describe("POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request", () =
         headers: { Authorization: SECRET, "content-type": "application/json" },
         body: '{"plan":"pro"}',
       },
-      { retries: 0 }
+      // One try of 10 s whatever a run waits (ADR 0088).
+      { retries: 0, timeoutMs: 10_000 }
     );
     const text = await response.text();
     expect(text).not.toContain(SECRET);
