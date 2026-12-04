@@ -502,7 +502,9 @@ test.describe("Link survey responses", () => {
           reason: responseData(response)[reason.id],
         }),
         "The German response was not stored with its language"
-      ).toEqual({ finished: true, language: "de", plan: "Jährlich", reason: "Günstiger" });
+        // The response stores the canonical BCP-47 form of the survey language (`normalizeResponseLanguage`,
+        // ENG-1067), so the survey's `de` is recorded as `de-DE`.
+      ).toEqual({ finished: true, language: "de-DE", plan: "Jährlich", reason: "Günstiger" });
     });
   });
 });
