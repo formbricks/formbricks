@@ -1,9 +1,0 @@
-# Repository-level Gitleaks configuration: extends the default ruleset and allowlists only the i18n lockfile.
-title = "Formbricks Gitleaks config"
-
-[extend]
-useDefault = true
-
-[[allowlists]]
-description = "apps/web/i18n.lock is Lingo.dev's lockfile: translation key paths mapped to 32-hex content hashes. A key such as `need_slack_or_discord_notifications: <md5>` matches the discord-client-secret rule, but nothing in this file is a credential."
-paths = ['''^apps/web/i18n\.lock$''']

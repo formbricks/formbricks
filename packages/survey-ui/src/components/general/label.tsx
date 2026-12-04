@@ -61,7 +61,6 @@ function Label({
   // If HTML, render with dangerouslySetInnerHTML, otherwise render normally
   if (isHtml && safeHtml) {
     if (htmlFor) {
-      // safeHtml is sanitizeSurveyHtml output.
       // nosemgrep: javascript.react.dangerouslysetinnerhtml
       return (
         <label
@@ -77,7 +76,6 @@ function Label({
       );
     }
 
-    // safeHtml is sanitizeSurveyHtml output.
     // nosemgrep: javascript.react.dangerouslysetinnerhtml
     return (
       <span

@@ -3,7 +3,7 @@
   "ignores": [
     {
       "pathPatterns": ["apps/web/i18n.lock"],
-      "reason": "Lingo.dev's generated lockfile: translation key paths mapped to 32-hex content hashes. A key such as need_slack_or_discord_notifications matches the discord-client-secret rule's shape; nothing in the file is a credential."
+      "reason": "Lingo.dev's generated lockfile of translation key paths and 32-hex content hashes. need_slack_or_discord_notifications matches the discord-client-secret rule; nothing in the file is a credential."
     }
   ],
   "version": 1
