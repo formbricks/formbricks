@@ -54,10 +54,17 @@ When two-factor authentication turns on, Formbricks signs you out on your other 
 
 Once 2FA is on, the login process requires an additional step:
 
-1. Enter your email and password as usual
-2. When prompted, enter either:
-   - The 6-digit authenticator code from your app. Each code works once: if a code was just used, wait for the next one
-   - One of your backup codes. You can type it with or without hyphens, in upper or lower case. Backup codes saved before Formbricks 6.3 have 10 characters (`xxxxx-xxxxx`) and keep working once your setup has carried over to 6.3. If it couldn't be, an administrator recovers your account: see [If accounts are unreadable](/self-hosting/upgrade/versions/6.3-security-hardening#if-accounts-are-unreadable) in the 6.3 upgrade notes
+<Steps>
+  <Step title="Enter your email and password">
+    Sign in with your email and password as usual.
+  </Step>
+  <Step title="Enter your second factor">
+    When prompted, enter either:
+
+    - The 6-digit authenticator code from your app. Each code works once: if a code was just used, wait for the next one
+    - One of your backup codes. You can type it with or without hyphens, in upper or lower case. Backup codes saved before Formbricks 6.3 have 10 characters (`xxxxx-xxxxx`) and keep working once your setup has carried over to 6.3. If it couldn't be, signing in with two-factor authentication fails, authenticator codes included, until an administrator recovers your account: see [If accounts are unreadable](/self-hosting/upgrade/versions/6.3-security-hardening#if-accounts-are-unreadable) in the 6.3 upgrade notes
+  </Step>
+</Steps>
 
 ## Managing two-factor authentication
 
@@ -83,8 +90,4 @@ Formbricks signs you out on your other devices. If that fails, the confirmation 
 
 ### Turning 2FA on again
 
-If you need to set up 2FA again (for example, after getting a new device):
-
-1. Follow the same steps described above
-2. New backup codes will be generated
-3. Old backup codes (if any existed) will be invalidated
+If you need to set up 2FA again (for example, after getting a new device), turn it off, then follow the steps in [Turning on two-factor authentication](#turning-on-two-factor-authentication). You get a new QR code and new backup codes; the old ones stopped working when 2FA was turned off.

@@ -1787,6 +1787,47 @@ x-environment: &environment
     expect(existsSync(`${composePath}.restore.tmp`)).toBe(false);
   });
 
+  // Copied beside the file and renamed onto it: the restored file is a new one, never the old one written over.
+  test("restores a Compose file by renaming a copy onto it", () => {
+    const composePath = writeCompose("services: {}\n# rewritten\n");
+    const backupPath = `${composePath}.backup`;
+    writeFileSync(backupPath, "services: {}\n# original\n");
+    const before = statSync(composePath).ino;
+
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        'source "$1"\nrestore_compose_files "$2" "$3"',
+        "bash",
+        formbricksScriptPath,
+        composePath,
+        backupPath,
+      ],
+      {
+        encoding: "utf8",
+        timeout: 20_000,
+      }
+    );
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(composePath, "utf8")).toBe("services: {}\n# original\n");
+    expect(statSync(composePath).ino).not.toBe(before);
+    expect(existsSync(`${composePath}.restore.tmp`)).toBe(false);
+  });
+
+  test("leaves the file alone when the earlier run's backup isn't a file", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(original);
+    mkdirSync(`${composePath}${backupSuffix}.unchecked`);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub");
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("is in the way and isn't a file");
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+  });
+
   test("after a run stopped before its rewrite was in place, rewrites the file as usual", () => {
     const original = asReleased62(template());
     const composePath = writeCompose(original);
@@ -1914,7 +1955,9 @@ exit 0
     expect(result.stdout).toContain(`Restored docker-compose.yml from docker-compose.yml${backupSuffix}.`);
     expect(commands).not.toContain("docker compose up -d");
     // The running stack is left as it was: nothing stops or recreates it.
-    expect(commands.filter((command) => /docker compose (down|stop|rm|up)\b/.test(command))).toEqual([]);
+    expect(
+      commands.filter((command) => /docker compose\b.*(?<![-\w])(down|stop|rm|up)(?![-\w])/.test(command))
+    ).toEqual([]);
   });
 
   test("the updater stops before pulling when an interrupted rewrite was edited since", () => {
@@ -1924,7 +1967,9 @@ exit 0
     expect(result.stdout).toContain("Reconcile docker-compose.yml as above, then rerun it.");
     expect(readFileSync(composePath, "utf8")).toContain("# edited by hand");
     expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(true);
-    expect(commands.filter((command) => /docker compose (pull|down|stop|up)\b/.test(command))).toEqual([]);
+    expect(
+      commands.filter((command) => /docker compose\b.*(?<![-\w])(pull|down|stop|up)(?![-\w])/.test(command))
+    ).toEqual([]);
   });
 
   test("the updater leaves a file it did not rewrite alone when the upgrade check fails", () => {

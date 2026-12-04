@@ -1927,14 +1927,19 @@ migrate_authzed_ops_environment() {
     }
   '
 
+  if [[ -e "$unchecked_backup" && ! -f "$unchecked_backup" ]]; then
+    echo "❌ Could not update the authzed-ops service: $unchecked_backup is in the way and isn't a file. $compose_file is unchanged."
+    return 1
+  fi
   if [[ -f "$unchecked_backup" ]]; then
     # Puts back only what that run wrote. A file changed since (by hand, say) is the operator's to reconcile.
     local rewritten_status=0
-    if cp -p "$unchecked_backup" "$temp_file"; then
-      awk "$rewrite_program" "$unchecked_backup" "$unchecked_backup" >"$temp_file" || rewritten_status=$?
-    else
-      rewritten_status=1
+    if ! cp -p "$unchecked_backup" "$temp_file"; then
+      rm -f "$temp_file"
+      echo "❌ An earlier update stopped before it checked the authzed-ops service it rewrote, and this run could not compare $compose_file with $unchecked_backup. Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 3
     fi
+    awk "$rewrite_program" "$unchecked_backup" "$unchecked_backup" >"$temp_file" || rewritten_status=$?
     if cmp -s "$unchecked_backup" "$compose_file"; then
       # Stopped before the rewrite was put in place: the file is still the one before it.
       rm -f "$temp_file" "$unchecked_backup"
@@ -1984,7 +1989,7 @@ migrate_authzed_ops_environment() {
   fi
   # A directory at the backup's path would take the file inside it, and the rollback would find no file there.
   if [[ -d "$backup_file" ]] || ! mv -f "$unchecked_backup" "$backup_file"; then
-    echo "❌ Could not keep the backup of $compose_file. Restoring it."
+    echo "❌ Could not keep the backup of $compose_file as $backup_file (a directory there, or the move failed). Restoring it."
     restore_compose_files "$compose_file" "$unchecked_backup" || return 2
     rm -f "$unchecked_backup"
     return 1
