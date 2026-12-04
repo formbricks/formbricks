@@ -760,26 +760,38 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
 const getDefaultLanguageCode = (survey: TSurvey): string | undefined =>
   survey.languages.find((surveyLanguage) => surveyLanguage.default)?.language.code;
 
-const changesDefaultLanguage = (currentSurvey: TSurvey, updatedSurvey: TSurvey): boolean => {
-  const currentCode = getDefaultLanguageCode(currentSurvey);
-  const updatedCode = getDefaultLanguageCode(updatedSurvey);
-  return Boolean(currentCode && updatedCode && currentCode !== updatedCode);
-};
+const SURVEY_LANGUAGE_LOCK_PREFIX = "survey-language:";
 
 /**
  * A default-language change rewrites which language each stored text is in, so it is only safe while
  * no response has been recorded against the survey. The editor only offers it for a draft with zero
  * responses, but it decides that when it loads, so the save repeats the check on the stored survey.
  *
- * Runs inside the save's transaction, after locking the survey row. A response insert takes a share
- * lock on its survey row through the foreign key, which `FOR UPDATE` conflicts with: a response that
- * is mid-insert is waited for and counted, and one that arrives afterwards waits for this save to
- * commit. Without the lock a response could commit between the count and the write.
+ * Runs inside the save's transaction and decides from the stored default, never from the snapshot the
+ * save read before it:
+ *
+ * 1. An advisory lock serializes saves of one survey that carry languages, so a save that keeps `en`
+ *    cannot skip the check because a concurrent save has already moved the default to `de`. It does not
+ *    touch responses, so ordinary saves never delay a respondent.
+ * 2. Only when the stored default differs from the payload's, `FOR UPDATE` locks the survey row. A
+ *    response insert takes a share lock on its survey row through the foreign key, which that conflicts
+ *    with: a response that is mid-insert is waited for and counted, and one that arrives afterwards
+ *    waits for this save to commit. Without it a response could commit between the count and the write.
  */
 const assertDefaultLanguageChangeHasNoResponses = async (
   tx: Prisma.TransactionClient,
-  surveyId: string
+  surveyId: string,
+  payloadDefaultCode: string | undefined
 ): Promise<void> => {
+  if (!payloadDefaultCode) return;
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SURVEY_LANGUAGE_LOCK_PREFIX + surveyId}))`;
+  const stored = await tx.surveyLanguage.findFirst({
+    where: { surveyId, default: true },
+    select: { language: { select: { code: true } } },
+  });
+  if (!stored || stored.language.code === payloadDefaultCode) return;
+
   await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
   const responseCount = await tx.response.count({ where: { surveyId } });
   if (responseCount > 0) {
@@ -1278,11 +1290,15 @@ export const updateSurveyInternal = async (
       hasMatrixElement(data.blocks) &&
       (await getIsQuotasEnabledForWorkspace(currentSurvey.workspaceId));
 
-    const defaultLanguageChanges = changesDefaultLanguage(currentSurvey, updatedSurvey);
-
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
-        if (defaultLanguageChanges) await assertDefaultLanguageChangeHasNoResponses(tx, surveyId);
+        if (languages) {
+          await assertDefaultLanguageChangeHasNoResponses(
+            tx,
+            surveyId,
+            getDefaultLanguageCode(updatedSurvey)
+          );
+        }
 
         if (creativeBlockedChange) {
           await lockSurveyVisibility(tx, surveyId);

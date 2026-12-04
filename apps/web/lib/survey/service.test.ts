@@ -1481,6 +1481,10 @@ describe("Tests for updateSurvey", () => {
           ...mockSurveyOutput,
           status: "draft",
         });
+        // The guard selects the stored default's language code, which the generated mock type omits.
+        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+          language: { code: "en" },
+        } as never);
         vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
         vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
           mockSurveyLanguages.map(({ language }) => language)

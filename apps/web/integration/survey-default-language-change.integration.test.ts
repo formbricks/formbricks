@@ -150,34 +150,49 @@ describe("a default language change on save", () => {
     expect(await storedDefaultCode()).toBe("en");
   });
 
-  test("makes a response that arrives during the save wait for it", async () => {
-    // Hold the survey row the way the save does, and show a response insert queues behind it.
-    let releaseSave: () => void = () => undefined;
-    const saveMayCommit = new Promise<void>((resolve) => {
-      releaseSave = resolve;
+  test("decides from the stored default, not from the one the save read first", async () => {
+    // A save whose payload keeps `en` reads the survey, then waits behind another save that moves the
+    // default to `de` and a response that lands in between. It must see `de`, count the response and refuse.
+    const survey = await loadSurvey();
+    let releaseOther: () => void = () => undefined;
+    const otherMayCommit = new Promise<void>((resolve) => {
+      releaseOther = resolve;
     });
-    let locked: () => void = () => undefined;
-    const lockTaken = new Promise<void>((resolve) => {
-      locked = resolve;
+    let otherHolds: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      otherHolds = resolve;
     });
 
-    const saveTransaction = prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
-      locked();
-      await saveMayCommit;
+    const other = prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"survey-language:" + surveyId}))`;
+      otherHolds();
+      await otherMayCommit;
+      await tx.surveyLanguage.updateMany({ where: { surveyId }, data: { default: false } });
+      await tx.surveyLanguage.updateMany({
+        where: { surveyId, language: { code: "de" } },
+        data: { default: true },
+      });
+      await tx.response.create({ data: { surveyId } });
     });
-    await lockTaken;
+    await holding;
 
-    let responseSettled = false;
-    const response = prisma.response.create({ data: { surveyId } }).finally(() => {
-      responseSettled = true;
+    let saveSettled = false;
+    const save = updateSurveyInternal(withDefault(survey, "en"), true).then(
+      () => "saved",
+      (error: Error) => error.message
+    );
+    void save.finally(() => {
+      saveSettled = true;
     });
     await pause(500);
-    expect(responseSettled).toBe(false);
+    expect(saveSettled).toBe(false);
 
-    releaseSave();
-    await saveTransaction;
-    await response;
-    expect(responseSettled).toBe(true);
+    releaseOther();
+    await other;
+
+    expect(await save).toBe(
+      "The default language cannot be changed because this survey already has responses."
+    );
+    expect(await storedDefaultCode()).toBe("de");
   });
 });
