@@ -108,6 +108,28 @@ export const recordSurveyInviteProgress = async (
     WHERE "id" = ${inviteId}`;
 };
 
+/**
+ * What finishing a response writes on its invite when the write did not come through the link (spec 5.1):
+ * a quota that ends the survey, or a Management API update. Call it in the transaction that finished the
+ * response; it writes `completedAt` (and `startedAt`, which a response implies) only when the response is
+ * finished and tied to an invite whose `completedAt` is empty, so on any other response it changes nothing.
+ */
+export const recordSurveyInviteCompletion = async (
+  client: Prisma.TransactionClient,
+  responseId: string
+): Promise<void> => {
+  await client.$executeRaw`
+    UPDATE "SurveyInvite" AS i
+    SET "startedAt" = COALESCE(i."startedAt", now()),
+        "completedAt" = now(),
+        "updated_at" = now()
+    FROM "Response" AS r
+    WHERE r."id" = ${responseId}
+      AND r."finished"
+      AND i."id" = r."inviteId"
+      AND i."completedAt" IS NULL`;
+};
+
 /** The gate's repair: write the missing `completedAt` (and any earlier timestamp) of a finished invite. */
 export const repairSurveyInviteCompletedAt = (inviteId: string): Promise<void> =>
   recordSurveyInviteProgress(prisma, inviteId, true);

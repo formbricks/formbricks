@@ -75,6 +75,8 @@ vi.mock("@/modules/ee/quotas/lib/evaluation-service", () => ({
   loadQuotaEvaluationContext: vi.fn(),
 }));
 
+vi.mock("@/modules/survey-invites/lib/link", () => ({ recordSurveyInviteCompletion: vi.fn() }));
+
 vi.mock("@/lib/display/service", () => ({
   getDisplayForResponseValidation: vi.fn(),
 }));
