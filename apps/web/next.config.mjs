@@ -125,11 +125,6 @@ const nextConfig = {
   async redirects() {
     return [
       {
-        source: "/i/:path*",
-        destination: "/:path*",
-        permanent: false,
-      },
-      {
         source: "/api/v1/surveys",
         destination: "/api/v1/management/surveys",
         permanent: true,

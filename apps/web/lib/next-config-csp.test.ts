@@ -193,3 +193,17 @@ describe("favicons carry no wildcard CORS header (cross-domain misconfiguration,
     expect(await effectiveHeader("/images/logo.svg", "Content-Type")).toBe("image/svg+xml");
   });
 });
+
+describe("survey link routes are never redirected", () => {
+  // ADR 0068: `/i/` (invite links), `/s/` and `/c/` are pages of their own, and none redirects to another.
+  // A redirect from Formbricks 1.2 sent every `/i/` path to `/`, which hid the invite page entirely.
+  test.each(["/i/AbCdEfGhIjKlMnOpQrStUv", "/s/survey1", "/c/token"])("%s", async (pathname) => {
+    const rules = (await nextConfig.redirects?.()) ?? [];
+    const matching = rules.filter(
+      (rule) =>
+        getPathMatch(rule.source, { strict: true, removeUnnamedParams: true, sensitive: false })(pathname) !==
+        false
+    );
+    expect(matching).toEqual([]);
+  });
+});
