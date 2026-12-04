@@ -8,6 +8,9 @@ import { hasOwn } from "@/lib/common/has-own";
  * Only the levels SDK Core owns are checked. `workspace.data` and everything below it is what the server
  * sent, replaced whole on every fetch. A field SDK Core knows is never brought back from the previous value:
  * when SDK Core drops it (logout drops `user.data.language`), it stays dropped.
+ *
+ * Unknown fields under `user` stay only while the user does (same `userId`, anonymous counting as one);
+ * logout and a user switch drop them. So a newer copy must keep user-scoped data under `user`.
  */
 
 interface TLevel {
@@ -49,6 +52,14 @@ const keepUnknown = (previous: unknown, next: unknown, level: TLevel): unknown =
   return merged;
 };
 
+// Optional chaining never throws on a primitive, so unchecked JSON is fine here.
+const userIdOf = (saved: unknown): unknown =>
+  (saved as { user?: { data?: { userId?: unknown } } } | null)?.user?.data?.userId ?? null;
+
 /** `next` with every field from `previous` this SDK Core doesn't know added back. */
-export const keepUnknownFields = (previous: unknown, next: unknown): unknown =>
-  keepUnknown(previous, next, SAVED_DATA);
+export const keepUnknownFields = (previous: unknown, next: unknown): unknown => {
+  // Another user's unknown fields must not follow the next one.
+  const kept =
+    isRecord(previous) && userIdOf(previous) !== userIdOf(next) ? { ...previous, user: null } : previous;
+  return keepUnknown(kept, next, SAVED_DATA);
+};

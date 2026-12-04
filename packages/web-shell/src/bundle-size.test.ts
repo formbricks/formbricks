@@ -26,8 +26,11 @@ import { buildWebShellFile } from "@/tests/build";
  *
  * Raised to 31,700 by the one-server-per-run rule (31,698 B gz, to the next 100): a setup for another app
  * URL origin is refused, with its error text (~120 B).
+ *
+ * Raised to 31,800 by the security review fixes (31,730 B gz, to the next 100): saved data drops another
+ * user's unknown fields on logout and a user switch (~30 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 31_700;
+const WEB_SHELL_MAX_GZIP_BYTES = 31_800;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

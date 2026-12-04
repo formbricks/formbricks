@@ -70,16 +70,36 @@ describe("saved data only gains fields", () => {
     });
   });
 
-  test("unknown fields survive every later save too", async () => {
+  test("the user's unknown fields stay with that user only: logout drops them, the rest stays", async () => {
     const harness = await startWith(savedByNewerCopy());
     await harness.run("setup", SETUP);
 
     await harness.run("logout");
 
-    expect(harness.lastSaved()).toMatchObject({
+    const saved = harness.lastSaved() as {
+      user: { data: Record<string, unknown> } & Record<string, unknown>;
+    };
+    expect(saved).toMatchObject({
       newerTopLevel: { kept: true },
-      user: { data: { userId: null, newerUserDataField: ["b"] } },
+      workspace: { newerWorkspaceField: 1 },
+      user: { data: { userId: null } },
     });
+    expect(saved.user).not.toHaveProperty("newerUserField");
+    expect(saved.user.data).not.toHaveProperty("newerUserDataField");
+  });
+
+  test("a switch to another user drops the previous user's unknown fields too", async () => {
+    const harness = await startWith(savedByNewerCopy());
+    await harness.run("setup", SETUP);
+
+    await harness.run("setUserId", { userId: "user-2" });
+
+    const saved = harness.lastSaved() as {
+      user: { data: Record<string, unknown> } & Record<string, unknown>;
+    };
+    expect(saved).toMatchObject({ newerTopLevel: { kept: true } });
+    expect(saved.user).not.toHaveProperty("newerUserField");
+    expect(saved.user.data).not.toHaveProperty("newerUserDataField");
   });
 
   test("a field SDK Core knows is not brought back once SDK Core drops it", async () => {
