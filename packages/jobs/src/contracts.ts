@@ -8,7 +8,32 @@ export interface JobExecutionContext {
   jobName: string;
   maxAttempts: number;
   queueName: string;
+  /**
+   * True once this process has been told to stop (the host's signal, or the runtime starting to close).
+   * A long handler finishes the unit of work it is on, then returns `putJobBackFirst()` so another
+   * process continues it (ADR 0088).
+   */
+  isStopping: () => boolean;
 }
+
+/**
+ * What a handler may return instead of finishing its job (ADR 0087, 0088). Either puts the job back in
+ * its queue without using up one of its attempts: `later` into the delayed set for `delayMs`, `front` at
+ * the head of the waiting line. The runtime moves it with the job's lock, so no other worker can take
+ * it in between.
+ */
+export type JobPutBack =
+  | { readonly putBack: "later"; readonly delayMs: number }
+  | { readonly putBack: "front" };
+
+/** Put the job back for another try after `delayMs`, without using up an attempt. */
+export const putJobBackLater = (delayMs: number): JobPutBack => ({ putBack: "later", delayMs });
+
+/**
+ * Put the job back at the front of the line, without using up an attempt. A process that is stopping
+ * takes no further job from that queue afterwards, so another process picks it up.
+ */
+export const putJobBackFirst = (): JobPutBack => ({ putBack: "front" });
 
 export interface EnqueuedJob {
   jobId: string;
@@ -16,7 +41,7 @@ export interface EnqueuedJob {
   queueName: string;
 }
 
-export type JobHandler<TData> = (data: TData, context: JobExecutionContext) => Promise<void>;
+export type JobHandler<TData> = (data: TData, context: JobExecutionContext) => Promise<void | JobPutBack>;
 
 export type JobHandlerOverrides = Partial<Record<string, JobHandler<unknown>>>;
 
@@ -38,9 +63,7 @@ export interface AnyBackgroundJobDefinition {
 export const toAnyBackgroundJobDefinition = <TData>(
   definition: BackgroundJobDefinition<TData>
 ): AnyBackgroundJobDefinition => ({
-  handle: async (data, context) => {
-    await definition.handle(data as TData, context);
-  },
+  handle: async (data, context) => await definition.handle(data as TData, context),
   name: definition.name,
   queueName: definition.queueName ?? JOBS_QUEUE_NAME,
   schema: definition.schema,

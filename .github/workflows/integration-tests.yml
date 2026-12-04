@@ -160,6 +160,12 @@ jobs:
         env:
           ONLINE_UPGRADE_TEST_REDIS_URL: redis://localhost:6379/14
 
+      - name: Verify job handler put-backs and the stopping signal against Redis
+        if: steps.harness.outputs.present == 'true'
+        run: pnpm --filter @formbricks/jobs exec vitest run src/handler-requests.integration.test.ts
+        env:
+          JOBS_INTEGRATION_TEST_REDIS_URL: redis://localhost:6379/13
+
       - name: Create the test database
         if: steps.harness.outputs.present == 'true'
         run: psql "postgresql://postgres:postgres@localhost:5432/postgres" -v ON_ERROR_STOP=1 -c 'CREATE DATABASE formbricks_ba_test;'
