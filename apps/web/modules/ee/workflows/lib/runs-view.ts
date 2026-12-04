@@ -32,7 +32,8 @@ export const resolveShownRunId = (urlRunId: string | null, runs: readonly { id: 
  * What the shown run did at each step of the graph it ran, keyed by step id, for the canvas cards.
  * The trigger always "succeeded" (the run exists). A step the run never reached (after a failure, or
  * while it runs) has no row and reads "Didn't run". A queued run has started no step yet (it may wait
- * behind its organization's cap, ADR 0087), so its steps carry no badge at all.
+ * behind its organization's cap, ADR 0087), so its steps carry no badge at all. A skipped Schedule firing
+ * started no run (ADR 0084): nothing on its canvas carries a badge.
  */
 export type TRunCanvasBadge = TRunDetailBadge | "not_reached";
 
@@ -46,6 +47,7 @@ export const getRunCanvasBadges = (
     if (row.kind !== "trigger") byStepId.set(row.stepId, row.badge);
   }
   const badges = new Map<string, TRunCanvasBadge>();
+  if (runStatus === "skipped") return badges;
   if (definition.trigger) badges.set(definition.trigger.id, "succeeded");
   if (runStatus === "queued") return badges;
   for (const node of definition.nodes) {
@@ -76,17 +78,19 @@ export const pickRunGraph = ({
 
 /**
  * What the test panel asks for: a Webhook workflow's payload, a Response completed workflow's response,
- * nothing without a trigger, or null while the draft loads.
+ * nothing for a Schedule workflow (one click: its next scheduled time, ADR 0086), nothing without a
+ * trigger, or null while the draft loads.
  */
 export const getTestInputKind = (
   definition: TWorkflowDefinition | null
-): "webhook" | "response" | "none" | null => {
+): "webhook" | "response" | "schedule" | "none" | null => {
   if (!definition) return null;
   if (!definition.trigger) return "none";
+  if (definition.trigger.triggerType === "schedule") return "schedule";
   return isResponseCompletedTrigger(definition.trigger) ? "response" : "webhook";
 };
 
-const RUN_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+export const RUN_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   month: "short",
   day: "numeric",
   hour: "numeric",

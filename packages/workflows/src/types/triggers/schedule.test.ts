@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { ZWorkflowDefinitionInput, ZWorkflowDefinitionInputStrict, ZWorkflowEnableDefinition } from "../document";
+import {
+  ZWorkflowDefinitionInput,
+  ZWorkflowDefinitionInputStrict,
+  ZWorkflowEnableDefinition,
+} from "../document";
 import { ZWorkflowTriggerRunPayload } from "../runs";
 
 const workspaceId = "cm9zr4mps000008l8btfy1vtz";
@@ -12,13 +16,23 @@ const scheduleTrigger = (config: unknown) => ({
   config,
 });
 
-const weekdays = { timeZone: "Europe/Berlin", schedule: { type: "days_of_week", days: ["mon"], time: "08:00" } };
+const weekdays = {
+  timeZone: "Europe/Berlin",
+  schedule: { type: "days_of_week", days: ["mon"], time: "08:00" },
+};
 
 const emailStep = (body: string, to: unknown = "support@example.com") => ({
   id: "email",
   type: "action",
   actionType: "send_email",
-  config: { from: "noreply@example.com", to, replyTo: [], subject: "Check-in", body, attachResponseData: false },
+  config: {
+    from: "noreply@example.com",
+    to,
+    replyTo: [],
+    subject: "Check-in",
+    body,
+    attachResponseData: false,
+  },
 });
 
 const definition = (config: unknown, nodes: unknown[] = [emailStep("Hi")]) => {
@@ -46,14 +60,18 @@ describe("the Schedule trigger in a definition", () => {
   test("takes each of the three kinds with a time zone", () => {
     expect(saveIssues(weekdays)).toEqual([]);
     expect(saveIssues({ timeZone: "UTC", schedule: { type: "every_n_minutes", minutes: 10 } })).toEqual([]);
-    expect(saveIssues({ timeZone: "Asia/Kolkata", schedule: { type: "every_hour", minute: 59 } })).toEqual([]);
+    expect(saveIssues({ timeZone: "Asia/Kolkata", schedule: { type: "every_hour", minute: 59 } })).toEqual(
+      []
+    );
   });
 
   test("refuses a time zone the server doesn't know when the workflow is saved, also an offset", () => {
     for (const timeZone of ["Mars/Olympus_Mons", "+01:00", ""]) {
       expect(saveIssues({ ...weekdays, timeZone })).toEqual(["trigger.config.timeZone"]);
     }
-    expect(ZWorkflowDefinitionInput.safeParse(definition({ schedule: weekdays.schedule })).success).toBe(false);
+    expect(ZWorkflowDefinitionInput.safeParse(definition({ schedule: weekdays.schedule })).success).toBe(
+      false
+    );
   });
 
   test("refuses an invalid schedule: N, minute, days or time", () => {
@@ -160,7 +178,8 @@ describe("a scheduled run's payload", () => {
     };
     expect(ZWorkflowTriggerRunPayload.parse(payload)).toEqual(payload);
     expect(
-      ZWorkflowTriggerRunPayload.safeParse({ ...payload, skip: { ...payload.skip, reason: "paused" } }).success
+      ZWorkflowTriggerRunPayload.safeParse({ ...payload, skip: { ...payload.skip, reason: "paused" } })
+        .success
     ).toBe(false);
   });
 });

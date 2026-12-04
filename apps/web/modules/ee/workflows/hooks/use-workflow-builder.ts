@@ -1,5 +1,6 @@
 "use client";
 
+import type { TFunction } from "i18next";
 import { useAtomValue, useSetAtom, useStore } from "jotai";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -9,6 +10,7 @@ import {
   type TPatchWorkflowInput,
   type TWorkflowDefinition,
   type TWorkflowResource,
+  WORKFLOW_SCHEDULE_LIMITS,
   ZWorkflowDefinitionInput,
 } from "@formbricks/workflows";
 import { V3ApiError } from "@/modules/api/lib/v3-client";
@@ -26,6 +28,7 @@ import {
 import {
   classifyWorkflowSaveError,
   getWorkflowApiErrorMessage,
+  isScheduleLimitRefusal,
   isTriggerSurveyRestrictedRefusal,
 } from "@/modules/ee/workflows/lib/api-error";
 import { WORKFLOW_AUTOSAVE_DELAY_MS } from "@/modules/ee/workflows/lib/constants";
@@ -103,6 +106,22 @@ const describeInvalidDraft = (invalid: TInvalidWorkflowDraft, t: (key: string) =
   if (invalid.code === "name_required") return t("workspace.workflows.name_required");
   // Zod's first issue is the most specific thing we can say; fall back when it carries no message.
   return invalid.detail ?? t("workspace.workflows.validation_failed");
+};
+
+/**
+ * Why a status change failed, as the toast says it. The generic "not executable" detail says nothing
+ * about why; a restricted trigger survey (ENG-3395) and the limit on enabled Schedule workflows
+ * (ADR 0083) get copy that names the fix.
+ */
+const describeTransitionFailure = (error: unknown, fallback: string, t: TFunction): string => {
+  if (isTriggerSurveyRestrictedRefusal(error))
+    return t("workspace.workflows.enable_failed_survey_restricted");
+  if (isScheduleLimitRefusal(error)) {
+    return t("workspace.workflows.enable_failed_schedule_limit", {
+      limit: WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace,
+    });
+  }
+  return getWorkflowApiErrorMessage(error, fallback);
 };
 
 /**
@@ -467,13 +486,7 @@ export const useWorkflowBuilder = ({
         setWorkflow(transitioned);
         toast.success(op.success());
       } catch (error) {
-        // The generic "not executable" detail says nothing about why; a restricted trigger survey
-        // (ENG-3395) gets copy that names the fix.
-        toast.error(
-          isTriggerSurveyRestrictedRefusal(error)
-            ? t("workspace.workflows.enable_failed_survey_restricted")
-            : getWorkflowApiErrorMessage(error, op.failure())
-        );
+        toast.error(describeTransitionFailure(error, op.failure(), t));
       } finally {
         setIsTransitioning(false);
       }

@@ -46,7 +46,9 @@ const ZDaysOfWeek = z
       .describe("One to seven different days: mon, tue, wed, thu, fri, sat, sun. All seven runs daily."),
     time: z
       .string()
-      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, { error: "Use hours and minutes on the 24-hour clock, e.g. 08:00" })
+      .regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/, {
+        error: "Use hours and minutes on the 24-hour clock, e.g. 08:00",
+      })
       .describe("Time of day on the 24-hour clock, such as 08:00."),
   })
   .strict();

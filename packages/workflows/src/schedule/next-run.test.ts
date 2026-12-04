@@ -62,8 +62,12 @@ describe("every hour", () => {
 
   test("runs 23 times on the day the clocks go forward and 25 times on the day they go back", () => {
     // Local days in Berlin: 28 March 2027 is 23 hours long, 31 October 2027 is 25.
-    expect(firingsBetween(hourlyAt30, "2027-03-27T23:00:00.000Z", "2027-03-28T22:00:00.000Z")).toHaveLength(23);
-    expect(firingsBetween(hourlyAt30, "2027-10-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z")).toHaveLength(25);
+    expect(firingsBetween(hourlyAt30, "2027-03-27T23:00:00.000Z", "2027-03-28T22:00:00.000Z")).toHaveLength(
+      23
+    );
+    expect(firingsBetween(hourlyAt30, "2027-10-30T22:00:00.000Z", "2027-10-31T23:00:00.000Z")).toHaveLength(
+      25
+    );
   });
 
   test("uses the minutes of the local clock in a zone offset by 45 minutes", () => {
@@ -108,7 +112,11 @@ describe("days of the week at a time", () => {
   test("all seven days runs daily, also in a zone offset by 30 minutes", () => {
     const config: TScheduleTriggerConfig = {
       timeZone: "Asia/Kolkata",
-      schedule: { type: "days_of_week", days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], time: "09:00" },
+      schedule: {
+        type: "days_of_week",
+        days: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
+        time: "09:00",
+      },
     };
     // 09:00 IST is 03:30 UTC.
     expect(next(config, "2026-12-07T03:30:00.000Z")).toBe("2026-12-08T03:30:00.000Z");

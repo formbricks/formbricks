@@ -73,6 +73,26 @@ describe("getRunCanvasBadges", () => {
     const badges = getRunCanvasBadges(definition, [], "queued");
     expect(Object.fromEntries(badges)).toEqual({ trigger: "succeeded" });
   });
+
+  test("a skipped Schedule firing started no run: nothing on its canvas carries a badge", () => {
+    expect(getRunCanvasBadges(definition, [], "skipped").size).toBe(0);
+  });
+});
+
+describe("getTestInputKind for a Schedule workflow", () => {
+  test("asks for nothing: a Schedule Test run is one click", () => {
+    expect(
+      getTestInputKind({
+        ...definition,
+        trigger: {
+          id: "trigger",
+          type: "trigger",
+          triggerType: "schedule",
+          config: { timeZone: "UTC", schedule: { type: "every_hour", minute: 0 } },
+        },
+      })
+    ).toBe("schedule");
+  });
 });
 
 describe("pickRunGraph", () => {

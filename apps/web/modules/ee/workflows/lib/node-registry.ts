@@ -14,11 +14,13 @@ import {
   WorkflowFilterForm,
   WorkflowIfElseForm,
 } from "@/modules/ee/workflows/components/inspector/workflow-if-else-form";
+import { WorkflowScheduleTriggerForm } from "@/modules/ee/workflows/components/inspector/workflow-schedule-trigger-form";
 import { WorkflowSwitchForm } from "@/modules/ee/workflows/components/inspector/workflow-switch-form";
 import { WorkflowTriggerForm } from "@/modules/ee/workflows/components/inspector/workflow-trigger-form";
 import { WorkflowWebhookTriggerForm } from "@/modules/ee/workflows/components/inspector/workflow-webhook-trigger-form";
 import { describeHttpRequestTarget } from "@/modules/ee/workflows/lib/http-request-panel";
 import { describeIfElseCondition } from "@/modules/ee/workflows/lib/if-else-summary";
+import { getScheduleSummary } from "@/modules/ee/workflows/lib/schedule-display";
 import { type TVariableLabels, getVariableDisplayName } from "@/modules/ee/workflows/lib/variable-name";
 import type { TWorkflowNodeCategory, TWorkflowNodeIcon } from "@/modules/ee/workflows/state/editor";
 
@@ -134,6 +136,19 @@ const webhookTriggerEntry: TWorkflowNodeRegistryEntry = {
   ConfigForm: eraseForm(WorkflowWebhookTriggerForm),
 };
 
+// "Mon, Wed at 08:00 · Europe/Berlin"; the canvas adds "Next run" once the workflow is enabled.
+const scheduleTriggerEntry: TWorkflowNodeRegistryEntry = {
+  kind: `trigger:${WORKFLOW_TRIGGERS.SCHEDULE}`,
+  category: "trigger",
+  icon: "schedule",
+  title: (_node, t) => t("workspace.workflows.schedule_trigger"),
+  summary: (node, t) =>
+    node.type === "trigger" && node.triggerType === WORKFLOW_TRIGGERS.SCHEDULE
+      ? `${getScheduleSummary(node.config.schedule, t)} · ${node.config.timeZone}`
+      : t("workspace.workflows.schedule_trigger_description"),
+  ConfigForm: eraseForm(WorkflowScheduleTriggerForm),
+};
+
 const httpRequestActionEntry: TWorkflowNodeRegistryEntry = {
   kind: `action:${WORKFLOW_ACTIONS.HTTP_REQUEST}`,
   category: "action",
@@ -168,6 +183,7 @@ const createInviteActionEntry: TWorkflowNodeRegistryEntry = {
 const REGISTRY: Record<TWorkflowNodeRegistryKind, TWorkflowNodeRegistryEntry> = {
   "trigger:response.completed": responseCompletedTriggerEntry,
   "trigger:webhook": webhookTriggerEntry,
+  "trigger:schedule": scheduleTriggerEntry,
   "action:send_email": sendEmailActionEntry,
   "action:http_request": httpRequestActionEntry,
   "action:create_invite": createInviteActionEntry,

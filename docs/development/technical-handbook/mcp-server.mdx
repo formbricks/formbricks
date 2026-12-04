@@ -1937,7 +1937,8 @@ workflow the caller can already write. Hostile text in it can only name Variable
 an editor sees in the step's Expected response body card; it reaches no other workspace or user, and the tool
 calls nothing outside Formbricks.
 
-- `run_test` — `{ "workflowId", "payload"? }`. Runs a Webhook workflow's current draft once, at once,
+- `run_test` — `{ "workflowId", "payload"?, "responseId"?, "scheduledAt"? }`. Runs a workflow's current
+  draft once, at once (a Schedule workflow with the next time its schedule would fire, or `scheduledAt`),
   with fake effects (ADR 0049): If/else conditions are evaluated for real, emails record whom they would
   go to, HTTP requests record what they would call and, in "Wait and use it", answer with the step's
   expected response body. Nothing is sent or called. Returns the finished run (`isDryRun: true`, no

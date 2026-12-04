@@ -279,8 +279,11 @@ const insertWorkflowSchedule = async (
   const { trigger } = definition;
   if (trigger.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) return;
 
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workflow-schedules:${workspaceId}`}))`;
-  const enabled = await tx.workflowSchedule.count({ where: { workspaceId, workflowId: { not: workflowId } } });
+  const lockKey = `workflow-schedules:${workspaceId}`;
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`;
+  const enabled = await tx.workflowSchedule.count({
+    where: { workspaceId, workflowId: { not: workflowId } },
+  });
   if (enabled >= WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace) throw workflowScheduleLimitError();
 
   const nextRunAt = getNextScheduledTime(trigger.config, now);

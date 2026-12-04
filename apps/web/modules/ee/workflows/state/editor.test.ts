@@ -954,6 +954,25 @@ describe("workflowValidationProblemsAtom", () => {
     expect(store.get(workflowValidityAtom).isReady).toBe(false);
   });
 
+  test("a weekday Schedule trigger with no day yields trigger_schedule_no_days on the trigger", () => {
+    const store = createStore();
+    hydrate(
+      store,
+      executableDefinition({
+        trigger: {
+          id: "trigger-1",
+          type: "trigger",
+          triggerType: "schedule",
+          config: { timeZone: "UTC", schedule: { type: "days_of_week", days: [], time: "09:00" } },
+        },
+      })
+    );
+
+    expect(store.get(workflowValidationProblemsAtom)).toEqual([
+      { code: "trigger_schedule_no_days", field: "trigger.config.schedule.days" },
+    ]);
+  });
+
   test("a trigger without a next step yields trigger_not_connected", () => {
     const store = createStore();
     hydrate(store, executableDefinition({ nodes: [], edges: [] }));

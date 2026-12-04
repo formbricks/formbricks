@@ -150,6 +150,8 @@ describe("registerWorkflowTestRunTools", () => {
       startedAt: "2026-11-20T09:30:01.000Z",
       finishedAt: "2026-11-20T09:30:02.000Z",
       queuedReason: null,
+      scheduledAt: null,
+      skip: null,
       triggerPayload: {
         type: "webhook",
         workspaceId: WORKSPACE_ID,

@@ -229,8 +229,13 @@ export const runWorkflowScheduleTick = async ({
       const trigger = version?.definition.trigger;
       if (schedule.workflow.status !== "enabled" || trigger?.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) {
         // Enable, disable and archive keep the row in step; one that isn't belongs to nothing that fires.
-        await prisma.workflowSchedule.deleteMany({ where: { id: schedule.id, nextRunAt: schedule.nextRunAt } });
-        logger.warn(logContext, "Schedule row of a workflow that is not an enabled Schedule workflow; removed");
+        await prisma.workflowSchedule.deleteMany({
+          where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
+        });
+        logger.warn(
+          logContext,
+          "Schedule row of a workflow that is not an enabled Schedule workflow; removed"
+        );
         continue;
       }
 
@@ -240,7 +245,10 @@ export const runWorkflowScheduleTick = async ({
           where: { id: schedule.id, nextRunAt: schedule.nextRunAt },
           data: { nextRunAt: next },
         });
-        logger.info(logContext, "Workflows entitlement missing for organization; scheduled firing starts no run");
+        logger.info(
+          logContext,
+          "Workflows entitlement missing for organization; scheduled firing starts no run"
+        );
         continue;
       }
 

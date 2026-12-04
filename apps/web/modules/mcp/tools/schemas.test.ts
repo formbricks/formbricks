@@ -170,6 +170,7 @@ const workflowDefinitionUiPaths = (definition: string): string[] => [
   `${definition}.nodes[].anyOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
+  `${definition}.trigger.anyOf|0.oneOf|2.ui`,
   `${definition}.ui`,
 ];
 

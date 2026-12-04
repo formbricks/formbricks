@@ -22,6 +22,7 @@ import type {
   TRunDetailStepRow,
   TRunDetailSwitchBranch,
   TRunDetailSwitchRow,
+  TRunDetailTriggerRow,
 } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { Badge } from "@/modules/ui/components/badge";
 import { CodeBlock } from "@/modules/ui/components/code-block";
@@ -476,6 +477,27 @@ interface RunDetailRowProps {
   onSelect?: () => void;
 }
 
+/** A Schedule run's firing: the scheduled time and date its steps read (ADR 0086). */
+const ScheduleTriggerBody = ({
+  schedule,
+}: {
+  readonly schedule: NonNullable<TRunDetailTriggerRow["schedule"]>;
+}) => {
+  const { t } = useTranslation();
+  return (
+    <dl className="flex flex-col gap-1">
+      <FieldLine
+        label={t("workspace.workflows.run_scheduled_time")}
+        value={<span className="font-mono">{schedule.scheduledAt}</span>}
+      />
+      <FieldLine
+        label={t("workspace.workflows.run_scheduled_date")}
+        value={<span className="font-mono">{schedule.date}</span>}
+      />
+    </dl>
+  );
+};
+
 /** One row of run detail: the trigger with what started the run, or a step with its result. */
 export const RunDetailRow = ({ row, responseId, triggerAction, onSelect }: Readonly<RunDetailRowProps>) => {
   const { t } = useTranslation();
@@ -488,6 +510,7 @@ export const RunDetailRow = ({ row, responseId, triggerAction, onSelect }: Reado
       badge={getRunDetailBadge("succeeded", t)}
       onSelect={onSelect}>
       {row.payload ? <RunJsonCode value={row.payload} /> : null}
+      {row.schedule ? <ScheduleTriggerBody schedule={row.schedule} /> : null}
       {!row.payload && responseId ? (
         <p className="text-xs text-slate-600">
           {t("workspace.workflows.run_trigger_response", { responseId })}

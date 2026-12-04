@@ -781,7 +781,10 @@ describe("instrumentation-jobs", () => {
         everyMs: WORKFLOW_RUN_RETENTION_INTERVAL_MS,
         kind: "every",
       });
-      expect(mockUpsertWorkflowScheduleTick).toHaveBeenCalledExactlyOnceWith({ everyMs: 60_000, kind: "every" });
+      expect(mockUpsertWorkflowScheduleTick).toHaveBeenCalledExactlyOnceWith({
+        everyMs: 60_000,
+        kind: "every",
+      });
       expect(mockUpsertWorkflowsUsageSnapshot).toHaveBeenCalledTimes(1);
       expect(mockUpsertWorkflowsUsageSnapshot).toHaveBeenCalledWith({
         cronPattern: WORKFLOWS_USAGE_SNAPSHOT_DAILY_CRON_PATTERN,

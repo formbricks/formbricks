@@ -24,6 +24,7 @@ const workflowListItem = (id: string, name: string): TWorkflowListItem => ({
   updatedAt: "2026-06-11T09:30:00.000Z",
   lastRun: null,
   runCount: 0,
+  nextRunAt: null,
 });
 
 const buildData = (): InfiniteData<TWorkflowListPage> => ({
@@ -96,6 +97,8 @@ const workflowRunListItem = (id: string, workflowName: string): TWorkflowRunList
   startedAt: "2026-06-12T10:00:10.000Z",
   finishedAt: "2026-06-12T10:00:30.000Z",
   queuedReason: null,
+  scheduledAt: null,
+  skip: null,
   workflowName,
 });
 
