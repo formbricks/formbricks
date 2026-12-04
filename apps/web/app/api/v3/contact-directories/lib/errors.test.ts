@@ -29,7 +29,6 @@ const problemFor = async (error: unknown) => {
 describe("contactDirectoryErrorToProblem", () => {
   test("a missing name is a 422 naming the name field", async () => {
     const error = new ContactDirectoryNameRequiredError();
-    expect(error.name).toBe("ContactDirectoryNameRequiredError");
 
     const { status, body } = await problemFor(error);
 
@@ -48,7 +47,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("a taken name is a 409 contact_directory_name_taken", async () => {
     const error = new ContactDirectoryNameTakenError();
-    expect(error.name).toBe("ContactDirectoryNameTakenError");
 
     const { status, body } = await problemFor(error);
 
@@ -62,8 +60,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("unknown workspaces are a 422 invalid_reference on workspaceIds", async () => {
     const error = new ContactDirectoryWorkspacesNotFoundError(workspaceIds);
-    expect(error.name).toBe("ContactDirectoryWorkspacesNotFoundError");
-    expect(error.workspaceIds).toEqual(workspaceIds);
 
     const { status, body } = await problemFor(error);
 
@@ -82,7 +78,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("workspaces that can't move are a 409 naming them", async () => {
     const error = new ContactDirectoryWorkspacesNotMovableError(workspaceIds);
-    expect(error.name).toBe("ContactDirectoryWorkspacesNotMovableError");
 
     const { status, body } = await problemFor(error);
 
@@ -96,7 +91,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("workspaces in another directory are a 409 naming them", async () => {
     const error = new ContactDirectoryWorkspacesInOtherDirectoryError(workspaceIds);
-    expect(error.name).toBe("ContactDirectoryWorkspacesInOtherDirectoryError");
 
     const { status, body } = await problemFor(error);
 
@@ -110,7 +104,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("an archived directory is a 409 contact_directory_archived", async () => {
     const error = new ContactDirectoryArchivedError();
-    expect(error.name).toBe("ContactDirectoryArchivedError");
 
     const { status, body } = await problemFor(error);
 
@@ -123,7 +116,6 @@ describe("contactDirectoryErrorToProblem", () => {
 
   test("archiving a directory with workspaces is a 409 contact_directory_archive_has_workspaces", async () => {
     const error = new ContactDirectoryArchiveHasWorkspacesError();
-    expect(error.name).toBe("ContactDirectoryArchiveHasWorkspacesError");
 
     const { status, body } = await problemFor(error);
 
@@ -140,7 +132,6 @@ describe("contactDirectoryErrorToProblem", () => {
       totalCount: 3,
       hiddenCount: 2,
     });
-    expect(error.name).toBe("ContactDirectoryWorkspaceHasTargetedSurveysError");
 
     const { status, body } = await problemFor(error);
 
@@ -155,8 +146,6 @@ describe("contactDirectoryErrorToProblem", () => {
     const expected = new Date("2026-04-21T10:00:00.000Z");
     const current = new Date("2026-04-21T11:00:00.000Z");
     const error = new ContactDirectoryChangedError(expected, current);
-    expect(error.name).toBe("ContactDirectoryChangedError");
-    expect(error.message).toBe("The contact directory changed since it was last read");
 
     const { status, body } = await problemFor(error);
 
@@ -170,15 +159,9 @@ describe("contactDirectoryErrorToProblem", () => {
   });
 
   test.each([
-    ["a directory that isn't there", new ContactDirectoryNotFoundError(), "ContactDirectoryNotFoundError"],
-    [
-      "contents the caller can't write",
-      new ContactDirectoryContentsNotWritableError(),
-      "ContactDirectoryContentsNotWritableError",
-    ],
-  ])("%s is the indistinguishable 403", async (_label, error, name) => {
-    expect(error.name).toBe(name);
-
+    ["a directory that isn't there", new ContactDirectoryNotFoundError()],
+    ["contents the caller can't write", new ContactDirectoryContentsNotWritableError()],
+  ])("%s is the indistinguishable 403", async (_label, error) => {
     const { status, body } = await problemFor(error);
 
     expect(status).toBe(403);

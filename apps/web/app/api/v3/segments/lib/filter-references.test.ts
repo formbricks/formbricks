@@ -77,6 +77,7 @@ describe("findV3SegmentFilterReferenceIssues", () => {
   });
 
   test("checks only what the write adds, one query per kind, each value once", async () => {
+    // The `findMany` mocks return `select` projections. `{ partial: true }` can't type those, because array elements must still be full rows, so they are cast.
     vi.mocked(prisma.contactAttributeKey.findMany).mockResolvedValue([
       { key: "plan" },
       { key: "userId" },
@@ -95,14 +96,12 @@ describe("findV3SegmentFilterReferenceIssues", () => {
 
     await expect(findV3SegmentFilterReferenceIssues(next, stored, directoryId)).resolves.toEqual([]);
 
+    // Scoped to the directory; the stored (legacy) key is not re-checked; `plan` is asked for once.
     expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledTimes(1);
-    const keyQuery = vi.mocked(prisma.contactAttributeKey.findMany).mock.calls[0][0] as {
-      where: { key: { in: string[] } };
-      select: unknown;
-    };
-    // The stored (legacy) key is not re-checked; `plan` is asked for once.
-    expect(keyQuery.where.key.in).toEqual(["plan", "userId"]);
-    expect(keyQuery.select).toEqual({ key: true });
+    expect(prisma.contactAttributeKey.findMany).toHaveBeenCalledWith({
+      where: { directoryId, key: { in: ["plan", "userId"] } },
+      select: { key: true },
+    });
     expect(prisma.segment.findMany).toHaveBeenCalledWith({
       where: { directoryId, id: { in: ["clsegshared0000000000001"] } },
       select: { id: true, isPrivate: true },

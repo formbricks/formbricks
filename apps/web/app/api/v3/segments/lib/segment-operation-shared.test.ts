@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { InvalidInputError } from "@formbricks/types/errors";
-import type { TBaseFilters, TSegment } from "@formbricks/types/segment";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
@@ -18,6 +17,17 @@ import {
   selectSegmentForWorkspaces,
   transformPrismaSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
+import {
+  access,
+  actor,
+  directoryId,
+  filtersA as filters,
+  organizationId,
+  storedSegment as segment,
+  segmentId,
+  segmentResource,
+  visibleSurveyWhere,
+} from "./__fixtures__/segment-operations";
 import { findV3SegmentFilterReferenceIssues, lockV3SegmentFilterAttributeKeys } from "./filter-references";
 import {
   SegmentFilterKeyGoneError,
@@ -65,22 +75,11 @@ vi.mock("./filter-references", () => ({
   lockV3SegmentFilterAttributeKeys: vi.fn(),
 }));
 
-const directoryId = "cldir000000000000000000001";
-const organizationId = "clorg000000000000000000001";
-const segmentId = "clseg000000000000000000001";
 const context = {
   authentication: { type: "session" } as never,
   requestId: "req_1",
   instance: "/api/v3/contact-directories/x/segments",
 };
-const access = {
-  contactDirectoryId: directoryId,
-  organizationId,
-  matchingKey: "email" as const,
-  workspaceIds: ["clws0000000000000000000002"] as [string, ...string[]],
-};
-const segment = { id: segmentId, title: "VIPs" } as unknown as TSegment;
-const filters = [{ id: "f" }] as unknown as TBaseFilters;
 const issue = {
   name: "filters.0.resource.root.contactAttributeKey",
   reason: "gone",
@@ -129,13 +128,12 @@ describe("authorize", () => {
 
 describe("resolveActor", () => {
   test("returns the caller's actor and the surveys it may see", async () => {
-    const actor = { userId: "u" } as never;
     vi.mocked(resolveV3SurveyTargetingActor).mockResolvedValue(actor);
-    vi.mocked(buildVisibleSurveyWhere).mockReturnValue({ visibility: "x" } as never);
+    vi.mocked(buildVisibleSurveyWhere).mockReturnValue(visibleSurveyWhere);
 
     await expect(resolveActor(context.authentication, organizationId)).resolves.toEqual({
       actor,
-      visibleSurveyWhere: { visibility: "x" },
+      visibleSurveyWhere,
     });
     expect(resolveV3SurveyTargetingActor).toHaveBeenCalledWith(context.authentication, organizationId);
     expect(buildVisibleSurveyWhere).toHaveBeenCalledWith(actor);
@@ -152,8 +150,9 @@ describe("readableLinkedWorkspaceIds", () => {
   });
 
   test("unions the writable and readable linked workspaces, deduplicated, in code-unit order", async () => {
-    const actor = { type: "user", id: "u" } as never;
-    vi.mocked(getV3AuthorizationActor).mockReturnValue(actor);
+    const authorizationActor = { type: "user", id: "u" } as const;
+    vi.mocked(getV3AuthorizationActor).mockReturnValue(authorizationActor);
+    // The `findMany` mocks return `select` projections. `{ partial: true }` can't type those, because array elements must still be full rows, so they are cast.
     vi.mocked(prisma.workspace.findMany).mockResolvedValue([
       { id: "ws_a" },
       { id: "ws_B" },
@@ -170,24 +169,26 @@ describe("readableLinkedWorkspaceIds", () => {
 
     // Upper case sorts before lower case by code unit; localeCompare would give ws_a, ws_B, ws_C.
     expect(ids).toEqual(["ws_B", "ws_C", "ws_a"]);
-    expect(["ws_a", "ws_B", "ws_C"].sort((a, b) => a.localeCompare(b))).not.toEqual(ids);
     expect(prisma.workspace.findMany).toHaveBeenCalledWith({
       where: { contactDirectoryId: directoryId },
       select: { id: true },
     });
-    expect(vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mock.calls[0].slice(0, 2)).toEqual([actor, "read"]);
+    expect(vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mock.calls[0].slice(0, 2)).toEqual([
+      authorizationActor,
+      "read",
+    ]);
   });
 });
 
 describe("readSegmentForReader", () => {
   const reader = {
-    readableWorkspaceIds: ["clws0000000000000000000002"],
+    readableWorkspaceIds: access.workspaceIds,
     directoryId,
-    visibleSurveyWhere: { visibility: "x" } as never,
+    visibleSurveyWhere,
   };
 
   test("returns null for a segment the reader can't see as a shared segment of the directory", async () => {
-    vi.mocked(selectSegmentForWorkspaces).mockReturnValue({ id: true } as never);
+    vi.mocked(selectSegmentForWorkspaces, { partial: true }).mockReturnValue({ id: true });
     vi.mocked(prisma.segment.findFirst).mockResolvedValue(null);
 
     await expect(readSegmentForReader(segmentId, reader)).resolves.toBeNull();
@@ -204,11 +205,10 @@ describe("readSegmentForReader", () => {
 
   test("serializes the row as the reader sees it", async () => {
     const row = { id: segmentId };
-    const resource = { id: segmentId, title: "VIPs" };
-    vi.mocked(prisma.segment.findFirst).mockResolvedValue(row as never);
-    vi.mocked(serializeV3SegmentsForReader).mockResolvedValue([resource] as never);
+    vi.mocked(prisma.segment.findFirst, { partial: true }).mockResolvedValue(row);
+    vi.mocked(serializeV3SegmentsForReader).mockResolvedValue([segmentResource]);
 
-    await expect(readSegmentForReader(segmentId, reader)).resolves.toBe(resource);
+    await expect(readSegmentForReader(segmentId, reader)).resolves.toBe(segmentResource);
     expect(serializeV3SegmentsForReader).toHaveBeenCalledWith([row], reader);
   });
 });
@@ -216,7 +216,7 @@ describe("readSegmentForReader", () => {
 describe("readStoredSegment", () => {
   test("reads through the given transaction and transforms the row", async () => {
     const tx = { segment: { findFirst: vi.fn().mockResolvedValue({ id: segmentId }) } };
-    vi.mocked(transformPrismaSegment).mockReturnValue(segment as never);
+    vi.mocked(transformPrismaSegment).mockReturnValue(segment);
 
     await expect(readStoredSegment(segmentId, directoryId, tx as never)).resolves.toBe(segment);
     expect(tx.segment.findFirst).toHaveBeenCalledWith({
@@ -267,8 +267,7 @@ describe("lockAddedAttributeKeys", () => {
     vi.mocked(lockV3SegmentFilterAttributeKeys).mockResolvedValue([issue]);
     const error = await lockAddedAttributeKeys(tx, filters, [], directoryId).catch((e: unknown) => e);
     expect(error).toBeInstanceOf(SegmentFilterKeyGoneError);
-    expect((error as SegmentFilterKeyGoneError).issues).toEqual([issue]);
-    expect((error as Error).name).toBe("SegmentFilterKeyGoneError");
+    expect(error).toMatchObject({ issues: [issue], name: "SegmentFilterKeyGoneError" });
   });
 });
 

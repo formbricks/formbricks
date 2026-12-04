@@ -4,7 +4,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
 import { requireV3ContactDirectoriesAccess } from "@/app/api/v3/lib/organization-access";
-import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import {
   ContactDirectoryArchivedError,
@@ -21,6 +21,22 @@ import {
   linkWorkspaceToContactDirectory,
   unlinkWorkspaceFromContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
+import type { TTargetedSurveysViewer } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
+import {
+  auditLog,
+  authentication,
+  contactDirectoryId,
+  directory as directoryFixture,
+  directorySave,
+  forbidden,
+  grantAccess,
+  otherWorkspaceId as linkedWorkspaceId,
+  notEntitled,
+  organizationId,
+  requestId,
+  userId,
+  workspaceId,
+} from "./__fixtures__/contact-directory-operations";
 import { queuePausedSurveyAudits } from "./audit";
 import { resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 import {
@@ -59,23 +75,20 @@ vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn() })) },
 }));
 
-const organizationId = "clorg123456789012345678901";
-const contactDirectoryId = "clcd1234567890123456789012";
-const workspaceId = "clws1234567890123456789012";
-const linkedWorkspaceId = "clws2234567890123456789012";
-const actor = { type: "user" as const, id: "clus1234567890123456789012" };
-const authentication = { user: { id: actor.id } } as unknown as TV3Authentication;
-const requestId = "req_1";
+const actor = { type: "user" as const, id: userId };
 const instance = `/api/v3/contact-directories/${contactDirectoryId}/workspaces/${workspaceId}`;
 
 const directory = {
-  id: contactDirectoryId,
-  name: "Customers",
-  matchingKey: "email",
-  isArchived: false,
-  workspaces: [{ id: linkedWorkspaceId }, { id: workspaceId }],
+  ...directoryFixture,
+  workspaces: [
+    { id: linkedWorkspaceId, name: "Linked" },
+    { id: workspaceId, name: "Main" },
+  ],
 };
-const viewer = { readableWorkspaceIds: [workspaceId] };
+const viewer: TTargetedSurveysViewer = {
+  actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId },
+  readableWorkspaceIds: [workspaceId],
+};
 
 const params = (auditLog?: TV3AuditLog) => ({
   authentication,
@@ -85,13 +98,12 @@ const params = (auditLog?: TV3AuditLog) => ({
   contactDirectoryId,
   workspaceId,
 });
-const auditLog = () => ({ organizationId: "", targetId: "" }) as unknown as TV3AuditLog;
 
 /** Contact directories write and the licence granted, and manage on the workspace in the same organization. */
 const grantAll = () => {
   vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-  vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
-  vi.mocked(requireV3WorkspaceAccess).mockResolvedValue({ organizationId } as never);
+  grantAccess();
+  vi.mocked(requireV3WorkspaceAccess).mockResolvedValue({ workspaceId, organizationId });
   vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
 };
 
@@ -100,18 +112,20 @@ beforeEach(() => {
 });
 
 describe("linkV3ContactDirectoryWorkspace", () => {
-  const change = {
-    previous: { workspaceIds: [linkedWorkspaceId] },
-    next: { workspaceIds: [linkedWorkspaceId, workspaceId] },
-  };
+  const change = directorySave(
+    { workspaceIds: [linkedWorkspaceId] },
+    { workspaceIds: [linkedWorkspaceId, workspaceId] }
+  );
 
   test("links the workspace with the caller's writable linked workspaces, audits it and returns the directory", async () => {
     grantAll();
     vi.mocked(getV3AuthorizationActor).mockReturnValue(actor);
-    vi.mocked(prisma.workspace.findMany).mockResolvedValue([{ id: linkedWorkspaceId }] as never);
+    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([
+      { id: linkedWorkspaceId },
+    ]);
     vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockResolvedValue([linkedWorkspaceId]);
-    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change as never);
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
+    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change);
+    vi.mocked(getContactDirectory).mockResolvedValue(directory);
     const log = auditLog();
 
     const response = await linkV3ContactDirectoryWorkspace(params(log));
@@ -157,8 +171,8 @@ describe("linkV3ContactDirectoryWorkspace", () => {
   test("without an actor no linked workspace counts as writable", async () => {
     grantAll();
     vi.mocked(getV3AuthorizationActor).mockReturnValue(null);
-    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change as never);
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
+    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change);
+    vi.mocked(getContactDirectory).mockResolvedValue(directory);
 
     const response = await linkV3ContactDirectoryWorkspace(params());
 
@@ -171,8 +185,8 @@ describe("linkV3ContactDirectoryWorkspace", () => {
 
   test("a workspace the caller can't manage answers that refusal before the licence", async () => {
     vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
-    const refused = new Response("refused", { status: 403 });
+    grantAccess();
+    const refused = forbidden();
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(refused);
 
     expect(await linkV3ContactDirectoryWorkspace(params())).toBe(refused);
@@ -182,10 +196,11 @@ describe("linkV3ContactDirectoryWorkspace", () => {
 
   test("a workspace of another organization is the same 403", async () => {
     vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
+    grantAccess();
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue({
+      workspaceId,
       organizationId: "clorg223456789012345678901",
-    } as never);
+    });
 
     const response = await linkV3ContactDirectoryWorkspace(params());
 
@@ -235,7 +250,7 @@ describe("linkV3ContactDirectoryWorkspace", () => {
 
   test("a directory gone after the link is a 403", async () => {
     grantAll();
-    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change as never);
+    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change);
     vi.mocked(getContactDirectory).mockResolvedValue(null);
 
     expect((await linkV3ContactDirectoryWorkspace(params())).status).toBe(403);
@@ -243,15 +258,13 @@ describe("linkV3ContactDirectoryWorkspace", () => {
 });
 
 describe("unlinkV3ContactDirectoryWorkspace", () => {
-  const change = (pausedSurveyIds: string[] = []) => ({
-    previous: { workspaceIds: [workspaceId] },
-    next: { workspaceIds: [], pausedSurveyIds },
-  });
+  const change = (pausedSurveyIds: string[] = []) =>
+    directorySave({ workspaceIds: [workspaceId] }, { workspaceIds: [], pausedSurveyIds });
 
   test("without a targetedSurveys choice the unlink gets the caller as viewer, so it can refuse", async () => {
     grantAll();
-    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer as never);
-    vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change() as never);
+    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer);
+    vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change());
     const log = auditLog();
 
     const response = await unlinkV3ContactDirectoryWorkspace({ ...params(log), query: {} });
@@ -273,7 +286,7 @@ describe("unlinkV3ContactDirectoryWorkspace", () => {
   test("targetedSurveys=pause passes the choice, skips the viewer and audits the paused surveys", async () => {
     grantAll();
     const paused = ["clsv1234567890123456789012"];
-    vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change(paused) as never);
+    vi.mocked(unlinkWorkspaceFromContactDirectory).mockResolvedValue(change(paused));
     const log = auditLog();
 
     const response = await unlinkV3ContactDirectoryWorkspace({
@@ -294,7 +307,7 @@ describe("unlinkV3ContactDirectoryWorkspace", () => {
 
   test("targeted surveys without a choice are the service's 409 listing them", async () => {
     grantAll();
-    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer as never);
+    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer);
     vi.mocked(unlinkWorkspaceFromContactDirectory).mockRejectedValue(
       new ContactDirectoryWorkspaceHasTargetedSurveysError(
         workspaceId,
@@ -314,8 +327,8 @@ describe("unlinkV3ContactDirectoryWorkspace", () => {
 
   test("a workspace the caller can't manage is refused and nothing is unlinked", async () => {
     vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
-    const refused = new Response("refused", { status: 403 });
+    grantAccess();
+    const refused = forbidden();
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(refused);
 
     expect(await unlinkV3ContactDirectoryWorkspace({ ...params(), query: { targetedSurveys: "keep" } })).toBe(
@@ -343,24 +356,28 @@ describe("listV3ContactDirectoryTargetedSurveys", () => {
 
   test("lists each workspace's targeted surveys in v3's words: a scheduled survey is paused", async () => {
     vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
+    grantAccess();
     vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
-    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer as never);
+    vi.mocked(resolveV3TargetedSurveysViewer).mockResolvedValue(viewer);
+    // A field the service carries beyond the three v3 names is dropped from the answer.
+    const nps = {
+      id: "clsv1234567890123456789012",
+      name: "NPS",
+      status: "inProgress" as const,
+      extra: "dropped",
+    };
     vi.mocked(getContactDirectoryTargetedSurveys).mockImplementation(async (_org, _dir, viewerFor) => {
       await viewerFor([workspaceId]);
       return {
         workspaces: [
           {
             workspaceId,
-            surveys: [
-              { id: "clsv1234567890123456789012", name: "NPS", status: "inProgress", extra: "dropped" },
-              { id: "clsv2234567890123456789012", name: "Onboarding", status: "scheduled" },
-            ],
+            surveys: [nps, { id: "clsv2234567890123456789012", name: "Onboarding", status: "scheduled" }],
             totalCount: 3,
             hiddenCount: 1,
           },
         ],
-      } as never;
+      };
     });
 
     const response = await list();
@@ -407,8 +424,8 @@ describe("listV3ContactDirectoryTargetedSurveys", () => {
 
   test("an organization without the licence gets the licence refusal", async () => {
     vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
-    const refusal = new Response("not entitled", { status: 403 });
+    grantAccess();
+    const refusal = notEntitled();
     vi.mocked(assertV3ContactsEnabled).mockResolvedValue(refusal);
 
     expect(await list()).toBe(refusal);

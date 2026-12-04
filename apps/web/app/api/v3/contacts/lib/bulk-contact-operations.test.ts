@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError } from "@formbricks/types/errors";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
+import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
@@ -12,6 +13,7 @@ import {
 } from "@/modules/ee/contacts/lib/directory-contact-bulk-upsert";
 import { bulkUpsertV3Contacts } from "./bulk-contact-operations";
 import { V3_CONTACTS_BULK_MAX_ROWS } from "./limits";
+import type { TV3BulkUpsertContactsBody } from "./write-schemas";
 
 vi.mock("server-only", () => ({}));
 
@@ -51,20 +53,30 @@ const workspaceId = "clws0000000000000000000001";
 const requestId = "req_1";
 const instance = "/api/v3/contact-directories/x/contacts/bulk";
 
-const access = {
+const access = (): TV3ContactDirectoryContents => ({
   contactDirectoryId,
   organizationId,
-  matchingKey: "email" as const,
+  matchingKey: "email",
   workspaceIds: [workspaceId, "clws0000000000000000000002"],
-};
+});
 
-const newAuditLog = (): TV3AuditLog =>
-  ({ action: "bulkCreated", targetType: "contactDirectory" }) as unknown as TV3AuditLog;
+const newAuditLog = (): TV3AuditLog => ({
+  action: "bulkCreated",
+  targetType: "contactDirectory",
+  userId: "unknown",
+  userType: "api",
+  targetId: "unknown",
+  organizationId: "unknown",
+  status: "failure",
+  apiUrl: `http://localhost${instance}`,
+});
 
-const upsert = (contacts: Record<string, unknown>[], auditLog?: TV3AuditLog) =>
+type TRowAttributes = TV3BulkUpsertContactsBody["contacts"][number]["attributes"];
+
+const upsert = (contacts: TRowAttributes[], auditLog?: TV3AuditLog) =>
   bulkUpsertV3Contacts({
     contactDirectoryId,
-    body: { contacts: contacts.map((attributes) => ({ attributes })) } as never,
+    body: { contacts: contacts.map((attributes) => ({ attributes })) },
     authentication: null,
     requestId,
     instance,
@@ -77,10 +89,7 @@ describe("bulkUpsertV3Contacts", () => {
   beforeEach(() => {
     vi.resetAllMocks();
     vi.mocked(findBulkContactRowsRefusal).mockImplementation(actualFindRefusal);
-    vi.mocked(requireV3ContactDirectoryContentsWrite).mockResolvedValue({
-      ...access,
-      workspaceIds: [...access.workspaceIds],
-    } as never);
+    vi.mocked(requireV3ContactDirectoryContentsWrite).mockResolvedValue(access());
   });
 
   test("upserts the rows as text, reports each row and audits only ids", async () => {
@@ -245,7 +254,7 @@ describe("bulkUpsertV3Contacts", () => {
     ]);
   });
 
-  test.each([
+  test.each<[string, TBulkContactRefusal, unknown[]]>([
     [
       "invalid_new_keys",
       { reason: "invalid_new_keys", keys: ["Bad Key"] },
@@ -297,10 +306,10 @@ describe("bulkUpsertV3Contacts", () => {
         }),
       ],
     ],
-  ] as const)("a %s refusal of the batch answers 422 naming the rows", async (_name, refusal, params) => {
+  ])("a %s refusal of the batch answers 422 naming the rows", async (_name, refusal, params) => {
     vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
       ok: false,
-      refusal: refusal as TBulkContactRefusal,
+      refusal,
     });
     const auditLog = newAuditLog();
 

@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { InvalidInputError, OperationNotAllowedError } from "@formbricks/types/errors";
-import type { TBaseFilters } from "@formbricks/types/segment";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import {
   ContactDirectoryMissingError,
@@ -9,20 +8,33 @@ import {
 import { SegmentSurveysChangedError } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
   TARGETS_UNWRITABLE_SURVEYS_MESSAGE,
-  assertNewSegmentFilters,
   hasUnwritableTargetedSurveys,
   prepareEditedSegmentFilters,
 } from "@/modules/ee/contacts/segments/lib/segment-write-rules";
-import type { TSegmentWithDirectory } from "@/modules/ee/contacts/segments/lib/segments";
 import {
-  createSharedSegment,
   deleteSegment,
   getSurveyIdsTargetedThroughNesting,
   lockSharedSegmentOfDirectory,
   updateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import {
-  SegmentFilterKeyGoneError,
+  access,
+  actor,
+  directoryId,
+  filtersA,
+  filtersB,
+  organizationId,
+  problem,
+  readableWorkspaceId,
+  segmentId,
+  segmentResource,
+  storedSegment,
+  surveyId,
+  updatedAt,
+  visibleSurveyWhere,
+  workspaceId,
+} from "./__fixtures__/segment-operations";
+import {
   authorize,
   failure,
   lockAddedAttributeKeys,
@@ -32,7 +44,7 @@ import {
   referenceProblem,
   resolveActor,
 } from "./segment-operation-shared";
-import { createV3Segment, deleteV3Segment, getV3Segment, patchV3Segment } from "./segment-operations";
+import { deleteV3Segment, patchV3Segment } from "./segment-operations";
 
 vi.mock("server-only", () => ({}));
 
@@ -90,21 +102,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   transformPrismaSegment: vi.fn(),
 }));
 
-const directoryId = "cldir000000000000000000001";
-const organizationId = "clorg000000000000000000001";
-const segmentId = "clseg000000000000000000001";
-const workspaceId = "clws0000000000000000000001";
-const readableWorkspaceId = "clws0000000000000000000002";
-const actor = { userId: "u" } as never;
-const visibleSurveyWhere = { visibility: "x" } as never;
 const tx = { marker: "tx" } as never;
-
-const access = {
-  contactDirectoryId: directoryId,
-  organizationId,
-  matchingKey: "email" as const,
-  workspaceIds: [workspaceId] as [string, ...string[]],
-};
 
 const baseContext = {
   authentication: { type: "session" } as never,
@@ -112,37 +110,10 @@ const baseContext = {
   instance: `/api/v3/contact-directories/${directoryId}/segments`,
 };
 
-const filtersA = [
-  {
-    id: "f1",
-    connector: null,
-    resource: { id: "r1", root: { type: "attribute", contactAttributeKey: "plan" }, value: "pro" },
-  },
-] as unknown as TBaseFilters;
-const filtersB = [
-  {
-    id: "f2",
-    connector: null,
-    resource: { id: "r2", root: { type: "attribute", contactAttributeKey: "role" }, value: "admin" },
-  },
-] as unknown as TBaseFilters;
-
-const updatedAt = new Date("2026-05-01T10:00:00.000Z");
-const stored = {
-  id: segmentId,
-  title: "VIPs",
-  description: "Top customers",
-  filters: filtersA,
-  surveys: ["clsv0000000000000000000001"],
-  updatedAt,
-  directoryId,
-} as unknown as TSegmentWithDirectory;
-const resource = { id: segmentId, title: "VIPs" };
-
 const runTransaction = () =>
-  vi.mocked(withWorkspaceDirectory).mockImplementation(async (_ws, write) => write(tx, {} as never));
-
-const problem = async (response: Response) => ({ status: response.status, body: await response.json() });
+  vi
+    .mocked(withWorkspaceDirectory)
+    .mockImplementation(async (_ws, write) => write(tx, { id: directoryId, matchingKey: "email" }));
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -153,188 +124,9 @@ beforeEach(() => {
   vi.mocked(failure).mockImplementation(() => new Response(null, { status: 500 }));
 });
 
-describe("getV3Segment", () => {
-  const call = () => getV3Segment({ ...baseContext, contactDirectoryId: directoryId, segmentId });
-
-  test("returns the segment as the caller may see it, uncached", async () => {
-    vi.mocked(readSegmentForReader).mockResolvedValue(resource as never);
-
-    const response = await call();
-
-    expect(response.status).toBe(200);
-    expect(response.headers.get("Cache-Control")).toBe("private, no-store");
-    expect((await response.json()).data).toEqual(resource);
-    expect(authorize).toHaveBeenCalledWith(directoryId, "read", baseContext);
-    expect(resolveActor).toHaveBeenCalledWith(baseContext.authentication, organizationId);
-    expect(readSegmentForReader).toHaveBeenCalledWith(segmentId, {
-      readableWorkspaceIds: [workspaceId],
-      directoryId,
-      visibleSurveyWhere,
-    });
-  });
-
-  test("passes the gate's refusal through", async () => {
-    const refusal = new Response(null, { status: 403 });
-    vi.mocked(authorize).mockResolvedValue(refusal);
-
-    await expect(call()).resolves.toBe(refusal);
-    expect(readSegmentForReader).not.toHaveBeenCalled();
-  });
-
-  test("answers the uniform 403 for a segment the caller can't see", async () => {
-    vi.mocked(readSegmentForReader).mockResolvedValue(null);
-    const { status, body } = await problem(await call());
-    expect(status).toBe(403);
-    expect(body.code).toBe("forbidden");
-  });
-
-  test("maps anything unexpected", async () => {
-    const error = new Error("db down");
-    vi.mocked(resolveActor).mockRejectedValue(error);
-
-    const response = await call();
-
-    expect(response.status).toBe(500);
-    expect(failure).toHaveBeenCalledWith(error, "get", baseContext, expect.anything());
-  });
-});
-
-describe("createV3Segment", () => {
-  const body = { title: "VIPs", description: null, filters: filtersA };
-  const call = (auditLog?: TV3AuditLog) =>
-    createV3Segment({
-      ...baseContext,
-      ...(auditLog && { auditLog }),
-      contactDirectoryId: directoryId,
-      body: body,
-    });
-
-  beforeEach(() => {
-    runTransaction();
-    vi.mocked(createSharedSegment).mockResolvedValue(stored);
-    vi.mocked(readSegmentForReader).mockResolvedValue(resource as never);
-  });
-
-  test("creates the segment in the transaction, audits it and answers 201 with its location", async () => {
-    const auditLog = {} as TV3AuditLog;
-
-    const response = await call(auditLog);
-
-    expect(response.status).toBe(201);
-    expect(response.headers.get("Location")).toBe(
-      `/api/v3/contact-directories/${directoryId}/segments/${segmentId}`
-    );
-    expect((await response.json()).data).toEqual(resource);
-    expect(authorize).toHaveBeenCalledWith(directoryId, "write", expect.anything());
-    expect(referenceProblem).toHaveBeenCalledWith(filtersA, [], directoryId, expect.anything());
-    expect(assertNewSegmentFilters).toHaveBeenCalledWith(filtersA, {
-      workspaceScope: [workspaceId],
-      actor,
-      visibleSurveyWhere,
-    });
-    expect(withWorkspaceDirectory).toHaveBeenCalledWith(workspaceId, expect.any(Function), {
-      expectedDirectoryId: directoryId,
-    });
-    expect(lockAddedAttributeKeys).toHaveBeenCalledWith(tx, filtersA, [], directoryId);
-    expect(createSharedSegment).toHaveBeenCalledWith(tx, {
-      directoryId,
-      workspaceId,
-      title: "VIPs",
-      description: undefined,
-      filters: filtersA,
-    });
-    expect(auditLog).toEqual({ organizationId, targetId: segmentId, newObject: stored });
-    // Answered across every linked workspace the caller can read, not only the writable ones.
-    expect(readSegmentForReader).toHaveBeenCalledWith(segmentId, {
-      readableWorkspaceIds: [workspaceId, readableWorkspaceId],
-      directoryId,
-      visibleSurveyWhere,
-    });
-  });
-
-  test("passes the gate's refusal through", async () => {
-    const refusal = new Response(null, { status: 429 });
-    vi.mocked(authorize).mockResolvedValue(refusal);
-    await expect(call()).resolves.toBe(refusal);
-    expect(referenceProblem).not.toHaveBeenCalled();
-  });
-
-  test("answers the reference problem before any write", async () => {
-    const invalid = new Response(null, { status: 422 });
-    vi.mocked(referenceProblem).mockResolvedValue(invalid);
-
-    await expect(call()).resolves.toBe(invalid);
-    expect(assertNewSegmentFilters).not.toHaveBeenCalled();
-    expect(withWorkspaceDirectory).not.toHaveBeenCalled();
-  });
-
-  test("answers a write rule's refusal (invalid input) as 422, without writing", async () => {
-    vi.mocked(assertNewSegmentFilters).mockRejectedValue(new InvalidInputError("Survey not found"));
-
-    const { status, body: problemBody } = await problem(await call());
-
-    expect(status).toBe(422);
-    expect(problemBody.detail).toBe("Survey not found");
-    expect(withWorkspaceDirectory).not.toHaveBeenCalled();
-  });
-
-  test("answers a key deleted mid-write as the 422 naming it", async () => {
-    const issue = {
-      name: "filters.0.resource.root.contactAttributeKey",
-      reason: "Contact attribute key 'plan' was not found in this contact directory",
-      code: "invalid_reference" as const,
-      identifier: "plan",
-    };
-    vi.mocked(lockAddedAttributeKeys).mockRejectedValue(new SegmentFilterKeyGoneError([issue]));
-
-    const { status, body: problemBody } = await problem(await call());
-
-    expect(status).toBe(422);
-    expect(problemBody.invalid_params).toEqual([issue]);
-    expect(createSharedSegment).not.toHaveBeenCalled();
-  });
-
-  test("answers the uniform 403 when the workspace left the directory", async () => {
-    vi.mocked(withWorkspaceDirectory).mockRejectedValue(new ContactDirectoryMissingError());
-    expect((await call()).status).toBe(403);
-  });
-
-  test("answers the uniform 403 when the segment is gone before it is read back", async () => {
-    const auditLog = {} as TV3AuditLog;
-    vi.mocked(readSegmentForReader).mockResolvedValue(null);
-
-    const { status, body: problemBody } = await problem(await call(auditLog));
-
-    expect(status).toBe(403);
-    expect(problemBody.code).toBe("forbidden");
-    // Committed, so still audited.
-    expect(auditLog.targetId).toBe(segmentId);
-  });
-
-  test("maps an unexpected refusal through failure", async () => {
-    const error = new Error("boom");
-    vi.mocked(createSharedSegment).mockRejectedValue(error);
-
-    expect((await call()).status).toBe(500);
-    expect(failure).toHaveBeenCalledWith(error, "create", expect.anything(), expect.anything());
-  });
-
-  test("keeps a description", async () => {
-    await createV3Segment({
-      ...baseContext,
-      contactDirectoryId: directoryId,
-      body: { ...body, description: "Top customers" },
-    });
-    expect(createSharedSegment).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({ description: "Top customers" })
-    );
-  });
-});
-
 describe("patchV3Segment", () => {
-  const before = { ...stored, title: "Before lock" };
-  const after = { ...stored, title: "Renamed" };
+  const before = { ...storedSegment, title: "Before lock" };
+  const after = { ...storedSegment, title: "Renamed" };
   const call = (body: Record<string, unknown>, auditLog?: TV3AuditLog) =>
     patchV3Segment({
       ...baseContext,
@@ -346,12 +138,14 @@ describe("patchV3Segment", () => {
 
   beforeEach(() => {
     runTransaction();
-    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) => (client ? before : stored));
+    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) =>
+      client ? before : storedSegment
+    );
     vi.mocked(hasUnwritableTargetedSurveys).mockResolvedValue(false);
     vi.mocked(getSurveyIdsTargetedThroughNesting).mockResolvedValue([]);
     vi.mocked(lockSharedSegmentOfDirectory).mockResolvedValue(true);
     vi.mocked(updateSegment).mockResolvedValue(after);
-    vi.mocked(readSegmentForReader).mockResolvedValue(resource as never);
+    vi.mocked(readSegmentForReader).mockResolvedValue(segmentResource);
   });
 
   test("renames under the segment lock, audits before and after, and answers 200", async () => {
@@ -360,11 +154,11 @@ describe("patchV3Segment", () => {
     const response = await call({ title: "Renamed" }, auditLog);
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(resource);
+    expect((await response.json()).data).toEqual(segmentResource);
     expect(readStoredSegment).toHaveBeenCalledWith(segmentId, directoryId);
     expect(referenceProblem).not.toHaveBeenCalled();
     expect(getSurveyIdsTargetedThroughNesting).not.toHaveBeenCalled();
-    expect(hasUnwritableTargetedSurveys).toHaveBeenCalledWith(stored.surveys, {
+    expect(hasUnwritableTargetedSurveys).toHaveBeenCalledWith(storedSegment.surveys, {
       workspaceScope: [workspaceId],
       actor,
       visibleSurveyWhere,
@@ -376,7 +170,7 @@ describe("patchV3Segment", () => {
     expect(updateSegment).toHaveBeenCalledWith(
       segmentId,
       { title: "Renamed" },
-      { connectedSurveyIds: stored.surveys },
+      { connectedSurveyIds: storedSegment.surveys },
       tx
     );
     expect(auditLog).toEqual({ organizationId, targetId: segmentId, oldObject: before, newObject: after });
@@ -424,20 +218,20 @@ describe("patchV3Segment", () => {
     expect(updateSegment).toHaveBeenCalledWith(
       segmentId,
       { title: "Renamed" },
-      { connectedSurveyIds: stored.surveys, expectedUpdatedAt: updatedAt },
+      { connectedSurveyIds: storedSegment.surveys, expectedUpdatedAt: updatedAt },
       tx
     );
   });
 
   test("answers the segment as it is, writing nothing, when nothing changes", async () => {
     const response = await call({
-      title: stored.title,
-      description: stored.description,
+      title: storedSegment.title,
+      description: storedSegment.description,
       filters: structuredClone(filtersA),
     });
 
     expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(resource);
+    expect((await response.json()).data).toEqual(segmentResource);
     expect(hasUnwritableTargetedSurveys).not.toHaveBeenCalled();
     expect(withWorkspaceDirectory).not.toHaveBeenCalled();
   });
@@ -458,10 +252,7 @@ describe("patchV3Segment", () => {
   });
 
   test("a filter change is checked against the stored filters, nesting surveys and the key lock", async () => {
-    vi.mocked(getSurveyIdsTargetedThroughNesting).mockResolvedValue([
-      "clsv0000000000000000000001",
-      "clsv0000000000000000000009",
-    ]);
+    vi.mocked(getSurveyIdsTargetedThroughNesting).mockResolvedValue([surveyId, "clsv0000000000000000000009"]);
     vi.mocked(prepareEditedSegmentFilters).mockResolvedValue(filtersB);
 
     const response = await call({ filters: filtersB });
@@ -470,10 +261,10 @@ describe("patchV3Segment", () => {
     expect(referenceProblem).toHaveBeenCalledWith(filtersB, filtersA, directoryId, expect.anything());
     expect(getSurveyIdsTargetedThroughNesting).toHaveBeenCalledWith(segmentId);
     expect(hasUnwritableTargetedSurveys).toHaveBeenCalledWith(
-      ["clsv0000000000000000000001", "clsv0000000000000000000009"],
+      [surveyId, "clsv0000000000000000000009"],
       expect.anything()
     );
-    expect(prepareEditedSegmentFilters).toHaveBeenCalledWith(filtersB, stored, {
+    expect(prepareEditedSegmentFilters).toHaveBeenCalledWith(filtersB, storedSegment, {
       workspaceScope: [workspaceId],
       actor,
       visibleSurveyWhere,
@@ -484,7 +275,7 @@ describe("patchV3Segment", () => {
     expect(updateSegment).toHaveBeenCalledWith(
       segmentId,
       { filters: filtersB },
-      { connectedSurveyIds: stored.surveys, expectedFilters: filtersA },
+      { connectedSurveyIds: storedSegment.surveys, expectedFilters: filtersA },
       tx
     );
   });
@@ -519,7 +310,9 @@ describe("patchV3Segment", () => {
   });
 
   test("answers 409 when the locked segment can't be read back", async () => {
-    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) => (client ? null : stored));
+    vi.mocked(readStoredSegment).mockImplementation(async (_id, _dir, client) =>
+      client ? null : storedSegment
+    );
     expect((await call({ title: "Renamed" })).status).toBe(409);
     expect(updateSegment).not.toHaveBeenCalled();
   });
@@ -564,7 +357,7 @@ describe("deleteV3Segment", () => {
   beforeEach(() => {
     runTransaction();
     vi.mocked(lockSharedSegmentOfDirectory).mockResolvedValue(true);
-    vi.mocked(deleteSegment).mockResolvedValue(stored);
+    vi.mocked(deleteSegment).mockResolvedValue(storedSegment);
   });
 
   test("deletes under the segment lock, audits it and answers 204", async () => {
@@ -579,7 +372,7 @@ describe("deleteV3Segment", () => {
     });
     expect(lockSharedSegmentOfDirectory).toHaveBeenCalledWith(tx, segmentId, directoryId);
     expect(deleteSegment).toHaveBeenCalledWith(segmentId, tx);
-    expect(auditLog).toEqual({ organizationId, targetId: segmentId, oldObject: stored });
+    expect(auditLog).toEqual({ organizationId, targetId: segmentId, oldObject: storedSegment });
   });
 
   test("passes the gate's refusal through", async () => {

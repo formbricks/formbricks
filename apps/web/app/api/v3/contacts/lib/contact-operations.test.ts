@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
+import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
 import { problemForbidden } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
@@ -15,8 +16,9 @@ import {
   createDirectoryContact,
   updateDirectoryContact,
 } from "@/modules/ee/contacts/lib/directory-contact-writes";
-import { V3_CONTACT_SELECT } from "../serializers";
+import { type TV3ContactRow, V3_CONTACT_SELECT } from "../serializers";
 import { createV3Contact, deleteV3Contact, getV3Contact, patchV3Contact } from "./contact-operations";
+import type { TV3CreateContactBody, TV3PatchContactBody } from "./write-schemas";
 
 vi.mock("server-only", () => ({}));
 
@@ -53,16 +55,16 @@ const workspaceId = "clws0000000000000000000001";
 const requestId = "req_1";
 const instance = "/api/v3/contact-directories/x/contacts";
 
-const access = {
+const access = (): TV3ContactDirectoryContents => ({
   contactDirectoryId,
   organizationId,
-  matchingKey: "email" as const,
+  matchingKey: "email",
   workspaceIds: [workspaceId, "clws0000000000000000000002"],
-};
+});
 
 const storedAt = new Date("2026-04-21T10:00:00.000Z");
 
-const contactRow = (email = "ada@example.com", updatedAt = storedAt) => ({
+const contactRow = (email = "ada@example.com", updatedAt = storedAt): TV3ContactRow => ({
   id: contactId,
   createdAt: storedAt,
   updatedAt,
@@ -87,8 +89,16 @@ const serialized = (email = "ada@example.com", updatedAt = storedAt) => ({
   attributes: [{ key: "email", name: "Email", dataType: "string", value: email }],
 });
 
-const newAuditLog = (): TV3AuditLog =>
-  ({ action: "created", targetType: "contact" }) as unknown as TV3AuditLog;
+const newAuditLog = (): TV3AuditLog => ({
+  action: "created",
+  targetType: "contact",
+  userId: "unknown",
+  userType: "api",
+  targetId: "unknown",
+  organizationId: "unknown",
+  status: "failure",
+  apiUrl: `http://localhost${instance}`,
+});
 
 const context = (auditLog?: TV3AuditLog) => ({
   authentication: null,
@@ -102,18 +112,15 @@ const forbidden = () => problemForbidden(requestId, undefined, instance);
 describe("contact operations", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.mocked(requireV3ContactDirectoryContentsWrite).mockResolvedValue({
-      ...access,
-      workspaceIds: [...access.workspaceIds],
-    } as never);
+    vi.mocked(requireV3ContactDirectoryContentsWrite).mockResolvedValue(access());
   });
 
   describe("createV3Contact", () => {
-    const create = (attributes: Record<string, unknown>, auditLog?: TV3AuditLog) =>
-      createV3Contact({ contactDirectoryId, body: { attributes } as never, ...context(auditLog) });
+    const create = (attributes: TV3CreateContactBody["attributes"], auditLog?: TV3AuditLog) =>
+      createV3Contact({ contactDirectoryId, body: { attributes }, ...context(auditLog) });
 
     test("creates in strict mode through the first authorized workspace and audits the contact", async () => {
-      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: true, data: contactRow() } as never);
+      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: true, data: contactRow() });
       const auditLog = newAuditLog();
 
       const response = await create({ email: "ada@example.com" }, auditLog);
@@ -143,7 +150,7 @@ describe("contact operations", () => {
     });
 
     test("the write reads the created contact back in its transaction", async () => {
-      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: true, data: contactRow() } as never);
+      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: true, data: contactRow() });
       await create({ email: "ada@example.com" });
 
       const { read } = vi.mocked(createDirectoryContact).mock.calls[0][0];
@@ -171,7 +178,7 @@ describe("contact operations", () => {
       expect(createDirectoryContact).not.toHaveBeenCalled();
     });
 
-    test.each([
+    test.each<[string, TDirectoryContactWriteRefusal, number, Record<string, unknown>]>([
       [
         "identity_required",
         { reason: "identity_required", key: "email" },
@@ -205,8 +212,8 @@ describe("contact operations", () => {
         422,
         { invalid_params: [{ name: "attributes.seats", reason: "Not a number" }] },
       ],
-    ] as const)("a %s refusal is answered %i", async (_name, refusal, status, body) => {
-      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: false, refusal } as never);
+    ])("a %s refusal is answered %i", async (_name, refusal, status, body) => {
+      vi.mocked(createDirectoryContact).mockResolvedValue({ ok: false, refusal });
       const auditLog = newAuditLog();
 
       // An empty identity is the shared write's refusal, not this operation's own check.
@@ -238,7 +245,7 @@ describe("contact operations", () => {
 
   describe("getV3Contact", () => {
     test("returns the contact of the directory after a read gate", async () => {
-      vi.mocked(prisma.contact.findFirst).mockResolvedValue(contactRow() as never);
+      vi.mocked(prisma.contact.findFirst, { partial: true }).mockResolvedValue(contactRow());
 
       const response = await getV3Contact({ contactDirectoryId, contactId, ...context() });
 
@@ -285,15 +292,15 @@ describe("contact operations", () => {
   });
 
   describe("patchV3Contact", () => {
-    const patch = (body: Record<string, unknown>, auditLog?: TV3AuditLog) =>
-      patchV3Contact({ contactDirectoryId, contactId, body: body as never, ...context(auditLog) });
+    const patch = (body: TV3PatchContactBody, auditLog?: TV3AuditLog) =>
+      patchV3Contact({ contactDirectoryId, contactId, body, ...context(auditLog) });
 
     test("merges the attributes and audits the contact before and after", async () => {
       const savedAt = new Date("2026-04-22T10:00:00.000Z");
       vi.mocked(updateDirectoryContact).mockResolvedValue({
         ok: true,
         data: { before: contactRow(), after: contactRow("grace@example.com", savedAt) },
-      } as never);
+      });
       const auditLog = newAuditLog();
 
       const response = await patch({ attributes: { email: "grace@example.com" } }, auditLog);
@@ -320,7 +327,7 @@ describe("contact operations", () => {
       vi.mocked(updateDirectoryContact).mockResolvedValue({
         ok: true,
         data: { before: contactRow(), after: contactRow() },
-      } as never);
+      });
 
       await patch({ attributes: { plan: "pro" }, expectedUpdatedAt: storedAt.toISOString() });
 
@@ -350,8 +357,8 @@ describe("contact operations", () => {
     test("a contact outside the directory answers the uniform 403", async () => {
       vi.mocked(updateDirectoryContact).mockResolvedValue({
         ok: false,
-        refusal: { reason: "contact_not_found" } satisfies TDirectoryContactWriteRefusal,
-      } as never);
+        refusal: { reason: "contact_not_found" },
+      });
 
       const response = await patch({ attributes: { plan: "pro" } });
 
@@ -363,8 +370,8 @@ describe("contact operations", () => {
       const current = new Date("2026-04-23T10:00:00.000Z");
       vi.mocked(updateDirectoryContact).mockResolvedValue({
         ok: false,
-        refusal: { reason: "stale", currentUpdatedAt: current } satisfies TDirectoryContactWriteRefusal,
-      } as never);
+        refusal: { reason: "stale", currentUpdatedAt: current },
+      });
       const auditLog = newAuditLog();
 
       const response = await patch(
@@ -385,8 +392,8 @@ describe("contact operations", () => {
     test("removing the identity (null) is left to the shared write's refusal", async () => {
       vi.mocked(updateDirectoryContact).mockResolvedValue({
         ok: false,
-        refusal: { reason: "identity_required", key: "email" } satisfies TDirectoryContactWriteRefusal,
-      } as never);
+        refusal: { reason: "identity_required", key: "email" },
+      });
 
       const response = await patch({ attributes: { email: null } });
 

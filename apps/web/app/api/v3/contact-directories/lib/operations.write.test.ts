@@ -3,7 +3,7 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
 import { requireV3ContactDirectoriesAccess } from "@/app/api/v3/lib/organization-access";
-import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
+import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import {
   ContactDirectoryArchiveHasWorkspacesError,
@@ -14,22 +14,37 @@ import {
   createContactDirectory,
   getContactDirectory,
   getContactDirectoryOrganizationId,
-  listContactDirectoriesPage,
   updateContactDirectory,
 } from "@/modules/ee/contacts/directories/lib/directory-service";
 import {
+  auditLog,
+  authentication,
+  contactDirectoryId,
+  context,
+  directory,
+  directorySave,
+  forbidden,
+  grantAccess,
+  grantDirectory,
+  instance,
+  notEntitled,
+  organizationId,
+  otherWorkspaceId,
+  requestId,
+  userId,
+  workspaceId,
+} from "./__fixtures__/contact-directory-operations";
+import {
   archiveV3ContactDirectory,
   createV3ContactDirectory,
-  getV3ContactDirectory,
-  listV3ContactDirectories,
   patchV3ContactDirectory,
   restoreV3ContactDirectory,
 } from "./operations";
 
 vi.mock("server-only", () => ({}));
 
-// The real permission, licence and service behaviour is proven by `operations.integration.test.ts` and
-// `write-operations.integration.test.ts`; here they are seams.
+// The real permission, licence and service behaviour is proven by `write-operations.integration.test.ts`;
+// here they are seams.
 vi.mock("@/app/api/v3/lib/organization-access", () => ({
   requireV3ContactDirectoriesAccess: vi.fn(),
 }));
@@ -44,187 +59,12 @@ vi.mock("@/modules/ee/contacts/directories/lib/directory-service", () => ({
   updateContactDirectory: vi.fn(),
 }));
 
-// Cursors bind to a fingerprint; the global setup fakes createHash, which would make every fingerprint equal.
-vi.mock("node:crypto", async (importOriginal) => await importOriginal<typeof import("node:crypto")>());
-vi.mock("crypto", async (importOriginal) => await importOriginal<typeof import("crypto")>());
-
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn() })) },
 }));
 
-const organizationId = "clorg123456789012345678901";
-const contactDirectoryId = "clcd1234567890123456789012";
-const workspaceId = "clws1234567890123456789012";
-const otherWorkspaceId = "clws2234567890123456789012";
-const authentication = { user: { id: "clus1234567890123456789012" } } as unknown as TV3Authentication;
-const requestId = "req_1";
-const instance = "/api/v3/contact-directories";
-
-const directory = {
-  id: contactDirectoryId,
-  name: "Customers",
-  matchingKey: "email",
-  isArchived: false,
-  createdAt: "2026-04-21T10:00:00.000Z",
-  updatedAt: "2026-04-21T10:00:00.000Z",
-  workspaces: [{ id: workspaceId, name: "Main" }],
-};
-
-const context = () => ({ authentication, requestId, instance });
-const auditLog = () => ({ organizationId: "", targetId: "" }) as unknown as TV3AuditLog;
-const forbidden = () => new Response("refused", { status: 403 });
-const notEntitled = () => new Response("not entitled", { status: 403 });
-
-const grantAccess = () => vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue({ organizationId });
-const grantDirectory = () => {
-  vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-  grantAccess();
-  vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
-};
-
 beforeEach(() => {
   vi.resetAllMocks();
-});
-
-describe("listV3ContactDirectories", () => {
-  const list = (query: { limit: number; cursor?: string }) =>
-    listV3ContactDirectories({ ...context(), query: { organizationId, ...query } });
-
-  test("returns the organization's page and a cursor that reads the next one", async () => {
-    grantAccess();
-    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
-    const second = { ...directory, id: "clcd2234567890123456789012", createdAt: "2026-04-22T10:00:00.000Z" };
-    vi.mocked(listContactDirectoriesPage).mockResolvedValueOnce([directory, second] as never);
-
-    const first = await list({ limit: 1 });
-
-    expect(first.status).toBe(200);
-    const body = await first.json();
-    expect(body.data).toEqual([directory]);
-    expect(body.meta.limit).toBe(1);
-    expect(typeof body.meta.nextCursor).toBe("string");
-    expect(requireV3ContactDirectoriesAccess).toHaveBeenCalledWith(
-      authentication,
-      organizationId,
-      "read",
-      requestId,
-      instance
-    );
-    expect(listContactDirectoriesPage).toHaveBeenCalledWith({ organizationId, limit: 1, after: null });
-
-    vi.mocked(listContactDirectoriesPage).mockResolvedValueOnce([second] as never);
-    const next = await list({ limit: 1, cursor: body.meta.nextCursor });
-
-    expect(next.status).toBe(200);
-    expect((await next.json()).meta.nextCursor).toBeNull();
-    expect(listContactDirectoriesPage).toHaveBeenLastCalledWith({
-      organizationId,
-      limit: 1,
-      after: { createdAt: new Date("2026-04-21T10:00:00.000Z"), id: contactDirectoryId },
-    });
-  });
-
-  test("a malformed cursor is a 400 naming the cursor, before any read", async () => {
-    grantAccess();
-    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
-
-    const response = await list({ limit: 10, cursor: "%%%%" });
-
-    expect(response.status).toBe(400);
-    const body = await response.json();
-    expect(body.invalid_params).toEqual([{ name: "cursor", reason: "The cursor is invalid." }]);
-    expect(listContactDirectoriesPage).not.toHaveBeenCalled();
-  });
-
-  test("a refused permission answers as is and reads nothing", async () => {
-    const refused = forbidden();
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue(refused);
-
-    expect(await list({ limit: 10 })).toBe(refused);
-    expect(assertV3ContactsEnabled).not.toHaveBeenCalled();
-    expect(listContactDirectoriesPage).not.toHaveBeenCalled();
-  });
-
-  test("an organization without the Contacts licence gets the licence refusal", async () => {
-    grantAccess();
-    const refusal = notEntitled();
-    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(refusal);
-
-    expect(await list({ limit: 10 })).toBe(refusal);
-    expect(listContactDirectoriesPage).not.toHaveBeenCalled();
-  });
-
-  test("a database failure is a 500", async () => {
-    grantAccess();
-    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
-    vi.mocked(listContactDirectoriesPage).mockRejectedValue(new DatabaseError("down"));
-
-    expect((await list({ limit: 10 })).status).toBe(500);
-  });
-});
-
-describe("getV3ContactDirectory", () => {
-  const get = () => getV3ContactDirectory({ ...context(), contactDirectoryId });
-
-  test("returns the directory read in its own organization", async () => {
-    grantDirectory();
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
-
-    const response = await get();
-
-    expect(response.status).toBe(200);
-    expect((await response.json()).data).toEqual(directory);
-    expect(requireV3ContactDirectoriesAccess).toHaveBeenCalledWith(
-      authentication,
-      organizationId,
-      "read",
-      requestId,
-      instance
-    );
-    expect(getContactDirectory).toHaveBeenCalledWith(organizationId, contactDirectoryId);
-  });
-
-  test("an unknown directory is a 403 before any permission check", async () => {
-    vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(null);
-
-    const response = await get();
-
-    expect(response.status).toBe(403);
-    expect((await response.json()).code).toBe("forbidden");
-    expect(requireV3ContactDirectoriesAccess).not.toHaveBeenCalled();
-  });
-
-  test("a refused permission answers before the licence is checked", async () => {
-    vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    const refused = forbidden();
-    vi.mocked(requireV3ContactDirectoriesAccess).mockResolvedValue(refused);
-
-    expect(await get()).toBe(refused);
-    expect(assertV3ContactsEnabled).not.toHaveBeenCalled();
-  });
-
-  test("an organization without the licence gets the licence refusal", async () => {
-    vi.mocked(getContactDirectoryOrganizationId).mockResolvedValue(organizationId);
-    grantAccess();
-    const refusal = notEntitled();
-    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(refusal);
-
-    expect(await get()).toBe(refusal);
-    expect(getContactDirectory).not.toHaveBeenCalled();
-  });
-
-  test("a directory gone between the checks and the read is a 403", async () => {
-    grantDirectory();
-    vi.mocked(getContactDirectory).mockResolvedValue(null);
-
-    expect((await get()).status).toBe(403);
-  });
-
-  test("an unexpected failure is a 500", async () => {
-    vi.mocked(getContactDirectoryOrganizationId).mockRejectedValue(new Error("boom"));
-
-    expect((await get()).status).toBe(500);
-  });
 });
 
 describe("createV3ContactDirectory", () => {
@@ -232,11 +72,11 @@ describe("createV3ContactDirectory", () => {
 
   test("creates the directory, links the managed workspaces and audits it", async () => {
     grantAccess();
-    vi.mocked(getV3AuthorizationActor).mockReturnValue({ type: "user", id: "clus1234567890123456789012" });
+    vi.mocked(getV3AuthorizationActor).mockReturnValue({ type: "user", id: userId });
     vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockResolvedValue([workspaceId, otherWorkspaceId]);
     vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
     vi.mocked(createContactDirectory).mockResolvedValue({ id: contactDirectoryId });
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
+    vi.mocked(getContactDirectory).mockResolvedValue(directory);
     const log = auditLog();
 
     const response = await createV3ContactDirectory({
@@ -256,7 +96,7 @@ describe("createV3ContactDirectory", () => {
       instance
     );
     expect(lookupAuthorizedWorkspaceIdsAmong).toHaveBeenCalledWith(
-      { type: "user", id: "clus1234567890123456789012" },
+      { type: "user", id: userId },
       "manage",
       expect.any(Promise)
     );
@@ -281,7 +121,7 @@ describe("createV3ContactDirectory", () => {
     grantAccess();
     vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
     vi.mocked(createContactDirectory).mockResolvedValue({ id: contactDirectoryId });
-    vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, workspaces: [] } as never);
+    vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, workspaces: [] });
 
     const response = await createV3ContactDirectory({ ...context(), body });
 
@@ -366,17 +206,14 @@ describe("createV3ContactDirectory", () => {
 });
 
 describe("patchV3ContactDirectory", () => {
-  const change = {
-    previous: { name: "Customers" },
-    next: { name: "Clients" },
-  };
+  const change = directorySave({}, { name: "Clients" });
   const patch = (body: Record<string, unknown>, log?: TV3AuditLog) =>
     patchV3ContactDirectory({ ...context(), auditLog: log, contactDirectoryId, body });
 
   test("renames the directory under expectedUpdatedAt and audits the change", async () => {
     grantDirectory();
-    vi.mocked(updateContactDirectory).mockResolvedValue(change as never);
-    vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, name: "Clients" } as never);
+    vi.mocked(updateContactDirectory).mockResolvedValue(change);
+    vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, name: "Clients" });
     const log = auditLog();
 
     const response = await patch({ name: "Clients", expectedUpdatedAt: "2026-04-21T10:00:00.000Z" }, log);
@@ -408,8 +245,8 @@ describe("patchV3ContactDirectory", () => {
 
   test("matchingKey and isArchived sent back unchanged are accepted", async () => {
     grantDirectory();
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
-    vi.mocked(updateContactDirectory).mockResolvedValue(change as never);
+    vi.mocked(getContactDirectory).mockResolvedValue(directory);
+    vi.mocked(updateContactDirectory).mockResolvedValue(change);
 
     const response = await patch({ name: "Clients", matchingKey: "email", isArchived: false });
 
@@ -421,7 +258,7 @@ describe("patchV3ContactDirectory", () => {
 
   test("a changed matchingKey or isArchived is a 422 read_only_field and nothing is written", async () => {
     grantDirectory();
-    vi.mocked(getContactDirectory).mockResolvedValue(directory as never);
+    vi.mocked(getContactDirectory).mockResolvedValue(directory);
 
     const response = await patch({ matchingKey: "userId", isArchived: true });
 
@@ -470,7 +307,7 @@ describe("patchV3ContactDirectory", () => {
 });
 
 describe("archiveV3ContactDirectory and restoreV3ContactDirectory", () => {
-  const change = { previous: { isArchived: false }, next: { isArchived: true } };
+  const change = directorySave({ workspaceIds: [] }, { isArchived: true, workspaceIds: [] });
 
   test.each([
     ["archive", archiveV3ContactDirectory, true],
@@ -479,8 +316,8 @@ describe("archiveV3ContactDirectory and restoreV3ContactDirectory", () => {
     "%s sets the archive state, audits it and returns the directory",
     async (_name, run, isArchived) => {
       grantDirectory();
-      vi.mocked(updateContactDirectory).mockResolvedValue(change as never);
-      vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, isArchived } as never);
+      vi.mocked(updateContactDirectory).mockResolvedValue(change);
+      vi.mocked(getContactDirectory).mockResolvedValue({ ...directory, isArchived });
       const log = auditLog();
 
       const response = await run({ ...context(), auditLog: log, contactDirectoryId });
@@ -522,7 +359,7 @@ describe("archiveV3ContactDirectory and restoreV3ContactDirectory", () => {
 
   test("a directory gone after the write is a 403", async () => {
     grantDirectory();
-    vi.mocked(updateContactDirectory).mockResolvedValue(change as never);
+    vi.mocked(updateContactDirectory).mockResolvedValue(change);
     vi.mocked(getContactDirectory).mockResolvedValue(null);
 
     expect((await archiveV3ContactDirectory({ ...context(), contactDirectoryId })).status).toBe(403);
