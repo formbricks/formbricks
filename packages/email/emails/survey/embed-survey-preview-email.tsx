@@ -30,6 +30,8 @@ export function EmbedSurveyPreviewEmail({
           <b>{t("emails.embed_survey_preview_email_didnt_request")}</b>{" "}
           {t("emails.embed_survey_preview_email_fight_spam")}
         </Text>
+        {/* Markup from our own embed template renderer, mailed to the requesting user's own address. */}
+        {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}
         <div className="text-sm" dangerouslySetInnerHTML={{ __html: html }} />
         <Text className="text-center text-sm text-slate-700">
           {t("emails.embed_survey_preview_email_workspace_id")}: {workspaceId}

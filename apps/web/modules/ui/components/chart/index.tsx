@@ -297,6 +297,8 @@ const ChartStyle = ({ id, config }: Readonly<{ id: string; config: ChartConfig }
     return null;
   }
 
+  // CSS built from fixed palette colours and the chart's series keys; the <style> carries the request's nonce.
+  // nosemgrep: javascript.react.dangerouslysetinnerhtml
   return (
     <style
       nonce={nonce}
