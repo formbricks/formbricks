@@ -472,10 +472,12 @@ const upsertPrivateSegment = async ({
   const upsert = () =>
     prisma.$transaction(async (tx) => {
       if (directoryId) {
+        // The stored filters are re-read under the segment's row lock, not taken from `existing`. A shared
+        // segment holding the title is never rewritten (the create below clashes), so it exempts nothing.
         await holdSegmentFilterAttributeKeys(tx, {
           directoryId,
           filters,
-          storedFilters: existing?.isPrivate ? (existing.filters as TBaseFilters) : [],
+          segmentId: existing?.isPrivate ? existing.id : undefined,
         });
       }
       return tx.segment.upsert({
@@ -1103,11 +1105,7 @@ export const updateSegment = async (
     const { directoryId } = currentSegment;
     const write = async (tx: Prisma.TransactionClient) => {
       if (data.filters && directoryId) {
-        await holdSegmentFilterAttributeKeys(tx, {
-          directoryId,
-          filters: data.filters,
-          storedFilters: currentSegment.filters,
-        });
+        await holdSegmentFilterAttributeKeys(tx, { directoryId, filters: data.filters, segmentId });
       }
       return tx.segment.update({
         where: guardedSegmentWhere(segmentId, guards),

@@ -109,4 +109,60 @@ describe("holdSegmentFilterAttributeKeys (ENG-7746)", () => {
       })
     ).resolves.toBeUndefined();
   });
+
+  /** A transaction whose segment row read returns `stored` (the row's filters) and whose key read finds `present`. */
+  const txWithSegment = (stored: TBaseFilters | null, present: string[]) => {
+    const keys = txWith(present).$queryRaw;
+    return {
+      $queryRaw: vi.fn(async (sql: TemplateStringsArray, ...values: unknown[]) =>
+        sql.join("?").includes('FROM "Segment"')
+          ? stored === null
+            ? []
+            : [{ filters: stored }]
+          : keys(sql, values[0] as string, values[1] as string[])
+      ),
+    };
+  };
+
+  test("takes the stored filters from the segment's row, locked before the keys", async () => {
+    const tx = txWithSegment(tree(attribute("legacy")), []);
+
+    await expect(
+      holdSegmentFilterAttributeKeys(tx as never, {
+        directoryId: "dir_1",
+        filters: tree(attribute("legacy")),
+        segmentId: "seg_1",
+      })
+    ).resolves.toBeUndefined();
+
+    const [rowLock, keyLock] = tx.$queryRaw.mock.calls;
+    expect(rowLock[0].join("?")).toMatch(/FROM "Segment" WHERE "id" = \? FOR UPDATE/);
+    expect(rowLock[1]).toBe("seg_1");
+    expect(keyLock[0].join("?")).toContain("FOR KEY SHARE");
+  });
+
+  test("refuses a gone key a concurrent save dropped from the row, whatever the caller read earlier", async () => {
+    // The row no longer names `legacy` (a save dropped it and a delete removed the key since).
+    const tx = txWithSegment(tree(attribute("plan")), ["plan"]);
+
+    await expect(
+      holdSegmentFilterAttributeKeys(tx as never, {
+        directoryId: "dir_1",
+        filters: tree(attribute("legacy")),
+        segmentId: "seg_1",
+      })
+    ).rejects.toEqual(
+      new InvalidInputError("Contact attribute key 'legacy' was not found in this contact directory")
+    );
+  });
+
+  test("exempts nothing when the segment's row is gone", async () => {
+    await expect(
+      holdSegmentFilterAttributeKeys(txWithSegment(null, []) as never, {
+        directoryId: "dir_1",
+        filters: tree(attribute("legacy")),
+        segmentId: "seg_1",
+      })
+    ).rejects.toBeInstanceOf(InvalidInputError);
+  });
 });

@@ -124,14 +124,32 @@ export const lockSegmentFilterAttributeKeys = async (
 };
 
 /**
+ * The filters `segmentId` stores, read under a `FOR UPDATE` lock on its row held until the commit; none
+ * when the row is gone. A write that exempts keys its segment already names takes them from here, not
+ * from a read before its transaction: a save that dropped a key and a delete of it could both commit in
+ * between, and the stale read would then let this write store the gone key again.
+ */
+const lockStoredSegmentFilters = async (
+  tx: Prisma.TransactionClient,
+  segmentId: string
+): Promise<TBaseFilters> => {
+  const [row] = await tx.$queryRaw<{ filters: TBaseFilters }[]>`
+    SELECT "filters" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+  return row?.filters ?? [];
+};
+
+/**
  * {@link lockSegmentFilterAttributeKeys} for the app's segment writes (`createSegment`, `updateSegment`):
  * a key the write adds that is gone refuses it with `InvalidInputError`, which the internal routes answer 422.
+ * `segmentId` is the segment the write rewrites (none for a new one): its row is locked first and its stored
+ * filters read under that lock (the segment row, then the keys, as the v3 segment update locks them).
  */
 export const holdSegmentFilterAttributeKeys = async (
   tx: Prisma.TransactionClient,
-  args: { directoryId: string; filters: TBaseFilters; storedFilters?: TBaseFilters }
+  { directoryId, filters, segmentId }: { directoryId: string; filters: TBaseFilters; segmentId?: string }
 ): Promise<void> => {
-  const [gone] = await lockSegmentFilterAttributeKeys(tx, args);
+  const storedFilters = segmentId ? await lockStoredSegmentFilters(tx, segmentId) : [];
+  const [gone] = await lockSegmentFilterAttributeKeys(tx, { directoryId, filters, storedFilters });
   if (gone) {
     throw new InvalidInputError(
       `Contact attribute key '${gone.value}' was not found in this contact directory`

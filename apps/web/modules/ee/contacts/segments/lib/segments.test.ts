@@ -2201,6 +2201,10 @@ describe("Segment Service Tests", () => {
     const keysFound = (...keys: string[]) =>
       vi.mocked(prisma.$queryRaw).mockResolvedValueOnce(keys.map((key) => ({ key })) as never);
     const lockedKeys = () => vi.mocked(prisma.$queryRaw).mock.calls.at(-1)?.slice(1);
+    /** The segment row the write rewrites, read `FOR UPDATE` before its keys: `stored` is what it holds now. */
+    const segmentRowHolds = (stored: unknown) =>
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ filters: stored }] as never);
+    const rowLock = () => vi.mocked(prisma.$queryRaw).mock.calls[0];
 
     beforeEach(() => {
       vi.mocked(prisma.$queryRaw).mockReset();
@@ -2231,6 +2235,7 @@ describe("Segment Service Tests", () => {
     });
 
     test("a survey's private save keeps a gone key its stored filters already name", async () => {
+      segmentRowHolds(planFilters);
       keysFound();
       vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({
         id: segmentId,
@@ -2247,11 +2252,36 @@ describe("Segment Service Tests", () => {
         filters: planFilters,
       });
 
+      expect(rowLock().slice(1)).toEqual([segmentId]);
       expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
       expect(prisma.segment.upsert).toHaveBeenCalled();
     });
 
+    test("a survey's private save refuses a gone key a concurrent save dropped, read before its transaction", async () => {
+      // Read before the transaction, the segment still named `plan`; its row, locked, no longer does.
+      segmentRowHolds([]);
+      keysFound();
+      vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({
+        id: segmentId,
+        isPrivate: true,
+        filters: planFilters,
+      } as never);
+      vi.mocked(prisma.segment.upsert).mockClear();
+
+      await expect(
+        createSegment({
+          ...mockSegmentCreateInput,
+          title: surveyId,
+          isPrivate: true,
+          surveyId,
+          filters: planFilters,
+        })
+      ).rejects.toThrow("Contact attribute key 'plan' was not found in this contact directory");
+      expect(prisma.segment.upsert).not.toHaveBeenCalled();
+    });
+
     test("an update changing the filters runs in a transaction of its own and holds them", async () => {
+      segmentRowHolds([]);
       keysFound("plan");
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
       vi.mocked(prisma.segment.update).mockResolvedValue(mockSegmentPrisma);
@@ -2259,18 +2289,23 @@ describe("Segment Service Tests", () => {
       await updateSegment(segmentId, { filters: planFilters });
 
       expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(rowLock().slice(1)).toEqual([segmentId]);
       expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
     });
 
     test("an update in a caller's transaction holds them there, and a rename locks nothing", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
       const tx = {
-        $queryRaw: vi.fn().mockResolvedValue([{ key: "plan" }]),
+        $queryRaw: vi
+          .fn()
+          .mockResolvedValueOnce([{ filters: [] }])
+          .mockResolvedValueOnce([{ key: "plan" }]),
         segment: { update: vi.fn().mockResolvedValue(mockSegmentPrisma) },
       };
 
       await updateSegment(segmentId, { filters: planFilters }, {}, tx as never);
-      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      // The segment's row, then its keys.
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
       expect(tx.segment.update).toHaveBeenCalledTimes(1);
 
       vi.mocked(prisma.segment.update).mockResolvedValue(mockSegmentPrisma);
