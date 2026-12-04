@@ -149,7 +149,7 @@ export const getSegmentsByIds = async (
   segmentIds: string[],
   workspaceId: string,
   client: Prisma.TransactionClient = prisma
-): Promise<{ id: string; isPrivate: boolean; filters: TBaseFilters }[]> => {
+): Promise<{ id: string; filters: TBaseFilters }[]> => {
   validateInputs([segmentIds, z.array(ZId)], [workspaceId, ZId]);
   try {
     const directory = await getWorkspaceContactDirectory(workspaceId);
@@ -162,19 +162,59 @@ export const getSegmentsByIds = async (
           ? whereSegmentsOfWorkspace(workspaceId, directory.id)
           : { workspaceId, directoryId: null }),
       },
-      select: { id: true, isPrivate: true, filters: true },
+      select: { id: true, filters: true },
     });
-    return segments.map((segment) => ({
-      id: segment.id,
-      isPrivate: segment.isPrivate,
-      filters: segment.filters as TBaseFilters,
-    }));
+    return segments.map((segment) => ({ id: segment.id, filters: segment.filters as TBaseFilters }));
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);
     }
 
     throw error;
+  }
+};
+
+/**
+ * ENG-7756: whether any of `segmentIds` is a private segment that shares, or can come to share, a contact
+ * directory with the workspace's segments, whichever workspace's survey it targets. A workspace joining a
+ * directory brings its directoryless segments with their ids (`adoptDirectorylessRows`, as the one-time
+ * directory backfill did), and nothing moves a segment from one directory to another, so that is:
+ * - any private segment of the workspace's directory;
+ * - any directoryless one of a workspace of its organization (either workspace may join the other's
+ *   directory, or both the same one);
+ * - while the workspace has no directory, any private segment of its organization's directories (it may
+ *   join one, bringing the nesting segment).
+ * A private segment of another directory, or of another organization, is accepted as any unknown id is:
+ * survey copy carries such references across directories. Unlike `getSegmentsByIds`, not scoped to what
+ * the workspace sees: another workspace's private segment is one survey's targeting all the same. One
+ * query, on `client`, that answers yes or no, so nothing of a segment the workspace can't see leaves it.
+ */
+export const hasReachablePrivateSegment = async (
+  segmentIds: string[],
+  workspaceId: string,
+  client: Prisma.TransactionClient = prisma
+): Promise<boolean> => {
+  validateInputs([segmentIds, z.array(ZId)], [workspaceId, ZId]);
+  try {
+    const privateSegment = await client.segment.findFirst({
+      where: {
+        id: { in: segmentIds },
+        isPrivate: true,
+        OR: [
+          { directory: { workspaces: { some: { id: workspaceId } } } },
+          { directoryId: null, workspace: { organization: { workspaces: { some: { id: workspaceId } } } } },
+          {
+            directory: {
+              organization: { workspaces: { some: { id: workspaceId, contactDirectoryId: null } } },
+            },
+          },
+        ],
+      },
+      select: { id: true },
+    });
+    return privateSegment !== null;
+  } catch (error) {
+    return rethrowAsDatabaseError(error);
   }
 };
 

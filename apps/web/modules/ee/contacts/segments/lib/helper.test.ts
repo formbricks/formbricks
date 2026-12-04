@@ -24,6 +24,7 @@ import {
   getSegment,
   getSegmentInWorkspace,
   getSegmentsByIds,
+  hasReachablePrivateSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 
 /** The batched lookup's arguments, as the code under test builds them. */
@@ -46,6 +47,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   getSegment: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getSegmentsByIds: vi.fn(),
+  hasReachablePrivateSegment: vi.fn(),
 }));
 
 describe("checkForRecursiveSegmentFilter", () => {
@@ -87,7 +89,7 @@ describe("checkForRecursiveSegmentFilter", () => {
     const differentSegmentId = "segment-456";
 
     vi.mocked(getSegmentsByIds).mockResolvedValue([
-      { isPrivate: false, id: differentSegmentId, filters: [attributeFilter] as unknown as TBaseFilters },
+      { id: differentSegmentId, filters: [attributeFilter] as unknown as TBaseFilters },
     ]);
 
     await expect(
@@ -109,7 +111,6 @@ describe("checkForRecursiveSegmentFilter", () => {
     vi.mocked(getSegmentsByIds).mockResolvedValueOnce([
       {
         id: nestedSegmentId,
-        isPrivate: false,
         // The reference back to the original segment sits inside a group.
         filters: [
           { id: "group-1", connector: null, resource: [segmentReference(originalSegmentId)] },
@@ -139,7 +140,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentIdC]: [segmentReference(segmentIdA)] as unknown as TBaseFilters,
     };
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: filtersById[id] }))
+      ids.map((id) => ({ id, filters: filtersById[id] }))
     );
 
     await expect(
@@ -161,7 +162,7 @@ describe("checkForRecursiveSegmentFilter", () => {
     const second = "segment-C";
 
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: [] as unknown as TBaseFilters }))
+      ids.map((id) => ({ id, filters: [] as unknown as TBaseFilters }))
     );
 
     await checkForRecursiveSegmentFilter(
@@ -184,7 +185,7 @@ describe("checkForRecursiveSegmentFilter", () => {
       [segmentB]: [segmentReference(segmentA)] as unknown as TBaseFilters,
     };
     vi.mocked(getSegmentsByIds).mockImplementation(async (ids) =>
-      ids.map((id) => ({ id, isPrivate: false, filters: filtersById[id] }))
+      ids.map((id) => ({ id, filters: filtersById[id] }))
     );
 
     await expect(
@@ -221,7 +222,6 @@ describe("checkForRecursiveSegmentFilter", () => {
         .filter((id) => id === existing)
         .map((id) => ({
           id,
-          isPrivate: false,
           filters: [segmentReference(segmentId)] as unknown as TBaseFilters,
         }))
     );
@@ -918,16 +918,16 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
   });
 
   test("refuses a reference the write adds to a private segment", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: PRIVATE, isPrivate: true, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
       assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], [], WORKSPACE_ID)
     ).rejects.toThrow(new InvalidInputError("A segment filter can't use a survey's own targeting segment"));
-    expect(getSegmentsByIds).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, undefined);
   });
 
   test("counts a malformed node the database would count as a nesting", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: PRIVATE, isPrivate: true, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
       assertNoAddedPrivateSegmentReferences([{ type: "segment", segmentId: PRIVATE }], [], WORKSPACE_ID)
@@ -935,7 +935,7 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
   });
 
   test("accepts a reference to a shared segment", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: SHARED, isPrivate: false, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(false);
 
     await expect(
       assertNoAddedPrivateSegmentReferences([segmentReference(SHARED)], [], WORKSPACE_ID)
@@ -948,19 +948,19 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     await expect(
       assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], stored, WORKSPACE_ID)
     ).resolves.toBeUndefined();
-    expect(getSegmentsByIds).not.toHaveBeenCalled();
+    expect(hasReachablePrivateSegment).not.toHaveBeenCalled();
   });
 
   test("checks only the added references that can be segment ids, in one query", async () => {
-    vi.mocked(getSegmentsByIds).mockResolvedValue([{ id: SHARED, isPrivate: false, filters: [] }]);
+    vi.mocked(hasReachablePrivateSegment).mockResolvedValue(false);
 
     await assertNoAddedPrivateSegmentReferences(
       [segmentReference(PRIVATE), segmentReference(SHARED), segmentReference("not an id")],
       [segmentReference(PRIVATE)],
       WORKSPACE_ID
     );
-    expect(getSegmentsByIds).toHaveBeenCalledTimes(1);
-    expect(getSegmentsByIds).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledTimes(1);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, undefined);
   });
 });
 
