@@ -15,7 +15,7 @@
  * ({@link OAUTH_QUERY_MAX_FIELDS}). JSON inside another encoding — a JWT payload such as `id_token_hint` —
  * is not inspected: Better Auth decodes those without a schema or a per-entry loop.
  *
- * Checked against @better-auth/oauth-provider 1.7.0–1.7.15 and better-call 1.4: none of them bounds these
+ * Checked against @better-auth/oauth-provider 1.7.0–1.7.29 and better-call 1.4: none of them bounds these
  * collections. Re-check the named values below ({@link isOversizedNamedValue}) on every upgrade.
  */
 export const AUTH_REQUEST_MAX_ENTRIES = 100;

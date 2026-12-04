@@ -9,7 +9,7 @@
 # releases (a new .nvmrc version), not as OS package upgrades. Node trusts its bundled list, not the OS
 # store; that list also blocks the compromised eMudhra intermediates (ENG-4065), and NODE_EXTRA_CA_CERTS
 # adds private CAs on top.
-FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13f29df8ef8d1856b8820bc AS base
+FROM node:26.13.1-trixie-slim@sha256:abe7e5a82b61a8ef67b315b85497c9e65173387ccf2f4a029248184b8e020be5 AS base
 
 # The runtime gets only the node binary: no npm, npx, corepack or yarn. libatomic1 is the one library the
 # binary links that Debian's slim image lacks. Prisma's schema engine, which runs the migrations, is a
@@ -19,7 +19,7 @@ FROM node:26.13.1-trixie-slim@sha256:e6bedef217677b276c591795e169840edd9096dbf13
 #
 # Debian's bundle still ships emSign roots that Mozilla and Node have dropped or distrust (ENG-4065), so
 # they are deselected here; verify-runtime.mjs fails the build if one comes back.
-FROM debian:trixie-slim@sha256:a72b4433de1cf7d6bae0c4cee74d0547f58601a643b3375f070c51600d63b6b2 AS runtime-base
+FROM debian:trixie-slim@sha256:8aa5a7bf5a1955bddbe7d74fcdd0b91ab30e74362a8b73af672b0481b35b44a0 AS runtime-base
 RUN apt-get update \
     && apt-get upgrade -y --no-install-recommends \
     && apt-get install -y --no-install-recommends ca-certificates libatomic1 libssl3t64 \

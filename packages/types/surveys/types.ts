@@ -26,9 +26,11 @@ import { ZAllowedFileExtension } from "../storage";
 import { ZBaseStyling } from "../styling";
 import { ZLanguage } from "../workspace";
 import {
+  type TActionPreselectAnswer,
   type TSurveyBlock,
   type TSurveyBlockLogicAction,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
   ZSurveyBlockLogic,
   ZSurveyBlocks,
 } from "./blocks";
@@ -79,6 +81,7 @@ import {
 } from "./logic";
 import { type TFindMatrix, findUnknownMatrixIds, isMatrixRowCondition } from "./matrix-conditions";
 import { OPTION_LIST_NAMES } from "./not-shown";
+import { getPreselectAnswerValueIssue } from "./preselect-answer";
 import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
 import {
@@ -89,6 +92,7 @@ import {
   validateCardFieldsForAllLanguages,
   validateQuestionLabels,
 } from "./validation";
+import { MAX_RANKED_ISSUE_MESSAGES, getMaxRankedIssues } from "./validation-rules";
 
 const ZSurveyEndingBase = z.object({
   id: z.cuid2(),
@@ -462,12 +466,14 @@ const ZActionJumpToQuestion = ZActionBase.extend({
  */
 export type TActionJumpToQuestion = z.infer<typeof ZActionJumpToQuestion>;
 
-// `markLowQuality` (ENG-6933) is carried as it is, so the v1 questions view round-trips a block rule using it.
+// `markLowQuality` (ENG-6933) and `preselectAnswer` (ENG-7437) are carried as they are, so the v1
+// questions view round-trips a block rule using them.
 export const ZSurveyLogicAction = z.union([
   ZActionCalculate,
   ZActionRequireAnswer,
   ZActionJumpToQuestion,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
 ]);
 
 export type TSurveyLogicAction = z.infer<typeof ZSurveyLogicAction>;
@@ -1488,6 +1494,21 @@ const validateCtaElement = (
   );
 };
 
+/** A Maximum ranked rule has to fit the question's other rules and its options (ENG-7428). */
+const validateRankingRules = (
+  element: TElementOfType<TSurveyElementTypeEnum.Ranking>,
+  loc: TElementLocation
+): void => {
+  const rules = element.validation?.rules ?? [];
+  getMaxRankedIssues(rules, element.choices.length).forEach(({ ruleIndex, issue }) => {
+    loc.ctx.addIssue({
+      code: "custom",
+      message: `${MAX_RANKED_ISSUE_MESSAGES[issue]} in question ${String(loc.elementIndex + 1)} of block ${String(loc.blockIndex + 1)}`,
+      path: elementPath(loc, "validation", "rules", ruleIndex, "params", "max"),
+    });
+  });
+};
+
 const validateMatrixElement = (
   element: TElementOfType<TSurveyElementTypeEnum.Matrix>,
   loc: TElementLocation
@@ -1566,8 +1587,11 @@ const validateElementByType = (element: TSurveyElement, loc: TElementLocation): 
       break;
     case TSurveyElementTypeEnum.MultipleChoiceSingle:
     case TSurveyElementTypeEnum.MultipleChoiceMulti:
+      validateElementChoices(element, loc);
+      break;
     case TSurveyElementTypeEnum.Ranking:
       validateElementChoices(element, loc);
+      validateRankingRules(element, loc);
       break;
     case TSurveyElementTypeEnum.Consent:
       addElementLabelIssueAt(
@@ -4201,6 +4225,44 @@ const validateBlockRequireAnswerAction = (
   return undefined;
 };
 
+/**
+ * Pre-select answer (ENG-7437) must target a question in a later block, as Require answer does: the
+ * rule runs when its block is submitted, so a question on this page or an earlier one has had its
+ * chance. The value must fit the question (`getPreselectAnswerValueIssue`).
+ */
+const validateBlockPreselectAnswerAction = (
+  ctx: TBlockActionContext,
+  action: TActionPreselectAnswer,
+  actionIndex: number
+): z.core.$ZodIssue | undefined => {
+  const { blockIndex, logicIndex, allElements } = ctx;
+  const path = ["blocks", blockIndex, "logic", logicIndex, "actions", actionIndex];
+  const rule = `rule ${String(logicIndex + 1)} of block ${String(blockIndex + 1)}`;
+  const targetElementInfo = allElements.get(action.target);
+
+  if (!targetElementInfo) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Element ID ${action.target} does not exist for the pre-select answer action in ${rule}`,
+      path: [...path, "target"],
+    };
+  }
+
+  if (targetElementInfo.block <= blockIndex) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Pre-select answer in ${rule} must target a question in a later block; ${action.target} is in block ${String(targetElementInfo.block + 1)}.`,
+      path: [...path, "target"],
+    };
+  }
+
+  const valueIssue = getPreselectAnswerValueIssue(targetElementInfo.data, action.value);
+  if (valueIssue) {
+    return { code: "custom", message: `Conditional Logic: ${valueIssue}`, path: [...path, "value"] };
+  }
+  return undefined;
+};
+
 /** A jump must go to a block or an ending that exists, and not to its own block. */
 const validateBlockJumpAction = (
   ctx: TBlockActionContext,
@@ -4250,6 +4312,8 @@ const validateBlockActions = (
         return validateBlockRequireAnswerAction(ctx, action.target);
       case "jumpToBlock":
         return validateBlockJumpAction(ctx, action.target);
+      case "preselectAnswer":
+        return validateBlockPreselectAnswerAction(ctx, action, actionIndex);
       default:
         // `markLowQuality` (ENG-6933) has nothing to check: it takes no target.
         return undefined;
@@ -4564,6 +4628,18 @@ export type TSurveyCreateInput = z.input<typeof ZSurveyCreateInput>;
 
 export type TSurveyEditorTabs = "elements" | "flow" | "styling" | "language" | "settings" | "followUps";
 
+/**
+ * The respondent a summary sample links to. `unavailable`: the workspace no longer reaches the contact
+ * (another contact directory, or none), so the sample shows the identifier saved on the response, unlinked.
+ */
+const ZSurveySummaryContact = z
+  .object({
+    id: ZId,
+    userId: z.string().optional(),
+    unavailable: z.boolean().optional(),
+  })
+  .nullable();
+
 export const ZSurveyElementSummaryOpenText = z.object({
   type: z.literal(TSurveyElementTypeEnum.OpenText),
   element: ZSurveyOpenTextElement,
@@ -4573,12 +4649,7 @@ export const ZSurveyElementSummaryOpenText = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4614,12 +4685,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )
@@ -4782,12 +4848,7 @@ export const ZSurveyElementSummaryDate = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4804,12 +4865,7 @@ export const ZSurveyElementSummaryFileUpload = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4828,12 +4884,7 @@ export const ZSurveyElementSummarySignature = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4889,12 +4940,7 @@ export const ZSurveyElementSummaryHiddenFields = z.object({
     z.object({
       updatedAt: z.date(),
       value: z.string(),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4911,12 +4957,7 @@ export const ZSurveyElementSummaryAddress = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4933,12 +4974,7 @@ export const ZSurveyElementSummaryContactInfo = z.object({
       id: z.string(),
       updatedAt: z.date(),
       value: z.array(z.string()),
-      contact: z
-        .object({
-          id: ZId,
-          userId: z.string().optional(),
-        })
-        .nullable(),
+      contact: ZSurveySummaryContact,
       contactAttributes: ZContactAttributes.nullable(),
     })
   ),
@@ -4960,12 +4996,7 @@ export const ZSurveyElementSummaryRanking = z.object({
         .array(
           z.object({
             value: z.string(),
-            contact: z
-              .object({
-                id: ZId,
-                userId: z.string().optional(),
-              })
-              .nullable(),
+            contact: ZSurveySummaryContact,
             contactAttributes: ZContactAttributes.nullable(),
           })
         )

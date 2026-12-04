@@ -79,6 +79,7 @@
     "max_length": "Por favor, insira no máximo {max} caracteres",
     "max_selections": "Por favor, selecione no máximo {max} opções",
     "max_value": "Por favor, insira um valor não superior a {max}",
+    "maximum_options_ranked": "Por favor, classifique no máximo {max} opções",
     "min_length": "Por favor, insira pelo menos {min} caracteres",
     "min_selections": "Por favor, selecione pelo menos {min} opções",
     "min_value": "Por favor, insira um valor de pelo menos {min}",

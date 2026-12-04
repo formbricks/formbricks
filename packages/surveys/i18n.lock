@@ -74,6 +74,7 @@ checksums:
     errors/max_length: cbaef9675c55b3229e6306eb2d78dbfd
     errors/max_selections: b2682a6ce820681074d4a319b96f8dbd
     errors/max_value: edfe2d387a283c2b2a48da251fcf6ade
+    errors/maximum_options_ranked: 4dba0059e01ade501752f223bddca72f
     errors/min_length: d08ea43d2cc9d6b2aee87ddba60dd2b3
     errors/min_selections: 23a75f21b4cb0530e5cfd02650d3e3d7
     errors/min_value: f52e2d54c7fc0e96d5e3f5d32b2618c7

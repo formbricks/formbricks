@@ -2,15 +2,16 @@
 
 import { useTranslation } from "react-i18next";
 import type { TWorkflowNode } from "@formbricks/workflows";
+import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
 import { Input } from "@/modules/ui/components/input";
-import { Label } from "@/modules/ui/components/label";
 
 // Mirrors `ZWorkflowNodeBase.label` (1–120 characters); blank means "use the step type's name".
 const STEP_NAME_MAX_LENGTH = 120;
 
 /**
  * A step's own name, shown as its card title in place of the type ("Enterprise customer?" rather
- * than "If / Else"). Optional: cleared, the card falls back to the translated type name.
+ * than "If / Else"). Optional: cleared, the card falls back to the translated type name. A card like
+ * every other setting in the panel; its title is the input's label.
  */
 export const WorkflowStepNameField = <TNode extends TWorkflowNode>({
   node,
@@ -21,8 +22,7 @@ export const WorkflowStepNameField = <TNode extends TWorkflowNode>({
   const id = `workflow-step-name-${node.id}`;
 
   return (
-    <div className="flex flex-col gap-2">
-      <Label htmlFor={id}>{t("workspace.workflows.step_name")}</Label>
+    <InspectorCard title={<label htmlFor={id}>{t("workspace.workflows.step_name")}</label>}>
       <Input
         id={id}
         value={node.label ?? ""}
@@ -35,6 +35,6 @@ export const WorkflowStepNameField = <TNode extends TWorkflowNode>({
           onChange((label ? { ...rest, label } : rest) as TNode);
         }}
       />
-    </div>
+    </InspectorCard>
   );
 };

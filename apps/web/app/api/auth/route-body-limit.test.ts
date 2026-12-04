@@ -77,7 +77,9 @@ describe("/api/auth route surface", () => {
   });
 
   describe.each(routeFiles)("%s", (file) => {
-    test("every exported HTTP handler goes through the body guard", async () => {
+    // The first test of each file imports its route cold: the whole Better Auth graph for `[...all]` (2-3 s
+    // locally), past vitest's 5 s default on CI's coverage-instrumented runners.
+    test("every exported HTTP handler goes through the body guard", { timeout: 60_000 }, async () => {
       const mod = await loadRoute(file);
       const exported = HTTP_METHODS.filter((method) => method in mod);
 

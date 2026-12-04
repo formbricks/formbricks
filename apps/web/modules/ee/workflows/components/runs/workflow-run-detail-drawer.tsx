@@ -80,8 +80,8 @@ export const WorkflowRunDetailDrawer = ({
           <div className="space-y-4 py-4">
             {/* Prefer fetched detail once loaded so the summary can't show stale list values while
                 the steps below show fresh data; fall back to the list row before it resolves. */}
-            <RunSummarySection run={detail ?? run} locale={locale} />
             {run.isDryRun ? <TestRunNotice /> : null}
+            <RunSummarySection run={detail ?? run} locale={locale} />
             <RunStepsBody
               isLoading={isLoading}
               isError={isError}

@@ -4,7 +4,10 @@ Work items live as Linear issues in the Engineering team (`ENG`); specs and PRDs
 
 ## Conventions
 
-- **Create**: `save_issue` with team `Engineering`, plus the project and milestone the work belongs to, a priority and labels. File straight into Todo. Triage is only for externally reported items and vulnerabilities, which follow the security process.
+- **Create**: `save_issue` with team `Engineering`, `state: "Todo"`, the project and milestone the work belongs to, and labels, an estimate and a priority chosen as below. Triage is only for externally reported items and vulnerabilities, which follow the security process.
+  - **Labels**: read them from Linear with `list_issue_labels` (team `Engineering`, `includeGroups: true`), skipping retired ones. Take one label from each single-select group that fits (`Type`; `Source`, which is `agent` when you file it), plus any ungrouped label whose name or description fits.
+  - **Estimate**: the team's T-shirt scale, read off recent issues (`list_issues` with `fields: ["estimate"]`). Size it optimistically, for an engineer shipping with AI: between two sizes, pick the smaller.
+  - **Priority**: how soon it is fixed: Urgent stops current work, High is fixed next, Medium joins the queue, Low waits.
 - **Read**: `get_issue` by identifier (`ENG-1234`); `list_comments` for the thread.
 - **List**: `list_issues`, filtered by project, state, label or assignee.
 - **Sub-issue**: `save_issue` with `parentId`.
@@ -55,9 +58,10 @@ An `ENG-1234` identifier: `get_issue`. A local ticket (a `.scratch/<feature-slug
 
 ## Wayfinding operations
 
-- **Map**: one parent issue holding the Notes / Decisions-so-far / Fog body.
-- **Child ticket**: a sub-issue of the map. Its type goes in a title prefix (`Research:`, `Prototype:`, `Grill:`, `Task:`), not a label.
-- **Blocking**: Linear `blockedBy` relations. A ticket is unblocked when every blocker is Done or Canceled.
+- **Map**: one parent issue labelled `wayfinder:map`, holding the Destination / Notes / Decisions-so-far / Not-yet-specified / Out-of-scope body.
+- **Child ticket**: a sub-issue of the map (`save_issue` with `parentId`), labelled with its type: `wayfinder:research`, `wayfinder:prototype`, `wayfinder:grilling` or `wayfinder:task`. The label is the type; a session reads it to know how to resolve the ticket. A title prefix (`Research:`, `Grill:`) may stay for readability but never replaces the label.
+- **Labels**: the `Wayfinder` group is single-select, so each map or ticket carries exactly one `wayfinder:*` label and no other labels. The `Create` rules above (`Type`, `Source`, estimate) are for implementation work and do not apply here.
+- **Blocking**: Linear `blockedBy` relations, wired in a second pass once every ticket has an id. A ticket is unblocked when every blocker is Done or Canceled.
 - **Frontier**: children in Todo with no open blocker and no assignee; first in map order wins. Children waiting on information stay in Backlog, so they are never picked.
 - **Claim**: assign to yourself, as the session's first write.
 - **Resolve**: comment the answer, set Done, and append a gist plus link to the map's Decisions-so-far.

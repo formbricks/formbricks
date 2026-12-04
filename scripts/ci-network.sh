@@ -68,23 +68,36 @@ for name in ("lock-frontend", "lock"):
 }
 
 ci_use_fallback_apt_mirror() {
-  local apt_dir="${1:-/etc/apt}"
-  # Handle both legacy .list and deb822 .sources files. Only Ubuntu archive/security hosts
-  # change; GitHub's Ubuntu mirror+file source also becomes a direct fallback URL.
-  # Package signatures, suites and third-party repositories remain as configured.
-  sudo python3 - "$apt_dir" <<'PY'
+  local apt_dir="${1:-/etc/apt}" architecture
+  # Handle both legacy .list and deb822 .sources files. Only Ubuntu archive, security and ports hosts
+  # change; GitHub's and Blacksmith's Ubuntu mirror+file sources also become a direct fallback URL.
+  # Package signatures, suites and third-party repositories remain as configured. Azure's archive mirror
+  # carries amd64 and i386 only, so other architectures (the arm64 release smoke jobs) use its ports mirror.
+  architecture="$(dpkg --print-architecture)"
+  sudo python3 - "$apt_dir" "$architecture" <<'PY'
 from pathlib import Path
 import re
 import sys
 
 root = Path(sys.argv[1])
+mirror_files = r'|mirror\+file:/etc/apt/(?:apt|blacksmith-ubuntu)-mirrors\.txt(?=\s|$)'
+if sys.argv[2] in ('amd64', 'i386'):
+    ubuntu = r'https?://(?:[\w.-]+\.)?archive\.ubuntu\.com/ubuntu\b|https?://security\.ubuntu\.com/ubuntu\b'
+    fallback = 'https://azure.archive.ubuntu.com/ubuntu'
+else:
+    ubuntu = r'https?://(?:[\w.-]+\.)?ports\.ubuntu\.com/ubuntu-ports\b'
+    fallback = 'https://azure.ports.ubuntu.com/ubuntu-ports'
+rewritten = 0
 for path in [root / 'sources.list', *root.glob('sources.list.d/*.list'), *root.glob('sources.list.d/*.sources')]:
     if path.is_file():
         original = path.read_text()
-        updated = re.sub(r'https?://(?:[\w.-]+\.)?archive\.ubuntu\.com/ubuntu\b|https?://security\.ubuntu\.com/ubuntu\b'
-                         r'|mirror\+file:/etc/apt/apt-mirrors\.txt(?=\s|$)',
-                         'https://azure.archive.ubuntu.com/ubuntu', original)
+        updated, count = re.subn(ubuntu + mirror_files, fallback, original)
+        rewritten += count
         if updated != original:
             path.write_text(updated)
+# A runner image that names its Ubuntu mirror differently would otherwise retry the same stalled mirror
+# silently; say so where the failure will show.
+if rewritten == 0:
+    print('::warning::No Ubuntu apt source matched the fallback-mirror rewrite; the retry uses the same mirrors.')
 PY
 }

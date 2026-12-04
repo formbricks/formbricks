@@ -60,7 +60,7 @@ jobs:
           - 6379:6379
     steps:
       - name: Harden the runner (Audit all outbound calls)
-        uses: step-security/harden-runner@1d88384fd173af6ecb012dfd0264a306b711241a # v2.22.4
+        uses: step-security/harden-runner@aebdcf6156ab6691adf63218240e476564a1ed4c # v2.23.0
         with:
           egress-policy: audit
 
@@ -150,6 +150,7 @@ jobs:
           src/scripts/online-upgrade.integration.test.ts
           src/scripts/migration-runner.integration.test.ts
           migration/20261104140000_backfill_matrix_condition_ids/migration.integration.test.ts
+          migration/20261201120002_backfill_contact_directories/migration.integration.test.ts
         env:
           ONLINE_UPGRADE_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
 

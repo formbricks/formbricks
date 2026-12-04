@@ -22,6 +22,7 @@ import type {
 } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { Badge } from "@/modules/ui/components/badge";
 import { CodeBlock } from "@/modules/ui/components/code-block";
+import { RunBadgeTick } from "./run-badge-tick";
 import { RunJsonCode } from "./run-json-code";
 
 type TBadgeType = "warning" | "success" | "error" | "gray";
@@ -30,10 +31,10 @@ type TBadgeType = "warning" | "success" | "error" | "gray";
 export const getRunDetailBadge = (
   badge: TRunDetailBadge,
   t: TFunction
-): { label: string; type: TBadgeType } => {
+): { label: string; type: TBadgeType; tick?: "single" } => {
   switch (badge) {
     case "succeeded":
-      return { label: t("common.succeeded"), type: "success" };
+      return { label: t("common.succeeded"), type: "success", tick: "single" };
     case "failed":
       return { label: t("common.failed"), type: "error" };
     case "running":
@@ -45,13 +46,13 @@ export const getRunDetailBadge = (
     case "not_taken":
       return { label: t("workspace.workflows.run_step_not_taken"), type: "gray" };
     case "would_send":
-      return { label: t("workspace.workflows.run_step_would_send"), type: "gray" };
+      return { label: t("workspace.workflows.run_step_would_send"), type: "gray", tick: "single" };
     case "would_call":
-      return { label: t("workspace.workflows.run_step_would_call"), type: "gray" };
+      return { label: t("workspace.workflows.run_step_would_call"), type: "gray", tick: "single" };
     case "sending":
       return { label: t("workspace.workflows.run_step_sending"), type: "warning" };
     case "sent":
-      return { label: t("workspace.workflows.run_step_sent"), type: "success" };
+      return { label: t("workspace.workflows.run_step_sent"), type: "success", tick: "single" };
     case "delivery_failed":
       return { label: t("common.failed"), type: "error" };
   }
@@ -100,7 +101,7 @@ const RowFrame = ({
   readonly position: number;
   readonly title: string;
   readonly duration: string | null;
-  readonly badge: { label: string; type: TBadgeType };
+  readonly badge: { label: string; type: TBadgeType; tick?: "single" | "double" };
   readonly isMuted?: boolean;
   /** Makes the title a button that opens this step (the Runs view's run summary). */
   readonly onSelect?: () => void;
@@ -132,7 +133,12 @@ const RowFrame = ({
       )}
       <span className="shrink-0 text-xs text-slate-500">{duration ?? "—"}</span>
       <span className="ml-auto shrink-0">
-        <Badge text={badge.label} type={badge.type} size="tiny" />
+        <Badge
+          text={badge.label}
+          type={badge.type}
+          size="tiny"
+          icon={badge.tick ? <RunBadgeTick tick={badge.tick} /> : undefined}
+        />
       </span>
     </div>
     {children ? <div className="mt-3 flex flex-col gap-2">{children}</div> : null}

@@ -10,7 +10,7 @@ import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
  * Have-I-Been-Pwned breach check on password set (ENG-1587).
  *
  * A locally-owned alternative to Better Auth's stock `haveIBeenPwned` plugin, run as a Better Auth
- * `before` hook (see auth.ts `hooks.before`). Two behaviours differ from the stock plugin, both
+ * `before` hook (see auth-request-hooks.ts). Two behaviours differ from the stock plugin, both
  * important for self-hosting:
  *
  *  1. FAIL OPEN. The stock plugin rejects the password on ANY network error (throws 500), which would

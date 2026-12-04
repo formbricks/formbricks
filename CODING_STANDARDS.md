@@ -268,7 +268,9 @@ are under "API Design", caps on what a caller sends under "Input Limits", and te
   ([ADR-0016](docs/adr/0016-abuse-limits-fail-closed.md)).
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
-  `logger.*({ error })` on a path that handles such content is a finding.
+  `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
+  raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
+  such as an error passed to a helper that logs it.
 
 ## Performance in Review
 
@@ -398,12 +400,13 @@ concluding an area has no spec.
 The PR's Coverage table names each row's level with one of six words, and the first three are claims a
 reviewer can check: `unit (red on main)` fails against the old code, so it proves the bug existed;
 `unit (mutation)` only fails if you break the fix, because the code under test is new; `unit (guard)` passes
-either way, protecting against a future regression; `integration` (an `*.integration.test.ts` or
-`*-integration.test.ts` against a real database or dependency), `e2e` and `manual` say where the check
-ran. Every `unit`, `integration` and `e2e` row names the test or spec it rests on, in the row or in a
-`Rerun:` line that names it — a bare `pnpm test` names nothing. A `unit (red on main)` row is rerunnable
-from the `Rerun:` command, or names its own where that differs; a `unit (mutation)` row names the mutated
-`file:line` a reviewer edits to turn it red.
+either way, protecting against a future regression; `integration` (a test against a real database or
+dependency: an `*.integration.test.ts`, or the cache and jobs packages' `cache-integration.test.ts` and
+`jobs-integration.test.ts`), `e2e` and `manual` say where the check ran. Every `unit`, `integration` and
+`e2e` row names the test or spec it rests on, in the row or in a `Rerun:` line that names it — a bare
+`pnpm test` names nothing. A `unit (red on main)` row is rerunnable from the `Rerun:` command, or names
+its own where that differs; a `unit (mutation)` row names the mutated `file:line` a reviewer edits to turn
+it red.
 
 This raises a floor as well as lowering a ceiling. Every feature area ships a happy-path E2E, and an area
 with none is a gap rather than a saving (Dashboards and Workflows are the current examples — ENG-2314). A
@@ -427,6 +430,22 @@ Do:
   existence (`playwright/utils/accessibility.ts`), one journey per test with `test.step` phases
   (`settings-tags.spec.ts`), assertions at feature level (`survey-overview.spec.ts`) — and run the suite
   before opening a PR.
+- E2E seeding: a spec that needs a survey and is not about building one gets it from `seedPublishedSurvey`
+  in `apps/web/playwright/utils/seed.ts` (link or app, an element preset — `openText`, `kitchenSink`,
+  `none` — or the spec's own legacy `questions` list), and a stored response from `seedResponse`, complete
+  or partial. The helper writes the ownership and visibility columns every app-created survey carries
+  (owner, by default the creator; visibility always `workspace`) and an app survey's trigger and private
+  segment, so do not hand-roll a `prisma.survey.create`; when ownership would hand the creator rights the
+  test must not have, pass `ownerId: null`. A spec about restricted surveys creates its survey through
+  `/api/v3/surveys` with the owner's session, as `survey-visibility.spec.ts` does. `user.login()` only signs in: it opens no page, so the test goes
+  straight to its own page and reads ids from the fixture (`user.workspaceId`), never from the URL. Pass
+  `{ openApp: true }` only when where the app lands the user is the subject. That page is then the first
+  one the browser loads, with a cold bundle cache, so a first click that opens a dialog or menu goes
+  through `clickUntilVisible` (`utils/click-until.ts`): a click that lands before hydration is dropped.
+  Host pages and links build
+  on the `baseURL` fixture and listen on port 0, never a fixed port or `localhost:3000`, so the suite runs
+  with `PLAYWRIGHT_BASE_URL` pointed elsewhere. A licence-gated page goes through
+  `requireLicensedFeature`, which fails in CI rather than skipping.
 - Unit tests: cover stable, high-value logic in `.ts` files, such as validators, transformers,
   evaluators, calculations, and edge cases. Keep assertions on inputs and outputs, colocate specs with
   the code they exercise (`utility.test.ts`), and mock at module boundaries with `vi.mock`, reusing a

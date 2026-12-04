@@ -79,6 +79,7 @@
     "max_length": "請輸入不超過 {max} 個字元",
     "max_selections": "請選擇不超過 {max} 個選項",
     "max_value": "請輸入不大於 {max} 的值",
+    "maximum_options_ranked": "請最多排序 {max} 個選項",
     "min_length": "請輸入至少 {min} 個字元",
     "min_selections": "請選擇至少 {min} 個選項",
     "min_value": "請輸入至少為 {min} 的值",

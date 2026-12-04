@@ -69,7 +69,7 @@ const meta: Meta<typeof Button> = {
     },
     size: {
       control: "select",
-      options: ["default", "sm", "lg", "icon", "tall"],
+      options: ["default", "sm", "lg", "icon", "icon-sm", "tall"],
       description: "Size of the button",
       table: {
         category: "Appearance",
@@ -203,6 +203,20 @@ export const Icon: Story = {
     docs: {
       description: {
         story: "Use for icon-only buttons. The button will be square-shaped.",
+      },
+    },
+  },
+};
+
+export const IconSmall: Story = {
+  args: {
+    children: "×",
+    size: "icon-sm",
+  },
+  parameters: {
+    docs: {
+      description: {
+        story: "A compact icon-only button (28px) for dense rows such as panel headers and inline actions.",
       },
     },
   },

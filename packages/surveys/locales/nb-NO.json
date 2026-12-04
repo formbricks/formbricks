@@ -79,6 +79,7 @@
     "max_length": "Vennligst oppgi maksimalt {max} tegn",
     "max_selections": "Vennligst velg maksimalt {max} alternativer",
     "max_value": "Vennligst oppgi en verdi som ikke er større enn {max}",
+    "maximum_options_ranked": "Du kan ikke rangere mer enn {max} alternativer",
     "min_length": "Vennligst oppgi minst {min} tegn",
     "min_selections": "Vennligst velg minst {min} alternativer",
     "min_value": "Vennligst oppgi en verdi på minst {min}",

@@ -1,5 +1,9 @@
 import { describe, expect, test } from "vitest";
-import { getBetterAuthRequestContext, runWithBetterAuthRequestContext } from "./better-auth-request-context";
+import {
+  getBetterAuthRequestContext,
+  isPasswordSignInRequest,
+  runWithBetterAuthRequestContext,
+} from "./better-auth-request-context";
 
 describe("better-auth request context", () => {
   test("is undefined outside a run — a fault raised outside the HTTP handler stays reportable", () => {
@@ -50,5 +54,15 @@ describe("better-auth request context", () => {
     );
 
     expect(getBetterAuthRequestContext()).toBeUndefined();
+  });
+
+  test("tells an HTTP password sign-in apart from every other request", () => {
+    expect(isPasswordSignInRequest()).toBe(false);
+    expect(
+      runWithBetterAuthRequestContext({ path: "/sign-in/email", method: "POST" }, isPasswordSignInRequest)
+    ).toBe(true);
+    expect(
+      runWithBetterAuthRequestContext({ path: "/sign-in/social", method: "POST" }, isPasswordSignInRequest)
+    ).toBe(false);
   });
 });

@@ -1,5 +1,4 @@
 import { expect } from "@playwright/test";
-import { prisma } from "@formbricks/database";
 import { type Prisma } from "@formbricks/database/prisma";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import {
@@ -9,6 +8,7 @@ import {
   createEmbedSurveyPreviewEmailSurvey,
 } from "@/modules/email/fixtures/embed-survey-preview-email-fixture";
 import { test } from "./lib/fixtures";
+import { seedPublishedSurvey } from "./utils/seed";
 
 /**
  * Manual QA for changes touching the survey email preview:
@@ -22,13 +22,12 @@ const createSurveySeed = async (workspaceId: string, userId: string, name: strin
   const blocks = surveyFixture.blocks as unknown as Prisma.InputJsonValue[];
   const endings = surveyFixture.endings as unknown as Prisma.InputJsonValue[];
 
-  return prisma.survey.create({
+  return seedPublishedSurvey({
+    workspaceId,
+    userId,
+    name,
+    elements: "none",
     data: {
-      workspaceId,
-      createdBy: userId,
-      name,
-      status: "inProgress",
-      type: "link",
       welcomeCard: surveyFixture.welcomeCard,
       blocks,
       endings,
@@ -53,7 +52,6 @@ test.describe("Survey Email Preview", () => {
     });
 
     await user.login();
-    await expect(page).toHaveURL(/\/workspaces\/[^/]+/);
 
     if (!user.workspaceId) {
       throw new Error("Workspace not seeded for test user");

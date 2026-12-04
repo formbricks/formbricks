@@ -1,5 +1,7 @@
+import { z } from "zod";
 import { ZodOpenApiOperationObject, ZodOpenApiPathsObject } from "zod-openapi";
 import { ZResponse } from "@formbricks/database/zod/responses";
+import { RESPONSE_COUNT_CAP_LABEL, ZResponseCountRelation } from "@/lib/response/count-cap";
 import {
   deleteResponseEndpoint,
   getResponseEndpoint,
@@ -11,7 +13,9 @@ import { makePartialSchema, responseWithMetaSchema } from "@/modules/api/v2/type
 export const getResponsesEndpoint: ZodOpenApiOperationObject = {
   operationId: "getResponses",
   summary: "Get responses",
-  description: "Gets responses from the database.",
+  description: `Gets responses from the database, ordered by \`sortBy\` and then by \`id\` in the same direction, so pages never overlap when timestamps tie.
+
+By default \`meta.total\` counts the responses the filter matches below ${RESPONSE_COUNT_CAP_LABEL} exactly (\`meta.totalRelation\` is \`eq\`). At ${RESPONSE_COUNT_CAP_LABEL} or more it reports ${RESPONSE_COUNT_CAP_LABEL} and \`meta.totalRelation\` is \`gte\`. Pass \`precision=exact\` with \`surveyId\` or \`contactId\` to count every match; that always reports \`eq\`. To read every page, keep increasing \`skip\` until a page returns fewer than \`limit\` responses rather than stopping at \`meta.total\`.`,
   requestParams: {
     query: ZGetResponsesFilter,
   },
@@ -21,7 +25,16 @@ export const getResponsesEndpoint: ZodOpenApiOperationObject = {
       description: "Responses retrieved successfully.",
       content: {
         "application/json": {
-          schema: responseWithMetaSchema(makePartialSchema(ZResponse)),
+          schema: responseWithMetaSchema(makePartialSchema(ZResponse), {
+            total: z
+              .number()
+              .describe(
+                `Responses matching the filter. With \`precision=capped\` (the default), counted up to ${RESPONSE_COUNT_CAP_LABEL} and a lower bound when \`totalRelation\` is \`gte\`; with \`precision=exact\`, every match.`
+              ),
+            totalRelation: ZResponseCountRelation.describe(
+              `\`eq\` when \`total\` is exact, \`gte\` when the count stopped at ${RESPONSE_COUNT_CAP_LABEL}.`
+            ),
+          }),
         },
       },
     },

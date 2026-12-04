@@ -79,6 +79,7 @@
     "max_length": "{max}자 이하로 입력해 주세요",
     "max_selections": "옵션을 {max}개 이하로 선택해 주세요",
     "max_value": "{max} 이하의 값을 입력해 주세요",
+    "maximum_options_ranked": "옵션은 최대 {max}개까지만 순위를 매겨 주세요",
     "min_length": "{min}자 이상 입력해 주세요",
     "min_selections": "옵션을 {min}개 이상 선택해 주세요",
     "min_value": "{min} 이상의 값을 입력해 주세요",

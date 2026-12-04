@@ -138,6 +138,24 @@ const findRelevantBlockers = (row: TVisibilityRow): Promise<TSurveyVisibilityBlo
     ? Promise.resolve([])
     : findSurveyOutboundBlockers(row.id, row.workspaceId);
 
+const toStateResult = (
+  row: TVisibilityRow,
+  visibility: TV3SurveyResourceVisibility,
+  blockers: Awaited<ReturnType<typeof findRelevantBlockers>>,
+  impact: Awaited<ReturnType<typeof getSurveyVisibilityImpact>>
+) => ({
+  id: row.id,
+  ...serializeV3SurveyVisibilityFields(row, visibility.ownerName, visibility),
+  blockers,
+  impact,
+  pending: getPendingVisibility(row),
+  version: row.visibilityVersion,
+  allowedTargets: getAllowedVisibilityTargets(row, blockers.length),
+});
+
+/** The `GET …/visibility` result; the MCP output schema is checked against it at compile time. */
+export type TV3SurveyVisibilityStateResult = ReturnType<typeof toStateResult>;
+
 export async function getV3SurveyVisibility(params: TVisibilityOperationParams): Promise<Response> {
   const log = logger.withContext({ requestId: params.requestId, surveyId: params.surveyId });
 
@@ -151,18 +169,10 @@ export async function getV3SurveyVisibility(params: TVisibilityOperationParams):
       getSurveyVisibilityImpact(row, organizationId),
     ]);
 
-    return successResponse(
-      {
-        id: row.id,
-        ...serializeV3SurveyVisibilityFields(row, visibility.ownerName, visibility),
-        blockers,
-        impact,
-        pending: getPendingVisibility(row),
-        version: row.visibilityVersion,
-        allowedTargets: getAllowedVisibilityTargets(row, blockers.length),
-      },
-      { requestId: params.requestId, cache: "private, no-store" }
-    );
+    return successResponse(toStateResult(row, visibility, blockers, impact), {
+      requestId: params.requestId,
+      cache: "private, no-store",
+    });
   } catch (error) {
     return mapV3ThrownError(error, {
       instance: params.instance,
@@ -271,6 +281,9 @@ const toChangeResult = async (row: TVisibilityRow, visibility: TV3SurveyResource
   changedBy: await serializeChangedBy(row),
 });
 
+/** The `POST …/visibility` result; the MCP output schema is checked against it at compile time. */
+export type TV3SurveyVisibilityChangeResult = Awaited<ReturnType<typeof toChangeResult>>;
+
 export async function changeV3SurveyVisibility(
   params: TVisibilityOperationParams & Readonly<{ auditLog?: TV3AuditLog; body: unknown }>
 ): Promise<Response> {
@@ -294,6 +307,12 @@ export async function changeV3SurveyVisibility(
     if (caller.response) return caller.response;
     const { organizationId, userId, visibility } = caller;
     const requested = parsed.data.visibility;
+    // Named as soon as the caller may act on the survey, so a refused change (409, 422) is audited
+    // against it rather than an unknown organization and target.
+    if (auditLog) {
+      auditLog.organizationId = organizationId;
+      auditLog.targetId = surveyId;
+    }
 
     // Read outside the lock: attaching a connection does not take it. A race between a flip and an
     // attach is closed at dispatch instead, which skips a restricted survey whatever references it.
@@ -315,8 +334,6 @@ export async function changeV3SurveyVisibility(
     }
 
     if (auditLog) {
-      auditLog.organizationId = organizationId;
-      auditLog.targetId = surveyId;
       // Committed with the restriction: one event per unlinked creative, by the same caller.
       const events = toUnlinkedCreativeAuditEvents(auditLog, surveyId, unlinkedCreatives);
       await Promise.all(events.map((event) => queueV3AuditLog(event, requestId, log)));

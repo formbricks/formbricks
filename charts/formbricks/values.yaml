@@ -1115,7 +1115,7 @@ cube:
   # repository and tag back at an upstream "cubejs/cube" release is supported.
   image:
     repository: "ghcr.io/formbricks/cube"
-    tag: "1.8.25-1"
+    tag: "1.8.35-1"
     digest: ""
     pullPolicy: IfNotPresent
 
@@ -1480,7 +1480,7 @@ hub:
 
     image:
       repository: "ghcr.io/huggingface/text-embeddings-inference"
-      tag: "cpu-1.9"
+      tag: "cpu-1.10"
       pullPolicy: IfNotPresent
 
     command: []
@@ -1491,7 +1491,7 @@ hub:
     extraArgs:
       - --dtype
       - float16
-    # TEI 1.9 includes parsed arguments in INFO startup logs. Keep the secure
+    # TEI 1.9 and earlier include parsed arguments in INFO startup logs (1.10 redacts --api-key). Keep the secure
     # default below so API_KEY is not copied into container logs. Override only
     # when the selected runtime is known to redact credentials.
     env:

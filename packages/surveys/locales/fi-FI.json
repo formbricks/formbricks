@@ -79,6 +79,7 @@
     "max_length": "Syötä enintään {max} merkkiä",
     "max_selections": "Valitse enintään {max} vaihtoehtoa",
     "max_value": "Syötä arvo, joka on enintään {max}",
+    "maximum_options_ranked": "Aseta järjestykseen enintään {max} vaihtoehtoa",
     "min_length": "Syötä vähintään {min} merkkiä",
     "min_selections": "Valitse vähintään {min} vaihtoehtoa",
     "min_value": "Syötä vähintään arvo {min}",

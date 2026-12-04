@@ -1,29 +1,21 @@
 import { createId } from "@paralleldrive/cuid2";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { type UsersFixture } from "../fixtures/users";
-import { buildKitchenSinkQuestions, i18nValue } from "./kitchen-sink";
+import { i18nValue } from "./kitchen-sink";
+import { type TLegacyQuestions, seedPublishedSurvey } from "./seed";
 
 // Specs import these from here; they live with the question list they describe.
 export { OPEN_TEXT_HEADLINE, SINGLE_SELECT_HEADLINE } from "./kitchen-sink";
-
-// The transform's own (legacy v1) question input type, derived from its signature so
-// this file does not reference the deprecated TSurveyQuestion name directly.
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 /**
  * Self-seeding helpers for the survey accessibility (axe-core) suite.
  *
  * The suite must run unattended in the normal Playwright job, so it provisions
  * its own published "kitchen-sink" link survey instead of reading a manual
- * SURVEY_URL. Seeding goes straight through Prisma — the same boundary the
- * `users` fixture writes through — so no login, dashboard navigation, or API key
- * is needed. To stay aligned with the real survey schema, the legacy `questions`
- * shape is converted with the SAME `transformQuestionsToBlocks` the v1 management
- * API uses server-side, instead of hand-crafting blocks JSON. The survey is
- * created directly as `inProgress` because `/s/<id>` returns 404 for drafts
+ * SURVEY_URL. Seeding goes through `seedPublishedSurvey` (`seed.ts`), so no login,
+ * dashboard navigation, or API key is needed. The survey is created directly as
+ * `inProgress` because `/s/<id>` returns 404 for drafts
  * (see apps/web/modules/survey/link/components/survey-renderer.tsx).
  *
  * The multi-language / RTL variant additionally creates a real Arabic `Language`
@@ -162,38 +154,25 @@ const buildEndings = () => [
   },
 ];
 
-/** The two fixture question lists this file can create a survey from. */
-type FixtureQuestionList =
-  | ReturnType<typeof buildKitchenSinkQuestions>
-  | ReturnType<typeof buildAnsweredStatesQuestions>;
-
 /**
- * Creates a published link survey directly through Prisma from a legacy `questions`
- * list. The list is converted to blocks with the same transform the v1 management
- * API applies server-side, so the stored shape cannot drift from the API contract.
+ * Creates a published link survey with this suite's welcome and ending cards, from the kitchen-sink
+ * preset or the answered-states list.
  */
 const createLinkSurvey = async (
   workspaceId: string,
-  createdBy: string,
+  userId: string,
   name: string,
-  questionList: FixtureQuestionList
+  elements: "kitchenSink" | ReturnType<typeof buildAnsweredStatesQuestions>,
+  baseURL: string
 ): Promise<string> => {
-  const questions = questionList as unknown as TLegacyQuestions;
-  const endings = buildEndings() as unknown as TSurveyEnding[];
-  const blocks = transformQuestionsToBlocks(questions, endings);
-
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name,
-      type: "link",
-      status: "inProgress",
-      welcomeCard: buildWelcomeCard() as unknown as Prisma.InputJsonValue,
-      blocks: blocks as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId,
+    name,
+    elements: elements === "kitchenSink" ? elements : (elements as unknown as TLegacyQuestions),
+    baseURL,
+    endings: buildEndings(),
+    data: { welcomeCard: buildWelcomeCard() as unknown as Prisma.InputJsonValue },
   });
   return survey.id;
 };
@@ -308,13 +287,14 @@ export const seedAccessibilitySurveys = async (
   }
 
   const [mainSurveyId, rtlSurveyId, answeredStatesSurveyId] = await Promise.all([
-    createLinkSurvey(workspaceId, user.id, A11Y_SURVEY_NAME, buildKitchenSinkQuestions(baseURL)),
-    createLinkSurvey(workspaceId, user.id, `${A11Y_SURVEY_NAME} (RTL)`, buildKitchenSinkQuestions(baseURL)),
+    createLinkSurvey(workspaceId, user.id, A11Y_SURVEY_NAME, "kitchenSink", baseURL),
+    createLinkSurvey(workspaceId, user.id, `${A11Y_SURVEY_NAME} (RTL)`, "kitchenSink", baseURL),
     createLinkSurvey(
       workspaceId,
       user.id,
       A11Y_ANSWERED_STATES_SURVEY_NAME,
-      buildAnsweredStatesQuestions(baseURL)
+      buildAnsweredStatesQuestions(baseURL),
+      baseURL
     ),
   ]);
   await attachArabicLanguage(rtlSurveyId, workspaceId);

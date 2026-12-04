@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
 import { activateSurvey, createSurveyFromScratch } from "./utils/helper";
 
@@ -25,8 +26,7 @@ test.describe("Anonymize responses @slow", () => {
   test("suppresses url query, country and device on newly captured responses", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-
-    await page.waitForURL(/\/workspaces\/[^/]+\/surveys/);
+    await gotoSurveyList(page, user.workspaceId);
 
     const surveyId = await createSurveyFromScratch(page);
 

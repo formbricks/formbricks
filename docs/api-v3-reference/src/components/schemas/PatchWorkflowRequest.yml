@@ -1,13 +1,26 @@
 type: object
 description: >
-  Partial workflow update. `name` and `description` are accepted in any state
-  except
+  Partial workflow update. `name` and `description` are accepted in any state except `archived`;
+  `definition` is only accepted while the workflow is `draft` or `disabled`. At least one of the
+  three must be sent.
 
-  `archived`; `definition` is only accepted while the workflow is `draft` or
-  `disabled`.
 
-  `status` is intentionally not patchable — use the lifecycle endpoints.
+  The workflow `GET` returns can be sent straight back with only the fields to change edited. Its
+  server-owned fields are accepted and verified, never written: `id`, `workspaceId`, `status`,
+  `createdBy` and `createdAt` must keep the value `GET` returned, and `triggerType` and `surveyId`
+  (derived from `definition.trigger`) must match the stored value or the one the submitted
+  `definition` derives. Any other value is a **422** `read_only_field`. `creator`, `lastRun` and
+  `runCount` change on their own, so whatever is sent is ignored. The returned `definition` sent back
+  unchanged is not an edit, so an `enabled` workflow accepts it. A round-tripped `updatedAt` also
+  acts as an optimistic-concurrency precondition, and a stale one is rejected with **409**.
+
+  `status` is never changed here — use the lifecycle endpoints.
 minProperties: 1
+# The echoed fields alone are not a patch: at least one writable field must be present.
+anyOf:
+  - required: [name]
+  - required: [description]
+  - required: [definition]
 properties:
   name:
     type: string
@@ -20,4 +33,59 @@ properties:
     maxLength: 500
   definition:
     $ref: ./WorkflowDefinition.yml
+  id:
+    type: string
+    format: cuid2
+    description: Read-only echo. Must match the workflow being patched.
+  workspaceId:
+    type: string
+    format: cuid2
+    description: Read-only echo. A workflow cannot be moved between workspaces.
+  status:
+    allOf:
+      - $ref: ./WorkflowStatus.yml
+    description: >-
+      Read-only echo. Change it with `enable`, `disable`, `archive` and `unarchive`.
+  triggerType:
+    type:
+      - string
+      - "null"
+    enum:
+      - response.completed
+      - webhook
+      - null
+    description: >-
+      Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the
+      submitted `definition` derives.
+  surveyId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: >-
+      Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the
+      submitted `definition` derives.
+  createdBy:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: Read-only echo of the creating user's id.
+  createdAt:
+    type: string
+    format: date-time
+    description: Read-only echo of the creation timestamp.
+  updatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Read-only echo, and an optimistic-concurrency precondition: the write is applied only if the
+      workflow has not changed since the read this value came from, and is otherwise a **409**.
+      Omit it to write unconditionally.
+  creator:
+    description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+  lastRun:
+    description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+  runCount:
+    description: Ignored. Accepted so the workflow `GET` returns can be sent back.
 additionalProperties: false

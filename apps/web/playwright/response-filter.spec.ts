@@ -2,10 +2,9 @@ import { createId } from "@paralleldrive/cuid2";
 import { type Page, expect } from "@playwright/test";
 import { readFile } from "node:fs/promises";
 import { prisma } from "@formbricks/database";
-import { Prisma } from "@formbricks/database/prisma";
-import { type TSurveyEnding } from "@formbricks/types/surveys/types";
-import { transformQuestionsToBlocks } from "@/app/lib/api/survey-transformation";
 import { test } from "./lib/fixtures";
+import { i18nValue } from "./utils/kitchen-sink";
+import { SEEDED_ENDING_HEADLINE, type TLegacyQuestions, seedPublishedSurvey } from "./utils/seed";
 import { addAdvancedRule, clearAllFilters } from "./utils/table-toolbar";
 
 /**
@@ -17,21 +16,12 @@ import { addAdvancedRule, clearAllFilters } from "./utils/table-toolbar";
  * on it narrows the table through the real query, the no-value "is not set" operator inverts it, and
  * the filter follows the URL to Summary and into the filtered download (ENG-3536).
  */
-type I18n = { default: string };
-const i18nValue = (value: string): I18n => ({ default: value });
-
-type TLegacyQuestions = Parameters<typeof transformQuestionsToBlocks>[0];
 
 const QUESTION = "How did you hear about us?";
-const ENDING_HEADLINE = "Thanks!";
 const CAMPAIGN_ANSWER = "From the newsletter";
 const BARE_ANSWER = "Found it myself";
 
 const seedSurvey = async (workspaceId: string, createdBy: string): Promise<string> => {
-  const endings = [
-    { id: createId(), type: "endScreen" as const, headline: i18nValue(ENDING_HEADLINE) },
-  ] as unknown as TSurveyEnding[];
-
   const questions = [
     {
       id: createId(),
@@ -44,21 +34,12 @@ const seedSurvey = async (workspaceId: string, createdBy: string): Promise<strin
     },
   ];
 
-  const survey = await prisma.survey.create({
-    data: {
-      workspaceId,
-      createdBy,
-      name: "Response filter survey",
-      type: "link",
-      status: "inProgress",
-      welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false },
-      blocks: transformQuestionsToBlocks(
-        questions as unknown as TLegacyQuestions,
-        endings
-      ) as unknown as Prisma.InputJsonValue[],
-      endings: endings as unknown as Prisma.InputJsonValue[],
-    },
-    select: { id: true },
+  const survey = await seedPublishedSurvey({
+    workspaceId,
+    userId: createdBy,
+    name: "Response filter survey",
+    elements: questions as unknown as TLegacyQuestions,
+    data: { welcomeCard: { enabled: false, timeToFinish: false, showResponseCount: false } },
   });
 
   return survey.id;
@@ -68,7 +49,7 @@ const submitAnswer = async (page: Page, answer: string): Promise<void> => {
   await expect(page.getByText(QUESTION)).toBeVisible();
   await page.getByPlaceholder("Type your answer here...").fill(answer);
   await page.getByRole("button", { name: "Finish" }).click();
-  await expect(page.getByText(ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
+  await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 60000 });
 };
 
 test.describe("Response filtering by reserved fields @slow", () => {

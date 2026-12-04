@@ -79,6 +79,7 @@
     "max_length": "Vui lòng nhập không quá {max} ký tự",
     "max_selections": "Vui lòng chọn không quá {max} tùy chọn",
     "max_value": "Vui lòng nhập giá trị không lớn hơn {max}",
+    "maximum_options_ranked": "Vui lòng xếp hạng tối đa {max} lựa chọn",
     "min_length": "Vui lòng nhập ít nhất {min} ký tự",
     "min_selections": "Vui lòng chọn ít nhất {min} tùy chọn",
     "min_value": "Vui lòng nhập giá trị ít nhất là {min}",
