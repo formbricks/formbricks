@@ -75,29 +75,29 @@ model WorkflowVersion {
 }
 
 model WorkflowRun {
-  id                   String            @id @default(cuid(2))
-  createdAt            DateTime          @default(now()) @map(name: "created_at")
-  updatedAt            DateTime          @updatedAt @map(name: "updated_at")
-  workflow             Workflow          @relation(fields: [workflowId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
+  id                   String             @id @default(cuid(2))
+  createdAt            DateTime           @default(now()) @map(name: "created_at")
+  updatedAt            DateTime           @updatedAt @map(name: "updated_at")
+  workflow             Workflow           @relation(fields: [workflowId, workspaceId], references: [id, workspaceId], onDelete: Cascade)
   workflowId           String
-  workspace            Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  workspace            Workspace          @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   workspaceId          String
-  workflowVersion      WorkflowVersion?  @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
+  workflowVersion      WorkflowVersion?   @relation(fields: [workflowVersionId], references: [id], onDelete: SetNull)
   workflowVersionId    String?
-  response             Response?         @relation(fields: [responseId], references: [id], onDelete: Cascade)
+  response             Response?          @relation(fields: [responseId], references: [id], onDelete: Cascade)
   responseId           String?
-  status               WorkflowRunStatus @default(queued)
+  status               WorkflowRunStatus  @default(queued)
   triggerType          String
   surveyId             String?
-  isDryRun             Boolean           @default(false)
+  isDryRun             Boolean            @default(false)
   idempotencyKey       String?
-  attempt              Int               @default(0)
+  attempt              Int                @default(0)
   nextAttemptAt        DateTime?
   lastErrorAt          DateTime?
   /// [WorkflowTriggerRunPayload]
   triggerPayload       Json
   /// [WorkflowRunData]
-  data                 Json              @default("{}")
+  data                 Json               @default("{}")
   error                String?
   dispatchedAt         DateTime?
   startedAt            DateTime?
