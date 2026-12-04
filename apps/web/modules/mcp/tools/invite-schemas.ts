@@ -5,8 +5,10 @@ import {
   zSurveyInviteStatus,
 } from "@formbricks/api-v3-schemas";
 import { ZId } from "@formbricks/types/common";
+import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { refineNoNullBytes } from "@/app/api/v3/lib/schemas";
 import {
+  SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
   SURVEY_INVITES_MAX_ROWS_PER_MCP_CREATE,
   SURVEY_INVITES_MCP_LIST_DEFAULT_LIMIT,
   SURVEY_INVITES_MCP_LIST_MAX_LIMIT,
@@ -16,8 +18,9 @@ import { confirmArgument, confirmArgumentFor } from "./confirm-argument";
 /**
  * Input schemas for the survey invite tools. Every object is strict, so an argument a tool does not
  * declare is refused rather than dropped. The bodies extend the generated v3 request schemas instead of
- * restating them; every limit (rows, references, Embedded Data size) is the operation's, which answers
- * 422 naming it, as over REST.
+ * restating them (the list has no body to extend: REST reads it from the query string). The list's arrays
+ * are bounded at input; every other limit (rows, references, Embedded Data size) is the operation's, which
+ * answers 422 naming it, as over REST.
  */
 
 const surveyId = ZId.describe("Survey the invites belong to.");
@@ -26,12 +29,16 @@ const inviteId = ZId.describe("Survey invite to act on.");
 export const ZMcpListSurveyInvitesInput = z
   .object({
     surveyId,
-    status: z.array(zSurveyInviteStatus).min(1).optional().describe("Only invites in these statuses."),
-    externalReference: z
-      .array(z.string().min(1))
-      .min(1)
-      .optional()
-      .describe("Only invites with these exact external references (at most 100)."),
+    status: lengthBoundedArray(zSurveyInviteStatus, {
+      min: 1,
+      max: zSurveyInviteStatus.options.length,
+      description: "Only invites in these statuses.",
+    }).optional(),
+    externalReference: lengthBoundedArray(z.string().min(1), {
+      min: 1,
+      max: SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX,
+      description: `Only invites with these exact external references (at most ${SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX}).`,
+    }).optional(),
     contactId: ZId.optional().describe("Only the invites of this contact."),
     workflowId: ZId.optional().describe("Only the invites this workflow made."),
     createdAtGte: z.iso
