@@ -83,6 +83,14 @@ const SHARED_UI_COMPONENTS = {
 const sharedUiControl = () => {
   const severity = stagedSeverity();
   if (severity === "off") return [];
+  // Typed as a tuple: an inferred array has no severity at a fixed position.
+  const options: [typeof severity, { components: Record<string, string>; guide: string }] = [
+    severity,
+    {
+      components: SHARED_UI_COMPONENTS,
+      guide: "docs/agents/ui-components.md maps each need to its component.",
+    },
+  ];
   return [
     {
       files: ["app/**/*.tsx", "modules/**/*.tsx"],
@@ -97,13 +105,7 @@ const sharedUiControl = () => {
         ...RAW_CONTROL_FILES,
       ],
       rules: {
-        "formbricks/shared-ui-control": [
-          severity,
-          {
-            components: SHARED_UI_COMPONENTS,
-            guide: "docs/agents/ui-components.md maps each need to its component.",
-          },
-        ],
+        "formbricks/shared-ui-control": options,
       },
     },
   ];
