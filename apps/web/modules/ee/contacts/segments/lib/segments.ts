@@ -177,8 +177,8 @@ export const getSegmentsByIds = async (
 /**
  * ENG-7756: whether any of `segmentIds` is a private segment that shares, or can come to share, a contact
  * directory with the workspace's segments, whichever workspace's survey it targets. A workspace joining a
- * directory brings its directoryless segments with their ids (`adoptDirectorylessRows`), and nothing else
- * moves a segment between directories, so that is:
+ * directory brings its directoryless segments with their ids (`adoptDirectorylessRows`, as the one-time
+ * directory backfill did), and nothing moves a segment from one directory to another, so that is:
  * - any private segment of the workspace's directory;
  * - any directoryless one of a workspace of its organization (either workspace may join the other's
  *   directory, or both the same one);

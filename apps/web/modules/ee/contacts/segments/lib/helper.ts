@@ -111,7 +111,7 @@ export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string):
  *
  * Read before the write, not in its transaction, and no race lets a reference through: a shared segment is
  * never made private (`assertPrivateSegmentKeepsOwnSurvey`), a private segment is only ever made with a new
- * id, and the only move between directories (a directoryless workspace joining one) is already counted.
+ * id, and the only way one enters a directory (a directoryless workspace joining it) is already counted.
  * So an id that passed can't name a private segment the nesting segment can reach by the time it lands.
  * @throws {InvalidInputError} When an added reference names a private segment
  */

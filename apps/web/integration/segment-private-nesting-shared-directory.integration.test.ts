@@ -281,5 +281,24 @@ describe("ENG-7756: which private segments the guard counts", () => {
     await expect(
       assertNoAddedPrivateSegmentReferences(nesting(createId()), [], ids.workspaceA)
     ).resolves.toBeUndefined();
+    // Nor from a workspace with no directory: it only ever joins a directory of its own organization.
+    await expect(
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceC)
+    ).resolves.toBeUndefined();
+  });
+
+  test("another organization's directoryless private segment is accepted as an unknown id", async () => {
+    const other = await prisma.organization.create({ data: { name: "Other Org" } });
+    const otherWorkspace = (
+      await prisma.workspace.create({
+        data: { name: "Other", organizationId: other.id },
+        select: { id: true },
+      })
+    ).id;
+    const { segmentId: otherPrivate } = await surveyWithPrivateSegment(otherWorkspace);
+
+    await expect(
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA)
+    ).resolves.toBeUndefined();
   });
 });
