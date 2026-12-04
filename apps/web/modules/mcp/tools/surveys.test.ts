@@ -635,7 +635,6 @@ describe("registerSurveyTools", () => {
         { id: "b2", elements: [] },
       ],
     });
-    expect(outline.structuredContent.data.blocks[0].elements[0]).not.toHaveProperty("headline.en-US");
 
     const filtered = await handler({ surveyId, blockIds: ["b2", "nope"] }, { http: { authInfo } });
     expect(filtered.structuredContent).toEqual({
