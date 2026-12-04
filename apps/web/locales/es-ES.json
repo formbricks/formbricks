@@ -6337,6 +6337,8 @@
       "number_value": "Valor numérico",
       "or_drag_and_drop": "o arrastra y suelta",
       "original_text": "Original",
+      "question_scope_all": "Están seleccionadas todas las preguntas compatibles, por lo que se hará un seguimiento automático de las preguntas que se añadan a esta encuesta más adelante.",
+      "question_scope_specific": "Solo se hace un seguimiento de las preguntas seleccionadas. Las preguntas que se añadan a esta encuesta más adelante no se incluirán automáticamente.",
       "question_type_not_supported": "Este tipo de pregunta no es compatible",
       "refresh_feedback_records": "Actualizar los registros de comentarios",
       "refreshing_feedback_records": "Actualizando registros de comentarios...",

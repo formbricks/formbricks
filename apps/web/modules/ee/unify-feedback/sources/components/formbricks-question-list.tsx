@@ -6,6 +6,7 @@ import { getTSurveyElementTypeEnumName } from "@/modules/survey/lib/elements";
 import { Checkbox } from "@/modules/ui/components/checkbox";
 import { Label } from "@/modules/ui/components/label";
 import { TUnifySurvey } from "../types";
+import { getSelectionElementScope } from "../utils";
 
 interface FormbricksQuestionListProps {
   survey: TUnifySurvey | null;
@@ -39,42 +40,53 @@ export const FormbricksQuestionList = ({
     );
   }
 
-  return (
-    <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-slate-200 p-3">
-      {survey.elements.map((element) => {
-        const unsupported = isUnsupportedElementType(element.type);
-        const isChecked = selectedQuestionIds.includes(element.id);
-        const elementTypeLabel = getTSurveyElementTypeEnumName(element.type, t) ?? element.type;
-        const inputId = `feedbackSource-question-${element.id}`;
+  const elementScope = getSelectionElementScope(survey, selectedQuestionIds);
 
-        return (
-          <div
-            key={element.id}
-            className={`flex items-start gap-3 rounded-md border border-slate-100 p-2 ${
-              unsupported ? "opacity-60" : ""
-            }`}>
-            <Checkbox
-              id={inputId}
-              checked={!unsupported && isChecked}
-              disabled={unsupported}
-              onCheckedChange={() => {
-                if (!unsupported) {
-                  onQuestionToggle(element.id);
-                }
-              }}
-            />
-            <div className="space-y-0.5">
-              <Label htmlFor={inputId} className={unsupported ? "cursor-not-allowed" : "cursor-pointer"}>
-                {element.headline}
-              </Label>
-              <p className="text-xs text-slate-500">{elementTypeLabel}</p>
-              {unsupported && (
-                <p className="text-xs text-slate-500">{t("workspace.unify.question_type_not_supported")}</p>
-              )}
+  return (
+    <div className="space-y-2">
+      <div className="max-h-64 space-y-2 overflow-y-auto rounded-md border border-slate-200 p-3">
+        {survey.elements.map((element) => {
+          const unsupported = isUnsupportedElementType(element.type);
+          const isChecked = selectedQuestionIds.includes(element.id);
+          const elementTypeLabel = getTSurveyElementTypeEnumName(element.type, t) ?? element.type;
+          const inputId = `feedbackSource-question-${element.id}`;
+
+          return (
+            <div
+              key={element.id}
+              className={`flex items-start gap-3 rounded-md border border-slate-100 p-2 ${
+                unsupported ? "opacity-60" : ""
+              }`}>
+              <Checkbox
+                id={inputId}
+                checked={!unsupported && isChecked}
+                disabled={unsupported}
+                onCheckedChange={() => {
+                  if (!unsupported) {
+                    onQuestionToggle(element.id);
+                  }
+                }}
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor={inputId} className={unsupported ? "cursor-not-allowed" : "cursor-pointer"}>
+                  {element.headline}
+                </Label>
+                <p className="text-xs text-slate-500">{elementTypeLabel}</p>
+                {unsupported && (
+                  <p className="text-xs text-slate-500">{t("workspace.unify.question_type_not_supported")}</p>
+                )}
+              </div>
             </div>
-          </div>
-        );
-      })}
+          );
+        })}
+      </div>
+      {elementScope && (
+        <p className="text-xs text-slate-500">
+          {elementScope === "all"
+            ? t("workspace.unify.question_scope_all")
+            : t("workspace.unify.question_scope_specific")}
+        </p>
+      )}
     </div>
   );
 };
