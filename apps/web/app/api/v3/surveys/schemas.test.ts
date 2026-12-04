@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { z } from "zod";
 import { CANONICAL_LANGUAGE_CODES } from "@formbricks/i18n-utils/canonical";
+import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options";
 import { validateElementLabels } from "@formbricks/types/surveys/elements-validation";
 import { findArrayBudgetViolation } from "@/app/api/v3/lib/array-budget";
 import { V3_INVALID_PARAMS_MAX, V3_INVALID_PARAM_REASON_MAX_CHARS } from "@/app/api/v3/lib/invalid-params";
@@ -203,6 +204,96 @@ describe("ZV3CreateSurveyBody", () => {
           rightOperand: { type: "static", value: [source.choices[0].id] },
         },
       ],
+    });
+  });
+
+  test.each([
+    ["a missing", "nowhere", "dangling_reference"],
+    ["a later", "later", "misordered_reference"],
+  ])(
+    "reports %s copy source at optionsCopiedFrom, not as missing choices (ENG-7264)",
+    (_, sourceId, code) => {
+      const result = ZV3CreateSurveyBody.safeParse({
+        ...validCreateBody,
+        blocks: [
+          {
+            name: "Intro",
+            elements: [{ id: "intro", type: "openText", headline: { "en-US": "Hi" }, required: false }],
+          },
+          {
+            name: "Favourite",
+            elements: [
+              {
+                id: "favourite",
+                type: "multipleChoiceSingle",
+                headline: { "en-US": "Which one is your favourite?" },
+                required: true,
+                optionsCopiedFrom: sourceId,
+              },
+              {
+                id: "later",
+                type: "multipleChoiceMulti",
+                headline: { "en-US": "Which brands do you know?" },
+                required: true,
+                choices: [{ label: { "en-US": "Acme" } }, { label: { "en-US": "Globex" } }],
+              },
+            ],
+          },
+        ],
+      });
+
+      expect(result.success).toBe(false);
+      const paths = result.error?.issues.map((issue) => issue.path.join("."));
+      expect(paths).toEqual(["blocks.1.elements.0.optionsCopiedFrom"]);
+      expect(JSON.stringify(result.error?.issues[0])).toContain(code);
+    }
+  );
+
+  describe("server-fill budget on create (ENG-7264)", () => {
+    // 100 options copied into each target: 100 targets fill exactly MAX_SERVER_FILLED_OPTIONS.
+    const budgetBody = (targets: number) => ({
+      ...validCreateBody,
+      blocks: [
+        {
+          name: "Source",
+          elements: [
+            {
+              id: "brands",
+              type: "multipleChoiceMulti",
+              headline: { "en-US": "Brands" },
+              required: false,
+              choices: Array.from({ length: 100 }, (_, index) => ({ label: { "en-US": `Option ${index}` } })),
+            },
+          ],
+        },
+        ...Array.from({ length: targets }, (_, index) => ({
+          name: `Target ${index}`,
+          elements: [
+            {
+              id: `target${index}`,
+              type: "multipleChoiceSingle",
+              headline: { "en-US": "Target" },
+              required: false,
+              optionsCopiedFrom: "brands",
+            },
+          ],
+        })),
+      ],
+    });
+
+    test("fills copies up to the budget", () => {
+      expect(MAX_SERVER_FILLED_OPTIONS).toBe(10_000);
+      expect(ZV3CreateSurveyBody.safeParse(budgetBody(100)).success).toBe(true);
+    });
+
+    test("refuses one copy past the budget at the first target over it", () => {
+      const result = ZV3CreateSurveyBody.safeParse(budgetBody(101));
+
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+        "blocks.101.elements.0.optionsCopiedFrom",
+      ]);
+      expect(JSON.stringify(result.error?.issues[0])).toContain("limit_exceeded");
     });
   });
 
@@ -1664,42 +1755,6 @@ describe("ZV3PatchSurveyBody", () => {
     );
   });
 
-  test("writes requested copies on patch too, which block edits go through (ENG-7264)", () => {
-    const parsed = ZV3PatchSurveyBody.parse({
-      blocks: [
-        {
-          id: "clbk1234567890123456789012",
-          name: "Page",
-          elements: [
-            {
-              id: "known",
-              type: "multipleChoiceMulti",
-              headline: { "en-US": "Known" },
-              required: true,
-              choices: [
-                { id: "acme", label: { "en-US": "Acme" } },
-                { id: "globex", label: { "en-US": "Globex" } },
-              ],
-            },
-            {
-              id: "favourite",
-              type: "ranking",
-              headline: { "en-US": "Rank them" },
-              required: true,
-              optionsCopiedFrom: "known",
-            },
-          ],
-        },
-      ],
-    });
-
-    const target = parsed.blocks?.[0].elements[1];
-    expect(target?.type === "ranking" && target.choices.map((choice) => choice.id)).toEqual([
-      "acme",
-      "globex",
-    ]);
-  });
-
   test("rejects an empty patch body", () => {
     const result = ZV3PatchSurveyBody.safeParse({});
 
@@ -1804,7 +1859,7 @@ describe("ZV3PatchSurveyBody", () => {
     });
   });
 
-  test("generates a missing block id on patch but never a variable's (ENG-7264)", () => {
+  test("never generates a block or variable id on patch (ENG-7264)", () => {
     const result = ZV3PatchSurveyBody.safeParse({
       blocks: [
         {
@@ -1822,7 +1877,10 @@ describe("ZV3PatchSurveyBody", () => {
     });
 
     expect(result.success).toBe(false);
-    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual(["variables.0.id"]);
+    expect(result.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      "blocks.0.id",
+      "variables.0.id",
+    ]);
   });
 
   test("rejects distribution and targeting when patching a link survey", () => {

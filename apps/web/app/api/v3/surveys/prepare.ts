@@ -22,6 +22,7 @@ import {
   createZV3SurveyDocumentBaseSchema,
   formatV3ZodInvalidParams,
 } from "./schemas";
+import { fillV3SurveyBlocks } from "./server-fill";
 import {
   type TV3SurveyDocumentValidationOptions,
   type TV3SurveyDocumentValidationResult,
@@ -639,6 +640,21 @@ function dropEchoedVisibilityFields(input: unknown, reported?: TV3SurveyReported
   return body;
 }
 
+/**
+ * ENG-7264: the copies a question new to the survey asks for, written before the patch is parsed. A
+ * question already stored is taken as sent, whatever it holds: PATCH, block edits and reorders all
+ * resend stored blocks, and one whose copies someone deleted must not get them back.
+ */
+function fillPatchedBlocks(
+  input: Record<string, unknown>,
+  current: TV3SurveyDocument
+): { ok: true; input: Record<string, unknown> } | { ok: false; invalidParams: InvalidParam[] } {
+  if (!Array.isArray(input.blocks)) return { ok: true, input };
+  const storedIds = new Set(current.blocks.flatMap((block) => block.elements.map((element) => element.id)));
+  const filled = fillV3SurveyBlocks(input.blocks, { isNew: (id) => !storedIds.has(id) });
+  return filled.ok ? { ok: true, input: { ...input, blocks: filled.blocks } } : filled;
+}
+
 export function prepareV3SurveyPatchInput(
   survey: TInternalSurvey,
   rawInput: unknown,
@@ -659,11 +675,16 @@ export function prepareV3SurveyPatchInput(
     return invalidPreparation(readOnlyIssues);
   }
 
+  const filled = fillPatchedBlocks(aliases.rest, currentDocument.document);
+  if (!filled.ok) {
+    return invalidPreparation(filled.invalidParams);
+  }
+
   const parsedPatch = createZV3PatchSurveyBodySchema(
     currentDocument.document.defaultLanguage,
     { allowedLanguageCodes },
     survey.type
-  ).safeParse(aliases.rest);
+  ).safeParse(filled.input);
 
   if (!parsedPatch.success) {
     return invalidPreparation(formatV3ZodInvalidParams(parsedPatch.error, "data"));

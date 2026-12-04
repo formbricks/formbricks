@@ -208,48 +208,132 @@ const asksForCopies = (element: TRecord): boolean => {
 };
 
 /**
- * The blocks with the copies written for every question that set `optionsCopiedFrom` and left its
+ * Most options one write may have the server fill in for the caller: copied options here, and the row
+ * show-ifs `rowsShownIf` expands to (`matrix-rows-shown-if.ts`), from one shared budget. The fill costs
+ * targets × source options and runs while the body is parsed, before the workspace is authorized, so it
+ * is bounded whoever sends it. 10,000 is far past a real questionnaire (a 500-brand list copied into 20
+ * follow-up questions) and keeps the fill to milliseconds and a few megabytes.
+ */
+export const MAX_SERVER_FILLED_OPTIONS = 10_000;
+
+/** What is left of {@link MAX_SERVER_FILLED_OPTIONS} in one write; the fills of one write share it. */
+export type TServerFillBudget = { remaining: number };
+
+export const createServerFillBudget = (): TServerFillBudget => ({ remaining: MAX_SERVER_FILLED_OPTIONS });
+
+export interface TFillCopiedOptionsSettings {
+  /** Makes the ids of the copies' show-ifs. */
+  createId: () => string;
+  /**
+   * Whether the question is new in this write. Only new questions are filled: on PATCH and block edits a
+   * stored question is taken as sent, so a copy someone deleted is never brought back (ENG-7264).
+   */
+  isNew?: (elementId: string) => boolean;
+  budget?: TServerFillBudget;
+}
+
+export type TFillCopiedOptionsResult =
+  | { ok: true; blocks: unknown[] }
+  | { ok: false; issues: TCopiedOptionsIssue[] };
+
+const elementKey = (blockIndex: number, elementIndex: number) =>
+  `${String(blockIndex)}.${String(elementIndex)}`;
+
+/**
+ * The blocks with the copies written for every new question that set `optionsCopiedFrom` and left its
  * options out (ENG-7264), so an API or MCP caller sends one line where it used to write every copied
  * option and its "picked in the source" show-if by hand. The reserved `other` / `none` it did send stay,
  * after the copies, as on a copy made in the editor.
  *
- * Runs in document order, so a question copying from a question that is itself a copy gets the filled
- * options. A link this cannot fill — no such question above it, an incompatible source, a source with
- * nothing to copy — is left as sent for `getCopiedOptionsIssues` and the schema to report. The source's
- * options must already have ids: run after the write path has minted the missing ones.
+ * Two passes, so nothing is built that is then refused: the first checks every requested link (the
+ * `getCopiedOptionsIssues` problems, and a source with nothing to copy) and counts the copies against the
+ * budget; the second writes them, in document order, so a question copying from a copy gets the filled
+ * options. A problem comes back as an issue at the question's `optionsCopiedFrom`, where the caller can
+ * act on it, instead of the schema's "choices: expected array" at a list it chose not to send. The
+ * sources' options must already have ids: run after the write path has minted the missing ones.
  */
-export const fillRequestedCopiedOptions = (blocks: readonly unknown[], createId: () => string): unknown[] => {
-  const seen = new Map<string, TRecord>();
+export const fillRequestedCopiedOptions = (
+  blocks: readonly unknown[],
+  { createId, isNew = () => true, budget = createServerFillBudget() }: TFillCopiedOptionsSettings
+): TFillCopiedOptionsResult => {
+  const elements = collectElements(blocks);
+  const requested = elements.filter(
+    ({ element }) =>
+      typeof element.id === "string" &&
+      typeof element.type === "string" &&
+      canHaveCopiedOptions(element.type) &&
+      getOptionsCopiedFrom(element) !== undefined &&
+      isNew(element.id) &&
+      asksForCopies(element)
+  );
+  if (requested.length === 0) return { ok: true, blocks: [...blocks] };
 
-  return blocks.map((block) => {
+  const requestedKeys = new Set(requested.map((entry) => elementKey(entry.blockIndex, entry.elementIndex)));
+  const linkIssues = getCopiedOptionsIssues(blocks).filter((issue) =>
+    requestedKeys.has(elementKey(Number(issue.path[1]), Number(issue.path[3])))
+  );
+  if (linkIssues.length > 0) return { ok: false, issues: linkIssues };
+
+  const byId = new Map<string, TRecord>();
+  for (const { element } of elements) {
+    if (typeof element.id === "string" && !byId.has(element.id)) byId.set(element.id, element);
+  }
+  const filledCounts = new Map<string, number>();
+  for (const { blockIndex, elementIndex, element } of requested) {
+    const sourceId = getOptionsCopiedFrom(element) as string;
+    const count = filledCounts.get(sourceId) ?? getCopyableOptions(byId.get(sourceId)).length;
+    const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
+    const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
+    if (count === 0) {
+      return {
+        ok: false,
+        issues: [
+          { kind: "no_options", path, sourceId, message: `${lead}, which has no options to copy yet` },
+        ],
+      };
+    }
+    budget.remaining -= count;
+    if (budget.remaining < 0) {
+      return {
+        ok: false,
+        issues: [
+          {
+            kind: "fill_limit",
+            path,
+            sourceId,
+            message: `${lead}, but one write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options; write these options yourself or split the change`,
+          },
+        ],
+      };
+    }
+    filledCounts.set(element.id as string, count);
+  }
+
+  const toFill = new Set(requested.map(({ element }) => element));
+  const seen = new Map<string, TRecord>();
+  const filledBlocks = blocks.map((block) => {
     if (!isRecord(block) || !Array.isArray(block.elements)) return block;
     const original: unknown[] = block.elements;
-    const elements = original.map((element) => {
+    const next = original.map((element) => {
       if (!isRecord(element)) return element;
-      const filled = fillOne(element, seen, createId);
+      const filled = toFill.has(element) ? fillOne(element, seen, createId) : element;
       if (typeof filled.id === "string" && !seen.has(filled.id)) seen.set(filled.id, filled);
       return filled;
     });
-    return elements.some((element, index) => element !== original[index]) ? { ...block, elements } : block;
+    return next.some((element, index) => element !== original[index]) ? { ...block, elements: next } : block;
   });
+  return { ok: true, blocks: filledBlocks };
 };
 
+/** One requested copy, its link already checked: the source exists above it and is compatible. */
 const fillOne = (element: TRecord, seen: ReadonlyMap<string, TRecord>, createId: () => string): TRecord => {
-  const sourceId = getOptionsCopiedFrom(element);
-  if (sourceId === undefined || typeof element.id !== "string" || typeof element.type !== "string") {
-    return element;
-  }
-  const source = seen.get(sourceId);
-  if (!source || typeof source.type !== "string" || !canCopyOptionsBetween(source.type, element.type)) {
-    return element;
-  }
-  if (!asksForCopies(element) || getCopyableOptions(source).length === 0) return element;
-
+  const sourceId = getOptionsCopiedFrom(element) as string;
+  const source = seen.get(sourceId) as TRecord;
   return {
     ...element,
     choices: copyOptionsFrom(
-      { ...source, id: sourceId, type: source.type },
-      { ...element, id: element.id, type: element.type },
+      { ...source, id: sourceId, type: String(source.type) },
+      { ...element, id: String(element.id), type: String(element.type) },
       { createId }
     ),
   };
@@ -257,7 +341,13 @@ const fillOne = (element: TRecord, seen: ReadonlyMap<string, TRecord>, createId:
 
 /** One problem with a question's `optionsCopiedFrom`, with the exact path from the survey root. */
 export type TCopiedOptionsIssue = {
-  kind: "missing_source" | "self_source" | "later_source" | "no_options" | "incompatible_source";
+  kind:
+    | "missing_source"
+    | "self_source"
+    | "later_source"
+    | "no_options"
+    | "incompatible_source"
+    | "fill_limit";
   path: (string | number)[];
   sourceId: string;
   message: string;

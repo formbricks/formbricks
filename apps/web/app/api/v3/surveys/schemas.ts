@@ -1,10 +1,8 @@
-import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
-import { fillRequestedCopiedOptions } from "@formbricks/types/surveys/copied-options";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
 import {
   MAX_START_LOGIC_RULES,
@@ -27,6 +25,7 @@ import { type InvalidParam, isInvalidParamCode } from "@/app/api/v3/lib/response
 import { V3_EMBEDDED_FIELD_KEYS, ZV3SurveyEmbeddedField } from "./embedded-fields";
 import { type TV3SurveyIdReach, fillMissingSurveyDocumentIds } from "./generated-ids";
 import { normalizeV3SurveyWriteLanguageCode } from "./language";
+import { fillV3SurveyBlocks } from "./server-fill";
 import { V3_SURVEY_TRANSLATABLE_METADATA_KEYS } from "./translation-fields";
 
 export const DEFAULT_V3_SURVEY_LANGUAGE = "en-US";
@@ -298,20 +297,6 @@ function normalizeEnding(
   return normalizePublicI18nFields(value, defaultLanguage, ENDING_I18N_KEYS, options);
 }
 
-/**
- * What a write fills in for the caller (ENG-7264): the ids it left out, then the copied options it asked
- * for. Ids first: a copy carries its source option's id, so the source's must exist.
- */
-function completeWriteDocument(
-  document: Record<string, unknown>,
-  reach: TV3SurveyIdReach
-): Record<string, unknown> {
-  const withIds = fillMissingSurveyDocumentIds(document, reach);
-  return Array.isArray(withIds.blocks)
-    ? { ...withIds, blocks: fillRequestedCopiedOptions(withIds.blocks, createId) }
-    : withIds;
-}
-
 function normalizeV3SurveyDocumentInput(
   value: unknown,
   options: {
@@ -364,8 +349,10 @@ function normalizeV3SurveyDocumentInput(
       : value.endings;
   }
 
+  // ENG-7264: the ids the caller left out. Copied options are filled before the schema instead
+  // (`server-fill.ts`), where only the questions this write introduces are known.
   return options.generateMissingIds
-    ? completeWriteDocument(normalized, options.generateMissingIds)
+    ? fillMissingSurveyDocumentIds(normalized, options.generateMissingIds)
     : normalized;
 }
 
@@ -1642,12 +1629,22 @@ export const ZV3CreateSurveyDocument = z.preprocess(
 );
 
 /**
- * A create mints every id the caller left out (ENG-7264), so it does so before the shape pre-pass,
- * which would otherwise report each one as a missing required field. The normalizer's own pass is
- * then a no-op; it stays for the callers that parse `ZV3CreateSurveyDocument` directly.
+ * What a create fills in for the caller (ENG-7264), before the shape pre-pass, which would otherwise
+ * report each left-out id as a missing required field and each requested copy as missing options: the
+ * ids, then the copies every question asked for (ids first: a copy carries its source option's id).
+ * The normalizer's own id pass is then a no-op; it stays for callers that parse
+ * `ZV3CreateSurveyDocument` directly.
  */
-function withGeneratedCreateIds(value: unknown): unknown {
-  return isPlainObject(value) ? fillMissingSurveyDocumentIds(value, "new") : value;
+function completeCreateInput(value: unknown, ctx: z.RefinementCtx): unknown {
+  if (!isPlainObject(value)) return value;
+  const withIds = fillMissingSurveyDocumentIds(value, "new");
+  if (!Array.isArray(withIds.blocks)) return withIds;
+  const filled = fillV3SurveyBlocks(withIds.blocks);
+  if (!filled.ok) {
+    for (const issue of filled.invalidParams) addInvalidParamZodIssue(ctx, issue);
+    return z.NEVER;
+  }
+  return { ...withIds, blocks: filled.blocks };
 }
 
 /**
@@ -1658,7 +1655,7 @@ function withGeneratedCreateIds(value: unknown): unknown {
  */
 export const ZV3CreateSurveyDocumentInput = z
   .unknown()
-  .transform(withGeneratedCreateIds)
+  .transform(completeCreateInput)
   .superRefine((value, ctx) => {
     for (const issue of getUnsupportedV3SurveyDocumentFields(value, DOCUMENT_ROOT_KEYS)) {
       addInvalidParamZodIssue(ctx, issue);
@@ -1666,10 +1663,31 @@ export const ZV3CreateSurveyDocumentInput = z
   })
   .pipe(ZV3CreateSurveyDocument);
 
+/**
+ * A Formbricks file's survey read to *update* a stored survey (ENG-7264): the same checks as
+ * {@link ZV3CreateSurveyDocumentInput}, but ids are filled with PATCH's `existing` reach and no copies
+ * are filled at read. The file replaces a live survey, so a block, question, option, ending or variable
+ * without its id is a dropped id, not a new item; copies for new questions are filled by the patch.
+ */
+const ZV3UpdateSurveyDocument = z.preprocess(
+  createV3SurveyDocumentNormalizer({ applyDefaultLanguage: true, generateMissingIds: "existing" }),
+  ZV3CreateSurveyDocumentObject.superRefine(addCreateSurveyIssues)
+);
+
+export const ZV3SurveyFileUpdateDocumentInput = z
+  .unknown()
+  .transform((value) => (isPlainObject(value) ? fillMissingSurveyDocumentIds(value, "existing") : value))
+  .superRefine((value, ctx) => {
+    for (const issue of getUnsupportedV3SurveyDocumentFields(value, DOCUMENT_ROOT_KEYS)) {
+      addInvalidParamZodIssue(ctx, issue);
+    }
+  })
+  .pipe(ZV3UpdateSurveyDocument);
+
 const createV3SurveyBodySchema = (rootKeys: Set<string>) =>
   z
     .unknown()
-    .transform(withGeneratedCreateIds)
+    .transform(completeCreateInput)
     .superRefine((value, ctx) => {
       for (const issue of getUnsupportedV3SurveyDocumentFields(value, rootKeys)) {
         addInvalidParamZodIssue(ctx, issue);

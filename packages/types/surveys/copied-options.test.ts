@@ -1,5 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
+  MAX_SERVER_FILLED_OPTIONS,
   copyOptionsFrom,
   fillRequestedCopiedOptions,
   getCopiedOptionIds,
@@ -416,11 +417,20 @@ describe("filling requested copies (ENG-7264)", () => {
     optionsCopiedFrom: "brands",
     ...extra,
   });
+  const fill = (
+    blocks: unknown[],
+    settings: Partial<Parameters<typeof fillRequestedCopiedOptions>[1]> = {}
+  ) => fillRequestedCopiedOptions(blocks, { createId: nextId, ...settings });
+  const filled = (blocks: unknown[], settings?: Parameters<typeof fill>[1]) => {
+    const result = fill(blocks, settings);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+    return result.blocks;
+  };
   const choicesOf = (blocks: unknown[], blockIdx: number, elementIdx: number) =>
     (blocks[blockIdx] as { elements: { choices?: { id: string }[] }[] }).elements[elementIdx].choices;
 
   test("writes the copies for a question that names a source and sends no options", () => {
-    const [block] = fillRequestedCopiedOptions([blockOf(sourceMulti, target())], nextId);
+    const [block] = filled([blockOf(sourceMulti, target())]);
 
     expect((block as { elements: unknown[] }).elements[1]).toEqual({
       ...target(),
@@ -443,7 +453,7 @@ describe("filling requested copies (ENG-7264)", () => {
 
   test("keeps the reserved options the caller sent, after the copies", () => {
     const none = { id: "none", label: { default: "None of these" } };
-    const blocks = fillRequestedCopiedOptions([blockOf(sourceMulti, target({ choices: [none] }))], nextId);
+    const blocks = filled([blockOf(sourceMulti, target({ choices: [none] }))]);
 
     expect(choicesOf(blocks, 0, 1)?.map((option) => option.id)).toEqual(["acme", "globex", "none"]);
     expect(choicesOf(blocks, 0, 1)?.[2]).toEqual(none);
@@ -453,29 +463,87 @@ describe("filling requested copies (ENG-7264)", () => {
     const handWritten = target({ choices: [{ id: "acme", label: { default: "Acme" } }] });
     const blocks = [blockOf(sourceMulti, handWritten)];
 
-    expect(fillRequestedCopiedOptions(blocks, nextId)).toEqual(blocks);
+    expect(filled(blocks)).toEqual(blocks);
+  });
+
+  test("leaves a question that is not new in this write exactly as sent", () => {
+    const blocks = [blockOf(sourceMulti, target())];
+
+    expect(filled(blocks, { isNew: (id) => id !== "fav_brand" })).toEqual(blocks);
   });
 
   test("fills a chain in document order, across blocks", () => {
     const second = { id: "second", type: "ranking", optionsCopiedFrom: "fav_brand" };
-    const blocks = fillRequestedCopiedOptions([blockOf(sourceMulti), blockOf(target(), second)], nextId);
+    const blocks = filled([blockOf(sourceMulti), blockOf(target(), second)]);
 
     expect(choicesOf(blocks, 1, 1)?.map((option) => option.id)).toEqual(["acme", "globex"]);
   });
 
-  test("leaves a link it cannot fill for validation to report", () => {
-    const later = [blockOf(target(), sourceMulti)];
-    const missing = [blockOf({ ...target(), optionsCopiedFrom: "nowhere" })];
-    const incompatible = [
-      blockOf(
-        { id: "pics", type: "pictureSelection", choices: [{ id: "p1", imageUrl: "https://x/1.png" }] },
-        target({ optionsCopiedFrom: "pics" })
-      ),
+  test("reports a link it cannot fill at the question's optionsCopiedFrom", () => {
+    const cases: [unknown[], string][] = [
+      [[blockOf(target(), sourceMulti)], "later_source"],
+      [[blockOf({ ...target(), optionsCopiedFrom: "nowhere" })], "missing_source"],
+      [
+        [
+          blockOf(
+            { id: "pics", type: "pictureSelection", choices: [{ id: "p1", imageUrl: "https://x/1.png" }] },
+            target({ optionsCopiedFrom: "pics" })
+          ),
+        ],
+        "incompatible_source",
+      ],
     ];
 
-    for (const blocks of [later, missing, incompatible]) {
-      expect(fillRequestedCopiedOptions(blocks, nextId)).toEqual(blocks);
+    for (const [blocks, kind] of cases) {
+      const result = fill(blocks);
+      expect(result.ok).toBe(false);
+      expect(!result.ok && result.issues[0]).toMatchObject({ kind });
+      expect(!result.ok && result.issues[0].path[result.issues[0].path.length - 1]).toBe("optionsCopiedFrom");
     }
+  });
+
+  test("reports a source with no options to copy", () => {
+    const result = fill([blockOf({ ...sourceMulti, choices: [] }, target())]);
+
+    expect(!result.ok && result.issues).toEqual([
+      expect.objectContaining({ kind: "no_options", path: COPIED_FROM(0, 1) }),
+    ]);
+  });
+
+  test("refuses a write that asks for more copies than the budget, before building any", () => {
+    const manyOptions = Array.from({ length: 1000 }, (_, index) => ({
+      id: `opt${String(index)}`,
+      label: { default: `Option ${String(index)}` },
+    }));
+    const source = { ...sourceMulti, choices: manyOptions };
+    const targets = Array.from({ length: 1000 }, (_, index) => target({ id: `t${String(index)}` }));
+    let minted = 0;
+
+    const result = fillRequestedCopiedOptions([blockOf(source, ...targets)], {
+      createId: () => {
+        minted += 1;
+        return nextId();
+      },
+    });
+
+    expect(result.ok).toBe(false);
+    // 10 targets × 1000 options use the whole budget; the 11th is the first over it.
+    expect(!result.ok && result.issues).toEqual([
+      expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 11) }),
+    ]);
+    expect(minted).toBe(0);
+    expect(MAX_SERVER_FILLED_OPTIONS).toBe(10_000);
+  });
+
+  test("shares one budget across fills of the same write", () => {
+    const budget = { remaining: 3 };
+    const blocks = [blockOf(sourceMulti, target(), target({ id: "again" }))];
+
+    const result = fill(blocks, { budget });
+
+    expect(!result.ok && result.issues).toEqual([
+      expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 2) }),
+    ]);
   });
 
   test("the filled survey passes validation", () => {
@@ -483,7 +551,7 @@ describe("filling requested copies (ENG-7264)", () => {
       const recommend = element(draft, 5, 12);
       delete recommend.choices;
     });
-    const blocks = fillRequestedCopiedOptions(survey.blocks, nextId) as TSurvey["blocks"];
+    const blocks = filled(survey.blocks) as TSurvey["blocks"];
 
     expect(issuesOf({ ...survey, blocks: fillMissingCodes(blocks, []) })).toEqual([]);
     expect(

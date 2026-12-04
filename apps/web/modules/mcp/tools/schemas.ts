@@ -311,10 +311,12 @@ const SURVEY_ID_RULES_DESCRIPTION = [
   "every id is optional on create_survey and in an inserted block — the server generates the ids of blocks,",
   "elements, options, matrix rows and columns, endings, rules, conditions, actions and validation rules you",
   "leave out. Send an id only when something in the same call refers to it (a jump target, a condition operand,",
-  "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, elements, options, matrix",
-  "rows and columns, endings and variables must keep their ids, since collected answers are keyed by them;",
-  "rule, condition, action and validation-rule ids are still generated. Element and option ids allow letters,",
-  `digits, \`_\` and \`-\`; block, ending, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
+  "an `after` anchor, `optionsCopiedFrom`). On patch_survey and a block `update`, blocks, elements, options,",
+  "matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
+  "endings, variable values, the record of which blocks a respondent saw and start-at links are keyed by them;",
+  "rule, condition, action and validation-rule ids are still generated. Element ids allow letters, digits, `_`",
+  "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...); option ids are any",
+  `string; block, ending, variable, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
 ].join(" ");
 
 /**
@@ -333,7 +335,7 @@ const SURVEY_VALIDATION_RULES_DESCRIPTION = [
 ].join(" ");
 
 const SURVEY_BLOCKS_DESCRIPTION = [
-  "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id, type, headline, ... }`,",
+  "Survey blocks. A block is `{ name, elements[], id? }` and an element is `{ id?, type, headline, ... }`,",
   `where \`type\` is one of: ${SURVEY_ELEMENT_TYPES}.`,
   `Ids: ${SURVEY_ID_RULES_DESCRIPTION}`,
   "Element ids become immutable once the survey leaves draft. Every element except `cta` may carry an optional `code` (the question code",
@@ -372,8 +374,9 @@ const SURVEY_BLOCKS_DESCRIPTION = [
   'Copied options ("only the brands you know"): a single select, multi select or ranking may set',
   "`optionsCopiedFrom` to the id of an earlier choice element (earlier block, or above it in the same block), and",
   "a picture selection to an earlier picture selection. Leave `choices` out (or send only the fixed `other` /",
-  "`none` options) and the server writes the copies, on create_survey, patch_survey and edit_survey_blocks alike;",
-  "an element that sends any other option is left as sent. A copy keeps the",
+  "`none` options) and the server writes the copies for a question this write adds (create_survey, patch_survey",
+  "and edit_survey_blocks alike); a question already in the survey, or one that sends any other option, is left",
+  "as sent. One write may have the server fill at most 10,000 options in all. A copy keeps the",
   'source option\'s `id` and `code` and carries the show-if "picked in the source":',
   '`{ "connector": "and", "conditions": [{ "leftOperand": { "type": "element", "value": "<source id>" },',
   '"operator": "includesOneOf", "rightOperand": { "type": "static", "value": ["<same option id>"] } }] }`',
