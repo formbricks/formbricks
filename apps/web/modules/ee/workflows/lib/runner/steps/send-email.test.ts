@@ -62,6 +62,8 @@ const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowR
   secretValues: new Map(),
   rateLimit: { organizationId: "org_1", actorUserId: "creator-1" },
   publicDomain: "https://surveys.example.com",
+  webappUrl: "https://surveys.example.com",
+  isContactsEnabled: false,
   surveyLinkSurveys: new Map([
     [linkSurveyId, { surveyId: linkSurveyId, status: "ok", acceptedEmbeddedDataKeys: ["call_id"] }],
   ]),

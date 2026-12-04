@@ -32,7 +32,7 @@ import {
   resolveEmbeddedValue,
 } from "./embedded-data-resolver";
 import type { TI18nString } from "./i18n";
-import { RESERVED_FIELD_NAMES } from "./reserved-field-names";
+import { RESERVED_FIELD_NAMES, WORKFLOW_RESPONSE_VALUE_NAMES } from "./reserved-field-names";
 import type { TResponseData, TResponseVariables } from "./responses";
 import type { TSurveyBlocks } from "./surveys/blocks";
 import { TSurveyElementTypeEnum } from "./surveys/elements";
@@ -1202,12 +1202,14 @@ describe("RESERVED_FIELD_CATALOG", () => {
     });
   });
 
-  test("RESERVED_FIELD_NAMES is exactly the catalog's names, lowercased", () => {
+  test("RESERVED_FIELD_NAMES is exactly the catalog's names and the Workflows-only names, lowercased", () => {
     // The blocklist is a hand-written leaf module (it cannot import the catalog without closing an
     // import cycle — see reserved-field-names.ts), so this is the only thing keeping the two in
     // step. A name added to one side and not the other fails here.
     expect([...RESERVED_FIELD_NAMES].sort()).toStrictEqual(
-      RESERVED_FIELD_CATALOG.map((entry) => entry.name.toLowerCase()).sort()
+      [...RESERVED_FIELD_CATALOG.map((entry) => entry.name), ...WORKFLOW_RESPONSE_VALUE_NAMES]
+        .map((name) => name.toLowerCase())
+        .sort()
     );
   });
 });

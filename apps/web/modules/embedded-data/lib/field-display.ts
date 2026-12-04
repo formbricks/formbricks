@@ -3,8 +3,10 @@ import {
   AirplayIcon,
   ArrowUpFromDotIcon,
   ClockIcon,
+  ExternalLinkIcon,
   FileTextIcon,
   FilesIcon,
+  FingerprintIcon,
   FlagIcon,
   GlobeIcon,
   HourglassIcon,
@@ -20,6 +22,7 @@ import {
   ShieldIcon,
   SmartphoneIcon,
   TimerIcon,
+  UserIcon,
 } from "lucide-react";
 import type { TEmbeddedDataType } from "@formbricks/types/embedded-data";
 import { formatFieldNameToTitleCase } from "@formbricks/types/safe-identifier";
@@ -98,6 +101,14 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
   // exists rather than adding copy for a word already translated in every locale.
   durationSeconds: (t) => t("workspace.surveys.responses.duration_seconds"),
   language: (t) => t("common.language"),
+  // The response's identity and timing, which no column shows as a field but the workflow @ picker's
+  // Survey info lists (ADR 0089), with the two values only Workflows read.
+  responseId: (t) => t("common.response_id"),
+  surveyId: (t) => t("common.survey_id"),
+  startedAt: (t) => t("workspace.surveys.responses.started_at"),
+  finishedAt: (t) => t("workspace.surveys.responses.finished_at"),
+  contactId: (t) => t("workspace.surveys.responses.contact_id"),
+  responseLink: (t) => t("workspace.surveys.responses.response_link"),
 };
 
 export const getReservedFieldLabel = (name: string, t: TFunction): string =>
@@ -159,6 +170,13 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   visitTimeOnSite: HourglassIcon,
   visitUniquePagesViewed: LayersIcon,
   visitUrls: RouteIcon,
+  // Listed by the workflow @ picker's Survey info only (ADR 0089).
+  responseId: FingerprintIcon,
+  surveyId: FileTextIcon,
+  startedAt: ClockIcon,
+  finishedAt: ClockIcon,
+  contactId: UserIcon,
+  responseLink: ExternalLinkIcon,
 };
 
 /**

@@ -1,5 +1,4 @@
 import "server-only";
-import { RESERVED_FIELD_CATALOG, projectReservedValues } from "@formbricks/types/embedded-data-resolver";
 import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
@@ -11,16 +10,19 @@ import {
   isLiteralEmailRecipient,
 } from "@formbricks/workflows";
 import type { SurveyLinkSurveyCheck } from "@formbricks/workflows/server";
+import { WEBAPP_URL } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { isSurveyOutboundAllowed } from "@/lib/survey/visibility/outbound";
 import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
+import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
 import { loadWorkflowSecretValues } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { recordSurveyOutboundSkipped } from "@/modules/response-pipeline/lib/outbound-visibility-metrics";
+import { buildWorkflowResponseRunData } from "../response-variables";
 import { getWorkflowSurveyLinkSurveys } from "../survey-link-surveys";
 
 /** Thrown when the run cannot be executed at all (definition, survey or response unusable). Fails the run. */
@@ -67,6 +69,13 @@ export interface WorkflowRunEnvironment {
   rateLimit: { organizationId?: string; actorUserId: string | null };
   /** Where survey links point: `<public domain>/s/<surveyId>`. */
   publicDomain: string;
+  /** The app's configured address, which `response.responseLink` opens a response on (ADR 0089). */
+  webappUrl: string;
+  /**
+   * The organization has the contacts licence, so a Response completed run reads `response.contactId`
+   * (ADR 0076). Only loaded for runs with a response; false otherwise.
+   */
+  isContactsEnabled: boolean;
   /**
    * The surveys `send_email` steps link to, by id, checked when the run starts (ENG-7180): a link
    * survey in this workspace, and the Embedded Data keys its link takes. Empty when no step links one.
@@ -179,9 +188,10 @@ export const loadWorkflowRunEnvironment = async ({
     loadWorkflowSecretValues({ workflowId, workspaceId, secretIds: collectWorkflowSecretIds(definition) }),
   ]);
 
-  const [allowedRecipientEmails, rateLimitActorUserId] = await Promise.all([
+  const [allowedRecipientEmails, rateLimitActorUserId, isContactsEnabled] = await Promise.all([
     hasLiteralEmailRecipient(definition) ? getWorkspaceMemberEmails(workspaceId) : new Set<string>(),
     organization ? resolveEmailActorUserId(actorUserId, organization.id) : actorUserId,
+    surveyResponse && organization ? getIsContactsEnabled(organization.id) : false,
   ]);
 
   return {
@@ -197,28 +207,31 @@ export const loadWorkflowRunEnvironment = async ({
     secretValues,
     rateLimit: { organizationId: organization?.id, actorUserId: rateLimitActorUserId },
     publicDomain: getPublicDomain(),
+    webappUrl: WEBAPP_URL,
+    isContactsEnabled,
     surveyLinkSurveys,
   };
 };
 
 /**
- * The run context a run starts with (ADR 0045): under `response.<id>`, the response's answers and its
- * Embedded Data (computed values win over answers on a shared id, as in survey recall), plus the
- * built-in Survey info fields the survey editor offers (URL, language, device, …), which a survey's
- * own field of the same name shadows; a Webhook run's payload for `payload.<path>` (ENG-7177); and no
- * step outputs yet.
+ * The run context a run starts with (ADR 0045): the response's `response.<id>` Variables
+ * (buildWorkflowResponseRunData); a Webhook run's payload for `payload.<path>` (ENG-7177); and no step
+ * outputs yet.
  */
 export const createInitialRunContext = (environment: WorkflowRunEnvironment): TWorkflowRunContext => {
-  const response = environment.surveyResponse?.response;
-  const surveyInfo = response
-    ? projectReservedValues(
-        RESERVED_FIELD_CATALOG.filter((entry) => entry.availability !== "server"),
-        response
-      )
-    : {};
+  const surveyResponse = environment.surveyResponse;
   return {
     steps: {},
-    ...(response ? { response: { data: { ...surveyInfo, ...response.data, ...response.variables } } } : {}),
+    ...(surveyResponse
+      ? {
+          response: buildWorkflowResponseRunData({
+            ...surveyResponse,
+            workspaceId: environment.workspaceId,
+            webappUrl: environment.webappUrl,
+            isContactsEnabled: environment.isContactsEnabled,
+          }),
+        }
+      : {}),
     ...(environment.payload ? { payload: environment.payload } : {}),
   };
 };

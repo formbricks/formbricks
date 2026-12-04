@@ -9,7 +9,11 @@ const {
   mockGetUserLocale,
   mockGetSurvey,
   mockCanReadSurveyInWorkspace,
+  mockGetIsContactsEnabled,
+  mockGetOrganizationIdFromWorkspaceId,
 } = vi.hoisted(() => ({
+  mockGetIsContactsEnabled: vi.fn(),
+  mockGetOrganizationIdFromWorkspaceId: vi.fn(),
   mockGetSession: vi.fn(),
   mockGetWorkflowById: vi.fn(),
   mockGetWorkspaceMembers: vi.fn(),
@@ -33,6 +37,10 @@ vi.mock("@/modules/survey/editor/lib/user", () => ({
   getUserLocale: mockGetUserLocale,
 }));
 vi.mock("@/modules/survey/lib/survey", () => ({ getSurvey: mockGetSurvey }));
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: mockGetIsContactsEnabled }));
+vi.mock("@/lib/utils/helper", () => ({
+  getOrganizationIdFromWorkspaceId: mockGetOrganizationIdFromWorkspaceId,
+}));
 vi.mock("@/modules/survey/lib/survey-auth", () => ({
   canReadSurveyInWorkspace: mockCanReadSurveyInWorkspace,
 }));
@@ -67,6 +75,25 @@ describe("getWorkflowEmailAuthoringContext", () => {
     mockGetUserLocale.mockResolvedValue("de-DE");
     mockGetSurvey.mockResolvedValue({ id: SURVEY_ID, workspaceId: WORKSPACE_ID, blocks: [] });
     mockCanReadSurveyInWorkspace.mockResolvedValue(true);
+    mockGetOrganizationIdFromWorkspaceId.mockResolvedValue("org1");
+    mockGetIsContactsEnabled.mockResolvedValue(false);
+  });
+
+  test("says whether the organization has the contacts licence, for the @ picker's Contact ID", async () => {
+    mockGetIsContactsEnabled.mockResolvedValue(true);
+
+    const ctx = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+
+    expect(mockGetIsContactsEnabled).toHaveBeenCalledWith("org1");
+    expect(ctx.isContactsEnabled).toBe(true);
+  });
+
+  test("reads as no contacts licence without a session", async () => {
+    mockGetSession.mockResolvedValue(null);
+
+    const ctx = await getWorkflowEmailAuthoringContext({ workflowId: "wf1", workspaceId: WORKSPACE_ID });
+
+    expect(ctx.isContactsEnabled).toBe(false);
   });
 
   test("returns the bound survey + member/user/sender context for a same-workspace survey", async () => {
