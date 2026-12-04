@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   copyOptionsFrom,
+  fillRequestedCopiedOptions,
   getCopiedOptionIds,
   getOptionsCopiedFrom,
   getPickedInSourceShowIf,
@@ -404,5 +405,89 @@ describe("typed access to optionsCopiedFrom", () => {
     expect(getOptionsCopiedFrom(linked)).toBe("services");
     expect(getOptionsCopiedFrom({ id: "q", type: "openText" })).toBeUndefined();
     expect(getOptionsCopiedFrom(undefined)).toBeUndefined();
+  });
+});
+
+describe("filling requested copies (ENG-7264)", () => {
+  const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });
+  const target = (extra: Record<string, unknown> = {}) => ({
+    id: "fav_brand",
+    type: "multipleChoiceSingle",
+    optionsCopiedFrom: "brands",
+    ...extra,
+  });
+  const choicesOf = (blocks: unknown[], blockIdx: number, elementIdx: number) =>
+    (blocks[blockIdx] as { elements: { choices?: { id: string }[] }[] }).elements[elementIdx].choices;
+
+  test("writes the copies for a question that names a source and sends no options", () => {
+    const [block] = fillRequestedCopiedOptions([blockOf(sourceMulti, target())], nextId);
+
+    expect((block as { elements: unknown[] }).elements[1]).toEqual({
+      ...target(),
+      choices: [
+        {
+          id: "acme",
+          label: { default: "Acme", de: "Acme DE" },
+          code: "1",
+          showIf: pickedIn("includesOneOf", ["acme"]),
+        },
+        {
+          id: "globex",
+          label: { default: "Globex", de: "Globex DE" },
+          code: "2",
+          showIf: pickedIn("includesOneOf", ["globex"]),
+        },
+      ],
+    });
+  });
+
+  test("keeps the reserved options the caller sent, after the copies", () => {
+    const none = { id: "none", label: { default: "None of these" } };
+    const blocks = fillRequestedCopiedOptions([blockOf(sourceMulti, target({ choices: [none] }))], nextId);
+
+    expect(choicesOf(blocks, 0, 1)?.map((option) => option.id)).toEqual(["acme", "globex", "none"]);
+    expect(choicesOf(blocks, 0, 1)?.[2]).toEqual(none);
+  });
+
+  test("leaves a question that already has options of its own exactly as sent", () => {
+    const handWritten = target({ choices: [{ id: "acme", label: { default: "Acme" } }] });
+    const blocks = [blockOf(sourceMulti, handWritten)];
+
+    expect(fillRequestedCopiedOptions(blocks, nextId)).toEqual(blocks);
+  });
+
+  test("fills a chain in document order, across blocks", () => {
+    const second = { id: "second", type: "ranking", optionsCopiedFrom: "fav_brand" };
+    const blocks = fillRequestedCopiedOptions([blockOf(sourceMulti), blockOf(target(), second)], nextId);
+
+    expect(choicesOf(blocks, 1, 1)?.map((option) => option.id)).toEqual(["acme", "globex"]);
+  });
+
+  test("leaves a link it cannot fill for validation to report", () => {
+    const later = [blockOf(target(), sourceMulti)];
+    const missing = [blockOf({ ...target(), optionsCopiedFrom: "nowhere" })];
+    const incompatible = [
+      blockOf(
+        { id: "pics", type: "pictureSelection", choices: [{ id: "p1", imageUrl: "https://x/1.png" }] },
+        target({ optionsCopiedFrom: "pics" })
+      ),
+    ];
+
+    for (const blocks of [later, missing, incompatible]) {
+      expect(fillRequestedCopiedOptions(blocks, nextId)).toEqual(blocks);
+    }
+  });
+
+  test("the filled survey passes validation", () => {
+    const survey = withSurvey((draft) => {
+      const recommend = element(draft, 5, 12);
+      delete recommend.choices;
+    });
+    const blocks = fillRequestedCopiedOptions(survey.blocks, nextId) as TSurvey["blocks"];
+
+    expect(issuesOf({ ...survey, blocks: fillMissingCodes(blocks, []) })).toEqual([]);
+    expect(
+      getCopiedOptionIds(element(survey, 0, 0), blocks[5].elements[12] as unknown as TElementRecord).size
+    ).toBeGreaterThan(0);
   });
 });

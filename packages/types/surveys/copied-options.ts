@@ -193,6 +193,68 @@ export const copyOptionsFrom = (
   return [...copies, ...fixed];
 };
 
+/**
+ * Whether a question asks the server to write its copies (ENG-7264): it names a source but sends no
+ * option of its own beyond the reserved `other` / `none`. A question that sends any other option has
+ * set its options up already, by hand or by an earlier write, and is left exactly as sent: filling
+ * runs on every write, so it must never re-copy a question a person has since edited.
+ */
+const asksForCopies = (element: TRecord): boolean => {
+  if (element.choices === undefined) return true;
+  if (!Array.isArray(element.choices)) return false;
+  return element.choices.every(
+    (option) => isRecord(option) && typeof option.id === "string" && RESERVED_OPTION_IDS.has(option.id)
+  );
+};
+
+/**
+ * The blocks with the copies written for every question that set `optionsCopiedFrom` and left its
+ * options out (ENG-7264), so an API or MCP caller sends one line where it used to write every copied
+ * option and its "picked in the source" show-if by hand. The reserved `other` / `none` it did send stay,
+ * after the copies, as on a copy made in the editor.
+ *
+ * Runs in document order, so a question copying from a question that is itself a copy gets the filled
+ * options. A link this cannot fill — no such question above it, an incompatible source, a source with
+ * nothing to copy — is left as sent for `getCopiedOptionsIssues` and the schema to report. The source's
+ * options must already have ids: run after the write path has minted the missing ones.
+ */
+export const fillRequestedCopiedOptions = (blocks: readonly unknown[], createId: () => string): unknown[] => {
+  const seen = new Map<string, TRecord>();
+
+  return blocks.map((block) => {
+    if (!isRecord(block) || !Array.isArray(block.elements)) return block;
+    const original: unknown[] = block.elements;
+    const elements = original.map((element) => {
+      if (!isRecord(element)) return element;
+      const filled = fillOne(element, seen, createId);
+      if (typeof filled.id === "string" && !seen.has(filled.id)) seen.set(filled.id, filled);
+      return filled;
+    });
+    return elements.some((element, index) => element !== original[index]) ? { ...block, elements } : block;
+  });
+};
+
+const fillOne = (element: TRecord, seen: ReadonlyMap<string, TRecord>, createId: () => string): TRecord => {
+  const sourceId = getOptionsCopiedFrom(element);
+  if (sourceId === undefined || typeof element.id !== "string" || typeof element.type !== "string") {
+    return element;
+  }
+  const source = seen.get(sourceId);
+  if (!source || typeof source.type !== "string" || !canCopyOptionsBetween(source.type, element.type)) {
+    return element;
+  }
+  if (!asksForCopies(element) || getCopyableOptions(source).length === 0) return element;
+
+  return {
+    ...element,
+    choices: copyOptionsFrom(
+      { ...source, id: sourceId, type: source.type },
+      { ...element, id: element.id, type: element.type },
+      { createId }
+    ),
+  };
+};
+
 /** One problem with a question's `optionsCopiedFrom`, with the exact path from the survey root. */
 export type TCopiedOptionsIssue = {
   kind: "missing_source" | "self_source" | "later_source" | "no_options" | "incompatible_source";

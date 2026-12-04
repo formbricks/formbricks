@@ -1,8 +1,10 @@
+import { createId } from "@paralleldrive/cuid2";
 import { z } from "zod";
 import { ZCustomCssInput, ZCustomCssScope } from "@formbricks/types/custom-css";
 import { ZSegmentFilters } from "@formbricks/types/segment";
 import { ZShowConditions } from "@formbricks/types/show-conditions";
 import { ZSurveyBlockLogic, ZSurveyBlocks } from "@formbricks/types/surveys/blocks";
+import { fillRequestedCopiedOptions } from "@formbricks/types/surveys/copied-options";
 import { EXPRESSION_MAX_DEPTH } from "@formbricks/types/surveys/expressions";
 import {
   MAX_START_LOGIC_RULES,
@@ -295,6 +297,20 @@ function normalizeEnding(
   return normalizePublicI18nFields(value, defaultLanguage, ENDING_I18N_KEYS, options);
 }
 
+/**
+ * What a write fills in for the caller (ENG-7264): the ids it left out, then the copied options it asked
+ * for. Ids first: a copy carries its source option's id, so the source's must exist.
+ */
+function completeWriteDocument(
+  document: Record<string, unknown>,
+  reach: TV3SurveyIdReach
+): Record<string, unknown> {
+  const withIds = fillMissingSurveyDocumentIds(document, reach);
+  return Array.isArray(withIds.blocks)
+    ? { ...withIds, blocks: fillRequestedCopiedOptions(withIds.blocks, createId) }
+    : withIds;
+}
+
 function normalizeV3SurveyDocumentInput(
   value: unknown,
   options: {
@@ -348,7 +364,7 @@ function normalizeV3SurveyDocumentInput(
   }
 
   return options.generateMissingIds
-    ? fillMissingSurveyDocumentIds(normalized, options.generateMissingIds)
+    ? completeWriteDocument(normalized, options.generateMissingIds)
     : normalized;
 }
 

@@ -156,6 +156,56 @@ describe("ZV3CreateSurveyBody", () => {
     expect(parsed.endings[0].id).toMatch(/^[0-9a-z]+$/);
   });
 
+  test("writes the copies for a question that only names optionsCopiedFrom (ENG-7264)", () => {
+    const parsed = ZV3CreateSurveyBody.parse({
+      ...validCreateBody,
+      blocks: [
+        {
+          name: "Brands",
+          elements: [
+            {
+              id: "known",
+              type: "multipleChoiceMulti",
+              headline: { "en-US": "Which brands do you know?" },
+              required: true,
+              choices: [{ label: { "en-US": "Acme" } }, { label: { "en-US": "Globex" } }],
+            },
+          ],
+        },
+        {
+          name: "Favourite",
+          elements: [
+            {
+              id: "favourite",
+              type: "multipleChoiceSingle",
+              headline: { "en-US": "Which one is your favourite?" },
+              required: true,
+              optionsCopiedFrom: "known",
+              choices: [{ id: "none", label: { "en-US": "None of these" } }],
+            },
+          ],
+        },
+      ],
+    });
+
+    const [source] = parsed.blocks[0].elements;
+    const [target] = parsed.blocks[1].elements;
+    if (source.type !== "multipleChoiceMulti" || target.type !== "multipleChoiceSingle") {
+      throw new Error("unexpected element types");
+    }
+    expect(target.choices.map((choice) => choice.id)).toEqual([...source.choices.map((c) => c.id), "none"]);
+    expect(target.choices[0].showIf).toMatchObject({
+      connector: "and",
+      conditions: [
+        {
+          leftOperand: { type: "element", value: "known" },
+          operator: "includesOneOf",
+          rightOperand: { type: "static", value: [source.choices[0].id] },
+        },
+      ],
+    });
+  });
+
   test("states the real id rule instead of 'Invalid cuid2' (ENG-7264)", () => {
     const result = ZV3CreateSurveyBody.safeParse({
       ...validCreateBody,
@@ -1564,6 +1614,42 @@ describe("ZV3PatchSurveyBody", () => {
     expect(missing.error?.issues.some((issue) => issue.path.join(".") === "blocks.0.elements.0.id")).toBe(
       true
     );
+  });
+
+  test("writes requested copies on patch too, which block edits go through (ENG-7264)", () => {
+    const parsed = ZV3PatchSurveyBody.parse({
+      blocks: [
+        {
+          id: "clbk1234567890123456789012",
+          name: "Page",
+          elements: [
+            {
+              id: "known",
+              type: "multipleChoiceMulti",
+              headline: { "en-US": "Known" },
+              required: true,
+              choices: [
+                { id: "acme", label: { "en-US": "Acme" } },
+                { id: "globex", label: { "en-US": "Globex" } },
+              ],
+            },
+            {
+              id: "favourite",
+              type: "ranking",
+              headline: { "en-US": "Rank them" },
+              required: true,
+              optionsCopiedFrom: "known",
+            },
+          ],
+        },
+      ],
+    });
+
+    const target = parsed.blocks?.[0].elements[1];
+    expect(target?.type === "ranking" && target.choices.map((choice) => choice.id)).toEqual([
+      "acme",
+      "globex",
+    ]);
   });
 
   test("rejects an empty patch body", () => {
