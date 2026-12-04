@@ -207,6 +207,54 @@ describe("ZV3CreateSurveyBody", () => {
     });
   });
 
+  test("expands a matrix's rowsShownIf into row show-ifs that pass validation (ENG-7264)", () => {
+    const axis = (...ids: string[]) => ids.map((id) => ({ id, label: { "en-US": id } }));
+    const usage = {
+      id: "usage",
+      type: "matrix",
+      headline: { "en-US": "Which do you use?" },
+      required: true,
+      rows: axis("acme", "globex"),
+      columns: axis("use", "dont"),
+    };
+    const rating = {
+      id: "rating",
+      type: "matrix",
+      headline: { "en-US": "Rate the ones you use" },
+      required: true,
+      rows: axis("acme", "globex"),
+      columns: axis("bad", "good"),
+      rowsShownIf: { element: "usage", columnId: "use" },
+    };
+    const parsed = ZV3CreateSurveyBody.safeParse({
+      ...validCreateBody,
+      blocks: [
+        { name: "Usage", elements: [usage] },
+        { name: "Rating", elements: [rating] },
+      ],
+    });
+
+    expect(parsed.error?.issues).toBeUndefined();
+    const element = parsed.data?.blocks[1].elements[0];
+    expect(element).not.toHaveProperty("rowsShownIf");
+    expect(element?.type === "matrix" && element.rows[1].showIf?.conditions[0]).toMatchObject({
+      leftOperand: { type: "element", value: "usage", meta: { rowId: "globex" } },
+      operator: "equals",
+      rightOperand: { type: "static", columnId: "use" },
+    });
+
+    const unknownColumn = ZV3CreateSurveyBody.safeParse({
+      ...validCreateBody,
+      blocks: [
+        { name: "Usage", elements: [usage] },
+        { name: "Rating", elements: [{ ...rating, rowsShownIf: { element: "usage", columnId: "bad" } }] },
+      ],
+    });
+    expect(unknownColumn.error?.issues.map((issue) => issue.path.join("."))).toEqual([
+      "blocks.1.elements.0.rowsShownIf.columnId",
+    ]);
+  });
+
   test.each([
     ["a missing", "nowhere", "dangling_reference"],
     ["a later", "later", "misordered_reference"],

@@ -10453,6 +10453,21 @@ components:
             calHost:
               type: string
       unevaluatedProperties: false
+    SurveyMatrixRowsShownIf:
+      type: object
+      writeOnly: true
+      required:
+        - element
+        - columnId
+      properties:
+        element:
+          type: string
+          description: Id of an earlier matrix (an earlier block, or above this matrix on its block).
+        columnId:
+          type: string
+          description: Id of one of that matrix's columns.
+      additionalProperties: false
+      description: 'Write-only shorthand ("rate the brands you use"): show each row of this matrix only when the same row of the earlier matrix `element` was answered with `columnId`. The server writes the equivalent row `showIf` on every row (operator `equals`, left operand `meta.rowId` = the row''s id, right operand `columnId`) and does not store this key, so reads return plain row show-ifs. "The same row" is the row with the same id: give this matrix the source''s row ids. Accepted on create, PATCH and block edits. A missing source is `dangling_reference`, a source below this matrix `misordered_reference`, and a source that is not a matrix, an unknown column or a row the source lacks `invalid_reference`, each at its exact path; a row that also sends its own `showIf` is refused. Expanded rows count against the same per-write limit of 10,000 server-filled options as `optionsCopiedFrom` (`limit_exceeded`).'
     SurveyMatrixElement:
       allOf:
         - $ref: '#/components/schemas/SurveyElementBase'
@@ -10479,6 +10494,8 @@ components:
               $ref: '#/components/schemas/SurveyShuffleOption'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
+            rowsShownIf:
+              $ref: '#/components/schemas/SurveyMatrixRowsShownIf'
       unevaluatedProperties: false
     SurveyToggleInputConfig:
       type: object

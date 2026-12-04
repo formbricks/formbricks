@@ -1,0 +1,163 @@
+import { describe, expect, test } from "vitest";
+import { MAX_SERVER_FILLED_OPTIONS, createServerFillBudget } from "./copied-options";
+import { expandMatrixRowsShownIf } from "./matrix-rows-shown-if";
+
+let sequence = 0;
+const createId = () => {
+  sequence += 1;
+  return `rowshowif${String(sequence).padStart(15, "0")}`;
+};
+
+const label = (text: string) => ({ default: text });
+const axis = (...ids: string[]) => ids.map((id) => ({ id, label: label(id) }));
+
+const usage = {
+  id: "usage",
+  type: "matrix",
+  headline: label("Which do you use?"),
+  rows: axis("acme", "globex", "initech"),
+  columns: axis("use", "dont"),
+};
+const rating = (extra: Record<string, unknown> = {}) => ({
+  id: "rating",
+  type: "matrix",
+  headline: label("Rate the ones you use"),
+  rows: axis("acme", "globex"),
+  columns: axis("bad", "good"),
+  rowsShownIf: { element: "usage", columnId: "use" },
+  ...extra,
+});
+const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });
+
+const expand = (blocks: unknown[], budget = createServerFillBudget()) =>
+  expandMatrixRowsShownIf(blocks, { createId, budget });
+
+const elementAt = (blocks: unknown[], blockIdx: number, elementIdx: number) =>
+  (blocks[blockIdx] as { elements: Record<string, unknown>[] }).elements[elementIdx];
+
+describe("rowsShownIf (ENG-7264)", () => {
+  test("gives each row a show-if on the same row and the named column of the source, and drops the key", () => {
+    const result = expand([blockOf(usage), blockOf(rating())]);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+
+    const expanded = elementAt(result.blocks, 1, 0);
+    expect(expanded).not.toHaveProperty("rowsShownIf");
+    const showIfs = (expanded.rows as { showIf: { id: string; conditions: { id: string }[] } }[]).map(
+      (row) => row.showIf
+    );
+    expect(showIfs[0]).toMatchObject({
+      connector: "and",
+      conditions: [
+        {
+          leftOperand: { type: "element", value: "usage", meta: { row: "0", rowId: "acme" } },
+          operator: "equals",
+          rightOperand: { type: "static", value: "0", columnId: "use" },
+        },
+      ],
+    });
+    expect(showIfs[1].conditions[0]).toMatchObject({
+      leftOperand: { type: "element", value: "usage", meta: { row: "1", rowId: "globex" } },
+    });
+    const ids = showIfs.flatMap((showIf) => [
+      showIf.id,
+      ...showIf.conditions.map((condition) => condition.id),
+    ]);
+    expect(new Set(ids).size).toBe(4);
+  });
+
+  test("leaves blocks without the shorthand as they are", () => {
+    const blocks = [blockOf(usage)];
+    expect(expand(blocks)).toEqual({ ok: true, blocks });
+  });
+
+  test.each([
+    [
+      "a missing source",
+      [blockOf(rating({ rowsShownIf: { element: "nowhere", columnId: "use" } }))],
+      "missing_source",
+      ["rowsShownIf", "element"],
+    ],
+    ["a later source", [blockOf(rating()), blockOf(usage)], "later_source", ["rowsShownIf", "element"]],
+    [
+      "the matrix itself",
+      [blockOf(rating({ rowsShownIf: { element: "rating", columnId: "bad" } }))],
+      "self_source",
+      ["rowsShownIf", "element"],
+    ],
+    [
+      "a source that is no matrix",
+      [blockOf({ id: "usage", type: "openText" }, rating())],
+      "invalid_reference",
+      ["rowsShownIf", "element"],
+    ],
+    [
+      "an unknown column",
+      [blockOf(usage, rating({ rowsShownIf: { element: "usage", columnId: "nope" } }))],
+      "invalid_reference",
+      ["rowsShownIf", "columnId"],
+    ],
+    [
+      "a row the source lacks",
+      [blockOf(usage, rating({ rows: axis("acme", "umbrella") }))],
+      "invalid_reference",
+      ["rows", 1, "id"],
+    ],
+    [
+      "a row with its own showIf",
+      [blockOf(usage, rating({ rows: [{ id: "acme", label: label("Acme"), showIf: {} }] }))],
+      "invalid_shape",
+      ["rows", 0, "showIf"],
+    ],
+    [
+      "a malformed shorthand",
+      [blockOf(usage, rating({ rowsShownIf: "usage" }))],
+      "invalid_shape",
+      ["rowsShownIf"],
+    ],
+    [
+      "a non-matrix target",
+      [blockOf(usage, { id: "x", type: "ranking", rowsShownIf: { element: "usage", columnId: "use" } })],
+      "invalid_shape",
+      ["rowsShownIf"],
+    ],
+  ])("reports %s at the exact path", (_, blocks, kind, tail) => {
+    const result = expand(blocks);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.issues).toHaveLength(1);
+    expect(result.issues[0].kind).toBe(kind);
+    expect(result.issues[0].path.slice(-tail.length)).toEqual(tail);
+  });
+
+  test("points a row at the first source row with its id", () => {
+    const source = { ...usage, rows: axis("acme", "globex", "acme") };
+
+    const result = expand([blockOf(source), blockOf(rating())]);
+    if (!result.ok) throw new Error(JSON.stringify(result.issues));
+
+    const rows = elementAt(result.blocks, 1, 0).rows as { showIf: { conditions: unknown[] } }[];
+    expect(rows[0].showIf.conditions[0]).toMatchObject({
+      leftOperand: { meta: { row: "0", rowId: "acme" } },
+    });
+  });
+
+  test("counts every expanded row against the shared budget, before building any", () => {
+    let minted = 0;
+    const result = expandMatrixRowsShownIf([blockOf(usage, rating())], {
+      createId: () => {
+        minted += 1;
+        return createId();
+      },
+      budget: { remaining: 1 },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.issues[0]).toMatchObject({
+      kind: "fill_limit",
+      path: ["blocks", 0, "elements", 1, "rowsShownIf"],
+    });
+    expect(!result.ok && result.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
+    expect(minted).toBe(0);
+  });
+});

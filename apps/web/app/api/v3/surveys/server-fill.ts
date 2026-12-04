@@ -4,11 +4,16 @@ import {
   createServerFillBudget,
   fillRequestedCopiedOptions,
 } from "@formbricks/types/surveys/copied-options";
+import {
+  type TRowsShownIfIssue,
+  expandMatrixRowsShownIf,
+} from "@formbricks/types/surveys/matrix-rows-shown-if";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 
 /**
  * What a v3 survey write fills in for the caller from a shorthand (ENG-7264): the copies a new question
- * asks for with `optionsCopiedFrom`. One budget per write, checked before anything is built.
+ * asks for with `optionsCopiedFrom`, and the row show-ifs a matrix asks for with `rowsShownIf`. One
+ * budget per write, shared by both and checked before anything is built.
  *
  * Runs on the body as sent, before the schema: a requested fill that cannot happen is reported at the
  * shorthand that asked for it, instead of as the missing options the schema would otherwise blame.
@@ -17,9 +22,10 @@ export type TV3SurveyServerFillResult =
   | { ok: true; blocks: unknown[] }
   | { ok: false; invalidParams: InvalidParam[] };
 
-const toInvalidParam = (issue: TCopiedOptionsIssue): InvalidParam => {
+const toInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): InvalidParam => {
   const name = issue.path.join(".");
   const reason = issue.message.replace("Copied options: ", "");
+  if (issue.sourceId === undefined || issue.kind === "invalid_shape") return { name, reason };
   switch (issue.kind) {
     case "missing_source":
       return {
@@ -55,6 +61,8 @@ const toInvalidParam = (issue: TCopiedOptionsIssue): InvalidParam => {
 /**
  * The blocks with every server fill applied, or the issues that stop it. `isNew` says which questions
  * this write introduces: every one on create; on PATCH and block edits, those whose id is not stored.
+ * Copies fill only new questions (a stored one may have had copies deleted on purpose); `rowsShownIf`
+ * is never stored, so every matrix that sends it is expanded.
  */
 export function fillV3SurveyBlocks(
   blocks: readonly unknown[],
@@ -63,5 +71,7 @@ export function fillV3SurveyBlocks(
   const budget = createServerFillBudget();
   const copied = fillRequestedCopiedOptions(blocks, { createId, isNew, budget });
   if (!copied.ok) return { ok: false, invalidParams: copied.issues.map(toInvalidParam) };
-  return { ok: true, blocks: copied.blocks };
+  const rows = expandMatrixRowsShownIf(copied.blocks, { createId, budget });
+  if (!rows.ok) return { ok: false, invalidParams: rows.issues.map(toInvalidParam) };
+  return { ok: true, blocks: rows.blocks };
 }

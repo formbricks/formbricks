@@ -301,7 +301,7 @@ export const fillRequestedCopiedOptions = (
             kind: "fill_limit",
             path,
             sourceId,
-            message: `${lead}, but one write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options; write these options yourself or split the change`,
+            message: `${lead}, but one write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options and row show-ifs; write these options yourself or split the change`,
           },
         ],
       };
