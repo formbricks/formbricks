@@ -1,14 +1,13 @@
 /// <reference types="vitest" />
 import { configDefaults, defineConfig } from "vitest/config";
+import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 
 export default defineConfig({
   test: {
     environment: "node",
     globals: true,
-    // `lintFixtures` (packages/config-oxlint/testing.mjs) writes throwaway `oxlint-fixtures-*/` dirs,
-    // some holding `*.test.ts` files, and deletes them while other suites collect (ENG-7783).
-    // scripts/sonar-parity-lint.test.ts writes and deletes this one at the package root the same way.
-    exclude: [...configDefaults.exclude, "**/oxlint-fixtures-*/**", "sonar-parity-fixture.test.ts"],
+    // Lint tests write throwaway `*.test.ts` fixtures here (@formbricks/config-oxlint/fixture-dirs).
+    exclude: [...configDefaults.exclude, FIXTURE_DIR_EXCLUDE],
     coverage: {
       reporter: ["text", "json", "html", "lcov"],
     },
