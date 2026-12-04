@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
 import type { TV3ContactDirectoryContents } from "@/app/api/v3/lib/contact-directory-contents";
@@ -21,10 +21,6 @@ import { createV3Contact, deleteV3Contact, getV3Contact, patchV3Contact } from "
 import type { TV3CreateContactBody, TV3PatchContactBody } from "./write-schemas";
 
 vi.mock("server-only", () => ({}));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: { contact: { findFirst: vi.fn() } },
-}));
 
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })) },

@@ -32,7 +32,8 @@ describe("attributeWritesOf", () => {
     [row({ email: "a@x.io", plan: "pro", seats: "05" }), row({ email: "b@x.io", seats: "3" })],
     "email",
     new Map([["a@x.io", [existing]]]),
-    new Set()
+    new Set(),
+    types
   );
   const createdId = plan.creates[0].contactId;
   const { rows, audit } = attributeWritesOf(plan, keyIds, types);
@@ -71,9 +72,31 @@ describe("attributeWritesOf", () => {
       [row({ email: "a@x.io", plan: "free" })],
       "email",
       new Map([["a@x.io", [existing]]]),
-      new Set()
+      new Set(),
+      types
     );
 
     expect(attributeWritesOf(unchanged, keyIds, types).audit).toEqual({ created: [], updated: [] });
+  });
+
+  test.each([
+    { sent: "01", updates: [] },
+    { sent: "1", updates: [] },
+    { sent: "2", updates: [{ key: "seats", from: "1", to: "2" }] },
+  ])("compares a number key's $sent with the stored value as it would be stored", ({ sent, updates }) => {
+    const withSeats = contact("c-seats", { email: "s@x.io", seats: "1" });
+    const replay = planRows(
+      [row({ email: "s@x.io", seats: sent })],
+      "email",
+      new Map([["s@x.io", [withSeats]]]),
+      new Set(),
+      types
+    );
+
+    const writes = attributeWritesOf(replay, keyIds, types);
+    expect(writes.rows).toHaveLength(updates.length);
+    expect(writes.audit.updated).toEqual(
+      updates.length === 0 ? [] : [{ contactId: "c-seats", changes: updates }]
+    );
   });
 });

@@ -4,7 +4,6 @@ import type { TBaseFilters } from "@formbricks/types/segment";
 import {
   attributeFilter,
   context,
-  createGate,
   createSegment,
   groupedAttributeFilter,
   insertKey,
@@ -14,7 +13,6 @@ import {
   problemOf,
   remove,
   seed,
-  waitForBlockedLock,
 } from "@/app/api/v3/contact-attribute-keys/lib/__fixtures__/key-operations-integration";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { patchV3Segment } from "@/app/api/v3/segments/lib/segment-operations";
@@ -133,14 +131,15 @@ describe("deleting an attribute key", () => {
 describe("a key delete racing a segment write that adds the key", () => {
   test("a delete waits for a segment write holding the key, then refuses", async () => {
     const key = await insertKey();
-    const deleteIsWaiting = createGate();
-
-    const segmentWrite = prisma.$transaction(
+    // The segment write holds the key before the delete starts, and goes on only once the delete waits.
+    // The started delete comes back wrapped: returned bare, the transaction would await it and deadlock.
+    const { deletion } = await prisma.$transaction(
       async (tx) => {
         expect(await lockDirectoryAttributeKeys(tx, layout.directoryD, [key.key])).toEqual(
           new Set([key.key])
         );
-        await deleteIsWaiting.wait;
+        const started = remove(keyAuth("writeA"), layout.directoryD, key.id);
+        await waitForBlockOn(tx);
         await tx.segment.create({
           data: {
             title: "Committed while the delete waited",
@@ -149,14 +148,10 @@ describe("a key delete racing a segment write that adds the key", () => {
             filters: [attributeFilter(key.key)] as TBaseFilters,
           },
         });
+        return { deletion: started };
       },
       { timeout: 25_000, maxWait: 25_000 }
     );
-
-    const deletion = remove(keyAuth("writeA"), layout.directoryD, key.id);
-    await waitForBlockedLock();
-    deleteIsWaiting.open();
-    await segmentWrite;
 
     expect(await outcomeOf(await deletion)).toEqual({ status: 409, code: "contact_attribute_key_in_use" });
     expect(await prisma.contactAttributeKey.findUnique({ where: { id: key.id } })).not.toBeNull();
@@ -165,21 +160,17 @@ describe("a key delete racing a segment write that adds the key", () => {
   test("a segment write waits for a delete holding the key, then refuses the gone key", async () => {
     const key = await insertKey();
     const segmentsBefore = await prisma.segment.count({ where: { directoryId: layout.directoryD } });
-    const segmentIsWaiting = createGate();
-
-    const deletion = prisma.$transaction(
+    // The delete holds the key before the segment write starts, and goes on only once that write waits.
+    const { segment } = await prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = ${key.id} FOR UPDATE`;
-        await segmentIsWaiting.wait;
+        const started = createSegment(keyAuth("writeA"), key.key);
+        await waitForBlockOn(tx);
         await tx.contactAttributeKey.delete({ where: { id: key.id } });
+        return { segment: started };
       },
       { timeout: 25_000, maxWait: 25_000 }
     );
-
-    const segment = createSegment(keyAuth("writeA"), key.key);
-    await waitForBlockedLock();
-    segmentIsWaiting.open();
-    await deletion;
 
     const response = await segment;
     expect(response.status).toBe(422);

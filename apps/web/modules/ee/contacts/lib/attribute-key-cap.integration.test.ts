@@ -70,7 +70,12 @@ const bulkWithNewKey = (workspaceId: string, directoryId: string, key: string) =
       },
     ],
     maxAttributeKeys: CAP,
-  }).then((result) => (result.ok ? ("created" as const) : ("refused" as const)));
+  }).then((result) => {
+    if (result.ok) return "created" as const;
+    // Only the cap's refusal counts as losing the race; any other refusal is a bug the test must surface.
+    if (result.refusal.reason === "too_many_keys") return "refused" as const;
+    throw new Error(`unexpected bulk refusal: ${JSON.stringify(result.refusal)}`);
+  });
 
 describe("the attribute key cap under concurrent writers", () => {
   test("of several creates racing for the last free key, exactly one gets it", async () => {
@@ -84,6 +89,27 @@ describe("the attribute key cap under concurrent writers", () => {
       expect(outcomes.filter((outcome) => outcome === "created")).toHaveLength(1);
       expect(await keysOf(directoryId)).toBe(CAP);
     }
+  });
+
+  test("a create started while another writer holds the cap lock and takes the last key is refused", async () => {
+    const { workspaceId, directoryId } = await nearlyFullDirectory();
+    let competitor: Promise<"created" | "refused"> | undefined;
+
+    // The holder takes the cap lock the creates take, at CAP - 1 keys, and adds the last one; the
+    // competitor starts only once the holder has the lock, and the holder commits only once the
+    // competitor waits on it, so the competitor's count runs after the commit, deterministically.
+    await prisma.$transaction(
+      async (tx) => {
+        expect(await countDirectoryAttributeKeysForCap(tx, directoryId)).toBe(CAP - 1);
+        await tx.contactAttributeKey.create({ data: { key: "holder", directoryId, workspaceId } });
+        competitor = createKey(workspaceId, "competitor");
+        await waitForBlockOn(tx);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    expect(await competitor).toBe("refused");
+    expect(await keysOf(directoryId)).toBe(CAP);
   });
 
   test("bulk upserts and creates racing for the last free key never take the directory past the cap", async () => {

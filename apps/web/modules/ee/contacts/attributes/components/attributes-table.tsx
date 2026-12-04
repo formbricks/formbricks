@@ -94,7 +94,7 @@ export const AttributesTable = ({
   const hasFilters = tableState.filters.length > 0 || tableState.search.trim().length > 0;
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.attributeKeyList(workspaceId, listParams),
+    queryKey: contactQueryKeys.attributeKeyList(workspaceId, contactDirectoryId, listParams),
     initialPageParam: null as string | null,
     enabled: listParams !== null,
     placeholderData: keepPreviousData,

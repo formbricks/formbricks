@@ -3,8 +3,12 @@ export const contactQueryKeys = {
   all: ["contacts"] as const,
   contactList: (workspaceId: string, params: readonly (readonly [string, string])[] | null) =>
     [...contactQueryKeys.all, "list", workspaceId, params] as const,
-  attributeKeyList: (workspaceId: string, params: readonly (readonly [string, string])[] | null) =>
-    [...contactQueryKeys.all, "attribute-keys", workspaceId, params] as const,
+  /** A directory's attribute keys as one workspace sees them: the request names both. */
+  attributeKeyList: (
+    workspaceId: string,
+    contactDirectoryId: string,
+    params: readonly (readonly [string, string])[] | null
+  ) => [...contactQueryKeys.all, "attribute-keys", workspaceId, contactDirectoryId, params] as const,
   segmentList: (workspaceId: string, params: readonly (readonly [string, string])[] | null) =>
     [...contactQueryKeys.all, "segments", workspaceId, params] as const,
   /** The values an attribute has, for the segment editor's value picker. */

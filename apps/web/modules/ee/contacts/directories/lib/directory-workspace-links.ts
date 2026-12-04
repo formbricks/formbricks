@@ -2,13 +2,13 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
-import { buildVisibleSurveyWhere, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
+import { visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import type { TContactDirectoryTargetedSurveys } from "../types";
 import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
 import { ContactDirectoryWorkspaceHasTargetedSurveysError } from "./directory-errors";
 import { type TDirectoryContentsWriteAccess, assertMayLinkInto } from "./directory-link-access";
 import { type TDirectorySave, saveContactDirectory } from "./directory-save";
-import { type TClient, getTargetedSurveysWhere } from "./directory-workspaces";
+import type { TClient } from "./directory-workspaces";
 
 /**
  * A contact directory's workspaces, one at a time (ADR 0063, ADR 0065): link one, unlink one, and the
@@ -42,14 +42,18 @@ type TTargetedSurveyRow = {
   hiddenCount: number;
 };
 
-/** The targeted-survey rows of `workspaceIds`, visibility decided for the viewer resolved for them. */
+/**
+ * The targeted-survey rows of `workspaceIds`, visibility decided for `viewer`, in one statement: the
+ * counts and the capped named list come from the same snapshot, so they always agree. Ordered by
+ * workspace, then the visible rows by name and id, then the one row of hidden counts.
+ */
 const targetedSurveyRows = async (
+  client: TClient,
   workspaceIds: string[],
-  viewerFor: TTargetedSurveysViewerFor
+  viewer: TTargetedSurveysViewer
 ): Promise<TTargetedSurveyRow[]> => {
-  const viewer = await viewerFor(workspaceIds);
   const readableWorkspaceIds = [...viewer.readableWorkspaceIds];
-  return prisma.$queryRaw<TTargetedSurveyRow[]>`
+  return client.$queryRaw<TTargetedSurveyRow[]>`
     SELECT
       CASE WHEN "visible" THEN "id" END AS "id",
       CASE WHEN "visible" THEN "name" END AS "name",
@@ -109,13 +113,11 @@ export const getContactDirectoryTargetedSurveys = async (
     select: { id: true },
     orderBy: { name: "asc" },
   });
+  const workspaceIds = workspaces.map(({ id }) => id);
   const surveys =
-    workspaces.length === 0
+    workspaceIds.length === 0
       ? []
-      : await targetedSurveyRows(
-          workspaces.map(({ id }) => id),
-          viewerFor
-        );
+      : await targetedSurveyRows(prisma, workspaceIds, await viewerFor(workspaceIds));
 
   const rowsByWorkspace = Map.groupBy(surveys, (survey) => survey.workspaceId);
   return {
@@ -211,33 +213,24 @@ const assertNoTargetedSurveys = async (
   removing: string[],
   viewer: TTargetedSurveysViewer
 ): Promise<void> => {
-  const where = getTargetedSurveysWhere(removing);
-  const readable = removing.filter((id) => viewer.readableWorkspaceIds.includes(id));
-  const visibleWhere: Prisma.SurveyWhereInput = {
-    AND: [where, { workspaceId: { in: readable } }, buildVisibleSurveyWhere(viewer.actor)],
-  };
-  const [totalCount, visibleCount, surveys] = await Promise.all([
-    tx.survey.count({ where }),
-    tx.survey.count({ where: visibleWhere }),
-    tx.survey.findMany({
-      where: visibleWhere,
-      select: { id: true, name: true, status: true },
-      orderBy: [{ name: "asc" }, { id: "asc" }],
-      take: UNLINK_REFUSAL_SURVEYS_LIMIT,
-    }),
-  ]);
-  if (totalCount === 0) return;
-  throw new ContactDirectoryWorkspaceHasTargetedSurveysError(
-    removing[0],
-    surveys.map(({ id, name, status }) => ({
-      id,
-      name,
-      // The where admits only in-progress surveys and scheduled (paused) ones.
-      status: status === "inProgress" ? "inProgress" : "paused",
-    })),
-    // Counted apart, so a survey that changed between the two counts can't make this negative.
-    { totalCount, hiddenCount: Math.max(0, totalCount - visibleCount) }
+  // The preview's query, so the refusal names and counts exactly what the confirm step showed.
+  const rows = await targetedSurveyRows(tx, removing, viewer);
+  if (rows.length === 0) return;
+  // Each workspace's rows carry its counts; the first row of each is enough.
+  const firstRows = [...Map.groupBy(rows, (row) => row.workspaceId).values()].map(
+    (ofWorkspace) => ofWorkspace[0]
   );
+  const totalCount = firstRows.reduce((sum, row) => sum + row.totalCount, 0);
+  const hiddenCount = firstRows.reduce((sum, row) => sum + row.hiddenCount, 0);
+  const surveys = rows
+    .flatMap(({ id, name, status, visible }) =>
+      visible && id !== null && name !== null ? [{ id, name, status }] : []
+    )
+    .slice(0, UNLINK_REFUSAL_SURVEYS_LIMIT);
+  throw new ContactDirectoryWorkspaceHasTargetedSurveysError(removing[0], surveys, {
+    totalCount,
+    hiddenCount,
+  });
 };
 
 /**

@@ -361,7 +361,7 @@ export const upsertDirectoryContactsBulk = async ({
       const planned = resolveAttributeTypes(valuesByKey, existingByKey);
       if (planned.issues.length > 0) return refuse({ reason: "invalid_values", issues: planned.issues });
 
-      const plan = planRows(rows, identityKey, matches, takenOtherValues);
+      const plan = planRows(rows, identityKey, matches, takenOtherValues, planned.types);
       const settled = await settleNewKeysUnderLock(tx, directory.id, {
         plan,
         valuesByKey,

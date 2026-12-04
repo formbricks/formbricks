@@ -7,6 +7,7 @@ import {
   ContactDirectoryNameRequiredError,
   ContactDirectoryNameTakenError,
   ContactDirectoryNotFoundError,
+  ContactDirectoryWorkspaceHasTargetedSurveysError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotFoundError,
 } from "./directory-errors";
@@ -17,7 +18,10 @@ import {
   listContactDirectories,
   updateContactDirectory,
 } from "./directory-service";
-import { getContactDirectoryTargetedSurveys } from "./directory-workspace-links";
+import {
+  getContactDirectoryTargetedSurveys,
+  unlinkWorkspaceFromContactDirectory,
+} from "./directory-workspace-links";
 
 vi.mock("server-only", () => ({}));
 
@@ -381,6 +385,71 @@ describe("getContactDirectoryTargetedSurveys", () => {
     setup({ ws: [], dirs: [dir("dx", { organizationId: OTHER_ORG })] });
 
     await expect(getContactDirectoryTargetedSurveys(ORG, "dx", viewerOf([]))).resolves.toBeNull();
+  });
+});
+
+describe("unlinkWorkspaceFromContactDirectory without a choice for targeted surveys", () => {
+  const unlink = async (workspaceId: string, readableWorkspaceIds: string[]) =>
+    unlinkWorkspaceFromContactDirectory({
+      organizationId: ORG,
+      directoryId: "d1",
+      workspaceId,
+      viewer: await viewerOf(readableWorkspaceIds)(),
+    });
+  const surveyStatements = () =>
+    db.$queryRaw.mock.calls.filter((args) => statement(args).text.includes('FROM "Survey"'));
+
+  test("refuses, naming at most the limit and counting them all, from the preview's one statement", async () => {
+    const many = Array.from({ length: CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 2 }, (_, index) =>
+      survey(`s${String(index).padStart(3, "0")}`, "w2")
+    );
+    setup({ ws: [ws("w1", "d1"), ws("w2", "d1")], dirs: [dir("d1")], srv: many });
+
+    const refusal = await unlink("w2", ["w2"]).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ContactDirectoryWorkspaceHasTargetedSurveysError);
+    const {
+      workspaceId,
+      surveys: named,
+      totalCount,
+      hiddenCount,
+    } = refusal as ContactDirectoryWorkspaceHasTargetedSurveysError;
+    expect(workspaceId).toBe("w2");
+    expect(named).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
+    expect(named[0]).toEqual({ id: "s000", name: "Survey s000", status: "inProgress" });
+    expect({ totalCount, hiddenCount }).toEqual({
+      totalCount: CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 2,
+      hiddenCount: 0,
+    });
+    // Counts and names share one snapshot: one statement, no separate count.
+    expect(surveyStatements()).toHaveLength(1);
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("names none of the surveys the viewer can't read, and counts them as hidden", async () => {
+    setup({
+      ws: [ws("w1", "d1"), ws("w2", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w2"), { ...survey("s2", "w2"), status: "paused" }],
+    });
+
+    const refusal = await unlink("w2", []).catch((error: unknown) => error);
+
+    expect(refusal).toBeInstanceOf(ContactDirectoryWorkspaceHasTargetedSurveysError);
+    expect(refusal).toMatchObject({ surveys: [], totalCount: 2, hiddenCount: 2 });
+    expect(directoryOf("w2")).toBe("d1");
+  });
+
+  test("unlinks a workspace no survey targets the directory from", async () => {
+    setup({
+      ws: [ws("w1", "d1"), ws("w2", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w2", false)],
+    });
+
+    await unlink("w2", ["w2"]);
+
+    expect(directoryOf("w2")).toBeNull();
   });
 });
 

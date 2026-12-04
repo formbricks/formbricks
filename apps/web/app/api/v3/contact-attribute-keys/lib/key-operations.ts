@@ -219,6 +219,19 @@ export async function createV3ContactAttributeKey({
   }
 }
 
+type TWritableKeyField = "name" | "description";
+
+/** The writable fields the body sets to something other than the stored value. */
+const changedFields = (
+  body: TV3PatchContactAttributeKeyBody,
+  stored: TV3ContactAttributeKeyResource
+): TWritableKeyField[] => [
+  ...(body.name !== undefined && body.name !== stored.name ? (["name"] as const) : []),
+  ...(body.description !== undefined && body.description !== stored.description
+    ? (["description"] as const)
+    : []),
+];
+
 /** What a patch would change, and the read-only fields it would change, given the key as stored. */
 const plannedChange = (body: TV3PatchContactAttributeKeyBody, stored: TV3ContactAttributeKeyResource) => {
   const readOnly: InvalidParam[] = [];
@@ -237,14 +250,19 @@ const plannedChange = (body: TV3PatchContactAttributeKeyBody, stored: TV3Contact
     });
   }
 
-  const data: { name?: string; description?: string | null } = {};
-  if (body.name !== undefined && body.name !== stored.name) data.name = body.name;
-  if (body.description !== undefined && body.description !== stored.description) {
-    data.description = body.description;
-  }
+  const changed = changedFields(body, stored);
+  // `stored` was read before the write takes its lock. Once anything changes, write every field the body
+  // supplied: diffing against that read would drop an explicit field a concurrent write had just changed.
+  const data: { name?: string; description?: string | null } =
+    changed.length === 0
+      ? {}
+      : {
+          ...(body.name === undefined ? {} : { name: body.name }),
+          ...(body.description === undefined ? {} : { description: body.description }),
+        };
   // The app's rule: a default key (email, userId, …) can't be changed at all.
   if (stored.type === "default") {
-    for (const field of Object.keys(data)) {
+    for (const field of changed) {
       readOnly.push({
         name: field,
         reason: "Default contact attribute keys, such as email and userId, can't be changed",

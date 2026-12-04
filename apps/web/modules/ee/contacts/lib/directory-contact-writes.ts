@@ -1,6 +1,7 @@
 import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
+import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
   whereAttributeKeysOfDirectory,
@@ -137,6 +138,18 @@ const findTakenUniqueKey = async (
   return null;
 };
 
+/**
+ * A value's columns in lenient mode: converted to its key's type where it can be. A blank value stays
+ * blank text, whatever the type: converting it would store "" on a number key as 0.
+ */
+const lenientColumns = (
+  value: TDirectoryContactAttributeValue,
+  dataType: TContactAttributeDataType
+): TAttributeStorageColumns =>
+  typeof value === "string" && value.trim() === ""
+    ? { value, valueNumber: null, valueDate: null }
+    : prepareAttributeColumnsForStorage(value, dataType);
+
 type TResolvedValue = { key: string; attributeKeyId: string; columns: TAttributeStorageColumns };
 
 /**
@@ -179,7 +192,7 @@ const resolveValues = async (
       set.push({
         key,
         attributeKeyId: attributeKey.id,
-        columns: prepareAttributeColumnsForStorage(value, attributeKey.dataType),
+        columns: lenientColumns(value, attributeKey.dataType),
       });
       continue;
     }

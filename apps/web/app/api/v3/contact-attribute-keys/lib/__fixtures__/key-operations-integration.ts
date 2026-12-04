@@ -182,30 +182,6 @@ export const createSegment = (auth: TV3Authentication, key: string) =>
     ...context(auth),
   });
 
-/**
- * Block until Postgres reports a lock request that has not been granted: the operation under test is
- * genuinely waiting on the row the test's own transaction holds (see attributes.integration.test.ts).
- */
-export const waitForBlockedLock = async (timeoutMs = 15_000): Promise<void> => {
-  const deadline = Date.now() + timeoutMs;
-  for (;;) {
-    const [{ blocked }] = await prisma.$queryRaw<Array<{ blocked: number }>>`
-      SELECT count(*)::int AS blocked FROM pg_locks WHERE NOT granted
-    `;
-    if (blocked > 0) return;
-    if (Date.now() > deadline) throw new Error("timed out waiting for a blocked lock");
-    await new Promise((resolve) => setTimeout(resolve, 25));
-  }
-};
-
-export const createGate = (): { wait: Promise<void>; open: () => void } => {
-  let open!: () => void;
-  const wait = new Promise<void>((resolve) => {
-    open = () => resolve();
-  });
-  return { wait, open };
-};
-
 export const seed = async () => {
   await resetDb();
   const organization = await prisma.organization.create({ data: { name: "Attribute key writes Org" } });

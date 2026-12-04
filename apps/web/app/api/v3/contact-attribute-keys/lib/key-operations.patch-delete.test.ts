@@ -1,5 +1,5 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { DatabaseError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { requireV3ContactDirectoryContentsWrite } from "@/app/api/v3/lib/contact-directory-contents";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
@@ -27,10 +27,6 @@ import {
 import { deleteV3ContactAttributeKey, patchV3ContactAttributeKey } from "./key-operations";
 
 vi.mock("server-only", () => ({}));
-
-vi.mock("@formbricks/database", () => ({
-  prisma: { contactAttributeKey: { findFirst: vi.fn() } },
-}));
 
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn() })) },
@@ -92,6 +88,23 @@ describe("patchV3ContactAttributeKey", () => {
       targetId: contactAttributeKeyId,
       oldObject: serialized({ name: "Plan (locked)" }),
       newObject: serialized({ name: "Tier", description: null, updatedAt: savedAt.toISOString() }),
+    });
+  });
+
+  test("once anything changes, writes every supplied field, echoed ones included", async () => {
+    // The stored row was read before the lock: a concurrent rename may have landed since, so the echoed
+    // name is written too rather than diffed away against that read.
+    vi.mocked(updateContactAttributeKeyReturningBefore).mockResolvedValue({
+      before: keyRow(),
+      after: keyRow({ description: "new" }),
+    });
+
+    const response = await patch({ name: "Plan", description: "new" });
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(updateContactAttributeKeyReturningBefore).mock.calls[0][2]).toEqual({
+      name: "Plan",
+      description: "new",
     });
   });
 
@@ -160,6 +173,19 @@ describe("patchV3ContactAttributeKey", () => {
     const params = (await response.json()).invalid_params;
     expect(params.map((p: { name: string }) => p.name)).toEqual(["name", "description"]);
     expect(params[0].reason).toContain("Default contact attribute keys");
+    expect(updateContactAttributeKeyReturningBefore).not.toHaveBeenCalled();
+  });
+
+  test("a default key refuses only the fields that differ, not the echoed ones", async () => {
+    vi.mocked(prisma.contactAttributeKey.findFirst, { partial: true }).mockResolvedValue(
+      keyRow({ type: "default", key: "email", name: "Email", description: null })
+    );
+
+    const response = await patch({ name: "Email", description: "Work email" });
+
+    expect(response.status).toBe(422);
+    const params = (await response.json()).invalid_params;
+    expect(params.map((p: { name: string }) => p.name)).toEqual(["description"]);
     expect(updateContactAttributeKeyReturningBefore).not.toHaveBeenCalled();
   });
 

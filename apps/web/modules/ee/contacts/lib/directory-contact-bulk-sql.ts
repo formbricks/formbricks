@@ -2,6 +2,7 @@ import "server-only";
 import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+import { compareCodeUnits } from "./directory-contact-bulk-plan";
 
 /**
  * The batched SQL writes of the bulk contact upsert (`directory-contact-bulk-upsert.ts`): its attribute
@@ -41,6 +42,8 @@ export type TAttributeUpsertData = {
  * directory. Joining a directory clears the workspace id from the keys it left in another one
  * (`releaseOtherDirectoryRows` in the directories module), so that can't happen.
  *
+ * Keys are written in code-unit order, the order every writer takes their locks in.
+ *
  * A key that already exists keeps its data type, and its name unless the upsert renames it. Returns each
  * key's stored data type, so a caller that planned a key as new sees the type a key created meanwhile
  * has, with no extra read, and the keys this INSERT created (`xmax = 0` marks a row the statement
@@ -53,7 +56,9 @@ export const upsertAttributeKeysInBatches = async (
   directoryId: string,
   attributeKeyIds: Map<string, string>
 ): Promise<{ storedTypes: Map<string, TContactAttributeDataType>; createdKeys: string[] }> => {
-  const keysArray = Array.from(upserts.values());
+  // In code-unit order, so two uploads naming the same new keys in opposite orders take the keys' index
+  // locks in the same order instead of deadlocking.
+  const keysArray = Array.from(upserts.values()).sort((a, b) => compareCodeUnits(a.key, b.key));
   const storedTypes = new Map<string, TContactAttributeDataType>();
   const createdKeys: string[] = [];
 

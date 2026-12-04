@@ -4,20 +4,19 @@ import { InvalidInputError } from "@formbricks/types/errors";
 import type { TBaseFilters } from "@formbricks/types/segment";
 import {
   attributeFilter,
-  createGate,
   insertKey,
   insertSegment,
   keyAuth,
   layout,
   remove,
   seed,
-  waitForBlockedLock,
 } from "@/app/api/v3/contact-attribute-keys/lib/__fixtures__/key-operations-integration";
 import {
   createV3SurveyResponseFromRawInput,
   patchV3SurveyResponse,
 } from "@/app/api/v3/surveys/lib/operations";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { clearProjectionScopeReady, setProjectionScopeReady } from "@/lib/authzed/scope-readiness";
 import { createSegment, updateSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
@@ -173,24 +172,21 @@ describe("a key delete racing a segment write outside the v3 segment operations 
     async (write) => {
       const key = await insertKey();
       const run = await prepareWrite(write, key.key);
-      const writeIsWaiting = createGate();
+      let outcome: Promise<{ status: number }> | undefined;
 
-      const deletion = prisma.$transaction(
+      // The delete holds the key before the write starts, and goes on only once the write waits on it.
+      await prisma.$transaction(
         async (tx) => {
           await tx.$queryRaw`SELECT "id" FROM "ContactAttributeKey" WHERE "id" = ${key.id} FOR UPDATE`;
-          await writeIsWaiting.wait;
+          outcome = run();
+          // Without the key lock the write doesn't wait here: it commits a segment naming the key.
+          await waitForBlockOn(tx);
           await tx.contactAttributeKey.delete({ where: { id: key.id } });
         },
         { timeout: 25_000, maxWait: 25_000 }
       );
 
-      const outcome = run();
-      // Without the key lock the write doesn't wait here: it commits a segment naming the key.
-      await waitForBlockedLock();
-      writeIsWaiting.open();
-      await deletion;
-
-      expect((await outcome).status).toBe(422);
+      expect((await outcome)?.status).toBe(422);
       expect(await segmentsNaming(key.key)).toBe(0);
     },
     60_000

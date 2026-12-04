@@ -53,21 +53,38 @@ export const compareCodeUnits = (a: string, b: string): number => {
 export const valueOf = (row: TBulkContactRow, key: string): string | undefined =>
   row.attributes.find((attr) => attr.attributeKey.key === key)?.value;
 
-/** The values a matched row sets: the ones that differ from the contact's. */
-const changesOf = (row: TBulkContactRow, contact: TExistingContact): TRowValueChange[] => {
+/**
+ * The values a matched row sets: the ones whose stored form differs from the contact's. A typed key stores
+ * its value normalized ("01" on a number key as "1"), so the row's value is compared as it would be stored:
+ * a replayed upload then writes and audits nothing.
+ */
+const changesOf = (
+  row: TBulkContactRow,
+  contact: TExistingContact,
+  types: Map<string, TContactAttributeDataType>
+): TRowValueChange[] => {
   const existingByKey = new Map(contact.attributes.map((attr) => [attr.attributeKey.key, attr]));
   return row.attributes.flatMap((attribute) => {
     const existing = existingByKey.get(attribute.attributeKey.key);
-    return existing?.value === attribute.value ? [] : [{ attribute, existing }];
+    if (existing === undefined) return [{ attribute }];
+    const stored = prepareAttributeColumnsForStorage(
+      attribute.value,
+      types.get(attribute.attributeKey.key) ?? "string"
+    ).value;
+    return existing.value === stored ? [] : [{ attribute, existing }];
   });
 };
 
-/** What each row does, against the contacts and taken values read under the locks. */
+/**
+ * What each row does, against the contacts and taken values read under the locks. `types` are the planned
+ * data types of the batch's keys, which decide how a value compares with the stored one.
+ */
 export const planRows = (
   rows: TBulkContactRow[],
   identityKey: TContactDirectoryMatchingKey,
   matches: Map<string, TExistingContact[]>,
-  takenOtherValues: Set<string>
+  takenOtherValues: Set<string>,
+  types: Map<string, TContactAttributeDataType>
 ): TPlan => {
   const otherKey = getUniqueValueKey(identityKey);
   const takes = (attributes: { attributeKey: { key: string }; value: string }[]) =>
@@ -77,7 +94,7 @@ export const planRows = (
   for (const row of rows) {
     const identityValue = valueOf(row, identityKey) ?? "";
     const contact = pickContactForRow(matches.get(identityValue) ?? [], valueOf(row, "userId"));
-    const changes = contact ? changesOf(row, contact) : [];
+    const changes = contact ? changesOf(row, contact, types) : [];
     if (takes(contact ? changes.map(({ attribute }) => attribute) : row.attributes)) {
       plan.outcomes.push({ status: "failed", reason: "value_taken", key: otherKey });
       continue;
