@@ -179,6 +179,24 @@ export type TSwapDefaultLanguageResult =
 
 const isBlankText = (text: string): boolean => getTextContent(text).trim() === "";
 
+// Text fields the survey schema marks optional: a blank text there is valid, so a blank translation must
+// not block a swap (and the swap back, which promotes the blank text again). Anything not listed, such as
+// headlines, choice labels and placeholders, stays required.
+const OPTIONAL_TEXT_KEYS = new Set([
+  "subheader",
+  "buttonLabel",
+  "backButtonLabel",
+  "imageAltText",
+  "otherOptionPlaceholder",
+  "lowerLabel",
+  "upperLabel",
+  "ctaButtonLabel",
+  "dismissButtonLabel",
+  "html",
+  "title",
+  "description",
+]);
+
 /**
  * Makes the survey language `newDefaultCode` the default without losing a single text. Every i18n
  * string swaps places: the new default's translation moves under `"default"` and the old default text
@@ -192,11 +210,11 @@ const isBlankText = (text: string): boolean => getTextContent(text).trim() === "
  */
 export const swapDefaultLanguage = (survey: TSurvey, newDefaultCode: string): TSwapDefaultLanguageResult => {
   const oldDefault = survey.languages.find((surveyLanguage) => surveyLanguage.default);
-  const newDefault = survey.languages.find(
+  const hasNewDefault = survey.languages.some(
     (surveyLanguage) => surveyLanguage.language.code === newDefaultCode
   );
 
-  if (!oldDefault || !newDefault) return { ok: false, reason: "not_on_survey" };
+  if (!oldDefault || !hasNewDefault) return { ok: false, reason: "not_on_survey" };
   if (oldDefault.language.code === newDefaultCode) return { ok: false, reason: "already_default" };
 
   const oldCode = oldDefault.language.code;
@@ -205,15 +223,16 @@ export const swapDefaultLanguage = (survey: TSurvey, newDefaultCode: string): TS
   const metadataClone = structuredClone(metadata);
   let missingCount = 0;
 
-  const swapTexts = (value: unknown) => {
+  const swapTexts = (value: unknown, key?: string) => {
     if (Array.isArray(value)) {
-      value.forEach(swapTexts);
+      value.forEach((item) => swapTexts(item));
     } else if (value && typeof value === "object") {
       const record = value as Record<string, unknown>;
       if (typeof record.default === "string") {
         // A translation the new default lacks, while the old default has text: nothing to promote.
         const promoted = typeof record[newDefaultCode] === "string" ? record[newDefaultCode] : "";
-        if (isBlankText(promoted) && !isBlankText(record.default)) {
+        const isOptional = key !== undefined && OPTIONAL_TEXT_KEYS.has(key);
+        if (isBlankText(promoted) && !isBlankText(record.default) && !isOptional) {
           missingCount += 1;
           return;
         }
@@ -222,15 +241,15 @@ export const swapDefaultLanguage = (survey: TSurvey, newDefaultCode: string): TS
         delete record[newDefaultCode];
         return;
       }
-      Object.values(record).forEach(swapTexts);
+      Object.entries(record).forEach(([childKey, child]) => swapTexts(child, childKey));
     }
   };
 
   swapTexts(contentClone);
   // metadata accepts arbitrary extra keys; only its declared i18n fields are translations.
   if (metadataClone) {
-    swapTexts(metadataClone.title);
-    swapTexts(metadataClone.description);
+    swapTexts(metadataClone.title, "title");
+    swapTexts(metadataClone.description, "description");
   }
 
   if (missingCount > 0) return { ok: false, reason: "incomplete", missingCount };

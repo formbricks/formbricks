@@ -542,6 +542,43 @@ describe("multi-language survey utils", () => {
         expect(survey).toEqual(before);
       });
 
+      test("an optional text that was empty in the original default can be swapped back", () => {
+        const original = swappable();
+        const element = original.blocks[0].elements[0] as unknown as {
+          subheader: Record<string, string>;
+        };
+        element.subheader = { default: "", de: "Hinweis" };
+
+        const swapped = swapDefaultLanguage(original, "de");
+        expect(swapped.ok).toBe(true);
+        if (!swapped.ok) return;
+        const restored = swapDefaultLanguage(swapped.survey, "en");
+
+        expect(restored.ok).toBe(true);
+        if (!restored.ok) return;
+        const [restoredElement] = restored.survey.blocks[0].elements as unknown as {
+          subheader: Record<string, string>;
+        }[];
+        expect(restoredElement.subheader.default).toBe("");
+        expect(restoredElement.subheader.de).toBe("Hinweis");
+      });
+
+      test("still refuses a blank required text next to an optional one", () => {
+        const survey = swappable();
+        const element = survey.blocks[0].elements[0] as unknown as {
+          headline: Record<string, string>;
+          subheader: Record<string, string>;
+        };
+        element.subheader = { default: "Hint", de: "" };
+        element.headline.de = "";
+
+        expect(swapDefaultLanguage(survey, "de")).toEqual({
+          ok: false,
+          reason: "incomplete",
+          missingCount: 1,
+        });
+      });
+
       test("treats an empty rich text as missing", () => {
         const survey = swappable();
         (survey.blocks[0].elements[0] as unknown as { headline: Record<string, string> }).headline.de =
