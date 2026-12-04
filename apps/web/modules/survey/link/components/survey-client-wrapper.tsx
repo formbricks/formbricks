@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
+import type { TSurveyContinuedResponse } from "@formbricks/types/formbricks-surveys";
 import { TResponseData, TResponseHiddenFieldValue } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
@@ -54,6 +55,11 @@ interface SurveyClientWrapperProps {
    * a link parameter of the same field. Offline support is off on an invite page.
    */
   readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
+  /**
+   * An unfinished invite's earlier answers, from the call that opened it (ADR 0090). The survey opens
+   * where they stop, in the response's language, and ignores the link's `startAt` and prefill.
+   */
+  readonly continuedResponse?: TSurveyContinuedResponse;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
@@ -88,6 +94,7 @@ export const SurveyClientWrapper = ({
   pinAuthToken,
   inviteToken,
   inviteEmbeddedData,
+  continuedResponse,
   customCss,
   creativeId,
   rendererVersion,
@@ -327,6 +334,7 @@ export const SurveyClientWrapper = ({
           singleUseResponseId={singleUseResponseId}
           pinAuthToken={pinAuthToken}
           inviteToken={inviteToken}
+          continuedResponse={continuedResponse}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}

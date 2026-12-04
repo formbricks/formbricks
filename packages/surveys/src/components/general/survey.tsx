@@ -50,6 +50,7 @@ import { ApiClient } from "@/lib/api-client";
 import { advanceFromBlock, enterBlock, getPageAnswers, getPageVisibility } from "@/lib/block-flow";
 import { type TWebSurveyMeta, createWebSurveyMetaSnapshot, readExplicitCountry } from "@/lib/browser-context";
 import { getCardStartsWithMedia } from "@/lib/card-header";
+import { continueResponse, getContinuedLanguage } from "@/lib/continue-response";
 import { type TFinishOnLoad, getFinishOnLoadToSend, prepareResponseCreate } from "@/lib/finish-on-load";
 import { getLocalizedValue } from "@/lib/i18n";
 import { getI18nLanguage } from "@/lib/i18n-utils";
@@ -253,6 +254,7 @@ export function Survey({
   singleUseResponseId,
   pinAuthToken,
   inviteToken,
+  continuedResponse,
   isWebEnvironment = true,
   getRecaptchaToken,
   isSpamProtectionEnabled,
@@ -278,11 +280,12 @@ export function Survey({
 
   const surveyState = useMemo(() => {
     if (appUrl && workspaceId) {
+      // A continued response (ADR 0090) is updated, never created again.
       if (mode === "inline") {
         return new SurveyState(
           survey.id,
           singleUseId,
-          singleUseResponseId,
+          continuedResponse?.id ?? singleUseResponseId,
           userId,
           contactId,
           pinAuthToken,
@@ -290,10 +293,19 @@ export function Survey({
         );
       }
 
-      return new SurveyState(survey.id, null, null, userId, contactId, pinAuthToken, inviteToken);
+      return new SurveyState(
+        survey.id,
+        null,
+        continuedResponse?.id ?? null,
+        userId,
+        contactId,
+        pinAuthToken,
+        inviteToken
+      );
     }
     return null;
   }, [
+    continuedResponse?.id,
     appUrl,
     workspaceId,
     mode,
@@ -392,8 +404,15 @@ export function Survey({
    * loaded with (the ingested hidden fields and URL parameters, the seeded computed fields and the
    * reserved fields this browser knows), so this lives in a lazy initialiser like the ingest record
    * above: the decision belongs to the display, and later renders must not re-run it.
+   *
+   * Continuing an unfinished response (ADR 0090) is decided here too, before anything is drawn: in the
+   * language the response was started in, the survey replays itself from the start over the earlier
+   * answers (`continueResponse`) and opens where they stop. A start-at link is then ignored.
    */
-  const [startOutcome] = useState(() => {
+  const [{ startOutcome, startLanguage, continued }] = useState(() => {
+    const language = continuedResponse
+      ? getContinuedLanguage(survey, continuedResponse.language, languageCode)
+      : languageCode;
     const elementIds = getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id);
     const variables = seedComputedVariables(survey.embeddedFields);
     const reservedFieldValues = projectClientReservedValues(
@@ -403,7 +422,7 @@ export function Survey({
       ),
       {
         surveyId: survey.id,
-        language: languageCode === "default" ? (getDefaultLanguageCode(survey) ?? null) : languageCode,
+        language: language === "default" ? (getDefaultLanguageCode(survey) ?? null) : language,
         data: ingestedFieldsRecord,
         variables,
         ttc: {},
@@ -411,20 +430,50 @@ export function Survey({
       }
     );
     // A start-at link skips the welcome card; an unknown question id opens the first block, as before.
-    const startAtBlockId = startAtQuestionId
-      ? (findBlockByElementId(survey.blocks, startAtQuestionId)?.id ?? survey.blocks[0]?.id)
-      : undefined;
+    const startAtBlockId =
+      startAtQuestionId && !continuedResponse
+        ? (findBlockByElementId(survey.blocks, startAtQuestionId)?.id ?? survey.blocks[0]?.id)
+        : undefined;
 
-    return startSurvey({
+    const outcome = startSurvey({
       survey,
       startAtBlockId,
       responseData: ingestedFieldsRecord,
       variables,
-      selectedLanguage: languageCode,
+      selectedLanguage: language,
       reservedFieldValues,
     });
+    return {
+      startOutcome: outcome,
+      startLanguage: language,
+      continued:
+        continuedResponse && !outcome.finished
+          ? continueResponse({
+              survey,
+              continued: continuedResponse,
+              responseData: ingestedFieldsRecord,
+              variables: outcome.variables,
+              selectedLanguage: language,
+              reservedFieldValues,
+              startBlockId: outcome.startBlockId,
+              preselections: outcome.preselections,
+            })
+          : null,
+    };
   });
-  const [currentVariables, setCurrentVariables] = useState<TResponseVariables>(startOutcome.variables);
+  /**
+   * The card the survey opens on. A continued response opens where the replay stopped, or, when no
+   * block is shown now, on the first block as a survey without a welcome card does (the entry check
+   * below then finishes it).
+   */
+  const firstCardId =
+    continued?.blockId ??
+    (continuedResponse && !startOutcome.finished
+      ? (startOutcome.startBlockId ?? survey.blocks[0]?.id ?? startOutcome.firstCardId)
+      : startOutcome.firstCardId);
+  const [currentVariables, setCurrentVariables] = useState<TResponseVariables>(
+    continued?.variables ?? startOutcome.variables
+  );
 
   const isLinkSurvey = survey.type === "link";
   const offlinePersistEnabled = offlineSupport && isLinkSurvey && !isPreviewMode && !!appUrl && !!workspaceId;
@@ -473,7 +522,7 @@ export function Survey({
   // Block-based navigation: track current block ID instead of question ID
   // The welcome card, a start-at block, or wherever the rules before the first question sent the
   // respondent — an ending for a screen-out (see `startOutcome`).
-  const [submissionGuard] = useState(() => createSurveySubmissionGuard(startOutcome.firstCardId));
+  const [submissionGuard] = useState(() => createSurveySubmissionGuard(firstCardId));
   const [cardVisit, setCardVisit] = useState(submissionGuard.current);
   const blockId = cardVisit.blockId;
   // Invalidate outgoing handlers synchronously, before Preact renders the next card. Every navigation
@@ -559,7 +608,7 @@ export function Survey({
   }, [survey.blocks]);
 
   // state to keep track of the questions that were made required by each specific question's logic
-  const questionRequiredByMap = useRef<Record<string, string[]>>({});
+  const questionRequiredByMap = useRef<Record<string, string[]>>(continued?.requiredQuestionIdsBy ?? {});
 
   // Update localSurvey when the survey prop changes (it changes in case of survey editor)
   useEffect(() => {
@@ -593,29 +642,35 @@ export function Survey({
   useEffect(() => {
     if (isSurveyFinished) clearSignatureDrafts(signatureDraftsRef.current);
   }, [isSurveyFinished]);
-  const [selectedLanguage, setSelectedLanguage] = useState(languageCode);
+  const [selectedLanguage, setSelectedLanguage] = useState(startLanguage);
   const [loadingCardVisit, setLoadingCardVisit] = useState<typeof cardVisit | null>(null);
   const loadingElement = loadingCardVisit === cardVisit;
-  const [history, setHistory] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>(continued?.history ?? []);
   // The block the survey opened on after passing over blocks hidden by show-if (ENG-6931), or that a
   // start-logic jump opened (ENG-6932). Nothing precedes it, so it shows no Back button, like the
   // first block. See `getEntryBlockId`.
-  const [entryBlockId, setEntryBlockId] = useState<string | undefined>(undefined);
+  const [entryBlockId, setEntryBlockId] = useState<string | undefined>(continued?.entryBlockId);
   /**
    * What the survey kept from the respondent, one step per submitted card, next to `history` (ENG-6936).
    * The record every update sends is folded from them; see `not-shown-record.ts`. The entry step holds
    * the blocks passed over when the survey opened straight onto a block.
    */
-  const [notShownSteps, setNotShownSteps] = useState<TNotShownStep[]>([]);
-  const [entryNotShownStep, setEntryNotShownStep] = useState<TNotShownStep | null>(null);
+  const [notShownSteps, setNotShownSteps] = useState<TNotShownStep[]>(continued?.notShownSteps ?? []);
+  const [entryNotShownStep, setEntryNotShownStep] = useState<TNotShownStep | null>(
+    continued?.entryNotShownStep ?? null
+  );
   const isNavigatingBackRef = useRef(false);
-  const [responseData, setResponseData] = useState<TResponseData>(ingestedFieldsRecord);
+  const [responseData, setResponseData] = useState<TResponseData>(
+    continued?.responseData ?? ingestedFieldsRecord
+  );
   /**
    * Pre-select answer (ENG-7437): what rules pre-selected that no page opened with yet, what pages
    * opened with that is not submitted yet, and one step per submit so Back undoes it
    * (`preselection-state.ts`).
    */
-  const preselectionRef = useRef<TPreselectionState>(createPreselectionState(startOutcome.preselections));
+  const preselectionRef = useRef<TPreselectionState>(
+    continued?.preselectionState ?? createPreselectionState(startOutcome.preselections)
+  );
   // A layout effect, so the page paints with its pre-selections; it runs before the page's own mount
   // effect, whose URL prefill therefore wins, and it only fills questions without an answer.
   useLayoutEffect(() => {
@@ -637,9 +692,10 @@ export function Survey({
     if (Object.keys(opened.data).length > 0) setResponseData((prev) => ({ ...prev, ...opened.data }));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once per card visit, with the answers and language it opens with
   }, [cardVisit]);
-  const [_variableStack, setVariableStack] = useState<VariableStackEntry[]>([]);
+  const [_variableStack, setVariableStack] = useState<VariableStackEntry[]>(continued?.variableStack ?? []);
 
-  const [ttc, setTtc] = useState<TResponseTtc>({});
+  // A continued response restores its time per question, so a revisited question adds to it (ADR 0090).
+  const [ttc, setTtc] = useState<TResponseTtc>(continued?.ttc ?? {});
   const isOnline = useOnlineStatus();
   const [isSyncing, setIsSyncing] = useState(false);
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
@@ -773,7 +829,9 @@ export function Survey({
   // once per response (see `low-quality-flag.ts`). Saved with offline progress, so a resumed session
   // does not send it again. A rule before the first question raises it as the survey loads
   // (ENG-6952), so it rides on the first write, or on a screen-out's finished response.
-  const lowQualityFlagRef = useRef<TLowQualityFlag>(startLowQualityFlag(startOutcome.markLowQuality));
+  const lowQualityFlagRef = useRef<TLowQualityFlag>(
+    startLowQualityFlag(startOutcome.markLowQuality || continued?.markLowQuality === true)
+  );
 
   useEffect(() => {
     if (offlinePersistEnabled && !progressRestored) return;
@@ -828,7 +886,12 @@ export function Survey({
     }
   }, [getSetIsResponseSendingFinished]);
 
+  // Follows a changed `languageCode` (the editor's preview). Not on mount: a continued response opens in
+  // the language it was started in, not the one the page names (ADR 0090).
+  const followedLanguageCodeRef = useRef(languageCode);
   useEffect(() => {
+    if (followedLanguageCodeRef.current === languageCode) return;
+    followedLanguageCodeRef.current = languageCode;
     setSelectedLanguage(languageCode);
   }, [languageCode]);
 
@@ -1285,6 +1348,12 @@ export function Survey({
   useEffect(() => {
     if (entryCheckedRef.current) return;
     entryCheckedRef.current = true;
+    // A continued response was entered by its replay, which passed over the blocks not shown and kept
+    // what their rules decided; only the questions rules made required on the way are left to apply.
+    if (continued) {
+      if (continued.requiredQuestionIds.length > 0) makeQuestionsRequired(continued.requiredQuestionIds);
+      return;
+    }
     if (!localSurvey.blocks.some((block) => block.id === blockId)) return;
 
     const entry = enterBlock({
@@ -1764,8 +1833,9 @@ export function Survey({
               block.id === localSurvey.blocks[0]?.id || (history.length === 0 && block.id === entryBlockId)
             }
             visibleElementIds={visibleElementIds}
-            skipPrefilled={skipPrefilled && !isNavigatingBackRef.current}
-            prefilledResponseData={offset === 0 ? prefillResponseData : undefined}
+            // A continued response ignores the link's prefill: the replay decides (ADR 0090).
+            skipPrefilled={skipPrefilled && !isNavigatingBackRef.current && !continuedResponse}
+            prefilledResponseData={offset === 0 && !continuedResponse ? prefillResponseData : undefined}
             isLastBlock={block.id === localSurvey.blocks[localSurvey.blocks.length - 1].id}
             languageCode={selectedLanguage}
             autoFocusEnabled={autoFocusEnabled}

@@ -1,6 +1,6 @@
 import type { TRendererCustomCss } from "./custom-css";
 import type { TJsFileUploadParams, TJsWorkspaceStateSurvey } from "./js";
-import type { TResponseData, TResponseHiddenFieldValue, TResponseUpdate } from "./responses";
+import type { TResponseData, TResponseHiddenFieldValue, TResponseTtc, TResponseUpdate } from "./responses";
 import type { TVisitSnapshot } from "./show-conditions";
 import type { TUploadFileConfig } from "./storage";
 import type { TSurveyStyling } from "./surveys/types";
@@ -11,6 +11,20 @@ import type { TWorkspaceStyling } from "./workspace";
  * SDKs resolve their app's own theme and pass "light" or "dark". Omitted means light.
  */
 export type TSurveyAppearance = "light" | "dark" | "system";
+
+/**
+ * The earlier answers of an unfinished response the survey continues (ADR 0090): the response's ID,
+ * its answers to questions by Question ID, the time spent per question and the language it was
+ * started in. No Embedded Data, no computed values and no position: the survey finds its place by
+ * replaying its logic over the answers.
+ */
+export type TSurveyContinuedResponse = {
+  id: string;
+  data: TResponseData;
+  ttc: TResponseTtc;
+  /** The language code the response was started in, as the response stores it. */
+  language: string | null;
+};
 
 /**
  * Marks a trusted, contained box in a dashboard preview (ENG-3552). An inline survey rendered in
@@ -157,6 +171,14 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
    * and file upload. The server ties the response to the invite. Only the `/i/` page sets it.
    */
   inviteToken?: string;
+  /**
+   * An unfinished response to continue (ADR 0090): a survey invite's earlier answers. Before the first
+   * block is drawn the survey replays itself from the start over them, with the function the Next
+   * button uses, and opens on the first block on that path that was never submitted, without the
+   * welcome card. `startAtQuestionId`, `prefillResponseData` and `skipPrefilled` are then ignored. Only
+   * the `/i/` page sets it.
+   */
+  continuedResponse?: TSurveyContinuedResponse;
   isWebEnvironment?: boolean;
   isSpamProtectionEnabled?: boolean;
   recaptchaSiteKey?: string;

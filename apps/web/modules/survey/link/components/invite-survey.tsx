@@ -35,7 +35,9 @@ interface InviteSurveyProps {
  * The live invite of an `/i/` page (ADR 0070). The page itself carries no survey and no Embedded Data, so a
  * mail scanner or a link preview that fetches it opens nothing. This makes the one call that opens the
  * invite and returns its survey, as the PIN screen gets its survey from the PIN check, then renders it like
- * every survey link, with the token on every save. When the link stopped being answerable since the page
+ * every survey link, with the token on every save. An unfinished invite is continued from the earlier
+ * answers the call returns, in any browser: the link alone is enough, and nothing is kept in the browser
+ * (ADR 0090). When the link stopped being answerable since the page
  * loaded, the call answers 404 and the page re-renders the screen a fresh load shows.
  */
 export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyProps>) => {
@@ -63,6 +65,7 @@ export const InviteSurvey = ({ inviteToken, ...props }: Readonly<InviteSurveyPro
       customCss={opened.customCss}
       inviteToken={inviteToken}
       inviteEmbeddedData={getSurveyInviteHiddenFields(opened.embeddedData)}
+      continuedResponse={opened.continuedResponse}
     />
   );
 };
