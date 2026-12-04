@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Azonos világos és sötét módban",
       "appearance_use_automatic": "Automatikus szín használata",
       "background_link_surveys_light": "A hátterek a hivatkozásos felmérésekhez szolgálnak, amelyek minden esetben világos módban jelennek meg.",
-      "brand_kit": "Arculati csomag",
-      "brand_kit_settings_description": "Az ezen a munkaterületen létrehozott felmérések ezzel a csomaggal indulnak.",
+      "brand_kit": "Alapértelmezett arculati készlet",
+      "brand_kit_settings_description": "Az ebben a munkaterületben létrehozott új kérdőívek kezdetben a kiválasztott arculati készletet használják.",
       "brand_kits_could_not_be_loaded": "Az arculati csomagok betöltése nem sikerült.",
       "edit_brand_kit": "{name} szerkesztése",
       "email_customization": "E-mail személyre szabás",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Színek ajánlása",
       "suggested_colors_applied_please_save": "Az ajánlott színek sikeresen előállítva. Nyomja meg a „Mentés” gombot a változtatások mentéséhez.",
       "survey_overrides": "Felmérésszintű felülbírálások",
-      "workspace_default_kit_confirm": "Arculati készlet váltása",
-      "workspace_default_kit_confirm_description": "Az ezen a munkaterületen létrehozott új kérdőívek a következő arculati készlettel indulnak: {name}. A meglévő kérdőívek megtartják jelenlegi arculati készletüket.",
-      "workspace_default_kit_confirm_title": "Átvált a következő arculati készletre: {name}?",
       "workspace_default_kit_update_failed": "A munkaterület arculati csomagjának módosítása nem sikerült. Kérjük, próbálja meg újra.",
-      "workspace_default_kit_updated": "A munkaterület új felmérései mostantól a következő márkacsomaggal indulnak: {name}."
+      "workspace_default_kit_updated": "Az ebben a munkaterületben létrehozott új kérdőívek mostantól kezdetben a(z) {name} arculati készletet használják. A meglévő kérdőívek megtartják jelenlegi arculati készletüket."
     },
     "segments": {
       "add_filter_below": "Szűrő hozzáadása lent",

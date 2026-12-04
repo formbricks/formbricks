@@ -66,7 +66,7 @@ describe("WorkspaceBrandKitCard", () => {
     isPending = false;
   });
 
-  test("picking a kit does not save until Save is pressed and confirmed", () => {
+  test("picking a kit does not save until Save is pressed", () => {
     renderCard();
     const save = () => screen.getByRole<HTMLButtonElement>("button", { name: "common.save" });
     expect(save().disabled).toBe(true);
@@ -77,19 +77,7 @@ describe("WorkspaceBrandKitCard", () => {
     expect(save().disabled).toBe(false);
 
     fireEvent.click(save());
-    expect(mutate).not.toHaveBeenCalled();
-    expect(screen.getByText("workspace.look.workspace_default_kit_confirm_description")).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole("button", { name: "workspace.look.workspace_default_kit_confirm" }));
     expect(mutate).toHaveBeenCalledWith("kit-b", expect.any(Object));
-  });
-
-  test("cancelling the confirmation keeps the old default", () => {
-    renderCard();
-    fireEvent.click(screen.getByRole("button", { name: "kit-b" }));
-    fireEvent.click(screen.getByRole<HTMLButtonElement>("button", { name: "common.save" }));
-    fireEvent.click(screen.getByRole("button", { name: "common.cancel" }));
-    expect(mutate).not.toHaveBeenCalled();
   });
 
   test("picking the saved default back leaves nothing to save", () => {

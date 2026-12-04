@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Igual nos modos claro e escuro",
       "appearance_use_automatic": "Usar cor automática",
       "background_link_surveys_light": "Os planos de fundo são para pesquisas por link, que sempre aparecem no modo claro.",
-      "brand_kit": "Kit de marca",
-      "brand_kit_settings_description": "As pesquisas neste workspace começam com este kit.",
+      "brand_kit": "Kit de marca padrão",
+      "brand_kit_settings_description": "Novas pesquisas neste espaço de trabalho começam com o kit de marca selecionado.",
       "brand_kits_could_not_be_loaded": "Não foi possível carregar os kits de marca.",
       "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalização de e-mail",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Sugerir cores",
       "suggested_colors_applied_please_save": "Cores sugeridas geradas com sucesso. Pressione “Salvar” para persistir as alterações.",
       "survey_overrides": "Personalizações por pesquisa",
-      "workspace_default_kit_confirm": "Trocar kit",
-      "workspace_default_kit_confirm_description": "Novas pesquisas neste espaço de trabalho começarão com {name}. As pesquisas existentes manterão o kit atual.",
-      "workspace_default_kit_confirm_title": "Trocar para {name}?",
       "workspace_default_kit_update_failed": "Não foi possível alterar o kit de marca do workspace. Tente novamente.",
-      "workspace_default_kit_updated": "As novas pesquisas neste workspace agora começam com {name}."
+      "workspace_default_kit_updated": "Novas pesquisas neste espaço de trabalho agora começam com {name}. As pesquisas existentes mantêm seus kits de marca atuais."
     },
     "segments": {
       "add_filter_below": "Adicionar filtro abaixo",

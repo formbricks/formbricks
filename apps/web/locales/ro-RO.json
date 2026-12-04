@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "La fel în modul luminos și în cel întunecat",
       "appearance_use_automatic": "Folosește culoarea automată",
       "background_link_surveys_light": "Fundalurile sunt pentru sondajele prin link, care se afișează întotdeauna în modul luminos.",
-      "brand_kit": "Set de brand",
-      "brand_kit_settings_description": "Chestionarele din acest spațiu de lucru pornesc cu acest set.",
+      "brand_kit": "Kit de brand implicit",
+      "brand_kit_settings_description": "Sondajele noi din acest spațiu de lucru pornesc cu kitul de brand selectat.",
       "brand_kits_could_not_be_loaded": "Nu am putut încărca seturile de brand.",
       "edit_brand_kit": "Editează {name}",
       "email_customization": "Personalizare email",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Sugerează culori",
       "suggested_colors_applied_please_save": "Culorile sugerate au fost generate cu succes. Apăsați „Save” pentru a salva modificările.",
       "survey_overrides": "Suprascrieri la nivel de sondaj",
-      "workspace_default_kit_confirm": "Schimbă kitul",
-      "workspace_default_kit_confirm_description": "Sondajele noi din acest spațiu de lucru vor folosi inițial {name}. Sondajele existente își păstrează kitul actual.",
-      "workspace_default_kit_confirm_title": "Treci la {name}?",
       "workspace_default_kit_update_failed": "Nu am putut schimba setul de brand al spațiului de lucru. Încearcă din nou.",
-      "workspace_default_kit_updated": "Chestionarele noi din acest spațiu de lucru încep acum cu {name}."
+      "workspace_default_kit_updated": "Sondajele noi din acest spațiu de lucru pornesc acum cu {name}. Sondajele existente își păstrează kiturile de brand actuale."
     },
     "segments": {
       "add_filter_below": "Adăugați un filtru mai jos",

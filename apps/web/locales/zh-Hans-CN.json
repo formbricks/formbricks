@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "浅色和深色模式下相同",
       "appearance_use_automatic": "使用自动颜色",
       "background_link_surveys_light": "背景适用于链接问卷,这类问卷始终以浅色模式显示。",
-      "brand_kit": "品牌套件",
-      "brand_kit_settings_description": "此工作区中的问卷默认使用该套件。",
+      "brand_kit": "默认品牌套件",
+      "brand_kit_settings_description": "在此工作区中新建的问卷将默认使用所选品牌套件。",
       "brand_kits_could_not_be_loaded": "无法加载品牌套件。",
       "edit_brand_kit": "编辑 {name}",
       "email_customization": "邮件自定义",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "推荐颜色",
       "suggested_colors_applied_please_save": "已成功生成建议颜色。请点击“保存”以保留更改。",
       "survey_overrides": "调查样式覆盖",
-      "workspace_default_kit_confirm": "切换品牌套件",
-      "workspace_default_kit_confirm_description": "在此工作空间中新建的问卷将默认使用 {name}。现有问卷仍使用当前套件。",
-      "workspace_default_kit_confirm_title": "切换到 {name}？",
       "workspace_default_kit_update_failed": "无法更改工作区的品牌套件，请重试。",
-      "workspace_default_kit_updated": "此工作区中的新问卷现在默认使用 {name}。"
+      "workspace_default_kit_updated": "在此工作区中新建的问卷现在将默认使用 {name}。现有问卷将继续使用各自当前的品牌套件。"
     },
     "segments": {
       "add_filter_below": "在下方添加 过滤器",

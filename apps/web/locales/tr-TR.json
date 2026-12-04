@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Açık ve koyu temada aynı",
       "appearance_use_automatic": "Otomatik rengi kullan",
       "background_link_surveys_light": "Arka planlar, her zaman açık modda gösterilen bağlantı anketleri için geçerlidir.",
-      "brand_kit": "Marka kiti",
-      "brand_kit_settings_description": "Bu çalışma alanındaki anketler bu kitle başlar.",
+      "brand_kit": "Varsayılan marka kiti",
+      "brand_kit_settings_description": "Bu çalışma alanındaki yeni anketler, seçili marka kitiyle oluşturulur.",
       "brand_kits_could_not_be_loaded": "Marka kitleri yüklenemedi.",
       "edit_brand_kit": "{name} kitini düzenle",
       "email_customization": "E-posta Özelleştirme",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Renk öner",
       "suggested_colors_applied_please_save": "Önerilen renkler başarıyla oluşturuldu. Değişiklikleri kaydetmek için \"Kaydet\" butonuna bas.",
       "survey_overrides": "Anket geçersiz kılmaları",
-      "workspace_default_kit_confirm": "Kiti değiştir",
-      "workspace_default_kit_confirm_description": "Bu çalışma alanındaki yeni anketler {name} ile başlayacak. Mevcut anketler, kullandıkları kiti koruyacak.",
-      "workspace_default_kit_confirm_title": "{name} kitine geçilsin mi?",
       "workspace_default_kit_update_failed": "Çalışma alanının marka kiti değiştirilemedi. Lütfen tekrar dene.",
-      "workspace_default_kit_updated": "Bu çalışma alanındaki yeni anketler artık {name} ile başlıyor."
+      "workspace_default_kit_updated": "Bu çalışma alanındaki yeni anketler artık {name} ile oluşturulur. Mevcut anketlerin marka kitleri değişmez."
     },
     "segments": {
       "add_filter_below": "Aşağıya filtre ekle",

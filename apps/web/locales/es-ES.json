@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Igual en modo claro y oscuro",
       "appearance_use_automatic": "Usar color automático",
       "background_link_surveys_light": "Los fondos son para las encuestas por enlace, que siempre se muestran en modo claro.",
-      "brand_kit": "Kit de marca",
-      "brand_kit_settings_description": "Las encuestas de este espacio de trabajo empiezan con este kit.",
+      "brand_kit": "Kit de marca predeterminado",
+      "brand_kit_settings_description": "Las nuevas encuestas de este espacio de trabajo se crean con el kit de marca seleccionado.",
       "brand_kits_could_not_be_loaded": "No se han podido cargar los kits de marca.",
       "edit_brand_kit": "Editar {name}",
       "email_customization": "Personalización de correo electrónico",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Sugerir colores",
       "suggested_colors_applied_please_save": "Colores sugeridos generados correctamente. Pulsa “Guardar” para conservar los cambios.",
       "survey_overrides": "Personalizaciones de encuesta",
-      "workspace_default_kit_confirm": "Cambiar de kit",
-      "workspace_default_kit_confirm_description": "Las nuevas encuestas de este espacio de trabajo usarán {name} al crearse. Las encuestas existentes conservarán su kit actual.",
-      "workspace_default_kit_confirm_title": "¿Cambiar a {name}?",
       "workspace_default_kit_update_failed": "No se ha podido cambiar el kit de marca del espacio de trabajo. Inténtalo de nuevo.",
-      "workspace_default_kit_updated": "Las nuevas encuestas de este espacio de trabajo ahora empiezan con {name}."
+      "workspace_default_kit_updated": "Las nuevas encuestas de este espacio de trabajo ahora se crean con {name}. Las encuestas existentes conservan sus kits de marca actuales."
     },
     "segments": {
       "add_filter_below": "Añadir filtro abajo",

@@ -3196,8 +3196,8 @@ checksums:
     workspace/look/appearance_shared_color: 2b21150f9a8aea754969a0282af7885e
     workspace/look/appearance_use_automatic: f9b3ffa3285d7819e7295e87111f4a82
     workspace/look/background_link_surveys_light: c41e1c242351d64fe5adacd1307ee186
-    workspace/look/brand_kit: ccc842c90acdfa013a379960e98192d4
-    workspace/look/brand_kit_settings_description: ac8eecaa3d56e61ba6b89d905fbb4a54
+    workspace/look/brand_kit: 73ac16b13b615e76531caa6df690bbbc
+    workspace/look/brand_kit_settings_description: 808fe17c6fc6836eb2110ca2042ffd2e
     workspace/look/brand_kits_could_not_be_loaded: 87bd9e751761dc1f68e0293932a5fe02
     workspace/look/edit_brand_kit: 88f99a4ec2cab4b5217f7cf9b8984f34
     workspace/look/email_customization: ae399f381183a4fe0ffd41ab496b5d8f
@@ -3227,11 +3227,8 @@ checksums:
     workspace/look/suggest_colors: ddc4543b416ab774007b10a3434343cd
     workspace/look/suggested_colors_applied_please_save: a440b8e29a327822a94d9bbf8c52e2ed
     workspace/look/survey_overrides: 31b7c8fdb38954d56e75dfa51534c8f1
-    workspace/look/workspace_default_kit_confirm: eee31af1909ed1efc4028479c4e83656
-    workspace/look/workspace_default_kit_confirm_description: a26ac8b2b273b4fd099c4c91c4acfc2a
-    workspace/look/workspace_default_kit_confirm_title: ae4f07f3dc7f4e4cc2281634a6f12c3e
     workspace/look/workspace_default_kit_update_failed: 7db5ff12c7da07ead6c4f021333740a2
-    workspace/look/workspace_default_kit_updated: 3d6d5d5a0a62cc9fda431674e23a8c2f
+    workspace/look/workspace_default_kit_updated: 210a9ff0ddfb6c1fa52b902b614fdda4
     workspace/segments/add_filter_below: be9b9c51d4d61903e782fb37931d8905
     workspace/segments/add_your_first_filter_to_get_started: 365f9fc1600e2e44e2502e9ad9fde46a
     workspace/segments/any_survey: 7d0016d308c65b27dcabcaf725bb20a5

@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Samma i ljust och mörkt läge",
       "appearance_use_automatic": "Använd automatisk färg",
       "background_link_surveys_light": "Bakgrunder gäller för länkenkäter, som alltid visas i ljust läge.",
-      "brand_kit": "Varumärkespaket",
-      "brand_kit_settings_description": "Enkäter i den här arbetsytan utgår från det här paketet.",
+      "brand_kit": "Standardprofil för varumärket",
+      "brand_kit_settings_description": "Nya enkäter i den här arbetsytan får den valda varumärkesprofilen från början.",
       "brand_kits_could_not_be_loaded": "Det gick inte att läsa in varumärkespaketen.",
       "edit_brand_kit": "Redigera {name}",
       "email_customization": "E-postanpassning",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Föreslå färger",
       "suggested_colors_applied_please_save": "Föreslagna färger har genererats. Tryck på ”Spara” för att spara ändringarna.",
       "survey_overrides": "Enkätspecifika anpassningar",
-      "workspace_default_kit_confirm": "Byt profilpaket",
-      "workspace_default_kit_confirm_description": "Nya enkäter på den här arbetsytan börjar med {name}. Befintliga enkäter behåller sitt nuvarande profilpaket.",
-      "workspace_default_kit_confirm_title": "Byt till {name}?",
       "workspace_default_kit_update_failed": "Det gick inte att ändra arbetsytans varumärkespaket. Försök igen.",
-      "workspace_default_kit_updated": "Nya enkäter i den här arbetsytan börjar nu med {name}."
+      "workspace_default_kit_updated": "Nya enkäter i den här arbetsytan får nu {name} från början. Befintliga enkäter behåller sina nuvarande varumärkesprofiler."
     },
     "segments": {
       "add_filter_below": "Lägg till filter nedan",

@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Gleich im hellen und dunklen Modus",
       "appearance_use_automatic": "Automatische Farbe verwenden",
       "background_link_surveys_light": "Hintergründe gelten für Link-Umfragen, die immer im hellen Modus angezeigt werden.",
-      "brand_kit": "Brand-Kit",
-      "brand_kit_settings_description": "Umfragen in diesem Workspace starten mit diesem Kit.",
+      "brand_kit": "Standard-Markenset",
+      "brand_kit_settings_description": "Neue Umfragen in diesem Workspace starten mit dem ausgewählten Markenset.",
       "brand_kits_could_not_be_loaded": "Die Brand-Kits konnten nicht geladen werden.",
       "edit_brand_kit": "{name} bearbeiten",
       "email_customization": "E-Mail-Anpassung",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Farben vorschlagen",
       "suggested_colors_applied_please_save": "Vorgeschlagene Farben erfolgreich generiert. Drücke „Speichern“, um die Änderungen zu übernehmen.",
       "survey_overrides": "Umfragespezifische Anpassungen",
-      "workspace_default_kit_confirm": "Markenset wechseln",
-      "workspace_default_kit_confirm_description": "Neue Umfragen in diesem Arbeitsbereich starten mit {name}. Bestehende Umfragen behalten ihr aktuelles Markenset.",
-      "workspace_default_kit_confirm_title": "Zu {name} wechseln?",
       "workspace_default_kit_update_failed": "Das Brand-Kit des Workspace konnte nicht geändert werden. Bitte versuch es noch einmal.",
-      "workspace_default_kit_updated": "Neue Umfragen in diesem Workspace starten jetzt mit {name}."
+      "workspace_default_kit_updated": "Neue Umfragen in diesem Workspace starten jetzt mit {name}. Bestehende Umfragen behalten ihre aktuellen Markensets."
     },
     "segments": {
       "add_filter_below": "Filter darunter hinzufügen",

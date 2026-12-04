@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "ライトとダークで共通",
       "appearance_use_automatic": "自動カラーを使用",
       "background_link_surveys_light": "背景はリンクアンケート用です。リンクアンケートは常にライトモードで表示されます。",
-      "brand_kit": "ブランドキット",
-      "brand_kit_settings_description": "このワークスペースのアンケートは、このキットをもとに作成されます。",
+      "brand_kit": "デフォルトのブランドキット",
+      "brand_kit_settings_description": "このワークスペースで新しく作成するアンケートには、選択したブランドキットが適用されます。",
       "brand_kits_could_not_be_loaded": "ブランドキットを読み込めませんでした。",
       "edit_brand_kit": "{name}を編集",
       "email_customization": "メールのカスタマイズ",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "カラーを提案",
       "suggested_colors_applied_please_save": "推奨カラーが正常に生成されました。変更を保存するには“保存”を押してください。",
       "survey_overrides": "アンケートごとの上書き設定",
-      "workspace_default_kit_confirm": "キットを切り替える",
-      "workspace_default_kit_confirm_description": "このワークスペースの新しいアンケートには、最初から{name}が適用されます。既存のアンケートでは、現在のキットが引き続き使われます。",
-      "workspace_default_kit_confirm_title": "{name}に切り替えますか？",
       "workspace_default_kit_update_failed": "ワークスペースのブランドキットを変更できませんでした。もう一度お試しください。",
-      "workspace_default_kit_updated": "このワークスペースの新しいアンケートは、{name}で始まるようになりました。"
+      "workspace_default_kit_updated": "このワークスペースで新しく作成するアンケートには、今後{name}が適用されます。既存のアンケートのブランドキットは変更されません。"
     },
     "segments": {
       "add_filter_below": "下にフィルターを追加",

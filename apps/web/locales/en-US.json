@@ -3320,8 +3320,8 @@
       "appearance_shared_color": "Same in light and dark",
       "appearance_use_automatic": "Use automatic color",
       "background_link_surveys_light": "Backgrounds are for link surveys, which always show in light mode.",
-      "brand_kit": "Brand kit",
-      "brand_kit_settings_description": "Surveys in this workspace start with this kit.",
+      "brand_kit": "Default brand kit",
+      "brand_kit_settings_description": "New surveys in this workspace start with the selected brand kit.",
       "brand_kits_could_not_be_loaded": "Couldn't load the brand kits.",
       "edit_brand_kit": "Edit {name}",
       "email_customization": "Email Customization",
@@ -3351,11 +3351,8 @@
       "suggest_colors": "Suggest colors",
       "suggested_colors_applied_please_save": "Suggested colors generated successfully. Press “Save” to persist the changes.",
       "survey_overrides": "Survey overrides",
-      "workspace_default_kit_confirm": "Switch kit",
-      "workspace_default_kit_confirm_description": "New surveys in this workspace will start with {name}. Existing surveys keep their current kit.",
-      "workspace_default_kit_confirm_title": "Switch to {name}?",
       "workspace_default_kit_update_failed": "Couldn't change the workspace's brand kit. Please try again.",
-      "workspace_default_kit_updated": "New surveys in this workspace now start with {name}."
+      "workspace_default_kit_updated": "New surveys in this workspace now start with {name}. Existing surveys keep their current brand kits."
     },
     "segments": {
       "add_filter_below": "Add filter below",
