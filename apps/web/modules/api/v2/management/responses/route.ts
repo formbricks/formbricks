@@ -4,7 +4,7 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { can } from "@/lib/authorization";
 import { getWorkspaceAuthorizationActionForMethod } from "@/lib/authorization/permission-action";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
-import { canApiKeyReachSurveyResource, getApiKeyVisibleSurveyWhere } from "@/lib/survey/visibility/api-key";
+import { API_KEY_SURVEY_ACTOR, canApiKeyReachSurveyResource } from "@/lib/survey/visibility/api-key";
 import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
 import { formatValidationErrorsForV2Api, validateResponseData } from "@/modules/api/lib/validation";
 import { authenticatedApiClient } from "@/modules/api/v2/auth/authenticated-api-client";
@@ -38,7 +38,7 @@ export const GET = async (request: NextRequest) =>
 
       const workspaceIds = await getAuthorizedApiKeyWorkspaceIds(authentication);
 
-      const res = await getResponses(workspaceIds, query, await getApiKeyVisibleSurveyWhere());
+      const res = await getResponses(workspaceIds, query, API_KEY_SURVEY_ACTOR);
 
       if (!res.ok) {
         return handleApiError(request, res.error);
