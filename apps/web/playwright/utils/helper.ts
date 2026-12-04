@@ -151,15 +151,6 @@ export const useSelectedTemplate = async (page: Page): Promise<string> => {
   return surveyId;
 };
 
-export const createXMTemplateSurvey = async (page: Page, templateName: RegExp | string): Promise<string> => {
-  const createResponse = waitForSurveyCreateResponse(page);
-  await page.getByRole("button", { name: templateName, exact: typeof templateName === "string" }).click();
-  const surveyId = await createResponse;
-  await waitForSurveyEditor(page, surveyId, { mode: "cx" });
-
-  return surveyId;
-};
-
 const getMockStorageFileUrl = ({
   appOrigin,
   fileName,
