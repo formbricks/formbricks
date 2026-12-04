@@ -284,6 +284,19 @@ export const getSurveyWorkspaceId = reactCache(async (surveyId: string): Promise
   }
 });
 
+/** The organization a brand kit belongs to (`BrandKit.organizationId`, ADR-0066). */
+export const getBrandKitOrganizationId = reactCache(async (brandKitId: string): Promise<string | null> => {
+  try {
+    const brandKit = await prisma.brandKit.findUnique({
+      where: { id: brandKitId },
+      select: { organizationId: true },
+    });
+    return brandKit?.organizationId ?? null;
+  } catch (error) {
+    return rethrowAsDatabaseError(error);
+  }
+});
+
 /** The workspace a dashboard belongs to (`Dashboard.workspaceId`). */
 export const getDashboardWorkspaceId = reactCache(async (dashboardId: string): Promise<string | null> => {
   try {

@@ -131,6 +131,17 @@ export interface TWorkspaceStateSurvey {
   // Compiled survey custom CSS (ENG-3552). Forwarded to the renderer untouched; absent when the
   // survey has none or the server withholds it.
   customCss?: TCustomCssCompiled;
+  /**
+   * Compiled CSS of the survey's brand kit (ADR-0065), rendered instead of the workspace CSS. Sent only
+   * when the kit is not the Workspace default kit; `null` when that kit has none. Absent from older
+   * servers and for surveys on the default kit: the workspace CSS (`settings.customCss`) applies.
+   */
+  brandKitCustomCss?: TCustomCssCompiled | null;
+  /**
+   * The styling to render, resolved by the server (ENG-7659). Absent from servers older than that; the
+   * SDK then chooses between `styling` and the workspace styling itself (`getStyling`).
+   */
+  resolvedStyling?: TWorkspaceStyling | TSurveyStyling;
 }
 
 export interface TWorkspaceStateSettings {

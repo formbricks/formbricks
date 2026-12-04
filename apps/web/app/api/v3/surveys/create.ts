@@ -19,6 +19,7 @@ import { getElementsFromBlocks, transformPrismaSurvey } from "@/lib/survey/utils
 import { resolveSurveyCreationFacts } from "@/lib/survey/visibility/creation";
 import { assertWorkspaceSurveyLimit } from "@/lib/survey/visibility/limit";
 import { SurveyWriteAfterCommitError, type TSurveyWriteTransaction } from "@/lib/survey/write-transaction";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import {
@@ -357,6 +358,11 @@ export async function executeV3SurveyCreate(params: {
     );
   }
   await assertWorkspaceSurveyLimit(input.workspaceId);
+  // ENG-7670: a named kit must be usable in the workspace (ADR-0066): `BrandKitNotUsableError` (404/403)
+  // otherwise. Without one, the survey takes the Workspace default kit.
+  if (input.brandKitId) {
+    await assertBrandKitUsable({ actor, brandKitId: input.brandKitId, workspaceId: input.workspaceId });
+  }
   const creationFacts = await resolveSurveyCreationFacts({
     actor,
     organizationId,
@@ -401,6 +407,7 @@ export async function executeV3SurveyCreate(params: {
       privateSegmentFilters,
       customCss,
       targetingActor,
+      ...(input.brandKitId ? { brandKitId: input.brandKitId } : {}),
       ...(transaction ? { transaction } : {}),
     });
   } catch (error) {

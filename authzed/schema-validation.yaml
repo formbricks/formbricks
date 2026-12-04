@@ -55,6 +55,10 @@
 #     user:viola contributor on team:globex_team, a team of organization:globex granted
 #                workspace:foreign, while viola is acme's viewer, not globex's: reaches nothing
 #   response:r1 (survey:onboarding), response:r2 (survey:draft)
+#   ADR-0066 brand kits:
+#     brand_kit:kit_all       acme, available in all workspaces (self-marker)
+#     brand_kit:kit_main      acme, available only in workspace:main
+#     brand_kit:kit_globex    globex, available in all workspaces
 #   ADR-0060 dashboard and page team limits, all in workspace:dac (acme). Every team below is
 #   granted `read` on workspace:dac except team:dac_stray:
 #     dashboard:dac_one, dashboard:dac_two, dashboard:dac_three
@@ -186,9 +190,31 @@ relationships: |-
   dashboard_page:dac_blue_page#limited_team@team:dac_blue
   dashboard_page:dac_two_page#dashboard@dashboard:dac_two
   dashboard_page:dac_two_page#open_on@dashboard:dac_two
+  brand_kit:kit_all#organization@organization:acme
+  brand_kit:kit_all#all_workspaces@brand_kit:kit_all
+  brand_kit:kit_main#organization@organization:acme
+  brand_kit:kit_main#workspace@workspace:main
+  brand_kit:kit_globex#organization@organization:globex
+  brand_kit:kit_globex#all_workspaces@brand_kit:kit_globex
 
 assertions:
   assertTrue:
+    # ------------------------------------------------------------------
+    # ADR-0066 — brand kits. Owners and managers manage every kit of their
+    # organization. A kit available in all workspaces is available through its
+    # organization (every workspace of it, later ones included); a kit limited
+    # to selected workspaces only in those. Using a kit in a workspace is this
+    # plus `workspace#write`, asked beside it.
+    # ------------------------------------------------------------------
+    - brand_kit:kit_all#manage@user:olivia
+    - brand_kit:kit_all#manage@user:mark
+    - brand_kit:kit_main#manage@user:olivia
+    - brand_kit:kit_main#manage@user:mark
+    - brand_kit:kit_all#available_in@organization:acme
+    - brand_kit:kit_main#available_in@workspace:main
+    - brand_kit:kit_globex#available_in@organization:globex
+    - brand_kit:kit_all#mcp_reach@mcp_grant:acme_org
+    - brand_kit:kit_main#mcp_reach@mcp_grant:acme_org
     # ------------------------------------------------------------------
     # ENG-7153 / ADR-0042 — an MCP grant's organization & workspace access.
     # mcp_grant:acme_org selects organization:acme (Only selected organizations),
@@ -432,6 +458,30 @@ assertions:
     - dashboard_page:dac_blue_page#read@user:vpair
 
   assertFalse:
+    # ------------------------------------------------------------------
+    # ADR-0066 — brand kits. Workspace Manage access, team admins, members and
+    # billing never manage a kit. A kit limited to workspace:main is not
+    # available in workspace:other, nor organization-wide; a kit available in all
+    # workspaces is not reached through a single workspace subject, and another
+    # organization's kit is never available in acme.
+    # ------------------------------------------------------------------
+    - brand_kit:kit_all#manage@user:mo
+    - brand_kit:kit_all#manage@user:tom
+    - brand_kit:kit_all#manage@user:tina
+    - brand_kit:kit_all#manage@user:mia
+    - brand_kit:kit_all#manage@user:bella
+    - brand_kit:kit_globex#manage@user:olivia
+    - brand_kit:kit_all#manage@user:gary
+    - brand_kit:kit_main#available_in@workspace:other
+    - brand_kit:kit_main#available_in@organization:acme
+    - brand_kit:kit_all#available_in@workspace:main
+    - brand_kit:kit_globex#available_in@organization:acme
+    - brand_kit:kit_all#available_in@organization:globex
+    - brand_kit:kit_main#mcp_reach@mcp_grant:other_only
+    # ENG-7674 / ADR-0066: the graph has no organization -> workspace edge, so a workspace
+    # grant doesn't reach an all-workspaces kit here. Brand kit reads under such a grant
+    # add it in the app (resolveBrandKitMcpReach); kit writes stay organization-only.
+    - brand_kit:kit_all#mcp_reach@mcp_grant:other_only
     # ENG-7153 / ADR-0042: a grant reaches nothing outside what it selects. Another
     # organization's workspace is out of an organization grant; a workspace grant
     # reaches neither its sibling workspaces nor the organization itself, so no

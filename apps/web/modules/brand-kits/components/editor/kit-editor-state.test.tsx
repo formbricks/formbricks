@@ -1,0 +1,67 @@
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, test } from "vitest";
+import type { TBrandKit } from "../../types";
+import { hasUnsavedKitChanges, usePendingUploads } from "./kit-editor-state";
+
+const baseline: TBrandKit = {
+  id: "clkit11111111111111111111",
+  name: "AEG",
+  styling: { allowStyleOverwrite: true, brandColor: { light: "#111111" } },
+  logo: { url: "https://cdn.example.com/aeg.png", bgColor: "#ffffff" },
+  faviconUrl: null,
+  linkPreviewImageUrl: null,
+  availability: "all",
+  availableWorkspaceIds: [],
+  isOrganizationDefault: false,
+  defaultForWorkspaces: [],
+  surveyCount: 0,
+  customCss: null,
+  logoPlacement: "topLeft",
+  updatedAt: "2026-11-01T10:00:00.000Z",
+};
+
+const unchanged = {
+  name: baseline.name,
+  logo: baseline.logo,
+  logoPlacement: baseline.logoPlacement,
+  images: { faviconUrl: null, linkPreviewImageUrl: null },
+  availability: { type: "all" as const },
+};
+const noCss = { light: "", dark: "" };
+
+describe("hasUnsavedKitChanges", () => {
+  test("is false while the drafts equal the baseline", () => {
+    expect(hasUnsavedKitChanges(baseline, unchanged, noCss)).toBe(false);
+  });
+
+  test.each([
+    ["name", { name: "Electrolux" }],
+    ["logo", { logo: null }],
+    ["placement", { logoPlacement: "card" as const }],
+    ["favicon", { images: { faviconUrl: "https://cdn.example.com/f.ico", linkPreviewImageUrl: null } }],
+    ["availability", { availability: { type: "workspaces" as const, workspaceIds: ["ws1"] } }],
+  ])("is true once the %s differs", (_field, change) => {
+    expect(hasUnsavedKitChanges(baseline, { ...unchanged, ...change }, noCss)).toBe(true);
+  });
+
+  test("is true once the custom CSS differs", () => {
+    expect(hasUnsavedKitChanges(baseline, unchanged, { light: "body{color:red}", dark: "" })).toBe(true);
+  });
+});
+
+describe("usePendingUploads", () => {
+  test("is uploading while any keyed upload is pending", () => {
+    const { result } = renderHook(() => usePendingUploads());
+    expect(result.current.isUploading).toBe(false);
+
+    act(() => result.current.setUploading("logo", true));
+    act(() => result.current.setUploading("favicon", true));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("logo", false));
+    expect(result.current.isUploading).toBe(true);
+
+    act(() => result.current.setUploading("favicon", false));
+    expect(result.current.isUploading).toBe(false);
+  });
+});

@@ -36,6 +36,9 @@ const dashboardMigration = readMigration("20261123120001_dashboard_access_contro
 // P-ENG-110: the page `teamLimited` trigger, and the function re-declared once more. Replayed after the
 // dashboard migration, or the replay would roll the function back to the classifier without it.
 const pageTeamLimitedMigration = readMigration("20261126120000_add_dashboard_page_team_limited");
+// ADR-0066: the three brand kit triggers, and the function re-declared once more (kit deletes, and
+// removing a selected workspace). Replayed last for the same reason.
+const brandKitMigration = readMigration("20261201140000_brand_kit_projection");
 
 /**
  * The durable outbox against a real PostgreSQL (ENG-2408).
@@ -86,6 +89,7 @@ describe("AuthZed projection outbox triggers", () => {
       await prisma.$executeRawUnsafe(mcpGrantMigration);
       await prisma.$executeRawUnsafe(dashboardMigration);
       await prisma.$executeRawUnsafe(pageTeamLimitedMigration);
+      await prisma.$executeRawUnsafe(brandKitMigration);
     }
 
     const [catalog] = await prisma.$queryRaw<Array<{ indexes: bigint; triggers: bigint }>>`
@@ -98,7 +102,7 @@ describe("AuthZed projection outbox triggers", () => {
            AND NOT tgisinternal) AS triggers
     `;
     expect(Number(catalog?.indexes)).toBe(3);
-    expect(Number(catalog?.triggers)).toBe(25);
+    expect(Number(catalog?.triggers)).toBe(28);
   });
 
   test("does not classify an accepted invite as a revocation", async () => {

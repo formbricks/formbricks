@@ -10,7 +10,8 @@ import {
   ResourceNotFoundError,
   ValidationError,
 } from "@formbricks/types/errors";
-import { TLogo, TWorkspace, TWorkspaceUpdateInput, ZWorkspaceUpdateInput } from "@formbricks/types/workspace";
+import { TWorkspace, TWorkspaceUpdateInput, ZWorkspaceUpdateInput } from "@formbricks/types/workspace";
+import { reconcileBrandKitRelationships } from "@/lib/authzed/brand-kit";
 import { reconcileFeedbackDirectoryRelationships } from "@/lib/authzed/feedback-directory";
 import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { reconcileTeamWorkspaceRelationships } from "@/lib/authzed/team-workspace";
@@ -18,10 +19,19 @@ import { DEFAULT_LOCALE } from "@/lib/constants";
 import { getUniqueConstraintFields, isUniqueConstraintError } from "@/lib/utils/prisma-constraint";
 import { isPrismaKnownRequestError } from "@/lib/utils/prisma-error";
 import { validateInputs } from "@/lib/utils/validate";
-import { getWorkspaceLegacyStoragePrefixes } from "@/lib/workspace/service";
+import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
+import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
+import {
+  deleteBrandKitFilesBestEffort,
+  retainKitReferencedFiles,
+} from "@/modules/brand-kits/lib/kit-storage";
+import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
+import {
+  organizationBrandingSelect,
+  withOrganizationBranding,
+} from "@/modules/ee/whitelabel/remove-branding/lib/organization-branding";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
-import { deleteFile, deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
-import { parseStorageFileUrl } from "@/modules/storage/utils";
+import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 
 const DEFAULT_WORKSPACE_LANGUAGE: Prisma.LanguageCreateWithoutWorkspaceInput = {
   code: DEFAULT_LOCALE,
@@ -36,8 +46,6 @@ const selectWorkspace = {
   organizationId: true,
   languages: true,
   recontactDays: true,
-  linkSurveyBranding: true,
-  inAppSurveyBranding: true,
   config: true,
   placement: true,
   clickOutsideClose: true,
@@ -45,119 +53,17 @@ const selectWorkspace = {
   overlayColor: true,
   overlayOpacity: true,
   appSetupCompleted: true,
-  styling: true,
-  logo: true,
   customHeadScripts: true,
+  ...workspaceDefaultKitSelect,
+  ...organizationBrandingSelect,
 };
 
-// Identifies an object by what it actually resolves to in the bucket, so two URLs that differ only
-// in origin or percent-encoding still compare equal.
-const storageObjectKey = (fileUrl: string): string | null => {
-  const parsed = parseStorageFileUrl(fileUrl);
-  if (!parsed) return null;
-
-  try {
-    return `${parsed.storageId}/${parsed.accessType}/${decodeURIComponent(parsed.fileName)}`;
-  } catch {
-    // `logo.url` is caller-supplied and nothing upstream validates percent escapes, so a name like
-    // `bad%zz.png` reaches this far and makes decodeURIComponent throw. The caller is compared and
-    // cleaned up *after* the workspace write has committed, so throwing here would report a save
-    // that actually succeeded as failed. An unresolvable name is simply not a key we can match.
-    return null;
-  }
-};
-
-/**
- * Whether the object is one the organization still points at.
- *
- * Organization favicons and email logos upload through the same `/api/v1/management/storage` route
- * as workspace logos, so they land under `{workspaceId}/public/` and clear both guards below.
- * Changing them takes `organization.manage`; this path takes only `workspace.manage`. Without this
- * check a workspace manager could point the workspace logo at an organization asset, clear it, and
- * delete a file they have no permission to touch — while the organization row still references it.
- */
-const isOrganizationOwnedAsset = async (organizationId: string, objectKey: string): Promise<boolean> => {
-  const organization = await prisma.organization.findUnique({
-    where: { id: organizationId },
-    select: { whitelabel: true },
-  });
-
-  const whitelabel = organization?.whitelabel;
-  if (!whitelabel) return false;
-
-  return [whitelabel.logoUrl, whitelabel.faviconUrl].some(
-    (url) => url && storageObjectKey(url) === objectKey
-  );
-};
-
-/**
- * Deletes the storage object a removed or replaced workspace logo used to point at.
- *
- * `logo.url` arrives through the update input and `parseStorageFileUrl` derives the storage id from
- * the URL itself without checking its origin, so that id alone decides whose object gets deleted.
- * Acting on it unguarded would be a cross-tenant delete primitive: point the logo at another
- * workspace's storage URL, clear it, and the app removes their file. So the parsed id is checked
- * against the prefixes this workspace actually owns first — the same guard ENG-1981 and ENG-2258
- * put on response files.
- *
- * Best-effort: the user asked to change the logo, and the database already says so. A storage
- * failure is logged and never thrown, or a dead bucket would fail an update that did happen.
- */
-const deleteOrphanedWorkspaceLogoFile = async (
-  workspaceId: string,
-  organizationId: string,
-  previousUrl: string
-) => {
-  try {
-    const storageFile = parseStorageFileUrl(previousUrl);
-    // An external logo URL (a CDN link, which the UI supports) is not ours to delete.
-    if (!storageFile) return;
-
-    const ownedPrefixes = await getWorkspaceLegacyStoragePrefixes(workspaceId);
-    if (!ownedPrefixes.includes(storageFile.storageId)) {
-      logger.error(
-        { workspaceId, storageId: storageFile.storageId },
-        "Refusing to delete a workspace logo stored outside the workspace"
-      );
-      return;
-    }
-
-    // Owning the prefix says the object is this workspace's, not that it is a logo — `logo.url` is
-    // caller-supplied, so it can name any object under that prefix. Logo uploads always go through
-    // the management storage route, which issues `public` keys, so refusing anything else keeps this
-    // path away from `private/` objects (response attachments) even when the url is chosen.
-    if (storageFile.accessType !== "public") {
-      logger.error(
-        { workspaceId, accessType: storageFile.accessType },
-        "Refusing to delete a non-public object through workspace logo cleanup"
-      );
-      return;
-    }
-
-    const objectKey = `${storageFile.storageId}/${storageFile.accessType}/${decodeURIComponent(storageFile.fileName)}`;
-    if (await isOrganizationOwnedAsset(organizationId, objectKey)) {
-      logger.error(
-        { workspaceId, organizationId },
-        "Refusing to delete an organization-owned asset through workspace logo cleanup"
-      );
-      return;
-    }
-
-    // Upload percent-encodes the file name into the URL, but the object is stored under the decoded
-    // name, so a logo called "my logo.png" misses its key entirely unless it is decoded here.
-    const result = await deleteFile(
-      storageFile.storageId,
-      storageFile.accessType,
-      decodeURIComponent(storageFile.fileName)
-    );
-
-    if (!result.ok) {
-      logger.error({ workspaceId, error: result.error }, "Failed to delete the previous workspace logo");
-    }
-  } catch (error) {
-    logger.error({ error, workspaceId }, "Failed to delete the previous workspace logo");
-  }
-};
+/** A selected row as `TWorkspace`: the default kit's look and the organization's branding in place. */
+const toWorkspace = <
+  T extends Parameters<typeof withDefaultKitLook>[0] & Parameters<typeof withOrganizationBranding>[0],
+>(
+  row: T
+) => withOrganizationBranding(withDefaultKitLook(row));
 
 const WORKSPACE_NAME_TAKEN = "A workspace with this name already exists in your organization";
 
@@ -182,63 +88,25 @@ export const updateWorkspace = async (
   // ENG-2949: custom CSS is written only by `updateWorkspaceCustomCss`, which checks the stricter role,
   // the plan and the processor. `ZWorkspaceUpdateInput` has no such keys, but validation above does not
   // replace the input, so a caller passing them would otherwise reach the write untouched.
+  //
+  // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share, so
+  // a workspace manager can't change them here: the kit editor writes them, behind `brandKit.manage`.
+  // `expectedUpdatedAt` guarded the logo write and goes with it.
   const {
     organizationId: _organizationId,
-    expectedUpdatedAt,
+    expectedUpdatedAt: _expectedUpdatedAt,
     customCss: _customCss,
     customCssPrevious: _customCssPrevious,
+    styling: _styling,
+    logo: _logo,
     ...data
   } = inputWorkspace as TWorkspaceUpdateInput & { customCss?: unknown; customCssPrevious?: unknown };
-  let updatedWorkspace;
-  let previousLogoUrl: string | undefined;
+
+  let updatedWorkspace: TWorkspace;
   try {
-    // Only an update carrying a logo can orphan one, so a rename or a styling change costs no read.
-    if ("logo" in inputWorkspace) {
-      // Required rather than optional: an opt-in guard protects nobody who forgets it, and a save
-      // with no baseline is exactly the stale write that restores a url whose object is gone.
-      if (!expectedUpdatedAt) {
-        throw new ValidationError("expectedUpdatedAt is required when the update carries a logo");
-      }
-
-      // Read, version check and write are one transaction over a locked row. Without it, two saves
-      // that both loaded logo A interleave: the replace writes C and deletes A, then the stale save
-      // restores A, leaving the row pointing at an object that no longer exists.
-      ({ updatedWorkspace, previousLogoUrl } = await prisma.$transaction(async (tx) => {
-        const [current] = await tx.$queryRaw<{ logo: TLogo | null; updatedAt: Date }[]>`
-          SELECT "logo", "updated_at" AS "updatedAt"
-          FROM "Workspace"
-          WHERE "id" = ${workspaceId}
-          FOR UPDATE
-        `;
-
-        if (!current) {
-          throw new ResourceNotFoundError("workspace", workspaceId);
-        }
-
-        if (current.updatedAt.getTime() !== expectedUpdatedAt.getTime()) {
-          throw new OperationNotAllowedError(
-            "This workspace was changed somewhere else. Reload the page and try again."
-          );
-        }
-
-        return {
-          updatedWorkspace: await tx.workspace.update({
-            where: { id: workspaceId },
-            data,
-            select: selectWorkspace,
-          }),
-          previousLogoUrl: current.logo?.url,
-        };
-      }));
-    } else {
-      updatedWorkspace = await prisma.workspace.update({
-        where: {
-          id: workspaceId,
-        },
-        data,
-        select: selectWorkspace,
-      });
-    }
+    updatedWorkspace = toWorkspace(
+      await prisma.workspace.update({ where: { id: workspaceId }, data, select: selectWorkspace })
+    );
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
       throw new InvalidInputError(WORKSPACE_NAME_TAKEN);
@@ -253,26 +121,13 @@ export const updateWorkspace = async (
     reconcileTeamWorkspaceRelationships({ workspaceIds: [workspaceId] })
   );
 
-  // Compared against what was actually persisted, not against the input: Prisma treats
-  // `logo: undefined` as "leave this field alone", so trusting the input would delete the object
-  // while the row still points at it. Every upload gets a unique `--fid--{uuid}` key, so the old
-  // object has exactly one referrer and losing it orphans the file.
-  //
-  // Compared on the resolved object key, not the raw url: one object can be named by an absolute
-  // and a relative url, and with the file name percent-encoded or not, so a string compare would
-  // read a re-spelled url as a change and delete the object the row still points at.
-  const previousObjectKey = previousLogoUrl ? storageObjectKey(previousLogoUrl) : null;
-  const persistedObjectKey = updatedWorkspace.logo?.url ? storageObjectKey(updatedWorkspace.logo.url) : null;
-
-  if (previousLogoUrl && previousObjectKey !== persistedObjectKey) {
-    await deleteOrphanedWorkspaceLogoFile(workspaceId, updatedWorkspace.organizationId, previousLogoUrl);
-  }
-
   return updatedWorkspace;
 };
 
 /**
- * Enforces the organization's workspace cap inside the creating transaction (ENG-3921).
+ * Locks the organization for a workspace create and reads its Organization default kit, so the workspace
+ * cap (ENG-3921) and the kit limit are enforced inside the creating transaction, and whether the new
+ * workspace gets a fresh kit is decided under the lock the `brand_kit_workspace_default` trigger takes.
  *
  * A count read outside the transaction is a check-then-act race: a burst of concurrent creates all
  * read the same count before any of them commits, so every one passes and the organization lands as
@@ -288,26 +143,51 @@ export const updateWorkspace = async (
  * transaction's first lock: the caller holds nothing yet while it waits, so it cannot close a
  * deadlock cycle.
  */
-const assertWorkspaceLimitNotReached = async (
+const lockOrganizationForWorkspaceCreate = async (
   tx: Prisma.TransactionClient,
-  organizationId: string,
-  workspaceLimit: number
-): Promise<void> => {
-  const organizations = await tx.$queryRaw<Array<{ id: string }>>`
-    SELECT "id"
+  organizationId: string
+): Promise<{ defaultBrandKitId: string | null }> => {
+  const [organization] = await tx.$queryRaw<Array<{ id: string; defaultBrandKitId: string | null }>>`
+    SELECT "id", "defaultBrandKitId"
     FROM "Organization"
     WHERE "id" = ${organizationId}
     FOR NO KEY UPDATE
   `;
 
-  if (organizations.length === 0) {
+  if (!organization) {
     throw new ResourceNotFoundError("Organization", organizationId);
   }
+  return organization;
+};
 
+const assertWorkspaceLimitNotReached = async (
+  tx: Prisma.TransactionClient,
+  organizationId: string,
+  workspaceLimit: number
+): Promise<void> => {
   const workspaceCount = await tx.workspace.count({ where: { organizationId } });
 
   if (workspaceCount >= workspaceLimit) {
     throw new OperationNotAllowedError("Organization workspace limit reached");
+  }
+};
+
+/**
+ * Without an Organization default kit the `brand_kit_workspace_default` trigger creates a fresh kit, which
+ * counts toward `BRAND_KIT_ORGANIZATION_LIMIT` like any other (`createBrandKit`): at the limit the
+ * workspace is refused. Runs under the organization lock, which the trigger takes too.
+ */
+const assertFreshBrandKitAllowed = async (
+  tx: Prisma.TransactionClient,
+  organizationId: string
+): Promise<void> => {
+  const kitCount = await tx.brandKit.count({ where: { organizationId } });
+  if (kitCount >= BRAND_KIT_ORGANIZATION_LIMIT) {
+    throw new BrandKitLimitReachedError(
+      kitCount,
+      BRAND_KIT_ORGANIZATION_LIMIT,
+      `An organization can have at most ${BRAND_KIT_ORGANIZATION_LIMIT} brand kits, so a new workspace can't get its own kit. Set an Organization default kit or delete a kit first.`
+    );
   }
 };
 
@@ -324,11 +204,18 @@ export type TCreateWorkspaceOptions = {
   workspaceLimit: number | null;
 };
 
+/**
+ * A created workspace, and the fresh kit the database gave it (ENG-7666): `null` when it started with the
+ * Organization default kit. Decided in the creating transaction, under the organization lock, so an
+ * Organization default kit set right after the create doesn't make an inherited kit look fresh.
+ */
+export type TCreatedWorkspace = TWorkspace & { freshBrandKit: { id: string; name: string } | null };
+
 export const createWorkspace = async (
   organizationId: string,
   workspaceInput: TWorkspaceUpdateInput,
   { workspaceLimit }: TCreateWorkspaceOptions
-): Promise<TWorkspace> => {
+): Promise<TCreatedWorkspace> => {
   validateInputs([organizationId, ZId], [workspaceInput, ZWorkspaceUpdateInput]);
 
   if (!workspaceInput.name) {
@@ -338,18 +225,24 @@ export const createWorkspace = async (
   // expectedUpdatedAt shares ZWorkspaceUpdateInput with the update path but is a concurrency
   // baseline, not a column; leaving it in would hand Prisma an unknown field on create.
   // ENG-2949: a new workspace starts without custom CSS; see `updateWorkspace` for why it is stripped.
+  // ADR-0065: a new workspace's look is its Workspace default kit, which the database picks (the
+  // `brand_kit_workspace_default` trigger): the Organization default kit, or a fresh kit with Formbricks'
+  // default styling. A theme or logo in the input would edit a kit other workspaces may share, so neither
+  // is taken here.
   const {
     teamIds,
     config: configInput,
     expectedUpdatedAt: _expectedUpdatedAt,
     customCss: _customCss,
     customCssPrevious: _customCssPrevious,
+    styling: _styling,
+    logo: _logo,
     ...data
   } = workspaceInput as TWorkspaceUpdateInput & { customCss?: unknown; customCssPrevious?: unknown };
   // Captured out here so the guard above still narrows it: inside the transaction callback below,
   // TypeScript widens workspaceInput.name back to `string | undefined`.
   const name = workspaceInput.name;
-  let workspace: TWorkspace;
+  let workspace: TCreatedWorkspace;
 
   try {
     // The cap check, the ownership check and both writes share one transaction: it keeps each check
@@ -357,9 +250,14 @@ export const createWorkspace = async (
     // organization in between), and stops a failed createMany from leaving an orphan workspace with no
     // team links.
     workspace = (await prisma.$transaction(async (tx) => {
+      const { defaultBrandKitId: organizationDefaultKitId } = await lockOrganizationForWorkspaceCreate(
+        tx,
+        organizationId
+      );
       if (workspaceLimit !== null && Number.isFinite(workspaceLimit)) {
         await assertWorkspaceLimitNotReached(tx, organizationId, workspaceLimit);
       }
+      if (organizationDefaultKitId === null) await assertFreshBrandKitAllowed(tx, organizationId);
 
       // ENG-1922: teamIds are caller-supplied. Validate that every team belongs to this
       // organization before linking it — otherwise a caller could attach another org's team
@@ -392,12 +290,6 @@ export const createWorkspace = async (
       const workspace = await tx.workspace.create({
         data: {
           ...data,
-          // Page font (ENG-3864): on for every new workspace. Workspaces from before it have no flag and
-          // keep the survey font, which is why the column default and STYLE_DEFAULTS leave it out.
-          styling: {
-            ...(data.styling ?? { allowStyleOverwrite: true }),
-            pageFont: data.styling?.pageFont ?? true,
-          },
           // Built explicitly rather than spread from the caller: the default survey language has to be
           // one of the workspace's own languages, and a workspace being created has only the seeded
           // `DEFAULT_WORKSPACE_LANGUAGE`. It is configured afterwards from workspace settings, where
@@ -424,8 +316,15 @@ export const createWorkspace = async (
         });
       }
 
-      return workspace;
-    })) as TWorkspace;
+      const freshBrandKit =
+        organizationDefaultKitId === null
+          ? await tx.brandKit.findUniqueOrThrow({
+              where: { id: workspace.defaultBrandKitId },
+              select: { id: true, name: true },
+            })
+          : null;
+      return { ...toWorkspace(workspace), freshBrandKit };
+    })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
       throw new InvalidInputError(WORKSPACE_NAME_TAKEN);
@@ -442,6 +341,15 @@ export const createWorkspace = async (
       workspaceTeamGrants: (teamIds ?? []).map((teamId) => ({ teamId, workspaceId: workspace.id })),
     })
   );
+  // ADR-0066: the database triggers gave the workspace its default kit (a fresh one, or the Organization
+  // default kit with this workspace added) and queued its projection; projecting it now lets the
+  // workspace's first survey use it without waiting for the outbox.
+  const { defaultBrandKitId } = workspace;
+  if (defaultBrandKitId) {
+    await runPostCommitProjection("workspace_create_brand_kit", () =>
+      reconcileBrandKitRelationships({ brandKitIds: [defaultBrandKitId] })
+    );
+  }
 
   return workspace;
 };
@@ -449,11 +357,17 @@ export const createWorkspace = async (
 type TWorkspaceDeletionDbClient = Prisma.TransactionClient;
 
 const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId: string) => {
+  // The row lock first: a kit save naming this workspace's files waits for it, or this waits for that save.
+  await db.$queryRaw`SELECT "id" FROM "Workspace" WHERE "id" = ${workspaceId} FOR UPDATE`;
   const feedbackDirectoryAssignments = await db.feedbackDirectoryWorkspace.findMany({
     where: { workspaceId },
     select: { feedbackDirectoryId: true, workspaceId: true },
   });
   await requestEmailAuditErasureRequired({ workspaceId }, db);
+  const selectedKits = await db.brandKitWorkspace.findMany({
+    where: { workspaceId },
+    select: { brandKitId: true },
+  });
   const workspace = await db.workspace.delete({
     where: {
       id: workspaceId,
@@ -462,13 +376,65 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
     // after the row is gone. It is not part of selectWorkspace because no other caller needs it.
     select: { ...selectWorkspace, legacyEnvironmentId: true },
   });
+  const deletedBrandKitIds = await deleteOrphanedBrandKits(
+    db,
+    selectedKits.map(({ brandKitId }) => brandKitId)
+  );
 
-  return { feedbackDirectoryAssignments, workspace };
+  // An upgraded kit's logo is filed under the workspace it came from; a kit that survives the workspace
+  // keeps showing it, so those files stay when the workspace's files go, recorded for the storage route.
+  // A kit save that adds a reference to them holds the workspace row FOR KEY SHARE
+  // (`lockKitImageWorkspaces`); the row lock taken first in this transaction makes it commit before this
+  // read or wait and find the workspace gone.
+  const keptFileKeys = await retainKitReferencedFiles(db, {
+    organizationId: workspace.organizationId,
+    storageIds: [workspace.id, ...(workspace.legacyEnvironmentId ? [workspace.legacyEnvironmentId] : [])],
+  });
+
+  return {
+    feedbackDirectoryAssignments,
+    workspace: toWorkspace(workspace),
+    deletedBrandKitIds,
+    keptFileKeys,
+  };
+};
+
+/**
+ * Of the kits that were selected for a deleted workspace, delete those it leaves available nowhere and
+ * used by nothing: no selected workspace left, no survey, not a Workspace default kit, not the
+ * Organization default kit. Nobody could pick them again, and they would count toward the plan's kits.
+ * Kits available in all workspaces, and kits something still uses (a copied survey keeps its kit,
+ * ADR-0065), stay. Returns the deleted kits, whose images go after the commit.
+ */
+const deleteOrphanedBrandKits = async (
+  db: TWorkspaceDeletionDbClient,
+  brandKitIds: string[]
+): Promise<string[]> => {
+  if (brandKitIds.length === 0) return [];
+  const orphaned = await db.brandKit.findMany({
+    where: {
+      id: { in: brandKitIds },
+      availability: "workspaces",
+      workspaces: { none: {} },
+      surveys: { none: {} },
+      defaultForWorkspaces: { none: {} },
+      defaultForOrganization: { is: null },
+    },
+    select: { id: true },
+  });
+  const ids = orphaned.map(({ id }) => id);
+  if (ids.length > 0) await db.brandKit.deleteMany({ where: { id: { in: ids } } });
+  return ids;
 };
 
 const completeWorkspaceDeletion = async (
   workspaceId: string,
-  { feedbackDirectoryAssignments, workspace }: Awaited<ReturnType<typeof deleteWorkspaceRecord>>
+  {
+    feedbackDirectoryAssignments,
+    workspace,
+    deletedBrandKitIds,
+    keptFileKeys,
+  }: Awaited<ReturnType<typeof deleteWorkspaceRecord>>
 ) => {
   await runPostCommitProjection("workspace_delete", () =>
     reconcileTeamWorkspaceRelationships({ workspaceIds: [workspaceId] })
@@ -477,7 +443,9 @@ const completeWorkspaceDeletion = async (
     reconcileFeedbackDirectoryRelationships({ assignments: feedbackDirectoryAssignments })
   );
 
-  await deleteWorkspaceFilesBestEffort(workspace);
+  await deleteWorkspaceFilesBestEffort(workspace, keptFileKeys);
+  // Decision 4: a deleted kit's images go with it.
+  await Promise.all(deletedBrandKitIds.map((brandKitId) => deleteBrandKitFilesBestEffort(brandKitId)));
 
   return workspace;
 };

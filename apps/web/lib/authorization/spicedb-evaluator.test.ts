@@ -40,7 +40,9 @@ beforeEach(() => {
         ? { type: "workspace", id: "workspace-1" }
         : resource.type === "feedbackDirectoryAssignment"
           ? { type: resource.type, id: "assignment-1" }
-          : resource,
+          : resource.type === "brandKit"
+            ? { type: "organization", id: "org-1" }
+            : resource,
   }));
   checkPermission.mockResolvedValue({ allowed: true });
 });
@@ -66,7 +68,9 @@ describe("spicedbEvaluator", () => {
           // `dashboard#manage_access` admits users only, so an API key is never asked.
           if (
             action === "survey.change_visibility" ||
-            (action === "dashboard.manage_access" && actorType === "apiKey")
+            (action === "dashboard.manage_access" && actorType === "apiKey") ||
+            // `brand_kit#manage` admits users only (ADR-0066).
+            (action === "brandKit.manage" && actorType === "apiKey")
           ) {
             await expect(
               spicedbEvaluator.can({ type: actorType, id: "actor-1" }, action, resource as never)
@@ -101,17 +105,20 @@ describe("spicedbEvaluator", () => {
             permission: isDerived ? derivedPermission[action as keyof typeof derivedPermission] : permission,
             resource: isDerived
               ? { objectId: "workspace-1", objectType: "workspace" }
-              : {
-                  objectId: resourceType === "feedbackDirectoryAssignment" ? "assignment-1" : "resource-1",
-                  objectType:
-                    resourceType === "apiKey"
-                      ? "api_key"
-                      : resourceType === "feedbackDirectory"
-                        ? "feedback_directory"
-                        : resourceType === "feedbackDirectoryAssignment"
-                          ? "feedback_directory_assignment"
-                          : resourceType,
-                },
+              : resourceType === "brandKit"
+                ? // ADR-0066: decided on the kit's organization node.
+                  { objectId: "org-1", objectType: "organization" }
+                : {
+                    objectId: resourceType === "feedbackDirectoryAssignment" ? "assignment-1" : "resource-1",
+                    objectType:
+                      resourceType === "apiKey"
+                        ? "api_key"
+                        : resourceType === "feedbackDirectory"
+                          ? "feedback_directory"
+                          : resourceType === "feedbackDirectoryAssignment"
+                            ? "feedback_directory_assignment"
+                            : resourceType,
+                  },
             subject: { objectId: "actor-1", objectType: actorType === "apiKey" ? "api_key" : "user" },
           });
         }

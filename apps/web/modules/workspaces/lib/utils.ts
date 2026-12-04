@@ -19,6 +19,7 @@ import { canUserNavigateWorkspace } from "@/lib/workspace/auth";
 import { getWorkspace } from "@/lib/workspace/service";
 import { getTranslate } from "@/lingodotdev/server";
 import { getSession } from "@/modules/auth/lib/session";
+import { workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
 import { getDashboardViewerWorkspaceState } from "@/modules/ee/analysis/lib/dashboard-viewer-access";
 import { getEnterpriseLicense } from "@/modules/ee/license-check/lib/license";
 import { getAccessControlPermission } from "@/modules/ee/license-check/lib/utils";
@@ -235,8 +236,6 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         organizationId: true,
         languages: true,
         recontactDays: true,
-        linkSurveyBranding: true,
-        inAppSurveyBranding: true,
         config: true,
         placement: true,
         clickOutsideClose: true,
@@ -244,8 +243,8 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         overlayColor: true,
         overlayOpacity: true,
         appSetupCompleted: true,
-        styling: true,
-        logo: true,
+        // The Workspace default kit's theme and logo (ADR-0065), where `TWorkspace` keeps them.
+        ...workspaceDefaultKitSelect,
         customHeadScripts: true,
         organization: {
           select: {
@@ -264,6 +263,8 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
             isAISmartToolsEnabled: true,
             whitelabel: true,
             displayTimeZone: true,
+            linkSurveyBranding: true,
+            inAppSurveyBranding: true,
             memberships: {
               where: { userId },
               select: {
@@ -294,16 +295,18 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         organizationId: data.organizationId,
         languages: data.languages,
         recontactDays: data.recontactDays,
-        linkSurveyBranding: data.linkSurveyBranding,
-        inAppSurveyBranding: data.inAppSurveyBranding,
+        // Branding is the organization's setting; `TWorkspace` carries it for the survey surfaces.
+        linkSurveyBranding: data.organization.linkSurveyBranding,
+        inAppSurveyBranding: data.organization.inAppSurveyBranding,
         config: data.config,
         placement: data.placement,
         clickOutsideClose: data.clickOutsideClose,
         overlay: data.overlay,
         overlayColor: data.overlayColor,
         overlayOpacity: data.overlayOpacity,
-        styling: data.styling,
-        logo: data.logo,
+        defaultBrandKitId: data.defaultBrandKitId,
+        styling: data.defaultBrandKit.styling,
+        logo: data.defaultBrandKit.logo,
         customHeadScripts: data.customHeadScripts,
         appSetupCompleted: data.appSetupCompleted,
       },

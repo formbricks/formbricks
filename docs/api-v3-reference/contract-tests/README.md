@@ -98,6 +98,12 @@ Three things to know before reading the result:
   Dashboards in the licence. `read.organizationId` points them at the seed organization, so each is
   checked against its documented 403 on a real organization; their 200/409/422 shapes are covered by
   the unit suites.
+- **The five Brand kit operations and the two organization operations answer 403 to the seed key**
+  (ENG-7670), for the same reason: an API key manages kits only with Access Control read (reads) or
+  write (writes). `db:seed:contract` seeds a disposable kit for the patch and another for the delete, so
+  a key with Access Control reaches real kits; `read.brandKitId` and `read.defaultBrandKitId` name the
+  seed workspace's own default kit, so `PATCH /api/v3/workspaces/{workspaceId}` and a survey write that
+  names it are no-ops answering 200.
 - **Rate limiting.** Set `RATE_LIMITING_DISABLED=1`, otherwise a burst of cases can turn into
   documented-but-uninteresting 429s.
 

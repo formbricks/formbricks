@@ -149,7 +149,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.findUnique).mockResolvedValue(mockOrganization as never);
 
       const result = await getOrganization("org1");
 
@@ -203,7 +203,7 @@ describe("Organization Service", () => {
         },
       ];
 
-      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations);
+      vi.mocked(prisma.organization.findMany).mockResolvedValue(mockOrganizations as never);
 
       const result = await getOrganizationsByUserId("user1");
 
@@ -304,7 +304,7 @@ describe("Organization Service", () => {
         whitelabel: false,
       };
 
-      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.create).mockResolvedValue(mockOrganization as never);
 
       const result = await createOrganization({ name: "Test Org" });
 
@@ -379,7 +379,7 @@ describe("Organization Service", () => {
         ],
       };
 
-      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization);
+      vi.mocked(prisma.organization.update).mockResolvedValue(mockOrganization as never);
       vi.mocked(prisma.$transaction).mockImplementation(
         async (fn) =>
           await fn({

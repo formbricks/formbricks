@@ -64,6 +64,15 @@ export const V3_PROBLEM_CODES = [
   "ai_smart_tools_disabled",
   "bad_gateway",
   "bad_request",
+  "brand_kit_availability_in_use",
+  "brand_kit_changed",
+  "brand_kit_image_location",
+  "brand_kit_images_plan_required",
+  "brand_kit_in_use",
+  "brand_kit_limit_reached",
+  "brand_kit_name_required",
+  "brand_kit_name_taken",
+  "brand_kits_plan_required",
   "chart_in_use",
   "conflict",
   "creatives_not_entitled",
@@ -631,6 +640,31 @@ export function problemMemberAttributeKeyInUse(
     requestId,
     { code: "member_attribute_key_in_use", instance, details: { datasets, datasetCount } }
   );
+}
+
+/**
+ * ENG-7662: a second brand kit needs Scale on Formbricks Cloud or an Enterprise licence self-hosted. Only
+ * answered after the caller's own access to the organization, and independent of any one kit.
+ */
+export function problemBrandKitsPlanRequired(requestId: string, instance?: string): Response {
+  return problemResponse(
+    403,
+    "Forbidden",
+    "Every plan has one brand kit. More brand kits need the Scale plan on Formbricks Cloud or an Enterprise licence.",
+    requestId,
+    { code: "brand_kits_plan_required", instance }
+  );
+}
+
+export function problemBrandKitImagesPlanRequired(
+  requestId: string,
+  detail: string,
+  instance?: string
+): Response {
+  return problemResponse(403, "Forbidden", detail, requestId, {
+    code: "brand_kit_images_plan_required",
+    instance,
+  });
 }
 
 export function problemConflict(

@@ -38,6 +38,8 @@ export const deliveredCreativeSelect = {
   survey: {
     select: {
       type: true,
+      // The creative's default look is its Destination survey's kit, read live (ENG-7665).
+      brandKit: { select: { styling: true } },
       // For the popup survey's language skip, precomputed for the page (`surveyLanguageMatch`).
       languages: {
         select: { default: true, enabled: true, language: { select: { code: true, alias: true } } },
@@ -98,8 +100,11 @@ const getDestination = (row: TDeliveredCreativeRow, publicDomain: string): TCrea
 /** What every creative of one workspace's payload is built with. */
 export interface TCreativeDeliveryContext {
   publicDomain: string;
-  /** The workspace's stored Look & Feel: every creative's default look (ENG-3998). */
-  workspaceStyling: TWorkspaceStylingInput | null | undefined;
+  /**
+   * The Workspace default kit's styling: the default look of a creative that opens no survey (a link,
+   * or no Destination). One that opens a survey starts from that survey's kit instead (ENG-7665).
+   */
+  defaultKitStyling: TWorkspaceStylingInput | null | undefined;
 }
 
 /**
@@ -109,7 +114,7 @@ export interface TCreativeDeliveryContext {
  */
 const toCreativePayload = async (
   row: TDeliveredCreativeRow,
-  { publicDomain, workspaceStyling }: TCreativeDeliveryContext
+  { publicDomain, defaultKitStyling }: TCreativeDeliveryContext
 ): Promise<TCreativePayload | null> => {
   const groups = parseCreativeTypedGroups(row);
   const conditions = ZShowConditions.safeParse(row.showConditions ?? null);
@@ -148,7 +153,7 @@ const toCreativePayload = async (
         : null,
     // The creative's own "Use browser language by default" (ENG-6871); never chosen is off, as on surveys.
     autoSelectLanguage: row.autoSelectLanguage ?? false,
-    style: getCreativeStyle(groups, workspaceStyling, customCss),
+    style: getCreativeStyle(groups, row.survey?.brandKit.styling ?? defaultKitStyling, customCss),
     destination,
     showOn: row.showOn,
     triggers,

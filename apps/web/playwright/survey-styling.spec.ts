@@ -1,7 +1,8 @@
 import { type Page, expect } from "@playwright/test";
+import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
-import { clickUntilExpanded } from "./utils/click-until";
+import { clickUntil, clickUntilExpanded, clickUntilURL } from "./utils/click-until";
 import { createSurveyFromScratch, publishSurvey } from "./utils/helper";
 
 test.describe("Survey Styling", async () => {
@@ -19,6 +20,28 @@ test.describe("Survey Styling", async () => {
     await container.getByRole("textbox").blur();
   };
 
+  // Organization settings › Brand kits, then the editor of the kit its link names (ENG-7662): the
+  // full-page editor that replaced the Appearance page's theme and CSS editors. A kit opens once SpiceDB
+  // holds it (ADR-0066), and a seeded one waits for the outbox worker, so the visit is retried until the
+  // editor shows.
+  const openBrandKitEditor = async (page: Page, organizationId: string, linkName: RegExp | string) => {
+    await expect(async () => {
+      await page.goto(`/organizations/${organizationId}/settings/brand-kits`);
+      await clickUntilURL(
+        page.getByRole("link", { name: linkName, exact: typeof linkName === "string" }).first(),
+        new RegExp(`/organizations/${organizationId}/brand-kits/[^/]+$`)
+      );
+      await expect(page.getByRole("textbox", { name: "Brand kit name" })).toBeVisible({ timeout: 10_000 });
+    }).toPass({ timeout: 60_000 });
+  };
+
+  // One of the kit editor's folding Style panels (Card, Custom CSS…), by the start of its toggle's name:
+  // a folded panel's name also carries its summary.
+  const openStylePanel = (page: Page, title: string) =>
+    clickUntilExpanded(page.getByRole("button", { name: new RegExp(`^${title}`) }).first());
+
+  const saveBrandKit = (page: Page) => page.getByRole("button", { name: "Save", exact: true }).click();
+
   const setDimension = async (page: Page, label: string, value: string) => {
     const labelEl = page.locator("label").filter({ hasText: label }).locator("visible=true").last();
     const container = labelEl.locator("..");
@@ -30,26 +53,23 @@ test.describe("Survey Styling", async () => {
 
   // How each styling field maps to the preview's CSS variables is unit-tested in
   // packages/surveys/src/lib/styles.test.ts, and what Suggest colors derives in
-  // apps/web/lib/styling/constants.test.ts. This proves the page saves the theme it shows.
-  test("Workspace styling is saved and kept after a reload", async ({ page, users }) => {
+  // apps/web/lib/styling/constants.test.ts. This proves the brand kit editor saves the look it shows.
+  test("Brand kit styling is saved and kept after a reload", async ({ page, users }) => {
     const user = await users.create();
     await user.login();
-    await page.goto(`/workspaces/${user.workspaceId}/settings/workspace/look`);
-    // The live preview loads its survey bundle after the page; on the first page of a fresh session that
-    // can take longer than an assertion's default 5s, so wait for it to mount before reading it.
-    await expect(page.locator("#fbjs").first()).toBeAttached({ timeout: 30_000 });
 
-    const openHeadlineSettings = async () => {
-      await openAccordion(page, "Survey styling");
-      await openAccordion(page, "Headlines & Descriptions");
-    };
+    // A new workspace starts with its own kit, the only one in the organization.
+    await openBrandKitEditor(page, user.organizationId, /^Edit /);
+
+    // Colors and text starts open; its Headlines & Descriptions section does not.
+    const openHeadlineSettings = () => openAccordion(page, "Headlines & Descriptions");
     const fieldContainer = (label: string) =>
       page.locator("label").filter({ hasText: label }).locator("visible=true").last().locator("..");
 
     const openDarkCardStyling = async () => {
       await page.locator('label[for="styling-appearance-dark"]').click();
       await expect(page.locator("#fbjs").first()).toHaveAttribute("data-appearance", "dark");
-      await openAccordion(page, "Card styling");
+      await openStylePanel(page, "Card");
     };
 
     // One light field and one Dark-tab override, so both palettes make the save-and-reload round trip.
@@ -58,8 +78,8 @@ test.describe("Survey Styling", async () => {
     await openDarkCardStyling();
     await setColor(page, "Card background color", "1b1530");
 
-    await page.getByRole("button", { name: "Save", exact: true }).first().click();
-    await expect(page.getByText("Styling updated successfully")).toBeVisible();
+    await saveBrandKit(page);
+    await expect(page.getByText(/^Brand kit saved/)).toBeVisible();
 
     await page.reload();
     await openHeadlineSettings();
@@ -108,8 +128,7 @@ test.describe("Survey Styling", async () => {
       await addCustomStyles.click();
     }
 
-    // Apply Overrides
-    await openAccordion(page, "Survey styling");
+    // Apply Overrides. Custom styling shows the kit editor's panels, Colors and text open.
     await openAccordion(page, "Headlines & Descriptions");
 
     // Override Headline Color (Blue)
@@ -137,14 +156,26 @@ test.describe("Survey Styling", async () => {
 
   // ENG-3553. A synthetic CMS-style stylesheet (M2.11): its `@import` is removed (processor unit tests
   // cover the removal and its warning) without blocking the rest, the supported `data-fb-part` hooks
-  // style the preview and the published survey, and survey CSS wins over workspace CSS. Self-hosted in
-  // E2E, so there is no plan gate.
-  test("Custom CSS: workspace and survey CSS reach the link survey", async ({ page, users }) => {
+  // style the preview and the published survey, and survey CSS wins over the brand kit's CSS. The kit
+  // reaches the survey through the Appearance page's kit picker (ENG-7663): new surveys start with the
+  // Workspace default kit. Self-hosted in E2E, so CSS has no plan gate.
+  test("Custom CSS: brand kit and survey CSS reach the link survey", async ({ page, users }) => {
     const user = await users.create();
+    const workspaceId = user.workspaceId;
+    const kitName = `Acme ${Date.now()}`;
+    // A second kit, available in every workspace, made the way "New brand kit" makes one. Seeded so the
+    // test does not hang on the second-kit plan gate (a licence), which the kits route and integration tests cover.
+    await prisma.brandKit.create({
+      data: {
+        organizationId: user.organizationId,
+        name: kitName,
+        styling: { allowStyleOverwrite: true, pageFont: true },
+        availability: "all",
+      },
+    });
     await user.login();
-    const { workspaceId } = user;
 
-    const workspaceCss = [
+    const kitCss = [
       '@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap");',
       ":root { --acme-ink: #10283a; --acme-brand: #1f5f8b; }",
       '[data-fb-part="headline"] { color: var(--acme-ink); font-weight: 600; }',
@@ -154,34 +185,46 @@ test.describe("Survey Styling", async () => {
     const ink = "rgb(16, 40, 58)";
     const surveyButton = "rgb(200, 30, 60)";
 
-    await test.step("Workspace CSS styles the preview despite the removed @import", async () => {
-      await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
-      await page.getByRole("button", { name: /^Custom CSS/ }).click();
-      await page.getByLabel("Base CSS", { exact: true }).fill(workspaceCss);
+    await test.step("A second kit's CSS styles the preview despite the removed @import", async () => {
+      await openBrandKitEditor(page, user.organizationId, `Edit ${kitName}`);
+      await openStylePanel(page, "Custom CSS");
+      await page.getByLabel("Base CSS", { exact: true }).fill(kitCss);
 
       // The preview renders only CSS the server validated, so this also waits for validation.
       await expect(page.locator('#fbjs [data-fb-part="headline"]').first()).toHaveCSS("color", ink);
     });
 
-    await test.step("The page's one Save stores the workspace CSS with the theme", async () => {
-      await page
-        .locator("form")
-        .filter({ has: page.getByRole("button", { name: /^Custom CSS/ }) })
-        .getByRole("button", { name: "Save", exact: true })
-        .click();
-      // The removed @import is counted in the page's one confirmation.
+    await test.step("The editor's one Save stores the kit's CSS with its styling", async () => {
+      await saveBrandKit(page);
+      // The removed @import is counted in the editor's one confirmation.
       await expect(page.getByText("Styling saved. 1 CSS rule was removed.")).toBeVisible();
 
       await page.reload();
-      await page.getByRole("button", { name: /^Custom CSS/ }).click();
-      await expect(page.getByLabel("Base CSS", { exact: true })).toHaveValue(workspaceCss);
+      await openStylePanel(page, "Custom CSS");
+      await expect(page.getByLabel("Base CSS", { exact: true })).toHaveValue(kitCss);
+    });
+
+    await test.step("The Appearance page's kit picker makes the kit the Workspace default", async () => {
+      await page.goto(`/workspaces/${workspaceId}/settings/workspace/look`);
+      const kit = page.getByRole("radio", { name: kitName });
+      await clickUntil(
+        page.locator("label").filter({ hasText: kitName }),
+        () => kit.isChecked(),
+        () => expect(kit).toBeChecked({ timeout: 5000 })
+      );
+      // Picking only changes the draft; the kit card's Save makes it the Workspace default.
+      await page.getByRole("button", { name: "Save", exact: true }).first().click();
+      await expect(
+        page.getByText(`New surveys in this workspace now start with ${kitName}.`, { exact: false })
+      ).toBeVisible();
     });
 
     let surveyId = "";
-    await test.step("The survey inherits workspace CSS and adds its own", async () => {
+    await test.step("A new survey starts with the kit's CSS and adds its own", async () => {
       await page.goto(`/workspaces/${workspaceId}/surveys`);
       surveyId = await createSurveyFromScratch(page);
       await page.getByRole("button", { name: "Styling" }).click();
+      await expect(page.getByRole("radio", { name: kitName })).toBeChecked();
       // Survey CSS follows the survey's other style overrides (ENG-3723).
       const addCustomStyles = page.getByRole("switch", { name: "Use custom styling for this survey" });
       await addCustomStyles.click();
@@ -193,7 +236,7 @@ test.describe("Survey Styling", async () => {
       await expect(previewButton).toHaveCSS("background-color", surveyButton);
       await expect(preview.locator('[data-fb-part="headline"]').first()).toHaveCSS("color", ink);
 
-      // Off, the survey's CSS stops applying while the workspace CSS stays; on again, it is back.
+      // Off, the survey's CSS stops applying while the kit's CSS stays; on again, it is back.
       await addCustomStyles.click();
       await expect(previewButton).not.toHaveCSS("background-color", surveyButton);
       await expect(preview.locator('[data-fb-part="headline"]').first()).toHaveCSS("color", ink);
