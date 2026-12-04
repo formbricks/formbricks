@@ -82,7 +82,7 @@ describe("toRunDetailRows", () => {
           }),
           step({
             stepId: "email",
-            detail: { kind: "send_email", recipient: null, subject: null, surveyLink: null },
+            detail: { kind: "send_email", recipient: null, subject: null },
           }),
         ],
       }),
@@ -248,7 +248,7 @@ describe("toRunDetailRows", () => {
     expect(onGold).toMatchObject({ switchBranch: { isDefault: false, name: "Gold", number: 1 } });
   });
 
-  test("a sent email shows its recipient, subject and survey link", () => {
+  test("a sent email shows its recipient and subject", () => {
     const [, email] = toRunDetailRows(
       buildRun({
         steps: [
@@ -258,7 +258,6 @@ describe("toRunDetailRows", () => {
               kind: "send_email",
               recipient: "lena@example.com",
               subject: "How was your call?",
-              surveyLink: "https://app.example/s/abc?agent_id=A-42",
             },
           }),
         ],
@@ -271,7 +270,6 @@ describe("toRunDetailRows", () => {
       badge: "succeeded",
       recipient: "lena@example.com",
       subject: "How was your call?",
-      surveyLink: "https://app.example/s/abc?agent_id=A-42",
     });
   });
 

@@ -14,9 +14,9 @@ import {
   type TWorkflowVariableListGroup,
   type TWorkflowVariableOption,
   type TWorkflowVariableTypeHint,
-  WORKFLOW_STEP_VARIABLE_PROVIDERS,
   filterWorkflowVariableGroups,
   getHighlightedWorkflowVariable,
+  getWorkflowStepGroupLabel,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import {
   DropdownMenu,
@@ -45,6 +45,8 @@ interface WorkflowVariablePickerProps {
   onOpenTrigger?: () => void;
   /** Paths already in the text, left out as the survey recall picker does. */
   excludedPaths?: readonly string[];
+  /** Why the picker offers only some Variables, shown under the search. */
+  note?: string;
 }
 
 export const getTypeHintLabel = (hint: TWorkflowVariableTypeHint, t: TFunction): string => {
@@ -70,10 +72,8 @@ const getGroupLabel = (group: TWorkflowVariableListGroup, t: TFunction): string 
       return t("workspace.workflows.variable_group_payload");
     case "response":
       return getResponseSectionLabel(group.section, t);
-    case "step": {
-      const typeLabel = WORKFLOW_STEP_VARIABLE_PROVIDERS[group.stepType].getTypeLabel(t);
-      return group.stepLabel ? `${typeLabel} · ${group.stepLabel}` : typeLabel;
-    }
+    case "step":
+      return getWorkflowStepGroupLabel(group, t);
   }
 };
 
@@ -94,6 +94,7 @@ export const WorkflowVariablePicker = ({
   anchorRect,
   onOpenTrigger,
   excludedPaths,
+  note,
 }: Readonly<WorkflowVariablePickerProps>) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
@@ -153,6 +154,7 @@ export const WorkflowVariablePicker = ({
             }
           }}
         />
+        {note && <p className="px-2 text-xs leading-5 text-slate-600">{note}</p>}
         <div className="max-h-72 overflow-x-hidden overflow-y-auto">
           {needsSample && (
             <div className="px-2 pt-2 pb-1">

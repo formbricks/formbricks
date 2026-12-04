@@ -2,12 +2,16 @@
 
 import { useAtomValue, useSetAtom } from "jotai";
 import { type ReactNode, useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { WorkflowVariablePicker } from "@/modules/ee/workflows/components/variable-picker/workflow-variable-picker";
 import { useWorkflowVariableGroups } from "@/modules/ee/workflows/hooks/use-workflow-variable-groups";
 import type { TJsonEditorVariable } from "@/modules/ee/workflows/lib/json-editor";
 import {
   type TWorkflowStepVariableContext,
   type TWorkflowVariableGroup,
+  getInviteLinkVariableGroups,
+  getTriggerOwnVariableGroups,
+  getWorkflowVariableChipLabel,
   getWorkflowVariableLabel,
   getWorkflowVariableRecallItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
@@ -28,6 +32,7 @@ export interface TWorkflowVariableRequest {
 }
 
 export interface TWorkflowVariablePicker {
+  /** Every Variable the step can use, whatever the picker offers (`restrictTo`). */
   groups: TWorkflowVariableGroup[];
   /** Opens the picker for a field; the field's `insert` or `dismiss` is called once when it closes. */
   requestVariable: (request: TWorkflowVariableRequest) => void;
@@ -45,11 +50,27 @@ export interface TWorkflowVariablePicker {
 export const useWorkflowVariablePicker = ({
   nodeId,
   stepContext,
+  restrictTo,
 }: {
   nodeId: string;
   stepContext?: TWorkflowStepVariableContext;
+  /**
+   * What the picker offers, and says why (ADR 0082): `inviteLinks`, Create invite links and nothing
+   * else, for a fixed email's body (its recipient comes from a Variable); `triggerOwn`, the trigger's
+   * own Variables and no step's output, for the link parameters of an invite such an email sends.
+   */
+  restrictTo?: "inviteLinks" | "triggerOwn";
 }): TWorkflowVariablePicker => {
+  const { t } = useTranslation();
   const groups = useWorkflowVariableGroups(nodeId, stepContext);
+  const pickerGroups = useMemo(() => {
+    if (restrictTo === "inviteLinks") return getInviteLinkVariableGroups(groups);
+    if (restrictTo === "triggerOwn") return getTriggerOwnVariableGroups(groups);
+    return groups;
+  }, [groups, restrictTo]);
+  let note: string | undefined;
+  if (restrictTo === "inviteLinks") note = t("workspace.workflows.variable_picker_invite_links_only");
+  else if (restrictTo === "triggerOwn") note = t("workspace.workflows.variable_picker_trigger_own_only");
   const triggerId = useAtomValue(workflowDefinitionAtom)?.trigger?.id ?? null;
   const openNodeConfigModal = useSetAtom(openWorkflowNodeConfigModalAtom);
   const [request, setRequest] = useState<TWorkflowVariableRequest | null>(null);
@@ -63,7 +84,8 @@ export const useWorkflowVariablePicker = ({
 
   const pickerElement = request ? (
     <WorkflowVariablePicker
-      groups={groups}
+      groups={pickerGroups}
+      note={note}
       anchorRect={request.anchorRect ?? { left: 0, top: 0, bottom: 0 }}
       onSelect={(option) => {
         setRequest(null);
@@ -90,9 +112,12 @@ export const useWorkflowVariablePicker = ({
       getRecallItemLabel: (id) => getWorkflowVariableLabel(groups, id),
       renderPicker: ({ recallItems, addRecallItem, setShowRecallItemSelect }) => (
         <WorkflowVariablePicker
-          groups={groups}
+          groups={pickerGroups}
+          note={note}
           excludedPaths={recallItems.map((item) => item.id)}
-          onSelect={(option) => addRecallItem({ id: option.path, label: option.label, type: "variable" })}
+          onSelect={(option) =>
+            addRecallItem({ id: option.path, label: getWorkflowVariableChipLabel(option), type: "variable" })
+          }
           onClose={() => setShowRecallItemSelect(false)}
           onOpenTrigger={
             openTrigger &&
@@ -104,7 +129,7 @@ export const useWorkflowVariablePicker = ({
         />
       ),
     }),
-    [groups, openTrigger]
+    [groups, pickerGroups, note, openTrigger]
   );
 
   return { groups, requestVariable, pickerElement, recallSource };

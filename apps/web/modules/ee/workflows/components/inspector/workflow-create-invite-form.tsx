@@ -13,6 +13,8 @@ import {
   type TWorkflowInviteLinkParameter,
   WORKFLOW_CREATE_INVITE_LIMITS,
   WORKFLOW_INVITE_PREFILL_KEY,
+  findWorkflowFixedEmailWithInviteLink,
+  insertsOnlyWorkflowTriggerOwnVariables,
 } from "@formbricks/workflows";
 import { cn } from "@/lib/cn";
 import { InspectorCard } from "@/modules/ee/workflows/components/inspector/inspector-card";
@@ -39,8 +41,11 @@ import {
   toExpiryPickerValue,
   toInviteSurveyFacts,
 } from "@/modules/ee/workflows/lib/create-invite-panel";
-import { getCreateInviteVariables } from "@/modules/ee/workflows/lib/variable-picker";
-import { isSurveyVisibilityEnabledAtom } from "@/modules/ee/workflows/state/editor";
+import {
+  getCreateInviteVariables,
+  toWorkflowVariableToken,
+} from "@/modules/ee/workflows/lib/variable-picker";
+import { isSurveyVisibilityEnabledAtom, workflowDefinitionAtom } from "@/modules/ee/workflows/state/editor";
 import { RestrictedSurveyHint } from "@/modules/survey/visibility/components/restricted-survey-hint";
 import { isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 import { Alert, AlertButton, AlertDescription } from "@/modules/ui/components/alert";
@@ -86,6 +91,14 @@ export const WorkflowCreateInviteForm = ({
   const timeZone = authoringContext?.displayTimeZone ?? "UTC";
   const isSurveyVisibilityEnabled = useAtomValue(isSurveyVisibilityEnabledAtom);
   const picker = useWorkflowVariablePicker({ nodeId: node.id });
+  // A fixed email that sends this step's link makes its link parameters take the trigger's own
+  // Variables and fixed text only (ADR 0082): their picker offers only those, and says why.
+  const definition = useAtomValue(workflowDefinitionAtom);
+  const fixedEmail = definition ? findWorkflowFixedEmailWithInviteLink(definition.nodes, node.id) : undefined;
+  const parameterPicker = useWorkflowVariablePicker({
+    nodeId: node.id,
+    restrictTo: fixedEmail ? "triggerOwn" : undefined,
+  });
   const surveyOptions = useWorkflowSurveyOptions(params?.workspaceId ?? "");
   const { config } = node;
   const inviteSurvey = useCreateInviteSurvey(config.surveyId);
@@ -474,10 +487,21 @@ export const WorkflowCreateInviteForm = ({
       title={t("workspace.workflows.create_invite_link_parameters")}
       description={t("workspace.workflows.create_invite_link_parameters_description")}
       footer={t("workspace.workflows.create_invite_link_parameters_footer")}>
+      {fixedEmail ? (
+        <p className="text-xs text-slate-500">
+          {t("workspace.workflows.create_invite_link_parameters_fixed_email", {
+            step: fixedEmail.label ?? t("workspace.workflows.send_email"),
+          })}
+        </p>
+      ) : null}
       {config.linkParameters.map((parameter, index) => {
+        const readsStepOutput = fixedEmail && !insertsOnlyWorkflowTriggerOwnVariables(parameter.value);
         const error =
           problemText(`linkParameters.${index.toString()}.key`) ??
-          problemText(`linkParameters.${index.toString()}.questionId`);
+          problemText(`linkParameters.${index.toString()}.questionId`) ??
+          (readsStepOutput
+            ? t("workspace.workflows.validation_problem_create_invite_fixed_email_link_parameter")
+            : null);
         return (
           <div key={parameterRowKeys.keys[index]} className="flex flex-col gap-1">
             <div className="flex items-start gap-2">
@@ -525,7 +549,7 @@ export const WorkflowCreateInviteForm = ({
                   disabled={!isEditable}
                   placeholder={t("workspace.workflows.create_invite_value_placeholder")}
                   aria-label={t("workspace.workflows.create_invite_parameter_value")}
-                  recallSource={picker.recallSource}
+                  recallSource={parameterPicker.recallSource}
                   onChange={(value) => setParameter(index, { ...parameter, value })}
                 />
               </div>
@@ -647,7 +671,7 @@ export const WorkflowCreateInviteForm = ({
               {OUTPUT_LABELS[variable.label as keyof typeof OUTPUT_LABELS]}
             </span>
             <WorkflowVariableInput
-              value={`#recall:${variable.path}/fallback:#`}
+              value={toWorkflowVariableToken(variable.path)}
               disabled
               aria-label={OUTPUT_LABELS[variable.label as keyof typeof OUTPUT_LABELS]}
               className="max-w-[60%] min-w-0 border-none bg-transparent"

@@ -22,7 +22,6 @@ import { getWorkspaceMemberEmails } from "@/lib/workspace/service";
 import { getIsWorkflowsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { loadWorkflowCreateInviteChecks } from "@/modules/ee/workflows/lib/create-invite/survey-facts";
 import { workflowSecretStore } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
-import { getWorkflowSurveyLinkSurveys } from "@/modules/ee/workflows/lib/survey-link-surveys";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
 import { buildRecordAnalytics } from "./analytics";
 import { buildRecordSecretHeaderChanges } from "./secret-audit";
@@ -204,7 +203,6 @@ export const buildWorkflowApiContext = (
   // "secret set / replaced" with the header name only.
   secrets: workflowSecretStore,
   recordSecretHeaderChanges: buildRecordSecretHeaderChanges(authentication, requestId, instance),
-  verifySurveyLinkSurveys: getWorkflowSurveyLinkSurveys,
   // Test runs (ENG-7181, ADR 0049): the real runner with fake effects, inside the request. Loaded on use,
   // so the runner and the email renderer stay out of every other workflow route.
   runTest: async (run) =>

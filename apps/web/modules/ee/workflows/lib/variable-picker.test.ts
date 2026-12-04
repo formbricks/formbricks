@@ -12,8 +12,12 @@ import {
   buildWorkflowVariableGroups,
   filterWorkflowVariableGroups,
   getHighlightedWorkflowVariable,
+  getInviteLinkVariableGroups,
   getSendEmailBodyRecall,
   getStepOutputOptionsFromSample,
+  getTriggerOwnVariableGroups,
+  getWorkflowInviteLinkTargets,
+  getWorkflowVariableLabel,
   getWorkflowVariableRecallItems,
   withWorkflowVariableItems,
 } from "./variable-picker";
@@ -147,7 +151,15 @@ describe("buildWorkflowVariableGroups", () => {
         stepId: "first",
         stepType: "send_email",
         stepLabel: "Notify team",
-        options: [{ path: "steps.first.messageId", label: "messageId", typeHint: "text", isPickable: true }],
+        options: [
+          {
+            path: "steps.first.messageId",
+            label: "messageId",
+            chipLabel: "messageId · Notify team",
+            typeHint: "text",
+            isPickable: true,
+          },
+        ],
       },
       {
         kind: "step",
@@ -239,8 +251,20 @@ describe("an HTTP request's Variables", () => {
       stepType: "http_request",
       stepLabel: "Get customer tier",
       options: [
-        { path: "steps.lookup.status", label: "status", typeHint: "number", isPickable: true },
-        { path: "steps.lookup.body.tier", label: "body.tier", typeHint: "text", isPickable: true },
+        {
+          path: "steps.lookup.status",
+          label: "status",
+          chipLabel: "status · Get customer tier",
+          typeHint: "number",
+          isPickable: true,
+        },
+        {
+          path: "steps.lookup.body.tier",
+          label: "body.tier",
+          chipLabel: "body.tier · Get customer tier",
+          typeHint: "text",
+          isPickable: true,
+        },
       ],
     });
   });
@@ -254,7 +278,13 @@ describe("an HTTP request's Variables", () => {
     });
 
     expect(groups.find((group) => group.kind === "step")?.options).toEqual([
-      { path: "steps.lookup.status", label: "status", typeHint: "number", isPickable: true },
+      {
+        path: "steps.lookup.status",
+        label: "status",
+        chipLabel: "status · Get customer tier",
+        typeHint: "number",
+        isPickable: true,
+      },
     ]);
   });
 
@@ -438,11 +468,11 @@ describe("getSendEmailBodyRecall", () => {
     expect(getSendEmailBodyRecall(webhookTrigger, "person@example.com")).toBe("variables");
   });
 
-  test("offers no picker when a Variable chooses the recipient: the email must be fixed", () => {
+  test("offers Create invite links only when a Variable chooses the recipient: the email must be fixed", () => {
     const variableRecipient = { type: "variable", ref: "payload.customer.email" } as const;
 
-    expect(getSendEmailBodyRecall(webhookTrigger, variableRecipient)).toBe("none");
-    expect(getSendEmailBodyRecall(responseTrigger, variableRecipient)).toBe("none");
+    expect(getSendEmailBodyRecall(webhookTrigger, variableRecipient)).toBe("inviteLinks");
+    expect(getSendEmailBodyRecall(responseTrigger, variableRecipient)).toBe("inviteLinks");
   });
 
   test("offers no picker before the workflow has a trigger", () => {
@@ -639,5 +669,80 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
     });
 
     expect(groups).toEqual([]);
+  });
+});
+
+describe("a Create invite step's link in an email", () => {
+  const inviteNode = (id: string, label?: string) => ({
+    id,
+    type: "action" as const,
+    actionType: "create_invite" as const,
+    label,
+    config: {
+      surveyId: "",
+      embeddedData: [],
+      contact: null,
+      onContactNotFound: "reject" as const,
+      externalReference: "",
+      expiry: { type: "never" as const },
+      linkParameters: [],
+    },
+  });
+
+  // trigger → invite ("Invite the customer") → second (unnamed) → email
+  const definition: TWorkflowDefinition = {
+    schemaVersion: 1,
+    trigger: webhookTrigger,
+    nodes: [inviteNode("invite", "Invite the customer"), inviteNode("second"), emailNode("email")],
+    edges: [
+      { id: "e1", source: "trigger", target: "invite" },
+      { id: "e2", source: "invite", target: "second" },
+      { id: "e3", source: "second", target: "email" },
+    ],
+    entryNodeId: "trigger",
+  };
+  const t = ((key: string) => (key === "workspace.workflows.create_invite" ? "Create invite" : key)) as never;
+  const groups = buildWorkflowVariableGroups({
+    definition,
+    nodeId: "email",
+    sampleVariables: detectWebhookVariables(SAMPLE_PAYLOAD),
+    survey: null,
+    t,
+  });
+
+  test("its chip names the step, or the step type when the step has no name", () => {
+    expect(getWorkflowVariableLabel(groups, "steps.invite.link")).toBe("link · Invite the customer");
+    expect(getWorkflowVariableLabel(groups, "steps.second.link")).toBe("link · Create invite");
+    expect(getWorkflowVariableRecallItems("<p>#recall:steps.invite.link/fallback:#</p>", groups)).toEqual([
+      { id: "steps.invite.link", label: "link · Invite the customer", type: "variable" },
+    ]);
+  });
+
+  test("a fixed email's picker offers each earlier Create invite step's link and nothing else", () => {
+    expect(
+      getInviteLinkVariableGroups(groups).map((group) => [
+        group.kind,
+        group.options.map((option) => option.path),
+      ])
+    ).toEqual([
+      ["step", ["steps.invite.link"]],
+      ["step", ["steps.second.link"]],
+    ]);
+  });
+
+  test("the link parameters of an invite a fixed email sends offer the trigger's own Variables only", () => {
+    expect(getTriggerOwnVariableGroups(groups).map((group) => group.kind)).toEqual(["payload"]);
+  });
+
+  test("the body's link button offers each link as a target named after its step", () => {
+    const labelT = ((key: string) =>
+      ({
+        "workspace.workflows.create_invite": "Create invite",
+        "workspace.workflows.create_invite_output_link": "Link",
+      })[key] ?? key) as never;
+    expect(getWorkflowInviteLinkTargets(groups, labelT)).toEqual([
+      { url: "#recall:steps.invite.link/fallback:#", label: "Create invite · Invite the customer · Link" },
+      { url: "#recall:steps.second.link/fallback:#", label: "Create invite · Link" },
+    ]);
   });
 });
