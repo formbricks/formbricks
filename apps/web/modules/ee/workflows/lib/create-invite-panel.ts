@@ -9,6 +9,7 @@ import {
   checkCreateInviteStepSurvey,
 } from "@formbricks/workflows";
 import { getInstantOfWallClockInTimeZone, getWallClockInTimeZone } from "@/lib/date-ranges";
+import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 
 /**
  * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
@@ -168,3 +169,15 @@ export const fromExpiryPickerValue = (value: string, timeZone: string): string |
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
   return getInstantOfWallClockInTimeZone({ year, month, day, hour, minute }, timeZone).toISOString();
 };
+
+/**
+ * An invite's expiry as run detail shows it: on the clock of the zone the panel picks it in (the
+ * organization's display time zone), with that zone named, never the browser's.
+ */
+export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZone: string): string =>
+  `${formatDateTimeForDisplay(new Date(expiresAt), locale, {
+    ...DATE_DISPLAY_OPTIONS,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  })} (${timeZone})`;
