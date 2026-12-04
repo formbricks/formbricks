@@ -157,7 +157,9 @@ exit 0
     const { result, composePath, commands } = runUpdate({ interruptedThenEdited: true });
 
     expect(result.status).toBe(1);
-    expect(result.stdout).toContain("Reconcile docker-compose.yml as above, then rerun it.");
+    expect(result.stdout).toContain(
+      "Stopped the update before touching the running stack. Once docker-compose.yml is the version you want, rerun it."
+    );
     expect(readFileSync(composePath, "utf8")).toContain("# edited by hand");
     expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(true);
     expect(

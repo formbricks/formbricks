@@ -243,6 +243,31 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
   });
 
+  test("keeps the proof of a spent backup code when the disable threw and the state can't be read", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockRejectedValueOnce(new Error("connection reset"));
+
+    expect((await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" })).status).toBe(
+      500
+    );
+    expect(mocks.keepRemovalProof).toHaveBeenCalledWith(USER_ID, `proof(${USER_ID},old,0123-4567-89ab-cdef)`);
+  });
+
+  // The disable answered rather than failed: nothing is left to retry with the same proof.
+  test.each([
+    ["the password changed meanwhile", () => betterAuthError("BAD_REQUEST", "INVALID_PASSWORD"), 422],
+    ["the session ended meanwhile", () => APIError.fromStatus("UNAUTHORIZED"), 401],
+  ] as const)("keeps no proof when the disable answers that %s", async (_case, error, status) => {
+    mocks.disableTwoFactor.mockRejectedValue(error());
+
+    expect((await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" })).status).toBe(
+      status
+    );
+    expect(mocks.keepRemovalProof).not.toHaveBeenCalled();
+  });
+
   // A mistyped password must not burn the code's time step or spend a backup code.
   test("checks the password before the code, and a wrong one answers 422 on password", async () => {
     mocks.verifyUserPassword.mockResolvedValue(false);
@@ -268,6 +293,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       expect(response.status).toBe(422);
       expect((await response.json()).invalid_params[0].name).toBe(field);
       expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
+      expect(mocks.keepRemovalProof).not.toHaveBeenCalled();
       expect(prisma.user.updateMany).not.toHaveBeenCalled();
       expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
       expect(lastAudit()).toMatchObject({

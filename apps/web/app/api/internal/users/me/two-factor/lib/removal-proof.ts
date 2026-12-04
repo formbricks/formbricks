@@ -5,6 +5,7 @@ import { logger } from "@formbricks/logger";
 import { cache } from "@/lib/cache";
 import { COMPARE_AND_DELETE_SCRIPT } from "@/lib/cache/lock";
 import { loggableError } from "@/lib/utils/loggable-error";
+import { normalizeBackupCodeInput } from "@/modules/auth/lib/backup-codes";
 
 /**
  * A backup code that turned 2FA off once can't be checked again: Better Auth's verify spends it before the
@@ -16,10 +17,13 @@ import { loggableError } from "@/lib/utils/loggable-error";
  */
 export const TWO_FACTOR_REMOVAL_PROOF_TTL_MS = 10 * 60 * 1000;
 
-/** The digest a proof is kept under. Spaces and hyphens don't count, as the verify hook ignores them. */
+/**
+ * The digest a proof is kept under. The code is read as the verify hook reads it (`normalizeBackupCodeInput`), so
+ * a retry typed with other spacing, hyphens or case still matches.
+ */
 export const removalProofDigest = (userId: string, sessionToken: string, backupCode: string): string =>
   createHash("sha256")
-    .update(`${userId}\0${sessionToken}\0${backupCode.replaceAll(/[\s-]/g, "")}`)
+    .update(`${userId}\0${sessionToken}\0${normalizeBackupCodeInput(backupCode)}`)
     .digest("hex");
 
 /** Keeps the proof for the user's retry. A failure is logged: the retry then checks the code as before. */
@@ -35,7 +39,10 @@ export const keepRemovalProof = async (userId: string, digest: string): Promise<
   }
 };
 
-/** Whether a proof under `digest` is kept for the user. Taking it deletes it; any other proof stays. */
+/**
+ * Whether a proof under `digest` is kept for the user, taking it if so. A user has one proof at a time: a later
+ * failed removal replaces it, and a digest that doesn't match leaves it in place.
+ */
 export const takeRemovalProof = async (userId: string, digest: string): Promise<boolean> => {
   try {
     const taken = await cache.runRedisOperation((redis) =>

@@ -38,13 +38,13 @@ describe("removalProofDigest", () => {
     expect(removalProofDigest("user_2", "session-token", "abcde-12345")).not.toBe(digest);
     expect(removalProofDigest("user_1", "other-session", "abcde-12345")).not.toBe(digest);
     expect(removalProofDigest("user_1", "session-token", "abcde-12346")).not.toBe(digest);
-    expect(removalProofDigest("user_1", "session-token", "ABCDE-12345")).not.toBe(digest);
   });
 
-  test("ignores spaces and hyphens, as the verify hook does", () => {
-    expect(removalProofDigest("user_1", "t", " abcde 12345 ")).toBe(
-      removalProofDigest("user_1", "t", "abcde-12345")
-    );
+  test("reads the code as the verify hook does: spacing, hyphens and the case of a hex code don't count", () => {
+    const digest = removalProofDigest("user_1", "t", "abcde-12345");
+
+    expect(removalProofDigest("user_1", "t", " abcde 12345 ")).toBe(digest);
+    expect(removalProofDigest("user_1", "t", "ABCDE12345")).toBe(digest);
   });
 });
 

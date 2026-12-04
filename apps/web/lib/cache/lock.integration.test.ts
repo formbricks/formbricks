@@ -84,7 +84,6 @@ describe("acquireLock against Valkey", () => {
 
   test("a kept-alive lease is renewed past its TTL, and never past the maximum hold", async () => {
     const key = freshKey();
-    const requestedAt = Date.now();
     const lock = await acquireLock(
       key,
       { ttlMs: 1_500, whenUnavailable: "refuse", keepAlive: { maxHoldMs: 3_100 } },
@@ -92,6 +91,8 @@ describe("acquireLock against Valkey", () => {
     );
     if (lock.status !== "acquired") throw new Error(`expected the lock, got ${lock.status}`);
     const firstExpiry = await expiresAt(key);
+    // When Valkey took the lock, on Valkey's own clock: this process's clock can drift from it (a Docker VM's does).
+    const acquiredAt = firstExpiry - 1_500;
 
     // Each acknowledged renewal moves the expiry Valkey holds; the latest one seen is where the lease ends.
     let latestExpiry = firstExpiry;
@@ -106,8 +107,8 @@ describe("acquireLock against Valkey", () => {
 
     expect(latestExpiry).toBeGreaterThan(firstExpiry);
     // The last renewal, at about 2 s with 1.1 s of the hold left, ends the lease at the 3.1 s maximum hold, not a
-    // TTL past it (3.5 s). Valkey and this process share a clock, so the slack only covers the round trips.
-    expect(latestExpiry).toBeLessThanOrEqual(requestedAt + 3_100 + 250);
+    // TTL past it (3.5 s). The slack covers the round trips between asking for the lock and Valkey taking it.
+    expect(latestExpiry).toBeLessThanOrEqual(acquiredAt + 3_100 + 250);
     expect(await expiresAt(key)).toBe(-2);
 
     await lock.release();

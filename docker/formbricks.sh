@@ -1779,8 +1779,8 @@ authzed_ops_matches_app_bindings() {
 # and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
 # its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
 # on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
-# and the file is unchanged, 2 when a restore failed, 3 when an interrupted run left a file the operator has to
-# reconcile first. Sets authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the
+# and the file is unchanged, 2 when a restore failed, 3 when the operator has to act before the update can go on: an
+# interrupted run left a file to reconcile, or the file was saved while this run rewrote it. Sets authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the
 # rewritten file's checksum, so a later restore can tell the file was not edited since. With COMPOSE_FILE set in
 # .env, Compose may not load this file at all, so the step leaves it alone, with a warning, as the port and IPv6
 # steps do.
@@ -2002,7 +2002,7 @@ migrate_authzed_ops_environment() {
       ;;
   esac
 
-  local edited_during_rewrite="❌ $compose_file changed while this update rewrote its authzed-ops service, so the update left the file as you saved it. Run the update again."
+  local edited_during_rewrite="❌ $compose_file changed while this update rewrote its authzed-ops service, so the update left the file as you saved it."
   if ! cmp -s "$snapshot" "$compose_file"; then
     rm -f "$snapshot" "$temp_file"
     echo "$edited_during_rewrite"
@@ -2616,7 +2616,7 @@ update_formbricks() {
     echo "❌ Stopped the update before touching the running stack. Restore the file above, then rerun it."
     exit 1
   elif [[ $ops_status -eq 3 ]]; then
-    echo "❌ Stopped the update before touching the running stack. Reconcile docker-compose.yml as above, then rerun it."
+    echo "❌ Stopped the update before touching the running stack. Once docker-compose.yml is the version you want, rerun it."
     exit 1
   elif [[ $ops_status -ne 0 ]]; then
     echo "⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see $authzed_ops_upgrade_note_url"
