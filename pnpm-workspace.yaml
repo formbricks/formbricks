@@ -118,11 +118,12 @@ catalog:
 # Security overrides for transitive dependencies that still fail audit without a pin.
 # Remove each override once its upstream dependency chain adopts a patched version.
 #
-# Every entry below was re-verified on 2026-12-03 by resolving the workspace with the
-# override dropped (`pnpm install --lockfile-only`, once per override against the committed
-# lockfile): the natural resolution is a version the advisory covers, so each one is still
-# load-bearing. That says the pin is needed, not that it is high enough: `pnpm audit` still
-# reports findings (ws, fast-xml-parser) that these checks do not cover. The one exception is
+# Every entry below was re-verified on 2026-12-03 (the `dompurify` and `ws@7` entries on
+# 2026-12-04) by resolving the workspace with the override dropped (`pnpm install
+# --lockfile-only`, once per override against the committed lockfile): the natural resolution
+# is a version the advisory covers, so each one is still load-bearing. That says the pin is
+# needed, not that it is high enough: `pnpm audit` is the check for that, and it reports
+# nothing on this lockfile as of 2026-12-04. The one exception is
 # `browserslist`, which is redundant but kept because dropping it adds six lockfile entries
 # (browserslist, caniuse-lite, electron-to-chromium, node-releases, update-browserslist-db,
 # baseline-browser-mapping) for no gain.
@@ -241,9 +242,9 @@ overrides:
   uuid@8: 11.1.1
   # ENG-1111 / GHSA-58qx-3vcg-4xpx: ws is patched in 8.20.1+. GHSA-96hv-2xvq-fx4p raises that to 8.21.0.
   # GHSA-37g9-w4hg-h9qr (CVE-2026-140009): unbounded automatic pong responses exhaust memory; patched in
-  # 8.23.0 (7.5.14 on the 7.x line). ws only enters the tree through dev and preview tooling (socket.io via
-  # react-email's `email dev` preview CLI, storybook, happy-dom, @redocly/cli); no production process serves
-  # WebSockets.
+  # 8.23.0 (7.5.14 on the 7.x line). Not exercised at runtime: ws is reached through socket.io in react-email's
+  # `email dev` preview CLI (react-email is a runtime dependency of packages/email, so ws is installed, but only
+  # that CLI uses it), storybook, happy-dom and @redocly/cli; no production process opens a WebSocket.
   # load-bearing: socket.io-adapter resolves 8.17.1 and engine.io resolves 8.18.3.
   ws@8: 8.23.0
   # load-bearing: simple-websocket (via @redocly/cli) resolves 7.5.11.
