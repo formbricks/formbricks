@@ -2293,6 +2293,19 @@ describe("Segment Service Tests", () => {
       expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
     });
 
+    test("an update refuses a gone key a concurrent save dropped from the row, whatever it read first", async () => {
+      // Read before the transaction, the segment named `plan`; its row, locked, no longer does.
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue({ ...mockSegmentPrisma, filters: planFilters });
+      segmentRowHolds([]);
+      keysFound();
+      vi.mocked(prisma.segment.update).mockClear();
+
+      await expect(updateSegment(segmentId, { filters: planFilters })).rejects.toThrow(
+        "Contact attribute key 'plan' was not found in this contact directory"
+      );
+      expect(prisma.segment.update).not.toHaveBeenCalled();
+    });
+
     test("an update in a caller's transaction holds them there, and a rename locks nothing", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
       const tx = {

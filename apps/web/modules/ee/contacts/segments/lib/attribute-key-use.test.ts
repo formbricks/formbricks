@@ -136,7 +136,7 @@ describe("holdSegmentFilterAttributeKeys (ENG-7746)", () => {
     ).resolves.toBeUndefined();
 
     const [rowLock, keyLock] = tx.$queryRaw.mock.calls;
-    expect(rowLock[0].join("?")).toMatch(/FROM "Segment" WHERE "id" = \? FOR UPDATE/);
+    expect(rowLock[0].join("?")).toMatch(/FROM "Segment" WHERE "id" = \? FOR NO KEY UPDATE/);
     expect(rowLock[1]).toBe("seg_1");
     expect(keyLock[0].join("?")).toContain("FOR KEY SHARE");
   });

@@ -124,8 +124,11 @@ export const lockSegmentFilterAttributeKeys = async (
 };
 
 /**
- * The filters `segmentId` stores, read under a `FOR UPDATE` lock on its row held until the commit; none
- * when the row is gone. A write that exempts keys its segment already names takes them from here, not
+ * The filters `segmentId` stores, read under a `FOR NO KEY UPDATE` lock on its row held until the commit;
+ * none when the row is gone. NO KEY UPDATE, like the write's own UPDATE: it waits for and blocks the
+ * segment's other writers, but not the key-share lock a survey's foreign key takes when a save points the
+ * survey at the segment, which a save holding the survey's row while this write connects it would
+ * otherwise deadlock with. A write that exempts keys its segment already names takes them from here, not
  * from a read before its transaction: a save that dropped a key and a delete of it could both commit in
  * between, and the stale read would then let this write store the gone key again.
  */
@@ -134,7 +137,7 @@ const lockStoredSegmentFilters = async (
   segmentId: string
 ): Promise<TBaseFilters> => {
   const [row] = await tx.$queryRaw<{ filters: TBaseFilters }[]>`
-    SELECT "filters" FROM "Segment" WHERE "id" = ${segmentId} FOR UPDATE`;
+    SELECT "filters" FROM "Segment" WHERE "id" = ${segmentId} FOR NO KEY UPDATE`;
   return row?.filters ?? [];
 };
 
