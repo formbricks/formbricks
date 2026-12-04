@@ -220,4 +220,30 @@ describe("the first setup after a migration", () => {
       user: { data: { displays: [{ surveyId: "survey-once" }] } },
     });
   });
+
+  // The migration marker is written with the error state, so the shell never hands the Old SDK data over
+  // again: a setup that dropped the user here would lose it for good.
+  test.each([
+    ["a setup", {}],
+    ["a forced setup", { force: true }],
+  ])("%s again in the same run, after a failed first setup, keeps the Old SDK user", async (_case, extra) => {
+    const displays = [{ surveyId: "survey-once", createdAt: inMinutes(-60) }];
+    const harness = await startMigrated({ userId: "user-1", contactId: "contact-1", displays });
+    harness.route(isEnvironmentRequest, () => "network");
+    expect(await harness.run("setup", SETUP)).toMatchObject({ error: { code: "network_error" } });
+
+    harness.serve({
+      workspace: makeWorkspaceState({ surveys: [ONCE] }),
+      user: makeUserState({ userId: "user-1", contactId: "contact-1", displays }, inMinutes(30)),
+    });
+    expect(await harness.run("setup", { ...SETUP, ...extra })).toMatchObject({ ok: true });
+    await track(harness);
+
+    expect(harness.requests(isUserRequest)).toHaveLength(1);
+    expect(harness.shownSurveyIds()).toEqual([]);
+    expect(harness.lastSaved()).toMatchObject({
+      workspaceId: WORKSPACE_ID,
+      user: { data: { userId: "user-1", contactId: "contact-1", displays: [{ surveyId: "survey-once" }] } },
+    });
+  });
 });

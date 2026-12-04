@@ -575,7 +575,11 @@ export const handleErrorOnFirstSetup = (
     ...(oldSdkUser ? { user: oldSdkUser } : {}),
   };
 
-  Config.getInstance().saveErrorState(initialErrorConfig);
+  const config = Config.getInstance();
+  config.saveErrorState(initialErrorConfig);
+  // The shell writes its migration marker on this save and never hands the Old SDK data over again, so
+  // the user has to stay in memory too: a second setup in this run would otherwise start without it.
+  if (oldSdkUser) config.loadOldSdkUser(oldSdkUser);
 
   // The code tells the shell why (`forbidden` or `network_error`) in the command's answer.
   throw Object.assign(new Error("Could not set up formbricks"), {
