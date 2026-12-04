@@ -47,6 +47,8 @@ const dockerComposeOverrideKeys = [
   "COMPOSE_ENV_FILES",
   "COMPOSE_PROFILES",
   "COMPOSE_PROJECT_NAME",
+  // Set, it makes Compose skip the fixture's .env, so a required variable fails the render first.
+  "COMPOSE_DISABLE_ENV_FILE",
 ];
 const dockerComposeTestTimeout = 30_000;
 // Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
@@ -1695,6 +1697,11 @@ x-environment: &environment
       "has no app-environment anchor to merge",
       (contents: string) => contents.replaceAll("app-environment", "web-environment"),
     ],
+    [
+      // Another service could extend it, and the rewrite would change that one too, unchecked.
+      "carries an anchor",
+      (contents: string) => contents.replace("\n  authzed-ops:\n", "\n  authzed-ops: &authzed-ops-base\n"),
+    ],
   ])("warns and leaves authzed-ops alone when it %s", (_name, customize) => {
     const original = customize(asReleased62(template()));
     expect(original).not.toBe(asReleased62(template()));
@@ -1726,6 +1733,29 @@ x-environment: &environment
     expect(readFileSync(composePath, "utf8")).toBe(original);
     expect(statSync(composePath).mode & 0o777).toBe(0o600);
     expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+
+  // A run stopped after it put the rewrite in place and before it checked it: the next run must not take the
+  // unchecked 6.3 shape as done.
+  test.each([
+    ["checks the rewrite again and keeps it", "stub", 0],
+    ["checks the rewrite again and restores the 6.2 file", "stub-failing-profile", 1],
+  ] as const)("after an interrupted run, starts again from the 6.2 file, %s", (_name, docker, status) => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(template());
+    writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
+    chmodSync(`${composePath}${backupSuffix}.unchecked`, 0o600);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, docker);
+
+    expect(result.status).toBe(status);
+    expect(result.stdout).toContain("An earlier update stopped before it checked the authzed-ops service");
+    expect(result.validations).toContain(
+      "docker compose --profile authzed-ops config formbricks authzed-ops"
+    );
+    expect(readFileSync(composePath, "utf8")).toBe(status === 0 ? template() : original);
+    expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(false);
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(status === 0);
   });
 
   dockerComposeTest(
@@ -1762,13 +1792,13 @@ x-environment: &environment
     }
   );
 
-  const runUpdate = (failProfileRender = false) => {
+  const runUpdate = (failProfileRender = false, failUpgradeCheck = false, startFrom63 = false) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
     const binDir = join(tempDir, "bin");
     const commandLog = join(tempDir, "commands.log");
     const composePath = join(installationDir, "docker-compose.yml");
-    const original = withOneClickSecrets(asReleased62(template()));
+    const original = withOneClickSecrets(startFrom63 ? template() : asReleased62(template()));
     mkdirSync(installationDir, { recursive: true });
     mkdirSync(binDir, { recursive: true });
     writeFileSync(composePath, original);
@@ -1780,6 +1810,7 @@ printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1; printf "%s" "$BINDINGS" ;;
+  *"upgrade check") [ "$FAIL_CHECK" = "1" ] && exit 3 ;;
 esac
 exit 0
 `,
@@ -1793,6 +1824,7 @@ exit 0
         ...process.env,
         COMMAND_LOG: commandLog,
         FAIL_PROFILE: failProfileRender ? "1" : "0",
+        FAIL_CHECK: failUpgradeCheck ? "1" : "0",
         BINDINGS: matchingBindings,
         PATH: `${binDir}:${process.env.PATH ?? ""}`,
       },
@@ -1818,6 +1850,24 @@ exit 0
       "docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check",
     ];
     expect(inOrder(commands, order)).toEqual(order);
+  });
+
+  // The one-click runbook says a failed check stops the update before it changes anything.
+  test("the updater puts the 6.2 file back and stops when the upgrade check fails", () => {
+    const { result, composePath, original, commands } = runUpdate(false, true);
+
+    expect(result.status).toBe(3);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(result.stdout).toContain(`Restored docker-compose.yml from docker-compose.yml${backupSuffix}.`);
+    expect(commands).not.toContain("docker compose up -d");
+  });
+
+  test("the updater leaves a file it did not rewrite alone when the upgrade check fails", () => {
+    const { result, composePath, original } = runUpdate(false, true, true);
+
+    expect(result.status).toBe(3);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(result.stdout).not.toContain("Restored");
   });
 
   test("the updater restores the file and still updates when authzed-ops does not render", () => {

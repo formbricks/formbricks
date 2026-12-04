@@ -1763,16 +1763,28 @@ authzed_ops_matches_app_bindings() {
 # docker-compose.yml of 6.3 does (ENG-1825). Upgrade preparation runs in that service, and from 6.3 it runs the
 # app's migrations, which read ENCRYPTION_KEY and the auth secret; before, the service merged only the database URL
 # and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
-# its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition, with a
-# warning. Returns 0 then too, 1 when the rewrite failed and the file is unchanged, 2 when a restore failed.
+# its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
+# on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
+# and the file is unchanged, 2 when a restore failed. Sets authzed_ops_rewrite_backup when this call rewrote it.
+#
+# The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
+# putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
+# file in the 6.3 shape is only ever accepted unchecked when this step did not write it.
 migrate_authzed_ops_environment() {
   local compose_file="${1:-docker-compose.yml}"
   local backup_file="${compose_file}.before-authzed-ops-environment"
+  local unchecked_backup="${backup_file}.unchecked"
   local temp_file="${compose_file}.tmp"
+  authzed_ops_rewrite_backup=""
 
   if [[ ! -f "$compose_file" ]]; then
     echo "❌ Cannot update the authzed-ops service because $compose_file does not exist."
     return 1
+  fi
+  if [[ -f "$unchecked_backup" ]]; then
+    echo "⚠️ An earlier update stopped before it checked the authzed-ops service it rewrote. Starting again from the file before it."
+    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+    rm -f "$unchecked_backup"
   fi
 
   # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when it
@@ -1842,7 +1854,7 @@ migrate_authzed_ops_environment() {
       if (ops_services != 1) return 4
       if (new_merge == 1 && !old_merge && !placeholder) return 3
       if (old_merge == 1 && placeholder == 1 && !new_merge && !other_merge && !other_key && !list_entries &&
-        env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
+        !ops_anchor && env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
       return 4
     }
     FNR == 1 {
@@ -1861,6 +1873,7 @@ migrate_authzed_ops_environment() {
       if (kind == "service" && in_ops) {
         ops_services++
         ops_line=FNR
+        if ($0 ~ /&[^[:space:]]+/) ops_anchor++
       }
       if (kind == "ops-child" && $0 ~ /^[ ]+env_file:/) has_env_file=1
       if (kind == "ops-child" && in_env) env_blocks++
@@ -1937,8 +1950,21 @@ migrate_authzed_ops_environment() {
       ;;
   esac
 
+  local replace_status=0
   replace_compose_files_validated "$compose_file" authzed_ops_matches_app_bindings \
-    "$compose_file" "$temp_file" "$backup_file" || return $?
+    "$compose_file" "$temp_file" "$unchecked_backup" || replace_status=$?
+  if [[ $replace_status -ne 0 ]]; then
+    # Restored already, unless the restore failed: then the backup is what the operator restores by hand.
+    [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
+    return "$replace_status"
+  fi
+  if ! mv "$unchecked_backup" "$backup_file"; then
+    echo "❌ Could not keep the backup of $compose_file. Restoring it."
+    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+    rm -f "$unchecked_backup"
+    return 1
+  fi
+  authzed_ops_rewrite_backup="$backup_file"
 
   echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."
   echo "   Backup: $backup_file"
@@ -2532,7 +2558,16 @@ update_formbricks() {
   sudo docker compose pull
   # Preparation is an explicit maintenance operation. Never run target-version
   # database migrations or schema/relationship writes against the still-running app.
-  sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check
+  local check_status=0
+  sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check || check_status=$?
+  if [[ $check_status -ne 0 ]]; then
+    # The update stops here, before changing anything: so a rewrite this run made goes back too.
+    if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
+      restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
+        echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."
+    fi
+    exit "$check_status"
+  fi
   # After the last gate that can stop the update, so the narrowing is never announced and then left unapplied:
   # the `up -d` below is what recreates the container with the new binding. A failure has already restored the
   # original files, so it never holds back the update itself, unless a restore failed too: then the files may not
