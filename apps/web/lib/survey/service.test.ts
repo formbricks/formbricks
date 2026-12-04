@@ -1469,6 +1469,44 @@ describe("Tests for updateSurvey", () => {
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });
 
+    describe("default language change", () => {
+      const withDefault = (code: string) =>
+        mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: surveyLanguage.language.code === code,
+        }));
+
+      test("refuses a default language change when the survey has responses and does not write", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("de") }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.response.count).toHaveBeenCalledWith({ where: { surveyId: mockSurveyOutput.id } });
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("does not look at responses when the default language stays the same", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+
+        await updateSurveyInternal(
+          { ...updateSurveyInput, languages: withDefault("en"), status: "draft" },
+          true
+        );
+
+        expect(prisma.response.count).not.toHaveBeenCalled();
+      });
+    });
+
     // ENG-6783: the published lock holds on the editor save and v1 PUT, which both land here.
     describe("published lock (ENG-6783)", () => {
       const choiceElement = (overrides: Record<string, unknown> = {}) => ({
