@@ -68,14 +68,22 @@ const mkJsonColumnFilter = (
   filter: Prisma.ResponseWhereInput["meta"]
 ): Prisma.ResponseWhereInput => (column === "meta" ? { meta: filter } : { variables: filter });
 
-// Negated text ops share their Prisma key with the positive op and wrap in NOT.
-const TEXT_OP_TO_PRISMA: Record<string, { key: string; negated: boolean }> = {
-  contains: { key: "string_contains", negated: false },
-  doesNotContain: { key: "string_contains", negated: true },
-  startsWith: { key: "string_starts_with", negated: false },
-  doesNotStartWith: { key: "string_starts_with", negated: true },
-  endsWith: { key: "string_ends_with", negated: false },
-  doesNotEndWith: { key: "string_ends_with", negated: true },
+// Each text op's Prisma key on a JSON path (`string_` prefixed) and on a plain column. Negated text ops share
+// their keys with the positive op and wrap in NOT.
+const TEXT_OP_TO_PRISMA: Record<
+  string,
+  {
+    jsonKey: "string_contains" | "string_starts_with" | "string_ends_with";
+    columnKey: "contains" | "startsWith" | "endsWith";
+    negated: boolean;
+  }
+> = {
+  contains: { jsonKey: "string_contains", columnKey: "contains", negated: false },
+  doesNotContain: { jsonKey: "string_contains", columnKey: "contains", negated: true },
+  startsWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: false },
+  doesNotStartWith: { jsonKey: "string_starts_with", columnKey: "startsWith", negated: true },
+  endsWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: false },
+  doesNotEndWith: { jsonKey: "string_ends_with", columnKey: "endsWith", negated: true },
 };
 
 const COMPARISON_OP_TO_PRISMA: Record<string, string> = {
@@ -160,7 +168,7 @@ const buildJsonPathCondition = (
     // The dynamic Prisma key needs one cast; the three keys above are all valid string filters.
     const filter = mkJsonColumnFilter(column, {
       path,
-      [textOp.key]: val.value,
+      [textOp.jsonKey]: val.value,
     } as Prisma.ResponseWhereInput["meta"]);
     return textOp.negated ? { NOT: filter } : filter;
   }
@@ -213,17 +221,6 @@ const buildDurationSecondsCondition = (val: TTypedFieldFilterCondition): Prisma.
   }
 };
 
-// The text ops on a plain column, where Prisma spells them without the JSON filter's `string_` prefix.
-const TEXT_OP_TO_COLUMN_FILTER: Record<string, { key: "contains" | "startsWith" | "endsWith"; negated: boolean }> =
-  {
-    contains: { key: "contains", negated: false },
-    doesNotContain: { key: "contains", negated: true },
-    startsWith: { key: "startsWith", negated: false },
-    doesNotStartWith: { key: "startsWith", negated: true },
-    endsWith: { key: "endsWith", negated: false },
-    doesNotEndWith: { key: "endsWith", negated: true },
-  };
-
 /**
  * `inviteId` filters its own text column (ADR 0079): "is set" is what separates responses that came
  * from invites from the rest. `notEquals` lets a response without an invite match, as on `meta`;
@@ -235,9 +232,9 @@ const buildInviteIdCondition = (val: TTypedFieldFilterCondition): Prisma.Respons
   if (!("value" in val) || typeof val.value !== "string") return null;
   if (val.op === "equals") return { inviteId: val.value };
   if (val.op === "notEquals") return { OR: [{ inviteId: { not: val.value } }, { inviteId: null }] };
-  const textOp = TEXT_OP_TO_COLUMN_FILTER[val.op];
+  const textOp = TEXT_OP_TO_PRISMA[val.op];
   if (!textOp) return null;
-  const filter: Prisma.ResponseWhereInput = { inviteId: { [textOp.key]: val.value } };
+  const filter: Prisma.ResponseWhereInput = { inviteId: { [textOp.columnKey]: val.value } };
   return textOp.negated ? { NOT: filter } : filter;
 };
 

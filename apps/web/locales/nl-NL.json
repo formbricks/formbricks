@@ -164,6 +164,9 @@
           "write": "Schrijven"
         },
         "needs_permission": "Vereist {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Uitnodigingslinks worden alleen getoond met schrijfrechten."
+        },
         "permissions": {
           "access_settings": "Toegangsinstellingen",
           "action_classes": "Actieklassen",

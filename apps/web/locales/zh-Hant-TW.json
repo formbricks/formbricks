@@ -164,6 +164,9 @@
           "write": "寫入"
         },
         "needs_permission": "需要{permission}:{level}。",
+        "permission_notes": {
+          "invites": "只有具備寫入權限時，才會顯示邀請連結。"
+        },
         "permissions": {
           "access_settings": "存取設定",
           "action_classes": "動作類別",

@@ -164,6 +164,9 @@
           "write": "Skriva"
         },
         "needs_permission": "Kräver {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Inbjudningslänkar visas endast med skrivbehörighet."
+        },
         "permissions": {
           "access_settings": "Åtkomstinställningar",
           "action_classes": "Åtgärdsklasser",

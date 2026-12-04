@@ -164,6 +164,9 @@
           "write": "Írás"
         },
         "needs_permission": "Szükséges engedély: {permission} ({level}).",
+        "permission_notes": {
+          "invites": "A meghívóhivatkozások kizárólag írási jogosultság birtokában jelennek meg."
+        },
         "permissions": {
           "access_settings": "Hozzáférési beállítások",
           "action_classes": "Műveletosztályok",

@@ -3,13 +3,12 @@ import type { TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import { RESPONSE_ALREADY_FINISHED_ERROR_CODE, ResponseAlreadyFinishedError } from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { updateResponseWithQuotaEvaluation } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/response";
+import { answerClientResponseUpdate } from "@/app/api/v1/client/[workspaceId]/responses/[responseId]/lib/update-answer";
 import { getContact } from "@/app/api/v2/client/[workspaceId]/responses/lib/contact";
 import type { TResponseInputV2 } from "@/app/api/v2/client/[workspaceId]/responses/types/response";
 import { responses } from "@/app/lib/api/response";
-import { sendToPipeline } from "@/app/lib/pipelines";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
-import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import {
   type TSurveyInviteAccess,
   type TSurveyInviteGateSurvey,
@@ -224,10 +223,5 @@ export const continueSurveyInviteResponse = async ({
     throw error;
   }
 
-  const { quotaFull, ...response } = updated;
-  await sendToPipeline({ event: "responseUpdated", workspaceId, surveyId: survey.id, response });
-  if (response.finished) {
-    await sendToPipeline({ event: "responseFinished", workspaceId, surveyId: survey.id, response });
-  }
-  return responses.successResponse({ id: response.id, ...createQuotaFullObject(quotaFull) }, true);
+  return answerClientResponseUpdate({ workspaceId, surveyId: survey.id, updated });
 };

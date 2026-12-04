@@ -101,7 +101,6 @@ export const updateResponseWithQuotaEvaluation = async ({
       ? await markResponseLowQualityFromSurvey(tx, updated)
       : undefined;
     const response = lowQualityMark?.response ?? updated;
-    if (locked.inviteId) await recordSurveyInviteProgress(tx, locked.inviteId, response.finished);
 
     const quotaResult = await evaluateResponseQuotas({
       surveyId: response.surveyId,
@@ -115,6 +114,10 @@ export const updateResponseWithQuotaEvaluation = async ({
       tx,
       quotaContext,
     });
+    // After the quotas: one that ends the survey finishes the response too.
+    if (locked.inviteId) {
+      await recordSurveyInviteProgress(tx, locked.inviteId, response.finished || quotaResult.shouldEndSurvey);
+    }
 
     return {
       ...response,

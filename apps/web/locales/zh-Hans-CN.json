@@ -164,6 +164,9 @@
           "write": "写入"
         },
         "needs_permission": "需要{permission}:{level}。",
+        "permission_notes": {
+          "invites": "只有具备写入权限时才会显示邀请链接。"
+        },
         "permissions": {
           "access_settings": "访问设置",
           "action_classes": "操作类别",

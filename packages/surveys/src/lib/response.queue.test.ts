@@ -89,7 +89,7 @@ describe("ResponseQueue across instances of one survey", () => {
   // ending card stayed on "Sending responses..." for good.
   test("sends an answer added to a newer instance while an older one is mid-request", async () => {
     _syncLocks.clear();
-    const state = new SurveyState("s1", null, null, "display1", null);
+    const state = new SurveyState("s1", { userId: "display1" });
     const first = new ResponseQueue(getConfig({ surveyId: "s1" }), state);
     const second = new ResponseQueue(getConfig({ surveyId: "s1" }), state);
     let finishCreate: () => void = () => {};
@@ -123,7 +123,7 @@ describe("ResponseQueue without offline persistence", () => {
   // Yielding before the flag let both send the queue head, and each shift() then dropped an unsent answer.
   test("sends each of two answers added in the same tick exactly once, in order", async () => {
     _syncLocks.clear();
-    const state = new SurveyState("s-tick", null, null, "display1", null);
+    const state = new SurveyState("s-tick", { userId: "display1" });
     state.updateResponseId("r1");
     const queue = new ResponseQueue(getConfig({ surveyId: "s-tick" }), state);
     vi.mocked(queue.api.updateResponse).mockResolvedValue(ok({}) as never);
@@ -144,7 +144,7 @@ describe("ResponseQueue across displays of one survey", () => {
   // "already finished" and be lost.
   test("a new display starts with an empty queue, the one it was built for keeps sharing", () => {
     _syncLocks.clear();
-    const state = new SurveyState("s1", null, null, "display1", null);
+    const state = new SurveyState("s1", { userId: "display1" });
     const first = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "1" }), state);
     const rebuilt = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "1" }), state);
     const next = new ResponseQueue(getConfig({ surveyId: "s1", displayKey: "2" }), state);
