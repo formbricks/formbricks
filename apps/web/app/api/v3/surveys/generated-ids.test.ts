@@ -83,7 +83,8 @@ describe("fillMissingBlockIds", () => {
   test("`existing` mints only ids nothing stored is keyed by", () => {
     const filled = fillMissingBlockIds(blockWithoutIds(), "existing", counter());
 
-    expect(idAt(filled, "")).toBeDefined();
+    // Stored data is keyed by block ids too (not-shown record, response filters, start-at links).
+    expect(idAt(filled, "")).toBeUndefined();
     expect(idAt(filled, "logic.0")).toBeDefined();
     expect(idAt(filled, "logic.0.actions.0")).toBeDefined();
     expect(idAt(filled, "elements.0.showIf")).toBeDefined();

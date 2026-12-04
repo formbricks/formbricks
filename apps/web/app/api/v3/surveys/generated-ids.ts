@@ -10,12 +10,13 @@ import { createId as createCuid } from "@paralleldrive/cuid2";
  * Two reaches, because some ids are data and some are only structure:
  *
  * - `new`: everything, for content that is new by construction — a created survey, an inserted block.
- * - `existing`: only ids nothing stored is keyed by — blocks, logic rules, condition groups,
- *   conditions, actions and validation rules. On PATCH and on a block `update`, an element, option,
- *   matrix row or column, ending or variable without its id is far more likely a dropped id than a new
- *   item, and answers, response endings and stored variable values are keyed by those ids: minting
- *   one would silently orphan collected data where the caller meant an edit. Those stay required and
- *   keep failing with the schema's message.
+ * - `existing`: only ids nothing stored is keyed by — logic rules, condition groups, conditions,
+ *   actions and validation rules. On PATCH and on a block `update`, a block, element, option, matrix
+ *   row or column, ending or variable without its id is far more likely a dropped id than a new item,
+ *   and stored data is keyed by those ids: answers, response endings and variable values, and for
+ *   blocks the not-shown record, the shown/not-shown response filters and start-at links. Minting one
+ *   would silently orphan that data where the caller meant an edit, so those stay required and keep
+ *   failing with the schema's message.
  */
 export type TV3SurveyIdReach = "new" | "existing";
 
@@ -89,13 +90,13 @@ const fillElement = (element: TRecord, reach: TV3SurveyIdReach, createId: TCreat
   return filled;
 };
 
-/** One block: its own id, its elements (and their options and rules), its logic and its show-if. */
+/** One block: its own id (`new` only), its elements (and their options and rules), its logic and show-if. */
 export const fillMissingBlockIds = (
   block: TRecord,
   reach: TV3SurveyIdReach,
   createId: TCreateId = createCuid
 ): TRecord => {
-  let filled = fillShowIf(withId(block, createId), createId);
+  let filled = fillShowIf(reach === "new" ? withId(block, createId) : block, createId);
   if (Array.isArray(filled.elements)) {
     filled = { ...filled, elements: mapRecords(filled.elements, (e) => fillElement(e, reach, createId)) };
   }
