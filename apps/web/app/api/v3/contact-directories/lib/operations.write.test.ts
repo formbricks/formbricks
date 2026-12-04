@@ -43,7 +43,7 @@ import {
 
 vi.mock("server-only", () => ({}));
 
-// The real permission, licence and service behaviour is proven by `write-operations.integration.test.ts`;
+// The real permission, licence and service behaviour is proven by `write-operations.*.integration.test.ts`;
 // here they are seams.
 vi.mock("@/app/api/v3/lib/organization-access", () => ({
   requireV3ContactDirectoriesAccess: vi.fn(),

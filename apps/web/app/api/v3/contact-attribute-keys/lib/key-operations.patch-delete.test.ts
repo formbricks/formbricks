@@ -42,7 +42,7 @@ vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
   requireV3ContactDirectoryContentsWrite: vi.fn(),
 }));
 
-// The app's key rules run against the database (`key-operations.integration.test.ts`); here the writes
+// The app's key rules run against the database (`key-operations.*.integration.test.ts`); here the writes
 // are seams and the error classes stay real.
 vi.mock("@/modules/ee/contacts/lib/contact-attribute-keys", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/ee/contacts/lib/contact-attribute-keys")>()),

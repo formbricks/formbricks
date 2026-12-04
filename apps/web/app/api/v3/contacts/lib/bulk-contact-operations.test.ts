@@ -29,7 +29,7 @@ vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
   requireV3ContactDirectoryContentsWrite: vi.fn(),
 }));
 
-// The upsert runs against the database in `bulk-operations.integration.test.ts`; here it is a seam. The
+// The upsert runs against the database in `bulk-operations.*.integration.test.ts`; here it is a seam. The
 // rows-only rule stays the real one unless a test overrides it.
 vi.mock("@/modules/ee/contacts/lib/directory-contact-bulk-upsert", async (importOriginal) => {
   const actual =

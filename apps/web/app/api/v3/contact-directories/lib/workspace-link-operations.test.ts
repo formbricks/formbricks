@@ -47,7 +47,7 @@ import {
 
 vi.mock("server-only", () => ({}));
 
-// The real permission, lock and link rules are proven by `workspace-links.integration.test.ts`; here they
+// The real permission, lock and link rules are proven by `workspace-links.*.integration.test.ts`; here they
 // are seams.
 vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findMany: vi.fn() } } }));
 vi.mock("@/app/api/v3/lib/organization-access", () => ({

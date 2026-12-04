@@ -13,7 +13,7 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
-// The FOR KEY SHARE lock itself is proven by `segment-operations.integration.test.ts`; here it is the seam.
+// The FOR KEY SHARE lock itself is proven by `segment-operations.*.integration.test.ts`; here it is the seam.
 vi.mock("@/modules/ee/contacts/segments/lib/attribute-key-use", () => ({
   lockDirectoryAttributeKeys: vi.fn(),
 }));

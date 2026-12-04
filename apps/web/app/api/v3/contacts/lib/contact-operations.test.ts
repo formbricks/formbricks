@@ -36,7 +36,7 @@ vi.mock("@/app/api/v3/lib/contact-directory-contents", () => ({
   requireV3ContactDirectoryContentsWrite: vi.fn(),
 }));
 
-// The shared writes run against the database in `contact-operations.integration.test.ts`; here they are
+// The shared writes run against the database in `contact-operations.*.integration.test.ts`; here they are
 // seams, and the error classes stay real.
 vi.mock("@/modules/ee/contacts/lib/directory-contact-writes", () => ({
   createDirectoryContact: vi.fn(),
