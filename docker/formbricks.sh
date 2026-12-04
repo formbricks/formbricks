@@ -2607,7 +2607,7 @@ update_formbricks() {
   sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check || check_status=$?
   if [[ $check_status -ne 0 ]]; then
     # The update stops here, before the running stack is touched: so a rewrite this run made goes back too, unless
-    # the file was saved again while the check ran. That edit is the operator's, and stays.
+    # the file was saved again since the rewrite (during the pull or the check). That edit is the operator's, and stays.
     if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
       if [[ "$(cksum <docker-compose.yml)" != "$authzed_ops_rewrite_cksum" ]]; then
         echo "❌ docker-compose.yml changed since this update rewrote it, so the update left it as it is. The file from before this update is $authzed_ops_rewrite_backup: reconcile the two, then run the update again."
