@@ -1469,6 +1469,118 @@ describe("Tests for updateSurvey", () => {
       expect(prisma.survey.update).not.toHaveBeenCalled();
     });
 
+    describe("default language change", () => {
+      const withDefault = (code: string) =>
+        mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: surveyLanguage.language.code === code,
+        }));
+
+      test("refuses a default language change when the survey has responses and does not write", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("de"), status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.response.count).toHaveBeenCalledWith({ where: { surveyId: mockSurveyOutput.id } });
+        // Refused before the transaction, so a targeting edit in the same save is not left committed.
+        expect(prisma.$transaction).not.toHaveBeenCalled();
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("compares language ids, so a payload cannot hide a change behind a copied language code", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // German's id marked as the default, carrying English's code.
+        const forged = mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: surveyLanguage.language.code === "de",
+          language: { ...surveyLanguage.language, code: "en" },
+        }));
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: forged, status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("refuses a draft payload that lists languages but marks none as the default", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // Every flag false: the write would clear the stored default.
+        const noDefault = mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: false,
+        }));
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: noDefault, status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("refuses in the transaction when the stored default moved after the save read the survey", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // The payload keeps English, but a concurrent save has made German the stored default.
+        vi.mocked(prisma.surveyLanguage.findFirst).mockResolvedValueOnce({
+          languageId: mockSurveyLanguages[1].language.id,
+        } as never);
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("en"), status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
+      test("does not look at responses when the default language stays the same", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.survey.update, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+
+        await updateSurveyInternal(
+          { ...updateSurveyInput, languages: withDefault("en"), status: "draft" },
+          true
+        );
+
+        expect(prisma.response.count).not.toHaveBeenCalled();
+      });
+    });
+
     // ENG-6783: the published lock holds on the editor save and v1 PUT, which both land here.
     describe("published lock (ENG-6783)", () => {
       const choiceElement = (overrides: Record<string, unknown> = {}) => ({
