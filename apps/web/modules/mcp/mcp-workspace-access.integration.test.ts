@@ -500,7 +500,9 @@ describe("organization & workspace access on MCP calls", () => {
 
     test("an Owner's grant selecting one workspace can't link into one that holds contacts", async () => {
       // The grant can't carry Contact directories write, so the tool refuses before the operation (and its
-      // link gate) runs: the hole is closed one layer earlier for grants. The test below covers the gate.
+      // link gate) runs: the hole is closed one layer earlier for grants. The test below shows a grant
+      // covering the organization passes the gate; the gate's refusals are in directory-link-access.test.ts
+      // and workspace-links.populated-directory.integration.test.ts.
       await setAccess(
         setup,
         { access: "workspaces", workspaceIds: [setup.inside.workspaceId] },

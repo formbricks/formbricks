@@ -2201,7 +2201,7 @@ describe("Segment Service Tests", () => {
     const keysFound = (...keys: string[]) =>
       vi.mocked(prisma.$queryRaw).mockResolvedValueOnce(keys.map((key) => ({ key })) as never);
     const lockedKeys = () => vi.mocked(prisma.$queryRaw).mock.calls.at(-1)?.slice(1);
-    /** The segment row the write rewrites, read `FOR UPDATE` before its keys: `stored` is what it holds now. */
+    /** The segment row the write rewrites, read `FOR NO KEY UPDATE` before its keys: `stored` is what it holds now. */
     const segmentRowHolds = (stored: unknown) =>
       vi.mocked(prisma.$queryRaw).mockResolvedValueOnce([{ filters: stored }] as never);
     const rowLock = () => vi.mocked(prisma.$queryRaw).mock.calls[0];

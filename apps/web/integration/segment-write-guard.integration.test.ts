@@ -6,9 +6,11 @@ import type { TBaseFilters } from "@formbricks/types/segment";
 import { V3SurveyTargetingChangedError, setV3SurveySegmentFilters } from "@/app/api/v3/surveys/targeting";
 import { assertV3OwnSegmentNotNestedElsewhere } from "@/app/api/v3/surveys/targeting";
 import {
+  createDefaultAttributeKeys,
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -214,6 +216,60 @@ describe("updateSegment's connected-survey guard (ENG-7269)", () => {
       updateSegment(unreferenced.id, { description: "allowed" }, { connectedSurveyIds: [] })
     ).resolves.toMatchObject({ description: "allowed" });
   });
+});
+
+describe("updateSegment's lock on the segment row (ENG-7746)", () => {
+  // A filter write holds the keys its filters name, so the directory needs the `email` key they read.
+  beforeEach(async () => {
+    await createDefaultAttributeKeys(directoryId);
+  });
+
+  /**
+   * A survey save that points a survey at the segment holds the survey's row and takes the segment's row
+   * `FOR KEY SHARE` (the foreign key). A filter write that connects the same survey holds the segment's row
+   * and then waits for the survey's. Locked `FOR UPDATE`, the segment row refuses that key-share lock and
+   * the two deadlock (40P01); locked `FOR NO KEY UPDATE`, the survey save goes through and the write
+   * connects the survey after it commits.
+   */
+  test("a filter write connecting a survey doesn't deadlock with a save pointing that survey at it", async () => {
+    const surveyId = await createSurvey("Pointed at Control", "workspace", ownerId);
+    const next = attributeFilters("next@example.com");
+    let write: Promise<unknown> | undefined;
+
+    const save = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+        write = updateSegment(ids.control, { filters: next, surveys: [surveyId] });
+        // The write holds the segment's row and waits here for the survey's.
+        await waitForBlockOn(tx);
+        await tx.survey.update({ where: { id: surveyId }, data: { segmentId: ids.control } });
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    await expect(save).resolves.toBeUndefined();
+    await expect(write).resolves.toMatchObject({ filters: next });
+    expect(
+      await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { segmentId: true } })
+    ).toEqual({ segmentId: ids.control });
+  }, 60_000);
+
+  test("still makes a second write of the segment wait", async () => {
+    const second = attributeFilters("second@example.com");
+    let write: Promise<unknown> | undefined;
+    const first = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Segment" WHERE "id" = ${ids.control} FOR NO KEY UPDATE`;
+        write = updateSegment(ids.control, { filters: second });
+        // Throws if the second write never queues behind this one.
+        await waitForBlockOn(tx);
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    await expect(first).resolves.toBeUndefined();
+    await expect(write).resolves.toMatchObject({ filters: second });
+  }, 60_000);
 });
 
 describe("deleteSegment's reference guard (ENG-7269)", () => {
