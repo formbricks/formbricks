@@ -1,0 +1,10 @@
+{
+  "$schema": "https://docs.oneleet.com/code-security/oneleetignore.schema.json",
+  "ignores": [
+    {
+      "pathPatterns": ["apps/web/i18n.lock"],
+      "reason": "Lingo.dev's generated lockfile: translation key paths mapped to 32-hex content hashes. A key such as need_slack_or_discord_notifications matches the discord-client-secret rule's shape; nothing in the file is a credential."
+    }
+  ],
+  "version": 1
+}
