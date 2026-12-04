@@ -11,6 +11,7 @@ import type { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { inlineSurveyEmbeddedFields, selectSurveyEmbeddedDataLinks } from "@/lib/embedded-data/survey-fields";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
+import { hasLogUnsafeCharacters } from "@/lib/utils/strings";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { type TSurveyInviteContactRef, resolveSurveyInviteContacts } from "./contacts";
 import {
@@ -128,23 +129,32 @@ export type TCreateSurveyInvitesResult =
 
 const rowPath = (index: number) => `invites[${index}]`;
 
-/** Control characters (C0, DEL, C1) and the Unicode line and paragraph separators. */
-const isControlCharacter = (codePoint: number): boolean =>
-  codePoint <= 0x1f ||
-  (codePoint >= 0x7f && codePoint <= 0x9f) ||
-  codePoint === 0x2028 ||
-  codePoint === 0x2029;
-
 /** Why an external reference is refused, or null. Refused, never trimmed: a reference is an exact key. */
-const externalReferenceProblem = (reference: string): string | null => {
+const externalReferenceIssue = (reference: string, path: string): InvalidParam | null => {
+  const name = `${path}.externalReference`;
   const length = [...reference].length;
   if (length < 1 || length > SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH) {
-    return `An external reference is 1 to ${SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH} characters; this one is ${length}.`;
+    return {
+      name,
+      reason: `An external reference is 1 to ${SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH} characters; this one is ${length}.`,
+      code: "limit_exceeded",
+    };
   }
-  if ([...reference].some((character) => isControlCharacter(character.codePointAt(0) ?? 0))) {
-    return "An external reference can't contain control characters.";
+  // Control characters, line separators and bidirectional overrides: what can fake or reorder text.
+  if (hasLogUnsafeCharacters(reference)) {
+    return {
+      name,
+      reason: "An external reference can't contain control characters or bidirectional marks.",
+      code: "forbidden_identifier",
+    };
   }
-  if (reference.trim() !== reference) return "An external reference can't start or end with a space.";
+  if (reference.trim() !== reference) {
+    return {
+      name,
+      reason: "An external reference can't start or end with a space.",
+      code: "forbidden_identifier",
+    };
+  }
   return null;
 };
 
@@ -172,8 +182,8 @@ const referenceIssue = (
   firstRowOfReference: Map<string, number>
 ): InvalidParam | null => {
   const path = rowPath(index);
-  const problem = externalReferenceProblem(reference);
-  if (problem) return { name: `${path}.externalReference`, reason: problem, code: "limit_exceeded" };
+  const problem = externalReferenceIssue(reference, path);
+  if (problem) return problem;
   const first = firstRowOfReference.get(reference);
   if (first === undefined) {
     firstRowOfReference.set(reference, index);

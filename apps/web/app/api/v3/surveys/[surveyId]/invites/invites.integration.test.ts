@@ -410,6 +410,13 @@ describe("limits at their boundary", () => {
       "invites[3].externalReference",
     ]);
     expect(over.body.invalid_params[0].reason).toContain(String(SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH));
+    // A length is a limit; a control character or an edge space is a reference that can't be used.
+    expect(over.body.invalid_params.map((param: { code?: string }) => param.code)).toEqual([
+      "limit_exceeded",
+      "limit_exceeded",
+      "forbidden_identifier",
+      "forbidden_identifier",
+    ]);
   });
 
   test(`Embedded Data of ${SURVEY_INVITE_EMBEDDED_DATA_MAX_BYTES} bytes is taken, one more byte is refused`, async () => {
