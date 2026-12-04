@@ -159,6 +159,7 @@ const createMockCurrentResponse = (overrides: Partial<MockCurrentResponse> = {})
   contactId: null,
   ingestFlags: null,
   calBookings: null,
+  inviteId: null,
   notShown: null,
   ...overrides,
 });

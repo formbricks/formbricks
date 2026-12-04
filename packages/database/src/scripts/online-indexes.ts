@@ -46,6 +46,10 @@ export const ONLINE_INDEXES: readonly OnlineIndex[] = [
     unique: true,
   },
   { name: "Workspace_contactDirectoryId_idx", table: "Workspace", columns: ["contactDirectoryId"] },
+  // Survey invites (ENG-7789, ADR 0071): built concurrently by its own migration,
+  // 20261204120002_add_response_invite_id_unique_index. Listed so an interrupted build, which leaves an
+  // INVALID index that the migration's `IF NOT EXISTS` would skip on a retry, is rebuilt here.
+  { name: "Response_inviteId_key", table: "Response", columns: ["inviteId"], unique: true },
 ];
 
 const quote = (identifier: string): string => `"${identifier.replaceAll('"', '""')}"`;
