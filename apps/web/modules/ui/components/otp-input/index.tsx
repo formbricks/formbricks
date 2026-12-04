@@ -2,6 +2,8 @@ import React, { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/cn";
 import { Input } from "@/modules/ui/components/input";
+import { getPastedCode } from "./pasted-code";
+import { getTabbableIndex } from "./tabbable-index";
 
 export type OTPInputProps = {
   readonly value: string;
@@ -10,6 +12,10 @@ export type OTPInputProps = {
   readonly containerClassName?: string;
   readonly inputBoxClassName?: string;
   readonly disabled?: boolean;
+  /** Set on every digit box, so a screen reader announces the error state on whichever box has focus. */
+  readonly "aria-invalid"?: boolean;
+  /** IDs of the hint and error text, set on every digit box for the same reason. */
+  readonly "aria-describedby"?: string;
 };
 
 const RE_DIGIT = /^\d+$/;
@@ -21,6 +27,8 @@ export const OTPInput = ({
   containerClassName,
   inputBoxClassName,
   disabled,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: OTPInputProps) => {
   const { t } = useTranslation();
   const valueItems = useMemo(() => {
@@ -54,6 +62,14 @@ export const OTPInput = ({
       previousElementSibling.focus();
     }
   };
+  // A pasted or autofilled code. Focus moves to the last box, not off the field, so Enter still submits the
+  // form. After React has rendered the digits: earlier boxes are still empty in the DOM now, and
+  // `inputOnFocus` would send focus back to the first of them.
+  const fillWithCode = (code: string, target: HTMLElement) => {
+    onChange(code);
+    const lastBox = target.parentElement?.lastElementChild as HTMLInputElement | null | undefined;
+    requestAnimationFrame(() => lastBox?.focus());
+  };
   const inputOnChange = (e: React.ChangeEvent<HTMLInputElement>, idx: number) => {
     const target = e.target;
     let targetValue = target.value.trim();
@@ -85,10 +101,17 @@ export const OTPInput = ({
 
       focusToNextInput(target);
     } else if (targetValueLength === valueLength) {
-      onChange(targetValue);
-
-      target.blur();
+      fillWithCode(targetValue, target);
     }
+  };
+  // A paste is read from the clipboard rather than from the box: the change handler sees only what fits in
+  // `maxLength` and rejects anything not all digits, so `123 456` or a paste over selected text would be
+  // lost or cut short. Text that holds no code of this length pastes as usual.
+  const inputOnPaste = (e: React.ClipboardEvent<HTMLInputElement>) => {
+    const code = getPastedCode(e.clipboardData.getData("text"), valueLength);
+    if (code === null) return;
+    e.preventDefault();
+    fillWithCode(code, e.currentTarget);
   };
   const inputOnKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     const { key } = e;
@@ -116,6 +139,12 @@ export const OTPInput = ({
 
     focusToPrevInput(target);
   };
+  // Roving tabindex (WAI-ARIA APG, composite widgets): only the box being filled is in the tab order, so
+  // Tab enters the group there and the next Tab leaves it; the arrow keys move inside. With every box
+  // tabbable, Tab from an empty first box landed on the second, which `inputOnFocus` sends straight back:
+  // a keyboard trap (WCAG 2.1.2) that kept keyboard users from the controls after the code.
+  const tabbableIndex = getTabbableIndex(valueItems);
+
   const inputOnFocus = (e: React.FocusEvent<HTMLInputElement>) => {
     const { target } = e;
 
@@ -150,7 +179,11 @@ export const OTPInput = ({
             inputBoxClassName
           )}
           value={digit}
+          tabIndex={idx === tabbableIndex ? 0 : -1}
+          aria-invalid={ariaInvalid || undefined}
+          aria-describedby={ariaDescribedBy}
           onChange={(e) => inputOnChange(e, idx)}
+          onPaste={inputOnPaste}
           onKeyDown={inputOnKeyDown}
           onFocus={inputOnFocus}
           disabled={disabled}

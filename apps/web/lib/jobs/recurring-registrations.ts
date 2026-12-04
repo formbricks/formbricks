@@ -8,6 +8,7 @@ import {
   type TRecurringBackgroundJobSchedule,
   type TRecurringJobKey,
   type TResponsePipelineJobData,
+  type TTwoFactorSessionRevocationJobData,
   type TWebhookDeliveryJobData,
   type TWorkflowHttpRequestDeliveryJobData,
   type TWorkflowRunJobData,
@@ -24,6 +25,7 @@ import {
   OAUTH_CLIENT_CLEANUP_INTERVAL_MS,
   processOauthClientCleanupJob,
 } from "@/modules/auth/lib/oauth-client-cleanup";
+import { processTwoFactorSessionRevocationJob } from "@/modules/auth/lib/two-factor-session-revocation-job";
 import { DELETION_CLEANUP_DRAIN_INTERVAL_MS } from "@/modules/deletion-cleanup/lib/constants";
 import { processDeletionCleanupDrainJob } from "@/modules/deletion-cleanup/lib/process-deletion-cleanup-drain-job";
 import {
@@ -257,6 +259,9 @@ export const getJobHandlerOverrides = (): JobHandlerOverrides => ({
     toJobHandlerOverride<TAttachmentExportJobData>(processAttachmentExportJob),
   [ONE_SHOT_JOB_NAMES.responsePipeline]:
     toJobHandlerOverride<TResponsePipelineJobData>(processResponsePipelineJob),
+  [ONE_SHOT_JOB_NAMES.twoFactorSessionRevocation]: toJobHandlerOverride<TTwoFactorSessionRevocationJobData>(
+    processTwoFactorSessionRevocationJob
+  ),
   [ONE_SHOT_JOB_NAMES.webhookDelivery]:
     toJobHandlerOverride<TWebhookDeliveryJobData>(processWebhookDeliveryJob),
   [ONE_SHOT_JOB_NAMES.workflowRun]: toJobHandlerOverride<TWorkflowRunJobData>(processWorkflowRunJob),

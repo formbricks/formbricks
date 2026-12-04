@@ -43,6 +43,20 @@ describe("@formbricks/cache cacheKeys", () => {
       });
     });
 
+    describe("twoFactor namespace", () => {
+      test("should create the per-user 2FA operation lock key", () => {
+        expect(createCacheKey.twoFactor.operationLock("user-123")).toBe(
+          "fb:two_factor:user-123:operation_lock"
+        );
+      });
+
+      test("should create the per-user 2FA removal proof key", () => {
+        expect(createCacheKey.twoFactor.removalProof("user-123")).toBe(
+          "fb:two_factor:user-123:removal_proof"
+        );
+      });
+    });
+
     describe("organization namespace", () => {
       test("should create organization billing key", () => {
         const key = createCacheKey.organization.billing("org-123");

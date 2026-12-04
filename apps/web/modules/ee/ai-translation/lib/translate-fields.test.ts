@@ -328,7 +328,7 @@ describe("translateFields", () => {
     await expect(translateFields({ ...baseInput, fields })).rejects.toThrow("provider failed");
   });
 
-  // ENG-3720: a rejection from here reaches the server action client, which writes a thrown error whole
+  // ENG-3720: a rejection from here reaches the route wrapper, which writes a thrown error whole
   // to the logs and to Sentry — and an AI SDK error carries the survey text and the model's translation.
   test.each(LEAKY_AI_ERRORS)("rethrows a failure with %s without what the call carried", async (_, build) => {
     const error = build();

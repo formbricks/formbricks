@@ -8,11 +8,10 @@ import { can } from "@/lib/authorization";
  * ENG-1737 moved this off a role-name test. It used to deny the `member` role by name, which let
  * `billing` through — that role is neither an owner nor a manager, but it is also not a member, so
  * the negative test missed it. `organization.manage` is defined as exactly owner + manager, which is
- * what this action's own error message has always claimed.
+ * what the recheck's own error message has always claimed.
  *
  * Membership is established separately from the capability so a caller outside the organization keeps
- * reporting as a non-member rather than as an insufficient one. It lives here, outside the action, so
- * it can be tested without the `authenticatedActionClient` wrapper.
+ * reporting as a non-member rather than as an insufficient one.
  *
  * @throws AuthenticationError when the user holds no membership in the organization.
  * @throws OperationNotAllowedError when the user is a member but may not manage the organization.

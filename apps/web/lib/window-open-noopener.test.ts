@@ -68,7 +68,7 @@ const findWindowOpenCalls = (fileName: string, source: string): TWindowOpenCall[
   return calls;
 };
 
-// Collected at module load, as `use-server-exports.test.ts` does, so the file walk doesn't count against
+// Collected at module load, so the file walk doesn't count against
 // the per-test timeout under coverage. Only files that mention the call are parsed.
 const appWindowOpenCalls = listSourceFiles(webRoot).flatMap((file) => {
   const source = fs.readFileSync(file, "utf8");

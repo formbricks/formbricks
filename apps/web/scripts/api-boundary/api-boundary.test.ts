@@ -8,24 +8,21 @@ import {
   normalizePathParams,
   readHandlers,
   readPublicBundlePaths,
-  stripComments,
+  readServerActions,
 } from "./scan";
 
 /**
  * The API boundary guard (ENG-1668, ENG-3984). The dashboard talks to the backend over HTTP: public routes
  * under `/api/v3` (documented, API-key capable), internal ones under `/api/internal` (session or pre-login
- * only, never documented). These checks keep new code on that side of the line while the remaining server
- * actions are migrated.
- *
- * The two ratchets only ever fail on an increase, so a PR elsewhere that removes actions or imports passes
- * without touching this file. Lower the baselines when a migration lands, to lock the progress in.
+ * only, never documented). These checks keep new code on that side of the line. The last server actions
+ * moved onto internal routes with the 2FA settings (ENG-1825), so none may come back.
  */
 
-/** Server actions left to migrate, inline ones included. Only ever lower this. */
-const SERVER_ACTION_BASELINE = 4;
+/** Server actions, inline ones included. None are left; keep it at 0. */
+const SERVER_ACTION_BASELINE = 0;
 
-/** Client modules that still call a server action directly. Only ever lower this. */
-const CLIENT_ACTION_IMPORTER_BASELINE = 4;
+/** Client modules that call a server action directly. None are left; keep it at 0. */
+const CLIENT_ACTION_IMPORTER_BASELINE = 0;
 
 const INTERNAL_AUTH_MODES = new Set(["session", "none"]);
 
@@ -97,13 +94,211 @@ export const GET = withV3ApiWrapper({ handler });`)
     ]);
   });
 
-  test("strips comments without touching strings or line numbers", () => {
-    const source = `const url = "https://example.com"; // trailing\n/* a\nb */ const x = '/*';`;
-    const stripped = stripComments(source);
-    expect(stripped).toContain(`"https://example.com"`);
-    expect(stripped).toContain(`'/*'`);
-    expect(stripped).not.toContain("trailing");
-    expect(stripped.split("\n")).toHaveLength(source.split("\n").length);
+  test("reads a handler after strings and regular expressions holding comment openers", () => {
+    expect(
+      route(`const url = "https://example.com"; const x = '/*'; const p = /[/*]/;
+export const GET = withV3ApiWrapper({ auth: "session", handler });`)
+    ).toEqual([{ method: "GET", usesWrapper: true, authMode: "session" }]);
+  });
+
+  test("reads an auth mode it can't see literally as unknown", () => {
+    expect(route(`export const GET = withV3ApiWrapper({ auth: mode, handler });`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
+    expect(route(`export const GET = withV3ApiWrapper({ ...options, handler });`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
+    expect(route(`export const GET = withV3ApiWrapper(options);`)).toEqual([
+      { method: "GET", usesWrapper: true, authMode: "unknown" },
+    ]);
+  });
+});
+
+describe("the server action scan", () => {
+  test('counts every export of a "use server" module, whatever builds it', () => {
+    const source = `"use server";
+// export const commented = async () => {};
+export const viaClient = authenticatedActionClient.action(async () => {});
+export const arrow = async () => {};
+export async function declared() {}
+export default async function fallback() {}
+export { listed, original as renamed };`;
+    expect(readServerActions(source)).toEqual([
+      "viaClient",
+      "arrow",
+      "declared",
+      "fallback",
+      "listed",
+      "renamed",
+    ]);
+  });
+
+  test("counts anonymous default exports, and sees the directive under a header comment", () => {
+    expect(readServerActions(`"use server";\nexport default async () => {};`)).toEqual(["default"]);
+    expect(readServerActions(`"use server";\nexport default async function () {}`)).toEqual(["default"]);
+    expect(
+      readServerActions(`/**\n * Header.\n */\n"use server";\nexport const save = async () => {};`)
+    ).toEqual(["save"]);
+  });
+
+  test("counts exports that are indented", () => {
+    expect(
+      readServerActions(
+        `"use server";\n  export async function save() {}\n\texport default async () => {};\n  export { listed as renamed };`
+      )
+    ).toEqual(["save", "default", "renamed"]);
+  });
+
+  test("counts actions whose names start with $", () => {
+    expect(readServerActions(`"use server";\nexport const $save = async () => {};`)).toEqual(["$save"]);
+    expect(readServerActions(`"use server";\nexport default async function $go() {}`)).toEqual(["$go"]);
+  });
+
+  test("a regular expression holding /* or // doesn't hide the exports after it", () => {
+    const source = `"use server";
+const punctuation = /[/*]/;
+const slashes = /\\/\\//g;
+export async function save(value: string) {
+  return punctuation.test(value) || slashes.test(value);
+}`;
+    expect(readServerActions(source)).toEqual(["save"]);
+  });
+
+  test("a comment between an operator and a regular expression doesn't hide it", () => {
+    expect(
+      readServerActions(`"use server";\nconst p = /* c */ /[/*]/;\nexport async function save() {}`)
+    ).toEqual(["save"]);
+    expect(
+      readServerActions(`"use server";\nconst p = // c\n  /[/*]/;\nexport async function save() {}`)
+    ).toEqual(["save"]);
+  });
+
+  test.each([
+    ["a JSX closing tag", `const el = <b>x</b>; // /*`],
+    ["a non-null assertion", `const half = total! / 2; // /*`],
+    ["a postfix increment", `const half = i++ / 2; // /*`],
+    ["a property named like a keyword", `const half = a.in / 2; // /*`],
+    ["a division", `const half = total / 2; // /* not a comment opener`],
+    ["a regular expression after a keyword", `function f(x) { return /[/*]/.test(x); }`],
+    ["a regular expression after a negation", `if (!/[/*]/.test(x)) {}`],
+    ["a regular expression after for-of", `for (const [a] of /[/*]/.exec(s) ?? []) {}`],
+    ["`of` as a name, dividing", `const of = 8;\nconst half = of / 2; const punctuation = /[/*]/;`],
+    ["`of` as a name after a block", `const of = 8;\nif (true) {} of / 2; const punctuation = /[/*]/;`],
+  ])("%s doesn't hide the export after it", (_name, code) => {
+    expect(readServerActions(`"use server";\n${code}\nexport async function save() {}`)).toEqual(["save"]);
+  });
+
+  test("a directive written as a JSX expression isn't an inline action", () => {
+    expect(readServerActions(`export const Help = () => <code>{"use server"}</code>;`)).toEqual([]);
+  });
+
+  test("a regular expression holding a directive and braces isn't an inline action", () => {
+    expect(readServerActions(`export const matcher = /\\{"use server";\\}/;`)).toEqual([]);
+  });
+
+  test("an inline directive ended by a line break, not a semicolon, still counts", () => {
+    expect(readServerActions(`const save = async () => {\n  "use server"\n  return 1\n}`)).toEqual([
+      "inline action at line 2",
+    ]);
+  });
+
+  test("a string that isn't at the start of a function body isn't a directive", () => {
+    expect(readServerActions(`async function save() {\n  const a = 1;\n  "use server";\n}`)).toEqual([]);
+    expect(readServerActions(`const a = 1;\n"use server";\nexport async function save() {}`)).toEqual([]);
+  });
+
+  test('type-only exports of a "use server" module are not actions', () => {
+    expect(
+      readServerActions(
+        `"use server";\nexport type T = string;\nexport interface I {}\nexport type { U } from "./u";\nexport async function save() {}`
+      )
+    ).toEqual(["save"]);
+  });
+
+  test("counts exports that follow another statement on the same line", () => {
+    expect(readServerActions(`"use server"; export const save = async () => {};`)).toEqual(["save"]);
+    expect(
+      readServerActions(
+        `"use server";\nconst a = 1; export default async () => {};\nfunction b() {} export { b as renamed };`
+      )
+    ).toEqual(["default", "renamed"]);
+  });
+
+  test("counts inline actions in other modules, and nothing else", () => {
+    const source = `export const helper = () => 1;
+export async function Page() {
+  async function save() {
+    "use server";
+  }
+}`;
+    expect(readServerActions(source)).toEqual(["inline action at line 4"]);
+  });
+
+  test("counts an inline action whose directive shares a line with the function's opening brace", () => {
+    expect(
+      readServerActions(`export async function Page() { async function save() { "use server"; } }`)
+    ).toEqual(["inline action at line 1"]);
+    expect(readServerActions(`const save = async () => {'use server'\n  return 1;\n};`)).toEqual([
+      "inline action at line 1",
+    ]);
+  });
+
+  test("counts an inline action whose directive follows another directive", () => {
+    expect(readServerActions(`async function save() {\n  "use no memo";\n  "use server";\n}`)).toEqual([
+      "inline action at line 3",
+    ]);
+  });
+
+  test("doesn't count an inline action quoted inside a string or a template", () => {
+    expect(readServerActions(`const example = 'async function save() { "use server"; }';`)).toEqual([]);
+    expect(
+      readServerActions('const doc = `\nasync function save() {\n  "use server";\n}\n`;\nexport const x = 1;')
+    ).toEqual([]);
+  });
+
+  test("counts an inline action inside a template's interpolation, and none in the template's text", () => {
+    expect(readServerActions('const value = `${async () => {\n  "use server";\n  return 1;\n}}`;')).toEqual([
+      "inline action at line 2",
+    ]);
+    expect(
+      readServerActions(
+        'const value = `a ${`b ${{ c: 1 }.c}`} "use server" ${x}`;\nasync function save() {\n  "use server";\n}'
+      )
+    ).toEqual(["inline action at line 3"]);
+  });
+
+  test("a template holding comment openers and braces doesn't hide the export after it", () => {
+    expect(
+      readServerActions(
+        "\"use server\";\nconst a = `x ${b /* c */ ? `y` : '}'} // z`; // c\nexport async function save() {}"
+      )
+    ).toEqual(["save"]);
+  });
+
+  test('doesn\'t count an export quoted inside a template in a "use server" module', () => {
+    expect(
+      readServerActions(
+        '"use server";\nconst sample = `\nexport const sample = 1;\nexport { a as b };\n`;\nexport async function save() {}'
+      )
+    ).toEqual(["save"]);
+  });
+
+  test("an apostrophe in JSX text doesn't hide an inline action on a later line", () => {
+    expect(
+      readServerActions(`<p>Don't</p>;\nasync function save() {\n  "use server";\n}\n<p>It's</p>`)
+    ).toEqual(["inline action at line 3"]);
+  });
+
+  test("still reads a directive after another directive, and the line it sits on", () => {
+    expect(
+      readServerActions(`const doc = "a\\nb";\nasync function save() {\n  'use no memo';\n  "use server";\n}`)
+    ).toEqual(["inline action at line 4"]);
+  });
+
+  test("doesn't count a \"use server\" string that isn't a directive", () => {
+    expect(readServerActions(`const flags = { "use server": true };\nconst label = "use server";`)).toEqual(
+      []
+    );
   });
 });
 
