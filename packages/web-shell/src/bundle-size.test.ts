@@ -19,8 +19,15 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 31,500 by the SDK Core review fixes (31,441 B gz, same margin and rounding): the saved
  * workspace's expiry swap for the old JS Core (~150 B), the `var formbricks` guard (~70 B), and SDK Core's
  * fixed log texts and malformed-command answer (~110 B).
+ *
+ * Raised to 31,600 by the shell review fixes (31,571 B gz, to the next 100): a delayed survey called off
+ * on logout and on a user switch, Embedded Data kept in order behind a queued user change, and the queue
+ * drop the iOS `cleanup` uses (~70 B together).
+ *
+ * Raised to 31,700 by the one-server-per-run rule (31,698 B gz, to the next 100): a setup for another app
+ * URL origin is refused, with its error text (~120 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 31_500;
+const WEB_SHELL_MAX_GZIP_BYTES = 31_700;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

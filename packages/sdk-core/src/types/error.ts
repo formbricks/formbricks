@@ -66,6 +66,11 @@ export interface NotSetupError {
   message: string;
 }
 
+export interface InvalidInputError {
+  code: "invalid_input";
+  message: string;
+}
+
 export interface InvalidCodeError {
   code: "invalid_code";
   message: string;

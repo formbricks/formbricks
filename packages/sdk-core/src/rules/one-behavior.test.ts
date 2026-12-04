@@ -581,6 +581,52 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
     expect(harness.shownSurveyIds()).toEqual(["survey-1", "survey-1"]);
   });
 
+  const OTHER_SERVER = "https://eu.formbricks.test";
+  const APP_URL_CHANGED = "The app URL changed. Restart the app to use the new server.";
+
+  test.each([
+    ["a forced setup", { force: true }],
+    ["a setup that would be ignored", {}],
+  ])("%s for another app URL origin is refused, and the running state stays", async (_, extra) => {
+    const harness = await setUpIdentified([makeSurvey({ segment: SEGMENT })]);
+    const requestCount = harness.requests().length;
+    const saved = harness.lastSaved();
+
+    expect(await harness.run("setup", { ...SETUP, appUrl: OTHER_SERVER, ...extra })).toEqual({
+      type: "command.result",
+      id: expect.any(String) as string,
+      error: { code: "invalid_input", message: APP_URL_CHANGED },
+    });
+
+    expect(harness.logs("error")).toContain(APP_URL_CHANGED);
+    expect(harness.requests()).toHaveLength(requestCount);
+    expect(harness.lastSaved()).toEqual(saved);
+    await harness.run("track", { code: "checkout" });
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
+  test("after a failed first setup, a setup for another app URL origin is refused too", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start();
+    expect(await harness.run("setup", SETUP, 60_000)).toMatchObject({ error: { code: "network_error" } });
+
+    expect(await harness.run("setup", { ...SETUP, appUrl: OTHER_SERVER, force: true })).toMatchObject({
+      error: { code: "invalid_input", message: APP_URL_CHANGED },
+    });
+    expect(harness.requests().filter((request) => request.url.startsWith(OTHER_SERVER))).toEqual([]);
+  });
+
+  test("the same origin with another path or a trailing slash is the same server", async () => {
+    const harness = await setUpIdentified([]);
+
+    for (const appUrl of [`${APP_URL}/`, `${APP_URL}/formbricks`, "HTTPS://App.Formbricks.test"]) {
+      expect(await harness.run("setup", { ...SETUP, appUrl, force: true }), appUrl).toMatchObject({
+        ok: true,
+      });
+    }
+  });
+
   test("force with the same values fetches the workspace and the user again", async () => {
     const harness = await setUpIdentified([]);
     const environmentCalls = harness.requests(isEnvironmentRequest).length;

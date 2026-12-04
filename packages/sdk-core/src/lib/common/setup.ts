@@ -13,6 +13,7 @@ import { UpdateQueue } from "@/lib/user/update-queue";
 import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
 import { type TConfig, type TConfigInput, type TLegacyConfig, type TUserState } from "@/types/config";
 import {
+  type InvalidInputError,
   type MissingFieldError,
   type MissingPersonError,
   type NetworkError,
@@ -401,6 +402,13 @@ const checkErrorState = (
   return "continue";
 };
 
+/** The scheme, host and port of an app URL, without `URL` (not in the runtime baseline). */
+const originOf = (appUrl: string): string =>
+  (/^[^:/?#]+:\/\/[^/?#]*/.exec(appUrl)?.[0] ?? appUrl).toLowerCase();
+
+/** The origin of the first setup this SDK Core ran, set up or not. A new run starts a new SDK Core. */
+let firstOrigin: string | null = null;
+
 /** The workspace and app URL setup names, or the field that's missing. */
 const resolveTarget = (configInput: TConfigInput): Result<TSetupTarget, MissingFieldError> => {
   const logger = Logger.getInstance();
@@ -425,6 +433,7 @@ const resolveTarget = (configInput: TConfigInput): Result<TSetupTarget, MissingF
     return err({ code: "missing_field", field: "appUrl" });
   }
 
+  firstOrigin ??= originOf(configInput.appUrl);
   return ok({ appUrl: configInput.appUrl, workspaceId: effectiveId });
 };
 
@@ -472,8 +481,24 @@ const usersToCarry = (
   return { migratedUser, oldSdkUser };
 };
 
+type TSetupInput = TConfigInput | (TConfigInput & { userId: string; attributes: Record<string, string> });
+
+/**
+ * One server per run: the saved state, the queued user updates and the shell's checks all belong to the
+ * first one, so a setup for another origin is refused. Another path on the same origin is the same server.
+ */
 export const setup = async (
-  configInput: TConfigInput | (TConfigInput & { userId: string; attributes: Record<string, string> })
+  configInput: TSetupInput
+): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError | InvalidInputError>> => {
+  const { appUrl } = configInput;
+  if (firstOrigin === null || !appUrl || originOf(appUrl) === firstOrigin) return runSetup(configInput);
+  const message = "The app URL changed. Restart the app to use the new server.";
+  Logger.getInstance().error(message);
+  return err({ code: "invalid_input", message });
+};
+
+const runSetup = async (
+  configInput: TSetupInput
 ): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError>> => {
   const isDebug = isDebugEnabled();
   const logger = Logger.getInstance();
