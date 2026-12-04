@@ -1758,6 +1758,35 @@ x-environment: &environment
     expect(existsSync(`${composePath}${backupSuffix}`)).toBe(status === 0);
   });
 
+  test("after an interrupted run, leaves a file changed since alone and stops", () => {
+    const original = asReleased62(template());
+    const edited = `${template()}# edited by hand\n`;
+    const composePath = writeCompose(edited);
+    writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub");
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`${composePath} has changed since`);
+    expect(readFileSync(composePath, "utf8")).toBe(edited);
+    expect(readFileSync(`${composePath}${backupSuffix}.unchecked`, "utf8")).toBe(original);
+    expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+
+  test("after a run stopped before its rewrite was in place, rewrites the file as usual", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(original);
+    writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub");
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).not.toContain("An earlier update stopped");
+    expect(readFileSync(composePath, "utf8")).toBe(template());
+    expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(false);
+    expect(readFileSync(`${composePath}${backupSuffix}`, "utf8")).toBe(original);
+  });
+
   dockerComposeTest(
     "restores the 6.2 file when an override gives the app a key authzed-ops would not get, without printing it",
     () => {

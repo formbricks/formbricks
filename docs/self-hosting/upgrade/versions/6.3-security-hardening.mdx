@@ -23,9 +23,9 @@ reconnected.
 
 - **`ENCRYPTION_KEY` must be set when the migration runs.** It refuses to start without the key while there are
   tokens to encrypt. Keep the same key you already use for Notion and the rest of Formbricks.
-- **During a rolling upgrade, pods of the previous version can't use the encrypted tokens.** Their Slack, Google
-  Sheets and Airtable deliveries fail until they are replaced; nothing is disconnected or deleted, and the next
-  response delivers normally once only 6.3 pods serve. Upgrade during a quiet period if a missed delivery matters.
+- **Pods of the previous version can't use the encrypted tokens.** Stop them before 6.3 serves, as
+  [Before you upgrade](#before-you-upgrade) also requires for two-factor authentication. One left running fails its Slack, Google Sheets and Airtable deliveries until it is
+  replaced; nothing is disconnected or deleted, and the next response delivers normally once only 6.3 pods serve.
 
 - **Rolling back is one-way for these integrations.** A version before 6.3 can't read an encrypted token, and the
   upgrade encrypts all of them. If you go back after upgrading, reconnect Slack, Google Sheets and Airtable in each

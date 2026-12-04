@@ -1769,7 +1769,8 @@ authzed_ops_matches_app_bindings() {
 #
 # The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
 # putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
-# file in the 6.3 shape is only ever accepted unchecked when this step did not write it.
+# file in the 6.3 shape is only ever accepted unchecked when this step did not write it. It restores it only over
+# the file that run wrote: a file changed since is left alone, and the step stops with the file unchanged (1).
 migrate_authzed_ops_environment() {
   local compose_file="${1:-docker-compose.yml}"
   local backup_file="${compose_file}.before-authzed-ops-environment"
@@ -1780,11 +1781,6 @@ migrate_authzed_ops_environment() {
   if [[ ! -f "$compose_file" ]]; then
     echo "❌ Cannot update the authzed-ops service because $compose_file does not exist."
     return 1
-  fi
-  if [[ -f "$unchecked_backup" ]]; then
-    echo "⚠️ An earlier update stopped before it checked the authzed-ops service it rewrote. Starting again from the file before it."
-    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
-    rm -f "$unchecked_backup"
   fi
 
   # Reads the file twice: the first pass decides, the second writes. Exits 0 when it rewrote the service, 3 when it
@@ -1925,6 +1921,29 @@ migrate_authzed_ops_environment() {
       exit (merges == 1 && removed_keys == 1 && (has_env_file || env_file_added == 1)) ? 0 : 1
     }
   '
+
+  if [[ -f "$unchecked_backup" ]]; then
+    # Puts back only what that run wrote. A file changed since (by hand, say) is the operator's to reconcile.
+    local rewritten_status=0
+    if cp -p "$unchecked_backup" "$temp_file"; then
+      awk "$rewrite_program" "$unchecked_backup" "$unchecked_backup" >"$temp_file" || rewritten_status=$?
+    else
+      rewritten_status=1
+    fi
+    if cmp -s "$unchecked_backup" "$compose_file"; then
+      # Stopped before the rewrite was put in place: the file is still the one before it.
+      rm -f "$temp_file" "$unchecked_backup"
+    elif [[ $rewritten_status -eq 0 ]] && cmp -s "$temp_file" "$compose_file"; then
+      rm -f "$temp_file"
+      echo "⚠️ An earlier update stopped before it checked the authzed-ops service it rewrote. Starting again from the file before it."
+      restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+      rm -f "$unchecked_backup"
+    else
+      rm -f "$temp_file"
+      echo "❌ An earlier update stopped before it checked the authzed-ops service it rewrote, and $compose_file has changed since. Compare it with $unchecked_backup, keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+      return 1
+    fi
+  fi
 
   # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
   if ! cp -p "$compose_file" "$temp_file"; then
@@ -2561,7 +2580,7 @@ update_formbricks() {
   local check_status=0
   sudo docker compose --profile authzed-ops run --rm --no-deps authzed-ops upgrade check || check_status=$?
   if [[ $check_status -ne 0 ]]; then
-    # The update stops here, before changing anything: so a rewrite this run made goes back too.
+    # The update stops here, before the running stack is touched: so a rewrite this run made goes back too.
     if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
       restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
         echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."
