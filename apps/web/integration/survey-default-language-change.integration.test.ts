@@ -86,21 +86,23 @@ const storedDefaultCode = async (): Promise<string | undefined> =>
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
- * Wait until a backend is blocked on a lock, so a test releases its competing transaction only once the
- * save under test has actually requested the lock. Time alone would also pass if the save were slow.
- * `advisory` waits for the save lock; omitted, any ungranted lock counts, such as a row lock.
+ * Wait until a backend is blocked by the transaction running on backend `holderPid`, so a test releases
+ * its competing transaction only once the save under test is waiting for exactly that one. Time alone
+ * would also pass if the save were slow, and any other waiting lock could satisfy a looser check.
  */
-const waitUntilBlockedOnLock = async (locktype?: "advisory"): Promise<void> => {
+const waitUntilBlockedBy = async (holderPid: number): Promise<void> => {
   for (let attempt = 0; attempt < 200; attempt += 1) {
-    const [{ waiting }] = locktype
-      ? await prisma.$queryRaw<{ waiting: bigint }[]>`
-          SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted AND locktype = 'advisory'`
-      : await prisma.$queryRaw<{ waiting: bigint }[]>`
-          SELECT count(*) AS waiting FROM pg_locks WHERE NOT granted`;
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: bigint }[]>`
+      SELECT count(*) AS waiting FROM pg_stat_activity WHERE ${holderPid}::int = ANY(pg_blocking_pids(pid))`;
     if (Number(waiting) > 0) return;
     await pause(25);
   }
-  throw new Error("The save never blocked on the lock it was expected to wait for.");
+  throw new Error("The save never blocked on the transaction it was expected to wait for.");
+};
+
+const backendPid = async (tx: Pick<typeof prisma, "$queryRaw">): Promise<number> => {
+  const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS pid`;
+  return pid;
 };
 
 describe("a default language change on save", () => {
@@ -149,26 +151,26 @@ describe("a default language change on save", () => {
     const responseMayCommit = new Promise<void>((resolve) => {
       releaseResponse = resolve;
     });
-    let responseInserted: () => void = () => undefined;
-    const inserted = new Promise<void>((resolve) => {
+    let responseInserted: (pid: number) => void = () => undefined;
+    const inserted = new Promise<number>((resolve) => {
       responseInserted = resolve;
     });
 
     // The response row exists in this transaction but is not committed: the count cannot see it.
     const responseTransaction = prisma.$transaction(async (tx) => {
       await tx.response.create({ data: { surveyId } });
-      responseInserted();
+      responseInserted(await backendPid(tx));
       await responseMayCommit;
     });
 
     try {
-      await inserted;
+      const responsePid = await inserted;
       // Without the row lock the save would count zero responses and finish instead of waiting.
       const saveOutcome = updateSurveyInternal(withDefault(survey, "de"), true).then(
         () => "saved",
         (error: Error) => error.message
       );
-      await waitUntilBlockedOnLock();
+      await waitUntilBlockedBy(responsePid);
 
       releaseResponse();
       await responseTransaction;
@@ -191,14 +193,14 @@ describe("a default language change on save", () => {
     const otherMayCommit = new Promise<void>((resolve) => {
       releaseOther = resolve;
     });
-    let otherHolds: () => void = () => undefined;
-    const holding = new Promise<void>((resolve) => {
+    let otherHolds: (pid: number) => void = () => undefined;
+    const holding = new Promise<number>((resolve) => {
       otherHolds = resolve;
     });
 
     const other = prisma.$transaction(async (tx) => {
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${"survey-language:" + surveyId}))`;
-      otherHolds();
+      otherHolds(await backendPid(tx));
       await otherMayCommit;
       await tx.surveyLanguage.updateMany({ where: { surveyId }, data: { default: false } });
       await tx.surveyLanguage.updateMany({
@@ -209,13 +211,13 @@ describe("a default language change on save", () => {
     });
 
     try {
-      await holding;
+      const otherPid = await holding;
       const saveOutcome = updateSurveyInternal(withDefault(survey, "en"), true).then(
         () => "saved",
         (error: Error) => error.message
       );
       // Only now has the save read the survey with default `en` and asked for the save lock.
-      await waitUntilBlockedOnLock("advisory");
+      await waitUntilBlockedBy(otherPid);
 
       releaseOther();
       await other;
