@@ -52,6 +52,7 @@ const useBranchingStepDefaults = () => {
         sampleVariables: webhook?.sample?.variables ?? null,
         survey: resolveBoundTriggerSurvey(authoringContext, definition),
         stepContext: toStepVariableContext(samples),
+        isContactsEnabled: authoringContext?.isContactsEnabled ?? false,
       });
       const fallback = isResponseCompletedTrigger(definition?.trigger) ? "response.answer" : undefined;
       return {

@@ -15,6 +15,7 @@ import { TTag } from "@formbricks/types/tags";
 import { TUser, TUserLocale } from "@formbricks/types/user";
 import type { TResponseToolbarState } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/components/ResponseToolbar";
 import { ResponseTable } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/components/ResponseTable";
+import { withLinkedResponse } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/linked-response";
 import { getReservedColumnValues } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/utils";
 import type { TOutcomeActions } from "@/modules/analysis/response-outcome/lib/outcome";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
@@ -37,6 +38,12 @@ interface ResponseDataViewProps {
   /** Creatives open this survey: its table then shows "Opened by creative" by default. */
   isOpenedByCreatives: boolean;
   outcomeActions: TOutcomeActions;
+  /**
+   * A response a response link opened (ADR 0089): its card is open on load, also when the list doesn't
+   * hold it. Closing the card hands it back through `onLinkedResponseClosed`.
+   */
+  linkedResponse?: TResponseWithQuotas | null;
+  onLinkedResponseClosed?: () => void;
 }
 
 // Helper function to format array values to record with specified keys
@@ -137,19 +144,32 @@ export const ResponseDataView: React.FC<Readonly<ResponseDataViewProps>> = ({
   toolbar,
   isOpenedByCreatives,
   outcomeActions,
+  linkedResponse = null,
+  onLinkedResponseClosed,
 }) => {
-  const [selectedResponseId, setSelectedResponseId] = React.useState<string | null>(null);
-  const setSelectedResponseIdTransition = React.useCallback((id: string | null) => {
-    React.startTransition(() => setSelectedResponseId(id));
-  }, []);
+  const [selectedResponseId, setSelectedResponseId] = React.useState<string | null>(
+    linkedResponse?.id ?? null
+  );
+  const setSelectedResponseIdTransition = React.useCallback(
+    (id: string | null) => {
+      if (id === null) onLinkedResponseClosed?.();
+      React.startTransition(() => setSelectedResponseId(id));
+    },
+    [onLinkedResponseClosed]
+  );
   const data = mapResponsesToTableData(responses, survey, locale);
+  // The card steps through the list; a linked response the list doesn't hold comes first.
+  const cardResponses = React.useMemo(
+    () => withLinkedResponse(responses, linkedResponse),
+    [responses, linkedResponse]
+  );
 
   return (
     <div className="w-full">
       <ResponseTable
         data={data}
         survey={survey}
-        responses={responses}
+        responses={cardResponses}
         user={user}
         environmentTags={environmentTags}
         isReadOnly={isReadOnly}

@@ -19,8 +19,9 @@
  * importing the catalog back into it would close the cycle immediately.
  *
  * The cost is one duplicated list, and `embedded-data-resolver.test.ts` pays it down: an anti-drift
- * test asserts this set is exactly the catalog's names lowercased, so an entry added to one and not
- * the other fails the suite rather than shipping an unguarded name.
+ * test asserts this set is exactly the catalog's names plus {@link WORKFLOW_RESPONSE_VALUE_NAMES},
+ * lowercased, so an entry added to one and not the other fails the suite rather than shipping an
+ * unguarded name.
  *
  * **This is not `RESERVED_DECLARED_FIELD_NAMES`, and must never be merged into it.** That set is also
  * the capture-refusal list read by `getHiddenFieldsFromSearchParams`
@@ -30,6 +31,16 @@
  * survey nobody changed. These names are refused at *authoring* time only; whatever an existing
  * survey already declares keeps working, and keeps winning inside that survey.
  */
+/**
+ * The two response values only Workflows read (ADR 0089): the response's contact's ID and a link that
+ * opens the response in Formbricks. They are not catalog entries, because no table column, export or
+ * filter shows them, but a Response completed run reads them as `response.<name>` beside the
+ * catalog's, so a new survey field can't take their names either. Kept here, in this leaf, for the
+ * same reason as the list below; the workflows module that reads them is keyed by this tuple.
+ */
+export const WORKFLOW_RESPONSE_VALUE_NAMES = ["contactId", "responseLink"] as const;
+export type TWorkflowResponseValueName = (typeof WORKFLOW_RESPONSE_VALUE_NAMES)[number];
+
 export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set([
   "source",
   "url",
@@ -69,4 +80,6 @@ export const RESERVED_FIELD_NAMES: ReadonlySet<string> = new Set([
   // Opened by creative, stamped by the ingest routes (ENG-4001).
   "openedbycreativeid",
   "openedbycreativename",
+  // Read only by Workflows, not catalog entries (ADR 0089).
+  ...WORKFLOW_RESPONSE_VALUE_NAMES.map((name) => name.toLowerCase()),
 ]);

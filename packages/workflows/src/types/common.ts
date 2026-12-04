@@ -56,7 +56,7 @@ export const ZWorkflowDataRef = z
       .string()
       .min(1)
       .describe(
-        `Variable path in the run context: payload.<path>, steps.<stepId>.status, steps.<stepId>.body.<path> or response.<questionId>, at most ${MAX_WORKFLOW_VARIABLE_PATH_LENGTH} characters. Segments __proto__, prototype and constructor are refused.`
+        `Variable path in the run context: payload.<path>, steps.<stepId>.status, steps.<stepId>.body.<path> or response.<name>, at most ${MAX_WORKFLOW_VARIABLE_PATH_LENGTH} characters. On a Response completed run, response.<name> is a question's answer, an Embedded Data field or a built-in value: responseId, surveyId, responseLink, contactId, startedAt, finishedAt, durationSeconds, country, browser, os, deviceType, openedByCreativeId and openedByCreativeName (timestamps in UTC, the duration a number; contactId only with the contacts licence), and the URL, language and other Survey info fields. A survey's own field with a built-in name wins. Segments __proto__, prototype and constructor are refused.`
       ),
     fallback: z
       .string()

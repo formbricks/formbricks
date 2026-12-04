@@ -13,4 +13,6 @@ export interface TWorkflowEmailAuthoringContext {
   userEmail: string;
   mailFrom: string;
   locale: TUserLocale;
+  /** The organization has the contacts licence: the @ picker then lists `response.contactId` (ADR 0076). */
+  isContactsEnabled: boolean;
 }
