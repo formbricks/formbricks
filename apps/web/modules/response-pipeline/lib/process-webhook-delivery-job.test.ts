@@ -596,10 +596,13 @@ describe("buildWebhookDeliveryBody inviteId", () => {
     expect(body.data.inviteId).toBe("cmb1wz7pd000ajl08xyz12345");
   });
 
-  test.each([null, undefined])("is null without an invite, also for a job queued before the key (%s)", (inviteId) => {
-    const body = JSON.parse(buildWebhookDeliveryBody({ ...data, inviteId }));
+  test.each([null, undefined])(
+    "is null without an invite, also for a job queued before the key (%s)",
+    (inviteId) => {
+      const body = JSON.parse(buildWebhookDeliveryBody({ ...data, inviteId }));
 
-    expect(Object.keys(body.data)).toContain("inviteId");
-    expect(body.data.inviteId).toBeNull();
-  });
+      expect(Object.keys(body.data)).toContain("inviteId");
+      expect(body.data.inviteId).toBeNull();
+    }
+  );
 });

@@ -935,7 +935,10 @@ describe("Response Utils", () => {
       [{ op: "isSet" } as const, { inviteId: { not: null } }],
       [{ op: "isNotSet" } as const, { inviteId: null }],
       [{ op: "equals", value: "clin1" } as const, { inviteId: "clin1" }],
-      [{ op: "notEquals", value: "clin1" } as const, { OR: [{ inviteId: { not: "clin1" } }, { inviteId: null }] }],
+      [
+        { op: "notEquals", value: "clin1" } as const,
+        { OR: [{ inviteId: { not: "clin1" } }, { inviteId: null }] },
+      ],
       [{ op: "startsWith", value: "clin" } as const, { inviteId: { startsWith: "clin" } }],
       [{ op: "doesNotContain", value: "x" } as const, { NOT: { inviteId: { contains: "x" } } }],
     ])("inviteId filters its own column: %o", (condition, expected) => {

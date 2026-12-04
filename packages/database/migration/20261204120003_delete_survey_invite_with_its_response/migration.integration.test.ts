@@ -31,7 +31,9 @@ describe.runIf(databaseUrl)("survey invite delete trigger against PostgreSQL", (
   const client = new Client(databaseUrl ? getPgConnectionConfig(databaseUrl) : undefined);
 
   const ids = async (table: "SurveyInvite" | "Response") =>
-    (await client.query<{ id: string }>(`SELECT "id" FROM "${table}" ORDER BY "id"`)).rows.map(({ id }) => id);
+    (await client.query<{ id: string }>(`SELECT "id" FROM "${table}" ORDER BY "id"`)).rows.map(
+      ({ id }) => id
+    );
 
   beforeAll(async () => {
     await client.connect();
@@ -67,7 +69,9 @@ describe.runIf(databaseUrl)("survey invite delete trigger against PostgreSQL", (
   });
 
   test("one statement deleting finished and unfinished responses takes exactly their invites", async () => {
-    await client.query(`DELETE FROM "Response" WHERE "id" IN ('resp_finished', 'resp_unfinished', 'resp_plain')`);
+    await client.query(
+      `DELETE FROM "Response" WHERE "id" IN ('resp_finished', 'resp_unfinished', 'resp_plain')`
+    );
 
     expect(await ids("SurveyInvite")).toEqual(["inv_kept", "inv_unanswered"]);
     expect(await ids("Response")).toEqual(["resp_kept"]);
@@ -92,6 +96,11 @@ describe.runIf(databaseUrl)("survey invite delete trigger against PostgreSQL", (
   test("a delete that removes no response with an invite leaves every invite", async () => {
     await client.query(`DELETE FROM "Response" WHERE "id" = 'resp_plain'`);
 
-    expect(await ids("SurveyInvite")).toEqual(["inv_finished", "inv_kept", "inv_unanswered", "inv_unfinished"]);
+    expect(await ids("SurveyInvite")).toEqual([
+      "inv_finished",
+      "inv_kept",
+      "inv_unanswered",
+      "inv_unfinished",
+    ]);
   });
 });

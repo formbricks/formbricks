@@ -250,7 +250,7 @@ export const getResponse = reactCache(
       }
 
       return mapResponsePrismaToResponse(responsePrisma);
-  } catch (error) {
+    } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         throw new DatabaseError(error.message);
       }

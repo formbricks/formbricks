@@ -40,7 +40,13 @@ let surveyId: string;
 
 const seedSurvey = async (workspaceId: string): Promise<string> => {
   const survey = await prisma.survey.create({
-    data: { name: "Delivery feedback", type: "link", status: "inProgress", workspaceId, visibility: "workspace" },
+    data: {
+      name: "Delivery feedback",
+      type: "link",
+      status: "inProgress",
+      workspaceId,
+      visibility: "workspace",
+    },
     select: { id: true },
   });
   await synchronizeAuthzedIntegrationFixture();

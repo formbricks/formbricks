@@ -114,9 +114,9 @@ describe("API v3 responses", () => {
     expect(filtered.status).toBe(200);
     expect(filtered.body.data.map((row: { id: string }) => row.id)).toEqual([fromInvite]);
     expect(filtered.body.data[0]).not.toHaveProperty("inviteId");
-    expect(
-      filtered.body.data[0].embeddedData.map((entry: { name: string }) => entry.name)
-    ).not.toContain("inviteId");
+    expect(filtered.body.data[0].embeddedData.map((entry: { name: string }) => entry.name)).not.toContain(
+      "inviteId"
+    );
   });
 
   test("an inviteId that is no ID is refused", async () => {
@@ -187,7 +187,13 @@ describe("the webhook body", () => {
     if (!response) throw new Error("response not found");
     await processResponsePipelineJob(
       { event: "responseUpdated", response, workspaceId: owner.workspaceId, surveyId },
-      { attempt: 1, maxAttempts: 3, jobId: "pipeline-job", jobName: "response-pipeline.process", queueName: "q" }
+      {
+        attempt: 1,
+        maxAttempts: 3,
+        jobId: "pipeline-job",
+        jobName: "response-pipeline.process",
+        queueName: "q",
+      }
     );
     const [payload] = vi.mocked(enqueueWebhookDeliveryJob).mock.calls[0];
     return JSON.parse(buildWebhookDeliveryBody(payload));
