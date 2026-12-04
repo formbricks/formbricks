@@ -15,14 +15,20 @@ import {
 } from "@/integration/contact-directory-fixture";
 import { sessionOf } from "@/integration/dashboards-fixture";
 import { resetDb } from "@/integration/reset-db";
-import { PRIVATE_SEGMENT_NESTED_MESSAGE } from "@/modules/ee/contacts/segments/lib/helper";
+import {
+  PRIVATE_SEGMENT_NESTED_MESSAGE,
+  assertNoAddedPrivateSegmentReferences,
+} from "@/modules/ee/contacts/segments/lib/helper";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
 /**
- * ENG-7756 against real Postgres and SpiceDB: workspaces A and B share contact directory D, and each has
- * an app survey with its own private targeting segment. A writer of A alone may not nest B's private
- * segment in a segment through the internal segment routes (create, update, copy), as it may not nest A's
- * own; the refusal is the same either way. A tree that already holds such a reference stays saveable.
+ * ENG-7756 against real Postgres and SpiceDB: workspaces A and B share contact directory D, and C, in the
+ * same organization, has no directory yet (a previous-release pod made it); each has an app survey with its
+ * own private targeting segment. A writer of A alone may not nest B's private segment in a segment through
+ * the internal segment routes (create, update, copy), as it may not nest A's own, nor C's, which joins D
+ * with its id when C does; the refusal is the same either way. A tree that already holds such a reference
+ * stays saveable. In a file of its own, not `segment-shared-directory`: it drives the route operations, so
+ * it needs a writer's session and SpiceDB.
  */
 
 vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
@@ -31,13 +37,15 @@ vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
 }));
 
 const ids = {
+  organization: "",
   workspaceA: "",
-  workspaceB: "",
+  workspaceC: "",
   directory: "",
   writerA: "",
   surveyA: "",
   privateA: "",
   privateB: "",
+  privateC: "",
 };
 
 const attribute = (value: string): TBaseFilters => [
@@ -109,6 +117,22 @@ const insertSharedSegment = async (filters: TBaseFilters): Promise<string> =>
 const storedFilters = async (segmentId: string) =>
   JSON.stringify((await prisma.segment.findUniqueOrThrow({ where: { id: segmentId } })).filters);
 
+/** An app survey of the workspace with its own private targeting segment, titled with the survey's id. */
+const surveyWithPrivateSegment = async (workspaceId: string) => {
+  const survey = await prisma.survey.create({
+    data: { name: "Survey", type: "app", status: "inProgress", workspaceId },
+    select: { id: true },
+  });
+  const segment = await createSegment({
+    workspaceId,
+    title: survey.id,
+    isPrivate: true,
+    filters: attribute("pro"),
+    surveyId: survey.id,
+  });
+  return { surveyId: survey.id, segmentId: segment.id };
+};
+
 const expectRefusal = async (response: Response) => {
   expect(response.status).toBe(422);
   expect(await response.json()).toMatchObject({ detail: PRIVATE_SEGMENT_NESTED_MESSAGE });
@@ -117,10 +141,17 @@ const expectRefusal = async (response: Response) => {
 beforeEach(async () => {
   await resetDb();
   const organization = await prisma.organization.create({ data: { name: "ENG-7756 Org" } });
+  ids.organization = organization.id;
   const a = await createWorkspaceWithContactDirectory(organization.id, "A");
   ids.workspaceA = a.workspaceId;
   ids.directory = a.directoryId;
-  ids.workspaceB = await createWorkspaceOnContactDirectory(organization.id, a.directoryId, "B");
+  const workspaceB = await createWorkspaceOnContactDirectory(organization.id, a.directoryId, "B");
+  ids.workspaceC = (
+    await prisma.workspace.create({
+      data: { name: "C", organizationId: organization.id },
+      select: { id: true },
+    })
+  ).id;
   await prisma.contactAttributeKey.create({
     data: {
       key: "plan",
@@ -143,25 +174,9 @@ beforeEach(async () => {
     data: { permission: "readWrite", teamId: team.id, workspaceId: a.workspaceId },
   });
 
-  // One app survey per workspace, each with its own private targeting segment (titled with its id).
-  for (const [workspaceId, segmentKey] of [
-    [ids.workspaceA, "privateA"],
-    [ids.workspaceB, "privateB"],
-  ] as const) {
-    const survey = await prisma.survey.create({
-      data: { name: "Survey", type: "app", status: "inProgress", workspaceId },
-      select: { id: true },
-    });
-    if (workspaceId === ids.workspaceA) ids.surveyA = survey.id;
-    const segment = await createSegment({
-      workspaceId,
-      title: survey.id,
-      isPrivate: true,
-      filters: attribute("pro"),
-      surveyId: survey.id,
-    });
-    ids[segmentKey] = segment.id;
-  }
+  ({ surveyId: ids.surveyA, segmentId: ids.privateA } = await surveyWithPrivateSegment(ids.workspaceA));
+  ({ segmentId: ids.privateB } = await surveyWithPrivateSegment(workspaceB));
+  ({ segmentId: ids.privateC } = await surveyWithPrivateSegment(ids.workspaceC));
 
   await synchronizeAuthzedIntegrationFixture();
 }, 120_000);
@@ -172,6 +187,16 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
     await expectRefusal(await createShared(nesting(ids.privateB)));
 
     expect(await prisma.segment.count({ where: { isPrivate: false } })).toBe(0);
+  });
+
+  test("create refuses the private segment of a workspace with no directory yet", async () => {
+    // C's private segment has no directory now, and joins D with its id when C joins D.
+    expect(await prisma.segment.findUniqueOrThrow({ where: { id: ids.privateC } })).toMatchObject({
+      isPrivate: true,
+      directoryId: null,
+    });
+
+    await expectRefusal(await createShared(nesting(ids.privateC)));
   });
 
   test("update refuses adding B's private segment, and keeps the stored filters", async () => {
@@ -205,5 +230,56 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
 
     expect(response.status).toBe(200);
     expect(await storedFilters(segmentId)).toContain(ids.privateB);
+  });
+});
+
+describe("ENG-7756: which private segments the guard counts", () => {
+  const refuses = (segmentId: string, workspaceId: string) =>
+    expect(assertNoAddedPrivateSegmentReferences(nesting(segmentId), [], workspaceId)).rejects.toThrow(
+      PRIVATE_SEGMENT_NESTED_MESSAGE
+    );
+
+  test("a workspace with no directory may not nest a private segment of a directory", async () => {
+    // It would bring the nesting segment into D with its id on joining D.
+    await refuses(ids.privateB, ids.workspaceC);
+  });
+
+  test("a private segment left in the directory with no workspace of origin still counts", async () => {
+    // As a deleted workspace, or one that left the directory, leaves its rows.
+    const orphan = await prisma.segment.create({
+      data: {
+        title: createId(),
+        isPrivate: true,
+        filters: attribute("pro"),
+        workspaceId: null,
+        directoryId: ids.directory,
+      },
+      select: { id: true },
+    });
+
+    await refuses(orphan.id, ids.workspaceA);
+  });
+
+  test("a private segment of another directory is accepted, as it can never reach D", async () => {
+    // Survey copy carries such references across directories; nothing moves a segment between directories.
+    const { workspaceId: workspaceE } = await createWorkspaceWithContactDirectory(ids.organization, "E");
+    const { segmentId: privateE } = await surveyWithPrivateSegment(workspaceE);
+
+    await expect(
+      assertNoAddedPrivateSegmentReferences(nesting(privateE), [], ids.workspaceA)
+    ).resolves.toBeUndefined();
+  });
+
+  test("another organization's private segment is accepted as an unknown id", async () => {
+    const other = await prisma.organization.create({ data: { name: "Other Org" } });
+    const { workspaceId: otherWorkspace } = await createWorkspaceWithContactDirectory(other.id, "Other");
+    const { segmentId: otherPrivate } = await surveyWithPrivateSegment(otherWorkspace);
+
+    await expect(
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA)
+    ).resolves.toBeUndefined();
+    await expect(
+      assertNoAddedPrivateSegmentReferences(nesting(createId()), [], ids.workspaceA)
+    ).resolves.toBeUndefined();
   });
 });

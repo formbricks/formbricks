@@ -23,7 +23,7 @@ import {
   getOtherWorkspaceSurveyIds,
   getSegmentInWorkspace,
   getSegmentsByIds,
-  hasPrivateSegmentInDirectory,
+  hasReachablePrivateSegment,
   isNestedByAnotherSegment,
 } from "@/modules/ee/contacts/segments/lib/segments";
 import {
@@ -103,14 +103,16 @@ export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string):
  * survey's own targeting, written by that survey's save with `survey.write` on that survey alone; nested in
  * another segment, that save would change the audience of every survey on the nesting segment.
  *
- * Any private segment of the workspace's contact directory counts, whichever workspace's survey it targets
- * (ENG-7756). Only references the write adds are checked, against `storedFilters` (the tree being replaced,
- * or none for a new one), so a tree that already holds such a reference stays saveable. Takes a raw tree:
- * the survey draft path checks one that can fail the schema. One query for every added reference.
+ * Any private segment that shares, or can come to share, a contact directory with the workspace's segments
+ * counts, whichever workspace's survey it targets (`hasReachablePrivateSegment`, ENG-7756). Only references
+ * the write adds are checked, against `storedFilters` (the tree being replaced, or none for a new one), so a
+ * tree that already holds such a reference stays saveable. Takes a raw tree: the survey draft path checks
+ * one that can fail the schema. One query for every added reference.
  *
  * Read before the write, not in its transaction, and no race lets a reference through: a shared segment is
- * never made private (`assertPrivateSegmentKeepsOwnSurvey`) and a private segment is only ever made with a
- * new id, so an id that passed can't name a private segment by the time the write lands.
+ * never made private (`assertPrivateSegmentKeepsOwnSurvey`), a private segment is only ever made with a new
+ * id, and the only move between directories (a directoryless workspace joining one) is already counted.
+ * So an id that passed can't name a private segment the nesting segment can reach by the time it lands.
  * @throws {InvalidInputError} When an added reference names a private segment
  */
 export const assertNoAddedPrivateSegmentReferences = async (
@@ -126,9 +128,9 @@ export const assertNoAddedPrivateSegmentReferences = async (
   );
   if (added.length === 0) return;
 
-  // ENG-7756: any private segment of the directory, not only those the workspace sees: another workspace's
-  // is its survey's targeting all the same. The refusal doesn't say whose segment it is.
-  if (await hasPrivateSegmentInDirectory(added, workspaceId, client)) {
+  // ENG-7756: not only the private segments the workspace sees: another workspace's is its survey's
+  // targeting all the same. The refusal doesn't say whose segment it is.
+  if (await hasReachablePrivateSegment(added, workspaceId, client)) {
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_MESSAGE);
   }
 };
