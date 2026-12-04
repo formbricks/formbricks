@@ -1,12 +1,10 @@
 "use client";
 
-import Image from "next/image";
 import { type ChangeEvent, type ReactNode, useId, useRef, useState } from "react";
 import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type { TAllowedFileExtension } from "@formbricks/types/storage";
 import { cn } from "@/lib/cn";
-import { isExternalImageSrc } from "@/lib/image-hosts";
 import { showFileUploadErrorToast } from "@/modules/storage/file-upload-error";
 import { Button } from "@/modules/ui/components/button";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
@@ -165,21 +163,33 @@ export const KitImageSlot = ({
   );
 };
 
-/** A kit field's label with its short hint after it. */
+/**
+ * A kit field's label with its description on its own line under it, the way the editor's other fields
+ * (Roundness, the colors) set theirs. `id` names the label alone; the description is the field's
+ * description.
+ */
 export const KitFieldLabel = ({
   id,
+  descriptionId,
   label,
-  hint,
-}: Readonly<{ id?: string; label: string; hint?: string }>) => (
-  <span id={id} className="flex items-baseline gap-1.5 text-sm font-medium text-slate-700">
-    {label}
-    {hint ? <span className="text-xs font-normal text-slate-400">{hint}</span> : null}
-  </span>
+  description,
+}: Readonly<{ id?: string; descriptionId?: string; label: string; description?: string }>) => (
+  <div>
+    <span id={id} className="block text-sm font-medium text-slate-800">
+      {label}
+    </span>
+    {description ? (
+      <p id={descriptionId} className="text-xs text-slate-500">
+        {description}
+      </p>
+    ) : null}
+  </div>
 );
 
 interface KitImageInputProps {
   label: string;
-  hint: string;
+  /** What the image is and its size, under the label. */
+  description: string;
   specText: string;
   imageAlt: string;
   url: string | null;
@@ -202,7 +212,7 @@ interface KitImageInputProps {
 /** One kit image (favicon or link preview image): upload, replace or remove it. Saved with the kit. */
 export const KitImageInput = ({
   label,
-  hint,
+  description,
   specText,
   imageAlt,
   url,
@@ -218,6 +228,7 @@ export const KitImageInput = ({
 }: Readonly<KitImageInputProps>) => {
   const { t } = useTranslation();
   const labelId = useId();
+  const descriptionId = useId();
   const { upload, isUploading } = useKitImageUpload({
     allowedFileExtensions,
     maxSizeMb,
@@ -230,17 +241,17 @@ export const KitImageInput = ({
   });
 
   return (
-    <fieldset aria-labelledby={labelId} className="space-y-1.5">
-      <KitFieldLabel id={labelId} label={label} hint={hint} />
+    <fieldset aria-labelledby={labelId} aria-describedby={descriptionId} className="space-y-2">
+      <KitFieldLabel id={labelId} descriptionId={descriptionId} label={label} description={description} />
       <KitImageSlot
         image={
           url ? (
-            <Image
+            // A plain img: a kit image can be on any host (v3 and the upgrade accept any http(s) URL),
+            // and next/image throws for a host outside the optimizer's allowlist.
+            // eslint-disable-next-line @next/next/no-img-element -- any host, see above
+            <img
               src={url}
               alt={imageAlt}
-              width={shape === "square" ? 56 : 224}
-              height={shape === "square" ? 56 : 117}
-              unoptimized={isExternalImageSrc(url)}
               className={cn(
                 "rounded-lg border bg-white",
                 shape === "square" ? "size-14 object-contain p-1" : "aspect-[1.91/1] w-56 object-cover"

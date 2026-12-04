@@ -1,13 +1,11 @@
 "use client";
 
-import { LayoutGridIcon, LockIcon, LockOpenIcon } from "lucide-react";
-import Link from "next/link";
+import { CheckIcon, LayoutGridIcon, OctagonMinusIcon } from "lucide-react";
 import { useState } from "react";
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { workspaceSettingsPath } from "@/modules/settings/lib/routes";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
@@ -33,8 +31,7 @@ interface SettingsTabProps {
 
 /**
  * The kit editor's Settings tab (ENG-7666): Workspaces — where the kit is available, saved with the
- * header's Save, and which workspaces it is the default of — and Survey overrides, the "Allow
- * survey-level styling" lock.
+ * header's Save — and Survey overrides, the "Allow survey-level styling" lock.
  */
 export const SettingsTab = ({
   organizationId,
@@ -90,7 +87,7 @@ export const SettingsTab = ({
 
       <StylePanel
         title={t("workspace.look.survey_overrides")}
-        icon={isLocked ? LockIcon : LockOpenIcon}
+        icon={isLocked ? OctagonMinusIcon : CheckIcon}
         open={openPanels.overrides}
         onOpenChange={(open) => setOpenPanels((current) => ({ ...current, overrides: open }))}>
         <Controller
@@ -179,45 +176,7 @@ const WorkspacesPanel = ({
       </div>
 
       {availabilityInUse && <AvailabilityInUseAlert usage={availabilityInUse} />}
-
-      <DefaultKitAlert kit={kit} rows={rows} />
     </div>
-  );
-};
-
-/**
- * Where the kit is the Workspace default kit, as saved. The default is picked on each workspace's
- * Appearance page, so this only says where it is and links there.
- */
-const DefaultKitAlert = ({ kit, rows }: Readonly<{ kit: TBrandKit; rows: TBrandKitWorkspaceRow[] }>) => {
-  const { t } = useTranslation();
-  const defaultIn = rows.filter((row) => row.defaultBrandKit.id === kit.id);
-  return (
-    <Alert variant="info" alertRole="note">
-      <AlertTitle>
-        {defaultIn.length > 0 ? (
-          <>
-            {t("workspace.settings.brand_kits.editor.default_kit_of_workspaces")}{" "}
-            {defaultIn.map((row, index) => (
-              <span key={row.id}>
-                {index > 0 && ", "}
-                <Link
-                  href={workspaceSettingsPath(row.id, "look")}
-                  // A new tab, so following it can't discard the editor's unsaved edits.
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline underline-offset-2">
-                  {row.name}
-                </Link>
-              </span>
-            ))}
-          </>
-        ) : (
-          t("workspace.settings.brand_kits.editor.default_kit_of_none")
-        )}
-      </AlertTitle>
-      <AlertDescription>{t("workspace.settings.brand_kits.editor.default_kit_change_hint")}</AlertDescription>
-    </Alert>
   );
 };
 

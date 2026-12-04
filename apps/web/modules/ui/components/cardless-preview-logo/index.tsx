@@ -56,9 +56,7 @@ export const CardlessPreviewLogo = ({
     />
   );
 
-  // Top left keeps the row exactly as it always was; the other placements align the logo in it.
-  return createPortal(
-    align === "start" ? content : <div className={getLogoRowClassName(align)}>{content}</div>,
-    mountNode
-  );
+  // Every placement sits in the row, top left included: unwrapped, the logo's backdrop stretched across
+  // the whole page as a white bar.
+  return createPortal(<div className={getLogoRowClassName(align)}>{content}</div>, mountNode);
 };

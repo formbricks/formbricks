@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next";
 import { SettingsCard } from "@/app/(app)/workspaces/[workspaceId]/settings/components/SettingsCard";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
+import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { Dialog, DialogContent, DialogTitle } from "@/modules/ui/components/dialog";
 import { Skeleton } from "@/modules/ui/components/skeleton";
@@ -40,6 +41,7 @@ type TOpenDialog =
   | { kind: "create" }
   | { kind: "upgrade" }
   | { kind: "delete"; kit: TBrandKitSummary }
+  | { kind: "organizationDefault"; kit: TBrandKitSummary }
   | null;
 
 export const BrandKitsView = ({
@@ -97,6 +99,7 @@ export const BrandKitsView = ({
   };
 
   const handleMakeOrganizationDefault = async (kit: TBrandKitSummary) => {
+    setOpenDialog(null);
     try {
       await makeOrganizationDefault.mutateAsync({ brandKitId: kit.id });
       toast.success(t("workspace.settings.brand_kits.organization_default_set", { name: kit.name }));
@@ -117,14 +120,6 @@ export const BrandKitsView = ({
           {t("workspace.settings.brand_kits.new_kit")}
         </Button>
       }>
-      {kits && needsOrganizationDefault(kits) && (
-        <Alert variant="warning" className="mb-4">
-          <AlertTitle>{t("workspace.settings.brand_kits.no_organization_default_title")}</AlertTitle>
-          <AlertDescription>
-            {t("workspace.settings.brand_kits.no_organization_default_description")}
-          </AlertDescription>
-        </Alert>
-      )}
       {isError && (
         <Alert variant="error">
           <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -156,14 +151,42 @@ export const BrandKitsView = ({
                 kit={kit}
                 onDuplicate={(target) => void handleDuplicate(target)}
                 onDelete={(target) => setOpenDialog({ kind: "delete", kit: target })}
-                onMakeOrganizationDefault={(target) => void handleMakeOrganizationDefault(target)}
+                onMakeOrganizationDefault={(target) =>
+                  setOpenDialog({ kind: "organizationDefault", kit: target })
+                }
                 isRemoveBrandingAllowed={isRemoveBrandingAllowed}
               />
             </li>
           ))}
         </ul>
       )}
+      {/* Nothing to fix, so an info note after the kits rather than a warning above them. */}
+      {kits && needsOrganizationDefault(kits) && (
+        <Alert variant="info" className="mb-4">
+          <AlertTitle>{t("workspace.settings.brand_kits.no_organization_default_title")}</AlertTitle>
+          <AlertDescription>
+            {t("workspace.settings.brand_kits.no_organization_default_description")}
+          </AlertDescription>
+        </Alert>
+      )}
 
+      {openDialog?.kind === "organizationDefault" && (
+        // Switching only changes the kit new workspaces start with, which the switch alone doesn't say.
+        <AlertDialog
+          open
+          setOpen={(open) => !open && setOpenDialog(null)}
+          headerText={t("workspace.settings.brand_kits.organization_default_confirm_title", {
+            name: openDialog.kit.name,
+          })}
+          mainText={t("workspace.settings.brand_kits.organization_default_confirm_description", {
+            name: openDialog.kit.name,
+          })}
+          confirmBtnLabel={t("workspace.settings.brand_kits.make_organization_default")}
+          declineBtnLabel={t("common.cancel")}
+          onDecline={() => setOpenDialog(null)}
+          onConfirm={() => void handleMakeOrganizationDefault(openDialog.kit)}
+        />
+      )}
       {openDialog?.kind === "create" && (
         <BrandKitNameDialog
           title={t("workspace.settings.brand_kits.new_kit")}

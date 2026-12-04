@@ -39,7 +39,7 @@ import {
 import { ColorField, PageFontField } from "@/modules/ui/components/styling-fields";
 import { ColorFieldAttentionProvider } from "@/modules/ui/components/styling-fields/color-field-attention";
 import { uploadBrandKitImage } from "../../lib/api-client";
-import { type TKitContrastWarning, getKitContrastWarnings } from "../../lib/contrast";
+import { type TKitContrastWarning, getContrastFixes, getKitContrastWarnings } from "../../lib/contrast";
 import {
   type TStylePanelId,
   getBackgroundSummary,
@@ -193,6 +193,13 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
     setFocusKey(warning.key);
   };
 
+  const handleAdjustContrast = () => {
+    for (const { path, color } of getContrastFixes(form.getValues() as TWorkspaceStyling)) {
+      form.setValue(path as keyof TWorkspaceStyling, color, { shouldDirty: true });
+    }
+    toast.success(t("workspace.settings.brand_kits.editor.contrast_adjusted"));
+  };
+
   const handleSuggestColors = () => {
     const brandColor =
       form.getValues().brandColor?.light ?? STYLE_DEFAULTS.brandColor?.light ?? COLOR_DEFAULTS.brandColor;
@@ -258,7 +265,11 @@ export const StylingPanels = (props: Readonly<StylingPanelsProps>) => {
         icon={PaletteIcon}
         summary={getColorsSummary()}
         {...panel("colorsAndText")}>
-        <KitContrastWarning warnings={contrastWarnings} onSelect={handleSelectContrastWarning} />
+        <KitContrastWarning
+          warnings={contrastWarnings}
+          onSelect={handleSelectContrastWarning}
+          onAdjust={isKit ? handleAdjustContrast : undefined}
+        />
         {onAppearanceChange && (
           <StylingAppearanceToggle appearance={appearance} onChange={onAppearanceChange} />
         )}

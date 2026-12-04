@@ -1,7 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
   getBrandKitSwatch,
-  getDefaultForLabelParts,
   getDeleteUsageFromRefusal,
   getDeleteUsageFromSummary,
   getInUseLines,
@@ -40,20 +39,6 @@ describe("getBrandKitSwatch", () => {
       buttonColor: "#1e40af",
       roundness: 8,
     });
-  });
-});
-
-describe("getDefaultForLabelParts", () => {
-  test("names the organization default first, then the workspaces", () => {
-    expect(
-      getDefaultForLabelParts({
-        isOrganizationDefault: true,
-        defaultForWorkspaces: [
-          { id: "w1", name: "Germany" },
-          { id: "w2", name: "Austria" },
-        ],
-      })
-    ).toEqual({ isOrganizationDefault: true, workspaceNames: ["Germany", "Austria"] });
   });
 });
 

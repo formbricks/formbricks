@@ -35,15 +35,6 @@ export const getBrandKitSwatch = (styling: TWorkspaceStyling): TBrandKitSwatch =
   };
 };
 
-/** Where a kit is the default, for its card: the organization's default first, then the workspaces. */
-export const getDefaultForLabelParts = (kit: {
-  isOrganizationDefault: boolean;
-  defaultForWorkspaces: { id: string; name: string }[];
-}): { isOrganizationDefault: boolean; workspaceNames: string[] } => ({
-  isOrganizationDefault: kit.isOrganizationDefault,
-  workspaceNames: kit.defaultForWorkspaces.map(({ name }) => name),
-});
-
 /**
  * What the blocked delete dialog lists, the way removing a language still used in surveys does: each named
  * survey with its workspace, how many more there are, and the workspaces using the kit as their default.

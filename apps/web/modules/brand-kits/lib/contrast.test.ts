@@ -1,6 +1,15 @@
 import { describe, expect, test } from "vitest";
+import { getContrastRatio } from "@formbricks/types/colors";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
-import { getKitContrastWarnings } from "./contrast";
+import {
+  adjustForContrast,
+  getContrastFixes,
+  getKitContrastWarnings as getWarningsWithDirection,
+} from "./contrast";
+
+// The checks below are about what is measured; the direction has its own test.
+const getKitContrastWarnings = (styling: TWorkspaceStyling) =>
+  getWarningsWithDirection(styling).map(({ direction: _direction, ...warning }) => warning);
 
 // A readable kit: a mid-blue brand (3.7 : 1 on white, 4.4 : 1 on its derived dark card), dark text on
 // a white card, dark button text.
@@ -154,5 +163,83 @@ describe("getKitContrastWarnings", () => {
       ratio: 3.9,
       minimum: 4.5,
     });
+  });
+});
+
+describe("contrast direction", () => {
+  test("a color lighter than a light surface has to get darker, one on a dark surface lighter", () => {
+    const warnings = getWarningsWithDirection({
+      ...readable,
+      elementDescriptionColor: { light: "#8c8c8c" },
+      elementHeadlineColor: { light: "#0f172a", dark: "#1f2937" },
+      cardBackgroundColor: { light: "#ffffff", dark: "#111827" },
+    });
+    expect(warnings.map(({ key, appearance, direction }) => ({ key, appearance, direction }))).toEqual([
+      { key: "elementDescriptionColor", appearance: "light", direction: "darker" },
+      { key: "elementHeadlineColor", appearance: "dark", direction: "lighter" },
+    ]);
+  });
+});
+
+describe("adjustForContrast", () => {
+  test("darkens a light gray just past 4.5 : 1 on white, and leaves a readable color alone", () => {
+    const adjusted = adjustForContrast("#8c8c8c", "#ffffff", 4.5);
+    expect(getContrastRatio(adjusted, "#ffffff")).toBeGreaterThanOrEqual(4.5);
+    // Only just: a step lighter would fail again.
+    expect(getContrastRatio(adjusted, "#ffffff")).toBeLessThan(4.8);
+    expect(adjustForContrast("#0f172a", "#ffffff", 4.5)).toBe("#0f172a");
+  });
+
+  test("keeps the hue: an amber brand stays amber, only darker", () => {
+    const adjusted = adjustForContrast("#fcd34d", "#ffffff", 3);
+    expect(getContrastRatio(adjusted, "#ffffff")).toBeGreaterThanOrEqual(3);
+    const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(adjusted.slice(i, i + 2), 16));
+    expect(r).toBeGreaterThan(g);
+    expect(g).toBeGreaterThan(b);
+  });
+
+  test("lightens a dark text on a dark card", () => {
+    const adjusted = adjustForContrast("#1f2937", "#111827", 4.5);
+    expect(getContrastRatio(adjusted, "#111827")).toBeGreaterThanOrEqual(4.5);
+  });
+});
+
+describe("getContrastFixes", () => {
+  test("the fixed kit has no warnings left, Light values in light and overrides in dark", () => {
+    const styling: TWorkspaceStyling = {
+      ...readable,
+      brandColor: { light: "#fcd34d" },
+      buttonBgColor: { light: "#fcd34d" },
+      elementDescriptionColor: { light: "#8c8c8c" },
+      elementHeadlineColor: { light: "#0f172a", dark: "#1f2937" },
+      cardBackgroundColor: { light: "#ffffff", dark: "#111827" },
+    };
+    const fixes = getContrastFixes(styling);
+    expect(fixes.map(({ path }) => path).sort()).toEqual(
+      [
+        "brandColor.light",
+        "buttonBgColor.light",
+        "elementDescriptionColor.light",
+        "elementHeadlineColor.dark",
+      ].sort()
+    );
+    // The button in the brand color moves with the brand.
+    const brandFix = fixes.find(({ path }) => path === "brandColor.light")?.color;
+    expect(fixes.find(({ path }) => path === "buttonBgColor.light")?.color).toBe(brandFix);
+
+    const fixed = structuredClone(styling) as unknown as Record<string, Record<string, string>>;
+    for (const { path, color } of fixes) {
+      const [key, appearance] = path.split(".");
+      fixed[key] = { ...fixed[key], [appearance]: color };
+    }
+    expect(getWarningsWithDirection(fixed as unknown as TWorkspaceStyling)).toEqual([]);
+  });
+
+  test("leaves a Dark warning on the shared brand color: it has one value for both appearances", () => {
+    expect(
+      getContrastFixes({ ...readable, brandColor: { light: "#1e3a8a" }, buttonBgColor: undefined }).every(
+        ({ path }) => path !== "brandColor.dark"
+      )
+    ).toBe(true);
   });
 });

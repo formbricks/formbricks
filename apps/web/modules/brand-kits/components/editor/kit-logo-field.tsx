@@ -56,7 +56,7 @@ export const KitLogoField = ({
 
   return (
     <fieldset aria-labelledby={labelId} className="space-y-1.5">
-      <KitFieldLabel id={labelId} label={t("common.logo")} hint={hint} />
+      <KitFieldLabel id={labelId} label={t("common.logo")} description={hint} />
       <div className="space-y-3">
         <KitImageSlot
           image={

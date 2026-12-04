@@ -17,6 +17,7 @@ import {
 import { type TBrandKitOption } from "@/modules/brand-kits/lib/kit-look";
 import { getPickerBrandKits, withBrandKitLook } from "@/modules/brand-kits/lib/picker";
 import { brandKitEditorPath } from "@/modules/brand-kits/lib/routes";
+import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
 import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling-preview-survey";
 
@@ -58,8 +59,11 @@ export const WorkspaceBrandKitCard = ({
     kits.find((kit) => kit.id === savedDefaultId) ??
     defaultBrandKit;
   const hasUnsavedChange = draftKitId !== null && draftKitId !== savedDefaultId;
+  // Save asks first: the switch changes what every new survey in the workspace starts with.
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const handleSave = () => {
+    setConfirmOpen(false);
     if (!hasUnsavedChange) return;
     setDefault.mutate(selected.id, {
       // The draft stays until the refetched list confirms it, so the card never flashes the old default.
@@ -89,7 +93,7 @@ export const WorkspaceBrandKitCard = ({
             <Button
               type="button"
               size="sm"
-              onClick={handleSave}
+              onClick={() => setConfirmOpen(true)}
               disabled={!hasUnsavedChange}
               loading={setDefault.isPending}>
               {t("common.save")}
@@ -116,6 +120,16 @@ export const WorkspaceBrandKitCard = ({
           </div>
         )}
       </div>
+      <AlertDialog
+        open={confirmOpen}
+        setOpen={setConfirmOpen}
+        headerText={t("workspace.look.workspace_default_kit_confirm_title", { name: selected.name })}
+        mainText={t("workspace.look.workspace_default_kit_confirm_description", { name: selected.name })}
+        confirmBtnLabel={t("workspace.look.workspace_default_kit_confirm")}
+        declineBtnLabel={t("common.cancel")}
+        onDecline={() => setConfirmOpen(false)}
+        onConfirm={handleSave}
+      />
       <div className="relative rounded-lg bg-slate-100 pt-4 lg:w-1/2">
         <div className="sticky top-4 mb-4 max-h-[calc(100vh-2rem)]">
           <ThemeStylingPreviewSurvey

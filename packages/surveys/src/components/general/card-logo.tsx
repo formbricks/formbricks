@@ -7,7 +7,7 @@ import { isSafeThemeColor } from "@formbricks/types/styling-values";
  */
 export function CardLogo({ logo }: Readonly<{ logo: TSurveyCardLogo }>) {
   return (
-    <div className="flex px-6 pt-6">
+    <div className="flex px-4 pt-6">
       <div
         className="rounded-lg"
         // A stored value that is not a color is dropped rather than able to add declarations (ENG-2950).

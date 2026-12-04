@@ -52,7 +52,7 @@ export const KitImagesField = ({
       <KitImageInput
         {...shared}
         label={t("workspace.settings.brand_kits.editor.favicon")}
-        hint={t("workspace.settings.brand_kits.editor.favicon_hint")}
+        description={t("workspace.settings.brand_kits.editor.favicon_description")}
         specText={t("workspace.settings.brand_kits.editor.favicon_spec")}
         imageAlt={t("workspace.settings.brand_kits.editor.favicon")}
         url={images.faviconUrl}
@@ -66,7 +66,7 @@ export const KitImagesField = ({
       <KitImageInput
         {...shared}
         label={t("workspace.settings.brand_kits.editor.link_preview_image")}
-        hint={t("workspace.settings.brand_kits.editor.link_preview_image_hint")}
+        description={t("workspace.settings.brand_kits.editor.link_preview_image_description")}
         specText={t("workspace.settings.brand_kits.editor.link_preview_image_spec")}
         imageAlt={t("workspace.settings.brand_kits.editor.link_preview_image")}
         url={images.linkPreviewImageUrl}

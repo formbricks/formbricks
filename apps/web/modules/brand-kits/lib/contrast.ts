@@ -1,5 +1,10 @@
-import { AA_CONTRAST_RATIO, getContrastRatio, normalizeHex } from "@formbricks/types/colors";
-import { type TStylingColorKey, resolveDarkColors } from "@formbricks/types/dark-palette";
+import {
+  AA_CONTRAST_RATIO,
+  getContrastRatio,
+  getRelativeLuminance,
+  normalizeHex,
+} from "@formbricks/types/colors";
+import { SHARED_COLOR_KEYS, type TStylingColorKey, resolveDarkColors } from "@formbricks/types/dark-palette";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { getFooterLinkSurface } from "@/lib/styling/footer-link-color";
@@ -15,7 +20,36 @@ export interface TKitContrastWarning {
   /** Rounded down to one decimal, so a failing ratio never reads as the minimum it misses. */
   ratio: number;
   minimum: number;
+  /** Which way the color has to move to clear the minimum: away from its surface's lightness. */
+  direction: "darker" | "lighter";
 }
+
+/** A warning with the surface color it was measured on, for the adjustment. */
+type TMeasuredWarning = TKitContrastWarning & { surface: string };
+
+const getDirection = (color: string, surface: string): TKitContrastWarning["direction"] =>
+  getRelativeLuminance(color) <= getRelativeLuminance(surface) ? "darker" : "lighter";
+
+const measure = (
+  key: TStylingColorKey,
+  appearance: TStylingAppearance,
+  against: TKitContrastSurface,
+  color: string,
+  surface: string,
+  minimum: number
+): TMeasuredWarning | null => {
+  const ratio = getContrastRatio(color, surface);
+  if (ratio >= minimum) return null;
+  return {
+    key,
+    appearance,
+    against,
+    ratio: floorToTenth(ratio),
+    minimum,
+    direction: getDirection(color, surface),
+    surface,
+  };
+};
 
 const floorToTenth = (ratio: number): number => Math.floor(ratio * 10) / 10;
 
@@ -73,13 +107,13 @@ const checkPalette = (
   palette: TPalette,
   appearance: TStylingAppearance,
   hideProgressBar: boolean
-): TKitContrastWarning[] => {
-  const warnings: TKitContrastWarning[] = [];
+): TMeasuredWarning[] => {
+  const warnings: TMeasuredWarning[] = [];
   const check = (key: TStylingColorKey, against: TPaletteSurface, minimum: number) => {
     const color = palette[key];
     if (!color) return;
-    const ratio = getContrastRatio(color, getSurface(palette, against));
-    if (ratio < minimum) warnings.push({ key, appearance, against, ratio: floorToTenth(ratio), minimum });
+    const warning = measure(key, appearance, against, color, getSurface(palette, against), minimum);
+    if (warning) warnings.push(warning);
   };
 
   for (const key of FILL_KEYS) {
@@ -98,7 +132,10 @@ const checkPalette = (
  * surface, in Light and in Dark. Dark uses the colors respondents see there: an override, the light
  * value for brand colors, else the derived palette (resolveDarkColors).
  */
-export const getKitContrastWarnings = (styling: TWorkspaceStyling): TKitContrastWarning[] => {
+export const getKitContrastWarnings = (styling: TWorkspaceStyling): TKitContrastWarning[] =>
+  getMeasuredWarnings(styling).map(({ surface: _surface, ...warning }) => warning);
+
+const getMeasuredWarnings = (styling: TWorkspaceStyling): TMeasuredWarning[] => {
   const hideProgressBar = styling.hideProgressBar === true;
   const lightPalette = getLightPalette(styling);
   return [
@@ -129,18 +166,16 @@ const getCardlessWarnings = (
   styling: TWorkspaceStyling,
   palette: TPalette,
   hideProgressBar: boolean
-): TKitContrastWarning[] => {
+): TMeasuredWarning[] => {
   if (styling.cardArrangement?.linkSurveys !== "cardless") return [];
   const page = getCardlessPageSurface(styling);
   if (!page) return [];
-  const warnings: TKitContrastWarning[] = [];
+  const warnings: TMeasuredWarning[] = [];
   const check = (key: TStylingColorKey, minimum: number) => {
     const color = palette[key];
     if (!color) return;
-    const ratio = getContrastRatio(color, page);
-    if (ratio < minimum) {
-      warnings.push({ key, appearance: "light", against: "background", ratio: floorToTenth(ratio), minimum });
-    }
+    const warning = measure(key, "light", "background", color, page, minimum);
+    if (warning) warnings.push(warning);
   };
   for (const key of FILL_KEYS) {
     if (key === "progressIndicatorBgColor" && hideProgressBar) continue;
@@ -155,19 +190,144 @@ const getCardlessWarnings = (
  * The footer links sit on the page background, which has no dark version (link surveys always show
  * light), so they are checked in Light only. Unset, the footer picks a readable color itself.
  */
-const getFooterLinkWarnings = (styling: TWorkspaceStyling): TKitContrastWarning[] => {
+const getFooterLinkWarnings = (styling: TWorkspaceStyling): TMeasuredWarning[] => {
   const color = valid(styling.footerLinkColor?.light);
   if (!color) return [];
-  const ratio = getContrastRatio(color, getFooterLinkSurface(styling));
-  return ratio < AA_CONTRAST_RATIO
-    ? [
-        {
-          key: "footerLinkColor",
-          appearance: "light",
-          against: "background",
-          ratio: floorToTenth(ratio),
-          minimum: AA_CONTRAST_RATIO,
-        },
-      ]
+  const warning = measure(
+    "footerLinkColor",
+    "light",
+    "background",
+    color,
+    getFooterLinkSurface(styling),
+    AA_CONTRAST_RATIO
+  );
+  return warning ? [warning] : [];
+};
+
+// --- Adjusting colors for readability ---------------------------------------------------------------
+
+type THsl = { h: number; s: number; l: number };
+
+const toHsl = (hex: string): THsl => {
+  const full = normalizeHex(hex) ?? "#000000";
+  const [r, g, b] = [1, 3, 5].map((i) => Number.parseInt(full.slice(i, i + 2), 16) / 255);
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  if (max === min) return { h: 0, s: 0, l };
+  const d = max - min;
+  const s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+  let h: number;
+  if (max === r) h = (g - b) / d + (g < b ? 6 : 0);
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return { h: h / 6, s, l };
+};
+
+const toHex = ({ h, s, l }: THsl): string => {
+  const hueToChannel = (p: number, q: number, t: number): number => {
+    const u = ((t % 1) + 1) % 1;
+    if (u < 1 / 6) return p + (q - p) * 6 * u;
+    if (u < 1 / 2) return q;
+    if (u < 2 / 3) return p + (q - p) * (2 / 3 - u) * 6;
+    return p;
+  };
+  const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+  const p = 2 * l - q;
+  const channels = s === 0 ? [l, l, l] : [h + 1 / 3, h, h - 1 / 3].map((t) => hueToChannel(p, q, t));
+  return `#${channels
+    .map((c) =>
+      Math.round(c * 255)
+        .toString(16)
+        .padStart(2, "0")
+    )
+    .join("")}`;
+};
+
+const LIGHTNESS_STEP = 0.01;
+
+/** Steps the lightness one way, keeping hue and saturation, until the color clears the minimum. */
+const stepLightness = (color: string, surface: string, minimum: number, step: number): string | null => {
+  const hsl = toHsl(color);
+  for (let l = hsl.l + step; l >= 0 && l <= 1; l += step) {
+    const candidate = toHex({ ...hsl, l });
+    if (getContrastRatio(candidate, surface) >= minimum) return candidate;
+  }
+  return null;
+};
+
+/**
+ * The nearest color of the same hue that clears `minimum` on `surface`: darker when it already sits
+ * below the surface's lightness, else lighter; the other way when that runs out; else black or white.
+ */
+export const adjustForContrast = (color: string, surface: string, minimum: number): string => {
+  if (getContrastRatio(color, surface) >= minimum) return color;
+  const first = getDirection(color, surface) === "darker" ? -LIGHTNESS_STEP : LIGHTNESS_STEP;
+  return (
+    stepLightness(color, surface, minimum, first) ??
+    stepLightness(color, surface, minimum, -first) ??
+    (getContrastRatio("#000000", surface) >= getContrastRatio("#ffffff", surface) ? "#000000" : "#ffffff")
+  );
+};
+
+const SHARED_KEYS = new Set<TStylingColorKey>(SHARED_COLOR_KEYS);
+
+/** The light fills that sit in the brand color, when the brand's own Light warning is fixed. */
+const getFillsInColor = (
+  styling: TWorkspaceStyling,
+  warning: TMeasuredWarning,
+  color: string
+): TStylingColorKey[] =>
+  warning.key === "brandColor" && warning.appearance === "light"
+    ? FILL_KEYS.filter(
+        (key) => key !== "brandColor" && valid(styling[key]?.light)?.toLowerCase() === color.toLowerCase()
+      )
     : [];
+
+/** A form path and the color the "Adjust colors for readability" button writes to it. */
+export type TContrastFix = { path: `${TStylingColorKey}.${TStylingAppearance}`; color: string };
+
+// One fix can move another check's surface (a darker brand is the button's surface), so the warnings
+// are measured again after each round; a color between two clashing surfaces stops at the cap.
+const MAX_FIX_ROUNDS = 4;
+
+/** Writes one warning's fix into the styling and `fixes`; the styling unchanged when it has none. */
+const applyFix = (
+  styling: TWorkspaceStyling,
+  warning: TMeasuredWarning,
+  fixes: Map<TContrastFix["path"], string>
+): TWorkspaceStyling => {
+  const color =
+    warning.appearance === "light"
+      ? valid(styling[warning.key]?.light)
+      : resolveDarkColors(styling)[warning.key];
+  if (!color) return styling;
+  const adjusted = adjustForContrast(color, warning.surface, warning.minimum);
+  if (adjusted === color) return styling;
+  // A fill in the brand color was left to the brand's warning, so it moves with the brand.
+  let next = styling;
+  for (const key of [warning.key, ...getFillsInColor(styling, warning, color)]) {
+    fixes.set(`${key}.${warning.appearance}`, adjusted);
+    next = { ...next, [key]: { ...next[key], [warning.appearance]: adjusted } };
+  }
+  return next;
+};
+
+/**
+ * The colors that clear every fixable warning: the light value in Light, a dark override in Dark. The
+ * brand color has one value for both appearances, so a Dark warning on it is left for the user.
+ */
+export const getContrastFixes = (styling: TWorkspaceStyling): TContrastFix[] => {
+  const fixes = new Map<TContrastFix["path"], string>();
+  let current = styling;
+  for (let round = 0; round < MAX_FIX_ROUNDS; round++) {
+    const warnings = getMeasuredWarnings(current).filter(
+      (warning) => !(warning.appearance === "dark" && SHARED_KEYS.has(warning.key))
+    );
+    if (warnings.length === 0) break;
+    const next = warnings.reduce((styled, warning) => applyFix(styled, warning, fixes), current);
+    if (next === current) break;
+    current = next;
+  }
+  return [...fixes].map(([path, color]) => ({ path, color }));
 };

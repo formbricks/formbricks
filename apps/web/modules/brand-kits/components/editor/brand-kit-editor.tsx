@@ -15,7 +15,6 @@ import {
   ZWorkspaceStyling,
 } from "@formbricks/types/workspace";
 import { previewSurvey } from "@/app/lib/templates";
-import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import type { TStylingAppearance } from "@/lib/styling/dark-mode";
 import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { useCustomCssValidation } from "@/modules/custom-css/components/hooks/use-custom-css-validation";
@@ -35,6 +34,7 @@ import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
 import { brandKitBackgroundUpload } from "../../lib/api-client";
+import { toFormStyling } from "../../lib/editor-form";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "../../lib/editor-save";
@@ -76,12 +76,6 @@ export interface BrandKitEditorProps {
   /** Where the images' upgrade prompt leads: billing on Cloud, the licence request form self-hosted. */
   upgradeHref: string;
 }
-
-/** Saved styling with nullish entries dropped, so they don't override the defaults the form starts from. */
-const toFormStyling = (styling: TWorkspaceStyling): TWorkspaceStyling => ({
-  ...STYLE_DEFAULTS,
-  ...Object.fromEntries(Object.entries(styling).filter(([, value]) => value != null)),
-});
 
 const toAvailabilityDraft = (kit: TBrandKit): TBrandKitAvailabilityInput =>
   kit.availability === "all"
@@ -276,7 +270,9 @@ export const BrandKitEditor = ({
   // The unsaved images, so a new upload shows at once.
   const linkPreview = getKitLinkPreview({
     images,
-    surveyTitle: sampleSurvey.name,
+    // A kit has no survey title: the share card says where one goes. The sample survey keeps its name,
+    // which the other previews show.
+    surveyTitle: t("workspace.settings.brand_kits.editor.link_preview_sample_title"),
     brandColor: styling.brandColor?.light ?? undefined,
     isRemoveBrandingAllowed,
     publicDomain,
@@ -329,7 +325,7 @@ export const BrandKitEditor = ({
         />
 
         <div className="flex min-h-0 flex-1">
-          <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-2/3">
+          <div className="flex w-full shrink-0 flex-col border-r border-slate-200 bg-white lg:w-1/2">
             <EditorTabBar
               tabs={tabs}
               activeId={activeTab}
@@ -393,7 +389,7 @@ export const BrandKitEditor = ({
             <ThemeStylingPreviewSurvey
               fillContainer
               survey={sampleSurvey}
-              browserTab={{ title: linkPreview.title, faviconUrl: linkPreview.faviconUrl }}
+              browserTab={{ title: sampleSurvey.name, faviconUrl: linkPreview.faviconUrl }}
               linkPreview={{
                 card: {
                   ...linkPreview,

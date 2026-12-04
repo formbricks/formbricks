@@ -1,7 +1,6 @@
 "use client";
 
 import { CopyIcon, MoreVerticalIcon, PencilIcon, StarIcon, TrashIcon } from "lucide-react";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslation } from "react-i18next";
@@ -13,7 +12,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
-import { getBrandKitSwatch, getDefaultForLabelParts } from "../lib/display";
+import { getBrandKitSwatch } from "../lib/display";
 import { getShownKitFavicon } from "../lib/kit-images";
 import { brandKitEditorPath } from "../lib/routes";
 import type { TBrandKitSummary } from "../types";
@@ -29,9 +28,9 @@ interface BrandKitCardProps {
 }
 
 /**
- * One kit: a small survey in the kit's colors with its favicon in the corner, the name, where
- * it is the default and how many surveys use it. Kits of one company often look alike; the favicon tells
- * them apart.
+ * One kit: a small survey in the kit's colors with its favicon in the corner, the name, whether it is the
+ * Organization default and how many surveys use it. Kits of one company often look alike; the favicon
+ * tells them apart.
  */
 export const BrandKitCard = ({
   organizationId,
@@ -44,26 +43,24 @@ export const BrandKitCard = ({
   const { t } = useTranslation();
   const router = useRouter();
   const swatch = getBrandKitSwatch(kit.styling);
-  const defaultFor = getDefaultForLabelParts(kit);
   const editHref = brandKitEditorPath(organizationId, kit.id);
-  // The Organization default kit wears a badge; a second badge names the workspaces it is the default of.
-  const defaultLabels = defaultFor.workspaceNames;
   const faviconUrl = getShownKitFavicon(kit.faviconUrl, isRemoveBrandingAllowed);
   // The preview card is small, so a large kit roundness is capped to keep its shape readable.
   const cardRadius = typeof swatch.roundness === "number" ? Math.min(swatch.roundness, 6) : swatch.roundness;
 
   return (
-    <article className="relative flex h-full flex-col rounded-xl border border-slate-200 bg-white shadow-xs">
+    <article className="relative flex h-full flex-col rounded-xl border border-slate-200 bg-white shadow-xs transition-colors hover:border-slate-300">
       <Link
         href={editHref}
         className="relative flex h-28 items-center justify-center rounded-t-xl border-b border-slate-200 bg-slate-50 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-hidden"
         aria-label={t("workspace.settings.brand_kits.edit_kit", { name: kit.name })}>
         {faviconUrl && (
-          <Image
+          // A plain img: the favicon can be on any host (v3 and the upgrade accept any http(s) URL), and
+          // next/image throws for a host outside the optimizer's allowlist, taking the whole page down.
+          // eslint-disable-next-line @next/next/no-img-element -- any host, see above
+          <img
             src={faviconUrl}
             alt=""
-            width={20}
-            height={20}
             className="absolute top-2.5 left-2.5 size-5 rounded-sm object-contain"
           />
         )}
@@ -97,30 +94,17 @@ export const BrandKitCard = ({
               {kit.name}
             </Link>
           </h3>
-          {(defaultFor.isOrganizationDefault || defaultLabels.length > 0) && (
-            <div className="my-1 flex min-w-0 flex-wrap gap-1">
-              {defaultFor.isOrganizationDefault && (
-                <Badge
-                  type="gray"
-                  size="tiny"
-                  text={t("workspace.settings.brand_kits.organization_default")}
-                />
-              )}
-              {defaultLabels.length > 0 && (
-                // A long list of workspace names is cut to the card's width; the title holds all of them.
-                <Badge
-                  type="gray"
-                  size="tiny"
-                  className="block max-w-full truncate"
-                  title={defaultLabels.join(", ")}
-                  text={t("workspace.settings.brand_kits.default_for", { names: defaultLabels.join(", ") })}
-                />
-              )}
-            </div>
-          )}
           <p className="text-xs text-slate-500">
             {t("workspace.settings.brand_kits.survey_count", { count: kit.surveyCount })}
           </p>
+          {kit.isOrganizationDefault && (
+            <Badge
+              type="gray"
+              size="tiny"
+              className="mt-2"
+              text={t("workspace.settings.brand_kits.organization_default")}
+            />
+          )}
         </div>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
