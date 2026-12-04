@@ -51,7 +51,11 @@ const getSafeErrorContext = (cause: Error): { errorType: string; errorCode?: str
   };
 };
 
-const FALLBACK_LOG_LABEL = { error: "Better Auth error", warn: "Better Auth warning" } as const;
+const FALLBACK_LOG_LABEL = {
+  error: "Better Auth error",
+  warn: "Better Auth warning",
+  info: "Better Auth info",
+} as const;
 
 /**
  * Emit a Better Auth `error`- or `warn`-level log, attaching the safe error context when the entry
@@ -133,7 +137,9 @@ export const betterAuthLogger: NonNullable<BetterAuthOptions["logger"]> = {
     } else if (level === "warn") {
       logWithSafeCause(contextLogger, "warn", safeMessage, cause);
     } else {
-      contextLogger.info(safeMessage);
+      // Without the Error: these levels carry no error context, and pino would serialize an Error passed
+      // in the message slot, message included.
+      contextLogger.info(typeof safeMessage === "string" ? safeMessage : FALLBACK_LOG_LABEL.info);
     }
   },
 };

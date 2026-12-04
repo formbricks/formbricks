@@ -49,6 +49,12 @@ describe("@formbricks/cache cacheKeys", () => {
           "fb:two_factor:user-123:operation_lock"
         );
       });
+
+      test("should create the per-user 2FA removal proof key", () => {
+        expect(createCacheKey.twoFactor.removalProof("user-123")).toBe(
+          "fb:two_factor:user-123:removal_proof"
+        );
+      });
     });
 
     describe("organization namespace", () => {

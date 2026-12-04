@@ -13,10 +13,20 @@ import {
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
+
+// The request's verified session token, which binds a removal proof: the test cookie carries no valid signature.
+vi.mock("@/modules/auth/lib/session-cookie", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/auth/lib/session-cookie")>()),
+  getSessionTokenFromCookieHeader: vi.fn(),
+}));
 
 /** `POST /api/internal/users/me/two-factor/removal`. */
 describe("POST /api/internal/users/me/two-factor/removal", () => {
-  beforeEach(() => mockUserRow(enabledUser()));
+  beforeEach(() => {
+    mockUserRow(enabledUser());
+    vi.mocked(getSessionTokenFromCookieHeader).mockReturnValue("old");
+  });
   afterEach(() => {
     vi.useRealTimers();
   });
@@ -153,6 +163,70 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(500);
     expect(prisma.twoFactor.deleteMany).not.toHaveBeenCalled();
     expect(mocks.revokeUserSessionsExcept).not.toHaveBeenCalled();
+    // The next authenticator code works for a retry: only a spent backup code needs a proof.
+    expect(mocks.keepRemovalProof).not.toHaveBeenCalled();
+  });
+
+  // The backup code is spent before the disable runs: without a proof the user, perhaps with no authenticator
+  // left, could not retry.
+  test("keeps this session's proof of a backup code whose removal failed with 2FA still on", async () => {
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: true } as never);
+
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(500);
+    expect(mocks.verifyBackupCode).toHaveBeenCalledOnce();
+    expect(mocks.keepRemovalProof).toHaveBeenCalledWith(USER_ID, `proof(${USER_ID},old,0123-4567-89ab-cdef)`);
+  });
+
+  test("a retry from that session with that backup code takes the proof instead of the spent code", async () => {
+    mocks.takeRemovalProof.mockResolvedValue(true);
+
+    const response = await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" });
+
+    expect(response.status).toBe(204);
+    expect(mocks.takeRemovalProof).toHaveBeenCalledWith(USER_ID, `proof(${USER_ID},old,0123-4567-89ab-cdef)`);
+    expect(mocks.verifyBackupCode).not.toHaveBeenCalled();
+    expect(mocks.verifyUserPassword).toHaveBeenCalledWith(USER_ID, "Correct-horse-1");
+    expect(mocks.disableTwoFactor).toHaveBeenCalledOnce();
+    expect(lastAudit()).toMatchObject({ status: "success", newObject: { verifiedWith: "backupCode" } });
+  });
+
+  test("keeps no proof without a verified session token to bind it to, and checks the code as usual", async () => {
+    vi.mocked(getSessionTokenFromCookieHeader).mockReturnValue(null);
+    mocks.disableTwoFactor.mockRejectedValue(new Error("connection reset"));
+    prisma.user.findUnique
+      .mockResolvedValueOnce(enabledUser() as never)
+      .mockResolvedValueOnce({ twoFactorEnabled: true } as never);
+
+    expect((await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" })).status).toBe(
+      500
+    );
+    expect(mocks.takeRemovalProof).not.toHaveBeenCalled();
+    expect(mocks.verifyBackupCode).toHaveBeenCalledOnce();
+    expect(mocks.keepRemovalProof).not.toHaveBeenCalled();
+  });
+
+  test("checks a backup code with Better Auth when no proof is kept for it", async () => {
+    expect((await remove({ password: "Correct-horse-1", backupCode: "0123-4567-89ab-cdef" })).status).toBe(
+      204
+    );
+
+    expect(mocks.takeRemovalProof).toHaveBeenCalledOnce();
+    expect(mocks.verifyBackupCode).toHaveBeenCalledOnce();
+    expect(mocks.keepRemovalProof).not.toHaveBeenCalled();
+  });
+
+  test("never takes a proof before the password checks out", async () => {
+    mocks.verifyUserPassword.mockResolvedValue(false);
+    mocks.takeRemovalProof.mockResolvedValue(true);
+
+    expect((await remove({ password: "wrong", backupCode: "0123-4567-89ab-cdef" })).status).toBe(422);
+    expect(mocks.takeRemovalProof).not.toHaveBeenCalled();
+    expect(mocks.disableTwoFactor).not.toHaveBeenCalled();
   });
 
   // Better Auth may have turned 2FA off before it threw, and a second removal would answer that 2FA is off

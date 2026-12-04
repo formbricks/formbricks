@@ -14,9 +14,11 @@ import {
   WRONG_CODE_ERROR_CODES,
   betterAuthErrorCode,
 } from "@/modules/auth/lib/better-auth-two-factor-errors";
+import { getSessionTokenFromCookieHeader } from "@/modules/auth/lib/session-cookie";
 import { TWO_FACTOR_UNREADABLE_CODE } from "@/modules/auth/lib/two-factor-error-codes";
 import type { TTwoFactorRemovalBody } from "../schemas";
 import { withTwoFactorOperationLock } from "./operation-lock";
+import { keepRemovalProof, removalProofDigest, takeRemovalProof } from "./removal-proof";
 import { lockedOut, notEnabled, sessionGone, unreadable, wrongField } from "./responses";
 import { readSessionTokenToKeep, withSetCookies } from "./session-cookies";
 import { afterTwoFactorChange, signOutOtherSessions } from "./side-effects";
@@ -70,6 +72,28 @@ const verifySecondFactor = async (
   } catch (error) {
     return secondFactorRefusal(error, userId, "code" in body ? "code" : "backupCode", context);
   }
+};
+
+/**
+ * Prove the second factor, taking this session's removal proof for a backup code a failed removal already spent
+ * (`removal-proof.ts`). Returns the response to answer with when it is refused, or the digest a proof for this
+ * backup code is kept under (`null` for an authenticator code, or without a session token to bind it to).
+ */
+const proveSecondFactor = async (
+  userId: string,
+  body: TTwoFactorRemovalBody,
+  context: TRequestContext
+): Promise<{ refused: Response } | { proofDigest: string | null }> => {
+  const sessionToken =
+    "backupCode" in body ? getSessionTokenFromCookieHeader((await headers()).get("cookie")) : null;
+  const proofDigest =
+    "backupCode" in body && sessionToken ? removalProofDigest(userId, sessionToken, body.backupCode) : null;
+  if (proofDigest && (await takeRemovalProof(userId, proofDigest))) {
+    logger.warn({ userId }, "Two-factor removal retried with the backup code a failed removal spent");
+    return { proofDigest };
+  }
+  const refused = await verifySecondFactor(userId, body, context);
+  return refused ? { refused } : { proofDigest };
 };
 
 /**
@@ -141,10 +165,17 @@ async function removeTwoFactor({
 
   if (!(await verifyUserPassword(user.id, body.password))) return wrongField(context, "password");
 
-  const refused = await verifySecondFactor(user.id, body, context);
-  if (refused) return refused;
+  const proven = await proveSecondFactor(user.id, body, context);
+  if ("refused" in proven) return proven.refused;
 
-  const disabled = await disableWithBetterAuth(user.id, body.password, context);
+  let disabled: Headers | Response;
+  try {
+    disabled = await disableWithBetterAuth(user.id, body.password, context);
+  } catch (error) {
+    // 2FA is still on, or its state unknown, and a backup code is spent: this session may retry with it.
+    if (proven.proofDigest) await keepRemovalProof(user.id, proven.proofDigest);
+    throw error;
+  }
   if (disabled instanceof Response) return disabled;
   const setCookies = disabled;
   // The sign-out ends every other session; this moment bounds its retry.

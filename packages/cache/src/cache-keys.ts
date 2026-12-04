@@ -106,9 +106,11 @@ export const createCacheKey = {
   },
 
   // Two-factor authentication (ENG-7727): one lock per user around each whole enrollment, confirmation and
-  // removal, so two of them can't interleave their writes.
+  // removal, so two of them can't interleave their writes. The removal proof lets a session retry turning 2FA
+  // off with the backup code a failed removal already spent (ENG-1825).
   twoFactor: {
     operationLock: (userId: string): CacheKey => makeCacheKey("two_factor", userId, "operation_lock"),
+    removalProof: (userId: string): CacheKey => makeCacheKey("two_factor", userId, "removal_proof"),
   },
 
   // Rate limiting and security

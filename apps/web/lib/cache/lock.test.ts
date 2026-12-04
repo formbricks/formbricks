@@ -79,9 +79,11 @@ describe("acquireLock", () => {
     mocks.tryLock.mockResolvedValue({ ok: true, data: false });
 
     const pending = acquireLock(KEY, { ...REFUSE, ttlMs: 60_000, waitMs: 1_100 }, LABEL);
-    await vi.advanceTimersByTimeAsync(1_100);
+    // Tried at 0, 250, 500, 750, 1,000 and, at the deadline, 1,100 ms: not a millisecond before it.
+    await vi.advanceTimersByTimeAsync(1_099);
+    expect(mocks.tryLock.mock.calls).toHaveLength(5);
+    await vi.advanceTimersByTimeAsync(1);
 
-    // Tried at 0, 250, 500, 750, 1,000 and, at the deadline, 1,100 ms.
     expect(await pending).toEqual({ status: "busy" });
     expect(mocks.tryLock.mock.calls).toHaveLength(6);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -99,24 +101,33 @@ describe("acquireLock", () => {
     expect((await pending).status).toBe("acquired");
   });
 
-  test("starts no attempt when the retry timer fires after the wait is over", async () => {
-    let now = 0;
-    const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    mocks.tryLock.mockResolvedValue({ ok: true, data: false });
-    try {
-      const pending = acquireLock(KEY, { ...REFUSE, ttlMs: 60_000, waitMs: 1_000 }, LABEL);
-      await vi.advanceTimersByTimeAsync(0);
-      // The event loop stalls: the 250 ms retry timer fires at 1,100 ms.
-      now = 1_100;
-      await vi.advanceTimersByTimeAsync(250);
+  // Billing's webhook sync goes on without the lock when busy: it must not do so beside a key freed by then.
+  test.each([
+    ["takes the lock freed by then", true, "acquired"],
+    ["answers busy when it is still held", false, "busy"],
+  ])(
+    "makes one last attempt when the retry timer fires after the wait is over, and %s",
+    async (_, freeAtWake, status) => {
+      let now = 0;
+      const clock = vi.spyOn(performance, "now").mockImplementation(() => now);
+      vi.useFakeTimers({ toFake: ["setTimeout"] });
+      mocks.tryLock.mockImplementation(async () => ({ ok: true, data: freeAtWake && now >= 1_100 }));
+      try {
+        const pending = acquireLock(KEY, { ...REFUSE, ttlMs: 60_000, waitMs: 1_000 }, LABEL);
+        await vi.advanceTimersByTimeAsync(0);
+        // The event loop stalls: the 250 ms retry timer fires at 1,100 ms.
+        now = 1_100;
+        await vi.advanceTimersByTimeAsync(250);
 
-      expect(await pending).toEqual({ status: "busy" });
-      expect(mocks.tryLock).toHaveBeenCalledOnce();
-    } finally {
-      clock.mockRestore();
+        expect((await pending).status).toBe(status);
+        expect(mocks.tryLock).toHaveBeenCalledTimes(2);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(mocks.tryLock).toHaveBeenCalledTimes(2);
+      } finally {
+        clock.mockRestore();
+      }
     }
-  });
+  );
 
   test("without a wait, tries once", async () => {
     mocks.tryLock.mockResolvedValue({ ok: true, data: false });

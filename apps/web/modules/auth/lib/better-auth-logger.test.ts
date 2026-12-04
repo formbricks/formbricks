@@ -37,12 +37,12 @@ describe("redactEmailsInLogMessage (ENG-2091)", () => {
   });
 
   // The pattern is bounded and its classes exclude the delimiter they end on, so a long run with no
-  // `@` cannot cause super-linear backtracking. Kept as a test so a future "simplification" back to an
-  // enumerated local-part class (which would include `.` and reintroduce the ambiguity) shows up here.
-  test("stays fast on a long address-free run", () => {
-    const started = performance.now();
-    expect(redactEmailsInLogMessage(`${"a.b!c#d$e%f&g'".repeat(4000)}!`)).toContain("a.b!c#d");
-    expect(performance.now() - started).toBeLessThan(1000);
+  // `@` cannot cause super-linear backtracking. A future "simplification" back to an enumerated
+  // local-part class (which would include `.` and reintroduce the ambiguity) shows up here as a timeout:
+  // no wall-clock bound, which a paused runner would trip.
+  test("leaves a long address-free run unchanged", () => {
+    const run = `${"a.b!c#d$e%f&g'".repeat(4000)}!`;
+    expect(redactEmailsInLogMessage(run)).toBe(run);
   });
 
   test("leaves messages without an address untouched and passes non-strings through", () => {
@@ -217,6 +217,18 @@ describe("betterAuthLogger (Sentry capture gating, ENG-2037)", () => {
       expect(contextLoggerMock.info).toHaveBeenCalledWith("some info");
       expect(contextLoggerMock.error).not.toHaveBeenCalled();
       expect(contextLoggerMock.warn).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each(["info", "debug"] as const)(
+    "%s-level logs an Error in the message slot by a fixed label",
+    (level) => {
+      // Better Auth types the slot as a string, but a couple of its call sites pass the Error itself.
+      log(level, new Error("Sign-up attempt for existing email: alice@example.com") as unknown as string);
+
+      expect(contextLoggerMock.info).toHaveBeenCalledOnce();
+      expect(contextLoggerMock.info).toHaveBeenCalledWith("Better Auth info");
+      expect(Sentry.captureException).not.toHaveBeenCalled();
     }
   );
 });

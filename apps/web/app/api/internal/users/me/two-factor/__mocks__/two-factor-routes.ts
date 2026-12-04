@@ -32,6 +32,8 @@ const mocks = vi.hoisted(() => ({
   loggerError: vi.fn(),
   loggerWarn: vi.fn(),
   acquireLock: vi.fn(),
+  keepRemovalProof: vi.fn(),
+  takeRemovalProof: vi.fn(),
   releaseLock: vi.fn(),
 }));
 
@@ -98,6 +100,13 @@ vi.mock("@formbricks/logger", () => ({
 vi.mock("server-only", () => ({}));
 // The per-user operation lock (Redis): granted by default; route.test.ts covers busy and unavailable.
 vi.mock("@/lib/cache/lock", () => ({ acquireLock: mocks.acquireLock }));
+// A failed removal's proof (Redis): none kept by default.
+vi.mock("../lib/removal-proof", () => ({
+  removalProofDigest: (userId: string, sessionToken: string, backupCode: string) =>
+    `proof(${userId},${sessionToken},${backupCode})`,
+  keepRemovalProof: mocks.keepRemovalProof,
+  takeRemovalProof: mocks.takeRemovalProof,
+}));
 
 export const USER_ID = "cluser1111111111111111111";
 export const NEW_TOKEN = "newSessionToken123";
@@ -183,4 +192,6 @@ beforeEach(() => {
   mocks.sendTwoFactorChangedEmail.mockResolvedValue(true);
   mocks.releaseLock.mockResolvedValue(undefined);
   mocks.acquireLock.mockResolvedValue({ status: "acquired", release: mocks.releaseLock });
+  mocks.takeRemovalProof.mockResolvedValue(false);
+  mocks.keepRemovalProof.mockResolvedValue(undefined);
 });

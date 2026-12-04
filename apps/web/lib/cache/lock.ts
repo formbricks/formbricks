@@ -17,8 +17,11 @@ const LOCK_RETRY_INTERVAL_MS = 250;
 /** A kept-alive lease is renewed this many times per TTL, so one failed renewal still leaves time for the next. */
 const RENEWALS_PER_TTL = 3;
 
-/** Deletes the lock only while it still holds this holder's token, so an expired holder can't free the next. */
-const RELEASE_SCRIPT = `
+/**
+ * Deletes the key only while it still holds the given value; answers 1 when it did. Releases a lock only under its
+ * holder's token, so an expired holder can't free the next.
+ */
+export const COMPARE_AND_DELETE_SCRIPT = `
   if redis.call('GET', KEYS[1]) == ARGV[1] then
     return redis.call('DEL', KEYS[1])
   end
@@ -70,7 +73,9 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const releaseLock = async (key: CacheKey, token: string, label: TLockLabel): Promise<void> => {
   try {
-    await cache.runRedisOperation((redis) => redis.eval(RELEASE_SCRIPT, { keys: [key], arguments: [token] }));
+    await cache.runRedisOperation((redis) =>
+      redis.eval(COMPARE_AND_DELETE_SCRIPT, { keys: [key], arguments: [token] })
+    );
   } catch (error) {
     // The TTL frees it anyway.
     logger.warn({ ...loggableError(error), ...label.context }, `Could not release the ${label.name}`);
@@ -194,13 +199,11 @@ export const acquireLock = async (
     if (result.data) return heldLock(key, token, { ttlMs, keepAlive }, label);
 
     // Retries every interval, and once more at the deadline, so a holder that lets go just before the
-    // wait ends is still waited out. No wait means one attempt.
+    // wait ends is still waited out. No wait means one attempt. A retry whose timer fires past the wait (a
+    // stalled event loop) still makes its attempt, as the last one: a caller that goes on without the lock
+    // when busy (billing's webhook sync) must not do so beside a key that is free by then.
     const remainingMs = deadline - performance.now();
     if (remainingMs <= 0) return { status: "busy" };
-    const isDeadlineAttempt = remainingMs <= LOCK_RETRY_INTERVAL_MS;
-    await sleep(isDeadlineAttempt ? remainingMs : LOCK_RETRY_INTERVAL_MS);
-    // An interval retry whose timer fired past the wait (a stalled event loop) starts nothing; the one
-    // aimed at the deadline runs once its timer fires, as any timer fires a little late.
-    if (!isDeadlineAttempt && performance.now() >= deadline) return { status: "busy" };
+    await sleep(Math.min(remainingMs, LOCK_RETRY_INTERVAL_MS));
   }
 };
