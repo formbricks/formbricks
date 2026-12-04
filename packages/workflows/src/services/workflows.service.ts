@@ -225,7 +225,14 @@ export interface WorkflowsService {
     options: { name?: string; createdBy: string | null }
   ) => Promise<WorkflowRowWithLastRun>;
   deleteWorkflow: (params: WorkflowScopedParams) => Promise<void>;
-  setStatus: (params: WorkflowScopedParams, status: TWorkflowStatus) => Promise<WorkflowRowWithLastRun>;
+  /**
+   * Archive, unarchive and the like. Enabling goes through `enableWorkflow` only: it writes the version and
+   * the schedule's row, which a bare status write would skip.
+   */
+  setStatus: (
+    params: WorkflowScopedParams,
+    status: Exclude<TWorkflowStatus, "enabled">
+  ) => Promise<WorkflowRowWithLastRun>;
   enableWorkflow: (
     params: WorkflowScopedParams,
     options: { definition: TWorkflowExecutableDefinition; publishedBy: string | null }
@@ -426,7 +433,6 @@ export const createWorkflowsService = ({
   },
 
   async setStatus(params, status) {
-    if (status === "enabled") return updateWorkflowRow(prisma.workflow, params, { status });
     return setStatusWithoutSchedule(prisma, params, status);
   },
 
