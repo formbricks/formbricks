@@ -241,7 +241,7 @@ programming or UI concepts, and no implementation details.
 
 **Variable** — A named value a run can use in later steps: part of the payload, a step's output, a response's answers, Embedded Data and Survey info, or a scheduled run's scheduled time, inserted with @. _Avoid_: field (a chart-query term), data reference.
 
-**Survey info** — The built-in values of a response that are neither answers nor Embedded Data, such as its ID, language, source and country, and the ID of the survey invite it came from. The @ picker lists them as one group. _Avoid_: response metadata, meta, reserved fields (code only), system fields.
+**Survey info** — The built-in values of a response that are neither answers nor Embedded Data, such as its ID, language, source, country, device and timings, and the ID of the survey invite it came from. In Workflows the group also holds the ID of the response's contact and a link that opens the response in Formbricks. The @ picker lists them as one group, and a survey's own field with the same name takes the built-in value's place. _Avoid_: response metadata, meta, reserved fields (code only), system fields.
 
 **Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. The Runs view lists them as Runs, and Test runs separately. _Avoid_: execution, job, live run.
 
