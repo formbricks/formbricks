@@ -66,6 +66,25 @@ describe("the first open is the call that fetches the survey", () => {
     expect((await inviteTimestamps(invite.id)).openedAt).toEqual(openedAt);
   });
 
+  test("an Embedded Data change that commits while the open waits is what the open returns", async () => {
+    const fixture = await seedInviteSurvey();
+    const invite = await seedInvite(fixture, { embeddedData: { agent: "Kim" } });
+
+    // A PATCH that locked the invite before the open: the open's write waits for it, and hands the browser
+    // the values the PATCH committed, never the ones read before it.
+    let opening: Promise<Awaited<ReturnType<typeof openInvite>>> | undefined;
+    await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "SurveyInvite" WHERE "id" = ${invite.id} FOR UPDATE`;
+      await tx.surveyInvite.update({ where: { id: invite.id }, data: { embeddedData: { agent: "Lee" } } });
+      opening = openInvite(invite.token);
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+
+    const opened = await opening;
+    expect(opened?.status).toBe(200);
+    expect(opened?.body.data.embeddedData).toEqual({ agent: "Lee" });
+  });
+
   test("returns the survey without its PIN, and with a PIN-protected survey no PIN is asked", async () => {
     const fixture = await seedInviteSurvey({ pin: "1234" });
     const invite = await seedInvite(fixture);

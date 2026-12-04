@@ -80,12 +80,22 @@ export const lockSurveyInvite = async (
   return tx.surveyInvite.findUnique({ where: { id: inviteId }, select: inviteForLinkSelect });
 };
 
-/** The first open (ADR 0070): `openedAt`, once. Only the open call writes it, never the page request. */
-export const recordSurveyInviteOpen = async (inviteId: string): Promise<void> => {
-  await prisma.surveyInvite.updateMany({
-    where: { id: inviteId, openedAt: null },
-    data: { openedAt: new Date() },
-  });
+/**
+ * The first open (ADR 0070): `openedAt`, once, and the invite's Embedded Data as that same statement left
+ * it, or null when the invite is gone. Only the open call writes it, never the page request. One statement,
+ * so an Embedded Data change (which locks the row and refuses once `openedAt` is set) either commits
+ * before it, and its values are the ones returned, or waits and is refused: none slips in between.
+ */
+export const recordSurveyInviteOpen = async (
+  inviteId: string
+): Promise<{ embeddedData: TSurveyInviteEmbeddedData } | null> => {
+  const [opened] = await prisma.$queryRaw<{ embeddedData: TSurveyInviteEmbeddedData }[]>`
+    UPDATE "SurveyInvite"
+    SET "openedAt" = COALESCE("openedAt", now()),
+        "updated_at" = CASE WHEN "openedAt" IS NULL THEN now() ELSE "updated_at" END
+    WHERE "id" = ${inviteId}
+    RETURNING "embeddedData"`;
+  return opened ?? null;
 };
 
 /**

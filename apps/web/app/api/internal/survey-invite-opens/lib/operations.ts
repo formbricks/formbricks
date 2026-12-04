@@ -35,7 +35,9 @@ export async function openSurveyInviteOperation({
     return problemNotFound(requestId, "Survey invite", null, instance);
   }
 
-  await recordSurveyInviteOpen(invite.id);
+  // The Embedded Data as the write that opened the invite left it, not as the gate's read saw it.
+  const opened = await recordSurveyInviteOpen(invite.id);
+  if (!opened) return problemNotFound(requestId, "Survey invite", null, instance);
 
   const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
   const customCss = await getLinkSurveyCustomCss({
@@ -43,7 +45,7 @@ export async function openSurveyInviteOperation({
     allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,
     survey,
   });
-  const { data } = resolveSurveyInviteEmbeddedData(survey, invite.embeddedData);
+  const { data } = resolveSurveyInviteEmbeddedData(survey, opened.embeddedData);
   // ADR 0090: the link alone continues an unfinished response, in any browser.
   const continuedResponse = invite.response
     ? await getSurveyInviteContinuedResponse(invite.response.id, survey)
