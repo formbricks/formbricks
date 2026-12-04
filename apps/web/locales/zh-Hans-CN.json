@@ -6337,6 +6337,8 @@
       "number_value": "数值",
       "or_drag_and_drop": "或拖放",
       "original_text": "原文",
+      "question_scope_all": "已选中所有支持的题目，因此之后添加到此问卷的题目也会被自动跟踪。",
+      "question_scope_specific": "仅跟踪选中的题目。之后添加到此问卷的题目不会自动加入跟踪范围。",
       "question_type_not_supported": "不支持此问题类型",
       "refresh_feedback_records": "刷新反馈记录",
       "refreshing_feedback_records": "正在刷新反馈记录…",

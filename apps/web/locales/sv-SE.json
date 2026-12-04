@@ -6337,6 +6337,8 @@
       "number_value": "Numeriskt värde",
       "or_drag_and_drop": "eller dra och släpp",
       "original_text": "Original",
+      "question_scope_all": "Alla frågor som stöds är valda, så frågor som läggs till i den här enkäten senare kommer att spåras automatiskt.",
+      "question_scope_specific": "Bara de valda frågorna spåras. Frågor som läggs till i den här enkäten senare läggs inte till automatiskt.",
       "question_type_not_supported": "Den här frågetypen stöds inte",
       "refresh_feedback_records": "Uppdatera feedbackposter",
       "refreshing_feedback_records": "Uppdaterar feedbackposter...",
