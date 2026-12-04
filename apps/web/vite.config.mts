@@ -45,7 +45,6 @@ export default defineConfig({
             "**/*.integration.test.ts",
             "**/*.test.tsx",
             "**/*.rsc.test.ts",
-            "**/oxlint-fixtures-*/**",
           ],
         },
       },

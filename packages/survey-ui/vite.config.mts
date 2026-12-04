@@ -63,9 +63,7 @@ export default defineConfig({
     environment: "node",
     globals: true,
     include: ["src/**/*.test.ts"],
-    // `lintFixtures` (packages/config-oxlint/testing.mjs) writes throwaway `oxlint-fixtures-*/` dirs,
-    // some holding `*.test.ts` files, and deletes them while other suites collect (ENG-7783).
-    exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
+    exclude: ["dist/**", "node_modules/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "json", "html", "lcov"],

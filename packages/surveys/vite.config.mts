@@ -158,7 +158,7 @@ const config = ({ mode }) => {
             name: "surveys-unit",
             environment: "node",
             include: ["**/*.test.ts"],
-            exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
+            exclude: ["dist/**", "node_modules/**"],
           },
         },
         {
@@ -167,7 +167,7 @@ const config = ({ mode }) => {
             name: "surveys-components",
             environment: "happy-dom",
             include: ["**/*.test.tsx"],
-            exclude: ["dist/**", "node_modules/**", "**/oxlint-fixtures-*/**"],
+            exclude: ["dist/**", "node_modules/**"],
             // Component tests render the real survey-ui controls, whose React dependencies (Radix,
             // react-day-picker, floating-ui, auto-animate, …) import `react` from node_modules.
             // Externalized, they would bypass the preact/compat alias above and call hooks on a
