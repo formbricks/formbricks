@@ -26,7 +26,7 @@ modules/
    └── types/ # TypeScript types
 ```
 
-A module reads and writes data through HTTP routes, called from `lib/api-client.ts` with TanStack Query. The routes live under `app/api/internal/<resource>` (dashboard only) or `app/api/v3` (external callers), not in the module. Modules don't define server actions.
+A module's client components read and write data through HTTP routes, called from `lib/api-client.ts` with TanStack Query. The routes live under `app/api/internal/<resource>` (dashboard only) or `app/api/v3` (external callers), not in the module; their handlers delegate to the module's services in `lib/`, which read and write the database. Modules don't define server actions.
 
 ### Enterprise Edition (EE) Modules
 

@@ -38,7 +38,7 @@ Users can turn on 2FA from their profile:
   </Step>
 </Steps>
 
-When two-factor authentication turns on, Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs, and otherwise those sessions last until they expire. If Formbricks couldn't keep you signed in on this device either, the dialog asks you to sign in again once you have saved your backup codes. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies.
+When two-factor authentication turns on, Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs and could queue the retry (it can't while its Redis is unreachable), and otherwise those sessions last until they expire. If Formbricks couldn't keep you signed in on this device either, the dialog asks you to sign in again once you have saved your backup codes. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies.
 
 <Note>
   If you close the dialog before entering a code, two-factor authentication stays off. Starting again gives you a new QR code, and
@@ -77,14 +77,16 @@ To turn off two-factor authentication:
     Go to **Settings → Account → Your Profile**, scroll to the **Security** section, and turn off the **Two-factor authentication** switch.
   </Step>
   <Step title="Prove it's you">
-    Enter your password and a 6-digit authenticator code. If you don't have your authenticator app, select **Use a backup code instead** and enter one of your backup codes; it can't be used again afterwards.
+    Enter your password and a 6-digit authenticator code. If you don't have your authenticator app, select **Use a backup code instead** and enter one of your backup codes; it can't be used again afterwards. If turning 2FA off then fails, you can try again with the same backup code in the same browser for 10 minutes.
+
+    Keep a backup code unused for this: a code you signed in with can't also turn 2FA off. Without your authenticator app or an unused backup code, ask an administrator to turn 2FA off for you.
   </Step>
   <Step title="Turn it off">
     Select **Turn off**.
   </Step>
 </Steps>
 
-Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs, and otherwise those sessions last until they expire. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies. We recommend turning 2FA back on as soon as you can.
+Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs and could queue the retry (it can't while its Redis is unreachable), and otherwise those sessions last until they expire. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies. We recommend turning 2FA back on as soon as you can.
 
 <Info>When 2FA is turned off, your authenticator app's codes and all your backup codes stop working. Turning 2FA on again gives you new ones.</Info>
 
