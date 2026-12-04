@@ -33,9 +33,11 @@ const isStringOrNumberRecord = (value: unknown): value is Record<string, string 
 
 /**
  * A command that queued a user update answers once that update has gone out: the queue coalesces a
- * burst of them into one `/user` call, so this waits outside the command queue.
+ * burst of them into one `/user` call, so this waits outside the command queue. A failed command queued
+ * nothing, so it answers at once.
  */
 const afterUserUpdates = async (result: TCommandResult): Promise<TCommandResult> => {
+  if (!result.ok) return result;
   await UpdateQueue.getInstance().whenSettled();
   return result;
 };

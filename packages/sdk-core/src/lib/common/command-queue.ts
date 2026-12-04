@@ -62,6 +62,13 @@ export class CommandQueue {
     return this.running;
   }
 
+  /** Answers every command still waiting `not_setup`, without running it. The one running finishes. */
+  public dropQueued(): void {
+    for (const item of this.queue.splice(0)) {
+      item.onDone(err({ code: "not_setup", message: "Formbricks was cleaned up before this command ran" }));
+    }
+  }
+
   public async wait(): Promise<void> {
     if (this.running) {
       await this.commandPromise;

@@ -491,6 +491,45 @@ describe("showing a survey", () => {
   });
 });
 
+describe("cleanup", () => {
+  /** Set up, with a track waiting on a hanging /user call and a setUserId queued behind it. */
+  const withQueuedCommands = async () => {
+    const harness = await createSetUpHarness({ workspace: makeWorkspaceState({ surveys: [makeSurvey()] }) });
+    harness.route(isUserRequest, () => "hang");
+    harness.command("setUserId", { userId: "user-1" });
+    await harness.advance(0);
+    const trackId = harness.command("track", { code: "checkout" });
+    const queuedId = harness.command("setUserId", { userId: "user-2" });
+    await harness.advance(100);
+    return { harness, trackId, queuedId };
+  };
+
+  test("without waitForOperations, drops the queued commands and logs out at once", async () => {
+    const { harness, queuedId } = await withQueuedCommands();
+
+    const cleanupId = harness.command("cleanup", { waitForOperations: false });
+    await harness.advance(100);
+
+    expect(harness.resultOf(cleanupId)).toMatchObject({ ok: true });
+    expect(harness.resultOf(queuedId)).toMatchObject({ error: { code: "not_setup" } });
+    expect(harness.logs("debug")).toContain("Logging out and cleaning user state");
+  });
+
+  test("with waitForOperations, the queued commands run first", async () => {
+    const { harness, trackId, queuedId } = await withQueuedCommands();
+
+    const cleanupId = harness.command("cleanup", { waitForOperations: true });
+    await harness.advance(100);
+    expect(harness.resultOf(cleanupId)).toBeUndefined();
+
+    // The /user call times out after its tries; the track waits 5 s for it at most.
+    await harness.advance(60_000);
+    expect(harness.resultOf(trackId)).toMatchObject({ ok: true });
+    expect(harness.resultOf(queuedId)).toMatchObject({ ok: true });
+    expect(harness.resultOf(cleanupId)).toMatchObject({ ok: true });
+  });
+});
+
 describe("stop", () => {
   test("closes the open survey, cancels every timer, and sends nothing more", async () => {
     const harness = await createSetUpHarness({
