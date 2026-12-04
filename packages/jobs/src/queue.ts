@@ -31,6 +31,7 @@ import {
   type TResponsePipelineJobData,
   type TTestLogJobData,
   type TTwoFactorSessionRevocationJobData,
+  TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS,
   type TWebhookDeliveryJobData,
   type TWorkflowHttpRequestDeliveryJobData,
   type TWorkflowRunJobData,
@@ -324,10 +325,16 @@ export const enqueueAttachmentExportJob = async (
  * Enqueues the retry of a two-factor change's sign-out, once per change, under an id of its own (BullMQ rejects `:`
  * in custom ids). An id derived from the payload would let a change reuse the id of an earlier one whose job was
  * kept after it failed, and BullMQ would then drop the new job. The id names the user, never a session.
+ * A set past the payload bound is queued as `null`, which signs out every session but the kept one: session
+ * count is the one input someone holding the password can grow, so it must not cost the retry.
  */
 export const enqueueTwoFactorSessionRevocationJob = async (
-  data: TTwoFactorSessionRevocationJobData
+  input: TTwoFactorSessionRevocationJobData
 ): Promise<Job> => {
+  const data =
+    input.sessionIds !== null && input.sessionIds.length > TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS
+      ? { ...input, sessionIds: null }
+      : input;
   try {
     return await enqueueBackgroundJob(JOB_NAMES.twoFactorSessionRevocation, data, {
       ...TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,

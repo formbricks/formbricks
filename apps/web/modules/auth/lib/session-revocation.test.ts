@@ -1,11 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { getSessionTokensByIds, getSessionsByUserId } from "@/modules/auth/lib/auth-session-repository";
 import {
-  getSessionTokensByIds,
-  getSessionTokensByUserId,
-  getSessionsByUserId,
-} from "@/modules/auth/lib/auth-session-repository";
-import {
-  UnrevokedSessionsError,
+  getUnrevokedSessionIds,
   hashSessionToken,
   retrySessionCacheCleanup,
   revokeRecordedUserSessions,
@@ -19,7 +15,6 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("@/modules/auth/lib/auth-session-repository", () => ({
-  getSessionTokensByUserId: vi.fn(),
   getSessionTokensByIds: vi.fn(),
   getSessionsByUserId: vi.fn(),
 }));
@@ -140,16 +135,26 @@ describe("revokeUserSessionsExcept", () => {
       { id: "id-a", token: "token-a" },
       { id: "id-keep", token: "keep-me" },
     ]);
-    mocks.deleteSessions.mockRejectedValue(new Error("redis down"));
+    const storeError = new Error("redis down");
+    mocks.deleteSessions.mockRejectedValue(storeError);
 
     const error = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: "keep-me" }).catch(
       (thrown: unknown) => thrown
     );
 
-    expect(error).toBeInstanceOf(UnrevokedSessionsError);
-    expect((error as UnrevokedSessionsError).sessionIds).toEqual(["id-a"]);
-    expect((error as Error).cause).toEqual(new Error("redis down"));
-    expect((error as Error).message).not.toContain("token-a");
+    // The store's own error, so callers log what failed; the ids sit beside it, never on it.
+    expect(error).toBe(storeError);
+    expect(getUnrevokedSessionIds(error)).toEqual(["id-a"]);
+    expect(Object.keys(storeError)).toEqual([]);
+  });
+
+  test("names no sessions for an error the revocation didn't throw", async () => {
+    vi.mocked(getSessionsByUserId).mockRejectedValue(new Error("postgres down"));
+
+    const error = await revokeUserSessionsExcept({ userId: "user_1" }).catch((thrown: unknown) => thrown);
+
+    expect(getUnrevokedSessionIds(error)).toBeNull();
+    expect(getUnrevokedSessionIds("not an error")).toBeNull();
   });
 });
 
@@ -194,7 +199,7 @@ describe("revokeRecordedUserSessions", () => {
     ).resolves.toBe(2);
 
     expect(getSessionTokensByIds).toHaveBeenCalledWith("user_1", ["session_a", "session_b"]);
-    expect(getSessionTokensByUserId).not.toHaveBeenCalled();
+    expect(getSessionsByUserId).not.toHaveBeenCalled();
     expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "old-b"]);
   });
 
@@ -213,7 +218,11 @@ describe("revokeRecordedUserSessions", () => {
   });
 
   test("with no recorded set, revokes every session but the kept one", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "kept", "new-b"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "session_a", token: "old-a" },
+      { id: "session_kept", token: "kept" },
+      { id: "session_b", token: "new-b" },
+    ]);
 
     await expect(
       revokeRecordedUserSessions({

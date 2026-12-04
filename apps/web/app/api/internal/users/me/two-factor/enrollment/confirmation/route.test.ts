@@ -2,7 +2,6 @@ import {
   BACKUP_CODES,
   NEW_TOKEN,
   USER_ID,
-  UnrevokedSessionsError,
   betterAuthError,
   confirm,
   enabledUser,
@@ -12,6 +11,7 @@ import {
   pendingUser,
   replacedSessionCookies,
   runTransactionOnMock,
+  unrevokedSessionsError,
   user,
 } from "../../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
@@ -444,7 +444,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
 
   // A sign-in since the sweep met 2FA and isn't in the set the sweep read; no clocks are compared.
   test("retries the sign-out for exactly the sessions the sweep read", async () => {
-    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new UnrevokedSessionsError(["session_a"]));
+    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(unrevokedSessionsError(["session_a"]));
 
     await confirm({ code: "123456" });
 

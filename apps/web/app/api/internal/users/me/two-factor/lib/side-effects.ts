@@ -6,7 +6,7 @@ import type { TUserLocale } from "@formbricks/types/user";
 import { getJobsQueueingConfig } from "@/lib/jobs/config";
 import { loggableError } from "@/lib/utils/loggable-error";
 import {
-  UnrevokedSessionsError,
+  getUnrevokedSessionIds,
   hashSessionToken,
   revokeUserSessionsExcept,
 } from "@/modules/auth/lib/session-revocation";
@@ -71,7 +71,7 @@ export const signOutOtherSessions = async (
         ? "Other sessions were not signed out after a two-factor change of unknown outcome"
         : "Two-factor change committed but other sessions were not signed out"
     );
-    const sessionIds = error instanceof UnrevokedSessionsError ? error.sessionIds : null;
+    const sessionIds = getUnrevokedSessionIds(error);
     await scheduleSignOutRetry(userId, keepSessionToken, sessionIds, change);
     return false;
   }

@@ -1,7 +1,6 @@
 import {
   NEW_TOKEN,
   USER_ID,
-  UnrevokedSessionsError,
   betterAuthError,
   enabledUser,
   lastAudit,
@@ -10,6 +9,7 @@ import {
   pendingUser,
   remove,
   replacedSessionCookies,
+  unrevokedSessionsError,
 } from "../__mocks__/two-factor-routes";
 import { prisma } from "@/lib/__mocks__/database";
 import { APIError } from "better-auth/api";
@@ -100,11 +100,18 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   // The retry ends exactly the sessions the sweep read, by id: a sign-in since then isn't among them, and no
   // clocks are compared.
   test("retries the sign-out for exactly the sessions the sweep read", async () => {
+    const storeError = Object.assign(new Error("connection lost"), { name: "ReplyError" });
     mocks.revokeUserSessionsExcept.mockRejectedValueOnce(
-      new UnrevokedSessionsError(["session_a", "session_b"])
+      unrevokedSessionsError(["session_a", "session_b"], storeError)
     );
 
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
+
+    // The log names the store's failure.
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "ReplyError", userId: USER_ID, change: "disabled" }),
+      "Two-factor change committed but other sessions were not signed out"
+    );
 
     expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
       userId: USER_ID,

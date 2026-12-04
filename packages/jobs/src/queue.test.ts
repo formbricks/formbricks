@@ -466,6 +466,33 @@ describe("@formbricks/jobs queue helpers", () => {
     expect(mockQueueAdd).toHaveBeenCalledTimes(1);
   });
 
+  // Someone holding the password can grow the session count; past the bound the retry still runs, for all.
+  test("queues a two-factor sign-out retry past the session bound as one for every session but the kept", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: Array.from({ length: 10_001 }, (_, index) => `session_${index}`),
+      keepSessionTokenHash: "a".repeat(64),
+    };
+
+    await enqueueTwoFactorSessionRevocationJob(data);
+
+    expect(mockQueueAdd.mock.calls[0]?.[1]).toEqual({ ...data, sessionIds: null });
+  });
+
+  test("keeps a two-factor sign-out retry at the session bound as recorded", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+    const sessionIds = Array.from({ length: 10_000 }, (_, index) => `session_${index}`);
+
+    await enqueueTwoFactorSessionRevocationJob({
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds,
+      keepSessionTokenHash: null,
+    });
+
+    expect(mockQueueAdd.mock.calls[0]?.[1]).toMatchObject({ sessionIds });
+  });
+
   test("refuses a two-factor sign-out retry that carries a raw session token instead of its hash", async () => {
     await expect(
       enqueueTwoFactorSessionRevocationJob({

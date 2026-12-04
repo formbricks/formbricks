@@ -68,17 +68,16 @@ vi.mock("@/modules/auth/lib/auth", () => ({
     },
   },
 }));
-/** Stands in for the real one: the sign-out read these sessions and couldn't revoke them. */
-const sessionRevocationErrors = vi.hoisted(() => ({
-  UnrevokedSessionsError: class UnrevokedSessionsError extends Error {
-    constructor(readonly sessionIds: string[]) {
-      super("Some sessions were not revoked");
-    }
-  },
-}));
-export const { UnrevokedSessionsError } = sessionRevocationErrors;
+/** Stands in for the real record: the sign-out read these sessions and couldn't revoke them. */
+const unrevokedSessions = vi.hoisted(() => new WeakMap<object, string[]>());
+/** The store's error, as the sweep rethrows it after reading `sessionIds`. */
+export const unrevokedSessionsError = (sessionIds: string[], error = new Error("Redis down")): Error => {
+  unrevokedSessions.set(error, sessionIds);
+  return error;
+};
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
-  UnrevokedSessionsError: sessionRevocationErrors.UnrevokedSessionsError,
+  getUnrevokedSessionIds: (error: unknown) =>
+    (typeof error === "object" && error !== null && unrevokedSessions.get(error)) || null,
   revokeUserSessionsExcept: mocks.revokeUserSessionsExcept,
   revokeSessionByToken: mocks.revokeSessionByToken,
   hashSessionToken: (token: string) => `sha256(${token})`,

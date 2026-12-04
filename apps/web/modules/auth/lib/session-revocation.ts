@@ -4,11 +4,7 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
-import {
-  getSessionTokensByIds,
-  getSessionTokensByUserId,
-  getSessionsByUserId,
-} from "@/modules/auth/lib/auth-session-repository";
+import { getSessionTokensByIds, getSessionsByUserId } from "@/modules/auth/lib/auth-session-repository";
 
 /**
  * Revoke every session a user holds except one, across BOTH session stores.
@@ -20,7 +16,7 @@ import {
  * OAuth provider) keep resolving the Redis copy until its TTL. Better Auth's
  * `internalAdapter.deleteSessions` clears both: `secondaryStorage.delete(token)` per token, then the rows.
  *
- * Enumeration comes from Postgres (`getSessionTokensByUserId`) rather than `internalAdapter.listSessions`,
+ * Enumeration comes from Postgres (`getSessionsByUserId`) rather than `internalAdapter.listSessions`,
  * which under `secondaryStorage` reads only the `active-sessions-<userId>` index and returns an empty
  * list if that key was evicted — silently revoking nothing.
  *
@@ -63,26 +59,29 @@ export const revokeUserSessionsExcept = async ({
       sessions.map((session) => session.token)
     );
   } catch (error) {
-    throw new UnrevokedSessionsError(
-      sessions.map((session) => session.id),
-      error
-    );
+    if (typeof error === "object" && error !== null) {
+      unrevokedSessionIds.set(
+        error,
+        sessions.map((session) => session.id)
+      );
+    }
+    throw error;
   }
 };
 
 /**
- * `revokeUserSessionsExcept` read the sessions but couldn't revoke them all. It names them by row id, which
- * can't be used to sign in, so a caller can queue a retry for exactly that set; the message holds no id.
+ * The sessions `revokeUserSessionsExcept` read but couldn't revoke, by row id (which can't be used to sign
+ * in), keyed by the error it rethrew. The error itself stays the store's, so every caller logs what failed,
+ * and a logger serialising it never writes the ids.
  */
-export class UnrevokedSessionsError extends Error {
-  constructor(
-    readonly sessionIds: string[],
-    cause: unknown
-  ) {
-    super("Some sessions were not revoked", { cause });
-    this.name = "UnrevokedSessionsError";
-  }
-}
+const unrevokedSessionIds = new WeakMap<object, string[]>();
+
+/**
+ * The sessions a failed `revokeUserSessionsExcept` read and left, so a caller can retry exactly that set.
+ * `null` when the error didn't come from that revocation, as when reading the sessions failed.
+ */
+export const getUnrevokedSessionIds = (error: unknown): string[] | null =>
+  (typeof error === "object" && error !== null && unrevokedSessionIds.get(error)) || null;
 
 /** SHA-256 of a session token, for naming a session where the token itself must not be stored. */
 export const hashSessionToken = (sessionToken: string): string =>
@@ -108,7 +107,7 @@ export const revokeRecordedUserSessions = async ({
 }): Promise<number> => {
   const tokens = (
     sessionIds === null
-      ? await getSessionTokensByUserId(userId)
+      ? (await getSessionsByUserId(userId)).map(({ token }) => token)
       : await getSessionTokensByIds(userId, sessionIds)
   ).filter((token) => keepSessionTokenHash === null || hashSessionToken(token) !== keepSessionTokenHash);
   return await deleteUserSessionTokens(userId, tokens);

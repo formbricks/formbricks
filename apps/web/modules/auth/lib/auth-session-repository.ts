@@ -14,40 +14,15 @@ const handleDatabaseError = (error: unknown): never => {
 };
 
 /**
- * Every UNEXPIRED session token belonging to a user, read from Postgres.
+ * A user's UNEXPIRED sessions, each with its row id and token, read from Postgres. The id names a session
+ * without the token, so it can be queued; the token is what Better Auth revokes by.
  *
  * Postgres is the authoritative enumeration source here, deliberately: `session.storeSessionInDatabase`
  * is on (auth.ts), so every session has a row, whereas Better Auth's own `internalAdapter.listSessions`
  * reads the `active-sessions-<userId>` index out of `secondaryStorage` and returns an empty list when
- * that key is missing or evicted — which would silently revoke nothing.
- */
-export const getSessionTokensByUserId = async (userId: string): Promise<string[]> => {
-  validateInputs([userId, z.string().min(1)]);
-
-  try {
-    const sessions = await prisma.session.findMany({
-      where: {
-        userId,
-        // Expired rows are already unusable, and including them would inflate the revocation count that
-        // lands in the SSO-recovery audit event — the one place that number is read as "how many
-        // sessions the squatter was holding".
-        expires: { gt: new Date() },
-      },
-      select: {
-        sessionToken: true,
-      },
-    });
-
-    return sessions.map((session) => session.sessionToken);
-  } catch (error) {
-    return handleDatabaseError(error);
-  }
-};
-
-/**
- * A user's unexpired sessions, each with its row id and token, read from Postgres like
- * `getSessionTokensByUserId`. The id names a session without the token, so it can be queued; the token is
- * what Better Auth revokes by.
+ * that key is missing or evicted — which would silently revoke nothing. Expired rows are already
+ * unusable, and counting them would inflate the revocation count the SSO-recovery audit event reads as
+ * "how many sessions the squatter was holding".
  */
 export const getSessionsByUserId = async (userId: string): Promise<{ id: string; token: string }[]> => {
   validateInputs([userId, z.string().min(1)]);
