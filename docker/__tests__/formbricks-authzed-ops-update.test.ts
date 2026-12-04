@@ -146,7 +146,7 @@ exit 0
     expect(getServiceBlock(kept, "authzed-ops")).toBe(
       getServiceBlock(withOneClickSecrets(template()), "authzed-ops")
     );
-    expect(result.stdout).toContain("docker-compose.yml changed since this update rewrote it");
+    expect(result.stdout).toContain("docker-compose.yml changed while the update checked it");
     expect(result.stdout).not.toContain("Restored docker-compose.yml");
     expect(existsSync(`${composePath}${backupSuffix}`)).toBe(true);
   });
@@ -203,7 +203,7 @@ exit 0
 
     expect(result.status).toBe(3);
     expect(readFileSync(composePath, "utf8")).toContain("# saved during the render");
-    expect(result.stdout).toContain("docker-compose.yml changed since this update rewrote it");
+    expect(result.stdout).toContain("docker-compose.yml changed while the update checked it");
     expect(result.stdout).not.toContain("Restored");
   });
 

@@ -1655,20 +1655,58 @@ replace_compose_files_validated() {
 # Returns 2 when a restore failed, 4 when a target was left as saved, 0 otherwise.
 restore_unedited_compose_files() {
   local triples=("$@")
-  local i edited=0 current
+  local i edited=0 status
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
-    current="$(cksum <"${triples[i]}" 2>/dev/null)" || current=""
-    if [[ -z "${triples[i + 2]}" ]]; then
-      echo "❌ The update could not tell whether ${triples[i]} changed while it checked it, so it left the file as it is. The file from before the update is ${triples[i + 1]}."
-      edited=1
-    elif [[ "$current" != "${triples[i + 2]}" ]]; then
-      echo "❌ ${triples[i]} changed while the update checked it, so the update left it as you saved it. The file from before the update is ${triples[i + 1]}."
-      edited=1
-    elif ! restore_compose_files "${triples[i]}" "${triples[i + 1]}"; then
-      return 2
-    fi
+    status=0
+    restore_compose_file_if_unedited "${triples[i]}" "${triples[i + 1]}" "${triples[i + 2]}" || status=$?
+    [[ $status -eq 2 ]] && return 2
+    [[ $status -eq 4 ]] && edited=1
   done
   [[ $edited -eq 0 ]] || return 4
+}
+
+# Restores <target> from <backup> when <target> is still the file with <checksum>, without overwriting a save made
+# while it does so. The target is renamed aside before its checksum is read, so a later save lands in a new file at
+# the target's path, and the restored file is linked into place only while that path is free. Returns 0 when it
+# restored the file, 2 when the restore failed, and 4 when the file was saved since and stays as saved.
+restore_compose_file_if_unedited() {
+  local target="$1" backup="$2" expected="$3"
+  local aside="${target}.restore-check.$$" temp="${target}.restore.tmp"
+  local saved="❌ $target changed while the update checked it, so the update left it as you saved it. The file from before the update is $backup."
+  if [[ -z "$expected" ]]; then
+    echo "❌ The update could not tell whether $target changed while it checked it, so it left the file as it is. The file from before the update is $backup."
+    return 4
+  fi
+  if ! mv "$target" "$aside"; then
+    echo "❌ Could not restore $target. Restore it from $backup by hand."
+    return 2
+  fi
+  if [[ "$(cksum <"$aside" 2>/dev/null)" != "$expected" ]]; then
+    # The operator's save: back into place, unless a newer one has taken the path meanwhile.
+    if ln "$aside" "$target" 2>/dev/null || { [[ ! -e "$target" ]] && mv "$aside" "$target"; }; then
+      rm -f "$aside"
+      echo "$saved"
+    else
+      echo "❌ $target was saved twice while the update checked it. It is your latest save; the one before it is $aside, and the file from before the update is $backup."
+    fi
+    return 4
+  fi
+  # Still the rewrite: the backup goes in, unless a save has taken the path since the rename.
+  if cp -p "$backup" "$temp" &&
+    { ln "$temp" "$target" 2>/dev/null || { [[ ! -e "$target" ]] && mv "$temp" "$target"; }; }; then
+    rm -f "$temp" "$aside"
+    echo "   Restored $target from $backup."
+    return 0
+  fi
+  rm -f "$temp"
+  if [[ -e "$target" ]]; then
+    rm -f "$aside"
+    echo "$saved"
+    return 4
+  fi
+  mv "$aside" "$target"
+  echo "❌ Could not restore $target. Restore it from $backup by hand."
+  return 2
 }
 
 # Restores each <target> <backup> pair, saying which it restored and which it could not. Fails if any could not be.
@@ -2001,9 +2039,16 @@ migrate_authzed_ops_environment() {
       # Stopped before the rewrite was put in place: the file is still the one before it.
       rm -f "$temp_file" "$unchecked_backup"
     elif [[ $rewritten_status -eq 0 ]] && cmp -s "$temp_file" "$compose_file"; then
+      local interrupted_cksum interrupted_status=0
+      interrupted_cksum="$(cksum <"$temp_file")" || interrupted_cksum=""
       rm -f "$temp_file"
       echo "⚠️ An earlier update stopped before it checked the authzed-ops service it rewrote. Starting again from the file before it."
-      restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+      restore_compose_file_if_unedited "$compose_file" "$unchecked_backup" "$interrupted_cksum" || interrupted_status=$?
+      [[ $interrupted_status -eq 2 ]] && return 2
+      if [[ $interrupted_status -eq 4 ]]; then
+        echo "   Keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
+        return 3
+      fi
       rm -f "$unchecked_backup"
     else
       rm -f "$temp_file"
@@ -2702,12 +2747,10 @@ update_formbricks() {
     # The update stops here, before the running stack is touched: so a rewrite this run made goes back too, unless
     # the file was saved again since the rewrite (during the pull or the check). That edit is the operator's, and stays.
     if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
-      if [[ "$(cksum <docker-compose.yml)" != "$authzed_ops_rewrite_cksum" ]]; then
-        echo "❌ docker-compose.yml changed since this update rewrote it, so the update left it as it is. The file from before this update is $authzed_ops_rewrite_backup: reconcile the two, then run the update again."
-      else
-        restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
-          echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."
-      fi
+      local restore_status=0
+      restore_compose_file_if_unedited docker-compose.yml "$authzed_ops_rewrite_backup" "$authzed_ops_rewrite_cksum" ||
+        restore_status=$?
+      [[ $restore_status -eq 4 ]] && echo "   Reconcile the two, then run the update again."
     fi
     exit "$check_status"
   fi

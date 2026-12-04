@@ -1,0 +1,107 @@
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { afterEach, beforeEach, describe, expect, test } from "vitest";
+
+const scriptPath = fileURLToPath(new URL("../formbricks.sh", import.meta.url));
+
+const REWRITE = "services:\n  authzed-ops:\n    env_file: .env\n";
+const BEFORE = "services:\n  authzed-ops:\n    image: old\n";
+const SAVED = "services:\n  authzed-ops:\n    image: edited by hand\n";
+
+/**
+ * `restore_compose_file_if_unedited` puts a Compose file back to its backup only while it is still the rewrite the
+ * update put there, and never overwrites a save the operator made meanwhile, even one made while it restores.
+ */
+describe("restore_compose_file_if_unedited", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "formbricks-compose-restore-"));
+    writeFileSync(join(dir, "docker-compose.yml"), REWRITE);
+    writeFileSync(join(dir, "docker-compose.yml.before"), BEFORE);
+  });
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  /** Runs the helper in `dir` against the rewrite's checksum, after `setup` (shell run once the script is sourced). */
+  const restore = (setup = "", checksum = 'cksum <<<"$REWRITE_TEXT"') => {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"; cd "$2"; expected="$(${checksum})"; ${setup}
+        status=0; restore_compose_file_if_unedited docker-compose.yml docker-compose.yml.before "$expected" || status=$?
+        echo "status=$status"`,
+        "bash",
+        scriptPath,
+        dir,
+      ],
+      // `<<<` adds the newline the file already ends with, so the text goes in without it.
+      { encoding: "utf8", env: { ...process.env, REWRITE_TEXT: REWRITE.slice(0, -1) } }
+    );
+    return { ...result, status: /status=(\d+)/.exec(result.stdout)?.[1] };
+  };
+
+  const compose = () => readFileSync(join(dir, "docker-compose.yml"), "utf8");
+  const leftovers = () => readdirSync(dir).filter((name) => /restore/.test(name));
+
+  test("restores a file that is still the rewrite", () => {
+    const result = restore();
+
+    expect(result.status).toBe("0");
+    expect(result.stdout).toContain("Restored docker-compose.yml from docker-compose.yml.before.");
+    expect(compose()).toBe(BEFORE);
+    expect(leftovers()).toEqual([]);
+  });
+
+  test("leaves a file saved before the restore as saved, beside its backup", () => {
+    writeFileSync(join(dir, "docker-compose.yml"), SAVED);
+
+    const result = restore();
+
+    expect(result.status).toBe("4");
+    expect(result.stdout).toContain("docker-compose.yml changed while the update checked it");
+    expect(compose()).toBe(SAVED);
+    expect(readFileSync(join(dir, "docker-compose.yml.before"), "utf8")).toBe(BEFORE);
+    expect(leftovers()).toEqual([]);
+  });
+
+  // The save lands after the file was checked and before the backup goes in: the old compare-then-copy lost it.
+  test("keeps a save made while it restores the file", () => {
+    const result = restore(
+      `cp() { [[ "$1" == "-p" && "$2" == docker-compose.yml.before ]] && printf '%s' "$SAVED_TEXT" > docker-compose.yml; command cp "$@"; }; SAVED_TEXT='${SAVED}'`
+    );
+
+    expect(result.status).toBe("4");
+    expect(compose()).toBe(SAVED);
+    expect(result.stdout).not.toContain("Restored docker-compose.yml");
+    expect(leftovers()).toEqual([]);
+  });
+
+  test("keeps both saves when the file was saved again while it was checked", () => {
+    writeFileSync(join(dir, "docker-compose.yml"), SAVED);
+
+    const result = restore(
+      `cksum() { [[ ! -e docker-compose.yml ]] && printf 'second save\\n' > docker-compose.yml; command cksum "$@"; }`,
+      "command cksum <<<\"$REWRITE_TEXT\""
+    );
+
+    expect(result.status).toBe("4");
+    expect(compose()).toBe("second save\n");
+    const [aside] = leftovers();
+    expect(result.stdout).toContain(`the one before it is ${aside}`);
+    expect(readFileSync(join(dir, aside), "utf8")).toBe(SAVED);
+  });
+
+  test("leaves the file alone when the rewrite's checksum is unknown", () => {
+    const result = restore("", "echo");
+
+    expect(result.status).toBe("4");
+    expect(result.stdout).toContain("could not tell whether docker-compose.yml changed");
+    expect(compose()).toBe(REWRITE);
+    expect(existsSync(join(dir, "docker-compose.yml.before"))).toBe(true);
+  });
+});
