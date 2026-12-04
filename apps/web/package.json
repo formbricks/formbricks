@@ -212,6 +212,7 @@
     "@types/sanitize-html": "2.16.1",
     "@vitejs/plugin-react": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "babel-plugin-react-compiler": "1.0.0",
     "cross-env": "catalog:",
     "dotenv": "catalog:",
     "dotenv-cli": "catalog:",

@@ -97,6 +97,10 @@ const nextConfig = {
     ],
   },
   turbopack: {},
+  // Memoizes components and hooks at build time (ENG-1271). A component it cannot prove safe is left as
+  // written. The react/* rules in oxlint.config.ts check the assumptions it makes about the rest.
+  // The memoization guarantee is pinned because its default can change between compiler versions.
+  reactCompiler: { environment: { enablePreserveExistingMemoizationGuarantees: true } },
   experimental: {
     // With patches/next@16.4.5.patch applied, Next clones no request body for proxy.ts or for an external
     // rewrite such as the PostHog /ingest proxy (ENG-3972), so this only bounds the body Next hands an
