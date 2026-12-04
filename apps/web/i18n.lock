@@ -6276,6 +6276,75 @@ checksums:
     workspace/workflows/collapse_panel: ba49bbc4c02e56e1dfca615e8411b395
     workspace/workflows/copy_step: 627c00d2c850b9b45f7341a6ac01b6bb
     workspace/workflows/create_failed: b67532a43f2b040b3738ffba1d3c0ce7
+    workspace/workflows/create_invite: 794c86904efdda09eb0c8cb18b557ab7
+    workspace/workflows/create_invite_add_link_parameter: 3841606cd93fb2b18e5cd79c6a230b44
+    workspace/workflows/create_invite_contact: 9afa39bc47019ee6dec6c74b6273967c
+    workspace/workflows/create_invite_contact_anyway: 1d0f1dffe40b0c2b09247e38a75e1424
+    workspace/workflows/create_invite_contact_anyway_off: 41ecc1dfefabceb69abf6a854d267d93
+    workspace/workflows/create_invite_contact_anyway_on: 3a258779c1dda234e038ba4cfc4701a5
+    workspace/workflows/create_invite_contact_description: ba69a8df253feb3d1b8c69b0ef6e2fdc
+    workspace/workflows/create_invite_contact_id: 76d8c4635732192cacd9f9e5a82a738d
+    workspace/workflows/create_invite_contact_none: a0545c8ee9a4f83f1f991c0af54abb29
+    workspace/workflows/create_invite_contact_not_licensed: ec9fe05c9448154ae5f2920bca5bc7fa
+    workspace/workflows/create_invite_contact_placeholder: 6db8564818ae866ebc343ea972d1cc24
+    workspace/workflows/create_invite_contact_user_id: 37f5ba37f71cb50607af32a6a203b1d4
+    workspace/workflows/create_invite_contact_value: db3846d221b765bd320aa0719dc5e6d3
+    workspace/workflows/create_invite_description: f01ea89f3d084558585e8ece1241ee3c
+    workspace/workflows/create_invite_embedded_data: 14a61ee4103a7b2fcc020f6ff8bed9ca
+    workspace/workflows/create_invite_embedded_data_description: 8b81da13df2b91a792c9a5db18326a02
+    workspace/workflows/create_invite_embedded_data_footer: 175c62d40addbc40c851d8510f40a7d6
+    workspace/workflows/create_invite_embedded_data_hidden: 4842718808149626a081e38896c96541
+    workspace/workflows/create_invite_embedded_data_none: e89137f39a8aad80633ea6198cb2f623
+    workspace/workflows/create_invite_embedded_data_value: d26141b5889a5317fbe64465f1b3fdd2
+    workspace/workflows/create_invite_expires: c7be2eba0aa8a35d1b057bde5229508d
+    workspace/workflows/create_invite_expires_after_days: c9ab3032de76d57203ee0b930c9ce2a6
+    workspace/workflows/create_invite_expires_days: be91060aa52f40103be636c55c8c50e2
+    workspace/workflows/create_invite_expires_days_after: a808c2cdde6afc37bba55e724b48d746
+    workspace/workflows/create_invite_expires_description: 395f44af922e69f9304d38522ea611fe
+    workspace/workflows/create_invite_expires_never: 975007d8aae7e3af47897721a6961be8
+    workspace/workflows/create_invite_expires_on_date: db295ad6fe3436629f005d018003fa50
+    workspace/workflows/create_invite_expires_pick: 78a7959a5c1094c4f6e95523dd49a45a
+    workspace/workflows/create_invite_expires_time_zone: 26f85a261377482b69282cb94a9ddea3
+    workspace/workflows/create_invite_expires_variable: bf64a86f9fa2bf1ce64e15d9efa1bb34
+    workspace/workflows/create_invite_expires_variable_help: 08bb04971a3badd0eaab660abc4ab06f
+    workspace/workflows/create_invite_expires_variable_placeholder: 415006578edc0c57384ac48d335039f0
+    workspace/workflows/create_invite_external_reference: c260bfd15fccd70fea2a2c9d49b81fab
+    workspace/workflows/create_invite_external_reference_description: 45adb9928bf65e48f5246893c8700600
+    workspace/workflows/create_invite_external_reference_footer: c46a7d41f0d8b2685e31e3b6c3e97d8b
+    workspace/workflows/create_invite_link_parameters: 3fcf6fb41f7eca4e46e41365088580e7
+    workspace/workflows/create_invite_link_parameters_description: 3994b34dbec7430bdd4de1bbdef66d31
+    workspace/workflows/create_invite_link_parameters_footer: fcd8b2b5db7313c1eae229897fab9076
+    workspace/workflows/create_invite_output_contact_id: 76d8c4635732192cacd9f9e5a82a738d
+    workspace/workflows/create_invite_output_created: 6045b4ff97fb7dca19ebadfa2e34a700
+    workspace/workflows/create_invite_output_invite_id: f97186a56273426435940282d31d2660
+    workspace/workflows/create_invite_output_link: 60f0aa33e70ca6df3b6659802b16f433
+    workspace/workflows/create_invite_parameter_key: 2a2956aee8497ff48325f77645a322b8
+    workspace/workflows/create_invite_parameter_prefill: 6bb5d15198acdd86505c3a91bf24731b
+    workspace/workflows/create_invite_parameter_question: e055fa3f8879442b894f95a5efd285eb
+    workspace/workflows/create_invite_parameter_value: 356fc632a246ff3f12878307bffb8bc6
+    workspace/workflows/create_invite_problem_create_invite_contacts_not_entitled: 40d5e6666b36033f649627e4ccab4088
+    workspace/workflows/create_invite_problem_create_invite_expiry_passed: 008013b96538d1006594c7bc9f7e6a7c
+    workspace/workflows/create_invite_problem_create_invite_field_locked: fbc04ccc289f10aaad53d799d95bec7c
+    workspace/workflows/create_invite_problem_create_invite_field_unknown: cdce6dc8c96fb2aaf0bbef2137f837ed
+    workspace/workflows/create_invite_problem_create_invite_link_parameter_is_field: 7d425a30392d2fa9c9cac7034f79f3cd
+    workspace/workflows/create_invite_problem_create_invite_prefill_question_unknown: f226280a85e8ea08463f08b98ae94932
+    workspace/workflows/create_invite_problem_create_invite_survey_archived: 31f4bc5232837e82fa32d6d1c42a5423
+    workspace/workflows/create_invite_problem_create_invite_survey_missing: d7fd0bc6698767606698358fb4ba5909
+    workspace/workflows/create_invite_problem_create_invite_survey_not_link: 24e7cf678404c1b2bd8dcbb297e0b846
+    workspace/workflows/create_invite_problem_create_invite_survey_restricted: f2edf48284c029273916f1134055835f
+    workspace/workflows/create_invite_remove_contact: 69c8596fde843b8a5dd613bbada24942
+    workspace/workflows/create_invite_summary_after_days: 48b44ed927e4765561b12110e2684719
+    workspace/workflows/create_invite_summary_never: 8c026523c6a48f8fe1f34617591358ca
+    workspace/workflows/create_invite_summary_on_date: 6dc0b2c17bebe1b470cd0abb53a5178c
+    workspace/workflows/create_invite_survey: b659d270a53dada994d926e0cc6e9a54
+    workspace/workflows/create_invite_survey_description: 96a594a6e2c4a3e2de384f43b7ca6fd0
+    workspace/workflows/create_invite_survey_empty: aacca8aa2c67c0c8ef5b25d6a3f49f30
+    workspace/workflows/create_invite_survey_placeholder: 767caeba4809f9633a3427c0b55c8901
+    workspace/workflows/create_invite_value_placeholder: 5c1d654e442cf1039b74c976295cf906
+    workspace/workflows/create_invite_variables: ffd3eec5497af36d7b4e4185bad1313a
+    workspace/workflows/create_invite_variables_description: 8c9a3b6502ff27fd3c6035d28a3438d3
+    workspace/workflows/create_invite_variables_footer: ef8f061b7890870756b451230877204b
+    workspace/workflows/create_invite_variables_help: c6d6c64c0619f4be1ba4091ceb4f83a3
     workspace/workflows/cut_step: 6d62d0583832ea7da59c7226ab9ea83d
     workspace/workflows/delete_failed: df67d2e7a4952b19c8371e592ea03c65
     workspace/workflows/delete_if_else_body: 981054dd0cb7858908b59269dbbe28c5
@@ -6523,6 +6592,11 @@ checksums:
     workspace/workflows/run_http_test_sample_missing: 56fb351c0d0316acb1ccc1a923eec3b1
     workspace/workflows/run_http_test_sample_used: 96cc32208ee1a0dd2c21afa7bf8c6c24
     workspace/workflows/run_id: cddfe2dc4000935442ad80b5d525332f
+    workspace/workflows/run_invite_created_by_run: b4caad82132b95fa966ae5105759e2a3
+    workspace/workflows/run_invite_existed: 5ad8e9381c8095b4abe4d4bb987381e1
+    workspace/workflows/run_invite_link_note: 3494986164ae4a6872f7755b2689e135
+    workspace/workflows/run_invite_test_run_note: b295fd84f83ea3d97255e169607e3024
+    workspace/workflows/run_invite_would_create: 527b4055a3fb65dd63ab8ccad7a39a06
     workspace/workflows/run_started: b3e31f20f0df77554b9baf6cf9a5496c
     workspace/workflows/run_step_not_reached: acb530e2290928e1f7d7552b6e9a506e
     workspace/workflows/run_step_not_taken: d2460b38e643d9613495c984e15c7014
@@ -6533,6 +6607,7 @@ checksums:
     workspace/workflows/run_step_sending: 9b3372eb8ae59ba9b1e7044ece1f7645
     workspace/workflows/run_step_sent: 01b803329590ea067a0e9b41b3193353
     workspace/workflows/run_step_would_call: 2f5455fe43cb8a6f4784e378d0542137
+    workspace/workflows/run_step_would_create: 79717937110644b21c26a03bf989fcb9
     workspace/workflows/run_step_would_send: 7a23ef49a8de42edaa3eec07074cb5de
     workspace/workflows/run_switch_case_taken: b6cd5ab636f30702006982bb774a76d4
     workspace/workflows/run_test_badge: 82a46f197779af4dde92e7e5f9336ccf

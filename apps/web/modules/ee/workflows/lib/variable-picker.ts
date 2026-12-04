@@ -5,6 +5,7 @@ import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/s
 import type { TSurvey, TSurveyRecallItem } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import {
+  type TWorkflowCreateInviteOutput,
   type TWorkflowDefinition,
   type TWorkflowEmailRecipient,
   type TWorkflowSampleVariables,
@@ -12,6 +13,7 @@ import {
   type TWorkflowStepNodeOfType,
   type TWorkflowStepType,
   type TWorkflowWebhookTriggerNode,
+  WORKFLOW_CREATE_INVITE_OUTPUTS,
   WORKFLOW_LIMITS,
   WORKFLOW_TRIGGERS,
   detectWebhookVariables,
@@ -155,6 +157,25 @@ const getHttpRequestVariables: TWorkflowStepVariableProvider<"http_request">["ge
   return getStepOutputOptionsFromSample(node.id, { status: sample.status, body: sample.body });
 };
 
+const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVariableTypeHint> = {
+  link: "text",
+  inviteId: "text",
+  contactId: "text",
+  created: "boolean",
+};
+
+/**
+ * A Create invite step's four outputs as `steps.<id>.<output>` Variables, labelled by their key; the
+ * picker and the panel's Variables card name them. Exported for Send email, which inserts the link.
+ */
+export const getCreateInviteVariables = (stepId: string): TWorkflowVariableOption[] =>
+  WORKFLOW_CREATE_INVITE_OUTPUTS.map((output) => ({
+    path: `steps.${stepId}.${output}`,
+    label: output,
+    typeHint: CREATE_INVITE_TYPE_HINTS[output],
+    isPickable: true,
+  }));
+
 /**
  * One provider per step type, so a new step type fails to compile until it says what later steps
  * can read from it. Send email's output (`messageId`, `provider`) and If/else's branch are
@@ -169,6 +190,11 @@ export const WORKFLOW_STEP_VARIABLE_PROVIDERS: TWorkflowStepVariableProviders = 
   http_request: {
     getTypeLabel: (t) => t("workspace.workflows.http_request"),
     getVariables: getHttpRequestVariables,
+  },
+  // "Create invite · <step name>": Link, Invite ID, Contact ID and Created (ADR 0080).
+  create_invite: {
+    getTypeLabel: (t) => t("workspace.workflows.create_invite"),
+    getVariables: (node) => getCreateInviteVariables(node.id),
   },
 };
 

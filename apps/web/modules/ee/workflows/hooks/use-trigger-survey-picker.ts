@@ -63,13 +63,13 @@ interface RawSurveyBody {
 }
 
 /** The v3 payload is untyped at this point, so walk blocks → elements defensively. */
-const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
+export const rawElementsFromBlocks = (blocks: unknown): unknown[] =>
   (Array.isArray(blocks) ? blocks : []).flatMap((block) => {
     const elements = (block as { elements?: unknown } | null)?.elements;
     return Array.isArray(elements) ? elements : [];
   });
 
-const collectElementLabels = (blocks: unknown, defaultLanguage: string): RecallLabels => {
+export const collectElementLabels = (blocks: unknown, defaultLanguage: string): RecallLabels => {
   const labels: RecallLabels = {};
   for (const element of rawElementsFromBlocks(blocks)) {
     const { id, headline } = (element ?? {}) as { id?: unknown; headline?: unknown };
