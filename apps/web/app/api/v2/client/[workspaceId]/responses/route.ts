@@ -5,13 +5,6 @@ import { InvalidInputError, UniqueConstraintError } from "@formbricks/types/erro
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { isPlainRecord, pickAutoCapturedResponseMeta } from "@formbricks/types/responses";
 import { findRecentDuplicateResponse } from "@/app/api/client/[workspaceId]/responses/lib/duplicate-response";
-import {
-  checkSurveyInviteCreate,
-  continueSurveyInviteResponse,
-  getSurveyInviteResponseContactId,
-  surveyInviteRefusalResponse,
-  toSurveyInviteGateSurvey,
-} from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { checkSurveyValidity } from "@/app/api/v2/client/[workspaceId]/responses/lib/utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
@@ -31,6 +24,13 @@ import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution"
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { validateClientFileUploads } from "@/modules/storage/utils";
+import {
+  checkSurveyInviteCreate,
+  continueSurveyInviteResponse,
+  getSurveyInviteResponseContactId,
+  surveyInviteRefusalResponse,
+  toSurveyInviteGateSurvey,
+} from "@/modules/survey-invites/lib/client-responses";
 import {
   SurveyInviteResponseExistsError,
   SurveyInviteWriteRefusedError,

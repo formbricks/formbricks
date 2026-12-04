@@ -2,7 +2,6 @@ import { logger } from "@formbricks/logger";
 import { ZUploadPrivateFileRequest } from "@formbricks/types/storage";
 import { type TSurvey } from "@formbricks/types/surveys/types";
 import { validateSingleUseResponseInput } from "@/app/api/client/[workspaceId]/responses/lib/single-use";
-import { checkSurveyInviteCreate } from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams, withV1ApiWrapper } from "@/app/lib/api/with-api-logging";
@@ -17,6 +16,7 @@ import { getBiggerUploadFileSizePermission } from "@/modules/ee/license-check/li
 import { getSignedUrlForUpload } from "@/modules/storage/service";
 import { getSurveyUploadElementMaxFileSize } from "@/modules/storage/survey-upload-elements";
 import { getErrorResponseFromStorageError, validateSurveyAllowsUpload } from "@/modules/storage/utils";
+import { checkSurveyInviteCreate } from "@/modules/survey-invites/lib/client-responses";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 
 export const OPTIONS = async (): Promise<Response> => {
