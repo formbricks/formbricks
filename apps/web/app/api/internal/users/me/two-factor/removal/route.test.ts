@@ -89,10 +89,11 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   test("retries the sign-out for the sessions created by the time 2FA turned off", async () => {
     const turnedOffAt = Date.parse("2026-12-03T12:00:00.000Z");
     vi.useFakeTimers({ toFake: ["Date"], now: turnedOffAt });
-    prisma.user.updateMany.mockImplementationOnce(async () => {
+    // The removal's own write, after Better Auth's disable: the clock moves on before the sign-out starts.
+    prisma.user.updateMany.mockImplementationOnce((() => {
       vi.setSystemTime(turnedOffAt + 60_000);
-      return { count: 1 };
-    });
+      return Promise.resolve({ count: 1 });
+    }) as never);
     mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new Error("Redis down"));
 
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
