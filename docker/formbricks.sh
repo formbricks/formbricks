@@ -1590,7 +1590,9 @@ replace_compose_files() {
 
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
     failure=""
-    if ! cp -p "${triples[i]}" "${triples[i + 2]}"; then
+    # Copied beside the backup and renamed onto it, so a backup cut short is never taken for a whole one.
+    if ! { cp -p "${triples[i]}" "${triples[i + 2]}.tmp" && mv -f "${triples[i + 2]}.tmp" "${triples[i + 2]}"; }; then
+      rm -f "${triples[i + 2]}.tmp"
       failure="back up"
     elif ! mv "${triples[i + 1]}" "${triples[i]}"; then
       failure="write"
@@ -1866,8 +1868,9 @@ migrate_authzed_ops_environment() {
     function decide() {
       if (ops_services != 1) return 4
       if (new_merge == 1 && !old_merge && !placeholder) return 3
+      # The stock 6.2 service has no env_file: one the operator added may not be the app\047s .env.
       if (old_merge == 1 && placeholder == 1 && !new_merge && !other_merge && !other_key && !list_entries &&
-        !ops_anchor && env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
+        !ops_anchor && !has_env_file && env_blocks == 1 && anchor_line && anchor_line < ops_line) return 0
       return 4
     }
     FNR == 1 {
@@ -1904,7 +1907,7 @@ migrate_authzed_ops_environment() {
     {
       classify($0)
       eol=($0 ~ /\r$/) ? "\r" : ""
-      if (kind == "ops-child" && in_env && !has_env_file) {
+      if (kind == "ops-child" && in_env) {
         print spaces(child_indent) "# Upgrade preparation (`--entrypoint formbricks-authzed-prepare`) runs the app\047s database migrations, and" eol
         print spaces(child_indent) "# the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore" eol
         print spaces(child_indent) "# takes the app\047s own environment and .env; only the values below override it." eol
@@ -1935,7 +1938,7 @@ migrate_authzed_ops_environment() {
     END {
       if (pass < 2) exit 4
       if (status) exit status
-      exit (merges == 1 && removed_keys == 1 && (has_env_file || env_file_added == 1)) ? 0 : 1
+      exit (merges == 1 && removed_keys == 1 && env_file_added == 1) ? 0 : 1
     }
   '
 
@@ -1973,16 +1976,18 @@ migrate_authzed_ops_environment() {
     return 0
   fi
 
-  # Written into a `cp -p` copy so the result keeps the original's mode: a one-click file holds the app's secrets.
-  if ! cp -p "$compose_file" "$temp_file"; then
-    rm -f "$temp_file"
+  # Rewritten from a snapshot, so the file put in place is the rewrite of exactly what is backed up. Both are `cp -p`
+  # copies, so the result keeps the original's mode: a one-click file holds the app's secrets.
+  local snapshot="${unchecked_backup}.snapshot"
+  if ! cp -p "$compose_file" "$snapshot" || ! cp -p "$snapshot" "$temp_file"; then
+    rm -f "$snapshot" "$temp_file"
     echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
     return 1
   fi
   local status=0
-  awk "$rewrite_program" "$compose_file" "$compose_file" >"$temp_file" || status=$?
+  awk "$rewrite_program" "$snapshot" "$snapshot" >"$temp_file" || status=$?
   if [[ $status -ne 0 ]]; then
-    rm -f "$temp_file"
+    rm -f "$snapshot" "$temp_file"
   fi
   case "$status" in
     0) ;;
@@ -1997,14 +2002,31 @@ migrate_authzed_ops_environment() {
       ;;
   esac
 
+  local edited_during_rewrite="❌ $compose_file changed while this update rewrote its authzed-ops service, so the update left the file as you saved it. Run the update again."
+  if ! cmp -s "$snapshot" "$compose_file"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "$edited_during_rewrite"
+    return 3
+  fi
   local replace_status=0
   replace_compose_files_validated "$compose_file" authzed_ops_matches_app_bindings \
     "$compose_file" "$temp_file" "$unchecked_backup" || replace_status=$?
   if [[ $replace_status -ne 0 ]]; then
+    rm -f "$snapshot"
     # Restored already, unless the restore failed: then the backup is what the operator restores by hand.
     [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
     return "$replace_status"
   fi
+  # The backup is the file as it was just before the rewrite went in: an edit saved since the snapshot is in it, and
+  # not in the rewrite, so it goes back.
+  if ! cmp -s "$snapshot" "$unchecked_backup"; then
+    rm -f "$snapshot"
+    echo "$edited_during_rewrite"
+    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+    rm -f "$unchecked_backup"
+    return 3
+  fi
+  rm -f "$snapshot"
   # A directory at the backup's path would take the file inside it, and the rollback would find no file there.
   if [[ -d "$backup_file" ]] || ! mv -f "$unchecked_backup" "$backup_file"; then
     echo "❌ Could not keep the backup of $compose_file as $backup_file (a directory there, or the move failed). Restoring it."
