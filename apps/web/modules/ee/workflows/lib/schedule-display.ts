@@ -7,7 +7,7 @@ import {
   type TWorkflowTriggerRunPayload,
   WORKFLOW_SCHEDULE_DAYS,
 } from "@formbricks/workflows";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { formatDateForDisplay, formatDateTimeForDisplay, formatTimeAmount } from "@/lib/utils/datetime";
 import { RUN_TIME_OPTIONS } from "@/modules/ee/workflows/lib/runs-view";
 
 /**
@@ -33,15 +33,16 @@ export interface TWeekdayOption {
   long: string;
 }
 
-/** The seven day toggles, Monday first, named by the locale (the runtime's when none is given). */
-export const getWeekdayOptions = (locale?: string): TWeekdayOption[] => {
-  const short = new Intl.DateTimeFormat(locale, { weekday: "short", timeZone: "UTC" });
-  const long = new Intl.DateTimeFormat(locale, { weekday: "long", timeZone: "UTC" });
-  return WORKFLOW_SCHEDULE_DAYS.map((value, index) => {
+/** The seven day toggles, Monday first, named by the locale (the app's default when none is given). */
+export const getWeekdayOptions = (locale?: string): TWeekdayOption[] =>
+  WORKFLOW_SCHEDULE_DAYS.map((value, index) => {
     const day = new Date(MONDAY_UTC + index * 24 * 60 * 60 * 1000);
-    return { value, short: short.format(day), long: long.format(day) };
+    return {
+      value,
+      short: formatDateForDisplay(day, locale, { weekday: "short", timeZone: "UTC" }),
+      long: formatDateForDisplay(day, locale, { weekday: "long", timeZone: "UTC" }),
+    };
   });
-};
 
 /** The first minutes of the hour an "every N minutes" schedule runs at: ":00, :10, :20, :30…". */
 export const getScheduleMinuteMarks = (minutes: number): string => {
@@ -134,8 +135,9 @@ export const getRunScheduleSummary = (
 /** "58 minutes" or "3 hours", in the locale's words. */
 const formatLateBy = (ms: number, locale: string): string => {
   const minutes = Math.round(ms / 60_000);
-  const [value, unit] = minutes >= 120 ? [Math.round(minutes / 60), "hour"] : [minutes, "minute"];
-  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "long" }).format(value);
+  return minutes >= 120
+    ? formatTimeAmount(Math.round(minutes / 60), "hour", locale, "long")
+    : formatTimeAmount(minutes, "minute", locale, "long");
 };
 
 /** Whether the tick found this run's firing late, because Formbricks was not running at its time. */
