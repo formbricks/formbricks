@@ -75,6 +75,7 @@ const effects: WorkflowRunEffects = {
   sendEmail,
   sendHttpRequest: vi.fn(),
   enqueueHttpRequestDelivery: vi.fn(),
+  createSurveyInvite: vi.fn(),
 };
 
 const run = (

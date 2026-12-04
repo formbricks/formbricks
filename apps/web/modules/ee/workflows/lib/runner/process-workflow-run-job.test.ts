@@ -1515,6 +1515,7 @@ const effectsForLimits = () => ({
   sendEmail: mockSendEmail,
   sendHttpRequest: vi.fn<WorkflowRunEffects["sendHttpRequest"]>(),
   enqueueHttpRequestDelivery: vi.fn(),
+  createSurveyInvite: vi.fn(),
 });
 
 describe("HTTP request steps in a run (ENG-7179)", () => {
@@ -1552,6 +1553,7 @@ describe("HTTP request steps in a run (ENG-7179)", () => {
     sendEmail: mockSendEmail,
     sendHttpRequest: vi.fn<WorkflowRunEffects["sendHttpRequest"]>(),
     enqueueHttpRequestDelivery: vi.fn<NonNullable<WorkflowRunEffects["enqueueHttpRequestDelivery"]>>(),
+    createSurveyInvite: vi.fn(),
   };
   const handler = createWorkflowRunJobHandler(effects);
 
