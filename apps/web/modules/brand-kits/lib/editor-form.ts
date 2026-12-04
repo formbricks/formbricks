@@ -14,3 +14,25 @@ export const toFormStyling = (styling: TWorkspaceStyling): TWorkspaceStyling => 
   };
   return { ...values, pageFont: values.pageFont ?? false };
 };
+
+const sortKeys = (value: unknown): unknown => {
+  if (Array.isArray(value)) return value.map(sortKeys);
+  if (value && typeof value === "object") {
+    return Object.fromEntries(
+      Object.entries(value)
+        .filter(([, entry]) => entry !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, entry]) => [key, sortKeys(entry)])
+    );
+  }
+  return value;
+};
+
+/**
+ * Whether two snapshots of the form's values hold the same styling, whatever order their keys are in.
+ * A save settles the form only when nothing was edited while it was pending, so it compares the form
+ * with the values it submitted; key order differs between snapshots, as it does from the schema's
+ * parsed output.
+ */
+export const isSameFormStyling = (a: TWorkspaceStyling, b: TWorkspaceStyling): boolean =>
+  JSON.stringify(sortKeys(a)) === JSON.stringify(sortKeys(b));

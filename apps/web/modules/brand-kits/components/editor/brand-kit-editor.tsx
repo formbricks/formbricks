@@ -34,7 +34,7 @@ import { ThemeStylingPreviewSurvey } from "@/modules/ui/components/theme-styling
 import type { TThemePreviewType } from "@/modules/ui/components/theme-styling-preview-survey/types";
 import { useBrandKit, useUpdateBrandKit } from "../../hooks/use-brand-kits";
 import { brandKitBackgroundUpload } from "../../lib/api-client";
-import { toFormStyling } from "../../lib/editor-form";
+import { isSameFormStyling, toFormStyling } from "../../lib/editor-form";
 import { INITIAL_OPEN_PANELS, type TStylePanelId, withPanelsOpen } from "../../lib/editor-panels";
 import { getPreviewTypeAfterAppearanceChange, getStylingSurveyType } from "../../lib/editor-preview";
 import { getBrandKitUpdateInput, mergeKitImages, settleDraft } from "../../lib/editor-save";
@@ -85,8 +85,6 @@ const toImages = ({ faviconUrl, linkPreviewImageUrl }: TBrandKitImages): TBrandK
   faviconUrl,
   linkPreviewImageUrl,
 });
-
-const isSameStyling = (a: TWorkspaceStyling, b: TWorkspaceStyling) => JSON.stringify(a) === JSON.stringify(b);
 
 /**
  * The full-page kit editor, built like the survey editor: a header with the name and Save, the Style and
@@ -196,6 +194,9 @@ export const BrandKitEditor = ({
   };
 
   const save = form.handleSubmit(async (styling) => {
+    // The form's own values as submitted. `styling` is the schema's parsed copy, with its keys in another
+    // order, so the settle check below compares the form against this snapshot, never against `styling`.
+    const submittedStyling = structuredClone(form.getValues());
     const cssChange = getCustomCssChangeKind(baseline.customCss, cssDraft);
     const cssStep = getWorkspaceCssSaveStep({
       mode: cssMode,
@@ -217,7 +218,7 @@ export const BrandKitEditor = ({
       const { kit: saved, customCssWarnings } = await update.mutateAsync({ brandKitId: baseline.id, input });
       setBaseline(saved);
       // A draft edited while the save was pending keeps the edit; the others take what was saved.
-      if (isSameStyling(form.getValues(), styling)) form.reset(toFormStyling(saved.styling));
+      if (isSameFormStyling(form.getValues(), submittedStyling)) form.reset(toFormStyling(saved.styling));
       setName((current) => settleDraft(current, submitted.name, saved.name));
       setLogo((current) => settleDraft(current, submitted.logo, saved.logo));
       setLogoPlacement((current) => settleDraft(current, submitted.logoPlacement, saved.logoPlacement));
