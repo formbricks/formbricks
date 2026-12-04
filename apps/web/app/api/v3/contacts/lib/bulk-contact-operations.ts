@@ -11,6 +11,7 @@ import { MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT } from "@/lib/constants";
 import { getReservedFutureDefaultAttributeKeyIssue } from "@/modules/ee/contacts/lib/attribute-key-policy";
 import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import {
+  type TBulkContactAudit,
   type TBulkContactRefusal,
   type TBulkContactRow,
   type TBulkContactRowOutcome,
@@ -126,14 +127,42 @@ const toResultRow = (outcome: TBulkContactRowOutcome, index: number): TV3BulkUps
     : { index, status: outcome.status, contactId: outcome.contactId };
 
 /**
+ * The batch's values for the audit, by contact id, before and after, so the audit's diff shows each
+ * updated contact's changed keys going from their old value (null: none) to the new one, and each
+ * created contact's values as new. Bounded by the row cap.
+ */
+const auditedContacts = (
+  audit: TBulkContactAudit
+): {
+  oldContacts: Record<string, Record<string, string | null>>;
+  newContacts: Record<string, Record<string, string>>;
+} => ({
+  oldContacts: Object.fromEntries(
+    audit.updated.map(({ contactId, changes }) => [
+      contactId,
+      Object.fromEntries(changes.map(({ key, from }) => [key, from])),
+    ])
+  ),
+  newContacts: Object.fromEntries([
+    ...audit.created.map(({ contactId, values }) => [contactId, values] as const),
+    ...audit.updated.map(
+      ({ contactId, changes }) =>
+        [contactId, Object.fromEntries(changes.map(({ key, to }) => [key, to]))] as const
+    ),
+  ]),
+});
+
+/**
  * `PUT /api/v3/contact-directories/{contactDirectoryId}/contacts/bulk`: create or update up to
  * `V3_CONTACTS_BULK_MAX_ROWS` contacts in one transaction, matched as the v2 bulk upload matches them
  * (the shared `upsertDirectoryContactsBulk`), creating missing keys named after themselves, and report
  * each row. A batch the rows can't all pass answers 422 and writes nothing: too many rows, a missing or
  * invalid matching key, a value repeated across rows, then (in the write's transaction) a bad new key,
  * a mistyped value or the directory's key cap. Charged once to the per-workspace write budget. Audited
- * once (`bulkCreated` on the contact directory), with the ids of the contacts created and updated, never
- * their values.
+ * once (`bulkCreated` on the contact directory), before and after, as a single update is: the ids of the
+ * contacts created and updated and the rows that failed, each created contact's values, each updated
+ * contact's changed keys with their old and new values (read and written in the write's transaction),
+ * and the attribute keys the batch created.
  */
 export async function bulkUpsertV3Contacts({
   contactDirectoryId,
@@ -213,11 +242,15 @@ export async function bulkUpsertV3Contacts({
     if (auditLog) {
       auditLog.organizationId = access.organizationId;
       auditLog.targetId = access.contactDirectoryId;
+      const { oldContacts, newContacts } = auditedContacts(result.audit);
+      auditLog.oldObject = { contactDirectoryId: access.contactDirectoryId, contacts: oldContacts };
       auditLog.newObject = {
         contactDirectoryId: access.contactDirectoryId,
         createdContactIds: created,
         updatedContactIds: updated,
         failedRows: failed,
+        createdAttributeKeys: result.audit.createdKeys,
+        contacts: newContacts,
       };
     }
 

@@ -43,7 +43,8 @@ export type TAttributeUpsertData = {
  *
  * A key that already exists keeps its data type, and its name unless the upsert renames it. Returns each
  * key's stored data type, so a caller that planned a key as new sees the type a key created meanwhile
- * has, with no extra read.
+ * has, with no extra read, and the keys this INSERT created (`xmax = 0` marks a row the statement
+ * inserted rather than updated on conflict), which the audit records.
  */
 export const upsertAttributeKeysInBatches = async (
   tx: Prisma.TransactionClient,
@@ -51,9 +52,10 @@ export const upsertAttributeKeysInBatches = async (
   workspaceId: string,
   directoryId: string,
   attributeKeyIds: Map<string, string>
-): Promise<Map<string, TContactAttributeDataType>> => {
+): Promise<{ storedTypes: Map<string, TContactAttributeDataType>; createdKeys: string[] }> => {
   const keysArray = Array.from(upserts.values());
   const storedTypes = new Map<string, TContactAttributeDataType>();
+  const createdKeys: string[] = [];
 
   for (let i = 0; i < keysArray.length; i += BATCH_SIZE) {
     const batch = keysArray.slice(i, i + BATCH_SIZE);
@@ -67,7 +69,7 @@ export const upsertAttributeKeysInBatches = async (
     const renames = batch.map((k) => k.rename);
 
     const upsertedKeys = await tx.$queryRaw<
-      { id: string; key: string; dataType: TContactAttributeDataType }[]
+      { id: string; key: string; dataType: TContactAttributeDataType; inserted: boolean }[]
     >`
       WITH "input" AS (
         SELECT * FROM unnest(
@@ -89,15 +91,16 @@ export const upsertAttributeKeysInBatches = async (
           ELSE "ContactAttributeKey"."name"
         END,
         "updated_at" = NOW()
-      RETURNING "id", "key", "dataType"::text AS "dataType"
+      RETURNING "id", "key", "dataType"::text AS "dataType", ("xmax" = 0) AS "inserted"
     `;
 
     for (const key of upsertedKeys) {
       attributeKeyIds.set(key.key, key.id);
       storedTypes.set(key.key, key.dataType);
+      if (key.inserted) createdKeys.push(key.key);
     }
   }
-  return storedTypes;
+  return { storedTypes, createdKeys };
 };
 
 /** Upserts contact attributes in batches using raw SQL. */

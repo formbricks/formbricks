@@ -1,5 +1,6 @@
 import { expect } from "vitest";
 import { prisma } from "@formbricks/database";
+import type { Prisma } from "@formbricks/database/prisma";
 import { bulkUpsertV3Contacts } from "@/app/api/v3/contacts/lib/bulk-contact-operations";
 import { ZV3BulkUpsertContactsBody } from "@/app/api/v3/contacts/lib/write-schemas";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
@@ -194,4 +195,25 @@ export const seed = async () => {
   };
 
   await synchronizeAuthzedIntegrationFixture();
+};
+
+/**
+ * Waits until `waiters` sessions are blocked on the locks `tx` holds (`waitForBlockOn` in
+ * `@/integration/postgres-locks` waits for one), so a race test can queue two writes behind one lock.
+ */
+export const waitForWaitersOn = async (
+  tx: Prisma.TransactionClient,
+  waiters: number,
+  timeoutMs = 8_000
+): Promise<void> => {
+  const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`;
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const [{ waiting }] = await prisma.$queryRaw<{ waiting: number }[]>`
+      SELECT count(*)::int AS "waiting" FROM pg_stat_activity
+      WHERE ${pid}::int = ANY(pg_blocking_pids("pid"))`;
+    if (waiting >= waiters) return;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error(`fewer than ${waiters} sessions blocked on the transaction's locks`);
 };

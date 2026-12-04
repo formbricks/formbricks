@@ -13,7 +13,8 @@ put:
     A request the rows can't all pass — more than 250 rows, a row without its matching key's value, an
     `email` or `userId` repeated across rows, a new key that isn't a safe identifier, a mistyped value —
     answers **422** and writes nothing. Idempotent: resending the same rows reports them `updated` and
-    changes nothing.
+    changes nothing. The audit log records each contact's attribute values before and after the request,
+    and the keys it created.
 
 
     Write on any workspace linked to the directory; an unknown directory, a directory with no linked

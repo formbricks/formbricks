@@ -53,6 +53,26 @@ describe("updating a contact", () => {
     expect(new Date(after.updatedAt).getTime()).toBeGreaterThan(new Date(before.updatedAt).getTime());
   });
 
+  test("stores each value in its key's columns, keeping the id and createdAt of a row it changes", async () => {
+    const contact = await seedContact({ plan: "free" });
+    const rowOf = (key: string) =>
+      prisma.contactAttribute.findFirstOrThrow({
+        where: { contactId: contact.id, attributeKey: { key } },
+        select: { id: true, createdAt: true, updatedAt: true, value: true, valueNumber: true },
+      });
+    const planBefore = await rowOf("plan");
+
+    const response = await patch(keyAuth("writeA"), layout.directoryD, contact.id, {
+      attributes: { plan: "pro", seats: 7 },
+    });
+
+    expect(response.status).toBe(200);
+    const planAfter = await rowOf("plan");
+    expect(planAfter).toMatchObject({ id: planBefore.id, createdAt: planBefore.createdAt, value: "pro" });
+    expect(planAfter.updatedAt.getTime()).toBeGreaterThan(planBefore.updatedAt.getTime());
+    expect(await rowOf("seats")).toMatchObject({ value: "7", valueNumber: 7 });
+  });
+
   test("removing or emptying the matching key's value answers 422 and changes nothing", async () => {
     const contact = await seedContact();
 

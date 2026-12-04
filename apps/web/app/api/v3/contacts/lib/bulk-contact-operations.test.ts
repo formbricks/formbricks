@@ -73,6 +73,8 @@ const newAuditLog = (): TV3AuditLog => ({
 
 type TRowAttributes = TV3BulkUpsertContactsBody["contacts"][number]["attributes"];
 
+const noChanges = { created: [], updated: [], createdKeys: [] };
+
 const upsert = (contacts: TRowAttributes[], auditLog?: TV3AuditLog) =>
   bulkUpsertV3Contacts({
     contactDirectoryId,
@@ -92,7 +94,7 @@ describe("bulkUpsertV3Contacts", () => {
     vi.mocked(requireV3ContactDirectoryContentsWrite).mockResolvedValue(access());
   });
 
-  test("upserts the rows as text, reports each row and audits only ids", async () => {
+  test("upserts the rows as text and reports each row", async () => {
     vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
       ok: true,
       rows: [
@@ -100,17 +102,14 @@ describe("bulkUpsertV3Contacts", () => {
         { status: "updated", contactId: "clct0000000000000000000002" },
         { status: "failed", reason: "value_taken", key: "userId" },
       ],
+      audit: noChanges,
     });
-    const auditLog = newAuditLog();
 
-    const response = await upsert(
-      [
-        { email: "ada@example.com", seats: 12 },
-        { email: "grace@example.com" },
-        { email: "alan@example.com", userId: "u1" },
-      ],
-      auditLog
-    );
+    const response = await upsert([
+      { email: "ada@example.com", seats: 12 },
+      { email: "grace@example.com" },
+      { email: "alan@example.com", userId: "u1" },
+    ]);
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
@@ -158,23 +157,71 @@ describe("bulkUpsertV3Contacts", () => {
       ],
       maxAttributeKeys: MAX_ATTRIBUTE_CLASSES_PER_ENVIRONMENT,
     });
+  });
+
+  test("audits the contacts before and after: the values each changed, created and the new keys", async () => {
+    vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
+      ok: true,
+      rows: [
+        { status: "created", contactId: "clct0000000000000000000001" },
+        { status: "updated", contactId: "clct0000000000000000000002" },
+        { status: "updated", contactId: "clct0000000000000000000003" },
+        { status: "failed", reason: "value_taken", key: "userId" },
+      ],
+      audit: {
+        created: [
+          { contactId: "clct0000000000000000000001", values: { email: "ada@example.com", tier: "gold" } },
+        ],
+        updated: [
+          {
+            contactId: "clct0000000000000000000002",
+            changes: [
+              { key: "plan", from: "free", to: "pro" },
+              { key: "seats", from: null, to: "5" },
+            ],
+          },
+        ],
+        createdKeys: ["tier"],
+      },
+    });
+    const auditLog = newAuditLog();
+
+    await upsert(
+      [
+        { email: "ada@example.com", tier: "gold" },
+        { email: "grace@example.com", plan: "pro", seats: 5 },
+        { email: "alan@example.com" },
+        { email: "joan@example.com", userId: "u1" },
+      ],
+      auditLog
+    );
+
     expect(auditLog).toMatchObject({
       organizationId,
       targetId: contactDirectoryId,
+      oldObject: {
+        contactDirectoryId,
+        contacts: { clct0000000000000000000002: { plan: "free", seats: null } },
+      },
       newObject: {
         contactDirectoryId,
         createdContactIds: ["clct0000000000000000000001"],
-        updatedContactIds: ["clct0000000000000000000002"],
-        failedRows: [2],
+        updatedContactIds: ["clct0000000000000000000002", "clct0000000000000000000003"],
+        failedRows: [3],
+        createdAttributeKeys: ["tier"],
+        contacts: {
+          clct0000000000000000000001: { email: "ada@example.com", tier: "gold" },
+          clct0000000000000000000002: { plan: "pro", seats: "5" },
+        },
       },
     });
-    expect(JSON.stringify(auditLog)).not.toContain("example.com");
   });
 
   test("runs without an audit log", async () => {
     vi.mocked(upsertDirectoryContactsBulk).mockResolvedValue({
       ok: true,
       rows: [{ status: "created", contactId: "clct0000000000000000000001" }],
+      audit: noChanges,
     });
 
     const response = await upsert([{ email: "ada@example.com" }]);

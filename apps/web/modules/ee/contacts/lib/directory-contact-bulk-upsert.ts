@@ -1,5 +1,4 @@
 import "server-only";
-import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
@@ -8,16 +7,11 @@ import {
   whereAttributeKeysOfDirectory,
   whereDirectoryAttributeKey,
 } from "@/modules/ee/contacts/lib/attribute-key-scope";
-import { prepareAttributeColumnsForStorage } from "@/modules/ee/contacts/lib/attribute-storage";
 import {
   type TWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
-import {
-  CONTACTS_OLDEST_FIRST,
-  groupContactsByIdentity,
-  pickContactForRow,
-} from "@/modules/ee/contacts/lib/contact-identity";
+import { CONTACTS_OLDEST_FIRST, groupContactsByIdentity } from "@/modules/ee/contacts/lib/contact-identity";
 import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
 import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
 import {
@@ -26,11 +20,14 @@ import {
   resolveAttributeTypes,
 } from "./directory-contact-bulk-key-checks";
 import {
-  type TAttributeKeyUpsert,
-  type TAttributeUpsertData,
-  upsertAttributeKeysInBatches,
-  upsertAttributesInBatches,
-} from "./directory-contact-bulk-sql";
+  type TExistingKey,
+  type TPlan,
+  attributeWritesOf,
+  keysToUpsert,
+  planRows,
+  valueOf,
+} from "./directory-contact-bulk-plan";
+import { upsertAttributeKeysInBatches, upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 
 /**
  * Creating or updating many contacts of a contact directory in one transaction: the rules the v2
@@ -51,16 +48,18 @@ import {
  *   `number`/`date` key can't store, and (when `maxAttributeKeys` is given) a batch that would take the
  *   directory past that many keys refuse the whole batch before anything is written.
  *
- * Locks, in the order the single-contact writes take them, so a bulk upsert can't deadlock with them:
- * the creating workspace's directory (`withWorkspaceDirectory`), then the rows of the contacts the batch
- * matches (`FOR UPDATE`, by id, as an update locks its contact), then the advisory lock of every unique
- * value the batch holds (`lockUniqueValues`, as a create or an update takes them). The matched rows are
- * locked once more after the advisory locks, for a contact created by a write that held them. A capped
- * batch that creates keys then takes the directory's key lock, last, and re-reads its new keys under it
- * (`settleNewKeysUnderLock`). Whatever lock another writer takes, a key it created meanwhile keeps its type
- * and name: the key INSERT returns the stored types and checks them (`typesAsStored`). Every read
- * the decision depends on runs after those locks, in the same transaction: a constant number of queries,
- * whatever the batch size.
+ * Locks, in the order every contact write takes them (set out at `lockUniqueValues`), so a bulk upsert
+ * can't deadlock with a single-contact write: the creating workspace's directory and workspace rows
+ * (`withWorkspaceDirectory`), then the advisory lock of every unique value the batch holds
+ * (`lockUniqueValues`, as a create or an update takes them), then the rows of the contacts the batch
+ * matches (`FOR UPDATE`, in id order, as an update locks its contact). Locking the values first also
+ * fixes the matched set against the writes that take those locks: a create or an update gives a contact
+ * one of the batch's values only while holding its lock, so none appears after the row locks (the SDK's
+ * identify and the CSV import take no value locks, as `directory-contact-writes` notes). A capped batch that creates keys then takes the
+ * directory's key lock, last, and re-reads its new keys under it (`settleNewKeysUnderLock`). Whatever
+ * lock another writer takes, a key it created meanwhile keeps its type and name: the key INSERT returns
+ * the stored types and checks them (`typesAsStored`). Every read the decision depends on runs after those
+ * locks, in the same transaction: a constant number of queries, whatever the batch size.
  */
 
 /** One row: its attribute values, as text. `name` names a key the row creates (and renames one, v2). */
@@ -98,27 +97,24 @@ export type TBulkContactRefusal =
   /** Values an existing typed key can't store. */
   | { reason: "invalid_values"; issues: TBulkContactValueIssue[] };
 
+/**
+ * What the batch changed, for the audit trail: read and written in its transaction, so `from` is the
+ * value the write replaced. Values are as stored (a typed key's value in its normalized text).
+ */
+export type TBulkContactAudit = {
+  /** Each created contact, with every value it was created with. */
+  created: { contactId: string; values: Record<string, string> }[];
+  /** Each updated contact whose values changed: each key it changed, with `from` null for a new value. */
+  updated: { contactId: string; changes: { key: string; from: string | null; to: string }[] }[];
+  /** The attribute keys the batch created. */
+  createdKeys: string[];
+};
+
 export type TBulkContactUpsertResult =
-  | { ok: true; rows: TBulkContactRowOutcome[] }
+  | { ok: true; rows: TBulkContactRowOutcome[]; audit: TBulkContactAudit }
   | { ok: false; refusal: TBulkContactRefusal };
 
 type TTransaction = Prisma.TransactionClient;
-type TExistingKey = { id: string; key: string; name: string | null; dataType: TContactAttributeDataType };
-type TExistingAttribute = { id: string; attributeKey: { key: string }; createdAt: Date; value: string };
-type TExistingContact = { id: string; attributes: TExistingAttribute[] };
-
-type TRowAttribute = TBulkContactRow["attributes"][number];
-type TRowValueChange = { attribute: TRowAttribute; existing?: TExistingAttribute };
-
-/** Total, locale-independent order, so concurrent writes lock rows in the same order. */
-const compareCodeUnits = (a: string, b: string): number => {
-  if (a < b) return -1;
-  if (a > b) return 1;
-  return 0;
-};
-
-const valueOf = (row: TBulkContactRow, key: string): string | undefined =>
-  row.attributes.find((attr) => attr.attributeKey.key === key)?.value;
 
 const refuse = (refusal: TBulkContactRefusal): TBulkContactUpsertResult => ({ ok: false, refusal });
 
@@ -155,7 +151,7 @@ export const findBulkContactRowsRefusal = (
 
 /**
  * Locks, by id, the rows of the directory's contacts holding one of `identityValues` as their matching
- * key's value. Re-locking a row the transaction holds is a no-op.
+ * key's value. Taken after the values' advisory locks (`lockUniqueValues`), never before.
  */
 const lockMatchedContacts = async (
   tx: TTransaction,
@@ -174,85 +170,6 @@ const lockMatchedContacts = async (
       )
     ORDER BY c."id"
     FOR UPDATE OF c`;
-};
-
-/** The values a matched row sets: the ones that differ from the contact's. */
-const changesOf = (row: TBulkContactRow, contact: TExistingContact): TRowValueChange[] => {
-  const existingByKey = new Map(contact.attributes.map((attr) => [attr.attributeKey.key, attr]));
-  return row.attributes.flatMap((attribute) => {
-    const existing = existingByKey.get(attribute.attributeKey.key);
-    return existing?.value === attribute.value ? [] : [{ attribute, existing }];
-  });
-};
-
-type TPlan = {
-  outcomes: TBulkContactRowOutcome[];
-  /** The rows that don't fail: the ones whose keys are created (or, with a name, renamed). */
-  applied: TBulkContactRow[];
-  creates: { contactId: string; row: TBulkContactRow }[];
-  updates: { contactId: string; changes: TRowValueChange[] }[];
-};
-
-/** What each row does, against the contacts and taken values read under the locks. */
-const planRows = (
-  rows: TBulkContactRow[],
-  identityKey: TContactDirectoryMatchingKey,
-  matches: Map<string, TExistingContact[]>,
-  takenOtherValues: Set<string>
-): TPlan => {
-  const otherKey = getUniqueValueKey(identityKey);
-  const takes = (attributes: { attributeKey: { key: string }; value: string }[]) =>
-    attributes.some((attr) => attr.attributeKey.key === otherKey && takenOtherValues.has(attr.value));
-  const plan: TPlan = { outcomes: [], applied: [], creates: [], updates: [] };
-
-  for (const row of rows) {
-    const identityValue = valueOf(row, identityKey) ?? "";
-    const contact = pickContactForRow(matches.get(identityValue) ?? [], valueOf(row, "userId"));
-    const changes = contact ? changesOf(row, contact) : [];
-    if (takes(contact ? changes.map(({ attribute }) => attribute) : row.attributes)) {
-      plan.outcomes.push({ status: "failed", reason: "value_taken", key: otherKey });
-      continue;
-    }
-    plan.applied.push(row);
-    if (contact) {
-      if (changes.length > 0) plan.updates.push({ contactId: contact.id, changes });
-      plan.outcomes.push({ status: "updated", contactId: contact.id });
-    } else {
-      const contactId = createId();
-      plan.creates.push({ contactId, row });
-      plan.outcomes.push({ status: "created", contactId });
-    }
-  }
-  return plan;
-};
-
-/** Keys the written rows create, and existing keys a row renames (v2 sends a name with every value). */
-const keysToUpsert = (
-  plan: TPlan,
-  existingByKey: Map<string, TExistingKey>,
-  types: Map<string, TContactAttributeDataType>
-): Map<string, TAttributeKeyUpsert> => {
-  const upserts = new Map<string, TAttributeKeyUpsert>();
-  for (const { attributeKey } of plan.applied.flatMap((row) => row.attributes)) {
-    const existing = existingByKey.get(attributeKey.key);
-    if (!existing) {
-      upserts.set(attributeKey.key, {
-        key: attributeKey.key,
-        name: attributeKey.name ?? attributeKey.key,
-        dataType: types.get(attributeKey.key) ?? "string",
-        // Created with that name; if another writer created it meanwhile, renamed only to a sent name.
-        rename: attributeKey.name !== undefined,
-      });
-    } else if (attributeKey.name !== undefined && existing.name !== attributeKey.name) {
-      upserts.set(attributeKey.key, {
-        key: attributeKey.key,
-        name: attributeKey.name,
-        dataType: existing.dataType,
-        rename: true,
-      });
-    }
-  }
-  return upserts;
 };
 
 type TKeyUpserts = ReturnType<typeof keysToUpsert>;
@@ -294,8 +211,8 @@ const typesAsStored = (
 
 /**
  * For a capped batch that creates keys: counts the directory's keys under its key lock
- * (`countDirectoryAttributeKeysForCap`), last of the batch's locks, after the contact rows and the
- * per-value locks, and re-reads the new keys under it. A writer that held the lock before this one may
+ * (`countDirectoryAttributeKeysForCap`), last of the batch's locks, after the per-value locks and the
+ * contact rows, and re-reads the new keys under it. A writer that held the lock before this one may
  * have created some of them since `readState`: they are existing keys now (added to `existingByKey`), so
  * they don't count against the cap, keep their own type and name, and a value of the batch their type
  * can't store refuses it as for any existing key. An uncapped batch takes no lock (v2 batches don't
@@ -341,41 +258,6 @@ const settleNewKeysUnderLock = async (
   if (current + newKeys > maxAttributeKeys)
     return { reason: "too_many_keys", newKeys, max: maxAttributeKeys };
   return settled;
-};
-
-/** The attribute rows the plan writes, ordered by contact then key, the order identify locks them in. */
-const attributeRowsOf = (
-  plan: TPlan,
-  attributeKeyIds: Map<string, string>,
-  types: Map<string, TContactAttributeDataType>
-): TAttributeUpsertData[] => {
-  const now = new Date();
-  const toRow = (
-    contactId: string,
-    { attributeKey, value }: TRowAttribute,
-    existing?: TExistingAttribute
-  ): TAttributeUpsertData => {
-    const columns = prepareAttributeColumnsForStorage(value, types.get(attributeKey.key) ?? "string");
-    return {
-      id: existing?.id ?? createId(),
-      contactId,
-      attributeKeyId: attributeKeyIds.get(attributeKey.key) ?? "",
-      value: columns.value,
-      valueNumber: columns.valueNumber,
-      valueDate: columns.valueDate,
-      createdAt: existing?.createdAt ?? now,
-      updatedAt: now,
-    };
-  };
-  return [
-    ...plan.creates.flatMap(({ contactId, row }) => row.attributes.map((attr) => toRow(contactId, attr))),
-    ...plan.updates.flatMap(({ contactId, changes }) =>
-      changes.map(({ attribute, existing }) => toRow(contactId, attribute, existing))
-    ),
-  ].sort(
-    (a, b) =>
-      compareCodeUnits(a.contactId, b.contactId) || compareCodeUnits(a.attributeKeyId, b.attributeKeyId)
-  );
 };
 
 /** Reads, under the locks, what the decision depends on. */
@@ -462,7 +344,6 @@ export const upsertDirectoryContactsBulk = async ({
   return withWorkspaceDirectory(
     workspaceId,
     async (tx): Promise<TBulkContactUpsertResult> => {
-      await lockMatchedContacts(tx, directory.id, identityKey, identityValues);
       await lockUniqueValues(tx, directory.id, uniqueValues);
       await lockMatchedContacts(tx, directory.id, identityKey, identityValues);
 
@@ -493,10 +374,10 @@ export const upsertDirectoryContactsBulk = async ({
       const { upserts } = settled;
 
       const attributeKeyIds = new Map([...existingByKey.values()].map((key) => [key.key, key.id]));
-      const storedTypes =
+      const { storedTypes, createdKeys } =
         upserts.size > 0
           ? await upsertAttributeKeysInBatches(tx, upserts, workspaceId, directory.id, attributeKeyIds)
-          : new Map<string, TContactAttributeDataType>();
+          : { storedTypes: new Map<string, TContactAttributeDataType>(), createdKeys: [] };
       const types = typesAsStored(settled.types, upserts, storedTypes, valuesByKey, existingByKey);
 
       if (plan.creates.length > 0) {
@@ -510,8 +391,8 @@ export const upsertDirectoryContactsBulk = async ({
         });
       }
 
-      const attributeRows = attributeRowsOf(plan, attributeKeyIds, types);
-      if (attributeRows.length > 0) await upsertAttributesInBatches(tx, attributeRows);
+      const writes = attributeWritesOf(plan, attributeKeyIds, types);
+      if (writes.rows.length > 0) await upsertAttributesInBatches(tx, writes.rows);
 
       if (plan.updates.length > 0) {
         // A changed contact's `updatedAt` moves, as a single update moves it, so a later
@@ -522,7 +403,7 @@ export const upsertDirectoryContactsBulk = async ({
           WHERE "id" = ANY(${changedIds}::text[])`;
       }
 
-      return { ok: true, rows: plan.outcomes };
+      return { ok: true, rows: plan.outcomes, audit: { ...writes.audit, createdKeys } };
     },
     { expectedDirectoryId: directory.id }
   ).catch((error: unknown) => {

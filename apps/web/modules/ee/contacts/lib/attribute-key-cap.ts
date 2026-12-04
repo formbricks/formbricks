@@ -22,11 +22,12 @@ export const lockDirectoryAttributeKeyCreation = async (
  * one key each count the same keys and both create one. The v3 key create and the capped bulk upsert
  * count through here, then create their keys in the same transaction.
  *
- * Lock order. A contents write locks the directory row (`FOR KEY SHARE`), the workspace row (`FOR SHARE`,
- * `lockWorkspaceDirectory`), then any contact rows and the per-value advisory locks
- * (`lockUniqueValues`); this lock comes last, after all of them, and nothing that holds it waits for any
- * of those afterwards: the bulk upsert takes it after its contact and value locks, the single key create
- * holds no contact or value lock at all. A lock always taken last can't be part of a wait cycle.
+ * Lock order (set out at `lockUniqueValues`). A contents write locks the directory row (`FOR KEY SHARE`),
+ * the workspace row (`FOR SHARE`, `lockWorkspaceDirectory`), then the per-value advisory locks
+ * (`lockUniqueValues`), then any contact rows; this lock comes last, after all of them, and nothing that
+ * holds it waits for any of those afterwards: the bulk upsert takes it after its value and contact
+ * locks, the single key create holds no contact or value lock at all. A lock always taken last can't be
+ * part of a wait cycle.
  */
 export const countDirectoryAttributeKeysForCap = async (
   tx: Prisma.TransactionClient,

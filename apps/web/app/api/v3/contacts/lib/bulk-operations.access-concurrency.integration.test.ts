@@ -1,18 +1,23 @@
 import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import {
   bulk,
   contactsWithEmail,
   context,
+  insertContact,
   keyAuth,
   layout,
   resultOf,
   seed,
   uniqueEmail,
+  waitForWaitersOn,
 } from "@/app/api/v3/contacts/lib/__fixtures__/bulk-operations-integration";
-import { createV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
-import { ZV3CreateContactBody } from "@/app/api/v3/contacts/lib/write-schemas";
+import { createV3Contact, patchV3Contact } from "@/app/api/v3/contacts/lib/contact-operations";
+import { ZV3CreateContactBody, ZV3PatchContactBody } from "@/app/api/v3/contacts/lib/write-schemas";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
+import { lockUniqueValues } from "@/modules/ee/contacts/lib/directory-contact-writes";
 
 /** Who may bulk upsert contacts (ENG-7746), bulk upserts racing other writes, and the bulk audit. */
 
@@ -99,35 +104,85 @@ describe("concurrency", () => {
     for (const response of responses) await resultOf(response);
     for (const email of emails) expect(await contactsWithEmail(layout.directoryD, email)).toBe(1);
   });
+
+  test("a bulk upsert and an update of a contact created meanwhile both finish, without a deadlock", async () => {
+    const email = uniqueEmail();
+    let contactId = "";
+    let bulkResponse: Promise<Response> | undefined;
+    let patchResponse: Promise<Response> | undefined;
+
+    // A write holding the email's value lock queues the bulk upsert behind it; the contact is created
+    // meanwhile, and its update queues too. Taking a contact's row before the value locks, either write
+    // would hold what the other waits for once the lock is released.
+    await prisma.$transaction(
+      async (tx) => {
+        await lockUniqueValues(tx, layout.directoryD, [["email", email]]);
+        bulkResponse = bulk(keyAuth("writeA"), layout.directoryD, [{ email, plan: "bulk" }]);
+        await waitForBlockOn(tx);
+        ({ id: contactId } = await insertContact(
+          layout.directoryD,
+          layout.workspaceA,
+          { email },
+          new Date()
+        ));
+        patchResponse = patchV3Contact({
+          contactDirectoryId: layout.directoryD,
+          contactId,
+          body: ZV3PatchContactBody.parse({ attributes: { email, plan: "single" } }),
+          ...context(keyAuth("writeB")),
+        });
+        await waitForWaitersOn(tx, 2);
+      },
+      { timeout: 25_000, maxWait: 25_000 }
+    );
+
+    const { rows } = await resultOf(await bulkResponse!);
+    expect(rows[0]).toMatchObject({ status: "updated", contactId });
+    expect((await patchResponse!).status).toBe(200);
+    expect(await contactsWithEmail(layout.directoryD, email)).toBe(1);
+  });
 });
 
 describe("the audit", () => {
-  test("records the directory and the contacts created and updated, never their values", async () => {
+  test("records before and after: changed values old and new, created contacts' values, new keys", async () => {
     const existing = uniqueEmail();
     const [{ contactId: updatedId }] = (
-      await resultOf(await bulk(keyAuth("writeA"), layout.directoryD, [{ email: existing }]))
+      await resultOf(await bulk(keyAuth("writeA"), layout.directoryD, [{ email: existing, plan: "free" }]))
     ).rows;
+    const created = uniqueEmail();
     const auditLog = {} as TV3AuditLog;
 
     const result = await resultOf(
       await bulk(
         keyAuth("writeA"),
         layout.directoryD,
-        [{ email: uniqueEmail() }, { email: existing, plan: "secret-plan" }],
+        [
+          { email: created, plan: "trial", audit_region: "eu" },
+          { email: existing, plan: "pro", seats: 5 },
+        ],
         auditLog
       )
     );
+    const createdId = result.rows[0].contactId!;
 
     expect(auditLog).toMatchObject({
       targetId: layout.directoryD,
+      oldObject: {
+        contactDirectoryId: layout.directoryD,
+        contacts: { [updatedId!]: { plan: "free", seats: null } },
+      },
       newObject: {
         contactDirectoryId: layout.directoryD,
-        createdContactIds: [result.rows[0].contactId],
+        createdContactIds: [createdId],
         updatedContactIds: [updatedId],
         failedRows: [],
+        createdAttributeKeys: ["audit_region"],
+        contacts: {
+          [createdId]: { email: created, plan: "trial", audit_region: "eu" },
+          [updatedId!]: { plan: "pro", seats: "5" },
+        },
       },
     });
     expect(auditLog.organizationId).toBeTruthy();
-    expect(JSON.stringify(auditLog)).not.toContain("secret-plan");
   });
 });

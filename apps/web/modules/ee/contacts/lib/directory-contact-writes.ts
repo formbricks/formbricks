@@ -1,4 +1,5 @@
 import "server-only";
+import { createId } from "@paralleldrive/cuid2";
 import type { Prisma } from "@formbricks/database/prisma";
 import type { TContactDirectoryMatchingKey } from "@/modules/ee/contacts/directories/types";
 import {
@@ -18,6 +19,7 @@ import {
   validateAndParseAttributeValue,
 } from "@/modules/ee/contacts/lib/validate-attribute-type";
 import { getUniqueValueKey } from "@/modules/ee/contacts/types/contact";
+import { upsertAttributesInBatches } from "./directory-contact-bulk-sql";
 
 /**
  * Writing one contact of a contact directory by its attribute values: the rules the v2 management API's
@@ -88,6 +90,19 @@ const refuse = <T>(refusal: TDirectoryContactWriteRefusal): TDirectoryContactWri
  * Holds, until the transaction ends, one advisory lock per unique value it writes. Taken in a fixed
  * order, so two writes over the same pair of values can't deadlock. The bulk upsert takes the same locks
  * (`directory-contact-bulk-upsert`), so it serializes with these writes on every value they share.
+ *
+ * Lock order. Every contact write of a directory takes its locks in this order, so no two of them can
+ * wait on each other in a cycle:
+ *
+ * 1. the directory's row, then the workspace's row (`withWorkspaceDirectory`);
+ * 2. these per-value advisory locks;
+ * 3. contact rows (`FOR UPDATE`, in id order when there are several);
+ * 4. the directory's key-cap lock (`countDirectoryAttributeKeysForCap`), last, by a capped bulk upsert
+ *    that creates keys.
+ *
+ * The values come from the request, so a write knows them before it locks any contact. Taking them
+ * after a contact's row would let an update holding contact C wait for a value a bulk upsert holds,
+ * while the bulk upsert waits for C's row: a deadlock Postgres breaks by aborting one of them.
  */
 export const lockUniqueValues = async (
   tx: TTransaction,
@@ -279,6 +294,11 @@ export const updateDirectoryContact = async <T>({
   withWorkspaceDirectory(
     workspaceId,
     async (tx) => {
+      const identityKey = directory.matchingKey;
+      const uniqueValues = uniqueValuesOf(identityKey, attributes);
+      // Before the contact's row: the lock order `lockUniqueValues` sets out.
+      await lockUniqueValues(tx, directory.id, uniqueValues);
+
       const [locked] = await tx.$queryRaw<{ updatedAt: Date }[]>`
         SELECT "updated_at" AS "updatedAt" FROM "Contact"
         WHERE "id" = ${contactId} AND "directoryId" = ${directory.id}
@@ -291,7 +311,6 @@ export const updateDirectoryContact = async <T>({
       const before = await read(tx, contactId);
       if (Object.keys(attributes).length === 0) return { ok: true as const, data: { before, after: before } };
 
-      const identityKey = directory.matchingKey;
       if (identityKey in attributes) {
         const identityValue = attributes[identityKey];
         if (identityValue === null || identityValue === "") {
@@ -299,8 +318,6 @@ export const updateDirectoryContact = async <T>({
         }
       }
 
-      const uniqueValues = uniqueValuesOf(identityKey, attributes);
-      await lockUniqueValues(tx, directory.id, uniqueValues);
       const taken = await findTakenUniqueKey(tx, directory.id, uniqueValues, contactId);
       if (taken) return refuse<{ before: T; after: T }>({ reason: "value_taken", key: taken });
 
@@ -312,16 +329,25 @@ export const updateDirectoryContact = async <T>({
           where: { contactId, attributeKeyId: { in: resolved.removeKeyIds } },
         });
       }
-      for (const { attributeKeyId, columns } of resolved.set) {
-        await tx.contactAttribute.upsert({
-          where: { contactId_attributeKeyId: { contactId, attributeKeyId } },
-          update: columns,
-          create: { contactId, attributeKeyId, ...columns },
-        });
+      const now = new Date();
+      if (resolved.set.length > 0) {
+        // One statement for every value: a new row takes these ids and timestamps, an existing one keeps
+        // its id and `createdAt` and takes the new columns and `updatedAt`, as a per-row upsert would.
+        await upsertAttributesInBatches(
+          tx,
+          resolved.set.map(({ attributeKeyId, columns }) => ({
+            id: createId(),
+            contactId,
+            attributeKeyId,
+            ...columns,
+            createdAt: now,
+            updatedAt: now,
+          }))
+        );
       }
       await tx.contact.update({
         where: { id: contactId },
-        data: { updatedAt: new Date() },
+        data: { updatedAt: now },
         select: { id: true },
       });
       return { ok: true as const, data: { before, after: await read(tx, contactId) } };
