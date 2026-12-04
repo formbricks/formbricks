@@ -41,6 +41,7 @@ import {
   makeLanguageSoleDefault,
   removeAllTranslations,
   removeLanguageKeysFromSurvey,
+  swapDefaultLanguage,
 } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
 
@@ -48,6 +49,8 @@ interface LanguageViewProps {
   readonly localSurvey: TSurvey;
   /** The survey as stored: what the published lock compares the translations against. */
   readonly persistedSurvey: TSurvey;
+  /** How many responses the survey has: a default swap is only lossless while there are none. */
+  readonly responseCount: number;
   readonly setLocalSurvey: (survey: TSurvey) => void;
   readonly workspaceLanguages: Language[];
   readonly locale: TUserLocale;
@@ -58,6 +61,8 @@ interface ConfirmationModalInfo {
   title: string;
   open: boolean;
   body: string;
+  /** Replaces the dialog's default "cannot be undone" line, for a change that can be. */
+  description?: string;
   buttonText: string;
   buttonVariant?: "default" | "destructive";
   onConfirm: () => void;
@@ -66,6 +71,7 @@ interface ConfirmationModalInfo {
 export const LanguageView = ({
   localSurvey,
   persistedSurvey,
+  responseCount,
   setLocalSurvey,
   workspaceLanguages,
   locale,
@@ -291,7 +297,51 @@ export const LanguageView = ({
     });
   };
 
+  // A draft nobody has answered can swap its default with a translation: no response, Hub record or
+  // lock has recorded a language against the texts yet, so every text stays where a reader finds it.
+  const canSwapDefault = persistedSurvey.status === "draft" && responseCount === 0;
+
+  const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string) => {
+    setConfirmationModalInfo({
+      open: true,
+      title: t("workspace.surveys.edit.change_default"),
+      body: t("workspace.surveys.edit.change_default_swap_body", {
+        newDefault: getLanguageLabel(code, locale) ?? code,
+        oldDefault: getLanguageLabel(oldDefaultCode, locale) ?? oldDefaultCode,
+      }),
+      description: t("workspace.surveys.edit.change_default_swap_description"),
+      buttonText: t("workspace.surveys.edit.change_default"),
+      buttonVariant: "default",
+      onConfirm: () => {
+        const result = swapDefaultLanguage(localSurvey, code);
+        setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
+        if (result.ok) updateLocalSurvey(result.survey);
+        else toast.error(t("workspace.surveys.edit.change_default_swap_failed"));
+      },
+    });
+  };
+
+  // Returns true when the swap path took the request, so the caller does not fall back to removing translations.
+  const trySwapDefault = (code: string): boolean => {
+    if (!canSwapDefault || !defaultLanguage) return false;
+    if (!localSurvey.languages.some((surveyLanguage) => surveyLanguage.language.code === code)) return false;
+
+    const result = swapDefaultLanguage(localSurvey, code);
+    if (result.ok) {
+      openSwapDefaultConfirmation(code, defaultLanguage.code);
+    } else if (result.reason === "incomplete") {
+      toast.error(
+        t("workspace.surveys.edit.change_default_incomplete", {
+          language: getLanguageLabel(code, locale) ?? code,
+          count: result.missingCount,
+        })
+      );
+    }
+    return true;
+  };
+
   const handleMakeDefault = (code: string) => {
+    if (trySwapDefault(code)) return;
     const language =
       workspaceLanguages.find((l) => l.code === code) ??
       localSurvey.languages.find((sl) => sl.language.code === code)?.language;
@@ -569,6 +619,7 @@ export const LanguageView = ({
           setConfirmationModalInfo((prev) => ({ ...prev, open }));
         }}
         body={confirmationModalInfo.body}
+        description={confirmationModalInfo.description}
         title={confirmationModalInfo.title}
       />
 

@@ -697,6 +697,7 @@ export const SurveyEditor = ({
             <LanguageView
               localSurvey={localSurvey}
               persistedSurvey={survey}
+              responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
               locale={locale}
