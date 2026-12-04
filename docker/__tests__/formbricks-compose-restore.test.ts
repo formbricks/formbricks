@@ -42,7 +42,7 @@ describe("restore_compose_file_if_unedited", () => {
       // `<<<` adds the newline the file already ends with, so the text goes in without it.
       { encoding: "utf8", env: { ...process.env, REWRITE_TEXT: REWRITE.slice(0, -1) } }
     );
-    return { ...result, status: /status=(\d+)/.exec(result.stdout)?.[1] };
+    return { ...result, exitCode: result.status, status: /status=(\d+)/.exec(result.stdout)?.[1] };
   };
 
   const compose = () => readFileSync(join(dir, "docker-compose.yml"), "utf8");
@@ -109,6 +109,7 @@ describe("restore_compose_file_if_unedited", () => {
     );
 
     expect(result.status).toBeUndefined();
+    expect(result.exitCode).toBe(code);
     expect(result.stdout).not.toContain("❌");
     expect(compose()).toBe(REWRITE);
     expect(leftovers()).toEqual([]);
@@ -126,6 +127,20 @@ describe("restore_compose_file_if_unedited", () => {
     expect(readFileSync(join(dir, aside), "utf8")).toBe(REWRITE);
   });
 
+  // The stop lands after the backup is in place, before the clean-up: the restore is done, so it only cleans up.
+  test("finishes quietly when a stop lands just after the backup went in", () => {
+    const result = restore(
+      `rm() { if [[ -z "\${STOPPED:-}" && "$*" == *restore-check* ]]; then STOPPED=1; kill -TERM $$; fi; command rm "$@"; }`,
+      'command cksum <<<"$REWRITE_TEXT"'
+    );
+
+    expect(result.status).toBeUndefined();
+    expect(result.exitCode).toBe(143);
+    expect(result.stdout).not.toContain("❌");
+    expect(compose()).toBe(BEFORE);
+    expect(leftovers()).toEqual([]);
+  });
+
   test("leaves the file alone when the rewrite's checksum is unknown", () => {
     const result = restore("", "echo");
 
@@ -133,5 +148,51 @@ describe("restore_compose_file_if_unedited", () => {
     expect(result.stdout).toContain("could not tell whether docker-compose.yml changed");
     expect(compose()).toBe(REWRITE);
     expect(existsSync(join(dir, "docker-compose.yml.before"))).toBe(true);
+  });
+});
+
+/** A hard kill (no trap) while the file is set aside leaves it beside its path; the next update says so. */
+describe("report_compose_file_left_aside", () => {
+  let dir: string;
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), "formbricks-compose-aside-"));
+  });
+
+  afterEach(() => rmSync(dir, { recursive: true, force: true }));
+
+  const report = () => {
+    const result = spawnSync(
+      "bash",
+      [
+        "-c",
+        `source "$1"; cd "$2"; status=0; report_compose_file_left_aside docker-compose.yml || status=$?; echo "status=$status"`,
+        "bash",
+        scriptPath,
+        dir,
+      ],
+      { encoding: "utf8" }
+    );
+    return { ...result, status: /status=(\d+)/.exec(result.stdout)?.[1] };
+  };
+
+  test("names the set-aside file when the Compose file is missing", () => {
+    writeFileSync(join(dir, "docker-compose.yml.restore-check.4242"), REWRITE);
+
+    const result = report();
+
+    expect(result.status).toBe("1");
+    expect(result.stdout).toContain("set the file aside as docker-compose.yml.restore-check.4242");
+  });
+
+  test("says nothing while the Compose file is in place", () => {
+    writeFileSync(join(dir, "docker-compose.yml"), REWRITE);
+    writeFileSync(join(dir, "docker-compose.yml.restore-check.4242"), REWRITE);
+
+    expect(report()).toMatchObject({ status: "0", stdout: "status=0\n" });
+  });
+
+  test("says nothing when no file was set aside", () => {
+    expect(report()).toMatchObject({ status: "0", stdout: "status=0\n" });
   });
 });

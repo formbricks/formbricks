@@ -1689,7 +1689,7 @@ restore_compose_file_if_unedited() {
   # Interrupted while the target is set aside (a hang-up included): put it back, unless a save has taken its place.
   local previous_traps args
   previous_traps="$(trap -p INT TERM HUP)"
-  args="$(printf '%q ' "$target" "$aside" "$temp")"
+  args="$(printf '%q ' "$target" "$aside" "$temp" "$backup")"
   # shellcheck disable=SC2064 # the paths are fixed now, on purpose
   trap "restore_interrupted_compose_file $args 130" INT
   # shellcheck disable=SC2064
@@ -1703,6 +1703,20 @@ restore_compose_file_if_unedited() {
   return "$status"
 }
 
+# A restore stopped by a hard kill (one no trap sees) while <target> was set aside leaves it at
+# <target>.restore-check.<pid> and nothing at <target>. Says so, and fails, rather than report a missing file.
+report_compose_file_left_aside() {
+  local target="$1" aside
+  [[ -e "$target" ]] && return 0
+  for aside in "${target}".restore-check.*; do
+    [[ -e "$aside" ]] || continue
+    echo "❌ $target is missing: an earlier update was stopped while it had set the file aside as $aside."
+    echo "Rename it back to $target, check it is the version you want, and rerun the update."
+    return 1
+  done
+  return 0
+}
+
 # Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
 # rename onto a still-free path where the filesystem refuses hard links.
 place_compose_file_if_free() {
@@ -1710,11 +1724,14 @@ place_compose_file_if_free() {
 }
 
 # The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what
-# it left when it could not, and exits with the signal's status.
+# it left when it could not, and exits with the signal's status. A stop that lands once the backup is in place only
+# cleans up: the restore is done.
 restore_interrupted_compose_file() {
-  local target="$1" aside="$2" temp="$3" code="$4"
+  local target="$1" aside="$2" temp="$3" backup="$4" code="$5"
   rm -f "$temp"
-  if [[ -e "$aside" ]]; then
+  if [[ -e "$aside" ]] && [[ -e "$target" ]] && cmp -s "$target" "$backup"; then
+    rm -f "$aside"
+  elif [[ -e "$aside" ]]; then
     if place_compose_file_if_free "$aside" "$target"; then
       rm -f "$aside"
     else
@@ -2747,6 +2764,8 @@ refresh_cube_model() {
 update_formbricks() {
   echo "🔄 Updating Formbricks..."
   cd formbricks
+
+  report_compose_file_left_aside docker-compose.yml || exit 1
 
   local compose_services
   if ! compose_services=$(sudo docker compose config --services); then
