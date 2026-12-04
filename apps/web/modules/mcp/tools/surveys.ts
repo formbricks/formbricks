@@ -51,6 +51,7 @@ import {
   ZMcpSurveyIdInput,
   ZMcpValidateSurveyInput,
 } from "./schemas";
+import { filterSurveyBlocks, surveyOutline } from "./survey-outline";
 import {
   ZMcpGeneratedSurveyOutput,
   ZMcpSurveyLifecycleOutput,
@@ -124,6 +125,26 @@ function conciseSurveyResponse(response: Response, applied: Record<string, unkno
   });
 }
 
+/** `get_survey`'s `blockIds` filter and `outline` view (ENG-7264 #5); the full resource is passed through. */
+function projectSurveyResponse(
+  response: Response,
+  input: Pick<TMcpGetSurveyInput, "blockIds" | "response_format">
+): Promise<Response> {
+  const { blockIds, response_format: responseFormat } = input;
+  if (!blockIds && responseFormat !== "outline") return Promise.resolve(response);
+
+  return mapJsonResponseBody<{ data?: Record<string, unknown>; requestId?: string }>(response, (body) => {
+    if (!body.data) return undefined;
+    const filtered = blockIds ? filterSurveyBlocks(body.data, blockIds) : undefined;
+    const data = filtered?.data ?? body.data;
+    return {
+      ...body,
+      data: responseFormat === "outline" ? surveyOutline(data) : data,
+      ...(filtered ? { blockFilter: filtered.blockFilter } : {}),
+    };
+  });
+}
+
 export function registerSurveyTools(server: McpServer): void {
   registerMcpTool(
     server,
@@ -161,7 +182,7 @@ export function registerSurveyTools(server: McpServer): void {
     {
       title: "Get survey",
       description:
-        "Get one Formbricks survey using the v3 Surveys API contract, including its custom CSS source (`customCss`). An app survey's `targeting` (segment filters, which name contact attribute values) is left out unless the user's grant gives Segments and Contact attributes: Read.",
+        "Get one Formbricks survey using the v3 Surveys API contract, including its custom CSS source (`customCss`). An app survey's `targeting` (segment filters, which name contact attribute values) is left out unless the user's grant gives Segments and Contact attributes: Read. For a large survey, read `response_format: outline` first (block and element ids, types, codes, short headlines and counts of conditions and logic rules), then fetch only the blocks you edit with `blockIds`.",
       inputSchema: ZMcpGetSurveyInput,
       annotations: {
         readOnlyHint: true,
@@ -182,7 +203,10 @@ export function registerSurveyTools(server: McpServer): void {
         instance: MCP_API_ROUTE,
       });
 
-      return surveyResultForCaller(authInfo, await responseToMcpToolResult(response, requestId));
+      return surveyResultForCaller(
+        authInfo,
+        await responseToMcpToolResult(await projectSurveyResponse(response, input), requestId)
+      );
     }
   );
 

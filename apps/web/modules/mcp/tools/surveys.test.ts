@@ -606,6 +606,42 @@ describe("registerSurveyTools", () => {
     });
   });
 
+  test("get_survey returns an outline and only the requested blocks (ENG-7264)", async () => {
+    const { tools } = createToolServer();
+    const fullSurvey = {
+      id: "clxx1234567890123456789012",
+      name: "Brands",
+      defaultLanguage: "en-US",
+      blocks: [
+        { id: "b1", name: "One", elements: [{ id: "q1", type: "openText", headline: { "en-US": "Hi" } }] },
+        { id: "b2", name: "Two", elements: [] },
+      ],
+    };
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse(fullSurvey, { requestId: "req_tool" })
+    );
+    const handler = tools.get("get_survey")!.handler;
+    const surveyId = "clxx1234567890123456789012";
+
+    const outline = await handler({ surveyId, response_format: "outline" }, { http: { authInfo } });
+    expect(outline.structuredContent.data).toMatchObject({
+      blocks: [
+        { id: "b1", elements: [{ id: "q1", type: "openText", headline: "Hi" }] },
+        { id: "b2", elements: [] },
+      ],
+    });
+    expect(outline.structuredContent.data.blocks[0].elements[0]).not.toHaveProperty("headline.en-US");
+
+    const filtered = await handler({ surveyId, blockIds: ["b2", "nope"] }, { http: { authInfo } });
+    expect(filtered.structuredContent).toEqual({
+      data: { ...fullSurvey, blocks: [fullSurvey.blocks[1]] },
+      blockFilter: { requested: ["b2", "nope"], blockCount: 2, missing: ["nope"] },
+      requestId: "req_tool",
+    });
+    // The v3 operation never sees the MCP-only arguments.
+    expect(vi.mocked(getV3Survey).mock.calls.at(-1)?.[0]).not.toHaveProperty("blockIds");
+  });
+
   test("create_survey queues a successful audit log", async () => {
     const { tools } = createToolServer();
     const auditLog = { status: "failure" as const };
