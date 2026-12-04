@@ -11,16 +11,13 @@ import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
 import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryArchivedError,
+  ContactDirectoryChangedError,
   ContactDirectoryNameTakenError,
   ContactDirectoryWorkspacesInOtherDirectoryError,
   ContactDirectoryWorkspacesNotMovableError,
 } from "./directory-errors";
-import {
-  createContactDirectory,
-  getContactDirectoryTargetedSurveys,
-  listContactDirectories,
-  updateContactDirectory,
-} from "./directory-service";
+import { createContactDirectory, listContactDirectories, updateContactDirectory } from "./directory-service";
+import { getContactDirectoryTargetedSurveys } from "./directory-workspace-links";
 
 /**
  * ENG-7498: a workspace with no contact directory, and what changes when it gets one. Real Postgres,
@@ -239,6 +236,12 @@ const createDirectoryWith = async (organizationId: string, name: string, workspa
   return { directoryId, workspaceIds };
 };
 
+/** An organization administrator reading `readableWorkspaceIds`: every survey of them is named. */
+const seeingEverything = (readableWorkspaceIds: string[]) => async () => ({
+  actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
+  readableWorkspaceIds,
+});
+
 const directoryOf = async (workspaceId: string) =>
   (await prisma.workspace.findUniqueOrThrow({ where: { id: workspaceId } })).contactDirectoryId;
 
@@ -388,7 +391,11 @@ describe("removing a workspace from a directory", () => {
     const before = await statuses();
 
     // The confirm step lists exactly the surveys the save would pause.
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId);
+    const targeted = await getContactDirectoryTargetedSurveys(
+      organizationId,
+      directoryId,
+      seeingEverything([removedId, keptId])
+    );
     expect(targeted?.workspaces.find((w) => w.workspaceId === removedId)?.surveys).toEqual([
       { id: running, name: "Running", status: "inProgress" },
       { id: scheduled, name: "Scheduled", status: "scheduled" },
@@ -430,7 +437,11 @@ describe("removing a workspace from a directory", () => {
       })),
     });
 
-    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId);
+    const targeted = await getContactDirectoryTargetedSurveys(
+      organizationId,
+      directoryId,
+      seeingEverything([workspaceId])
+    );
 
     const [entry] = targeted?.workspaces ?? [];
     expect(entry.totalCount).toBe(total);
@@ -439,6 +450,70 @@ describe("removing a workspace from a directory", () => {
     expect(entry.surveys.at(-1)?.name).toBe(
       `Survey ${String(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT).padStart(3, "0")}`
     );
+  });
+
+  test("caps the surveys an API key can read, and only counts the restricted ones, whatever their name", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Busy"]);
+    const segment = await prisma.segment.create({
+      data: { title: "VIP", isPrivate: false, filters: filterOn("email"), workspaceId, directoryId },
+    });
+    const visible = CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT + 1;
+    const app = { workspaceId, type: "app" as const, status: "inProgress" as const, segmentId: segment.id };
+    await prisma.survey.createMany({
+      data: [
+        ...Array.from({ length: visible }, (_, index) => ({
+          ...app,
+          name: `Shared ${String(index).padStart(3, "0")}`,
+        })),
+        // Named to sort first: a hidden survey must not take a listed one's place.
+        { ...app, name: "A restricted", visibility: "restricted" as const },
+        { ...app, name: "B restricted", visibility: "restricted" as const },
+      ],
+    });
+
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
+      actor: { enforced: true, kind: "apiKey" },
+      readableWorkspaceIds: [workspaceId],
+    }));
+
+    const [entry] = targeted?.workspaces ?? [];
+    expect(entry.totalCount).toBe(visible + 2);
+    expect(entry.hiddenCount).toBe(2);
+    expect(entry.surveys).toHaveLength(CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT);
+    expect(entry.surveys.every(({ name }) => name.startsWith("Shared"))).toBe(true);
+  });
+
+  test("counts an ownerless restricted survey as hidden from a member, not as nothing", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Busy"]);
+    const segment = await prisma.segment.create({
+      data: { title: "VIP", isPrivate: false, filters: filterOn("email"), workspaceId, directoryId },
+    });
+    const app = { workspaceId, type: "app" as const, status: "inProgress" as const, segmentId: segment.id };
+    await prisma.survey.createMany({
+      data: [
+        { ...app, name: "Shared" },
+        // No owner: the member's "or one they own" test is NULL for it, which must still read as hidden.
+        { ...app, name: "Ownerless restricted", visibility: "restricted" as const, ownerId: null },
+      ],
+    });
+
+    const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
+      actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
+      readableWorkspaceIds: [workspaceId],
+    }));
+
+    const [entry] = targeted?.workspaces ?? [];
+    expect(entry.totalCount).toBe(2);
+    expect(entry.hiddenCount).toBe(1);
+    expect(entry.surveys.map(({ name }) => name)).toEqual(["Shared"]);
   });
 
   test("pauses nothing without the option", async () => {
@@ -783,5 +858,83 @@ describe("directory names", () => {
     await otherSave;
 
     await expect(rename).rejects.toBeInstanceOf(ContactDirectoryNameTakenError);
+  });
+});
+
+// ADR 0035: `updatedAt` is the precondition a v3 PATCH sends, so it must move whenever the resource does.
+describe("a directory's updatedAt", () => {
+  const updatedAtOf = async (directoryId: string) =>
+    (await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).updatedAt;
+
+  /** Backdates the directory, so a write in the same millisecond as the setup still shows. */
+  const backdate = async (directoryId: string) => {
+    const past = new Date("2026-01-01T00:00:00.000Z");
+    await prisma.$executeRaw`UPDATE "ContactDirectory" SET "updated_at" = ${past} WHERE "id" = ${directoryId}`;
+    return past;
+  };
+
+  test("moves when only its workspaces change, adding one or removing one", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const extraId = await createWorkspaceWithoutDirectory(organizationId, "Extra");
+
+    const past = await backdate(directoryId);
+    await updateContactDirectory({ organizationId, directoryId, workspaceIds: [workspaceId, extraId] });
+    expect((await updatedAtOf(directoryId)).getTime()).toBeGreaterThan(past.getTime());
+
+    await backdate(directoryId);
+    await updateContactDirectory({ organizationId, directoryId, workspaceIds: [workspaceId] });
+    expect((await updatedAtOf(directoryId)).getTime()).toBeGreaterThan(past.getTime());
+  });
+
+  test("stays when a save changes nothing", async () => {
+    const organizationId = await createOrganization();
+    const {
+      directoryId,
+      workspaceIds: [workspaceId],
+    } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const past = await backdate(directoryId);
+
+    await updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: " Customers ",
+      workspaceIds: [workspaceId],
+    });
+    await updateContactDirectory({ organizationId, directoryId, isArchived: false });
+
+    expect(await updatedAtOf(directoryId)).toEqual(past);
+  });
+
+  test("a stale expectedUpdatedAt writes nothing; the current one lets the save through", async () => {
+    const organizationId = await createOrganization();
+    const { directoryId } = await createDirectoryWith(organizationId, "Customers", ["Only"]);
+    const current = await backdate(directoryId);
+    const stale = new Date(current.getTime() - 1);
+
+    const refused = updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: "Renamed",
+      expectedUpdatedAt: stale,
+    });
+    await expect(refused).rejects.toBeInstanceOf(ContactDirectoryChangedError);
+    await expect(refused).rejects.toMatchObject({ expectedUpdatedAt: stale, currentUpdatedAt: current });
+    expect((await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).name).toBe(
+      "Customers"
+    );
+
+    await updateContactDirectory({
+      organizationId,
+      directoryId,
+      name: "Renamed",
+      expectedUpdatedAt: current,
+    });
+    expect((await prisma.contactDirectory.findUniqueOrThrow({ where: { id: directoryId } })).name).toBe(
+      "Renamed"
+    );
   });
 });

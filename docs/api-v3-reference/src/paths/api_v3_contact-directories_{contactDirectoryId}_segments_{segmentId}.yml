@@ -1,0 +1,249 @@
+get:
+  operationId: getSegmentV3
+  summary: Get a segment
+  description: >
+    Returns one shared segment of the contact directory, with its filters and the surveys that use it,
+    under the rules of the segment list: `surveys`, `activeSurveys` and `inactiveSurveys` only list
+    surveys of the linked workspaces you can read that you may see, and the survey ids of its
+    survey-interaction filters also keep, by id only, the surveys of linked workspaces you can't read.
+    Read on any workspace linked to the directory. An unknown directory, one you can't reach, a segment
+    that does not exist or belongs to another directory, and a survey's own private targeting segment
+    all answer **403**. Requires the Contacts entitlement (**403** without it). Takes no query
+    parameters: any query parameter answers **400**.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - $ref: ../components/parameters/SegmentIdPath.yml
+  responses:
+    "200":
+      description: The segment
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SegmentResource.yml
+          examples:
+            segment:
+              summary: A shared segment one survey uses
+              value:
+                data:
+                  id: clsg1234567890123456789012
+                  title: Pro customers
+                  description: Contacts on the Pro plan
+                  isPrivate: false
+                  filters:
+                    - id: lxqj7f0m3k2a9b8c7d6e5f4g
+                      connector: null
+                      resource:
+                        id: m3k2a9b8c7d6e5f4glxqj7f0
+                        root:
+                          type: attribute
+                          contactAttributeKey: plan
+                        qualifier:
+                          operator: equals
+                        value: Pro
+                  surveys:
+                    - clsv1234567890123456789012
+                  activeSurveys:
+                    - id: clsv1234567890123456789012
+                      name: Onboarding feedback
+                  inactiveSurveys: []
+                  createdAt: "2026-11-02T09:00:00.000Z"
+                  updatedAt: "2026-11-20T14:12:00.000Z"
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: patchSegmentV3
+  summary: Update a segment
+  description: >
+    Changes a shared segment's title, description or filters (see `PatchSegmentRequest`). Every survey
+    that uses the segment is targeted with the change. Write on any workspace linked to the directory;
+    an unknown directory, one you can't write, a segment that does not exist or belongs to another
+    directory, and a survey's own private targeting segment all answer **403**. So does a segment that
+    targets a survey you can't write in a workspace you can write. Requires the Contacts entitlement
+    (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+
+    A title another segment holds answers **409** `segment_title_taken`. Filters that refer back to the
+    segment, or name an attribute key, segment or survey you can't use, answer **422**. Send
+    `expectedUpdatedAt` to have the change refused with **409** `conflict` when the segment changed since
+    your read; a survey connected to the segment, or its filters changed, while the request ran also
+    answer **409** `conflict`. Each change, an empty one excepted, moves `updatedAt`.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - $ref: ../components/parameters/SegmentIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/PatchSegmentRequest.yml
+  responses:
+    "200":
+      description: Segment updated
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/SegmentResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: >-
+        Conflict. `segment_title_taken`: another segment of the directory has this title. `conflict`:
+        `expectedUpdatedAt` did not match (`details` carries `expectedUpdatedAt` and the live
+        `currentUpdatedAt`), or a survey was connected to the segment, or its filters changed, while the
+        request ran. Nothing was written.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          examples:
+            titleTaken:
+              summary: Another segment has the title
+              value:
+                title: Conflict
+                status: 409
+                detail: A segment with this title already exists in this contact directory.
+                code: segment_title_taken
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+            stale:
+              summary: The segment changed since it was read
+              value:
+                title: Conflict
+                status: 409
+                detail: >-
+                  The segment changed since it was last read; updatedAt is now
+                  2026-11-20T14:15:00.000Z. Re-read the segment and retry.
+                code: conflict
+                requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+                details:
+                  expectedUpdatedAt: "2026-11-20T14:12:00.000Z"
+                  currentUpdatedAt: "2026-11-20T14:15:00.000Z"
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+delete:
+  operationId: deleteSegmentV3
+  summary: Delete a segment
+  description: >
+    Deletes a shared segment for good. Write on any workspace linked to the directory; an unknown
+    directory, one you can't write, a segment that does not exist or belongs to another directory, and a
+    survey's own private targeting segment all answer **403**. Requires the Contacts entitlement
+    (**403** without it). Counts against the per-workspace segment write limit the app applies (**429**).
+
+
+    As in the app, a segment a survey uses, or one another segment's filters nest, can't be deleted: the
+    request answers **409** `segment_in_use` and nothing is deleted. Move the surveys to other targeting,
+    or remove the nesting filter, first. There is no MCP tool for this operation.
+  tags:
+    - V3 Segments
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+    - $ref: ../components/parameters/SegmentIdPath.yml
+  responses:
+    "204":
+      description: Segment deleted
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: >-
+        Conflict — `segment_in_use`: a survey uses the segment, or another segment's filters nest it.
+        Nothing was deleted.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+          example:
+            title: Conflict
+            status: 409
+            detail: Cannot delete a segment that is associated with a survey
+            code: segment_in_use
+            requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

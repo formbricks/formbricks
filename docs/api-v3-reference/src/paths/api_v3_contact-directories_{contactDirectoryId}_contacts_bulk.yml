@@ -1,0 +1,71 @@
+put:
+  operationId: bulkUpsertContactsV3
+  summary: Create or update contacts in bulk
+  description: >
+    Creates or updates up to 250 contacts of the contact directory in one transaction, matched on the
+    directory's matching key as the app's CSV import and the v2 bulk upload match them (see
+    `BulkUpsertContactsRequest`). Keys the directory doesn't have yet are created. Every workspace linked
+    to the directory sees the result.
+
+
+    The response reports every row: `created`, `updated`, or `failed` with its `error` (another contact
+    holds the row's `email` or `userId`). A failed row writes nothing; the other rows still apply.
+    A request the rows can't all pass — more than 250 rows, a row without its matching key's value, an
+    `email` or `userId` repeated across rows, a new key that isn't a safe identifier, a mistyped value —
+    answers **422** and writes nothing. Idempotent: resending the same rows reports them `updated` and
+    changes nothing. The audit log records each contact's attribute values before and after the request,
+    and the keys it created.
+
+
+    Write on any workspace linked to the directory; an unknown directory, a directory with no linked
+    workspace and one you can't write all answer **403**. Requires the Contacts entitlement (**403**
+    without it). A bulk upsert counts once against the per-workspace contact write limit the app applies
+    (**429**). One audit event per request, listing the contacts it created and updated. Takes no query
+    parameters: any query parameter answers **400**.
+  tags:
+    - V3 Contacts
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/BulkUpsertContactsRequest.yml
+  responses:
+    "200":
+      description: What each row did
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/BulkUpsertContactsResult.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

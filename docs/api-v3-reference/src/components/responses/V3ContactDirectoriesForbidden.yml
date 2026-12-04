@@ -1,0 +1,20 @@
+description: >-
+  Forbidden, `code: forbidden`. Returned when the caller is not an Owner or Manager of the organization,
+  when an API key belongs to another organization or lacks the Contact directories permission (Contact
+  directories read for reads), when an MCP grant does not select the whole organization, when the contact
+  directory does not exist in a reachable organization (404 is not used, to avoid leaking existence), or
+  when the organization's plan does not include Contacts — checked after authorization, so a caller
+  without access never learns the organization's plan. Workspace permissions alone never grant access.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

@@ -1,0 +1,38 @@
+type: object
+description: >
+  Changes a shared segment. A field left out keeps its value; an empty body changes nothing and answers
+  the segment as it is. The rules of `CreateSegmentRequest` apply to what you send, with two differences
+  for `filters`: only what the change adds is checked (an attribute key, nested segment or survey the
+  stored filters already name stays), and survey ids the read redacted from you are put back where they
+  were, so sending a segment back as you read it changes nothing you couldn't see. Filters sent back
+  unchanged are not written.
+
+
+  Changing a segment changes the targeting of every survey that uses it, and of every survey on a
+  segment that nests it, so it needs write on each of those surveys in the linked workspaces you can
+  write (**403** otherwise). Surveys of linked workspaces you can't write don't count: a writer in any
+  workspace of the directory may edit a shared segment, as in the app.
+properties:
+  title:
+    type: string
+    minLength: 1
+    maxLength: 1000
+  description:
+    type:
+      - string
+      - "null"
+    maxLength: 10000
+  filters:
+    $ref: ./SegmentFilters.yml
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the segment's `updatedAt` from your last read. The change is
+      applied only if the segment hasn't changed since; otherwise nothing is written and the request
+      answers **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply
+      the change to the segment as it is stored when the request runs.
+additionalProperties: false
+example:
+  title: Pro and Team customers
+  expectedUpdatedAt: "2026-11-20T14:12:00.000Z"

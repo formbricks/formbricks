@@ -1,6 +1,6 @@
 ---
 title: "Unreleased: Contact directories"
-description: "What the move of contacts into contact directories changes when you upgrade, and the one case that needs a step from you."
+description: "What the move of contacts into contact directories changes when you upgrade: the one case that needs a step from you, and the API and MCP changes."
 icon: "address-card"
 ---
 
@@ -28,8 +28,12 @@ up** in **Organization
 settings → Directories**. Until then, `setUserId` in the SDK and the contact APIs answer `403` with "A
 contact directory needs to be set up for this workspace before contacts are available.", and nothing is created.
 If a script of yours creates a workspace and calls `setUserId` or the contact APIs straight away, it gets this
-error. Create or assign a directory for the new workspace in the app first. Directories have no public API, so a
-script can't do this step.
+error. Give the new workspace a directory first: in the app, or from the script with the
+[Management API (v3)](/api-v3-reference/introduction). `POST /api/v3/contact-directories` creates a directory
+and can link workspaces in the same call; `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}`
+links a workspace to an existing one. The API key needs **Contact directories: Write** under Organization Access,
+and **manage** on each workspace it links. Linking to a directory that already has workspaces also needs
+**write** on one of them.
 
 ## Before you upgrade
 
@@ -38,7 +42,102 @@ script can't do this step.
 | Everyone | The migration writes the directory onto every contact, in batches. On a large contacts table this takes a while, so allow extra time. |
 | Docker Compose and one-click | The migration service stops after 300 seconds. If you have many contacts, run the migrations once without that limit: `docker compose run --rm --no-deps formbricks-migrate "node packages/database/dist/scripts/apply-migrations.js"`. An interrupted run carries on where it stopped. |
 | Kubernetes with `upgrade.mode: online` | Online mode only accepts a 6.0 source. From 6.2, set `upgrade.mode: maintenance`. |
-| Scripts that create workspaces | Set up a directory for each new workspace before the script identifies anyone, as described above. |
+| Scripts that create workspaces | Set up a directory for each new workspace before the script identifies anyone, in the app or with the API, as described above. |
+| Integrations on API v3 or MCP | Read [API and MCP changes](#api-and-mcp-changes). The v3 contact and segment reads moved under the contact directory. |
+
+## API and MCP changes
+
+API v3 is in private beta, so these changes ship without a major release. The v2 management API keeps its
+requests and responses.
+
+**API v3: contacts, attribute keys and segments are read through their contact directory.** These reads took
+`?workspaceId=` and are removed:
+
+| Removed | Use instead |
+| --- | --- |
+| `GET /api/v3/contacts` | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts` |
+| `GET /api/v3/contacts/attribute-values` | `GET /api/v3/contact-directories/{contactDirectoryId}/contacts/attribute-values` |
+| `GET /api/v3/contact-attribute-keys` | `GET /api/v3/contact-directories/{contactDirectoryId}/contact-attribute-keys` |
+| `GET /api/v3/segments` | `GET /api/v3/contact-directories/{contactDirectoryId}/segments` |
+
+- Filters, pagination and response shapes are the same. A `workspaceId` query parameter is now unknown and
+  answers `400`.
+- Read a workspace's `contactDirectoryId` from `GET /api/v3/workspaces`.
+- Read on any workspace linked to the directory is enough. The Contact directories permission alone doesn't
+  reach a directory's contents, and a directory with no linked workspace answers `403`.
+- `GET /api/v3/workspaces` is paginated now: `limit` (default 50) and `cursor`. A caller with more than 50
+  workspaces that reads only the first page sees fewer than before.
+
+**API v3: segments.** A segment no longer has `workspaceId`. Its `surveys`, `activeSurveys` and
+`inactiveSurveys` list the surveys you can see in every workspace linked to the directory, not only in the
+workspace you asked about.
+
+**API v3: survey targeting.** `targeting` is now either `{ "filters": [...] }` or `{ "segmentId": "..." }`.
+
+- `GET /api/v3/surveys` and `GET /api/v3/surveys/{surveyId}` return `{ "segmentId": "..." }` for an app survey
+  that targets a saved segment, or any segment other surveys use too. They used to return that segment's
+  filters. A survey with its own filters still returns `{ "filters": [...] }`. If your code reads
+  `targeting.filters` without checking, handle the new shape.
+- `PATCH /api/v3/surveys/{surveyId}` takes `targeting: { "segmentId": "..." }` to target a saved segment of the
+  survey's contact directory. Sending `filters` and `segmentId` together is a `422`. `POST /api/v3/surveys`
+  still takes only `filters`.
+- `PATCH` with `targeting: { "filters": [...] }` on a survey that targets a saved segment used to answer `422`.
+  It now moves the survey onto filters of its own and leaves the saved segment as it is. A conflict with another
+  targeting change at the same moment now answers `409` instead of `422`.
+- Moving a survey onto a saved segment, or back onto its own filters, counts against the workspace's limit of
+  120 such changes per minute, as **Load segment** and **Reset** in the app do. Over the limit, the answer is
+  `429` with `Retry-After`.
+- The Formbricks survey export still writes `targeting.filters`, with the saved segment's filters, so an export
+  stays portable. Updating a survey from its own file keeps it on its saved segment when the file's filters are
+  still the segment's. When they differ, the survey moves onto filters of its own, the saved segment stays as
+  it is, and the import preview warns about it before the update.
+
+**API v3: new operations.** Contact directories (list, read, create, rename, archive, restore, link and unlink a
+workspace, and list the surveys that target a directory), single contacts (create, read, update, delete), a bulk
+upsert of up to 250 contacts, shared segments (create, read, update, delete) and attribute keys (create, read,
+update, delete), all under `/api/v3/contact-directories`. New problem codes include
+`contact_attribute_value_taken` (`409`, when another contact holds the email or `userId`) and
+`contact_in_shared_directory` (`409`, when you delete a contact of a shared directory).
+
+**API keys.** Organization Access has a new **Contact directories** permission (Read or Write). It reaches the
+directories, not the contacts in them.
+
+**v2 management API.** Requests, responses and error messages stay the same, but two writes changed underneath:
+
+- `POST /api/v2/management/contacts` stores number and date attribute values in their typed form, as a CSV
+  import does, so `"42.0"` is stored as `42`. Two creates with the same email at the same moment can no longer
+  both succeed. A workspace moved to another directory during the request answers `403` instead of `409`.
+- `PUT /api/v2/management/contacts/bulk` can no longer create a duplicate when a create with the same email runs
+  at the same moment. A matched contact's `updatedAt` now changes when one of its values changes.
+
+**MCP.**
+
+- `list_contacts`, `list_contact_attribute_keys`, `list_contact_attribute_values` and `list_segments` take
+  `contactDirectoryId` instead of `workspaceId`. An old `workspaceId` argument is refused. `list_workspaces`
+  returns each workspace's `contactDirectoryId`, and is paginated (`limit`, `cursor`, at most 100).
+- Survey reads return the new `targeting` shape, and `patch_survey` follows the new targeting rules above.
+- New scopes `audience:write` (create and change contacts, segments and attribute keys) and `organization:write`
+  (create and change contact directories). The upgrade registers both for every OAuth client that already
+  holds an MCP write scope, except `skipConsent` clients, so clients don't need to reconnect. Users see the
+  consent screen once at the client's next sign-in. A client's grant keeps Contacts, Contact attributes,
+  Segments and Contact directories at the level it had: raise them under **Settings → Account → Authorized
+  Apps** to use the new write tools. An API key with write or manage on a workspace, or with Contact
+  directories: Write, gets the new write scopes.
+- New tools. Marked risky, so your client asks before it runs them: `create_contact`, `update_contact`,
+  `bulk_upsert_contacts`, `create_segment`, `update_segment`, `set_survey_segment`,
+  `link_workspace_to_contact_directory` and `unlink_workspace_from_contact_directory`. Not risky: `get_contact`,
+  `get_segment`, `get_contact_attribute_key`, `create_contact_attribute_key`, `update_contact_attribute_key`,
+  `list_contact_directories`, `get_contact_directory`, `list_contact_directory_targeted_surveys`,
+  `create_contact_directory`, `update_contact_directory`, `archive_contact_directory` and
+  `restore_contact_directory`. No tool deletes a contact, a segment, an attribute key or a directory. See
+  [MCP](/platform/mcp/overview#what-the-agent-can-do).
+- `set_survey_segment` needs Surveys: Write and Segments: Read (`audience:read`). On a survey that is not a
+  draft and already has responses, it changes nothing until the call passes `confirm: true`, as `patch_survey`
+  does.
+- The survey import preview has a new issue code, `targeting_detached` (a warning). It means the survey is
+  targeted at a saved segment and the file's filters differ from that segment's, so the update moves the survey
+  onto a segment of its own with the file's filters. The saved segment itself doesn't change. The issue's
+  `segment` parameter is the saved segment's title, which is user text.
 
 ## During a rolling upgrade
 

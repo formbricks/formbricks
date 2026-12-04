@@ -35,7 +35,8 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { V3SurveyStaleError, V3SurveyStoredDocumentError, patchV3Survey } from "../patch";
+import { patchV3Survey } from "../patch";
+import { V3SurveyStaleError, V3SurveyStoredDocumentError } from "../patch-write-outcomes";
 import { prepareV3SurveyCreateInput, prepareV3SurveyPatchInput } from "../prepare";
 import { V3SurveyReferenceValidationError } from "../reference-validation";
 import { ZV3CreateSurveyBody } from "../schemas";
@@ -46,7 +47,7 @@ import {
   serializeV3SurveyListItem,
   serializeV3SurveyResource,
 } from "../serializers";
-import { V3SurveyTargetingChangedError } from "../targeting";
+import { V3SurveyTargetingChangedError, V3SurveyTargetingRateLimitedError } from "../targeting";
 import { V3SurveyWritePermissionError } from "../write-permissions";
 import {
   archiveV3Survey,
@@ -142,46 +143,9 @@ vi.mock("../parse-v3-surveys-list-query", () => ({
   parseV3SurveysListQuery: vi.fn(),
 }));
 
-vi.mock("../patch", () => {
-  // Real class, not a vi.fn: operations.ts branches on `instanceof` to map the 409.
-  class V3SurveyStaleError extends Error {
-    constructor(
-      readonly expectedUpdatedAt: Date,
-      readonly currentUpdatedAt: Date,
-      readonly detectedAt: "read" | "write"
-    ) {
-      super("Survey was modified since it was last read");
-      this.name = "V3SurveyStaleError";
-    }
-  }
-
-  return {
-    patchV3Survey: vi.fn(),
-    V3SurveyStoredDocumentError: class V3SurveyStoredDocumentError extends Error {
-      constructor(readonly invalidParams: unknown[]) {
-        super("Stored survey does not satisfy the v3 survey document contract");
-        this.name = "V3SurveyStoredDocumentError";
-      }
-    },
-    V3SurveyArchivedError: class V3SurveyArchivedError extends Error {
-      constructor() {
-        super("Survey is archived");
-        this.name = "V3SurveyArchivedError";
-      }
-    },
-    V3SurveyStaleError,
-    // Real behaviour, not a stub: the no-write path depends on this to reject a stale caller, so a
-    // no-op mock here would let that regression back in without failing a test.
-    assertV3SurveyPrecondition: (
-      currentSurvey: { updatedAt: Date },
-      precondition?: { expectedUpdatedAt: Date }
-    ): void => {
-      if (precondition && currentSurvey.updatedAt.getTime() !== precondition.expectedUpdatedAt.getTime()) {
-        throw new V3SurveyStaleError(precondition.expectedUpdatedAt, currentSurvey.updatedAt, "read");
-      }
-    },
-  };
-});
+// The precondition and the errors it maps are the real ones (`patch-write-outcomes.ts`): operations.ts
+// branches on `instanceof`, and a no-op precondition would let a stale no-write call through unnoticed.
+vi.mock("../patch", () => ({ patchV3Survey: vi.fn() }));
 
 // ENG-6930: library linking by key reads the database; its own suite covers it.
 // A pass-through by default: `vi.resetAllMocks()` restores this implementation rather than clearing it.
@@ -237,7 +201,7 @@ const authentication: TV3Authentication = {
   apiKeyId: "api_key_1",
   organizationId: "org_1",
   workspacePermissions: [],
-  organizationAccess: { accessControl: {} },
+  organizationAccess: { accessControl: { read: false, write: false } },
 };
 const sessionAuthentication = {
   user: { id: "user_1", email: "user@example.com", name: "User" },
@@ -1443,6 +1407,7 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: serializedSurvey,
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -1503,6 +1468,7 @@ describe("patchV3SurveyResponse", () => {
       reportedVisibility: expect.anything(),
       // ENG-3282: the caller's visible-survey clause, for targeting references.
       visibleSurveyWhere: expect.any(Object),
+      targetingActor: expect.any(Object),
       // ENG-3641: the write report the custom CSS warnings come back through.
       report: {},
       // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2253,6 +2219,7 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2313,6 +2280,7 @@ describe("editV3SurveyBlocksResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.
@@ -2500,6 +2468,22 @@ describe("editV3SurveyBlocksResponse", () => {
       "The survey's targeting changed since it was read. Re-read the survey and retry."
     );
   });
+
+  test("maps a spent segment budget to 429 with the limiter's message and Retry-After (ENG-7746)", async () => {
+    vi.mocked(patchV3Survey).mockRejectedValue(
+      new V3SurveyTargetingRateLimitedError(
+        new TooManyRequestsError("Maximum number of requests reached. Please try again in 30 seconds.", 30)
+      )
+    );
+
+    const response = await call({ ops: [{ op: "remove", id: "blk_b" }] });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect((await response.json()).detail).toBe(
+      "Maximum number of requests reached. Please try again in 30 seconds."
+    );
+  });
 });
 
 describe("setV3SurveyBlockOrderResponse", () => {
@@ -2553,6 +2537,7 @@ describe("setV3SurveyBlockOrderResponse", () => {
         reportedVisibility: expect.anything(),
         // ENG-3282: the caller's visible-survey clause, for targeting references.
         visibleSurveyWhere: expect.any(Object),
+        targetingActor: expect.any(Object),
         // ENG-3641: the write report the custom CSS warnings come back through.
         report: {},
         // The custom CSS budget's principal: this fixture's authentication names no user or key.

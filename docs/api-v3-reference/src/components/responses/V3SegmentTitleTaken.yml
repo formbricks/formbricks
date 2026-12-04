@@ -1,0 +1,22 @@
+description: >-
+  Conflict — `segment_title_taken`: another segment of the contact directory has this title. Nothing
+  was written.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml
+    example:
+      title: Conflict
+      status: 409
+      detail: A segment with this title already exists in this contact directory.
+      code: segment_title_taken
+      requestId: 6f1f7f3e-3b0e-4a1a-9f0a-7c9a1d2b3c4d

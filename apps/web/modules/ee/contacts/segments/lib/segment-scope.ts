@@ -45,3 +45,19 @@ export const privateSegmentKey = (
   directoryId
     ? { directoryId_title: { directoryId, title: surveyId } }
     : { workspaceId_title: { workspaceId, title: surveyId } };
+
+/**
+ * The workspaces a segment write acts through. The app acts from one, the page's. A v3 write is addressed
+ * by the contact directory and acts through every linked workspace the caller may write (ADR 0065), all on
+ * the same directory. Never empty. The rules that ask "a survey of the caller's workspace" ask it of the
+ * whole scope, so a write through several workspaces is held to what each of them allows.
+ */
+export type TSegmentWorkspaceScope = string | readonly [string, ...string[]];
+
+/** The scope's workspace ids, the first one first (the one a single-workspace read goes through). */
+export const workspaceIdsOfScope = (scope: TSegmentWorkspaceScope): [string, ...string[]] =>
+  typeof scope === "string" ? [scope] : [scope[0], ...scope.slice(1)];
+
+/** A `workspaceId` condition matching the scope's workspaces. */
+export const whereWorkspaceInScope = (scope: TSegmentWorkspaceScope): string | { in: string[] } =>
+  typeof scope === "string" ? scope : { in: [...scope] };

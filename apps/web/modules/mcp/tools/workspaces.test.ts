@@ -4,7 +4,7 @@ import { problemForbidden, successListResponse, successResponse } from "@/app/ap
 import { getV3WorkspaceCustomCss, patchV3WorkspaceCustomCss } from "@/app/api/v3/workspaces/lib/custom-css";
 import { listV3Workspaces } from "@/app/api/v3/workspaces/lib/operations";
 import { MCP_READ_SCOPES } from "@/modules/auth/lib/oauth-urls";
-import { ZMcpPatchWorkspaceCustomCssInput } from "./schemas";
+import { ZMcpListWorkspacesInput, ZMcpPatchWorkspaceCustomCssInput } from "./schemas";
 import { FULL_MCP_GRANT, type TToolHandler } from "./test-utils";
 import { ZMcpWorkspaceCustomCssOutput, registerWorkspaceTools } from "./workspaces";
 
@@ -69,30 +69,39 @@ describe("registerWorkspaceTools", () => {
     expect(tool!.config.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
   });
 
-  test("calls the v3 list-workspaces operation and returns structured content", async () => {
+  test("calls the v3 list-workspaces operation and returns structured content, contact directory included", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
       successListResponse(
-        [{ id: "w1", name: "Alpha", organizationId: "org_1" }],
-        { nextCursor: null, totalCount: 1 },
+        [{ id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" }],
+        { limit: 20, nextCursor: "next" },
         { requestId: "req_tool" }
       )
     );
 
-    const result = await tools.get("list_workspaces")!.handler({}, { http: { authInfo: readAuthInfo } });
+    const result = await tools
+      .get("list_workspaces")!
+      .handler({ limit: 20, cursor: "prev" }, { http: { authInfo: readAuthInfo } });
 
     expect(listV3Workspaces).toHaveBeenCalledWith(
       expect.objectContaining({
         authentication: oauthSession,
+        query: { limit: 20, cursor: "prev" },
         requestId: "req_tool",
         instance: "/api/mcp",
       })
     );
     expect(result.structuredContent).toEqual({
-      data: [{ id: "w1", name: "Alpha", organizationId: "org_1" }],
-      meta: { nextCursor: null, totalCount: 1 },
+      data: [{ id: "w1", name: "Alpha", organizationId: "org_1", contactDirectoryId: "dir_1" }],
+      meta: { limit: 20, nextCursor: "next" },
       requestId: "req_tool",
     });
+  });
+
+  test("takes only a page: a zero-argument call defaults it, and an unknown key or oversized page is refused", () => {
+    expect(ZMcpListWorkspacesInput.parse({})).toEqual({ limit: 50 });
+    expect(ZMcpListWorkspacesInput.safeParse({ workspaceId: "w1" }).success).toBe(false);
+    expect(ZMcpListWorkspacesInput.safeParse({ limit: 101 }).success).toBe(false);
   });
 
   test("returns an insufficient-scope error without any read scope (and skips the operation)", async () => {
@@ -110,7 +119,7 @@ describe("registerWorkspaceTools", () => {
   test("allows a feedbackRecords-only token to discover workspaces", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
-      successListResponse([], { nextCursor: null, totalCount: 0 }, { requestId: "req_tool" })
+      successListResponse([], { limit: 50, nextCursor: null }, { requestId: "req_tool" })
     );
 
     const result = await tools
@@ -126,7 +135,7 @@ describe("registerWorkspaceTools", () => {
   test("allows a workflows-only token to discover workspaces", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
-      successListResponse([], { nextCursor: null, totalCount: 0 }, { requestId: "req_tool" })
+      successListResponse([], { limit: 50, nextCursor: null }, { requestId: "req_tool" })
     );
 
     const result = await tools
@@ -142,7 +151,7 @@ describe("registerWorkspaceTools", () => {
   test("allows a dashboards-only token to discover workspaces", async () => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
-      successListResponse([], { nextCursor: null, totalCount: 0 }, { requestId: "req_tool" })
+      successListResponse([], { limit: 50, nextCursor: null }, { requestId: "req_tool" })
     );
 
     const result = await tools
@@ -158,7 +167,7 @@ describe("registerWorkspaceTools", () => {
   test.each([...MCP_READ_SCOPES])("allows a token holding only %s to discover workspaces", async (scope) => {
     const { tools } = createToolServer();
     vi.mocked(listV3Workspaces).mockResolvedValue(
-      successListResponse([], { nextCursor: null, totalCount: 0 }, { requestId: "req_tool" })
+      successListResponse([], { limit: 50, nextCursor: null }, { requestId: "req_tool" })
     );
 
     const result = await tools
@@ -176,7 +185,7 @@ describe("registerWorkspaceTools", () => {
     async (permission) => {
       const { tools } = createToolServer();
       vi.mocked(listV3Workspaces).mockResolvedValue(
-        successListResponse([], { nextCursor: null, totalCount: 0 }, { requestId: "req_tool" })
+        successListResponse([], { limit: 50, nextCursor: null }, { requestId: "req_tool" })
       );
       const authInfo = {
         ...readAuthInfo,

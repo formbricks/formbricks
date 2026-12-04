@@ -120,32 +120,27 @@ const selectContact = {
   },
 } satisfies Prisma.ContactSelect;
 
-export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput => {
-  const whereClause: Prisma.ContactWhereInput = { ...whereContactsOfWorkspace(workspaceId) };
-
-  if (search) {
-    whereClause.OR = [
-      {
-        attributes: {
-          some: {
-            value: {
-              contains: search,
-              mode: "insensitive",
-            },
-          },
-        },
-      },
-      {
-        id: {
-          contains: search,
-          mode: "insensitive",
-        },
-      },
-    ];
-  }
-
-  return whereClause;
+/** Adds the Contacts search (any attribute value, or the id, case-insensitively) to a scope. */
+const withContactSearch = (scope: Prisma.ContactWhereInput, search?: string): Prisma.ContactWhereInput => {
+  if (!search) return scope;
+  return {
+    ...scope,
+    OR: [
+      { attributes: { some: { value: { contains: search, mode: "insensitive" } } } },
+      { id: { contains: search, mode: "insensitive" } },
+    ],
+  };
 };
+
+/** The contacts the workspace sees (its contact directory's), optionally searched. */
+export const buildContactWhereClause = (workspaceId: string, search?: string): Prisma.ContactWhereInput =>
+  withContactSearch({ ...whereContactsOfWorkspace(workspaceId) }, search);
+
+/** The contacts of one contact directory, optionally searched: the same search as the workspace's. */
+export const buildDirectoryContactWhereClause = (
+  directoryId: string,
+  search?: string
+): Prisma.ContactWhereInput => withContactSearch({ directoryId }, search);
 
 /**
  * The contact, when it is in the workspace's contact directory; null otherwise, so a caller holding an
@@ -196,22 +191,39 @@ export class ContactInSharedDirectoryError extends OperationNotAllowedError {
  * delete itself, so a workspace joining the directory meanwhile cannot slip past it.
  */
 export const deleteContactInWorkspace = async (contactId: string, workspaceId: string): Promise<TContact> => {
+  const deleted = await deleteContactOfWorkspace(contactId, workspaceId, (tx, id) =>
+    tx.contact.findUnique({ where: { id }, select: selectContact })
+  );
+  return withCreatingOrCallerWorkspace(deleted, workspaceId);
+};
+
+/**
+ * {@link deleteContactInWorkspace}, returning the contact as `read` finds it under the delete's lock: the
+ * contact the delete removed, for an audit trail, rather than one read before a concurrent write landed.
+ * `read` runs in the delete's transaction; null (the contact went meanwhile) is `ResourceNotFoundError`.
+ */
+export const deleteContactOfWorkspace = async <T>(
+  contactId: string,
+  workspaceId: string,
+  read: (tx: Prisma.TransactionClient, contactId: string) => Promise<T | null>
+): Promise<T> => {
   validateInputs([contactId, ZId], [workspaceId, ZId]);
 
   try {
-    const contact = await prisma.contact.findFirst({
-      where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
-      select: selectContact,
-    });
-    if (!contact) {
-      throw new ResourceNotFoundError("contact", contactId);
-    }
+    const { count, contact } = await prisma.$transaction(async (tx) => {
+      const inDirectory = await tx.contact.findFirst({
+        where: { id: contactId, ...whereContactsOfWorkspace(workspaceId) },
+        select: { id: true },
+      });
+      if (!inDirectory) throw new ResourceNotFoundError("contact", contactId);
 
-    const { count } = await prisma.$transaction(async (tx) => {
       // A response or display being written for the contact holds a key-share lock on its row until it
       // commits. Waiting for it here means the checks below see that row, so its cascade never deletes it.
       await tx.$queryRaw`SELECT "id" FROM "Contact" WHERE "id" = ${contactId} FOR UPDATE`;
-      return tx.contact.deleteMany({
+      const locked = await read(tx, contactId);
+      if (locked === null) throw new ResourceNotFoundError("contact", contactId);
+
+      const result = await tx.contact.deleteMany({
         where: {
           id: contactId,
           directory: { workspaces: { some: { id: workspaceId }, every: { id: workspaceId } } },
@@ -219,12 +231,13 @@ export const deleteContactInWorkspace = async (contactId: string, workspaceId: s
           displays: { none: { survey: { workspaceId: { not: workspaceId } } } },
         },
       });
+      return { count: result.count, contact: locked };
     });
     if (count === 0) {
       throw new ContactInSharedDirectoryError();
     }
 
-    return withCreatingOrCallerWorkspace(contact, workspaceId);
+    return contact;
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       throw new DatabaseError(error.message);

@@ -1,5 +1,9 @@
 import { AUTHZED_ERROR_CODES, AuthzedError } from "@/lib/authzed/errors";
-import { MCP_GRANT_RELATION, MCP_REACH_PERMISSION } from "@/lib/authzed/relationship-map";
+import {
+  MCP_GRANT_RELATION,
+  MCP_REACH_PERMISSION,
+  ORGANIZATION_ACCESS_RELATIONS,
+} from "@/lib/authzed/relationship-map";
 
 /**
  * Permissions this release adds to the AuthZed schema. Until the release's schema is applied, SpiceDB
@@ -8,20 +12,26 @@ import { MCP_GRANT_RELATION, MCP_REACH_PERMISSION } from "@/lib/authzed/relation
  * refused with a plain denial then, not a 5xx: owners and members are asked `read` and are unaffected.
  * Likewise `mcp_reach` (ADR-0042), asked only on an MCP call whose grant selects organizations or
  * workspaces: denied until the schema is applied, so such a grant reaches nothing rather than everything.
+ * And the contact directory permissions (ADR 0065), which the 6.2 schema lacks: a v3 or MCP contact
+ * directory read is refused, not failed, until the 6.3 schema is applied.
  */
 const PERMISSIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
   "dashboard_read",
   MCP_REACH_PERMISSION,
+  "read_contact_directories",
+  "manage_contact_directories",
 ]);
 
 /**
  * Relations this release adds to the AuthZed schema. On the previous one (6.1) SpiceDB rejects a write
  * that names one — and, since `WriteRelationships` is atomic, the whole batch with it. `mcp_grant` is
  * also the name of the definition its subject lives in, so a read naming it is refused the same way.
+ * The API-key Contact directories relations (ADR 0065) are new in 6.3.
  */
 const RELATIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
   "dashboard_viewer",
   MCP_GRANT_RELATION,
+  ...Object.values(ORGANIZATION_ACCESS_RELATIONS.contactDirectories),
 ]);
 
 /** SpiceDB's own words for a schema element it does not have, read from the error's cause. */

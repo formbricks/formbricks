@@ -51,7 +51,8 @@ type TDeclaredGate = TScopeGate;
  * `list_charts` / `get_chart` need only `dashboards:read` (Charts: Read is the one bar for a chart
  * definition, D2), where they needed `feedbackRecords:read` too. `get_survey_visibility` is read-only but
  * was first gated at Surveys: Write; ENG-4109 lowers it to Read because the operation's
- * `survey.change_visibility` gate is what limits who may read its payload.
+ * `survey.change_visibility` gate is what limits who may read its payload. `set_survey_segment` also needs
+ * `audience:read` (Segments: Read, ENG-7746) for the segment it targets.
  */
 const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_surveys: ["surveys:read"],
@@ -60,6 +61,9 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
+  // ENG-7746: targets a survey at a saved segment: Surveys: Write on that survey (ENG-7269), and Segments:
+  // Read, since it names a segment of the directory and acts on what that segment holds.
+  set_survey_segment: ["surveys:write", "audience:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -199,8 +203,29 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_contact_attribute_values: ["audience:read"],
   list_segments: ["audience:read"],
   list_action_classes: ["audience:read"],
+  // ENG-7746: contact reads and writes; the writes are the first audience:write tools.
+  get_contact: ["audience:read"],
+  create_contact: ["audience:write", "audience:read"],
+  update_contact: ["audience:write", "audience:read"],
+  bulk_upsert_contacts: ["audience:write"],
+  get_segment: ["audience:read"],
+  create_segment: ["audience:write", "audience:read"],
+  update_segment: ["audience:write", "audience:read"],
+  get_contact_attribute_key: ["audience:read"],
+  create_contact_attribute_key: ["audience:write"],
+  update_contact_attribute_key: ["audience:write"],
   list_member_attribute_keys: ["organization:read"],
   list_member_attributes: ["organization:read"],
+  // ENG-7746: new tools on the organization family.
+  list_contact_directories: ["organization:read"],
+  get_contact_directory: ["organization:read"],
+  create_contact_directory: ["organization:write"],
+  update_contact_directory: ["organization:write"],
+  archive_contact_directory: ["organization:write"],
+  restore_contact_directory: ["organization:write"],
+  list_contact_directory_targeted_surveys: ["organization:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["organization:write"],
+  unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
 };
@@ -217,6 +242,8 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
+  // ENG-7746: Surveys: Write on the survey (ENG-7269) and Segments: Read on the segment it is targeted at.
+  set_survey_segment: ["surveys:write", "segments:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -262,6 +289,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "actionClasses:read",
       "memberAttributes:read",
       "accessSettings:read",
+      "contactDirectories:read",
     ],
   },
   get_workspace_custom_css: ["surveyStyling:read"],
@@ -358,12 +386,31 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   update_tag: ["tags:write"],
   merge_tags: ["tags:write"],
   list_contacts: ["contacts:read", "contactAttributes:read"],
+  get_contact: ["contacts:read", "contactAttributes:read"],
+  create_contact: ["contacts:write", "contactAttributes:read"],
+  update_contact: ["contacts:write", "contactAttributes:read"],
+  bulk_upsert_contacts: ["contacts:write", "contactAttributes:write"],
+  get_segment: ["segments:read", "contactAttributes:read"],
+  create_segment: ["segments:write", "contactAttributes:read"],
+  update_segment: ["segments:write", "contactAttributes:read"],
+  get_contact_attribute_key: ["contactAttributes:read"],
+  create_contact_attribute_key: ["contactAttributes:write"],
+  update_contact_attribute_key: ["contactAttributes:write"],
   list_contact_attribute_keys: ["contactAttributes:read"],
   list_contact_attribute_values: ["contactAttributes:read"],
   list_segments: ["segments:read", "contactAttributes:read"],
   list_action_classes: ["actionClasses:read"],
   list_member_attribute_keys: ["memberAttributes:read"],
   list_member_attributes: ["memberAttributes:read"],
+  list_contact_directories: ["contactDirectories:read"],
+  get_contact_directory: ["contactDirectories:read"],
+  create_contact_directory: ["contactDirectories:write"],
+  update_contact_directory: ["contactDirectories:write"],
+  archive_contact_directory: ["contactDirectories:write"],
+  restore_contact_directory: ["contactDirectories:write"],
+  list_contact_directory_targeted_surveys: ["contactDirectories:read", "surveys:read"],
+  link_workspace_to_contact_directory: ["contactDirectories:write"],
+  unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
 };
@@ -430,7 +477,11 @@ const loadRegistrations = async () => {
   dashboards.registerDashboardTools(server);
   tags.registerTagTools(server);
   (await import("./audience")).registerAudienceTools(server);
+  (await import("./contacts")).registerContactTools(server);
+  (await import("./contact-attribute-keys")).registerContactAttributeKeyTools(server);
+  (await import("./segments")).registerSegmentTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
+  (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
   return registrations;
 };

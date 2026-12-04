@@ -5,11 +5,11 @@ import {
   toDesiredEmbeddedFields,
 } from "@formbricks/types/embedded-data-mapping";
 import { type TSurvey } from "@formbricks/types/surveys/types";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch";
 import {
   V3SurveyArchivedError,
   V3SurveyStoredDocumentError,
-  patchV3Survey,
-} from "@/app/api/v3/surveys/patch";
+} from "@/app/api/v3/surveys/patch-write-outcomes";
 import { V3SurveyReferenceValidationError } from "@/app/api/v3/surveys/reference-validation";
 import { resetDb } from "@/integration/reset-db";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";

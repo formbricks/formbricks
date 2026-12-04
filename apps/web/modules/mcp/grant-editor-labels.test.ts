@@ -55,7 +55,7 @@ describe("getMcpGrantSummaryChips", () => {
   test("one chip per category: Custom where its permissions differ, No access where it gives nothing", () => {
     const chips = getMcpGrantSummaryChips(
       { surveys: "write", creatives: "write", surveyStyling: "read", charts: "read", dashboards: "read" },
-      { isDashboardViewer: false },
+      { isDashboardViewer: false, access: "all" },
       english
     );
 
@@ -75,7 +75,7 @@ describe("getMcpGrantSummaryChips", () => {
   test("a migrated Write grant's Workflows and Feedback chips say Write, not Custom", () => {
     const labels = getMcpGrantSummaryChips(
       { workflows: "write", workflowRuns: "read", feedbackRecords: "write", feedbackDatasets: "read" },
-      { isDashboardViewer: false },
+      { isDashboardViewer: false, access: "all" },
       english
     ).map(({ label }) => label);
 
@@ -87,7 +87,7 @@ describe("getMcpGrantSummaryChips", () => {
     expect(
       getMcpGrantSummaryChips(
         { surveys: "write", charts: "read", dashboards: "read" },
-        { isDashboardViewer: true },
+        { isDashboardViewer: true, access: "all" },
         english
       )
     ).toEqual([{ category: "dashboards", level: "read", label: "Dashboards · Read" }]);

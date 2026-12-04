@@ -6,9 +6,11 @@ import type { TBaseFilters } from "@formbricks/types/segment";
 import { V3SurveyTargetingChangedError, setV3SurveySegmentFilters } from "@/app/api/v3/surveys/targeting";
 import { assertV3OwnSegmentNotNestedElsewhere } from "@/app/api/v3/surveys/targeting";
 import {
+  createDefaultAttributeKeys,
   createWorkspaceOnContactDirectory,
   createWorkspaceWithContactDirectory,
 } from "@/integration/contact-directory-fixture";
+import { waitForBlockOn } from "@/integration/postgres-locks";
 import { resetDb } from "@/integration/reset-db";
 import { buildVisibleSurveyWhere } from "@/lib/survey/visibility/predicate";
 import {
@@ -216,6 +218,74 @@ describe("updateSegment's connected-survey guard (ENG-7269)", () => {
   });
 });
 
+describe("updateSegment's lock on the segment row (ENG-7746)", () => {
+  // A filter write holds the keys its filters name, so the directory needs the `email` key they read.
+  beforeEach(async () => {
+    await createDefaultAttributeKeys(directoryId);
+  });
+
+  /**
+   * A survey save that points a survey at the segment holds the survey's row and takes the segment's row
+   * `FOR KEY SHARE` (the foreign key). A filter write that connects the same survey holds the segment's row
+   * and then waits for the survey's. Locked `FOR UPDATE`, the segment row refuses that key-share lock and
+   * the two deadlock (40P01); locked `FOR NO KEY UPDATE`, the survey save goes through and the write
+   * connects the survey after it commits.
+   */
+  test("a filter write connecting a survey doesn't deadlock with a save pointing that survey at it", async () => {
+    const surveyId = await createSurvey("Pointed at Control", "workspace", ownerId);
+    const next = attributeFilters("next@example.com");
+    let write: Promise<unknown> | undefined;
+
+    const save = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+        write = updateSegment(ids.control, { filters: next, surveys: [surveyId] });
+        // Observed after `save` settles: keep a rejection (a deadlock victim) from going unhandled first.
+        write.catch(() => undefined);
+        // The write holds the segment's row and waits here for the survey's.
+        await waitForBlockOn(tx);
+        await tx.survey.update({ where: { id: surveyId }, data: { segmentId: ids.control } });
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    await expect(save).resolves.toBeUndefined();
+    await expect(write).resolves.toMatchObject({ filters: next });
+    expect(
+      await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { segmentId: true } })
+    ).toEqual({ segmentId: ids.control });
+  }, 60_000);
+
+  /**
+   * The second write must wait at the locked read of the stored filters, not only at its own UPDATE: a
+   * weaker read lock (KEY SHARE) would also avoid the deadlock above, but would read filters another writer
+   * is still changing, and exempt a key that writer dropped and a delete removed.
+   */
+  test("makes a second write of the segment wait at its locked read of the stored filters", async () => {
+    const second = attributeFilters("second@example.com");
+    let write: Promise<unknown> | undefined;
+    let waitingQuery = "";
+    const first = prisma.$transaction(
+      async (tx) => {
+        await tx.$queryRaw`SELECT 1 FROM "Segment" WHERE "id" = ${ids.control} FOR NO KEY UPDATE`;
+        write = updateSegment(ids.control, { filters: second });
+        write.catch(() => undefined);
+        // Throws if the second write never queues behind this one.
+        await waitForBlockOn(tx);
+        const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`;
+        const [waiting] = await prisma.$queryRaw<{ query: string }[]>`
+          SELECT "query" FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids("pid"))`;
+        waitingQuery = waiting?.query ?? "";
+      },
+      { timeout: 20_000, maxWait: 20_000 }
+    );
+
+    await expect(first).resolves.toBeUndefined();
+    expect(waitingQuery).toMatch(/SELECT "filters" FROM "Segment" WHERE "id" = \$1 FOR NO KEY UPDATE/);
+    await expect(write).resolves.toMatchObject({ filters: second });
+  }, 60_000);
+});
+
 describe("deleteSegment's reference guard (ENG-7269)", () => {
   test("refuses to delete a segment another segment's filters read", async () => {
     const referencing = await prisma.segment.create({
@@ -350,7 +420,10 @@ describe("getSurveyIdsTargetedThroughNesting (ENG-7269)", () => {
 });
 
 describe("setV3SurveySegmentFilters' own-private guard (ENG-7269)", () => {
-  test("writes the survey's own private segment and refuses one another survey uses", async () => {
+  // The PATCH reaches this write only for a segment it read as the survey's own private one; a survey on
+  // any other segment is detached instead (ENG-7746). So every guard miss is a race, answered 409: the
+  // re-read shows the survey on a segment it doesn't own alone, and filters sent then detach it.
+  test("writes the survey's own private segment and never one another survey uses", async () => {
     const own = await prisma.segment.create({
       data: {
         title: ids.restricted,
@@ -387,21 +460,21 @@ describe("setV3SurveySegmentFilters' own-private guard (ENG-7269)", () => {
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: own.id } })).filters).toEqual(next);
     await prisma.survey.update({ where: { id: ids.restricted }, data: { segmentId: own.id } });
 
-    // A private segment another survey was connected to is no longer this survey's own.
+    // A private segment another survey was connected to since the read is no longer this survey's own.
     await prisma.segment.update({
       where: { id: own.id },
       data: { surveys: { connect: { id: ids.memberPrivate } } },
     });
-    await expect(v3Write(own.id, ids.restricted, [], next)).rejects.toMatchObject({
-      invalidParams: [{ name: "targeting.filters" }],
-    });
+    await expect(v3Write(own.id, ids.restricted, [], next)).rejects.toBeInstanceOf(
+      V3SurveyTargetingChangedError
+    );
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: own.id } })).filters).toEqual(next);
 
-    // `target` is shared and used by `visible`: a v3 PATCH of `visible` must not write it.
+    // `target` is shared and used by `visible`: even handed its id, the write must not touch it.
     const before = await prisma.segment.findUniqueOrThrow({ where: { id: ids.target } });
-    await expect(v3Write(ids.target, ids.visible, next, before.filters)).rejects.toMatchObject({
-      invalidParams: [{ name: "targeting.filters" }],
-    });
+    await expect(v3Write(ids.target, ids.visible, next, before.filters)).rejects.toBeInstanceOf(
+      V3SurveyTargetingChangedError
+    );
     expect((await prisma.segment.findUniqueOrThrow({ where: { id: ids.target } })).filters).toEqual(
       before.filters
     );

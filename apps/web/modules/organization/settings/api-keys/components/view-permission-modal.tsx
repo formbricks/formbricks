@@ -7,6 +7,11 @@ import { useTranslation } from "react-i18next";
 import type { TApiKeyResource } from "@/app/api/internal/api-keys/serializers";
 import { type TOrganizationWorkspace } from "@/modules/ee/teams/team-list/types/workspace";
 import {
+  ORGANIZATION_ACCESS_GROUPS,
+  type TOrganizationAccessGroup,
+  getOrganizationAccessFlags,
+} from "@/modules/organization/settings/api-keys/lib/organization-access-groups";
+import {
   type TApiKeyUpdateInput,
   ZApiKeyUpdateInput,
 } from "@/modules/organization/settings/api-keys/types/api-keys";
@@ -65,6 +70,10 @@ export const ViewPermissionModal = ({
 
   const { t } = useTranslation();
   const organizationAccess = apiKey.organizationAccess;
+  const organizationAccessLabels: Record<TOrganizationAccessGroup, string> = {
+    accessControl: t("workspace.api_keys.organization_access_access_control"),
+    contactDirectories: t("workspace.api_keys.organization_access_contact_directories"),
+  };
   const workspacePermissions = apiKey.apiKeyWorkspaces ?? [];
 
   const getWorkspaceName = (workspaceId: string) => {
@@ -148,26 +157,42 @@ export const ViewPermissionModal = ({
               </div>
               <div className="space-y-4">
                 <Label>{t("workspace.api_keys.organization_access")}</Label>
-                {Object.keys(organizationAccess).map((key) => (
-                  <div key={key} className="mb-2 flex items-center gap-6">
-                    <div className="flex items-center gap-2">
-                      <Label className="text-sm font-medium">Read</Label>
-                      <Switch
-                        disabled={true}
-                        data-testid={`organization-access-${key}-read`}
-                        checked={organizationAccess[key].read || organizationAccess[key].write}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Label className="text-sm font-medium">Write</Label>
-                      <Switch
-                        disabled={true}
-                        data-testid={`organization-access-${key}-write`}
-                        checked={organizationAccess[key].write}
-                      />
-                    </div>
-                  </div>
-                ))}
+                {ORGANIZATION_ACCESS_GROUPS.map((group) => {
+                  const flags = getOrganizationAccessFlags(organizationAccess, group);
+                  return (
+                    <fieldset key={group} className="mb-2 flex flex-wrap items-center gap-x-6 gap-y-2">
+                      <legend className="mb-1 text-sm font-medium text-slate-700">
+                        {organizationAccessLabels[group]}
+                      </legend>
+                      <div className="flex items-center gap-2">
+                        <Label
+                          htmlFor={`view-organization-access-${group}-read`}
+                          className="text-sm font-medium">
+                          {t("workspace.api_keys.permission_read")}
+                        </Label>
+                        <Switch
+                          id={`view-organization-access-${group}-read`}
+                          disabled={true}
+                          data-testid={`organization-access-${group}-read`}
+                          checked={flags.read || flags.write}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Label
+                          htmlFor={`view-organization-access-${group}-write`}
+                          className="text-sm font-medium">
+                          {t("workspace.api_keys.permission_write")}
+                        </Label>
+                        <Switch
+                          id={`view-organization-access-${group}-write`}
+                          disabled={true}
+                          data-testid={`organization-access-${group}-write`}
+                          checked={flags.write}
+                        />
+                      </div>
+                    </fieldset>
+                  );
+                })}
               </div>
             </div>
           </form>

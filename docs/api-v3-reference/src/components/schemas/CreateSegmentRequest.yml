@@ -1,0 +1,48 @@
+type: object
+description: >
+  A shared segment to create in the contact directory: a saved contact filter every workspace linked to
+  the directory can target surveys with.
+
+
+  `title` is unique within the directory, case included: a title another segment holds answers **409**
+  `segment_title_taken`, and a survey's id can't be a title (**422**). `filters` needs at least one
+  filter. Every attribute key a filter names must exist in the directory, a `person` filter only takes
+  `userId`, a `device` filter only `phone` or `desktop`, and a `segment` filter must name one of the
+  directory's shared segments; anything else answers **422** `invalid_reference` on the filter's path.
+  A `surveyInteraction` filter may only name surveys of a linked workspace you can write and see, or a
+  survey of another linked workspace that one of the directory's segments already names (**422**
+  otherwise), and the filters may not read a survey hidden from you (**422**).
+
+
+  At most 1 000 characters of title and 10 000 of description, neither containing U+0000 (**400**). The
+  filter tree is held to the bounds of `SegmentFilters`; unknown keys inside a filter are dropped.
+required:
+  - title
+  - filters
+properties:
+  title:
+    type: string
+    minLength: 1
+    maxLength: 1000
+  description:
+    type:
+      - string
+      - "null"
+    maxLength: 10000
+  filters:
+    $ref: ./SegmentFilters.yml
+additionalProperties: false
+example:
+  title: Pro customers
+  description: Contacts on the Pro plan
+  filters:
+    - id: lxqj7f0m3k2a9b8c7d6e5f4g
+      connector: null
+      resource:
+        id: m3k2a9b8c7d6e5f4glxqj7f0
+        root:
+          type: attribute
+          contactAttributeKey: plan
+        qualifier:
+          operator: equals
+        value: Pro

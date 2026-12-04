@@ -15,6 +15,7 @@ import { getSegment } from "@/modules/ee/contacts/segments/lib/segments";
 import {
   ContactInSharedDirectoryError,
   buildContactWhereClause,
+  buildDirectoryContactWhereClause,
   deleteContactInWorkspace,
   generatePersonalLinks,
   getContactInWorkspace,
@@ -190,6 +191,19 @@ describe("Contacts Lib", () => {
     test("handles empty search string same as no search", () => {
       const result = buildContactWhereClause(mockWorkspaceId, "");
       expect(result).toEqual(directoryScope);
+    });
+  });
+
+  describe("buildDirectoryContactWhereClause", () => {
+    test("scopes to the directory, and searches exactly like the workspace clause", () => {
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000")).toEqual({
+        directoryId: "cldir0000000000000000000",
+      });
+      const { OR } = buildContactWhereClause(mockWorkspaceId, "john");
+      expect(buildDirectoryContactWhereClause("cldir0000000000000000000", "john")).toEqual({
+        directoryId: "cldir0000000000000000000",
+        OR,
+      });
     });
   });
 
@@ -371,6 +385,18 @@ describe("Contacts Lib", () => {
       expect(prisma.contact.findUnique).not.toHaveBeenCalled();
     });
 
+    test("does not delete a contact deleted while it waited for the lock", async () => {
+      vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
+        id: mockContactId,
+      });
+      vi.mocked(prisma.contact.findUnique).mockResolvedValue(null);
+
+      await expect(deleteContactInWorkspace(mockContactId, mockWorkspaceId)).rejects.toThrow(
+        ResourceNotFoundError
+      );
+      expect(prisma.contact.deleteMany).not.toHaveBeenCalled();
+    });
+
     test("throws DatabaseError on Prisma error", async () => {
       const prismaError = new Prisma.PrismaClientKnownRequestError("DB Error", {
         code: "P2002",
@@ -392,8 +418,11 @@ describe("Contacts Lib", () => {
   // Decision 9: deleting a contact also deletes its responses and displays, so it is refused while
   // another workspace uses the contact's directory.
   describe("deleteContactInWorkspace", () => {
-    test("deletes a contact of an unshared directory and returns it", async () => {
+    test("deletes a contact of an unshared directory and returns it as read under its lock", async () => {
       vi.mocked(prisma.contact.findFirst, { partial: true, deep: true }).mockResolvedValue({
+        id: mockContactId,
+      });
+      vi.mocked(prisma.contact.findUnique, { partial: true, deep: true }).mockResolvedValue({
         ...mockPrismaContact,
         workspaceId: mockWorkspaceId,
       });
@@ -402,6 +431,10 @@ describe("Contacts Lib", () => {
       const result = await deleteContactInWorkspace(mockContactId, mockWorkspaceId);
 
       expect(result).toEqual({ ...mockPrismaContact, workspaceId: mockWorkspaceId });
+      // The returned contact is read after the row lock, so a write that held it is in what it returns.
+      expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prisma.contact.findUnique).mock.invocationCallOrder[0]
+      );
       // The share check is part of the delete: a directory every workspace of which is the caller's, and
       // no response or display in another workspace's survey.
       const otherWorkspace = { survey: { workspaceId: { not: mockWorkspaceId } } };

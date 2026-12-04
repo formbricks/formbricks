@@ -145,6 +145,7 @@ checksums:
     auth/oauth/grant/permissions/action_classes: d39a46cfc678e85ff2fe52cfc2aa5912
     auth/oauth/grant/permissions/charts: 1da4564d89264c89de4ed28d7451b43e
     auth/oauth/grant/permissions/contact_attributes: 9bf860a864dbfc4d63c44d0d00bb90a7
+    auth/oauth/grant/permissions/contact_directories: 85d9d4004b2bbff0ab18bda751fe8e86
     auth/oauth/grant/permissions/contacts: d5b6c3f890b3904eaf5754081945c03d
     auth/oauth/grant/permissions/creatives: e94aee9424bcb3e5fb5884184f510639
     auth/oauth/grant/permissions/dashboards: 4bc47e48559a6b688684dcb7ac4babc9
@@ -2319,8 +2320,10 @@ checksums:
     workspace/api_keys/no_api_keys_yet: 58593ed9f7e507dcd7ca7fe069add599
     workspace/api_keys/no_workspace_permissions_found: 1d719624828a9d3e433cdf6b387549f3
     workspace/api_keys/organization_access: 96a92fa907b15e0c0e47e33cac15be88
+    workspace/api_keys/organization_access_access_control: a38d60efa30fd4e349cd7abe73c83d68
     workspace/api_keys/organization_access_cloud_note: afb6cefacc0ecef63384f820e63462e9
-    workspace/api_keys/organization_access_description: e9b856a868875efbee35016d9c5986f2
+    workspace/api_keys/organization_access_contact_directories: 85d9d4004b2bbff0ab18bda751fe8e86
+    workspace/api_keys/organization_access_description: 50ae106f1555d03e9cdfc24ced7902b6
     workspace/api_keys/permission_manage: a3d40c0267b81ae53c9598eaeb05087d
     workspace/api_keys/permission_read: 2494ca23d10e5b6381eb271aceeb5270
     workspace/api_keys/permission_write: 0c8cd5e85bbf4a4ef271c6df37736df3
@@ -5460,6 +5463,7 @@ checksums:
     workspace/surveys/import/issues/sheet_text_not_imported_recalls: 2059b364ed9a7f6e58402521cbc8530a
     workspace/surveys/import/issues/sheets_skipped: b56e800fca92ac1b855827084387f5bb
     workspace/surveys/import/issues/table_as_matrix: 5974f2185c923dce8e5c7cf69da19817
+    workspace/surveys/import/issues/targeting_detached: a0dfe0390350ad5734fdc835b3a4629e
     workspace/surveys/import/issues/targeting_filter_removed: 7a3e8575185d5609f5fa94695696991e
     workspace/surveys/import/issues/targeting_removed: 5f5ec55168dc9853d00e8acc7e76fa3d
     workspace/surveys/import/issues/text_not_split: 1e71fe636e7eb8109690250a8b2fa133

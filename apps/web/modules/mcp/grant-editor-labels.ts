@@ -1,4 +1,4 @@
-import type { TMcpGrantPermissions } from "./grant";
+import type { TMcpGrantAccess, TMcpGrantPermissions } from "./grant";
 import { type TMcpCategoryLevel, getMcpGrantSummary } from "./grant-editor";
 import {
   type TMcpPermission,
@@ -44,6 +44,7 @@ const PERMISSION_LABELS: Record<TMcpPermission, (t: TTranslate) => string> = {
   actionClasses: (t) => t("auth.oauth.grant.permissions.action_classes"),
   memberAttributes: (t) => t("auth.oauth.grant.permissions.member_attributes"),
   accessSettings: (t) => t("auth.oauth.grant.permissions.access_settings"),
+  contactDirectories: (t) => t("auth.oauth.grant.permissions.contact_directories"),
 };
 
 const LEVEL_LABELS: Record<Exclude<TMcpCategoryLevel, "mixed">, (t: TTranslate) => string> = {
@@ -87,10 +88,10 @@ export type TMcpGrantSummaryChip = {
  */
 export const getMcpGrantSummaryChips = (
   permissions: TMcpGrantPermissions,
-  { isDashboardViewer }: { isDashboardViewer: boolean },
+  options: { isDashboardViewer: boolean; access: TMcpGrantAccess },
   t: TTranslate
 ): TMcpGrantSummaryChip[] =>
-  getMcpGrantSummary(permissions, { isDashboardViewer }).map(({ category, level }) => ({
+  getMcpGrantSummary(permissions, options).map(({ category, level }) => ({
     category,
     level,
     label: `${getMcpCategoryLabel(category, t)} · ${getMcpCategoryLevelLabel(level, t)}`,

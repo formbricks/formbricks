@@ -1,9 +1,13 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
-import { DatabaseError } from "@formbricks/types/errors";
+import { DatabaseError, TooManyRequestsError } from "@formbricks/types/errors";
+import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
+import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
+import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { whereAttributeKeysOfWorkspace } from "@/modules/ee/contacts/lib/attribute-key-scope";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import {
@@ -19,14 +23,14 @@ import {
 } from "@/modules/ee/contacts/segments/lib/segments";
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
-import type { TV3SurveyTargeting } from "./schemas";
+import type { TV3SurveyTargeting, TV3SurveyTargetingFilters } from "./schemas";
 import {
   type TV3TargetingFilterReference,
   V3_TARGETING_DEVICE_VALUES,
   collectV3TargetingFilterReferences,
 } from "./targeting-references";
 
-type TV3SurveyFilters = TV3SurveyTargeting["filters"];
+type TV3SurveyFilters = TV3SurveyTargetingFilters;
 
 /** Shared message for the (enterprise) contacts/targeting entitlement, thrown with caller-specific error classes. */
 export const V3_CONTACTS_NOT_ENABLED_MESSAGE =
@@ -89,17 +93,62 @@ export function areV3SurveyTargetingFiltersEqual(a: unknown, b: unknown): boolea
 }
 
 /**
- * ENG-7269: the refusal for `targeting.filters` on a survey targeted with a shared segment. That segment is
- * the targeting of every survey that uses it, so a survey update never writes it.
+ * What a patch's targeting changes on the stored survey (ENG-7746): nothing, the survey's own filters, or
+ * the saved segment it is targeted with. Sending the segment the survey already has, or filters equal to
+ * the ones stored, changes nothing, so a round-tripped GET never needs the entitlement or writes.
  */
-export const sharedSegmentTargetingError = (): V3SurveyReferenceValidationError =>
-  new V3SurveyReferenceValidationError([
-    {
-      name: "targeting.filters",
-      reason:
-        "This survey is targeted with a shared segment, which a survey update can't change. Edit the segment in the app instead.",
-    },
-  ]);
+export type TV3SurveyTargetingChange =
+  | { kind: "none" }
+  | { kind: "filters"; filters: TV3SurveyFilters }
+  | { kind: "segment"; segmentId: string };
+
+export function getV3SurveyTargetingChange(
+  currentSurvey: Pick<TSurvey, "id" | "segment">,
+  targeting: TV3SurveyTargeting | undefined
+): TV3SurveyTargetingChange {
+  if (targeting && "segmentId" in targeting) {
+    return targeting.segmentId === currentSurvey.segment?.id
+      ? { kind: "none" }
+      : { kind: "segment", segmentId: targeting.segmentId };
+  }
+  const filters = targeting?.filters ?? [];
+  const segment = currentSurvey.segment;
+  // A survey on a segment it doesn't own alone reads back as `{ segmentId }`, so `{ filters }` is only
+  // ever sent to leave that segment: the survey takes them on a private segment of its own, whatever
+  // they are (ENG-7746). Left out, the targeting is kept.
+  if (targeting && segment && !isOwnPrivateSegment(currentSurvey, segment.id)) {
+    return { kind: "filters", filters };
+  }
+  return areV3SurveyTargetingFiltersEqual(segment?.filters ?? [], filters)
+    ? { kind: "none" }
+    : { kind: "filters", filters };
+}
+
+/**
+ * ENG-7746: a spent `actions.stateMutation` budget on a survey's segment write, carrying the limiter's
+ * refusal so the 429 says when to retry.
+ */
+export class V3SurveyTargetingRateLimitedError extends Error {
+  constructor(readonly refusal: TooManyRequestsError) {
+    super(refusal.message);
+    this.name = "V3SurveyTargetingRateLimitedError";
+  }
+}
+
+/**
+ * ENG-7746: moving a survey onto a saved segment, or off one onto its own filters, spends the workspace's
+ * `actions.stateMutation` budget, as "Load segment" and "Reset" do in the app
+ * (`/api/internal/surveys/{surveyId}/segment`). Charged from the survey PATCH itself, so its REST route
+ * and `set_survey_segment` share it.
+ */
+export async function chargeV3SurveySegmentWrite(workspaceId: string): Promise<void> {
+  try {
+    await applyRateLimit(rateLimitConfigs.actions.stateMutation, workspaceId);
+  } catch (error) {
+    if (error instanceof TooManyRequestsError) throw new V3SurveyTargetingRateLimitedError(error);
+    throw error;
+  }
+}
 
 /**
  * ENG-7269: refuses changing the filters of a survey's own private segment while another segment nests it
@@ -172,13 +221,9 @@ export async function setV3SurveySegmentFilters(
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === "P2025") {
-        // Private and used by no other survey: its filters changed, or the survey moved to another segment,
-        // since the read (409). Otherwise it was shared, or isn't this workspace's (422, as the pre-check says).
-        const stillOwn = await client.segment.findFirst({
-          where: { id: segmentId, workspaceId, isPrivate: true, surveys: { every: { id: ownerSurveyId } } },
-          select: { id: true },
-        });
-        throw stillOwn ? new V3SurveyTargetingChangedError() : sharedSegmentTargetingError();
+        // Its filters changed, the survey moved to another segment, or another survey now uses it, since
+        // the read (409). A re-read sees which: its own filters to rewrite, or a segment to leave (ENG-7746).
+        throw new V3SurveyTargetingChangedError();
       }
       throw new DatabaseError(error.message);
     }

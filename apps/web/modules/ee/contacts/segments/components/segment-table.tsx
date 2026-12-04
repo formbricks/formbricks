@@ -28,6 +28,8 @@ interface SegmentTableProps {
   isContactsEnabled: boolean;
   isReadOnly: boolean;
   workspaceId: string;
+  /** The workspace's contact directory, whose shared segments the table lists (ADR 0065). */
+  contactDirectoryId: string;
 }
 
 /** Segments on the shared table toolbar: search and sort, on the server (no filters — three columns). */
@@ -38,6 +40,7 @@ export function SegmentTable({
   isContactsEnabled,
   isReadOnly,
   workspaceId,
+  contactDirectoryId,
 }: Readonly<SegmentTableProps>) {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
@@ -60,6 +63,7 @@ export function SegmentTable({
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       listSegments({
+        contactDirectoryId,
         workspaceId,
         limit: SEGMENTS_PER_PAGE,
         cursor: pageParam,

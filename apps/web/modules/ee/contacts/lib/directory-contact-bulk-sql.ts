@@ -1,0 +1,143 @@
+import "server-only";
+import { createId } from "@paralleldrive/cuid2";
+import type { Prisma } from "@formbricks/database/prisma";
+import type { TContactAttributeDataType } from "@formbricks/types/contact-attribute-key";
+
+/**
+ * The batched SQL writes of the bulk contact upsert (`directory-contact-bulk-upsert.ts`): its attribute
+ * keys and its attribute values, each in batches of `BATCH_SIZE` rows, in the caller's transaction.
+ */
+
+const BATCH_SIZE = 10000;
+
+/** A key the batch writes: created when missing; `rename` says whether an existing one takes `name`. */
+export type TAttributeKeyUpsert = {
+  key: string;
+  name: string;
+  dataType: TContactAttributeDataType;
+  rename: boolean;
+};
+
+export type TAttributeUpsertData = {
+  id: string;
+  contactId: string;
+  attributeKeyId: string;
+  value: string;
+  valueNumber: number | null;
+  valueDate: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+/**
+ * Upserts attribute keys of the directory in batches using raw SQL. A new key records `workspaceId` as
+ * the workspace it was created from.
+ *
+ * The conflict target is the `(directoryId, key)` unique index, which the migration runner builds
+ * concurrently after the migrations (`ONLINE_INDEXES`). Postgres needs that exact index to exist and be
+ * valid, or the insert fails with "no unique or exclusion constraint matching the ON CONFLICT
+ * specification". The old `(key, workspaceId)` unique stays until 7.0: a row that hit only that one
+ * would raise instead of upserting, but that needs the same workspace to own the key in another
+ * directory. Joining a directory clears the workspace id from the keys it left in another one
+ * (`releaseOtherDirectoryRows` in the directories module), so that can't happen.
+ *
+ * A key that already exists keeps its data type, and its name unless the upsert renames it. Returns each
+ * key's stored data type, so a caller that planned a key as new sees the type a key created meanwhile
+ * has, with no extra read, and the keys this INSERT created (`xmax = 0` marks a row the statement
+ * inserted rather than updated on conflict), which the audit records.
+ */
+export const upsertAttributeKeysInBatches = async (
+  tx: Prisma.TransactionClient,
+  upserts: Map<string, TAttributeKeyUpsert>,
+  workspaceId: string,
+  directoryId: string,
+  attributeKeyIds: Map<string, string>
+): Promise<{ storedTypes: Map<string, TContactAttributeDataType>; createdKeys: string[] }> => {
+  const keysArray = Array.from(upserts.values());
+  const storedTypes = new Map<string, TContactAttributeDataType>();
+  const createdKeys: string[] = [];
+
+  for (let i = 0; i < keysArray.length; i += BATCH_SIZE) {
+    const batch = keysArray.slice(i, i + BATCH_SIZE);
+
+    // Bind each column as one typed `text[]` parameter. Wrapping a JS array in `ARRAY[${…}]` makes the
+    // pg adapter send it as a single text value, so `unnest` yields one `{"a","b"}` string (ENG-3549).
+    const ids = batch.map(() => createId());
+    const keys = batch.map((k) => k.key);
+    const names = batch.map((k) => k.name);
+    const dataTypes = batch.map((k) => k.dataType);
+    const renames = batch.map((k) => k.rename);
+
+    const upsertedKeys = await tx.$queryRaw<
+      { id: string; key: string; dataType: TContactAttributeDataType; inserted: boolean }[]
+    >`
+      WITH "input" AS (
+        SELECT * FROM unnest(
+          ${ids}::text[],
+          ${keys}::text[],
+          ${names}::text[],
+          ${dataTypes}::text[]::"ContactAttributeDataType"[],
+          ${renames}::boolean[]
+        ) AS "i"("id", "key", "name", "dataType", "rename")
+      )
+      INSERT INTO "ContactAttributeKey" ("id", "key", "name", "workspaceId", "directoryId", "dataType", "created_at", "updated_at")
+      SELECT "id", "key", "name", ${workspaceId}, ${directoryId}, "dataType", NOW(), NOW() FROM "input"
+      ON CONFLICT ("directoryId", "key")
+      DO UPDATE SET
+        -- Correlated per conflicting row: a batch's keys are its distinct attribute names, a few dozen
+        -- at most (v3 caps the directory's keys), so the lookup in "input" stays small.
+        "name" = CASE
+          WHEN (SELECT "rename" FROM "input" WHERE "input"."key" = EXCLUDED."key") THEN EXCLUDED."name"
+          ELSE "ContactAttributeKey"."name"
+        END,
+        "updated_at" = NOW()
+      RETURNING "id", "key", "dataType"::text AS "dataType", ("xmax" = 0) AS "inserted"
+    `;
+
+    for (const key of upsertedKeys) {
+      attributeKeyIds.set(key.key, key.id);
+      storedTypes.set(key.key, key.dataType);
+      if (key.inserted) createdKeys.push(key.key);
+    }
+  }
+  return { storedTypes, createdKeys };
+};
+
+/** Upserts contact attributes in batches using raw SQL. */
+export const upsertAttributesInBatches = async (
+  tx: Prisma.TransactionClient,
+  attributesToUpsert: TAttributeUpsertData[]
+): Promise<void> => {
+  for (let i = 0; i < attributesToUpsert.length; i += BATCH_SIZE) {
+    const batch = attributesToUpsert.slice(i, i + BATCH_SIZE);
+
+    const ids = batch.map((a) => a.id);
+    const createdAts = batch.map((a) => a.createdAt.toISOString());
+    const updatedAts = batch.map((a) => a.updatedAt.toISOString());
+    const contactIds = batch.map((a) => a.contactId);
+    const values = batch.map((a) => a.value);
+    const valueNumbers = batch.map((a) => (a.valueNumber === null ? null : String(a.valueNumber)));
+    const valueDates = batch.map((a) => (a.valueDate ? a.valueDate.toISOString() : null));
+    const attributeKeyIds = batch.map((a) => a.attributeKeyId);
+
+    await tx.$executeRaw`
+      INSERT INTO "ContactAttribute" (
+        "id", "created_at", "updated_at", "contactId", "value", "valueNumber", "valueDate", "attributeKeyId"
+      )
+      SELECT
+        unnest(${ids}::text[]),
+        unnest(${createdAts}::text[])::timestamp,
+        unnest(${updatedAts}::text[])::timestamp,
+        unnest(${contactIds}::text[]),
+        unnest(${values}::text[]),
+        unnest(${valueNumbers}::text[])::double precision,
+        unnest(${valueDates}::text[])::timestamp,
+        unnest(${attributeKeyIds}::text[])
+      ON CONFLICT ("contactId", "attributeKeyId") DO UPDATE SET
+        "value" = EXCLUDED."value",
+        "valueNumber" = EXCLUDED."valueNumber",
+        "valueDate" = EXCLUDED."valueDate",
+        "updated_at" = EXCLUDED."updated_at"
+    `;
+  }
+};

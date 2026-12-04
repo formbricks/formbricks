@@ -1,0 +1,38 @@
+type: object
+description: >
+  Renames a contact directory. `name` is the only field a PATCH changes; an empty body changes nothing
+  and answers the directory as it is. The rules of `CreateContactDirectoryRequest` apply to the name.
+
+
+  `matchingKey` and `isArchived` are accepted only so a directory read with GET can be sent back:
+  echoing the value the directory holds changes nothing, and any other value answers **422**
+  `read_only_field`. The matching key never changes once the directory exists; archive and restore have
+  their own endpoints (**POST …/archive**, **POST …/restore**). Workspaces are linked and unlinked on
+  their own endpoints too.
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 100
+  matchingKey:
+    type: string
+    enum:
+      - email
+      - userId
+    description: Read-only. Only the value the directory holds is accepted.
+  isArchived:
+    type: boolean
+    description: Read-only. Only the value the directory holds is accepted.
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the directory's `updatedAt` from your last read. The change is
+      applied only if the directory hasn't changed since (a rename, a workspace linked or unlinked, an
+      archive or a restore all move `updatedAt`); otherwise nothing is written and the request answers
+      **409** with `details.expectedUpdatedAt` and `details.currentUpdatedAt`. Omit it to apply the change
+      to the directory as it is stored when the request runs.
+additionalProperties: false
+example:
+  name: Northwind Europe
+  expectedUpdatedAt: "2026-11-20T14:12:00.000Z"

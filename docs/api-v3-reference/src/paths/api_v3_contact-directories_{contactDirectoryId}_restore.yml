@@ -1,0 +1,48 @@
+post:
+  operationId: restoreContactDirectoryV3
+  summary: Restore a contact directory
+  description: >-
+    Brings an archived contact directory back, without linking any workspace (ADR 0064): link workspaces
+    afterwards. Its contacts, attribute keys and segments are as they were. Restoring a directory that
+    isn't archived changes nothing. Needs the Contact directories permission (write) in the directory's
+    organization; an unknown or unreachable directory answers **403**, as does an organization without
+    Contacts on its plan. Takes no body.
+  tags:
+    - V3 Contact Directories
+  parameters:
+    - $ref: ../components/parameters/ContactDirectoryIdPath.yml
+  responses:
+    "200":
+      description: Contact directory restored
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/ContactDirectoryResource.yml
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3ContactDirectoriesForbidden.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

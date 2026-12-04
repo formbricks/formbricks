@@ -44,6 +44,51 @@ export async function requireV3OrganizationAccess(
   requestId: string,
   instance?: string
 ): Promise<Response | TV3OrganizationContext> {
+  return authorizeOrganizationAction(
+    authentication,
+    organizationId,
+    { session: SESSION_ACTIONS[level], apiKey: API_KEY_ACTIONS[level] },
+    requestId,
+    instance
+  );
+}
+
+const CONTACT_DIRECTORY_ACTIONS: Record<TV3OrganizationAccessLevel, TOrganizationAction> = {
+  read: "organization.read_contact_directories",
+  write: "organization.manage_contact_directories",
+};
+
+/**
+ * The organization's contact directories themselves (ADR 0065): never the contacts in them, which follow
+ * workspace permissions. One decision for both callers: an Owner or Manager session, or an API key of this
+ * organization with Contact directories read (`read`) or write (`write`). An MCP grant reaches it only
+ * when it selects the whole organization (`mcp_reach`, ADR 0042). Answers like
+ * `requireV3OrganizationAccess`: the same 403 for every refusal.
+ */
+export async function requireV3ContactDirectoriesAccess(
+  authentication: TV3Authentication,
+  organizationId: string,
+  level: TV3OrganizationAccessLevel,
+  requestId: string,
+  instance?: string
+): Promise<Response | TV3OrganizationContext> {
+  const action = CONTACT_DIRECTORY_ACTIONS[level];
+  return authorizeOrganizationAction(
+    authentication,
+    organizationId,
+    { session: action, apiKey: action },
+    requestId,
+    instance
+  );
+}
+
+async function authorizeOrganizationAction(
+  authentication: TV3Authentication,
+  organizationId: string,
+  actions: { session: TOrganizationAction; apiKey: TOrganizationAction },
+  requestId: string,
+  instance?: string
+): Promise<Response | TV3OrganizationContext> {
   if (!authentication) {
     return problemUnauthorized(requestId, "Not authenticated", instance);
   }
@@ -56,7 +101,7 @@ export async function requireV3OrganizationAccess(
   let action: TOrganizationAction;
   if ("user" in authentication && authentication.user?.id) {
     actor = { type: "user", id: authentication.user.id };
-    action = SESSION_ACTIONS[level];
+    action = actions.session;
   } else {
     const keyAuth = authentication as TAuthenticationApiKey;
     if (!keyAuth.apiKeyId) return problemUnauthorized(requestId, "Not authenticated", instance);
@@ -66,7 +111,7 @@ export async function requireV3OrganizationAccess(
       return forbidden();
     }
     actor = { type: "apiKey", id: keyAuth.apiKeyId };
-    action = API_KEY_ACTIONS[level];
+    action = actions.apiKey;
   }
 
   try {

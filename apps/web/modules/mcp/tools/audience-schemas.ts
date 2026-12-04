@@ -13,7 +13,9 @@ import { V3_SEGMENT_SORTS } from "@/app/api/v3/segments/lib/parse-v3-segments-li
 
 /**
  * Input schemas for the read-only Audience tools (ENG-7151): contacts, contact attributes, segments and
- * action classes. Each maps onto the query of one `GET /api/v3/...` list operation, whose parser stays the
+ * action classes. Contacts, attribute keys and values, and segments are a contact directory's contents
+ * (ADR 0065), addressed by `contactDirectoryId`; action classes stay per workspace. Each maps onto the
+ * query of one `GET /api/v3/...` list operation, whose parser stays the
  * one that validates it — these schemas give an agent the shape and the bounds, and reject unknown keys
  * (ENG-2256).
  *
@@ -25,6 +27,14 @@ const MCP_MAX_ATTRIBUTE_FILTERS = 20;
 const MCP_MAX_FILTER_VALUES = 10;
 
 const workspaceIdField = (what: string) => z.cuid2().describe(`Workspace ID whose ${what} should be listed.`);
+
+/** A contact directory's id, as the directory tools and the Audience content tools take it. */
+export const contactDirectoryIdField = (what: string) =>
+  z
+    .cuid2()
+    .describe(
+      `Contact directory ID ${what}: contactDirectoryId from list_workspaces, or id from list_contact_directories.`
+    );
 
 const limitField = (what: string, max: number, fallback: number) =>
   z
@@ -89,7 +99,7 @@ const ZMcpContactAttributeFilter = z
 export type TMcpContactAttributeFilter = z.infer<typeof ZMcpContactAttributeFilter>;
 
 export const ZMcpListContactsInput = z.strictObject({
-  workspaceId: workspaceIdField("contacts"),
+  contactDirectoryId: contactDirectoryIdField("whose contacts should be listed"),
   limit: limitField("contacts", 50, 20),
   cursor: cursorField("list_contacts"),
   includeTotalCount: includeTotalCountField,
@@ -123,7 +133,7 @@ export const ZMcpListContactsInput = z.strictObject({
 export type TMcpListContactsInput = z.infer<typeof ZMcpListContactsInput>;
 
 export const ZMcpListContactAttributeKeysInput = z.strictObject({
-  workspaceId: workspaceIdField("contact attribute keys"),
+  contactDirectoryId: contactDirectoryIdField("whose contact attribute keys should be listed"),
   limit: limitField("attribute keys", 100, 50),
   cursor: cursorField("list_contact_attribute_keys"),
   includeTotalCount: includeTotalCountField,
@@ -166,7 +176,7 @@ export const ZMcpListContactAttributeKeysInput = z.strictObject({
 export type TMcpListContactAttributeKeysInput = z.infer<typeof ZMcpListContactAttributeKeysInput>;
 
 export const ZMcpListContactAttributeValuesInput = z.strictObject({
-  workspaceId: z.cuid2().describe("Workspace ID the attribute key belongs to."),
+  contactDirectoryId: contactDirectoryIdField("the attribute key belongs to"),
   key: z.string().min(1).max(255).describe("Contact attribute key whose distinct values should be listed."),
   limit: limitField("values", V3_ATTRIBUTE_VALUES_MAX_LIMIT, 50),
   filter: z
@@ -185,7 +195,7 @@ export const ZMcpListContactAttributeValuesInput = z.strictObject({
 export type TMcpListContactAttributeValuesInput = z.infer<typeof ZMcpListContactAttributeValuesInput>;
 
 export const ZMcpListSegmentsInput = z.strictObject({
-  workspaceId: workspaceIdField("segments"),
+  contactDirectoryId: contactDirectoryIdField("whose segments should be listed"),
   limit: limitField("segments", 50, 20),
   cursor: cursorField("list_segments"),
   includeTotalCount: includeTotalCountField,

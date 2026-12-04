@@ -29,7 +29,7 @@ import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
   isResourceFilter,
 } from "@/modules/ee/contacts/segments/lib/utils";
-import { whereSegmentsOfWorkspace } from "./segment-scope";
+import { type TSegmentWorkspaceScope, whereWorkspaceInScope, workspaceIdsOfScope } from "./segment-scope";
 
 /**
  * Collects the segment ids a parsed filter tree references, at any depth. Iterative: this also runs on
@@ -205,7 +205,8 @@ export const collectSurveyIdsFromSegmentFilters = (filters: TBaseFilters): strin
 };
 
 /**
- * Ensures every id in `surveyIds` is a survey of `workspaceId` that `visibleSurveyWhere` admits (the
+ * Ensures every id in `surveyIds` is a survey of `workspaceScope` (one workspace, or several of one
+ * directory: `TSegmentWorkspaceScope`) that `visibleSurveyWhere` admits (the
  * caller's visibility predicate, `getUserVisibleSurveyWhere`), in bounded batches — one query per
  * batch, never one per survey. A caller that has already passed `workspace.write` on that workspace and
  * is admitted here holds `survey.write` on each of them: the predicate admits a workspace-visible survey,
@@ -215,17 +216,21 @@ export const collectSurveyIdsFromSegmentFilters = (filters: TBaseFilters): strin
  */
 const findSurveysInWorkspace = (
   surveyIds: ReadonlyArray<string>,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ) =>
   prisma.survey.findMany({
-    where: { id: { in: [...surveyIds] }, workspaceId, ...andVisibleSurveys(visibleSurveyWhere) },
+    where: {
+      id: { in: [...surveyIds] },
+      workspaceId: whereWorkspaceInScope(workspaceScope),
+      ...andVisibleSurveys(visibleSurveyWhere),
+    },
     select: { id: true },
   });
 
 export const assertSurveysInWorkspace = async (
   surveyIds: ReadonlyArray<string>,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const uniqueIds = Array.from(new Set(surveyIds));
@@ -233,7 +238,7 @@ export const assertSurveysInWorkspace = async (
   for (let i = 0; i < uniqueIds.length; i += SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE) {
     const batch = uniqueIds.slice(i, i + SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE);
     // Sequential on purpose: the first missing id rejects before any further query runs.
-    const foundSurveys = await findSurveysInWorkspace(batch, workspaceId, visibleSurveyWhere); // NOSONAR
+    const foundSurveys = await findSurveysInWorkspace(batch, workspaceScope, visibleSurveyWhere); // NOSONAR
 
     const foundIds = new Set(foundSurveys.map((survey) => survey.id));
     const missingId = batch.find((id) => !foundIds.has(id));
@@ -262,15 +267,21 @@ export const assertSurveyInteractionSurveyIds = (
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => assertSurveysInWorkspace(collectSurveyIdsFromSegmentFilters(filters), workspaceId, visibleSurveyWhere);
 
-/** Which of `surveyIds` a segment `workspaceId` reaches (`whereSegmentsOfWorkspace`) already names. */
+/**
+ * Which of `surveyIds` a segment the scope reaches already names: its directory's shared segments and the
+ * scope's own private ones (`whereSegmentsOfWorkspace`, for each workspace of the scope).
+ */
 const getSurveyIdsNamedBySegmentsOfWorkspace = async (
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   surveyIds: string[]
 ): Promise<Set<string>> => {
-  const directory = await getWorkspaceContactDirectory(workspaceId);
+  const directory = await getWorkspaceContactDirectory(workspaceIdsOfScope(workspaceScope)[0]);
   if (!directory) return new Set();
   const segments = await prisma.segment.findMany({
-    where: whereSegmentsOfWorkspace(workspaceId, directory.id),
+    where: {
+      directoryId: directory.id,
+      OR: [{ isPrivate: false }, { workspaceId: whereWorkspaceInScope(workspaceScope) }],
+    },
     select: { filters: true },
   });
   const named = new Set(segments.flatMap(({ filters }) => collectSegmentFilterSurveyIds(filters)));
@@ -286,21 +297,21 @@ const getSurveyIdsNamedBySegmentsOfWorkspace = async (
  */
 export const assertNewSegmentSurveyInteractionSurveyIds = async (
   filters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const surveyIds = collectSurveyIdsFromSegmentFilters(filters);
   const otherWorkspaceIds = await getOtherWorkspaceSurveyIds(
-    workspaceId,
+    workspaceScope,
     surveyIds.filter((surveyId) => ZId.safeParse(surveyId).success)
   );
   const copiedIds =
     otherWorkspaceIds.length > 0
-      ? await getSurveyIdsNamedBySegmentsOfWorkspace(workspaceId, otherWorkspaceIds)
+      ? await getSurveyIdsNamedBySegmentsOfWorkspace(workspaceScope, otherWorkspaceIds)
       : new Set<string>();
   return assertSurveysInWorkspace(
     surveyIds.filter((surveyId) => !copiedIds.has(surveyId)),
-    workspaceId,
+    workspaceScope,
     visibleSurveyWhere
   );
 };
@@ -315,35 +326,42 @@ export const assertNewSegmentSurveyInteractionSurveyIds = async (
 export const assertAddedSurveyInteractionSurveyIds = (
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput = {}
 ) => {
   const storedIds = new Set(collectSegmentFilterSurveyIds(storedFilters));
   const addedIds = collectSurveyIdsFromSegmentFilters(filters).filter((surveyId) => !storedIds.has(surveyId));
-  return assertSurveysInWorkspace(addedIds, workspaceId, visibleSurveyWhere);
+  return assertSurveysInWorkspace(addedIds, workspaceScope, visibleSurveyWhere);
 };
 
 /**
  * `filters` as saved, with the stored survey ids this caller may not see put back into the filters
  * they came from (see `restoreHiddenSurveyIds`). A survey of another workspace on the directory is not
  * hidden: the editor shows it as "Survey in another workspace" (decision 24), so removing it there sticks.
+ * `workspaceScope` is the workspaces whose surveys the caller's read showed by visibility (the page's, or
+ * every linked workspace a v3 caller can read), so what a read redacted is exactly what is put back.
  */
 export const restoreHiddenSegmentSurveyIds = async (
   filters: TBaseFilters,
   storedFilters: TBaseFilters,
-  workspaceId: string,
+  workspaceScope: TSegmentWorkspaceScope,
   visibleSurveyWhere: Prisma.SurveyWhereInput
 ): Promise<TBaseFilters> => {
   const storedIds = [...new Set(collectSegmentFilterSurveyIds(storedFilters))];
   if (storedIds.length === 0) return filters;
   const [visible, otherWorkspaceIds] = await Promise.all([
     prisma.survey.findMany({
-      where: { AND: [{ workspaceId, id: { in: storedIds } }, visibleSurveyWhere] },
+      where: {
+        AND: [
+          { workspaceId: whereWorkspaceInScope(workspaceScope), id: { in: storedIds } },
+          visibleSurveyWhere,
+        ],
+      },
       select: { id: true },
     }),
     // A draft may have stored a value that is not an id: it names no survey anywhere.
     getOtherWorkspaceSurveyIds(
-      workspaceId,
+      workspaceScope,
       storedIds.filter((surveyId) => ZId.safeParse(surveyId).success)
     ),
   ]);
