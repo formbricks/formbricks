@@ -147,6 +147,8 @@ export const txOauthRefreshUpdateMany = vi.fn();
 export const txOauthConsentDeleteMany = vi.fn();
 const txApiKeyFindMany = vi.fn();
 export const txApiKeyDeleteMany = vi.fn();
+/** The identity's account row before the link: none by default, so the completion adds it. */
+export const txAccountFindUnique = vi.fn(async (): Promise<{ userId: string } | null> => null);
 // Both new stores belong in the stub: post-ENG-1054 the password lives on `Account` and the 2FA secret
 // in `TwoFactor`, so a strip that only touched `user` is exactly the bug ENG-2557 fixed.
 export const tx = {
@@ -174,6 +176,7 @@ export const tx = {
     deleteMany: txTwoFactorDeleteMany,
   },
   account: {
+    findUnique: txAccountFindUnique,
     updateMany: txAccountUpdateMany,
   },
   oauthAccessToken: {

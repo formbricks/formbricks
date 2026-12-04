@@ -47,7 +47,8 @@ describe("readSessionTokenToKeep", () => {
   });
 
   test("when Better Auth minted none, keeps this request's session if it is live and the user's", async () => {
-    expect(await readSessionTokenToKeep("user-1", setCookies("other=1; Path=/"))).toBe("current");
+    // A signed-looking cookie under another name is not a minted session.
+    expect(await readSessionTokenToKeep("user-1", setCookies("other=unrelated.sig; Path=/"))).toBe("current");
     expect(getSessionTokenFromCookieHeader).toHaveBeenCalledWith("better-auth.session_token=current.sig");
     expect(getActiveSessionByToken).toHaveBeenCalledWith("current");
   });

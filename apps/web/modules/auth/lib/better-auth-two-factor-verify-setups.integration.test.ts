@@ -1,6 +1,7 @@
 import {
   PASSWORD,
   advanceSteps,
+  advanceToFreshStep,
   challenge,
   codeAt,
   cookiesOf,
@@ -136,7 +137,7 @@ describe("a turn-on left on over a pending setup (ENG-7727)", () => {
       asResponse: true,
     });
     expect(replayed.status).toBe(401);
-    advanceSteps(1);
+    await advanceToFreshStep(userId, secret);
     const next = await auth.api.verifyTOTP({
       body: { code: codeAt(secret) },
       headers: { cookie },

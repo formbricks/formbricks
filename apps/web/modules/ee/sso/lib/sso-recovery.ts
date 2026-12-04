@@ -186,8 +186,11 @@ export const completeSsoRecovery = async ({
   // finds the identity linked and records no cancellation.
   let keepClaim = false;
   let reclaimed: Awaited<ReturnType<typeof reclaimUnverifiedLocalAuthIfNeeded>>;
+  // Whether this completion linked the identity. A replay of a recovery whose intent could not be spent
+  // finds it linked already, and must not tell the account holder about it a second time.
+  let identityAdded: boolean;
   try {
-    reclaimed = await prisma.$transaction(
+    ({ reclaimed, identityAdded } = await prisma.$transaction(
       async (tx) => {
         // The address was checked against the intent before the claim; check it again here, holding the
         // user row, so an email change cannot commit between that check and the link. FOR UPDATE makes a
@@ -215,6 +218,13 @@ export const completeSsoRecovery = async ({
           providerAccountId: intent.providerAccountId,
         };
 
+        const linked = await tx.account.findUnique({
+          where: {
+            provider_providerAccountId: { provider, providerAccountId: intent.providerAccountId },
+          },
+          select: { userId: true },
+        });
+
         await syncSsoIdentityForUser({
           userId: user.id,
           provider,
@@ -222,11 +232,11 @@ export const completeSsoRecovery = async ({
           tx,
         });
 
-        return outcome;
+        return { reclaimed: outcome, identityAdded: linked?.userId !== user.id };
       },
       // It may end the user's MCP grants, whose rows a reconciling pass can hold: the Revoke timeout.
       { timeout: MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS }
-    );
+    ));
 
     // Single use, applied at the only point where it is safe to: the link has committed, so the intent
     // has done its job and a replay would only redo work. Not on read — see the note above the read.
@@ -251,10 +261,11 @@ export const completeSsoRecovery = async ({
   const sessionsRevoked = reclaimed ? await settleReclaimedCredentials(reclaimed, user.id, sessionToken) : 0;
 
   // One mail per recovery: the factors-removed mail when the recovery stripped credentials (it already
-  // says a single sign-on sign-in happened), otherwise a notice that a sign-in method was added (ENG-7420).
+  // says a single sign-on sign-in happened), otherwise a notice that a sign-in method was added (ENG-7420),
+  // only when this completion added it.
   const factorsRemovedMailDue = await notifyRemovedFactors(user, reclaimed);
   // After the response: the link has committed, and a slow mail server must not hold the redirect.
-  if (!factorsRemovedMailDue) after(() => notifyIdentityLinked(user, provider));
+  if (!factorsRemovedMailDue && identityAdded) after(() => notifyIdentityLinked(user, provider));
 
   try {
     await finalizeSuccessfulSignIn({

@@ -281,11 +281,17 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
   });
 
   test.each([
-    ["code", { code: "000000" }, "verifyTOTP", "INVALID_CODE"],
-    ["backupCode", { backupCode: "0123-4567-89ab-cdef" }, "verifyBackupCode", "INVALID_BACKUP_CODE"],
+    ["code", { code: "000000" }, "verifyTOTP", "INVALID_CODE", "authenticatorCode"],
+    [
+      "backupCode",
+      { backupCode: "0123-4567-89ab-cdef" },
+      "verifyBackupCode",
+      "INVALID_BACKUP_CODE",
+      "backupCode",
+    ],
   ] as const)(
     "a wrong or spent %s answers 422 on that field and leaves 2FA on",
-    async (field, factor, method, code) => {
+    async (field, factor, method, code, verifiedWith) => {
       mocks[method].mockRejectedValue(betterAuthError("UNAUTHORIZED", code));
 
       const response = await remove({ password: "Correct-horse-1", ...factor });
@@ -298,7 +304,7 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
       expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
       expect(lastAudit()).toMatchObject({
         status: "failure",
-        newObject: { verifiedWith: expect.any(String) },
+        newObject: { verifiedWith },
       });
     }
   );

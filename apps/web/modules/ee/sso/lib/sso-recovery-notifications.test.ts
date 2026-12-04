@@ -1,6 +1,7 @@
 import {
   completeWithValidProof,
   legacyCleared,
+  txAccountFindUnique,
   txAccountUpdateMany,
   txTwoFactorDeleteMany,
   withApiKeys,
@@ -266,6 +267,24 @@ describe("sso-recovery", () => {
         locale: "fr-FR",
         providerName: "Google",
       });
+      expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
+    });
+
+    // A replay of a recovery whose intent could not be spent links nothing new: no second notice.
+    test("sends no notice when the identity was already linked to this user", async () => {
+      asVerifiedUser();
+      vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(true);
+      txAccountFindUnique.mockResolvedValueOnce({ userId: "user_1" });
+
+      await completeRecovery();
+      await flushAfter();
+
+      expect(txAccountFindUnique).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { provider_providerAccountId: expect.objectContaining({ provider: "google" }) },
+        })
+      );
+      expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
       expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
     });
 
