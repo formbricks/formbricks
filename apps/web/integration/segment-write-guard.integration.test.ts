@@ -240,6 +240,8 @@ describe("updateSegment's lock on the segment row (ENG-7746)", () => {
       async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
         write = updateSegment(ids.control, { filters: next, surveys: [surveyId] });
+        // Observed after `save` settles: keep a rejection (a deadlock victim) from going unhandled first.
+        write.catch(() => undefined);
         // The write holds the segment's row and waits here for the survey's.
         await waitForBlockOn(tx);
         await tx.survey.update({ where: { id: surveyId }, data: { segmentId: ids.control } });
@@ -254,20 +256,32 @@ describe("updateSegment's lock on the segment row (ENG-7746)", () => {
     ).toEqual({ segmentId: ids.control });
   }, 60_000);
 
-  test("still makes a second write of the segment wait", async () => {
+  /**
+   * The second write must wait at the locked read of the stored filters, not only at its own UPDATE: a
+   * weaker read lock (KEY SHARE) would also avoid the deadlock above, but would read filters another writer
+   * is still changing, and exempt a key that writer dropped and a delete removed.
+   */
+  test("makes a second write of the segment wait at its locked read of the stored filters", async () => {
     const second = attributeFilters("second@example.com");
     let write: Promise<unknown> | undefined;
+    let waitingQuery = "";
     const first = prisma.$transaction(
       async (tx) => {
         await tx.$queryRaw`SELECT 1 FROM "Segment" WHERE "id" = ${ids.control} FOR NO KEY UPDATE`;
         write = updateSegment(ids.control, { filters: second });
+        write.catch(() => undefined);
         // Throws if the second write never queues behind this one.
         await waitForBlockOn(tx);
+        const [{ pid }] = await tx.$queryRaw<{ pid: number }[]>`SELECT pg_backend_pid() AS "pid"`;
+        const [waiting] = await prisma.$queryRaw<{ query: string }[]>`
+          SELECT "query" FROM pg_stat_activity WHERE ${pid}::int = ANY(pg_blocking_pids("pid"))`;
+        waitingQuery = waiting?.query ?? "";
       },
       { timeout: 20_000, maxWait: 20_000 }
     );
 
     await expect(first).resolves.toBeUndefined();
+    expect(waitingQuery).toMatch(/SELECT "filters" FROM "Segment" WHERE "id" = \$1 FOR NO KEY UPDATE/);
     await expect(write).resolves.toMatchObject({ filters: second });
   }, 60_000);
 });

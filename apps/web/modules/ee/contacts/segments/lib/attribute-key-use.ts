@@ -129,9 +129,10 @@ export const lockSegmentFilterAttributeKeys = async (
  * key-share lock a survey's foreign key takes when a save points the survey at the segment: a save holding
  * the survey's row while this write connects it would otherwise deadlock with it. A write that also
  * changes the title still takes the row `FOR UPDATE` at its own UPDATE (the title is in unique indexes),
- * so that narrower case can still deadlock; Postgres then aborts one side. A write that exempts keys its segment already names takes them from here, not
- * from a read before its transaction: a save that dropped a key and a delete of it could both commit in
- * between, and the stale read would then let this write store the gone key again.
+ * so that narrower case can still deadlock; Postgres then aborts one side. A write that exempts keys its
+ * segment already names takes them from here, not from a read before its transaction: a save that dropped
+ * a key and a delete of it could both commit in between, and the stale read would then let this write
+ * store the gone key again.
  */
 const lockStoredSegmentFilters = async (
   tx: Prisma.TransactionClient,
