@@ -5,7 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TRendererCustomCss } from "@formbricks/types/custom-css";
 import { getIngestedStorageKeys } from "@formbricks/types/embedded-data-fields";
-import { TResponseData } from "@formbricks/types/responses";
+import { TResponseData, TResponseHiddenFieldValue } from "@formbricks/types/responses";
 import { findElementByIdOrCode } from "@formbricks/types/surveys/element-lookup";
 import { TSurvey, TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -47,6 +47,13 @@ interface SurveyClientWrapperProps {
   readonly TERMS_URL?: string;
   readonly IS_FORMBRICKS_CLOUD: boolean;
   readonly pinAuthToken?: string;
+  /** The survey invite's token on an `/i/` page (ADR 0071), which every save carries. */
+  readonly inviteToken?: string;
+  /**
+   * The invite's Embedded Data the browser reads, from the call that opened it (ADR 0072). It wins over
+   * a link parameter of the same field. Offline support is off on an invite page.
+   */
+  readonly inviteEmbeddedData?: TResponseHiddenFieldValue;
   /** Compiled workspace + survey custom CSS, resolved server-side (ENG-3552). Never the source. */
   readonly customCss?: TRendererCustomCss;
   /** The creative that opened this survey, already checked server-side from `?creativeId=` (ENG-4001). */
@@ -79,6 +86,8 @@ export const SurveyClientWrapper = ({
   TERMS_URL,
   IS_FORMBRICKS_CLOUD,
   pinAuthToken,
+  inviteToken,
+  inviteEmbeddedData,
   customCss,
   creativeId,
   rendererVersion,
@@ -98,7 +107,9 @@ export const SurveyClientWrapper = ({
   useAppLocale(getWebAppLocale(currentLanguageCode, survey));
 
   const skipPrefilled = searchParams.get("skipPrefilled") === "true";
-  const offlineSupport = searchParams.get("offlineSupport") === "true";
+  // An invite link ignores offline support (spec 5.1): the offline store is per survey and browser, so two
+  // invites would share it, and its queue would keep the token where scripts can read it.
+  const offlineSupport = !inviteToken && searchParams.get("offlineSupport") === "true";
   const userId = canReadUserIdFromUrl ? getUserIdFromSearchParams(searchParams) : undefined;
   const elements = useMemo(() => getElementsFromBlocks(survey.blocks), [survey.blocks]);
 
@@ -310,10 +321,12 @@ export const SurveyClientWrapper = ({
           hiddenFieldsRecord={{
             ...hiddenFieldsRecord,
             ...getVerifiedEmail,
+            ...inviteEmbeddedData,
           }}
           singleUseId={singleUseId}
           singleUseResponseId={singleUseResponseId}
           pinAuthToken={pinAuthToken}
+          inviteToken={inviteToken}
           getSetIsResponseSendingFinished={(_f: (value: boolean) => void) => {}}
           contactId={contactId}
           userId={userId}
