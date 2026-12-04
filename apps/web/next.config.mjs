@@ -336,8 +336,9 @@ const nextConfig = {
       {
         // The SDK Core manifest mobile shells read before downloading SDK Core (ADR 0066). It names the
         // current file by its SHA-256, so it is cached for 60 s, not 30 days: a deploy reaches apps
-        // within a minute. The file it names stays under the 30-day rule above; its `?v=` content hash
-        // makes a new file a new URL.
+        // within a minute. The file it names stays under the 30-day rule above: its name holds its content
+        // hash (`mobile-<sha12>.umd.cjs`), so a new file is a new URL, and a server that doesn't have it
+        // answers 404, which Next.js sends with `no-store`.
         source: "/js/sdk/mobile.json",
         headers: [
           {

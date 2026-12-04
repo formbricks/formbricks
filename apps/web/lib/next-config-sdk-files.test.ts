@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 
 // How the SDK Core files mobile shells download are served (spec section 5, ADR 0066). The manifest
 // names the current file and must reach apps within a minute of a deploy, so it is cached for 60 s.
-// The file itself sits under the 30-day `/js/*` rule: its URL carries a content hash, so a new file is a
+// The file itself sits under the 30-day `/js/*` rule: its name carries a content hash, so a new file is a
 // new URL.
 
 // next.config.mjs validates the app env when it is imported (see lib/next-config-csp.test.ts).
@@ -58,12 +58,12 @@ describe("the SDK Core manifest, /js/sdk/mobile.json", () => {
   });
 });
 
-describe("the mobile SDK Core file, /js/sdk/mobile.umd.cjs", () => {
-  test("keeps the 30-day JavaScript rule, made safe by its content-hash URL", async () => {
-    expect(await headerValues("/js/sdk/mobile.umd.cjs", "Content-Type")).toEqual([
+describe("the mobile SDK Core file, /js/sdk/mobile-<sha12>.umd.cjs", () => {
+  test("keeps the 30-day JavaScript rule, made safe by its content-hash name", async () => {
+    expect(await headerValues("/js/sdk/mobile-41646eaefb2c.umd.cjs", "Content-Type")).toEqual([
       "application/javascript; charset=UTF-8",
     ]);
-    const cacheControl = await headerValues("/js/sdk/mobile.umd.cjs", "Cache-Control");
+    const cacheControl = await headerValues("/js/sdk/mobile-41646eaefb2c.umd.cjs", "Cache-Control");
     expect(cacheControl).toHaveLength(1);
     expect(cacheControl[0]).toContain("s-maxage=2592000");
   });

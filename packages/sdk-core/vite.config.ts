@@ -16,8 +16,9 @@ type VitestPluginOption = NonNullable<ViteUserConfig["plugins"]>[number];
  *
  * - `mobile` → `dist/mobile.umd.cjs`, the file mobile shells download and bundle. It may assume only the
  *   runtime baseline (`src/mobile.boundary.test.ts` runs it in a bare `vm` context), so its entry never
- *   reaches `src/web/`. The build also publishes it to `apps/web/public/js/sdk/` with its manifest
- *   (`mobile.json`), which the server serves (ADR 0066).
+ *   reaches `src/web/`. The build also publishes it to `apps/web/public/js/sdk/` as
+ *   `mobile-<sha12>.umd.cjs`, with the manifest that names it (`mobile.json`), which the server serves
+ *   (ADR 0066).
  * - `web` → `dist/web.js`, an ES module the web shell bundles into `/js/sdk/web.umd.cjs`.
  * - `conformance` → `dist/conformance.umd.cjs`, the fake SDK Core each shell's tests run in place of the
  *   mobile file (`src/conformance/README.md`). Same global and baseline as the mobile file.

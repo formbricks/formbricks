@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { loadConfigFromFile } from "vite";
@@ -33,10 +33,11 @@ const readManifest = async () =>
   JSON.parse(await readFile(join(outputDir, "mobile.json"), "utf8")) as unknown;
 
 describe("publishMobileFile", () => {
-  test("serves the built file and a manifest naming it by its SHA-256", async () => {
+  test("serves the built file under a name that holds its hash, and a manifest naming it by its SHA-256", async () => {
     await publishMobileFile({ builtFile, outputDir, version: "1.2.3", protocol: 1 });
 
-    expect(await readFile(join(outputDir, "mobile.umd.cjs"), "utf8")).toBe(BUILT);
+    const fileName = `mobile-${BUILT_SHA256.slice(0, 12)}.umd.cjs`;
+    expect(await readFile(join(outputDir, fileName), "utf8")).toBe(BUILT);
     expect(await readManifest()).toEqual({
       copies: [
         {
@@ -44,13 +45,15 @@ describe("publishMobileFile", () => {
           version: "1.2.3",
           sha256: BUILT_SHA256,
           // Relative to the manifest, so it works under any host and BASE_PATH and never names another origin.
-          url: `mobile.umd.cjs?v=${BUILT_SHA256.slice(0, 12)}`,
+          url: fileName,
         },
       ],
     });
   });
 
-  test("a rebuilt file gets a new hash and a new URL, so the 30-day CDN cache never serves the old bytes", async () => {
+  test("a rebuilt file gets a new file name, so a server or CDN that still has the old bytes can't answer it", async () => {
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(join(outputDir, "mobile.umd.cjs"), "a copy from before hashed names");
     await publishMobileFile({ builtFile, outputDir, version: "1.2.3", protocol: 1 });
     const before = (await readManifest()) as { copies: { url: string }[] };
 
@@ -60,7 +63,9 @@ describe("publishMobileFile", () => {
 
     expect(after.copies[0].url).not.toBe(before.copies[0].url);
     expect(after.copies[0].sha256).not.toBe(BUILT_SHA256);
-    expect(await readFile(join(outputDir, "mobile.umd.cjs"), "utf8")).toBe("sdk core, fixed");
+    expect(await readFile(join(outputDir, after.copies[0].url), "utf8")).toBe("sdk core, fixed");
+    // Only the copy the manifest names stays.
+    expect((await readdir(outputDir)).sort()).toEqual([after.copies[0].url, "mobile.json"]);
   });
 
   test("fails the build when there is no built file, rather than publishing a manifest for nothing", async () => {

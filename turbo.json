@@ -148,7 +148,11 @@
     },
     "@formbricks/sdk-core#build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/apps/web/public/js/sdk/mobile.*"]
+      "outputs": [
+        "dist/**",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/mobile.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/mobile-*"
+      ]
     },
     "@formbricks/sdk-core#test": {
       "cache": false,

@@ -25,12 +25,12 @@ const reply = (status: number, json: unknown, text = JSON.stringify(json)): TApi
   json,
 });
 
-const copy = { protocol: 1, version: "1.0.0", sha256: SHA256, url: "mobile.umd.cjs?v=41646eaefb2c" };
+const copy = { protocol: 1, version: "1.0.0", sha256: SHA256, url: "mobile-41646eaefb2c.umd.cjs" };
 
 describe("readMobileManifest", () => {
   test("resolves each copy's URL against the manifest's, under a base path", () => {
     expect(readMobileManifest(reply(200, { copies: [copy] }), MANIFEST_URL)).toEqual({
-      copies: [{ ...copy, url: "https://surveys.example.com/base/js/sdk/mobile.umd.cjs?v=41646eaefb2c" }],
+      copies: [{ ...copy, url: "https://surveys.example.com/base/js/sdk/mobile-41646eaefb2c.umd.cjs" }],
     });
   });
 
