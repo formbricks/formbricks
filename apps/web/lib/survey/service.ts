@@ -760,21 +760,28 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
 const getDefaultLanguageCode = (survey: TSurvey): string | undefined =>
   survey.languages.find((surveyLanguage) => surveyLanguage.default)?.language.code;
 
+const changesDefaultLanguage = (currentSurvey: TSurvey, updatedSurvey: TSurvey): boolean => {
+  const currentCode = getDefaultLanguageCode(currentSurvey);
+  const updatedCode = getDefaultLanguageCode(updatedSurvey);
+  return Boolean(currentCode && updatedCode && currentCode !== updatedCode);
+};
+
 /**
  * A default-language change rewrites which language each stored text is in, so it is only safe while
  * no response has been recorded against the survey. The editor only offers it for a draft with zero
- * responses, but it decides that when it loads: this repeats the check against the stored survey, so a
- * response that arrived since cannot be saved over. It is a check before the write, not a row lock.
+ * responses, but it decides that when it loads, so the save repeats the check on the stored survey.
+ *
+ * Runs inside the save's transaction, after locking the survey row. A response insert takes a share
+ * lock on its survey row through the foreign key, which `FOR UPDATE` conflicts with: a response that
+ * is mid-insert is waited for and counted, and one that arrives afterwards waits for this save to
+ * commit. Without the lock a response could commit between the count and the write.
  */
 const assertDefaultLanguageChangeHasNoResponses = async (
-  currentSurvey: TSurvey,
-  updatedSurvey: TSurvey
+  tx: Prisma.TransactionClient,
+  surveyId: string
 ): Promise<void> => {
-  const currentCode = getDefaultLanguageCode(currentSurvey);
-  const updatedCode = getDefaultLanguageCode(updatedSurvey);
-  if (!currentCode || !updatedCode || currentCode === updatedCode) return;
-
-  const responseCount = await prisma.response.count({ where: { surveyId: currentSurvey.id } });
+  await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+  const responseCount = await tx.response.count({ where: { surveyId } });
   if (responseCount > 0) {
     throw new InvalidInputError(
       "The default language cannot be changed because this survey already has responses."
@@ -1164,7 +1171,6 @@ export const updateSurveyInternal = async (
     }
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey);
-    await assertDefaultLanguageChangeHasNoResponses(currentSurvey, updatedSurvey);
 
     // ENG-1749: workspaceId and id are the survey's tenant anchors. Always resolve the workspace from
     // the existing survey (never the client payload), and strip workspaceId/id from the update below,
@@ -1272,8 +1278,12 @@ export const updateSurveyInternal = async (
       hasMatrixElement(data.blocks) &&
       (await getIsQuotasEnabledForWorkspace(currentSurvey.workspaceId));
 
+    const defaultLanguageChanges = changesDefaultLanguage(currentSurvey, updatedSurvey);
+
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
+        if (defaultLanguageChanges) await assertDefaultLanguageChangeHasNoResponses(tx, surveyId);
+
         if (creativeBlockedChange) {
           await lockSurveyVisibility(tx, surveyId);
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);

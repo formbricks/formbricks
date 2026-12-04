@@ -1477,11 +1477,17 @@ describe("Tests for updateSurvey", () => {
         }));
 
       test("refuses a default language change when the survey has responses and does not write", async () => {
-        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce(mockSurveyOutput);
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
         vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
 
         await expect(
-          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("de") }, true)
+          updateSurveyInternal({ ...updateSurveyInput, languages: withDefault("de"), status: "draft" }, true)
         ).rejects.toThrow(InvalidInputError);
 
         expect(prisma.response.count).toHaveBeenCalledWith({ where: { surveyId: mockSurveyOutput.id } });
