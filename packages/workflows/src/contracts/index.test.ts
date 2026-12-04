@@ -64,6 +64,7 @@ const runSummary = {
   updatedAt: "2026-06-11T09:30:00.000Z",
   startedAt: null,
   finishedAt: null,
+  queuedReason: null,
 };
 
 const runResource: TWorkflowRunResource = {
