@@ -1766,11 +1766,25 @@ x-environment: &environment
 
     const result = migrateAuthzedOpsEnvironment(composePath, "stub");
 
-    expect(result.status).toBe(1);
+    expect(result.status).toBe(3);
     expect(result.stdout).toContain(`${composePath} has changed since`);
     expect(readFileSync(composePath, "utf8")).toBe(edited);
     expect(readFileSync(`${composePath}${backupSuffix}.unchecked`, "utf8")).toBe(original);
     expect(existsSync(`${composePath}.tmp`)).toBe(false);
+  });
+
+  test("puts the 6.2 file back when the backup's path is taken by a directory", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(original);
+    mkdirSync(`${composePath}${backupSuffix}`);
+
+    const result = migrateAuthzedOpsEnvironment(composePath, "stub");
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain(`Restored ${composePath} from ${composePath}${backupSuffix}.unchecked.`);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(false);
+    expect(existsSync(`${composePath}.restore.tmp`)).toBe(false);
   });
 
   test("after a run stopped before its rewrite was in place, rewrites the file as usual", () => {
@@ -1821,7 +1835,12 @@ x-environment: &environment
     }
   );
 
-  const runUpdate = (failProfileRender = false, failUpgradeCheck = false, startFrom63 = false) => {
+  const runUpdate = (
+    failProfileRender = false,
+    failUpgradeCheck = false,
+    startFrom63 = false,
+    interruptedThenEdited = false
+  ) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
     const binDir = join(tempDir, "bin");
@@ -1831,6 +1850,11 @@ x-environment: &environment
     mkdirSync(installationDir, { recursive: true });
     mkdirSync(binDir, { recursive: true });
     writeFileSync(composePath, original);
+    if (interruptedThenEdited) {
+      // A run stopped after its rewrite, then the operator edited the rewritten file.
+      writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
+      writeFileSync(composePath, `${withOneClickSecrets(template())}# edited by hand\n`);
+    }
     writeFileSync(join(installationDir, ".env"), "FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n");
     writeFileSync(
       join(binDir, "sudo"),
@@ -1889,6 +1913,18 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(original);
     expect(result.stdout).toContain(`Restored docker-compose.yml from docker-compose.yml${backupSuffix}.`);
     expect(commands).not.toContain("docker compose up -d");
+    // The running stack is left as it was: nothing stops or recreates it.
+    expect(commands.filter((command) => /docker compose (down|stop|rm|up)\b/.test(command))).toEqual([]);
+  });
+
+  test("the updater stops before pulling when an interrupted rewrite was edited since", () => {
+    const { result, composePath, commands } = runUpdate(false, false, false, true);
+
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("Reconcile docker-compose.yml as above, then rerun it.");
+    expect(readFileSync(composePath, "utf8")).toContain("# edited by hand");
+    expect(existsSync(`${composePath}${backupSuffix}.unchecked`)).toBe(true);
+    expect(commands.filter((command) => /docker compose (pull|down|stop|up)\b/.test(command))).toEqual([]);
   });
 
   test("the updater leaves a file it did not rewrite alone when the upgrade check fails", () => {

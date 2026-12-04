@@ -1623,13 +1623,17 @@ replace_compose_files_validated() {
 }
 
 # Restores each <target> <backup> pair, saying which it restored and which it could not. Fails if any could not be.
+# Each backup is copied beside its target and renamed onto it, so a restore cut short leaves the target as it was,
+# never half-written.
 restore_compose_files() {
   local pairs=("$@")
-  local i failed=0
+  local i failed=0 temp
   for ((i = 0; i < ${#pairs[@]}; i += 2)); do
-    if cp -p "${pairs[i + 1]}" "${pairs[i]}"; then
+    temp="${pairs[i]}.restore.tmp"
+    if cp -p "${pairs[i + 1]}" "$temp" && mv -f "$temp" "${pairs[i]}"; then
       echo "   Restored ${pairs[i]} from ${pairs[i + 1]}."
     else
+      rm -f "$temp"
       echo "❌ Could not restore ${pairs[i]}. Restore it from ${pairs[i + 1]} by hand."
       failed=1
     fi
@@ -1765,12 +1769,13 @@ authzed_ops_matches_app_bindings() {
 # and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
 # its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
 # on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
-# and the file is unchanged, 2 when a restore failed. Sets authzed_ops_rewrite_backup when this call rewrote it.
+# and the file is unchanged, 2 when a restore failed, 3 when an interrupted run left a file the operator has to
+# reconcile first. Sets authzed_ops_rewrite_backup when this call rewrote it.
 #
 # The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
 # putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
 # file in the 6.3 shape is only ever accepted unchecked when this step did not write it. It restores it only over
-# the file that run wrote: a file changed since is left alone, and the step stops with the file unchanged (1).
+# the file that run wrote: a file changed since is left alone, and the update stops with it unchanged (3).
 migrate_authzed_ops_environment() {
   local compose_file="${1:-docker-compose.yml}"
   local backup_file="${compose_file}.before-authzed-ops-environment"
@@ -1941,7 +1946,7 @@ migrate_authzed_ops_environment() {
     else
       rm -f "$temp_file"
       echo "❌ An earlier update stopped before it checked the authzed-ops service it rewrote, and $compose_file has changed since. Compare it with $unchecked_backup, keep the version you want as $compose_file, delete $unchecked_backup, then run the update again."
-      return 1
+      return 3
     fi
   fi
 
@@ -1977,7 +1982,8 @@ migrate_authzed_ops_environment() {
     [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
     return "$replace_status"
   fi
-  if ! mv "$unchecked_backup" "$backup_file"; then
+  # A directory at the backup's path would take the file inside it, and the rollback would find no file there.
+  if [[ -d "$backup_file" ]] || ! mv -f "$unchecked_backup" "$backup_file"; then
     echo "❌ Could not keep the backup of $compose_file. Restoring it."
     restore_compose_files "$compose_file" "$unchecked_backup" || return 2
     rm -f "$unchecked_backup"
@@ -2569,6 +2575,9 @@ update_formbricks() {
   migrate_authzed_ops_environment docker-compose.yml || ops_status=$?
   if [[ $ops_status -eq 2 ]]; then
     echo "❌ Stopped the update before touching the running stack. Restore the file above, then rerun it."
+    exit 1
+  elif [[ $ops_status -eq 3 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Reconcile docker-compose.yml as above, then rerun it."
     exit 1
   elif [[ $ops_status -ne 0 ]]; then
     echo "⚠️ Continuing the update with the authzed-ops service as it was. Before preparing an upgrade, see $authzed_ops_upgrade_note_url"
