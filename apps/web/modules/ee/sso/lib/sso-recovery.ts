@@ -218,21 +218,14 @@ export const completeSsoRecovery = async ({
           providerAccountId: intent.providerAccountId,
         };
 
-        const linked = await tx.account.findUnique({
-          where: {
-            provider_providerAccountId: { provider, providerAccountId: intent.providerAccountId },
-          },
-          select: { userId: true },
-        });
-
-        await syncSsoIdentityForUser({
+        const added = await syncSsoIdentityForUser({
           userId: user.id,
           provider,
           account: recoveryAccount,
           tx,
         });
 
-        return { reclaimed: outcome, identityAdded: linked?.userId !== user.id };
+        return { reclaimed: outcome, identityAdded: added };
       },
       // It may end the user's MCP grants, whose rows a reconciling pass can hold: the Revoke timeout.
       { timeout: MCP_GRANT_REVOKE_TRANSACTION_TIMEOUT_MS }

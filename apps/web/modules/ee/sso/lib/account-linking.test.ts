@@ -123,7 +123,7 @@ describe("syncSsoIdentityForUser", () => {
   });
 
   test("reassigns a legacy account row when no canonical account exists yet", async () => {
-    await syncSsoIdentityForUser({
+    const created = await syncSsoIdentityForUser({
       userId: "user_1",
       provider: "google",
       account,
@@ -146,6 +146,8 @@ describe("syncSsoIdentityForUser", () => {
       },
     });
     expect(mocks.accountCreate).not.toHaveBeenCalled();
+    // The identity was linked already, in its legacy form: nothing new to tell the user about.
+    expect(created).toBe(false);
   });
 
   test("wraps non-transactional calls in a prisma transaction", async () => {
@@ -209,16 +211,19 @@ describe("syncSsoIdentityForUser", () => {
   });
 
   test("creates a canonical account when no account rows exist yet", async () => {
-    await syncSsoIdentityForUser({
-      userId: "user_1",
-      provider: "google",
-      account: {
-        ...account,
-        expires_at: 1234,
-        token_type: "Bearer",
-        id_token: "id-token",
-      },
-    });
+    // An identity new to the user: the caller tells its holder about it.
+    expect(
+      await syncSsoIdentityForUser({
+        userId: "user_1",
+        provider: "google",
+        account: {
+          ...account,
+          expires_at: 1234,
+          token_type: "Bearer",
+          id_token: "id-token",
+        },
+      })
+    ).toBe(true);
 
     expect(mocks.accountCreate).toHaveBeenCalledWith({
       data: {

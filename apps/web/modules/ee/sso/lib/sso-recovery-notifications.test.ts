@@ -1,7 +1,6 @@
 import {
   completeWithValidProof,
   legacyCleared,
-  txAccountFindUnique,
   txAccountUpdateMany,
   txTwoFactorDeleteMany,
   withApiKeys,
@@ -11,6 +10,7 @@ import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { flushAfter } from "@/integration/after";
 import { finalizeSuccessfulSignIn } from "@/modules/auth/lib/sign-in-tracking";
+import { syncSsoIdentityForUser } from "@/modules/ee/sso/lib/account-linking";
 import {
   sendSsoIdentityLinkedEmail,
   sendSsoRecoveryFactorsRemovedEmail,
@@ -274,16 +274,11 @@ describe("sso-recovery", () => {
     test("sends no notice when the identity was already linked to this user", async () => {
       asVerifiedUser();
       vi.mocked(sendSsoIdentityLinkedEmail).mockResolvedValue(true);
-      txAccountFindUnique.mockResolvedValueOnce({ userId: "user_1" });
+      vi.mocked(syncSsoIdentityForUser).mockResolvedValueOnce(false);
 
       await completeRecovery();
       await flushAfter();
 
-      expect(txAccountFindUnique).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: { provider_providerAccountId: expect.objectContaining({ provider: "google" }) },
-        })
-      );
       expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
       expect(sendSsoRecoveryFactorsRemovedEmail).not.toHaveBeenCalled();
     });
