@@ -141,6 +141,21 @@ describe("restore_compose_file_if_unedited", () => {
     expect(leftovers()).toEqual([]);
   });
 
+  // The operator's save is linked back, then the stop lands before the set-aside name goes.
+  test("finishes quietly when a stop lands just after a save went back in place", () => {
+    writeFileSync(join(dir, "docker-compose.yml"), SAVED);
+
+    const result = restore(
+      `rm() { if [[ -z "\${STOPPED:-}" && "$*" == *restore-check* ]]; then STOPPED=1; kill -TERM $$; fi; command rm "$@"; }`,
+      'command cksum <<<"$REWRITE_TEXT"'
+    );
+
+    expect(result.exitCode).toBe(143);
+    expect(result.stdout).not.toContain("❌");
+    expect(compose()).toBe(SAVED);
+    expect(leftovers()).toEqual([]);
+  });
+
   test("leaves the file alone when the rewrite's checksum is unknown", () => {
     const result = restore("", "echo");
 
@@ -166,7 +181,9 @@ describe("report_compose_file_left_aside", () => {
       "bash",
       [
         "-c",
-        `source "$1"; cd "$2"; status=0; report_compose_file_left_aside docker-compose.yml || status=$?; echo "status=$status"`,
+        `source "$1"; cd "$2"; status=0
+        report_compose_file_left_aside docker-compose.yml compose.override.yml docker-compose.override.yml || status=$?
+        echo "status=$status"`,
         "bash",
         scriptPath,
         dir,
@@ -183,6 +200,17 @@ describe("report_compose_file_left_aside", () => {
 
     expect(result.status).toBe("1");
     expect(result.stdout).toContain("set the file aside as docker-compose.yml.restore-check.4242");
+  });
+
+  test("names a set-aside override even while the Compose file is in place", () => {
+    writeFileSync(join(dir, "docker-compose.yml"), REWRITE);
+    writeFileSync(join(dir, "docker-compose.override.yml.restore-check.4242"), REWRITE);
+
+    const result = report();
+
+    expect(result.status).toBe("1");
+    expect(result.stdout).toContain("docker-compose.override.yml is missing");
+    expect(result.stdout).not.toContain("docker-compose.yml is missing");
   });
 
   test("says nothing while the Compose file is in place", () => {

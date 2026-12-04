@@ -1703,18 +1703,22 @@ restore_compose_file_if_unedited() {
   return "$status"
 }
 
-# A restore stopped by a hard kill (one no trap sees) while <target> was set aside leaves it at
-# <target>.restore-check.<pid> and nothing at <target>. Says so, and fails, rather than report a missing file.
+# A restore stopped by a hard kill (one no trap sees) while a <target> was set aside leaves it at
+# <target>.restore-check.<pid> and nothing at <target>. Says so for each target given, and fails, rather than let
+# Compose run without the file: a missing override would drop the operator's changes from the stack unnoticed.
 report_compose_file_left_aside() {
-  local target="$1" aside
-  [[ -e "$target" ]] && return 0
-  for aside in "${target}".restore-check.*; do
-    [[ -e "$aside" ]] || continue
-    echo "❌ $target is missing: an earlier update was stopped while it had set the file aside as $aside."
-    echo "Rename it back to $target, check it is the version you want, and rerun the update."
-    return 1
+  local target aside left=0
+  for target in "$@"; do
+    [[ -e "$target" ]] && continue
+    for aside in "${target}".restore-check.*; do
+      [[ -e "$aside" ]] || continue
+      echo "❌ $target is missing: an earlier update was stopped while it had set the file aside as $aside."
+      echo "Rename it back to $target, check it is the version you want, and rerun the update."
+      left=1
+      break
+    done
   done
-  return 0
+  return "$left"
 }
 
 # Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
@@ -1724,14 +1728,17 @@ place_compose_file_if_free() {
 }
 
 # The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what
-# it left when it could not, and exits with the signal's status. A stop that lands once the backup is in place only
-# cleans up: the restore is done.
+# it left when it could not, and exits with the signal's status. A stop that lands once a file is back in place (the
+# backup, or the operator's save linked back) only cleans up: nothing is left to do.
 restore_interrupted_compose_file() {
   local target="$1" aside="$2" temp="$3" backup="$4" code="$5"
+  if [[ -e "$aside" && -e "$target" ]] &&
+    { [[ "$aside" -ef "$target" || "$temp" -ef "$target" ]] || cmp -s "$target" "$backup"; }; then
+    rm -f "$temp" "$aside"
+    exit "$code"
+  fi
   rm -f "$temp"
-  if [[ -e "$aside" ]] && [[ -e "$target" ]] && cmp -s "$target" "$backup"; then
-    rm -f "$aside"
-  elif [[ -e "$aside" ]]; then
+  if [[ -e "$aside" ]]; then
     if place_compose_file_if_free "$aside" "$target"; then
       rm -f "$aside"
     else
@@ -2765,7 +2772,8 @@ update_formbricks() {
   echo "🔄 Updating Formbricks..."
   cd formbricks
 
-  report_compose_file_left_aside docker-compose.yml || exit 1
+  report_compose_file_left_aside docker-compose.yml compose.override.yml compose.override.yaml \
+    docker-compose.override.yml docker-compose.override.yaml || exit 1
 
   local compose_services
   if ! compose_services=$(sudo docker compose config --services); then
