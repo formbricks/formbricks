@@ -154,8 +154,8 @@ describe("revokeUserSessionsExcept", () => {
   // A failed connect rejects every pending store call with one error object: each caller still gets its own set.
   test("hands each concurrent caller its own sessions when they fail on one shared error", async () => {
     // Both store calls stay pending until the one connect fails. user_b reads its sessions only once
-    // user_a's call is pending, because vitest never settles a second in-flight `import()` of a mocked
-    // module (the helper imports `auth` dynamically).
+    // user_a's call is pending: a second in-flight `import()` of a mocked module can hang in vitest,
+    // timing the test out (the helper imports `auth` dynamically).
     const sharedError = new Error("connect failed");
     let failConnect = () => {};
     const connect = new Promise<never>((_resolve, reject) => {
