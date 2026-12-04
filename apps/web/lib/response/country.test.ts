@@ -65,7 +65,7 @@ describe("keepCountryCode", () => {
   });
 
   test("leaves meta without a country as it is", () => {
-    const meta = { source: "api" };
+    const meta: { country?: string; source: string } = { source: "api" };
 
     expect(keepCountryCode(meta)).toBe(meta);
     expect(keepCountryCode(undefined)).toBeUndefined();
