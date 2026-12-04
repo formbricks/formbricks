@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import { WORKFLOW_SCHEDULE_LIMITS } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { resetDb } from "@/integration/reset-db";
@@ -234,6 +235,45 @@ describe("the Schedule trigger's tick (real Postgres)", () => {
     expect(await runsOf(workflowId)).toEqual([]);
     expect((await scheduleOf(workflowId))?.nextRunAt).toEqual(at("2026-12-04T09:40:00.000Z"));
     licensed.mockResolvedValue(true);
+  });
+
+  test("a firing the database refuses is logged and the tick goes on to the next schedule", async () => {
+    const refused = await seedScheduledWorkflow(at("2026-12-04T09:00:00.000Z"));
+    const next = await seedScheduledWorkflow(at("2026-12-04T09:00:20.000Z"));
+    // A row already holding the firing's key: the run's insert hits the unique constraint.
+    await prisma.workflowRun.create({
+      data: {
+        workflowId: refused.workflowId,
+        workspaceId,
+        triggerType: "schedule",
+        status: "completed",
+        idempotencyKey: "schedule:2026-12-04T09:00Z",
+        triggerPayload: {},
+      },
+    });
+
+    const result = await tick(at("2026-12-04T09:00:30.000Z"));
+
+    expect(result.started).toBe(1);
+    expect(await runsOf(next.workflowId)).toHaveLength(1);
+    // The refused firing stays due, for the next tick to try again.
+    expect((await scheduleOf(refused.workflowId))?.nextRunAt).toEqual(at("2026-12-04T09:00:00.000Z"));
+  });
+
+  test("an infrastructure error, such as an exhausted connection pool, fails the tick", async () => {
+    await seedScheduledWorkflow(at("2026-12-04T09:00:00.000Z"));
+    const exhausted = new Prisma.PrismaClientKnownRequestError("Timed out fetching a new connection", {
+      code: "P2024",
+      clientVersion: "test",
+    });
+
+    await expect(
+      runWorkflowScheduleTick({
+        now: at("2026-12-04T09:00:30.000Z"),
+        dispatch,
+        isWorkflowsEnabled: async () => Promise.reject(exhausted),
+      })
+    ).rejects.toBe(exhausted);
   });
 
   test("stops at the batch size, oldest first, and leaves the rest due for the next tick", async () => {
