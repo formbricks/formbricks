@@ -3,6 +3,7 @@
 import {
   CopyPlusIcon,
   ExternalLinkIcon,
+  GlobeIcon,
   LibraryBigIcon,
   LockIcon,
   MoreVertical,
@@ -15,6 +16,7 @@ import { EMBEDDED_FIELD_ICON_BY_DATA_TYPE } from "@/modules/embedded-data/lib/fi
 import { FieldSourceIndicator, StatusIcon } from "@/modules/embedded-data/settings/components/field-status";
 import { getDataTypeLabel } from "@/modules/embedded-data/settings/lib/field-labels";
 import { type TEmbeddedFieldWarning } from "@/modules/survey/editor/lib/embedded-field-guards";
+import { type TBrowserFieldUse } from "@/modules/survey/lib/field-use";
 import { Alert } from "@/modules/ui/components/alert";
 import { Badge } from "@/modules/ui/components/badge";
 import {
@@ -32,6 +34,11 @@ interface EmbeddedDataCardRowProps {
   libraryHref: string;
   /** What is off about this field, from `embeddedFieldWarnings`. Never a reason to refuse a save. */
   warnings: TEmbeddedFieldWarning[];
+  /**
+   * Where the respondent's browser reads this field, from `findBrowserFieldUse`, the function the server
+   * uses to decide which of an invite's values it sends (ADR 0072). Shown as the "Public value" icon.
+   */
+  browserUse: TBrowserFieldUse | null;
   onEdit: () => void;
   onPromote: () => void;
   onCloneToLocal: () => void;
@@ -58,6 +65,7 @@ export const EmbeddedDataCardRow = ({
   entry,
   libraryHref,
   warnings,
+  browserUse,
   onEdit,
   onPromote,
   onCloneToLocal,
@@ -85,6 +93,25 @@ export const EmbeddedDataCardRow = ({
         return t("workspace.embedded_data.warning_clashing_address");
       case "lockedWithoutDefault":
         return t("workspace.embedded_data.locked_without_default");
+    }
+  };
+
+  /** Where the browser reads the field, as the tooltip's sentence names it. Literal `t()` calls, as above. */
+  const describeBrowserUse = (use: TBrowserFieldUse): string => {
+    const questionIndex = "elementIndex" in use ? use.elementIndex + 1 : 0;
+    switch (use.kind) {
+      case "logic":
+        return t("workspace.embedded_data.public_value_in_logic", { questionIndex });
+      case "startLogic":
+        return t("workspace.embedded_data.public_value_in_start_logic");
+      case "showIf":
+        return t("workspace.embedded_data.public_value_in_show_if", { questionIndex });
+      case "recall":
+        return t("workspace.embedded_data.public_value_in_recall", { questionIndex });
+      case "recallWelcome":
+        return t("workspace.embedded_data.public_value_in_recall_welcome");
+      case "recallEnding":
+        return t("workspace.embedded_data.public_value_in_recall_ending");
     }
   };
 
@@ -120,6 +147,15 @@ export const EmbeddedDataCardRow = ({
               icon={LockIcon}
               iconClassName="size-3.5"
               label={t("workspace.embedded_data.locked_description")}
+            />
+          )}
+          {/* ENG-7769: on the field's row only, never where the field is picked. */}
+          {browserUse && (
+            <StatusIcon
+              icon={GlobeIcon}
+              iconClassName="size-3.5"
+              title={t("workspace.embedded_data.public_value")}
+              label={describeBrowserUse(browserUse)}
             />
           )}
         </div>
