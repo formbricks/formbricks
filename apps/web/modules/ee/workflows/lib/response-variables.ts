@@ -8,7 +8,7 @@ import {
   projectReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import type { TWorkflowResponseValueName } from "@formbricks/types/reserved-field-names";
-import type { TResponse } from "@formbricks/types/responses";
+import type { TResponse, TResponseWithQuotas } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import type { TWorkflowRunContext } from "@formbricks/workflows";
 import { trimTrailingSlashes } from "@/lib/utils/strings";
@@ -244,7 +244,8 @@ export const buildWorkflowResponseRunData = ({
   isContactsEnabled,
 }: {
   survey: Pick<TSurvey, "blocks" | "embeddedFields">;
-  response: TResponse;
+  /** With the survey invite it came from, which the shared response read leaves out (ADR 0079). */
+  response: TResponse & Pick<TResponseWithQuotas, "inviteId">;
   workspaceId: string;
   webappUrl: string;
   isContactsEnabled: boolean;

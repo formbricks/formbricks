@@ -70,6 +70,8 @@ export type TAnalysisResponse = {
    * holds; `null` or absent (unknown) keeps the current rule.
    */
   notShown?: TResponseNotShown | null;
+  /** The survey invite the response came from (ADR 0079), read with the metadata. */
+  inviteId?: string | null;
 };
 
 export type TUnmappedReport = {

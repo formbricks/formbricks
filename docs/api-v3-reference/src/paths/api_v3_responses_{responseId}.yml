@@ -3,7 +3,7 @@ get:
   summary: Get a response
   description: >
     Returns one response in the detailed view — everything the list view carries, plus `contact`,
-    `displayId`, `singleUseId`, and the stored answer map `data`.
+    `displayId`, `singleUseId`, `inviteId`, and the stored answer map `data`.
 
 
     The workspace is resolved from the response itself, so the caller cannot choose which scope it is
@@ -181,6 +181,7 @@ get:
                     userId: u_123
                   displayId: cldp1234567890123456789012
                   singleUseId: null
+                  inviteId: clin1234567890123456789012
                   data:
                     satisfaction: 4
                     signup_date: 2026-05-14
@@ -231,6 +232,7 @@ get:
                   contact: null
                   displayId: null
                   singleUseId: null
+                  inviteId: null
                   data:
                     cta_intro: clicked
     "400":

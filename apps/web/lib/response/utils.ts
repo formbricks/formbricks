@@ -264,6 +264,20 @@ const addBoundedValue = (values: Record<string, Set<string>>, key: string, value
 };
 
 /**
+ * Reserved filter entries the filter offers as typed text and "is set" only, with no list of observed
+ * values: the survey invite's ID (ADR 0079) is different on every response, so its options would be fifty
+ * random IDs, and "has an invite ID" is what the filter is for. It is also the one string entry that is
+ * not a `meta` path, which the distinct-value queries read.
+ */
+const RESERVED_FILTER_ENTRIES_WITHOUT_OBSERVED_VALUES: ReadonlySet<string> = new Set(["inviteId"]);
+
+/** The reserved filter entries that offer a list of observed values: string-typed, read from `meta`. */
+export const getReservedFilterValueEntries = (survey: TSurvey): TReservedFieldCatalogEntry[] =>
+  getReservedFilterEntries(survey).filter(
+    (entry) => entry.dataType === "string" && !RESERVED_FILTER_ENTRIES_WITHOUT_OBSERVED_VALUES.has(entry.name)
+  );
+
+/**
  * Observed values for the string-typed reserved filter fields, through the shared projection — so
  * `redactQuery` entries (url, pageReferrer) never leak query strings into the filter dropdown.
  * Number-typed entries are skipped: they get a numeric input, not an options list.
@@ -272,7 +286,7 @@ export const getResponseReservedFilterValues = (
   survey: TSurvey,
   responses: TEmbeddedValueResponse[]
 ): TSurveyMetaFieldFilter => {
-  const entries = getReservedFilterEntries(survey).filter((entry) => entry.dataType === "string");
+  const entries = getReservedFilterValueEntries(survey);
   const values: Record<string, Set<string>> = {};
 
   responses.forEach((response) => {
