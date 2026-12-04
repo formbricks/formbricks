@@ -18,6 +18,7 @@ import {
   processAuthzedScheduledReconciliationJob,
   processAuthzedSurveyAuditJob,
 } from "@/lib/authzed/scheduled-reconciliation";
+import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
 import { USAGE_TELEMETRY_DAILY_CRON_PATTERN, USAGE_TELEMETRY_TIME_ZONE } from "@/lib/telemetry/constants";
 import { processUsageTelemetryJob } from "@/lib/telemetry/process-usage-telemetry-job";
 import {
@@ -61,17 +62,6 @@ import {
   SURVEY_SCHEDULING_TIME_ZONE,
 } from "@/modules/survey/scheduling/lib/constants";
 import { processSurveySchedulingJob } from "@/modules/survey/scheduling/lib/process-survey-scheduling-job";
-
-/**
- * Adapts an app handler to the worker's override signature. The worker validates the payload against
- * the job's schema before dispatching, so this is the single place where that already-checked value is
- * narrowed — rather than one unchecked cast per job.
- */
-const toJobHandlerOverride =
-  <TData>(handler: JobHandler<TData>): NonNullable<JobHandlerOverrides[string]> =>
-  async (data, context) => {
-    await handler(data as TData, context);
-  };
 
 interface RecurringJobRegistration {
   handler: JobHandler<TGlobalScopeJobData>;

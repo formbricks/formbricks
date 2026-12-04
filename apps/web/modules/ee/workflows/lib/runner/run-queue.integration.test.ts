@@ -8,6 +8,7 @@ import {
   startJobsRuntime,
 } from "@formbricks/jobs";
 import { resetDb } from "@/integration/reset-db";
+import { toJobHandlerOverride } from "@/lib/jobs/handler-override";
 import type { WorkflowHttpCallResult } from "../http-request/send-http-request";
 import type { WorkflowRunEffects } from "./effects";
 import { createWorkflowRunJobHandler } from "./process-workflow-run-job";
@@ -88,8 +89,10 @@ describe("a workflow run on the workflow-runs queue (real Redis and Postgres)", 
       timeLimitMs: 300_000,
       now: () => new Date(),
     });
+    // Through the adapter the app registers its handlers with, so what a handler returns reaches the
+    // runtime here exactly as it does in the app.
     const overrides: JobHandlerOverrides = {
-      [ONE_SHOT_JOB_NAMES.workflowRun]: (data, context) => handler(data as never, context),
+      [ONE_SHOT_JOB_NAMES.workflowRun]: toJobHandlerOverride(handler),
     };
     const runtime = await startJobsRuntime({
       redisUrl: process.env.REDIS_URL ?? "",
