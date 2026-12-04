@@ -225,11 +225,26 @@ export interface WorkflowVersionDelegate {
 export interface WorkflowScheduleDelegate {
   upsert: (args: {
     where: { workflowId: string };
-    create: { workflowId: string; workspaceId: string; nextRunAt: Date };
-    update: { nextRunAt: Date };
+    create: { workflowId: string; workspaceId: string; nextRunAt: Date; lastRunId: string | null };
+    update: { nextRunAt: Date; lastRunId: string | null };
   }) => Promise<unknown>;
   deleteMany: (args: { where: { workflowId: string } }) => Promise<{ count: number }>;
   count: (args: { where: { workspaceId: string; workflowId: { not: string } } }) => Promise<number>;
+}
+
+/** The run lookup enable needs: a schedule's newest run that is still waiting or running. */
+export interface WorkflowScheduleRunDelegate {
+  findFirst: (args: {
+    where: {
+      workflowId: string;
+      workspaceId: string;
+      triggerType: string;
+      isDryRun: false;
+      status: { in: TWorkflowRunStatus[] };
+    };
+    orderBy: { createdAt: "desc" };
+    select: { id: true };
+  }) => Promise<{ id: string } | null>;
 }
 
 /** Delegates available inside an interactive transaction (the subset enable needs to be atomic). */
@@ -237,6 +252,7 @@ export interface WorkflowsTransaction {
   workflow: WorkflowDelegate;
   workflowVersion: WorkflowVersionDelegate;
   workflowSchedule: WorkflowScheduleDelegate;
+  workflowRun: WorkflowScheduleRunDelegate;
   /** Raw statement, for the transaction-scoped advisory lock that serializes a workspace's enables. */
   $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<number>;
 }

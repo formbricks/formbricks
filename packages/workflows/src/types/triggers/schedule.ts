@@ -14,6 +14,12 @@ export const WORKFLOW_SCHEDULE_LIMITS = {
   maxEnabledPerWorkspace: 50,
 } as const;
 
+/**
+ * Run states of a schedule's last run that keep its next firing from starting a run (ADR 0084): a
+ * schedule never has more than one run outstanding.
+ */
+export const WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES = ["queued", "running"] as const;
+
 /** Days of the week, in the order the editor shows them. */
 export const WORKFLOW_SCHEDULE_DAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export const ZWorkflowScheduleDay = z.enum(WORKFLOW_SCHEDULE_DAYS);

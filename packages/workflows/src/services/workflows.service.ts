@@ -33,7 +33,10 @@ import {
   WORKFLOW_SAMPLE_TRIGGER_SOURCE,
 } from "../types/samples";
 import { WORKFLOW_TRIGGERS } from "../types/triggers/enum";
-import { WORKFLOW_SCHEDULE_LIMITS } from "../types/triggers/schedule";
+import {
+  WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES,
+  WORKFLOW_SCHEDULE_LIMITS,
+} from "../types/triggers/schedule";
 import type {
   LastRunInclude,
   WebhookTokenIssuer,
@@ -268,7 +271,9 @@ export const workflowScheduleLimitError = (): WorkflowNotExecutableError => {
 /**
  * Inserts the schedule's row of a workflow being enabled (ADR 0083), with the next time strictly after
  * now, so enabling never starts a run. The workspace's enables are serialized by a transaction-scoped
- * advisory lock, so two enables at once can't both pass the limit of 50.
+ * advisory lock, so two enables at once can't both pass the limit of 50. A run the schedule started
+ * before it was disabled may still be waiting; it becomes the row's last run, so the next firing is
+ * skipped while it is unfinished, as if the schedule had never been off (spec 5.4).
  */
 const insertWorkflowSchedule = async (
   tx: WorkflowsTransaction,
@@ -287,10 +292,22 @@ const insertWorkflowSchedule = async (
   if (enabled >= WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace) throw workflowScheduleLimitError();
 
   const nextRunAt = getNextScheduledTime(trigger.config, now);
+  const unfinished = await tx.workflowRun.findFirst({
+    where: {
+      workflowId,
+      workspaceId,
+      triggerType: WORKFLOW_TRIGGERS.SCHEDULE,
+      isDryRun: false,
+      status: { in: [...WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES] },
+    },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  const lastRunId = unfinished?.id ?? null;
   await tx.workflowSchedule.upsert({
     where: { workflowId },
-    create: { workflowId, workspaceId, nextRunAt },
-    update: { nextRunAt },
+    create: { workflowId, workspaceId, nextRunAt, lastRunId },
+    update: { nextRunAt, lastRunId },
   });
 };
 

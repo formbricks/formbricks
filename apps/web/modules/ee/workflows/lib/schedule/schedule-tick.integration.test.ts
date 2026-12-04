@@ -308,6 +308,52 @@ describe("enabling and disabling a Schedule workflow (real Postgres)", () => {
     expect(await scheduleOf(workflowId)).toBeNull();
   });
 
+  test("a run still waiting after disable keeps blocking the schedule once it is enabled again", async () => {
+    const workflowId = await createDraft();
+    await enable(workflowId);
+    const firstDueAt = (await scheduleOf(workflowId))!.nextRunAt;
+    await tick(new Date(firstDueAt.getTime() + 10_000));
+    const [waiting] = await runsOf(workflowId);
+    expect(waiting.status).toBe("queued");
+    // A Test run is never a schedule's run, so it doesn't block.
+    await prisma.workflowRun.create({
+      data: {
+        workflowId,
+        workspaceId,
+        triggerType: "schedule",
+        isDryRun: true,
+        status: "queued",
+        triggerPayload: waiting.triggerPayload as never,
+      },
+    });
+
+    await service.disableWorkflow({ workflowId, workspaceId });
+    await enable(workflowId);
+
+    expect((await scheduleOf(workflowId))?.lastRunId).toBe(waiting.id);
+    // The test's clock ran ahead of the real one; the next firing is the one after the waiting run's.
+    const nextDueAt = new Date(firstDueAt.getTime() + 10 * MINUTE);
+    await prisma.workflowSchedule.update({ where: { workflowId }, data: { nextRunAt: nextDueAt } });
+    await tick(new Date(nextDueAt.getTime() + 10_000));
+    const live = (await runsOf(workflowId)).filter((run) => !run.isDryRun);
+    expect(live.map((run) => run.status)).toEqual(["queued", "skipped"]);
+    expect(live[1].triggerPayload).toMatchObject({ skip: { reason: "previous_run_unfinished" } });
+  });
+
+  test("enable after a finished schedule run leaves the schedule free to start the next run", async () => {
+    const workflowId = await createDraft();
+    await enable(workflowId);
+    const firstDueAt = (await scheduleOf(workflowId))!.nextRunAt;
+    await tick(new Date(firstDueAt.getTime() + 10_000));
+    const [finished] = await runsOf(workflowId);
+    await prisma.workflowRun.update({ where: { id: finished.id }, data: { status: "completed" } });
+
+    await service.disableWorkflow({ workflowId, workspaceId });
+    await enable(workflowId);
+
+    expect((await scheduleOf(workflowId))?.lastRunId).toBeNull();
+  });
+
   test("deleting the workflow deletes its schedule", async () => {
     const workflowId = await createDraft();
     await enable(workflowId);

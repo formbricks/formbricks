@@ -84,6 +84,7 @@ const prisma: WorkflowsDb = {
       workflow,
       workflowVersion,
       workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+      workflowRun: { findFirst: vi.fn(() => Promise.resolve(null)) },
       $executeRaw: vi.fn(),
     }),
 };

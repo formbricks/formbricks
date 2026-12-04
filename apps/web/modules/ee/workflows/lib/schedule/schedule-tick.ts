@@ -5,6 +5,7 @@ import {
   type TScheduleTriggerConfig,
   type TWorkflowScheduleSkip,
   type TWorkflowTriggerRunPayload,
+  WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES,
   WORKFLOW_TRIGGERS,
   summarizeMissedFirings,
   toScheduleVariables,
@@ -15,8 +16,7 @@ import { type DispatchWorkflowRun, dispatchWorkflowRunViaJobs } from "../runner/
 import { markWorkflowRunDispatched } from "../runner/mark-dispatched";
 import { WORKFLOW_SCHEDULE_TICK_BATCH_SIZE, WORKFLOW_SCHEDULE_TICK_TIME_BUDGET_MS } from "./constants";
 
-/** Run states that keep a schedule's next firing from starting a run (ADR 0084). */
-const UNFINISHED_RUN_STATUSES = new Set(["queued", "running"]);
+const UNFINISHED_RUN_STATUSES: ReadonlySet<string> = new Set(WORKFLOW_SCHEDULE_BLOCKING_RUN_STATUSES);
 
 /** `schedule:` and the scheduled time in UTC to the minute: one run per firing (spec 5.4). */
 export const toScheduleIdempotencyKey = (scheduledAt: Date): string =>
