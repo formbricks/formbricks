@@ -164,6 +164,9 @@
           "write": "書き込み"
         },
         "needs_permission": "{permission}が必要です:{level}。",
+        "permission_notes": {
+          "invites": "招待リンクは書き込み権限がある場合にのみ表示されます。"
+        },
         "permissions": {
           "access_settings": "アクセス設定",
           "action_classes": "アクションクラス",

@@ -164,6 +164,9 @@
           "write": "Yazma"
         },
         "needs_permission": "{permission} izni gerekiyor: {level}.",
+        "permission_notes": {
+          "invites": "Davet bağlantıları yalnızca Yazma izniyle gösterilir."
+        },
         "permissions": {
           "access_settings": "Erişim ayarları",
           "action_classes": "Eylem sınıfları",

@@ -141,6 +141,7 @@ checksums:
     auth/oauth/grant/levels/read: 2494ca23d10e5b6381eb271aceeb5270
     auth/oauth/grant/levels/write: 0c8cd5e85bbf4a4ef271c6df37736df3
     auth/oauth/grant/needs_permission: 3710e1b356dee91e6edee25ba873bc58
+    auth/oauth/grant/permission_notes/invites: 4dcec6088fa2f9d80439581b53c8dd7a
     auth/oauth/grant/permissions/access_settings: 5e3d46795ff47e27f5b47e6e574e98ae
     auth/oauth/grant/permissions/action_classes: d39a46cfc678e85ff2fe52cfc2aa5912
     auth/oauth/grant/permissions/charts: 1da4564d89264c89de4ed28d7451b43e

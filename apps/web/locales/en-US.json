@@ -164,6 +164,9 @@
           "write": "Write"
         },
         "needs_permission": "Needs {permission}: {level}.",
+        "permission_notes": {
+          "invites": "Invite links are shown only with Write."
+        },
         "permissions": {
           "access_settings": "Access settings",
           "action_classes": "Action classes",
