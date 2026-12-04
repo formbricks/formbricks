@@ -349,7 +349,14 @@ describe("ZV3CreateSurveyBody", () => {
     test("says when the element type takes no rules", () => {
       const signature = { id: "sig", type: "signature", headline: { "en-US": "Sign" }, required: true };
       expect(ruleTypeIssue(withRule(signature, "minLength2"))?.reason).toBe(
-        "Unknown validation rule type 'minLength2'. A signature element takes: no validation rules"
+        "Unknown validation rule type 'minLength2'. A signature element takes no validation rules"
+      );
+    });
+
+    test("echoes at most 64 characters of an unknown rule type", () => {
+      const reason = ruleTypeIssue(withRule(ranking, "x".repeat(5000)))?.reason;
+      expect(reason).toBe(
+        `Unknown validation rule type '${"x".repeat(64)}…'. A ranking element takes: minRanked, maxRanked, rankAll`
       );
     });
 

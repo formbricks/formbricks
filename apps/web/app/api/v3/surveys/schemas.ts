@@ -874,6 +874,9 @@ const KNOWN_VALIDATION_RULE_TYPES = new Set<string>(ZValidationRuleType.options)
  * agent that guessed `maxRanks` learns `maxRanked` instead of reading the whole enum. Known types are
  * left to the schema.
  */
+/** Characters of an unknown rule `type` echoed back in its error. */
+const ECHOED_RULE_TYPE_MAX = 64;
+
 function addUnknownRuleTypeIssue(
   rule: unknown,
   elementType: unknown,
@@ -883,18 +886,20 @@ function addUnknownRuleTypeIssue(
   if (!isPlainObject(rule) || typeof rule.type !== "string" || KNOWN_VALIDATION_RULE_TYPES.has(rule.type)) {
     return;
   }
-  const ruleType = rule.type;
+  // The echo is cut: the type is caller text, and the reason only needs enough of it to be recognised.
+  const ruleType =
+    rule.type.length > ECHOED_RULE_TYPE_MAX ? `${rule.type.slice(0, ECHOED_RULE_TYPE_MAX)}…` : rule.type;
   const applicable =
     typeof elementType === "string" && Object.hasOwn(APPLICABLE_RULES, elementType)
       ? APPLICABLE_RULES[elementType]
       : undefined;
-  const allowed = applicable?.length ? applicable.join(", ") : "no validation rules";
-  issues.push(() => ({
-    name: `${path}.type`,
-    reason: applicable
-      ? `Unknown validation rule type '${ruleType}'. A ${String(elementType)} element takes: ${allowed}`
-      : `Unknown validation rule type '${ruleType}'. Rule types: ${ZValidationRuleType.options.join(", ")}`,
-  }));
+  const lead = `Unknown validation rule type '${ruleType}'.`;
+  const reason = (() => {
+    if (!applicable) return `${lead} Rule types: ${ZValidationRuleType.options.join(", ")}`;
+    if (applicable.length === 0) return `${lead} A ${String(elementType)} element takes no validation rules`;
+    return `${lead} A ${String(elementType)} element takes: ${applicable.join(", ")}`;
+  })();
+  issues.push(() => ({ name: `${path}.type`, reason }));
 }
 
 function validateValidation(
