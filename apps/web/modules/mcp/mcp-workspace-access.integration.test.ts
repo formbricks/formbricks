@@ -1,5 +1,5 @@
 import { NextRequest } from "next/server";
-import { beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { PATCH as patchGrant } from "@/app/api/internal/mcp-grants/[clientId]/route";
 import { GET as listGrants } from "@/app/api/internal/mcp-grants/route";
@@ -455,6 +455,79 @@ describe("organization & workspace access on MCP calls", () => {
         .contactDirectoryId
     ).toBe(directory.id);
   }, 120_000);
+
+  // ENG-7746: a directory with no workspaces that still holds contents gives write on all of them to the
+  // workspace linked into it, so only access covering the whole organization may link one: for a grant,
+  // one selecting the whole organization whose user is an Owner or Manager. Only those roles hold Contact
+  // directories write at all, and only whole-organization grants may carry it (`MCP_WHOLE_ORGANIZATION_
+  // PERMISSIONS`), so the check that matters here is SpiceDB's `organization.manage` under the grant's reach.
+  describe("linking into a directory with no workspaces", () => {
+    /** A directory of acme with no workspaces that keeps a contact, as an unlink leaves it. */
+    const workspacelessDirectoryWithContact = async () => {
+      const directory = await prisma.contactDirectory.create({
+        data: { organizationId: setup.acmeId, name: `No workspaces ${Date.now()}`, matchingKey: "email" },
+        select: { id: true },
+      });
+      await prisma.contact.create({
+        data: { workspaceId: setup.outside.workspaceId, directoryId: directory.id },
+      });
+      return directory.id;
+    };
+    const linkInside = (contactDirectoryId: string) =>
+      callMcpTool({ accessToken: setup.accessToken }, "link_workspace_to_contact_directory", {
+        contactDirectoryId,
+        workspaceId: setup.inside.workspaceId,
+      });
+    const directoryOfInside = async () =>
+      (await prisma.workspace.findUniqueOrThrow({ where: { id: setup.inside.workspaceId } }))
+        .contactDirectoryId;
+
+    let insideDirectory: string | null = null;
+    beforeEach(async () => {
+      // `inside` leaves its directory for the test and goes back to it after, as other tests expect it.
+      insideDirectory = await directoryOfInside();
+      await prisma.workspace.update({
+        where: { id: setup.inside.workspaceId },
+        data: { contactDirectoryId: null },
+      });
+    });
+    afterEach(async () => {
+      await prisma.workspace.update({
+        where: { id: setup.inside.workspaceId },
+        data: { contactDirectoryId: insideDirectory },
+      });
+    });
+
+    test("an Owner's grant selecting one workspace can't link into one that holds contacts", async () => {
+      // The grant can't carry Contact directories write, so the tool refuses before the operation runs.
+      await setAccess(
+        setup,
+        { access: "workspaces", workspaceIds: [setup.inside.workspaceId] },
+        { contactDirectories: "write" }
+      );
+      const populated = await workspacelessDirectoryWithContact();
+
+      const refused = await linkInside(populated);
+
+      expect(refused.result?.isError, toolText(refused)).toBe(true);
+      expect(problemOf(refused)).toMatchObject({ status: 403, code: "forbidden" });
+      expect(await directoryOfInside()).toBeNull();
+    }, 120_000);
+
+    test("an Owner's grant selecting the whole organization links into one that holds contacts", async () => {
+      await setAccess(
+        setup,
+        { access: "organizations", organizationIds: [setup.acmeId] },
+        { contactDirectories: "write" }
+      );
+      const populated = await workspacelessDirectoryWithContact();
+
+      const linked = await linkInside(populated);
+
+      expect(succeeded(linked), toolText(linked)).toBe(true);
+      expect(await directoryOfInside()).toBe(populated);
+    }, 120_000);
+  });
 
   test("an id outside the grant answers exactly as a made-up one", async () => {
     await setAccess(setup, { access: "workspaces", workspaceIds: [setup.inside.workspaceId] });
