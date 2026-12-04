@@ -32,7 +32,7 @@ export const answeredAt = (response: Response): number | null => {
  * change, delivered late (a prefetched render, say), is older and can't put the old status back. The same
  * ordering holds the other way: a response answered before the entry's `readAt` is older than the status
  * it holds (a page read after the change), so it writes nothing. No entry, no write either: the status is
- * seeded from the page, and a response can't stand in for the whole of it. When when the server answered
+ * seeded from the page, and a response can't stand in for the whole of it. When the time the server answered
  * is unknown (`null`), the change is the newest thing this client knows of, so it is written, and `readAt`
  * stays as it was.
  */
