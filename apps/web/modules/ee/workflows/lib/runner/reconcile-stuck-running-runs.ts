@@ -1,20 +1,34 @@
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import { logger } from "@formbricks/logger";
+import { env } from "@/lib/env";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { captureWorkflowRunFailed } from "@/modules/ee/workflows/lib/analytics/run-failure";
 import { toJsonRecord } from "./json-record";
 import {
+  WORKFLOW_RUN_ORPHAN_MAX_AGE_MS,
   WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
-  WORKFLOW_RUN_STUCK_RUNNING_MAX_AGE_MS,
   WORKFLOW_TEST_RUN_INTERRUPTED_MAX_AGE_MS,
 } from "./reconcile-constants";
+import {
+  WORKFLOW_HTTP_REQUEST_STUCK_SENDING_ERROR,
+  WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR,
+  WORKFLOW_RUN_INTERRUPTED_ERROR,
+  WORKFLOW_RUN_TIME_LIMIT_ERROR,
+  getWorkflowStepInterruptedError,
+} from "./run-errors";
+import { WORKFLOW_HTTP_REQUEST_STUCK_SENDING_MAX_AGE_MS, WORKFLOW_RUN_DEADLINE_GRACE_MS } from "./run-limits";
+import { recordWorkflowRunInterruptedFailure, recordWorkflowRunTimeLimitFailure } from "./run-metrics";
 
 interface ReconcileStuckRunningWorkflowRunsInput {
   /** Injected clock for deterministic staleness-threshold tests; defaults to wall-clock. */
   now?: Date;
   logContext?: Record<string, unknown>;
 }
+
+/** A step row a "Don't wait" HTTP request handed to its own job: the job owns it, not the run. */
+const isHandedOffStep = (step: { stepType: string; output: unknown }): boolean =>
+  step.stepType === "http_request" && toJsonRecord(step.output).mode === "dont_wait";
 
 export interface ReconcileStuckRunningWorkflowRunsResult {
   scanned: number;
@@ -23,56 +37,42 @@ export interface ReconcileStuckRunningWorkflowRunsResult {
 }
 
 /**
- * Periodic reconciler for the **execution-side orphan**: a `WorkflowRun` stuck `running` after the
- * executor crashed/stalled between claiming a step (`WorkflowRunLog` row → `running`, written BEFORE
- * the send) and recording its result. Once that happens the run is wedged: every BullMQ redelivery
- * sees the `running` step row and bails (`STEP_BAIL`, at-most-once — never re-send), the job completes
- * without error so no retry fires, and nothing moves the run to a terminal state. This is the
- * "future orphan-reconciler" the executor defers to (see `process-workflow-run-job.ts`).
+ * Periodic reconciler for the **execution-side orphan** (ADR 0088): a real run still `running` 2 minutes
+ * after its deadline (`startedAt` + `WORKFLOW_RUN_TIME_LIMIT_MS` + `WORKFLOW_RUN_DEADLINE_GRACE_MS`). A
+ * live run checks its deadline before each step and an HTTP try ends at it, so by then no owner can be
+ * racing: its server died mid-step, or it was handed over and never picked up again.
  *
- * - **Staleness by `updatedAt`, not `startedAt`:** the executor never touches the run row between the
- *   claim and the terminal write, and a non-final failure bumps `updatedAt` while keeping status
- *   `running`. So "`running` with no `updatedAt` movement for `WORKFLOW_RUN_STUCK_RUNNING_MAX_AGE_MS`"
- *   means no executor activity at all — including no in-flight retry (the whole attempts×backoff
- *   window is ≲1 min, far inside the 1h threshold), so no live owner can be racing.
- * - **Recover, don't resume:** a stuck run cannot be re-run — its `running` step rows block every
- *   claim path (a `running` step bails; after this sweep a `skipped` step matches no re-claim
- *   condition either). The send may or may not have gone out, so we surface the failure rather than
- *   guess. Recovery = mark the run `failed` (distinct error) so redeliveries no-op on the executor's
- *   pre-claim terminal-status check.
- * - **Steps → `skipped`, never `failed`:** the executor re-claims a `failed` step and re-sends it, so
- *   `failed` here would re-arm a double-send and break at-most-once. `skipped` records "outcome
- *   unknown, not retried" and matches no claim path.
- * - **Run-first, then steps:** the run is claimed-for-failure with a status-guarded `updateMany`
- *   (`status: "running"`); only when we win (`count > 0`) do we touch its steps — so we never skip
- *   the steps of a run a live owner still holds. A crash between the two writes leaves a `failed` run
- *   with `running` step rows: cosmetic only, since the terminal-status guard makes those steps
- *   unreachable forever.
- * - **Benign overwrite race:** `sendOwnedStep` finalizes a step with an unconditional write by
- *   `(runId, stepId)`. If an impossibly-slow owner finalizes a step *after* we skipped it, its true
- *   outcome overwrites our `skipped` — harmless, and combined with the guarded run terminal writes
- *   (which reject clobbering a `failed` run) every interleaving still yields zero double-sends.
- * - **`data.steps` mirror not reconstructed:** the run's denormalized step mirror is left as-is; the
- *   authoritative per-step record is the `WorkflowRunLog` rows this sweep marks `skipped`.
- * - **Bounded / isolated:** one batch per tick, oldest-first; one run's failure is logged and skipped
- *   so it never aborts the sweep. Running-state cardinality is tiny, so a backlog is not expected.
+ * - **Which error:** "The run was interrupted while a step was in progress" when a step of the run began
+ *   and never finished (a `running` row other than a "Don't wait" request, which its job owns), otherwise
+ *   "Run time limit reached".
+ * - **Recover, don't resume:** a step in progress may have sent its email or call, so it is never run
+ *   again. It is marked `skipped` with `outcomeUnknown: true` in its output ("Outcome unknown" in run
+ *   detail) and an error that says what may have happened. `skipped` matches no claim path, where
+ *   `failed` would re-arm a send.
+ * - **Run first, then steps, in one transaction per run:** the run is claimed for failure with a
+ *   status-guarded write; only when that wins are its steps touched, and a run that can't be written rolls
+ *   back alone and stays eligible for the next sweep.
+ * - **A run this job failed stops at its next step**, because the runner checks the run's status there.
+ * - **Bounded / isolated:** one batch per tick, oldest start first. Running-state cardinality is tiny.
  */
 export const reconcileStuckRunningWorkflowRuns = async ({
   now = new Date(),
   logContext,
-}: ReconcileStuckRunningWorkflowRunsInput): Promise<ReconcileStuckRunningWorkflowRunsResult> => {
-  const staleThreshold = new Date(now.getTime() - WORKFLOW_RUN_STUCK_RUNNING_MAX_AGE_MS);
+  timeLimitMs = env.WORKFLOW_RUN_TIME_LIMIT_MS,
+}: ReconcileStuckRunningWorkflowRunsInput & {
+  timeLimitMs?: number;
+}): Promise<ReconcileStuckRunningWorkflowRunsResult> => {
+  const staleThreshold = new Date(now.getTime() - timeLimitMs - WORKFLOW_RUN_DEADLINE_GRACE_MS);
 
-  // Index-assisted by @@index([status, createdAt]) on the `status = 'running'` prefix; running-state
-  // cardinality is tiny (executions are seconds long), so the residual `updatedAt` filter + sort are
-  // cheap. Oldest first so the longest-stuck runs are surfaced first.
+  // On the `status = 'running'` prefix of @@index([status, createdAt]); the set is tiny. A run claimed
+  // by a release that wrote no `startedAt` is judged by its last write.
   const stuck = await prisma.workflowRun.findMany({
     where: {
       status: "running",
       isDryRun: false,
-      updatedAt: { lt: staleThreshold },
+      OR: [{ startedAt: { lt: staleThreshold } }, { startedAt: null, updatedAt: { lt: staleThreshold } }],
     },
-    orderBy: { updatedAt: "asc" },
+    orderBy: { startedAt: "asc" },
     take: WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
     select: {
       id: true,
@@ -83,6 +83,7 @@ export const reconcileStuckRunningWorkflowRuns = async ({
       // Only for the failure analytics below; the recovery itself needs neither.
       triggerType: true,
       attempt: true,
+      logs: { where: { status: "running" }, select: { id: true, stepType: true, output: true } },
     },
   });
 
@@ -96,59 +97,64 @@ export const reconcileStuckRunningWorkflowRuns = async ({
       workflowId: run.workflowId,
       workspaceId: run.workspaceId,
     };
+    const inProgress = run.logs.filter((step) => !isHandedOffStep(step));
+    const interrupted = inProgress.length > 0;
 
     try {
-      // Claim-for-failure, tenant- and status-guarded: only a run still `running` is ours to recover.
-      // A 0-row result means the owner finalized it between the scan and here — leave its verdict alone.
-      const failed = await prisma.workflowRun.updateMany({
-        where: { id: run.id, workspaceId: run.workspaceId, status: "running" },
-        data: {
-          status: "failed",
-          error: "Workflow run was abandoned mid-execution (stale running) and recovered by the reconciler",
-          lastErrorAt: now,
-          finishedAt: now,
-        },
+      const skipped = await prisma.$transaction(async (tx) => {
+        // Tenant- and status-guarded: only a run still `running` is ours to recover.
+        const failed = await tx.workflowRun.updateMany({
+          where: { id: run.id, workspaceId: run.workspaceId, status: "running" },
+          data: {
+            status: "failed",
+            error: interrupted ? WORKFLOW_RUN_INTERRUPTED_ERROR : WORKFLOW_RUN_TIME_LIMIT_ERROR,
+            lastErrorAt: now,
+            finishedAt: now,
+          },
+        });
+        if (failed.count === 0) return null;
+        let count = 0;
+        for (const step of inProgress) {
+          const written = await tx.workflowRunLog.updateMany({
+            where: { id: step.id, status: "running" },
+            data: {
+              status: "skipped",
+              error: getWorkflowStepInterruptedError(step.stepType),
+              output: { ...toJsonRecord(step.output), outcomeUnknown: true } as Prisma.InputJsonObject,
+              finishedAt: now,
+            },
+          });
+          count += written.count;
+        }
+        return count;
       });
-
-      if (failed.count === 0) {
-        continue;
-      }
+      if (skipped === null) continue;
 
       recovered += 1;
+      stepsSkipped += skipped;
+      if (interrupted) recordWorkflowRunInterruptedFailure();
+      else recordWorkflowRunTimeLimitFailure("repair");
 
-      // This reconciler is one of the three writers of a terminal `failed`, so it reports the
-      // failure like the runner does (ENG-2851) — otherwise a pod that died mid-step would show up
-      // in the snapshot's `runs_24h_failed` and in no `workflow_run_failed` event.
+      // This reconciler is one of the writers of a terminal `failed`, so it reports the failure like the
+      // runner does (ENG-2851).
       await captureWorkflowRunFailed({
         runId: run.id,
         workflowId: run.workflowId,
         workspaceId: run.workspaceId,
         triggerType: run.triggerType,
-        errorKind: "abandoned_mid_execution",
+        errorKind: interrupted ? "interrupted" : "time_limit",
         attempt: run.attempt,
       });
-
-      // Only after we own the failure: flip the orphaned in-flight steps to `skipped` (never `failed`,
-      // which the executor would re-claim and re-send). 0 is legitimate — a crash before the first
-      // step was ever claimed leaves no `running` step rows.
-      const skipped = await prisma.workflowRunLog.updateMany({
-        where: { runId: run.id, status: "running" },
-        data: {
-          status: "skipped",
-          error: "Step outcome unknown: run abandoned mid-execution; not retried (at-most-once)",
-          finishedAt: now,
-        },
-      });
-      stepsSkipped += skipped.count;
 
       logger.warn(
         {
           ...runLogContext,
           startedAt: run.startedAt,
           updatedAt: run.updatedAt,
-          stepsSkipped: skipped.count,
+          stepsSkipped: skipped,
+          interrupted,
         },
-        "Stuck running workflow run recovered; marked failed"
+        "Workflow run still running after its deadline; marked failed"
       );
     } catch (error) {
       // Isolate per run: a single recovery failure must not abort the sweep; the next tick retries.
@@ -159,32 +165,41 @@ export const reconcileStuckRunningWorkflowRuns = async ({
   return { scanned: stuck.length, recovered, stepsSkipped };
 };
 
-const STUCK_SENDING_ERROR =
-  "The HTTP request was still sending after an hour and was marked failed; it may or may not have reached its target";
-
 /**
- * The 1-hour rule for "Don't wait" HTTP requests (ENG-7179, ADR 0047): a step still `running` with
- * `delivery: "sending"` an hour after it started — its job was lost to a crash, or dropped by an older
- * worker during a rolling upgrade — is marked `failed` on its own row. The run is left alone (it
- * finished long ago, and a "Don't wait" call never fails it). Each write is guarded on `running`, so a
- * job that finishes in between keeps its own outcome; the job in turn only writes a row still
- * `running`, so a late job never overwrites this one. Served by `@@index([status, startedAt])`.
+ * "Don't wait" HTTP requests still sending (ENG-7179, ADR 0047, 0088), on their own row only; the run
+ * is left alone (a "Don't wait" call never fails it):
+ * - one still `sending` 10 minutes after it got its slot (`deliveryStartedAt`, stamped by its job just
+ *   before it sends) is marked failed, "may or may not have reached its target": its job died mid-send.
+ *   Its 4 tries of 30 seconds end after about 2 minutes. Counting from the slot keeps a request that only
+ *   waited behind the cap from being reported as possibly sent.
+ * - one that never got a slot and was handed off 24 hours ago is marked failed unsent: its job was lost
+ *   while it waited.
+ * Each write is guarded on `running`, so a job that finishes in between keeps its own outcome. The JSON
+ * stamp is compared in SQL, so the query picks exactly these rows; `startedAt` (never later than the
+ * stamp) narrows it on @@index([status, startedAt]).
  */
 export const failStuckSendingHttpRequests = async ({
   now = new Date(),
   logContext,
 }: ReconcileStuckRunningWorkflowRunsInput): Promise<{ scanned: number; failed: number }> => {
-  const stuck = await prisma.workflowRunLog.findMany({
-    where: {
-      status: "running",
-      stepType: "http_request",
-      startedAt: { lt: new Date(now.getTime() - WORKFLOW_RUN_STUCK_RUNNING_MAX_AGE_MS) },
-      output: { path: ["delivery"], equals: "sending" },
-    },
-    orderBy: { startedAt: "asc" },
-    take: WORKFLOW_RUN_RECONCILE_BATCH_SIZE,
-    select: { id: true, runId: true, stepId: true, output: true },
-  });
+  const slotThreshold = new Date(now.getTime() - WORKFLOW_HTTP_REQUEST_STUCK_SENDING_MAX_AGE_MS);
+  const waitThreshold = new Date(now.getTime() - WORKFLOW_RUN_ORPHAN_MAX_AGE_MS);
+  const stuck = await prisma.$queryRaw<
+    { id: string; runId: string; stepId: string; output: unknown; hasSlot: boolean }[]
+  >`
+    SELECT "id", "runId", "stepId", "output", ("output"->>'deliveryStartedAt') IS NOT NULL AS "hasSlot"
+    FROM "WorkflowRunLog"
+    WHERE "status" = 'running'
+      AND "stepType" = 'http_request'
+      AND "startedAt" < ${slotThreshold}
+      AND "output"->>'delivery' = 'sending'
+      AND (
+        (("output"->>'deliveryStartedAt') IS NOT NULL
+          AND ("output"->>'deliveryStartedAt')::timestamptz < ${slotThreshold})
+        OR (("output"->>'deliveryStartedAt') IS NULL AND "startedAt" < ${waitThreshold})
+      )
+    ORDER BY "startedAt" ASC
+    LIMIT ${WORKFLOW_RUN_RECONCILE_BATCH_SIZE}`;
 
   let failed = 0;
   for (const row of stuck) {
@@ -194,9 +209,11 @@ export const failStuckSendingHttpRequests = async ({
         where: { id: row.id, status: "running" },
         data: {
           status: "failed",
-          error: STUCK_SENDING_ERROR,
+          error: row.hasSlot
+            ? WORKFLOW_HTTP_REQUEST_STUCK_SENDING_ERROR
+            : WORKFLOW_HTTP_REQUEST_WAITED_TOO_LONG_ERROR,
           finishedAt: now,
-          output: { ...output, delivery: "failed" },
+          output: { ...output, delivery: "failed" } as Prisma.InputJsonObject,
         },
       });
       failed += written.count;
