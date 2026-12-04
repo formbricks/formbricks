@@ -15,6 +15,7 @@ import {
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
+  BrandKitReplacementInvalidError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
 import {
@@ -561,5 +562,118 @@ describe("deleteBrandKit", () => {
     vi.mocked(prisma.brandKit.delete).mockRejectedValue(error);
 
     await expect(deleteBrandKit("org-1", "kit-1")).rejects.toBe(error);
+  });
+
+  describe("with a replacement kit", () => {
+    beforeEach(() => {
+      prisma.$queryRaw.mockResolvedValue([{ id: "kit-1" }, { id: "kit-2" }]);
+      vi.mocked(prisma.survey.groupBy).mockResolvedValue([
+        { workspaceId: "ws-1" },
+        { workspaceId: "ws-2" },
+      ] as never);
+      vi.mocked(prisma.workspace.findMany).mockResolvedValue([{ id: "ws-2" }, { id: "ws-3" }] as never);
+      vi.mocked(prisma.brandKit.findUniqueOrThrow)
+        .mockResolvedValueOnce(deletedRow as never)
+        .mockResolvedValueOnce({ availability: "workspaces" } as never);
+      vi.mocked(prisma.survey.updateMany).mockResolvedValue({ count: 400 });
+      vi.mocked(prisma.workspace.updateMany).mockResolvedValue({ count: 2 });
+      vi.mocked(prisma.organization.updateMany).mockResolvedValue({ count: 1 });
+    });
+
+    test("moves the surveys, Workspace defaults and Organization default in one statement each, then deletes", async () => {
+      const result = await deleteBrandKit("org-1", "kit-1", "kit-2");
+
+      expect(result).toEqual({
+        name: "AEG",
+        styling: { allowStyleOverwrite: true },
+        logo: null,
+        replacement: {
+          brandKitId: "kit-2",
+          surveysMoved: 400,
+          workspacesMoved: 2,
+          organizationDefaultMoved: true,
+        },
+      });
+      expect(prisma.survey.updateMany).toHaveBeenCalledWith({
+        where: { brandKitId: "kit-1" },
+        data: { brandKitId: "kit-2" },
+      });
+      expect(prisma.workspace.updateMany).toHaveBeenCalledWith({
+        where: { defaultBrandKitId: "kit-1" },
+        data: { defaultBrandKitId: "kit-2" },
+      });
+      expect(prisma.organization.updateMany).toHaveBeenCalledWith({
+        where: { id: "org-1", defaultBrandKitId: "kit-1" },
+        data: { defaultBrandKitId: "kit-2" },
+      });
+      expect(readUsage).not.toHaveBeenCalled();
+      expect(prisma.brandKit.delete).toHaveBeenCalledWith({ where: { id: "kit-1" } });
+      expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith("kit-1", ["ws-1/public/logo.png"]);
+    });
+
+    test("makes a kit available in selected workspaces available in every workspace that moved to it, and projects it", async () => {
+      await deleteBrandKit("org-1", "kit-1", "kit-2");
+
+      expect(prisma.brandKitWorkspace.createMany).toHaveBeenCalledWith({
+        data: [
+          { brandKitId: "kit-2", workspaceId: "ws-1" },
+          { brandKitId: "kit-2", workspaceId: "ws-2" },
+          { brandKitId: "kit-2", workspaceId: "ws-3" },
+        ],
+        skipDuplicates: true,
+      });
+      expect(projectBrandKitsAfterCommit).toHaveBeenCalledWith(["kit-2"]);
+      expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit-2");
+    });
+
+    test("leaves the availability of a kit available in all workspaces alone, but drops its caches", async () => {
+      vi.mocked(prisma.brandKit.findUniqueOrThrow)
+        .mockReset()
+        .mockResolvedValueOnce(deletedRow as never)
+        .mockResolvedValueOnce({ availability: "all" } as never);
+
+      await deleteBrandKit("org-1", "kit-1", "kit-2");
+
+      expect(prisma.brandKitWorkspace.createMany).not.toHaveBeenCalled();
+      expect(projectBrandKitsAfterCommit).not.toHaveBeenCalled();
+      expect(invalidateBrandKitCaches).toHaveBeenCalledWith("kit-2");
+    });
+
+    test("locks both kits in id order, whichever is the replacement", async () => {
+      await deleteBrandKit("org-1", "kit-2", "kit-1");
+
+      const [strings, ...values] = prisma.$queryRaw.mock.calls[0] as unknown as [
+        TemplateStringsArray,
+        ...unknown[],
+      ];
+      expect(strings.join("?")).toMatch(/ORDER BY "id"\s+FOR UPDATE/);
+      expect(JSON.stringify(values)).toContain("kit-2");
+      expect(JSON.stringify(values)).toContain("kit-1");
+    });
+
+    test("a replacement of another organization is refused and nothing moves", async () => {
+      prisma.$queryRaw.mockResolvedValue([{ id: "kit-1" }]);
+
+      await expect(deleteBrandKit("org-1", "kit-1", "kit-other")).rejects.toBeInstanceOf(
+        BrandKitReplacementInvalidError
+      );
+      expect(prisma.survey.updateMany).not.toHaveBeenCalled();
+      expect(prisma.brandKit.delete).not.toHaveBeenCalled();
+      expect(invalidateBrandKitCaches).not.toHaveBeenCalled();
+    });
+
+    test("the kit itself is not a replacement, and nothing is locked", async () => {
+      await expect(deleteBrandKit("org-1", "kit-1", "kit-1")).rejects.toBeInstanceOf(
+        BrandKitReplacementInvalidError
+      );
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    });
+
+    test("an unknown deleted kit is not found", async () => {
+      prisma.$queryRaw.mockResolvedValue([{ id: "kit-2" }]);
+
+      await expect(deleteBrandKit("org-1", "kit-1", "kit-2")).rejects.toBeInstanceOf(BrandKitNotFoundError);
+      expect(prisma.survey.updateMany).not.toHaveBeenCalled();
+    });
   });
 });

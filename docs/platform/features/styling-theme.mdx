@@ -62,12 +62,10 @@ In the **Settings** tab, **Available in** decides where surveys can pick the kit
 
 ### Delete a kit or remove workspaces
 
-A brand kit in use can't be deleted, and a workspace that uses it can't be removed from its availability:
+Deleting a kit never leaves a survey without a look, and a workspace that uses a kit can't be removed from its availability:
 
-- **Delete** is refused while any survey uses the kit, while it is a Workspace default kit, or while it is the Organization default kit. Formbricks lists what uses it. Pick another kit for those surveys and workspaces first, then delete it.
-- Saving **Selected workspaces** is refused when a workspace you removed has surveys on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists those surveys and workspaces.
-
-Formbricks never moves a survey to another kit on its own.
+- **Delete** on a kit nothing uses asks you to confirm. On a kit that surveys use, that is a Workspace default kit, or that is the Organization default kit, the dialog first asks which kit its surveys and workspaces switch to. Pick one and delete: every survey and Workspace default kit moves to that kit in one step, and if the deleted kit was the Organization default kit, the kit you picked becomes the Organization default kit. If the kit you picked is available only in selected workspaces, it becomes available in every workspace that moved to it. **Delete** stays disabled until you pick a kit, and when the kit is the only one, create another first.
+- Saving **Selected workspaces** is refused when a workspace you removed has surveys on the kit or uses it as its default. Nothing is saved, and the **Settings** tab lists those surveys and workspaces. Formbricks never changes a survey's kit on its own.
 
 ### From Appearance to brand kits
 
@@ -253,6 +251,6 @@ Branding is a workspace setting, not part of a brand kit. The same plan also let
 
 ## API and MCP
 
-The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access.
+The [Management API v3](/api-v3-reference/introduction) manages brand kits under `/brand-kits`, and sets the Workspace default kit and the Organization default kit with `defaultBrandKitId` on `PATCH /workspaces/{workspaceId}` and `PATCH /organizations/{organizationId}`. A survey's kit is its `brandKitId`. Brand kits are managed by organization owners and managers, and by API keys with organization access. `DELETE /brand-kits/{brandKitId}` still refuses a kit that surveys or workspaces use, and answers with what uses it: switch them to another kit first, as the dialog does for you.
 
 A few theme fields are deprecated because surveys don't use them: `isDarkModeEnabled`, `fontFamily`, the `dark` value of `brandColor` and `footerLinkColor`, and a survey's `workspaceOverwrites.brandColor` and `workspaceOverwrites.highlightBorderColor`. Requests that send them still succeed, and the values are stored. They are removed in a later major release.

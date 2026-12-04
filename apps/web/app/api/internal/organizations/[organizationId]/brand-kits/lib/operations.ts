@@ -9,7 +9,7 @@ import {
 } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog, TV3Authentication } from "@/app/api/v3/lib/types";
 import { duplicateBrandKit } from "@/modules/brand-kits/lib/kit-duplicate";
-import { BrandKitNotFoundError } from "@/modules/brand-kits/lib/kit-errors";
+import { BrandKitNotFoundError, BrandKitReplacementInvalidError } from "@/modules/brand-kits/lib/kit-errors";
 import {
   createBrandKit,
   deleteBrandKit,
@@ -252,12 +252,16 @@ export async function setOrganizationDefaultBrandKitOperation({
   return successResponse(resource, { requestId: context.requestId });
 }
 
-/** Delete a kit nothing uses; a kit in use answers 409 `brand_kit_in_use` with what uses it. */
+/**
+ * Delete a kit. A kit in use answers 409 `brand_kit_in_use` with what uses it, unless a replacement kit is
+ * given: its surveys and workspaces then switch to it, and an invalid replacement answers 422.
+ */
 export async function deleteBrandKitOperation({
   brandKitId,
+  replacementBrandKitId,
   auditLog,
   ...context
-}: TRequestContext & { brandKitId: string }): Promise<Response> {
+}: TRequestContext & { brandKitId: string; replacementBrandKitId?: string }): Promise<Response> {
   if (auditLog) auditLog.targetId = brandKitId;
   const access = await requireBrandKitAccess({ ...context, brandKitId });
   if (access instanceof Response) return access;
@@ -265,11 +269,21 @@ export async function deleteBrandKitOperation({
 
   let deleted: Awaited<ReturnType<typeof deleteBrandKit>>;
   try {
-    deleted = await deleteBrandKit(access.organizationId, brandKitId);
+    deleted = await deleteBrandKit(access.organizationId, brandKitId, replacementBrandKitId);
   } catch (error) {
+    if (error instanceof BrandKitReplacementInvalidError) {
+      return problemUnprocessableContent(context.requestId, error.message, {
+        instance: context.instance,
+        invalid_params: [{ name: "replacementBrandKitId", reason: error.message, code: "invalid_reference" }],
+      });
+    }
     return toProblem(error, context.requestId, context.instance);
   }
-  if (auditLog) auditLog.oldObject = deleted;
+  const { replacement, ...kit } = deleted;
+  if (auditLog) {
+    auditLog.oldObject = kit;
+    if (replacement) auditLog.newObject = { replacement };
+  }
   return noContentResponse({ requestId: context.requestId });
 }
 

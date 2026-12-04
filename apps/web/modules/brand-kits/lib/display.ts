@@ -1,5 +1,6 @@
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { COLOR_DEFAULTS } from "@/lib/styling/constants";
+import type { TBrandKitSummary } from "../types";
 import type { TBrandKitUsage } from "./kit-errors";
 
 const DEFAULT_PAGE_COLOR = "#f8fafc";
@@ -55,3 +56,38 @@ export const getInUseLines = (
   workspaces: usage.workspaces.map(({ name }) => name),
   isOrganizationDefault: usage.isOrganizationDefault,
 });
+
+/** What a delete dialog tells the user the kit still does: its survey count, Workspace defaults, org default. */
+export type TBrandKitDeleteUsage = {
+  surveyCount: number;
+  workspaceNames: string[];
+  isOrganizationDefault: boolean;
+};
+
+/** The usage the kit list hints at; the server decides the delete, so this only picks the dialog's first view. */
+export const getDeleteUsageFromSummary = (
+  kit: Pick<TBrandKitSummary, "surveyCount" | "defaultForWorkspaces" | "isOrganizationDefault">
+): TBrandKitDeleteUsage => ({
+  surveyCount: kit.surveyCount,
+  workspaceNames: kit.defaultForWorkspaces.map(({ name }) => name),
+  isOrganizationDefault: kit.isOrganizationDefault,
+});
+
+/** The usage a refused delete answered with. */
+export const getDeleteUsageFromRefusal = (usage: TBrandKitUsage): TBrandKitDeleteUsage => ({
+  surveyCount: usage.surveyCount,
+  workspaceNames: usage.workspaces.map(({ name }) => name),
+  isOrganizationDefault: usage.isOrganizationDefault,
+});
+
+export const isBrandKitInUse = ({
+  surveyCount,
+  workspaceNames,
+  isOrganizationDefault,
+}: TBrandKitDeleteUsage): boolean => surveyCount > 0 || workspaceNames.length > 0 || isOrganizationDefault;
+
+/** The kits a deleted kit's surveys and workspaces can switch to: every other kit, in the list's order. */
+export const getReplacementOptions = <T extends { id: string }>(
+  kits: ReadonlyArray<T> | undefined,
+  deletedBrandKitId: string
+): T[] => (kits ?? []).filter(({ id }) => id !== deletedBrandKitId);

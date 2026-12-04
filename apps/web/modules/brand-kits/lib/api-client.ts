@@ -112,13 +112,22 @@ export const updateBrandKit = ({
     body: input,
   });
 
+/**
+ * Delete a kit. A kit in use is refused unless `replacementBrandKitId` names the kit its surveys and
+ * workspaces switch to.
+ */
 export const deleteBrandKit = ({
   organizationId,
   brandKitId,
+  replacementBrandKitId,
 }: {
   organizationId: string;
   brandKitId: string;
-}): Promise<void> => sendApiRequest<void>(kitPath(organizationId, brandKitId), { method: "DELETE" });
+  replacementBrandKitId?: string;
+}): Promise<void> =>
+  sendApiRequest<void>(buildApiUrl(kitPath(organizationId, brandKitId), { replacementBrandKitId }), {
+    method: "DELETE",
+  });
 
 /** Every workspace of the organization as the kit editor's Settings tab lists them (ENG-7666). */
 export const fetchBrandKitWorkspaces = ({

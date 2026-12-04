@@ -8,6 +8,8 @@ import {
   BrandKitInUseError,
   BrandKitLimitReachedError,
   BrandKitNameTakenError,
+  BrandKitNotFoundError,
+  BrandKitReplacementInvalidError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
 import { deleteBrandKitFilesBestEffort } from "./kit-storage";
@@ -40,6 +42,15 @@ const kitOf = async (workspaceId: string) =>
       select: { defaultBrandKitId: true },
     })
   ).defaultBrandKitId;
+
+/** The kit by id, whichever organization it is in: for assertions on rows a refusal must leave alone. */
+const getBrand = async (brandKitId: string) => {
+  const { organizationId } = await prisma.brandKit.findUniqueOrThrow({
+    where: { id: brandKitId },
+    select: { organizationId: true },
+  });
+  return (await getBrandKit(organizationId, brandKitId))!;
+};
 
 const createSurvey = (workspaceId: string, name: string, brandKitId?: string) =>
   prisma.survey.create({
@@ -190,6 +201,72 @@ describe("brand kits CRUD", () => {
     expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(spare, []);
     expect(await getBrandKit(organizationId, spare)).toBeNull();
     expect(await getBrandKit(organizationId, aeg)).not.toBeNull();
+  });
+
+  test("a kit in use is deleted when a replacement takes over its surveys, defaults and availability", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
+    const germanKit = await kitOf(germany.id);
+    const austrianKit = await kitOf(austria.id);
+    // Each upgraded kit is available only in its own workspace, so the merge has to widen the survivor.
+    expect((await getBrand(austrianKit)).availableWorkspaceIds).toEqual([austria.id]);
+    await prisma.organization.update({
+      where: { id: organizationId },
+      data: { defaultBrandKitId: germanKit },
+    });
+    const nps = await createSurvey(germany.id, "NPS");
+    const csat = await createSurvey(germany.id, "CSAT");
+    const own = await createSurvey(austria.id, "Own");
+
+    const result = await deleteBrandKit(organizationId, germanKit, austrianKit);
+
+    expect(result.replacement).toEqual({
+      brandKitId: austrianKit,
+      surveysMoved: 2,
+      workspacesMoved: 1,
+      organizationDefaultMoved: true,
+    });
+    expect(await getBrandKit(organizationId, germanKit)).toBeNull();
+    const surveys = await prisma.survey.findMany({
+      where: { id: { in: [nps.id, csat.id, own.id] } },
+      select: { brandKitId: true },
+    });
+    expect(surveys.map((survey) => survey.brandKitId)).toEqual([austrianKit, austrianKit, austrianKit]);
+    expect(await kitOf(germany.id)).toBe(austrianKit);
+    expect(await kitOf(austria.id)).toBe(austrianKit);
+    expect(
+      (await prisma.organization.findUniqueOrThrow({ where: { id: organizationId } })).defaultBrandKitId
+    ).toBe(austrianKit);
+    const survivor = await getBrand(austrianKit);
+    expect(survivor.availability).toBe("workspaces");
+    expect([...survivor.availableWorkspaceIds].sort()).toEqual([austria.id, germany.id].sort());
+    expect(deleteBrandKitFilesBestEffort).toHaveBeenCalledWith(germanKit, expect.any(Array));
+  });
+
+  test("a replacement of another organization, or the kit itself, is refused and nothing moves", async () => {
+    const germany = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
+    const germanKit = await kitOf(germany.id);
+    const survey = await createSurvey(germany.id, "NPS");
+    const other = (await prisma.organization.create({ data: { name: "Other" } })).id;
+    const elsewhere = await createWorkspace(other, { name: "Elsewhere" }, { workspaceLimit: null });
+    const foreignKit = await kitOf(elsewhere.id);
+
+    await expect(deleteBrandKit(organizationId, germanKit, foreignKit)).rejects.toBeInstanceOf(
+      BrandKitReplacementInvalidError
+    );
+    await expect(deleteBrandKit(organizationId, germanKit, germanKit)).rejects.toBeInstanceOf(
+      BrandKitReplacementInvalidError
+    );
+    // A kit of another organization is not found from here, whichever side it is on.
+    await expect(deleteBrandKit(other, germanKit, foreignKit)).rejects.toBeInstanceOf(BrandKitNotFoundError);
+
+    expect(await getBrandKit(organizationId, germanKit)).not.toBeNull();
+    expect(await kitOf(germany.id)).toBe(germanKit);
+    expect(
+      (await prisma.survey.findUniqueOrThrow({ where: { id: survey.id }, select: { brandKitId: true } }))
+        .brandKitId
+    ).toBe(germanKit);
+    expect((await getBrand(foreignKit)).availableWorkspaceIds).toEqual([elsewhere.id]);
   });
 
   test("deleting an upgraded kit deletes its workspace-filed images only where nothing else shows them", async () => {

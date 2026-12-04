@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getApiData } from "@/modules/api/lib/internal-api-client";
+import { getApiData, sendApiRequest } from "@/modules/api/lib/internal-api-client";
 import { handleSignedFileUpload } from "@/modules/storage/file-upload";
 import {
   BRAND_KIT_BACKGROUND_EXTENSIONS,
   brandKitBackgroundUpload,
+  deleteBrandKit,
   fetchBrandKitPreviewCss,
   fetchSurveyBrandKit,
 } from "./api-client";
@@ -12,6 +13,7 @@ vi.mock("@/modules/storage/file-upload", () => ({ handleSignedFileUpload: vi.fn(
 vi.mock("@/modules/api/lib/internal-api-client", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/modules/api/lib/internal-api-client")>()),
   getApiData: vi.fn(),
+  sendApiRequest: vi.fn(),
 }));
 
 beforeEach(() => {
@@ -62,6 +64,25 @@ describe("survey editor reads", () => {
     });
     expect(getApiData).toHaveBeenCalledWith("/api/internal/workspaces/ws%201/brand-kits/kit%2F1/css", {
       signal: undefined,
+    });
+  });
+});
+
+describe("deleteBrandKit", () => {
+  test("sends the replacement kit as a query parameter", async () => {
+    await deleteBrandKit({ organizationId: "org 1", brandKitId: "kit-1", replacementBrandKitId: "kit-2" });
+
+    expect(sendApiRequest).toHaveBeenCalledWith(
+      "/api/internal/organizations/org%201/brand-kits/kit-1?replacementBrandKitId=kit-2",
+      { method: "DELETE" }
+    );
+  });
+
+  test("sends no query without a replacement", async () => {
+    await deleteBrandKit({ organizationId: "org-1", brandKitId: "kit-1" });
+
+    expect(sendApiRequest).toHaveBeenCalledWith("/api/internal/organizations/org-1/brand-kits/kit-1", {
+      method: "DELETE",
     });
   });
 });

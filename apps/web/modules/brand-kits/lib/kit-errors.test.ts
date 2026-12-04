@@ -10,6 +10,7 @@ import {
   BrandKitNameTakenError,
   BrandKitNotFoundError,
   BrandKitNotUsableError,
+  BrandKitReplacementInvalidError,
   BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
   DefaultBrandKitOwnerChangedError,
@@ -33,6 +34,11 @@ describe("brand kit errors", () => {
       "A brand kit with this name already exists in the organization",
     ],
     [new BrandKitNameRequiredError(), "BrandKitNameRequiredError", "A brand kit needs a name"],
+    [
+      new BrandKitReplacementInvalidError(),
+      "BrandKitReplacementInvalidError",
+      "The replacement must be another brand kit of the organization",
+    ],
     [
       new BrandKitWorkspaceNotFoundError(),
       "BrandKitWorkspaceNotFoundError",

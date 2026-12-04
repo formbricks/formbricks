@@ -110,11 +110,22 @@ export const useSetOrganizationDefaultBrandKit = ({ organizationId }: TOrganizat
   });
 };
 
-/** A kit in use is refused with a `brand_kit_in_use` error whose `details` say what uses it. */
+/**
+ * A kit in use is refused with a `brand_kit_in_use` error whose `details` say what uses it, unless the
+ * mutation names the `replacementBrandKitId` its surveys and workspaces switch to. That switch changes
+ * the kits' counts and defaults, the Settings tab's rows and what the pickers offer, so every kit query is
+ * refetched, failed or not.
+ */
 export const useDeleteBrandKit = ({ organizationId }: TOrganizationScope) => {
-  const invalidateList = useInvalidateList(organizationId);
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ brandKitId }: { brandKitId: string }) => deleteBrandKit({ organizationId, brandKitId }),
-    onSettled: invalidateList,
+    mutationFn: ({
+      brandKitId,
+      replacementBrandKitId,
+    }: {
+      brandKitId: string;
+      replacementBrandKitId?: string;
+    }) => deleteBrandKit({ organizationId, brandKitId, replacementBrandKitId }),
+    onSettled: () => queryClient.invalidateQueries({ queryKey: brandKitKeys.all }),
   });
 };

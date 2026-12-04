@@ -94,6 +94,17 @@ export class BrandKitInUseError extends Error {
 }
 
 /**
+ * The kit a delete moves its surveys and workspaces to is the kit itself or not a kit of the organization
+ * (422); nothing is deleted or moved.
+ */
+export class BrandKitReplacementInvalidError extends Error {
+  constructor() {
+    super("The replacement must be another brand kit of the organization");
+    this.name = "BrandKitReplacementInvalidError";
+  }
+}
+
+/**
  * Narrowing a kit's availability is refused while a workspace it would leave still uses it: that
  * workspace's surveys, or its Workspace default kit (ENG-7666). Nothing is reassigned automatically.
  * `usage` lists only what the removed workspaces use.

@@ -29,6 +29,7 @@ import {
   BrandKitNameRequiredError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
+  BrandKitReplacementInvalidError,
   BrandKitsPlanRequiredError,
 } from "./kit-errors";
 import { needsRemoveBrandingForImages } from "./kit-images";
@@ -443,45 +444,144 @@ export const updateBrandKit = async ({
   };
 };
 
-/** What a deleted kit was, for the audit: read under the delete's lock. */
-export type TDeletedBrandKit = Pick<TBrandKit, "name" | "styling" | "logo">;
+/** What a delete moved to the replacement kit, for the audit. */
+export type TBrandKitReplacement = {
+  brandKitId: string;
+  surveysMoved: number;
+  workspacesMoved: number;
+  organizationDefaultMoved: boolean;
+};
+
+/** What a deleted kit was, for the audit: read under the delete's lock, with what moved when it was replaced. */
+export type TDeletedBrandKit = Pick<TBrandKit, "name" | "styling" | "logo"> & {
+  replacement?: TBrandKitReplacement;
+};
+
+type TDeleteTarget = { organizationId: string; brandKitId: string; replacementBrandKitId?: string };
 
 /**
- * Delete a kit nothing uses, and answer what it was; its images filed under it go too. A kit used by a survey or as a Workspace default
- * kit, or the Organization default kit, throws `BrandKitInUseError` with what uses it. The kit row is
- * locked and read under the lock; the NO ACTION foreign keys refuse a use that lands after the check,
- * which answers the same error.
+ * Lock the deleted kit and its replacement `FOR UPDATE`, in id order so two merges in opposite directions
+ * can't deadlock. The replacement's lock holds off a save that narrows its availability and a delete of
+ * it, and makes a survey or default write that picks it wait (`lockBrandKitForUse`) until the move
+ * commits. Throws `BrandKitNotFoundError` for the deleted kit and `BrandKitReplacementInvalidError` for
+ * a replacement that is not a kit of the organization.
+ */
+const lockKitAndReplacement = async (
+  tx: Prisma.TransactionClient,
+  { organizationId, brandKitId, replacementBrandKitId }: TDeleteTarget
+): Promise<void> => {
+  const ids = replacementBrandKitId ? [brandKitId, replacementBrandKitId] : [brandKitId];
+  const locked = await tx.$queryRaw<{ id: string }[]>`
+    SELECT "id" FROM "BrandKit"
+    WHERE "id" IN (${Prisma.join(ids)}) AND "organizationId" = ${organizationId}
+    ORDER BY "id"
+    FOR UPDATE
+  `;
+  if (!locked.some(({ id }) => id === brandKitId)) throw new BrandKitNotFoundError();
+  if (replacementBrandKitId && !locked.some(({ id }) => id === replacementBrandKitId)) {
+    throw new BrandKitReplacementInvalidError();
+  }
+};
+
+/**
+ * Move everything that uses the deleted kit to the replacement, in the delete's transaction and with one
+ * statement per kind of use, whatever the count. A kit available in selected workspaces (an upgraded kit
+ * is available only in its own workspace) is made available in every workspace that moved to it, so no
+ * survey or Workspace default kit ends up with a kit unavailable there. Both kits are locked.
+ */
+const moveUsesToReplacement = async (
+  tx: Prisma.TransactionClient,
+  { organizationId, brandKitId, replacementBrandKitId }: TDeleteTarget & { replacementBrandKitId: string }
+): Promise<TBrandKitReplacement & { availabilityExtended: boolean }> => {
+  const [surveyWorkspaces, defaultWorkspaces, replacement] = await Promise.all([
+    tx.survey.groupBy({ by: ["workspaceId"], where: { brandKitId } }),
+    tx.workspace.findMany({ where: { defaultBrandKitId: brandKitId }, select: { id: true } }),
+    tx.brandKit.findUniqueOrThrow({ where: { id: replacementBrandKitId }, select: { availability: true } }),
+  ]);
+  const affectedWorkspaceIds = [
+    ...new Set([
+      ...surveyWorkspaces.map(({ workspaceId }) => workspaceId),
+      ...defaultWorkspaces.map(({ id }) => id),
+    ]),
+  ];
+  const availabilityExtended = replacement.availability === "workspaces" && affectedWorkspaceIds.length > 0;
+  if (availabilityExtended) {
+    await tx.brandKitWorkspace.createMany({
+      data: affectedWorkspaceIds.map((workspaceId) => ({ brandKitId: replacementBrandKitId, workspaceId })),
+      skipDuplicates: true,
+    });
+  }
+  const [surveys, workspaces, organization] = await Promise.all([
+    tx.survey.updateMany({ where: { brandKitId }, data: { brandKitId: replacementBrandKitId } }),
+    tx.workspace.updateMany({
+      where: { defaultBrandKitId: brandKitId },
+      data: { defaultBrandKitId: replacementBrandKitId },
+    }),
+    tx.organization.updateMany({
+      where: { id: organizationId, defaultBrandKitId: brandKitId },
+      data: { defaultBrandKitId: replacementBrandKitId },
+    }),
+  ]);
+  return {
+    brandKitId: replacementBrandKitId,
+    surveysMoved: surveys.count,
+    workspacesMoved: workspaces.count,
+    organizationDefaultMoved: organization.count > 0,
+    availabilityExtended,
+  };
+};
+
+/**
+ * Delete a kit, and answer what it was; its images filed under it go too. A kit nothing uses is deleted
+ * as is. A kit used by a survey or as a Workspace default kit, or the Organization default kit, throws
+ * `BrandKitInUseError` with what uses it, unless `replacementBrandKitId` names another kit of the
+ * organization: its surveys, Workspace defaults and Organization default move to that kit in the same
+ * transaction (`moveUsesToReplacement`), so no survey is left without a kit. The kit rows are locked and
+ * read under the lock; the NO ACTION foreign keys refuse a use that lands after the check, which answers
+ * the same error.
  */
 export const deleteBrandKit = async (
   organizationId: string,
-  brandKitId: string
+  brandKitId: string,
+  replacementBrandKitId?: string
 ): Promise<TDeletedBrandKit> => {
-  let deleted: TDeletedBrandKit;
+  if (replacementBrandKitId === brandKitId) throw new BrandKitReplacementInvalidError();
+  let result: TDeletedBrandKit;
   let legacyKeys: string[] = [];
+  let availabilityExtended = false;
   try {
-    deleted = await prisma.$transaction(async (tx) => {
-      const [locked] = await tx.$queryRaw<{ id: string }[]>`
-        SELECT "id" FROM "BrandKit"
-        WHERE "id" = ${brandKitId} AND "organizationId" = ${organizationId}
-        FOR UPDATE
-      `;
-      if (!locked) throw new BrandKitNotFoundError();
+    result = await prisma.$transaction(async (tx) => {
+      await lockKitAndReplacement(tx, { organizationId, brandKitId, replacementBrandKitId });
       const deleted = await tx.brandKit.findUniqueOrThrow({
         where: { id: brandKitId },
         select: { name: true, styling: true, logo: true, faviconUrl: true, linkPreviewImageUrl: true },
       });
-      const isOrganizationDefault =
-        (await tx.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) > 0;
-      const usage = await readUsage(tx, brandKitId, isOrganizationDefault);
-      if (usage.isOrganizationDefault || usage.surveyCount > 0 || usage.workspaces.length > 0) {
-        throw new BrandKitInUseError(usage);
+      let replacement: TBrandKitReplacement | undefined;
+      if (replacementBrandKitId) {
+        ({ availabilityExtended, ...replacement } = await moveUsesToReplacement(tx, {
+          organizationId,
+          brandKitId,
+          replacementBrandKitId,
+        }));
+      } else {
+        const isOrganizationDefault =
+          (await tx.organization.count({ where: { id: organizationId, defaultBrandKitId: brandKitId } })) > 0;
+        const usage = await readUsage(tx, brandKitId, isOrganizationDefault);
+        if (usage.isOrganizationDefault || usage.surveyCount > 0 || usage.workspaces.length > 0) {
+          throw new BrandKitInUseError(usage);
+        }
       }
       await tx.brandKit.delete({ where: { id: brandKitId } });
       // Surveys that copied the kit's styling keep their background: it moves to their workspace.
       await moveKitFilesToSurveys(tx, { organizationId, brandKitId });
       // An upgraded kit's logo is filed under its workspace: it goes too once nothing else shows it.
       legacyKeys = await selectUnreferencedLegacyKitKeys(tx, { organizationId, brandKitId, kit: deleted });
-      return { name: deleted.name, styling: deleted.styling, logo: deleted.logo ?? null };
+      return {
+        name: deleted.name,
+        styling: deleted.styling,
+        logo: deleted.logo ?? null,
+        ...(replacement ? { replacement } : {}),
+      };
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
@@ -495,7 +595,13 @@ export const deleteBrandKit = async (
     }
     throw error;
   }
+  if (result.replacement) {
+    // ADR-0066: the triggers queued the new availability edges; projecting now makes the moved surveys'
+    // kit usable at once. The moved surveys now resolve through the replacement, so its caches go.
+    if (availabilityExtended) await projectBrandKitsAfterCommit([result.replacement.brandKitId]);
+    await invalidateBrandKitCaches(result.replacement.brandKitId);
+  }
   // Decision 4: a kit's images go with the kit.
   await deleteBrandKitFilesBestEffort(brandKitId, legacyKeys);
-  return deleted;
+  return result;
 };

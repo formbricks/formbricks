@@ -22,6 +22,12 @@ export const ZBrandKitsParams = z.object({ organizationId: ZId }).strict();
 export const ZBrandKitParams = z.object({ organizationId: ZId, brandKitId: ZId }).strict();
 
 /**
+ * `DELETE …/brand-kits/{brandKitId}`: the kit its surveys, Workspace default kits and the Organization
+ * default kit move to. Without it a kit in use is refused.
+ */
+export const ZBrandKitDeleteQuery = z.object({ replacementBrandKitId: ZId.optional() }).strict();
+
+/**
  * The service trims the name and refuses a blank one (422). Its length cap is not a schema check, which
  * would answer 400: `brandKitNameLimitProblem` answers 422 naming the limit (CODING_STANDARDS "Input
  * Limits"); the body's byte limit bounds what reaches it.

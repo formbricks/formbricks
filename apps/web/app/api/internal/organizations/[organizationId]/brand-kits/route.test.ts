@@ -81,6 +81,7 @@ const {
   BrandKitInUseError,
   BrandKitNameTakenError,
   BrandKitNotFoundError,
+  BrandKitReplacementInvalidError,
   BrandKitWorkspaceNotFoundError,
   BrandKitsPlanRequiredError,
 } = await import("@/modules/brand-kits/lib/kit-errors");
@@ -91,6 +92,7 @@ const ORG_ID = "clorg11111111111111111111";
 const OTHER_ORG_ID = "clorg22222222222222222222";
 const USER_ID = "cluser1111111111111111111";
 const KIT_ID = "clkit11111111111111111111";
+const REPLACEMENT_ID = "clkit22222222222222222222";
 const WS_1 = "clws111111111111111111111";
 
 const KIT = {
@@ -400,6 +402,48 @@ describe("/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}",
     const inUse = await DELETE(write("DELETE", kitUrl), kitContext);
     expect(inUse.status).toBe(409);
     expect(await inUse.json()).toMatchObject({ code: "brand_kit_in_use", details: usage });
+  });
+
+  test("deletes a kit in use when a replacement is given, and audits what moved", async () => {
+    const replacement = {
+      brandKitId: REPLACEMENT_ID,
+      surveysMoved: 400,
+      workspacesMoved: 1,
+      organizationDefaultMoved: true,
+    };
+    mocks.remove.mockResolvedValueOnce({ name: "Deleted", styling: {}, logo: null, replacement });
+
+    const response = await DELETE(
+      write("DELETE", `${kitUrl}?replacementBrandKitId=${REPLACEMENT_ID}`),
+      kitContext
+    );
+
+    expect(response.status).toBe(204);
+    expect(mocks.remove).toHaveBeenLastCalledWith(ORG_ID, KIT_ID, REPLACEMENT_ID);
+    expect(JSON.stringify(lastAudit())).toContain('"surveysMoved":400');
+  });
+
+  test("answers 422 for a replacement that is not another kit of the organization", async () => {
+    mocks.remove.mockRejectedValueOnce(new BrandKitReplacementInvalidError());
+
+    const response = await DELETE(
+      write("DELETE", `${kitUrl}?replacementBrandKitId=${REPLACEMENT_ID}`),
+      kitContext
+    );
+
+    expect(response.status).toBe(422);
+    expect(JSON.stringify(await response.json())).toContain("replacementBrandKitId");
+  });
+
+  test("refuses a malformed replacement id and unknown query keys with 400", async () => {
+    mocks.remove.mockClear();
+    expect(
+      (await DELETE(write("DELETE", `${kitUrl}?replacementBrandKitId=Not-A-Kit`), kitContext)).status
+    ).toBe(400);
+    expect(
+      (await DELETE(write("DELETE", `${kitUrl}?replacement=${REPLACEMENT_ID}`), kitContext)).status
+    ).toBe(400);
+    expect(mocks.remove).not.toHaveBeenCalled();
   });
 });
 
