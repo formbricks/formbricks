@@ -42,7 +42,7 @@ describe("getMcpGrantEditorCategories", () => {
       "audience",
       "organization",
     ]);
-    expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling"]);
+    expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling", "invites"]);
     expect(categories.flatMap(({ permissions }) => permissions)).toEqual(ALL_PERMISSIONS);
   });
 
@@ -216,11 +216,13 @@ describe("presets", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
     });
     expect(applyMcpGrantPreset("readOnly", ALL_PERMISSIONS, cap)).toEqual({
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
     });
   });
 
@@ -351,6 +353,7 @@ describe("getInitialMcpGrantPermissions", () => {
       surveys: "read",
       creatives: "read",
       surveyStyling: "read",
+      invites: "read",
       responses: "write",
       tags: "write",
     });
@@ -379,6 +382,7 @@ describe("getMcpGrantSummary", () => {
           surveys: "write",
           creatives: "write",
           surveyStyling: "write",
+          invites: "write",
           responses: "read",
           workflows: "write",
         },

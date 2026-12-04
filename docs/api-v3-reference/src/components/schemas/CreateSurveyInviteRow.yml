@@ -1,0 +1,23 @@
+type: object
+description: >
+  One invite to make. Every field is optional; an empty row makes an invite with nothing attached.
+additionalProperties: false
+properties:
+  externalReference:
+    type: string
+    description: >
+      Your own ID for the occasion (an order, a ticket, a visit), not for the person. 1 to 255
+      characters, exact and case-sensitive; control characters and leading or trailing spaces are
+      refused with **422**, not trimmed. A survey has at most one invite per reference: when the
+      reference already has one, that invite comes back unchanged with `created: false`. The same
+      reference twice in one call is **422**. Fixed once the invite exists.
+  embeddedData:
+    $ref: ./SurveyInviteEmbeddedData.yml
+  contact:
+    $ref: ./SurveyInviteContact.yml
+  expiresAt:
+    type: string
+    format: date-time
+    description: >-
+      When the link stops opening, as a time with an offset. A time that is not later than now is
+      **422**. There is no longest expiry.

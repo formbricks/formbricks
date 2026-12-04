@@ -203,6 +203,13 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_member_attributes: ["organization:read"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
+  // ENG-7789: survey invites, on the surveys family (Invites permission).
+  list_survey_invites: ["surveys:read"],
+  get_survey_invite: ["surveys:read"],
+  create_survey_invites: ["surveys:write"],
+  update_survey_invite: ["surveys:write"],
+  revoke_survey_invite: ["surveys:write"],
+  delete_survey_invite: ["surveys:write"],
 };
 
 /**
@@ -248,6 +255,7 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "surveys:read",
       "creatives:read",
       "surveyStyling:read",
+      "invites:read",
       "responses:read",
       "tags:read",
       "workflows:read",
@@ -366,6 +374,12 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   list_member_attributes: ["memberAttributes:read"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
+  list_survey_invites: ["invites:read"],
+  get_survey_invite: ["invites:read"],
+  create_survey_invites: ["invites:write"],
+  update_survey_invite: ["invites:write"],
+  revoke_survey_invite: ["invites:write"],
+  delete_survey_invite: ["invites:write"],
 };
 
 const VIEWER = { extra: { dashboardViewerOnly: true } } as unknown as AuthInfo;
@@ -432,6 +446,7 @@ const loadRegistrations = async () => {
   (await import("./audience")).registerAudienceTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./invites")).registerSurveyInviteTools(server);
   return registrations;
 };
 

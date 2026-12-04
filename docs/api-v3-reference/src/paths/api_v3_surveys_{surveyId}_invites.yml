@@ -1,0 +1,307 @@
+get:
+  operationId: getSurveyInvitesV3
+  summary: List survey invites
+  description: >
+    Lists a survey's invites, newest first. Needs what reading the survey's responses needs. `link` is
+    returned only to a caller who can write (see `SurveyInvite`); a caller who can only read gets
+    `link: null`.
+
+
+    **Filters.** `filter[status][in]` takes one or more statuses; `expired` depends on the current time,
+    so an invite can change status between two pages. `filter[externalReference][in]` takes up to
+    **100** exact, case-sensitive values (**422** over it); repeat the parameter for each value, because
+    a reference may itself contain a comma. `contactId` and `workflowId` take one ID each. After a
+    workflow is deleted, the `workflowId` filter no longer finds its invites.
+
+
+    **Pagination is keyset** on the creation time and `id`. The `cursor` is opaque and bound to the sort
+    order and the filters it was issued for; changing either answers **400**. `meta.nextCursor` being
+    `null` is the only end-of-collection signal. `includeTotalCount=true` adds the total in
+    `meta.totalCount`; it is off by default.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+    - in: query
+      name: limit
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 250
+        default: 50
+      description: Page size. A value above the maximum is rejected with **400**.
+    - $ref: ../components/parameters/CursorQuery.yml
+    - in: query
+      name: filter[status][in]
+      schema:
+        type: array
+        items:
+          $ref: ../components/schemas/SurveyInviteStatus.yml
+      style: form
+      explode: true
+      description: Statuses to include. Repeat the parameter or use comma-separated values.
+    - in: query
+      name: filter[externalReference][in]
+      schema:
+        type: array
+        items:
+          type: string
+      style: form
+      explode: true
+      description: >-
+        External references to include, matched exactly. Repeat the parameter for each value; commas are
+        part of the value. At most 100 values (**422** over it).
+    - in: query
+      name: contactId
+      schema:
+        type: string
+        format: cuid2
+      description: Only the invites of this contact.
+    - in: query
+      name: workflowId
+      schema:
+        type: string
+        format: cuid2
+      description: Only the invites this workflow made.
+    - $ref: ../components/parameters/CreatedAtGteQuery.yml
+    - $ref: ../components/parameters/CreatedAtGtQuery.yml
+    - $ref: ../components/parameters/CreatedAtLteQuery.yml
+    - $ref: ../components/parameters/CreatedAtLtQuery.yml
+    - in: query
+      name: sortBy
+      schema:
+        type: string
+        enum:
+          - -createdAt
+          - createdAt
+        default: -createdAt
+      description: "`-createdAt` newest first, `createdAt` oldest first. The `cursor` is bound to it."
+    - in: query
+      name: includeTotalCount
+      schema:
+        type: boolean
+        default: false
+      description: Adds the number of invites matching the filters, across all pages, as `meta.totalCount`.
+  responses:
+    "200":
+      description: Survey invites retrieved successfully
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+              - meta
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/SurveyInvite.yml
+              meta:
+                $ref: ../components/schemas/CountedListMeta.yml
+          examples:
+            page:
+              summary: One page, read by a caller who can write
+              value:
+                data:
+                  - id: clin1234567890123456789012
+                    surveyId: clsv1234567890123456789012
+                    status: opened
+                    link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                    externalReference: order-10442
+                    embeddedData:
+                      agent: Dana
+                      orderValue: 129.5
+                    contactId: null
+                    expiresAt: "2026-12-18T09:00:00.000Z"
+                    openedAt: "2026-12-04T10:12:00.000Z"
+                    startedAt: null
+                    completedAt: null
+                    revokedAt: null
+                    source: api
+                    workflowId: null
+                    createdAt: "2026-12-04T09:00:00.000Z"
+                    updatedAt: "2026-12-04T10:12:00.000Z"
+                meta:
+                  limit: 50
+                  nextCursor: null
+                  totalCount: null
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+post:
+  operationId: createSurveyInvitesV3
+  summary: Create survey invites
+  description: >
+    Makes 1 to 1,000 invites for a link survey, each with its own link, in one transaction: every row
+    is checked before any is written, and one bad row refuses the call with **422**, names each bad row
+    by its position (at most 50 are named) and makes nothing. Making an invite sends nothing; deliver
+    each `link` yourself. Needs write on the workspace and on the survey.
+
+
+    **The same external reference again.** A survey has at most one invite per `externalReference`.
+    When a row's reference already has an invite, that invite comes back unchanged and the row's other
+    values are ignored; `created` says which rows this call made. The call answers **201** when it made
+    at least one invite and **200** when every row already existed, also when two calls with the same
+    reference arrive together. A revoked invite keeps its reference. A row without a reference always
+    makes a new invite. No `Idempotency-Key` header is read.
+
+
+    **Survey.** Only link surveys take invites: an app survey answers **422**. A draft, in progress,
+    paused or completed survey takes them; an archived one answers **409** `survey_archived`.
+
+
+    **Contact.** A call in which any row names a `contact` needs the contacts licence and answers
+    **403** without it, before the rows are checked. Rows without a contact need no licence.
+
+
+    **Rate limit.** Counted per API key or user, apart from the caller's other calls: 600 calls and
+    60,000 invites a minute. A call over either answers **429** with `Retry-After` and makes nothing.
+  tags:
+    - V3 Survey Invites
+  parameters:
+    - $ref: ../components/parameters/SurveyIdPath.yml
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/CreateSurveyInvitesRequest.yml
+        examples:
+          oneOrder:
+            summary: One invite for one delivered order
+            value:
+              invites:
+                - externalReference: order-10442
+                  embeddedData:
+                    agent: Dana
+                    orderValue: 129.5
+                  expiresAt: "2026-12-18T09:00:00.000Z"
+  responses:
+    "200":
+      description: Every row's external reference already had an invite; nothing was made.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/CreatedSurveyInvite.yml
+    "201":
+      description: At least one invite was made.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                items:
+                  $ref: ../components/schemas/CreatedSurveyInvite.yml
+          examples:
+            made:
+              summary: The invite this call made
+              value:
+                data:
+                  - id: clin1234567890123456789012
+                    surveyId: clsv1234567890123456789012
+                    status: created
+                    link: https://app.formbricks.com/i/Q8xT2mVb7LpZ4nRc9KdWfA
+                    externalReference: order-10442
+                    embeddedData:
+                      agent: Dana
+                      orderValue: 129.5
+                    contactId: null
+                    expiresAt: "2026-12-18T09:00:00.000Z"
+                    openedAt: null
+                    startedAt: null
+                    completedAt: null
+                    revokedAt: null
+                    source: api
+                    workflowId: null
+                    createdAt: "2026-12-04T09:00:00.000Z"
+                    updatedAt: "2026-12-04T09:00:00.000Z"
+                    created: true
+    "400":
+      $ref: ../components/responses/V3BadRequest.yml
+    "401":
+      $ref: ../components/responses/V3Unauthorized.yml
+    "403":
+      $ref: ../components/responses/V3Forbidden.yml
+    "409":
+      description: Conflict — the survey is archived (`survey_archived`). Nothing was made.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "413":
+      description: Payload Too Large — the request body exceeds the 8 MB limit.
+      content:
+        application/problem+json:
+          schema:
+            $ref: ../components/schemas/Problem.yml
+    "422":
+      $ref: ../components/responses/V3UnprocessableContent.yml
+    "429":
+      $ref: ../components/responses/V3TooManyRequests.yml
+    "500":
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
