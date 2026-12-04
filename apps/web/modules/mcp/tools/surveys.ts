@@ -2,6 +2,7 @@ import type { McpServer } from "@modelcontextprotocol/server";
 import { skipV3AuditLog } from "@/app/api/v3/lib/audit";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
+import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations";
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
@@ -32,6 +33,7 @@ import {
   type TMcpEditSurveyBlocksInput,
   type TMcpGenerateSurveyInput,
   type TMcpGetSurveyInput,
+  type TMcpImportSurveyTextInput,
   type TMcpListSurveysInput,
   type TMcpPatchSurveyInput,
   type TMcpSetSurveyBlockOrderInput,
@@ -44,6 +46,7 @@ import {
   ZMcpEditSurveyBlocksInput,
   ZMcpGenerateSurveyInput,
   ZMcpGetSurveyInput,
+  ZMcpImportSurveyTextInput,
   ZMcpListSurveysInput,
   ZMcpPatchSurveyInput,
   ZMcpSetSurveyBlockOrderInput,
@@ -54,6 +57,7 @@ import {
 import { filterSurveyBlocks, surveyOutline } from "./survey-outline";
 import {
   ZMcpGeneratedSurveyOutput,
+  ZMcpImportedSurveyTextOutput,
   ZMcpSurveyLifecycleOutput,
   ZMcpSurveyVisibilityChangeOutput,
   ZMcpSurveyVisibilityStateOutput,
@@ -216,7 +220,7 @@ export function registerSurveyTools(server: McpServer): void {
     {
       title: "Create survey",
       description:
-        "Create a Formbricks link survey using the v3 Surveys API contract. Optional `customCss` source is processed by the server; removed constructs come back as top-level `warnings`. Optional create-only `visibility` sets who can read it (see the field). Declare Embedded Data with typed `embeddedFields` (library fields linked by `key`) or the legacy `variables` / `hiddenFields`. Optional `startLogic` holds rules that run before the first question (screen out to an ending, jump to a block, set a value from URL parameters). For a long survey, such as a questionnaire read from a document, create it with its first block and settings, then add the remaining blocks with edit_survey_blocks `insert` ops a few blocks per call, passing each returned `updatedAt` as the next `expectedUpdatedAt`: a rejected call then costs one small batch, and its errors point into a payload you can read. Returns a concise acknowledgement by default — `id`, `updatedAt` (the next call's `expectedUpdatedAt`), `blockCount`, `visibility` and any `warnings`; pass response_format: detailed for the full survey resource.",
+        "Create a Formbricks link survey using the v3 Surveys API contract. Optional `customCss` source is processed by the server; removed constructs come back as top-level `warnings`. Optional create-only `visibility` sets who can read it (see the field). Declare Embedded Data with typed `embeddedFields` (library fields linked by `key`) or the legacy `variables` / `hiddenFields`. Optional `startLogic` holds rules that run before the first question (screen out to an ending, jump to a block, set a value from URL parameters). For a long survey, such as a questionnaire read from a document, create it with its first block and settings, then add the remaining blocks with edit_survey_blocks `insert` ops a few blocks per call, passing each returned `updatedAt` as the next `expectedUpdatedAt`: a rejected call then costs one small batch, and its errors point into a payload you can read. If you cannot build the survey document yourself, use import_survey_text with the questionnaire's text, or ask the user to use Import in the Formbricks survey editor. Returns a concise acknowledgement by default — `id`, `updatedAt` (the next call's `expectedUpdatedAt`), `blockCount`, `visibility` and any `warnings`; pass response_format: detailed for the full survey resource.",
       inputSchema: ZMcpCreateSurveyInput,
       audit: { action: "created", targetType: "survey" },
       annotations: {
@@ -284,6 +288,49 @@ export function registerSurveyTools(server: McpServer): void {
         authentication: getMcpAuthentication(authInfo),
         requestId,
         instance: MCP_API_ROUTE,
+      });
+
+      return await responseToMcpToolResult(response, requestId);
+    }
+  );
+
+  // Persists nothing, but declares Surveys: Write like generate_survey: each call runs a model on the
+  // organization's AI budget, charged to the same Create-with-AI bucket.
+  registerMcpTool(
+    server,
+    "import_survey_text",
+    {
+      title: "Import survey from text",
+      description: [
+        "Fallback only: use this when you cannot write the survey document yourself. If you can, build the survey",
+        "with create_survey and edit_survey_blocks instead: this spends the organization's AI and is slower.",
+        "Turns a questionnaire written as Markdown or CSV text (questions, their options, routing notes) into a",
+        "survey draft with the import Formbricks' editor uses. Saves nothing: review `payload` and `report` (what",
+        "the text held that the draft could not), then pass `payload` to create_survey. `validation` says whether",
+        "create_survey would accept it as is. Every survey text is copied from your text word for word. Takes up to",
+        "240,000 characters and about a minute; a longer questionnaire may come back with part of it unplanned,",
+        "named in `report`. Shares generate_survey's limit of 10 calls a minute; needs AI enabled for the",
+        "organization.",
+      ].join(" "),
+      inputSchema: ZMcpImportSurveyTextInput,
+      outputSchema: ZMcpImportedSurveyTextOutput,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    [{ permission: "surveys", level: "write" }],
+    async (input: TMcpImportSurveyTextInput, ctx) => {
+      const authInfo = getMcpToolAuthInfo(ctx);
+      const requestId = getMcpRequestId(authInfo);
+      const response = await importV3SurveyText({
+        body: input,
+        authentication: getMcpAuthentication(authInfo),
+        requestId,
+        instance: MCP_API_ROUTE,
+        signal: ctx.mcpReq?.signal,
       });
 
       return await responseToMcpToolResult(response, requestId);

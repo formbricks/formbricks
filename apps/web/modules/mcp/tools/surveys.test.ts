@@ -18,6 +18,7 @@ import {
   successResponse,
 } from "@/app/api/v3/lib/response";
 import { generateV3Survey } from "@/app/api/v3/surveys/generate/operations";
+import { importV3SurveyText } from "@/app/api/v3/surveys/import-text/operations";
 import {
   archiveV3Survey,
   createV3SurveyResponseFromRawInput,
@@ -80,6 +81,7 @@ vi.mock("@/app/api/v3/surveys/lib/operations", () => ({
 }));
 
 vi.mock("@/app/api/v3/surveys/generate/operations", () => ({ generateV3Survey: vi.fn() }));
+vi.mock("@/app/api/v3/surveys/import-text/operations", () => ({ importV3SurveyText: vi.fn() }));
 
 vi.mock("@/app/api/v3/surveys/visibility/operations", () => ({
   changeV3SurveyVisibility: vi.fn(),
@@ -232,7 +234,7 @@ describe("registerSurveyTools", () => {
   test("registers survey tools with planning annotations", () => {
     const { server, tools } = createToolServer();
 
-    expect(server.registerTool).toHaveBeenCalledTimes(13);
+    expect(server.registerTool).toHaveBeenCalledTimes(14);
     expect(tools.get("list_surveys")?.config).toMatchObject({
       title: "List surveys",
       annotations: {
@@ -429,6 +431,53 @@ describe("registerSurveyTools", () => {
       authentication: writeOnlyOAuthAuthInfo.extra.formbricksAuthentication,
       requestId: "req_tool",
       instance: "/api/mcp",
+    });
+    expect(result.isError).toBeFalsy();
+    expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
+  });
+
+  test("import_survey_text is a non-idempotent read that says it is a fallback (ENG-7264)", () => {
+    const { tools } = createToolServer();
+    const config = tools.get("import_survey_text")?.config;
+
+    expect(config).toMatchObject({
+      title: "Import survey from text",
+      annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: false, openWorldHint: true },
+    });
+    expect(config?.description).toContain("Fallback only");
+    expect(config?.description).toContain("create_survey and edit_survey_blocks instead");
+    const inputSchema = config?.inputSchema as z.ZodObject<z.ZodRawShape> | undefined;
+    expect(Object.keys(inputSchema?.shape ?? {}).sort()).toEqual(["name", "text", "workspaceId"]);
+    expect(
+      inputSchema?.safeParse({ workspaceId: "clxx1234567890123456789012", text: "x".repeat(240_001) }).success
+    ).toBe(false);
+  });
+
+  test("import_survey_text calls the shared operation with the request's signal and returns the draft", async () => {
+    const { tools } = createToolServer();
+    const draft = {
+      payload: { workspaceId: "clxx1234567890123456789012", name: "Onboarding" },
+      report: { summary: { questions: 1 } },
+      validation: { valid: true, invalid_params: [], languages: [] },
+    };
+    vi.mocked(importV3SurveyText).mockResolvedValue(successResponse(draft, { requestId: "req_tool" }));
+    const input = {
+      workspaceId: "clxx1234567890123456789012",
+      text: "1. How was onboarding?\n- Good\n- Bad",
+    };
+    const signal = new AbortController().signal;
+
+    const result = await tools.get("import_survey_text")!.handler(input, {
+      http: { authInfo: writeOnlyOAuthAuthInfo },
+      mcpReq: { signal },
+    });
+
+    expect(importV3SurveyText).toHaveBeenCalledWith({
+      body: input,
+      authentication: writeOnlyOAuthAuthInfo.extra.formbricksAuthentication,
+      requestId: "req_tool",
+      instance: "/api/mcp",
+      signal,
     });
     expect(result.isError).toBeFalsy();
     expect(result.structuredContent).toEqual({ data: draft, requestId: "req_tool" });
@@ -1551,6 +1600,7 @@ describe("registerSurveyTools", () => {
       ["set_survey_visibility", { surveyId, visibility: "workspace" }, changeV3SurveyVisibility],
       // Writes nothing, but spends AI budget on the caller's behalf: Surveys: Write, like the REST route.
       ["generate_survey", { workspaceId: surveyId, prompt: "A survey about onboarding" }, generateV3Survey],
+      ["import_survey_text", { workspaceId: surveyId, text: "1. How was it?" }, importV3SurveyText],
     ];
 
     for (const [name, input, operation] of cases) {

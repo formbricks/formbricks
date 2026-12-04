@@ -58,6 +58,8 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  // ENG-7264: a new tool, spending AI like generate_survey.
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
   edit_survey_blocks: ["surveys:write"],
@@ -215,6 +217,8 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
   generate_survey: ["surveys:write"],
+  // ENG-7264: a new tool, spending AI like generate_survey.
+  import_survey_text: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
   edit_survey_blocks: ["surveys:write"],

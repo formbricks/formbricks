@@ -29,6 +29,7 @@ import type { TV3FeedbackRecord } from "@/app/api/v3/feedbackRecords/lib/seriali
 import { lengthBoundedArray } from "@/app/api/v3/lib/bounded-array";
 import { ZV3SurveyEmbeddedField } from "@/app/api/v3/surveys/embedded-fields";
 import { ZV3SurveyGenerateBody } from "@/app/api/v3/surveys/generate/schemas";
+import { ZV3SurveyImportTextBody } from "@/app/api/v3/surveys/import-text/schemas";
 import {
   V3_SURVEY_MAX_BLOCKS,
   V3_SURVEY_MAX_EMBEDDED_FIELDS,
@@ -615,6 +616,17 @@ export const ZMcpGenerateSurveyInput = ZV3SurveyGenerateBody.extend({
   ),
 }).strict();
 
+/** The v3 text-import body, extended only to describe each field: its bounds are the operation's own. */
+export const ZMcpImportSurveyTextInput = ZV3SurveyImportTextBody.extend({
+  workspaceId: ZV3SurveyImportTextBody.shape.workspaceId.describe("Workspace the draft is for."),
+  text: ZV3SurveyImportTextBody.shape.text.describe(
+    "The questionnaire as plain text: Markdown (headings, numbered questions, option lists, tables) or CSV (a question per row). Not a file, not base64."
+  ),
+  name: ZV3SurveyImportTextBody.shape.name.describe(
+    "Survey name to use when the text declares no title of its own."
+  ),
+}).strict();
+
 export const ZMcpGetWorkspaceCustomCssInput = z
   .object({
     workspaceId: ZId.describe("Workspace ID whose shared survey CSS should be read."),
@@ -843,6 +855,7 @@ export type TMcpEditSurveyBlocksInput = z.infer<typeof ZMcpEditSurveyBlocksInput
 export type TMcpSetSurveyBlockOrderInput = z.infer<typeof ZMcpSetSurveyBlockOrderInput>;
 export type TMcpValidateSurveyInput = z.infer<typeof ZMcpValidateSurveyInput>;
 export type TMcpGenerateSurveyInput = z.infer<typeof ZMcpGenerateSurveyInput>;
+export type TMcpImportSurveyTextInput = z.infer<typeof ZMcpImportSurveyTextInput>;
 export type TMcpSurveyIdInput = z.infer<typeof ZMcpSurveyIdInput>;
 export type TMcpArchiveSurveyInput = z.infer<typeof ZMcpArchiveSurveyInput>;
 export type TMcpDeleteSurveyInput = z.infer<typeof ZMcpDeleteSurveyInput>;
