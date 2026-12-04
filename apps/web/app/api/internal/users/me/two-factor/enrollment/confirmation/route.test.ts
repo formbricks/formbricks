@@ -112,6 +112,24 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(setCookies.join(";")).not.toContain(NEW_TOKEN);
   });
 
+  test("also expires the cache-cookie chunks the overtaken confirmation set", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.twoFactor.findUnique.mockResolvedValueOnce(null);
+    const minted = replacedSessionCookies();
+    minted.append("Set-Cookie", "formbricks.session_data.0=abc; Path=/; HttpOnly");
+    mocks.verifyTOTP.mockResolvedValue({ headers: minted, response: { token: "old" } });
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.headers.getSetCookie()).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(
+          /^formbricks\.session_data\.0=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT;/
+        ),
+      ])
+    );
+  });
+
   test("signs this browser out of its own session when the recovery overtook a confirmation that minted none", async () => {
     prisma.user.updateMany.mockResolvedValue({ count: 0 });
     prisma.twoFactor.findUnique.mockResolvedValueOnce(null);

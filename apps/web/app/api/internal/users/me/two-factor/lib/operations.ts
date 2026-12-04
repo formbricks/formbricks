@@ -250,7 +250,12 @@ const refuseAfterReclaim = async (
   }
   const response = setupNotStarted(context);
   const { authCookies } = await auth.$context;
-  const expired = expiredSessionCookiesFor((await headers()).get("cookie"), {
+  // The names the request carried and the ones Better Auth just set (a new cache cookie may come in chunks).
+  const cookieNames = [
+    (await headers()).get("cookie"),
+    ...setCookies.getSetCookie().map((cookie) => cookie.split(";", 1)[0]),
+  ];
+  const expired = expiredSessionCookiesFor(cookieNames.filter(Boolean).join("; "), {
     sessionToken: authCookies.sessionToken,
     sessionData: authCookies.sessionData,
     dontRememberToken: authCookies.dontRememberToken,

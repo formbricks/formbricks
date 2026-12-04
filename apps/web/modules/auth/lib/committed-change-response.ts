@@ -49,11 +49,17 @@ const requiresSecure = (name: string, attributes: TCookieAttributes): boolean =>
   name.startsWith("__Secure-") ||
   name.startsWith("__Host-");
 
-/** The `Set-Cookie` value that expires `name`, with the attributes it was set with. */
+/**
+ * The `Set-Cookie` value that expires `name`, with the attributes it was set with. It carries `Expires` as well
+ * as `Max-Age=0`: when a route has also set cookies through Next's `cookies()` (Better Auth's `nextCookies`),
+ * Next re-serializes the response's cookies and drops a zero `Max-Age`, which would leave an empty session
+ * cookie instead of an expired one.
+ */
 const expiryOf = (name: string, attributes: TCookieAttributes): string =>
   [
     `${name}=`,
     "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
     `Path=${attributes.path ?? "/"}`,
     attributes.domain ? `Domain=${attributes.domain}` : null,
     attributes.httpOnly === false ? null : "HttpOnly",
