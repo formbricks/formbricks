@@ -208,7 +208,7 @@ const whereDeletableContact = (contactId: string, workspaceId: string): Prisma.C
 });
 
 type TContactDeleteBatch =
-  | { status: "refused" }
+  | { status: "refused"; drainNowIds: string[] }
   | { status: "more"; drainNowIds: string[] }
   | { status: "deleted"; drainNowIds: string[] };
 
@@ -230,7 +230,7 @@ const deleteContactBatch = async (contactId: string, workspaceId: string): Promi
       where: whereDeletableContact(contactId, workspaceId),
       select: { id: true },
     });
-    if (!deletable) return { status: "refused" };
+    if (!deletable) return { status: "refused", drainNowIds: [] };
 
     const batch = await tx.response.findMany({
       where: { contactId, survey: { workspaceId } },
@@ -262,7 +262,8 @@ const deleteContactBatch = async (contactId: string, workspaceId: string): Promi
     if (batch.length === CONTACT_DELETE_RESPONSE_BATCH_SIZE) return { status: "more", drainNowIds };
 
     const { count } = await tx.contact.deleteMany({ where: whereDeletableContact(contactId, workspaceId) });
-    return count === 0 ? { status: "refused" } : { status: "deleted", drainNowIds };
+    // A refusal here still commits this batch's response deletes, so its cleanups are drained too.
+    return count === 0 ? { status: "refused", drainNowIds } : { status: "deleted", drainNowIds };
   });
 
 /**
@@ -292,9 +293,6 @@ export const deleteContactInWorkspace = async (contactId: string, workspaceId: s
 
     for (;;) {
       const batch = await deleteContactBatch(contactId, workspaceId);
-      if (batch.status === "refused") {
-        throw new ContactInSharedDirectoryError();
-      }
       try {
         await drainDeletionCleanups({ ids: batch.drainNowIds });
       } catch (error) {
@@ -302,6 +300,9 @@ export const deleteContactInWorkspace = async (contactId: string, workspaceId: s
           { ...loggableError(error), workspaceId, contactId },
           "Deferred the deleted contact's response file cleanup to the drain job"
         );
+      }
+      if (batch.status === "refused") {
+        throw new ContactInSharedDirectoryError();
       }
       if (batch.status === "deleted") break;
     }

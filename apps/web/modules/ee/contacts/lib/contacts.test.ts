@@ -579,6 +579,18 @@ describe("Contacts Lib", () => {
       );
     });
 
+    test("drains the cleanups of a batch that committed before the contact delete was refused", async () => {
+      vi.mocked(prisma.response.findMany, { partial: true, deep: true }).mockResolvedValueOnce(
+        responseRows(2)
+      );
+      vi.mocked(prisma.contact.deleteMany).mockResolvedValue({ count: 0 });
+
+      await expect(deleteContactInWorkspace(mockContactId, mockWorkspaceId)).rejects.toThrow(
+        ContactInSharedDirectoryError
+      );
+      expect(drainDeletionCleanups).toHaveBeenCalledWith({ ids: ["cleanup-1"] });
+    });
+
     test("does not delete a contact of another directory", async () => {
       vi.mocked(prisma.contact.findFirst).mockResolvedValue(null);
 
