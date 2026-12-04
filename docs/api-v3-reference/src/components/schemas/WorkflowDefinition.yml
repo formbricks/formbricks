@@ -55,6 +55,7 @@ properties:
       oneOf:
         - $ref: ./WorkflowSendEmailActionNode.yml
         - $ref: ./WorkflowHttpRequestActionNode.yml
+        - $ref: ./WorkflowCreateInviteActionNode.yml
         - $ref: ./WorkflowIfElseNode.yml
         - $ref: ./WorkflowFilterNode.yml
         - $ref: ./WorkflowSwitchNode.yml

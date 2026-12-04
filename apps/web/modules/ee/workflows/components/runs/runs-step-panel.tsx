@@ -203,6 +203,7 @@ const STEP_DOT: Partial<Record<TRunDetailBadge, "success" | "error" | "gray">> =
   sent: "success",
   would_send: "success",
   would_call: "success",
+  would_create: "success",
   failed: "error",
   delivery_failed: "error",
   not_taken: "gray",

@@ -118,12 +118,43 @@ export const ZWorkflowRunHttpRequestDetail = z
   })
   .strict();
 
+export const ZWorkflowRunCreateInviteDetail = z
+  .object({
+    kind: z.literal("create_invite"),
+    surveyId: z.string().nullable(),
+    inviteId: z
+      .string()
+      .nullable()
+      .describe(
+        "The invite's ID, as text: invites have no screen, and one may since have been deleted. Null in a Test run, which makes no invite, unless the external reference already had one."
+      ),
+    created: z
+      .boolean()
+      .nullable()
+      .describe("False when the external reference already had an invite, which was returned unchanged."),
+    contactId: z.string().nullable(),
+    externalReference: z.string().nullable().describe("As filled in; null when the step set none."),
+    expiresAt: ZIsoDateTime.nullable().describe("As filled in; null for an invite that never expires."),
+    link: z
+      .string()
+      .nullable()
+      .describe(
+        "The link with the step's link parameters and its token shown as ••••••: a run never keeps an invite link (ADR 0081). Read the invite through the invites API to get it. In a Test run, the placeholder link later steps got."
+      ),
+    embeddedData: z
+      .record(z.string(), z.union([z.string(), z.number(), z.boolean()]))
+      .nullable()
+      .describe("The Embedded Data values as filled in."),
+  })
+  .strict();
+
 export const ZWorkflowRunStepDetail = z.discriminatedUnion("kind", [
   ZWorkflowRunIfElseDetail,
   ZWorkflowRunFilterDetail,
   ZWorkflowRunSwitchDetail,
   ZWorkflowRunSendEmailDetail,
   ZWorkflowRunHttpRequestDetail,
+  ZWorkflowRunCreateInviteDetail,
 ]);
 export type TWorkflowRunStepDetail = z.infer<typeof ZWorkflowRunStepDetail>;
 

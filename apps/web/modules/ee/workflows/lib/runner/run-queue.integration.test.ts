@@ -81,6 +81,7 @@ describe("a workflow run on the workflow-runs queue (real Redis and Postgres)", 
       });
     },
     enqueueHttpRequestDelivery: null,
+    createSurveyInvite: vi.fn(),
   };
 
   const start = async (options: { organizationConcurrency?: number; isStopping?: () => boolean } = {}) => {

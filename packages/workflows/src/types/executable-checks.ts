@@ -1,5 +1,10 @@
 import { findWorkflowRecallTokens } from "../variables/insert";
-import { type TWorkflowVariableSource, parseWorkflowVariablePath } from "../variables/paths";
+import {
+  type TWorkflowVariableSource,
+  getWorkflowStepOutputProblem,
+  parseWorkflowVariablePath,
+} from "../variables/paths";
+import { checkCreateInvite } from "./actions/create-invite-check";
 import { checkHttpRequest } from "./actions/http-request-check";
 import {
   type TWorkflowSendEmailActionNode,
@@ -30,6 +35,8 @@ export const WORKFLOW_TRIGGER_VARIABLE_SOURCES: Record<
 export interface TWorkflowExecutableCheckContext {
   /** Ids of the steps that always run before this one: its ancestors on the one path from the trigger. */
   upstreamStepIds: ReadonlySet<string>;
+  /** Every step's type by id, so a `steps.<id>.<output>` reads an output that step's type gives. */
+  stepTypes: ReadonlyMap<string, TWorkflowStepType>;
   /** Variable sources the workflow's trigger provides. */
   availableSources: ReadonlySet<TWorkflowVariableSource>;
   /** Reports a problem; `path` is relative to the node (e.g. `["config", "subject"]`). */
@@ -60,19 +67,23 @@ export const checkWorkflowVariableRef = (
     );
     return;
   }
-  if (parsed.source === "steps" && !context.upstreamStepIds.has(parsed.segments[0])) {
-    context.addIssue(
-      `Variable ${ref.path} reads step ${parsed.segments[0]}, which never runs before this step`,
-      path
-    );
+  if (parsed.source !== "steps") return;
+  const [stepId, ...output] = parsed.segments;
+  if (!context.upstreamStepIds.has(stepId)) {
+    context.addIssue(`Variable ${ref.path} reads step ${stepId}, which never runs before this step`, path);
+    return;
   }
+  // Each step type gives its own outputs (ADR 0080): a Create invite step's link, not an HTTP body.
+  const stepType = context.stepTypes.get(stepId);
+  const problem = stepType ? getWorkflowStepOutputProblem(stepType, output) : null;
+  if (problem) context.addIssue(`Variable ${ref.path}: ${problem}`, path);
 };
 
 const isDataRef = (value: unknown): value is TWorkflowDataRef =>
   typeof value === "object" && value !== null && !Array.isArray(value) && "path" in value;
 
 /** Checks every Variable-path recall token in a text field against what the step can see. */
-const checkTextVariables = (
+export const checkTextVariables = (
   text: string,
   context: TWorkflowExecutableCheckContext,
   path: (string | number)[]
@@ -221,6 +232,7 @@ export const WORKFLOW_EXECUTABLE_NODE_CHECKS: { [T in TWorkflowStepType]: TWorkf
   {
     send_email: checkSendEmail,
     http_request: checkHttpRequest,
+    create_invite: checkCreateInvite,
     if_else: checkConditions,
     filter: checkConditions,
     switch: checkSwitch,

@@ -23,7 +23,9 @@ const {
   mockCanReadSurveyInWorkspace: vi.fn(),
 }));
 
-vi.mock("@formbricks/database", () => ({ prisma: {} }));
+vi.mock("@formbricks/database", () => ({
+  prisma: { organization: { findUnique: vi.fn(async () => ({ displayTimeZone: "Europe/Berlin" })) } },
+}));
 vi.mock("@formbricks/workflows/server", () => ({
   createWorkflowsService: () => ({ getWorkflowById: mockGetWorkflowById }),
 }));
@@ -86,6 +88,8 @@ describe("getWorkflowEmailAuthoringContext", () => {
 
     expect(mockGetIsContactsEnabled).toHaveBeenCalledWith("org1");
     expect(ctx.isContactsEnabled).toBe(true);
+    // A Create invite step's picked expiry date reads in the organization's display time zone.
+    expect(ctx.displayTimeZone).toBe("Europe/Berlin");
   });
 
   test("reads as no contacts licence without a session", async () => {

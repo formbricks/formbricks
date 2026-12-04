@@ -102,6 +102,21 @@ const describeHttpRequest = (output: Record<string, unknown>): TWorkflowRunStepD
   error: readAs(ZString, output.error),
 });
 
+const ZEmbeddedValues = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
+
+/** What a Create invite step kept (ADR 0081): never the link, only its masked form. */
+const describeCreateInvite = (output: Record<string, unknown>): TWorkflowRunStepDetail => ({
+  kind: "create_invite",
+  surveyId: readAs(ZString, output.surveyId),
+  inviteId: readAs(ZString, output.inviteId),
+  created: readAs(z.boolean(), output.created),
+  contactId: readAs(ZString, output.contactId),
+  externalReference: readAs(ZString, output.externalReference),
+  expiresAt: readAs(z.iso.datetime(), output.expiresAt),
+  link: readAs(ZString, output.link),
+  embeddedData: readAs(ZEmbeddedValues, output.embeddedData),
+});
+
 const describeLog = (log: WorkflowRunLogRow): TWorkflowRunStepDetail | null => {
   const { input, output } = log;
   switch (log.stepType) {
@@ -115,6 +130,8 @@ const describeLog = (log: WorkflowRunLogRow): TWorkflowRunStepDetail | null => {
       return describeSendEmail(input, output);
     case "http_request":
       return describeHttpRequest(output);
+    case "create_invite":
+      return describeCreateInvite(output);
     default:
       return null;
   }

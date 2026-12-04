@@ -7,6 +7,7 @@ import {
   isResponseCompletedTrigger,
   isVariableEmailRecipient,
 } from "@formbricks/workflows";
+import { WorkflowCreateInviteForm } from "@/modules/ee/workflows/components/inspector/workflow-create-invite-form";
 import { WorkflowEmailActionForm } from "@/modules/ee/workflows/components/inspector/workflow-email-action-form";
 import { WorkflowHttpRequestForm } from "@/modules/ee/workflows/components/inspector/workflow-http-request-form";
 import {
@@ -147,11 +148,31 @@ const httpRequestActionEntry: TWorkflowNodeRegistryEntry = {
   ConfigForm: eraseForm(WorkflowHttpRequestForm),
 };
 
+// "Expires after 14 days" once a survey is picked; before that, what the step does.
+const createInviteActionEntry: TWorkflowNodeRegistryEntry = {
+  kind: `action:${WORKFLOW_ACTIONS.CREATE_INVITE}`,
+  category: "action",
+  icon: "invite",
+  title: (node, t) => node.label ?? t("workspace.workflows.create_invite"),
+  summary: (node, t) => {
+    if (node.type !== "action" || node.actionType !== WORKFLOW_ACTIONS.CREATE_INVITE) return "";
+    const { surveyId, expiry } = node.config;
+    if (!surveyId) return t("workspace.workflows.create_invite_description");
+    if (expiry.type === "afterDays") {
+      return t("workspace.workflows.create_invite_summary_after_days", { count: expiry.days });
+    }
+    if (expiry.type === "never") return t("workspace.workflows.create_invite_summary_never");
+    return t("workspace.workflows.create_invite_summary_on_date");
+  },
+  ConfigForm: eraseForm(WorkflowCreateInviteForm),
+};
+
 const REGISTRY: Record<TWorkflowNodeRegistryKind, TWorkflowNodeRegistryEntry> = {
   "trigger:response.completed": responseCompletedTriggerEntry,
   "trigger:webhook": webhookTriggerEntry,
   "action:send_email": sendEmailActionEntry,
   "action:http_request": httpRequestActionEntry,
+  "action:create_invite": createInviteActionEntry,
   if_else: ifElseEntry,
   filter: filterEntry,
   switch: switchEntry,

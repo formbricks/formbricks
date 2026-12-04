@@ -52,6 +52,7 @@ import type {
   WorkflowAnalyticsOperation,
   WorkflowApiContext,
 } from "./context";
+import { checkWorkflowCreateInviteSteps } from "./create-invite-checks";
 import { parseListWorkflowRunsQuery, parseListWorkflowsQuery } from "./parse-list-query";
 import { isEmptyWorkflowPatch, parseWorkflowPatchBody } from "./patch-echo";
 import {
@@ -737,6 +738,17 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         );
       }
 
+      // Create invite steps (ENG-7792): their surveys take invites, their fields and questions exist,
+      // a picked date is ahead, and a contact has its licence. The first problem's text is the detail
+      // the editor shows; every problem names its step and setting for API and MCP callers.
+      const inviteProblems = await checkWorkflowCreateInviteSteps(executable.data, loaded.workspaceId, ctx);
+      if (inviteProblems.length > 0) {
+        throw new WorkflowNotExecutableError(
+          inviteProblems.map((problem) => ({ name: problem.field, reason: problem.message })),
+          inviteProblems[0].message
+        );
+      }
+
       await assertSecretHeadersOnTheirHosts(ctx, loaded, executable.data);
 
       const updated = await service.enableWorkflow(
@@ -847,6 +859,7 @@ export const createWorkflowsHandlers = (service: WorkflowsService): WorkflowsHan
         const surveyLinks = await checkWorkflowSurveyLinks(executable.data, loaded.workspaceId, ctx);
         problems.push(...surveyLinks.problems);
         warnings.push(...surveyLinks.warnings);
+        problems.push(...(await checkWorkflowCreateInviteSteps(executable.data, loaded.workspaceId, ctx)));
       }
 
       const result = validateOutput(ZWorkflowTestResult, {

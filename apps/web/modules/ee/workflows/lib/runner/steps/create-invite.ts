@@ -1,0 +1,201 @@
+import "server-only";
+import { type TWorkflowCreateInviteActionConfig, WORKFLOW_SECRET_MASK } from "@formbricks/workflows";
+import type { InvalidParam } from "@/app/api/v3/lib/response";
+import { SURVEY_INVITE_TOKEN_LENGTH } from "@/modules/survey-invites/lib/token";
+import {
+  buildCreateInviteLink,
+  describeTemplateVariables,
+  fillCreateInviteStep,
+  isCreateInviteLinkTooLong,
+} from "../../create-invite/fill";
+import type { TWorkflowInviteOutcome } from "../../create-invite/invite-effects";
+import { getInviteLinkToken } from "../invite-links";
+import type { WorkflowStepExecutor, WorkflowStepOutcome } from "./types";
+
+/**
+ * The step's errors (spec 5.3, "What fails at run time"), in the wording of the Part 3 UI mock. Each names
+ * the field or the Variable, never the value, and says no invite was created. Stored as English text like
+ * every run error.
+ */
+const NO_INVITE = "No invite was created.";
+
+const CONTACT_KIND: Record<NonNullable<TWorkflowCreateInviteActionConfig["contact"]>["by"], string> = {
+  id: "contact ID",
+  email: "email",
+  userId: "user ID",
+};
+
+export const CREATE_INVITE_ERRORS = {
+  surveyMissing: `The survey no longer exists in this workspace. ${NO_INVITE}`,
+  surveyRestricted: `The survey is restricted to some people, so a workflow can't make invites for it. ${NO_INVITE}`,
+  surveyNotLink: `The survey is no longer a link survey, and only a link survey takes invites. ${NO_INVITE}`,
+  surveyArchived: `The survey is archived, and an archived survey takes no new invites. ${NO_INVITE}`,
+  contactsNotEntitled: `This step ties its invite to a contact, and your plan no longer includes Contacts. ${NO_INVITE}`,
+  embeddedDataTooLarge: `The filled-in Embedded Data is over 16 KB. ${NO_INVITE}`,
+  linkTooLong: `The invite link with its link parameters is over 2 KB. Shorten the link parameters' values. ${NO_INVITE}`,
+  failed: `The invite could not be created because of an error in Formbricks. ${NO_INVITE}`,
+} as const;
+
+const contactNotFound = (contact: NonNullable<TWorkflowCreateInviteActionConfig["contact"]>): string => {
+  const source = describeTemplateVariables(contact.value);
+  const kind = CONTACT_KIND[contact.by];
+  const where = source ? `the ${kind} in ${source}` : `the ${kind} set on the step`;
+  return `No contact has ${where}, so no invite was created. To create the invite without a contact in this case, turn on "Create the invite even when the contact isn't found" on the step.`;
+};
+
+const fieldName = (issue: InvalidParam): string => issue.name.split(".").slice(2).join(".");
+
+/** One refused row's first issue, as the step says it. */
+const describeRowIssue = (issue: InvalidParam, config: TWorkflowCreateInviteActionConfig): string => {
+  const [, setting] = issue.name.split(".");
+  switch (setting) {
+    case "contact":
+      return config.contact ? contactNotFound(config.contact) : CREATE_INVITE_ERRORS.failed;
+    case "externalReference": {
+      const source = describeTemplateVariables(config.externalReference);
+      const from = source ? ` from ${source}` : "";
+      return `The external reference${from} is not valid: ${issue.reason} ${NO_INVITE}`;
+    }
+    case "expiresAt": {
+      if (config.expiry.type === "fromVariable") {
+        const source = describeTemplateVariables(config.expiry.value) ?? "the step";
+        return `The expiry from ${source} is not later than the time the step ran. ${NO_INVITE}`;
+      }
+      return `The expiry date set on the step is not later than the time the step ran. ${NO_INVITE}`;
+    }
+    case "embeddedData": {
+      if (!fieldName(issue)) return CREATE_INVITE_ERRORS.embeddedDataTooLarge;
+      if (issue.reason.includes("can't be stored")) {
+        return `The value filled in for the Embedded Data field "${fieldName(issue)}" can't be stored in it. ${NO_INVITE}`;
+      }
+      return `The Embedded Data field "${fieldName(issue)}" was removed from the survey or locked after this workflow was enabled. ${NO_INVITE}`;
+    }
+    default:
+      return CREATE_INVITE_ERRORS.failed;
+  }
+};
+
+const describeRefusal = (
+  outcome: Exclude<TWorkflowInviteOutcome, { kind: "created" } | { kind: "would_create" }>,
+  config: TWorkflowCreateInviteActionConfig
+): string => {
+  if (outcome.kind === "survey_missing") return CREATE_INVITE_ERRORS.surveyMissing;
+  if (outcome.kind === "survey_restricted") return CREATE_INVITE_ERRORS.surveyRestricted;
+  const { result } = outcome;
+  switch (result.reason) {
+    case "survey_not_link":
+      return CREATE_INVITE_ERRORS.surveyNotLink;
+    case "survey_archived":
+      return CREATE_INVITE_ERRORS.surveyArchived;
+    case "contacts_not_entitled":
+      return CREATE_INVITE_ERRORS.contactsNotEntitled;
+    case "invalid_rows":
+      return describeRowIssue(result.issues[0], config);
+    case "too_many_rows":
+      return CREATE_INVITE_ERRORS.failed;
+  }
+};
+
+/** The link as a run may keep it: its token masked (ADR 0081). A Test run's placeholder is no secret. */
+const toKeptLink = (link: string): string => {
+  const token = getInviteLinkToken(link);
+  return token ? link.replace(token, WORKFLOW_SECRET_MASK) : link;
+};
+
+const fail = (error: string): WorkflowStepOutcome => ({
+  status: "failed",
+  error,
+  output: {},
+  retryable: false,
+});
+
+/**
+ * Runs a Create invite step (ADR 0080, spec 5.3): fills its settings from the run, runs the invites API's
+ * create operation with one row (`source: workflow`, this workflow's ID), and gives later steps
+ * `steps.<id>.link` (with the step's link parameters), `inviteId`, `contactId` and `created`. It sends
+ * nothing and writes no audit event.
+ *
+ * Any refusal fails the step for good and so the run (`failsForGood`), and a step cut off in the middle is
+ * never run again (`hasEffects`), so a retry can't make a second invite. The log row keeps what was filled
+ * in and the link with its token masked, never the link (ADR 0081): a retried job rebuilds it from the
+ * invite (`restoreInviteLinks`). In a Test run (ADR 0049) the effect only checks, and later steps get the
+ * placeholder link.
+ */
+export const createInviteStepExecutor: WorkflowStepExecutor<"create_invite"> = {
+  hasEffects: true,
+  failsForGood: true,
+  describeInput: (node) => ({ surveyId: node.config.surveyId }),
+  execute: async ({ node, context, environment, effects }): Promise<WorkflowStepOutcome> => {
+    const { config } = node;
+    const organizationId = environment.rateLimit.organizationId;
+    if (config.surveyId === "") return fail(CREATE_INVITE_ERRORS.surveyMissing);
+    if (!organizationId) return fail(CREATE_INVITE_ERRORS.failed);
+
+    const filled = fillCreateInviteStep(config, context, new Date());
+    if (!filled.ok) return fail(filled.error);
+    const { linkQuery, embeddedData, contact, externalReference, expiresAt } = filled.filled;
+
+    // Checked before any invite is made: the token's length is fixed, so the finished link's is known.
+    const sampleLink = buildCreateInviteLink(
+      `${environment.publicDomain}/i/${"x".repeat(SURVEY_INVITE_TOKEN_LENGTH)}`,
+      linkQuery
+    );
+    if (isCreateInviteLinkTooLong(sampleLink)) return fail(CREATE_INVITE_ERRORS.linkTooLong);
+
+    let outcome: TWorkflowInviteOutcome;
+    try {
+      outcome = await effects.createSurveyInvite({
+        workspaceId: environment.workspaceId,
+        organizationId,
+        workflowId: environment.workflowId,
+        surveyId: config.surveyId,
+        row: {
+          embeddedData,
+          ...(contact ? { contact } : {}),
+          ...(externalReference === undefined ? {} : { externalReference }),
+          ...(expiresAt === undefined ? {} : { expiresAt }),
+        },
+        onContactNotFound: config.onContactNotFound,
+      });
+    } catch {
+      return fail(CREATE_INVITE_ERRORS.failed);
+    }
+    if (outcome.kind !== "created" && outcome.kind !== "would_create") {
+      return fail(describeRefusal(outcome, config));
+    }
+
+    const link = buildCreateInviteLink(outcome.bareLink, linkQuery);
+    const inviteId = outcome.kind === "created" ? outcome.inviteId : outcome.existingInviteId;
+    const created = outcome.kind === "created" ? outcome.created : outcome.existingInviteId === null;
+    const output = {
+      surveyId: config.surveyId,
+      inviteId,
+      created,
+      contactId: outcome.contactId,
+      externalReference: externalReference ?? null,
+      expiresAt: outcome.expiresAt?.toISOString() ?? null,
+      link: toKeptLink(link),
+      embeddedData,
+    };
+    return {
+      status: "succeeded",
+      error: null,
+      output,
+      variables: {
+        link,
+        created,
+        ...(inviteId === null ? {} : { inviteId }),
+        ...(outcome.contactId === null ? {} : { contactId: outcome.contactId }),
+      },
+    };
+  },
+  // The stored link is masked; the runner rebuilds the real one from the invite before a step uses it.
+  variablesFromOutput: (output) => ({
+    ...(typeof output.inviteId === "string" ? { inviteId: output.inviteId } : {}),
+    ...(typeof output.contactId === "string" ? { contactId: output.contactId } : {}),
+    ...(typeof output.created === "boolean" ? { created: output.created } : {}),
+    ...(typeof output.link === "string" && !output.link.includes(WORKFLOW_SECRET_MASK)
+      ? { link: output.link }
+      : { maskedLink: output.link }),
+  }),
+};

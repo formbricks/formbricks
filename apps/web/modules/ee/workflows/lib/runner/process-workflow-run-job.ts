@@ -41,6 +41,7 @@ import {
 import { WORKFLOW_RUN_TIME_LIMIT_ERROR } from "./run-errors";
 import { recordWorkflowRunCapWait, recordWorkflowRunTimeLimitFailure } from "./run-metrics";
 import { type WorkflowRunLimits, checkBeforeWorkflowStep, getWorkflowRunDeadline } from "./run-step-gate";
+import { executeStepWithInviteLinks } from "./step-invite-links";
 import { getWorkflowStepExecutor } from "./steps";
 import type { WorkflowStepExecutor } from "./steps/types";
 
@@ -204,16 +205,20 @@ interface StepRunInput {
  */
 const executeOwnedStep = async (step: StepRunInput): Promise<StepRunResult> => {
   const where = { runId_stepId: { runId: step.runId, stepId: step.node.id } };
-  const { status, error, output, retryable, variables, runError } = await step.executor.execute({
-    node: step.node,
-    context: step.context,
-    environment: step.environment,
-    effects: step.effects,
-    limits: step.limits,
-    saveOutput: async (saved) => {
-      await prisma.workflowRunLog.update({ where, data: { output: saved } });
-    },
-  });
+  // No record of the step holds an invite link (ADR 0081): see `executeStepWithInviteLinks`.
+  const { status, error, output, retryable, variables, runError } = await executeStepWithInviteLinks(
+    step.executor,
+    {
+      node: step.node,
+      context: step.context,
+      environment: step.environment,
+      effects: step.effects,
+      limits: step.limits,
+      saveOutput: async (saved) => {
+        await prisma.workflowRunLog.update({ where, data: { output: saved } });
+      },
+    }
+  );
   const finishedAt = new Date();
   const failedForGood = retryable === false || (status === "failed" && step.executor.failsForGood === true);
 

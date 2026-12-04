@@ -7,6 +7,11 @@ import { WORKFLOW_HTTP_RUN_LIMITS } from "@formbricks/workflows";
 import { env } from "@/lib/env";
 import { sendEmail } from "@/modules/email";
 import {
+  type TWorkflowInviteOutcome,
+  type TWorkflowInviteRequest,
+  createWorkflowInvite,
+} from "../create-invite/invite-effects";
+import {
   type WorkflowHttpCall,
   type WorkflowHttpCallResult,
   sendWorkflowHttpRequest,
@@ -44,6 +49,11 @@ export interface WorkflowRunEffects {
    * ends at once with the request it would have sent.
    */
   enqueueHttpRequestDelivery: ((data: TWorkflowHttpRequestDeliveryJobData) => Promise<void>) | null;
+  /**
+   * Makes a Create invite step's invite through the invites API's create operation (ADR 0080). A Test
+   * run's fake runs every check and writes nothing (ADR 0049).
+   */
+  createSurveyInvite: (request: TWorkflowInviteRequest) => Promise<TWorkflowInviteOutcome>;
 }
 
 export const liveWorkflowRunEffects: WorkflowRunEffects = {
@@ -59,4 +69,5 @@ export const liveWorkflowRunEffects: WorkflowRunEffects = {
   enqueueHttpRequestDelivery: async (data) => {
     await enqueueWorkflowHttpRequestDeliveryJob(data);
   },
+  createSurveyInvite: createWorkflowInvite,
 };

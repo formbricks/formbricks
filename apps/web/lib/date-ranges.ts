@@ -183,6 +183,24 @@ const getUtcOffsetMs = (instant: Date, timeZone: string): number => {
   return wallAsUtc - Math.floor(instant.getTime() / 1000) * 1000;
 };
 
+/** What a clock on the wall in `timeZone` shows at `instant`, to the second. */
+export const getWallClockInTimeZone = (instant: Date, timeZone: string): TWallClock =>
+  getWallClock(instant, timeZone);
+
+/**
+ * The instant at which a wall clock in `timeZone` shows `wall` (seconds default to 0). Resolved twice, as
+ * the start of a day is, so a DST switch between the guess and the answer is accounted for; a time the
+ * clock skips reads as the same wall time after the switch.
+ */
+export const getInstantOfWallClockInTimeZone = (
+  wall: Omit<TWallClock, "second"> & { second?: number },
+  timeZone: string
+): Date => {
+  const wallAsUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second ?? 0);
+  const firstGuess = wallAsUtc - getUtcOffsetMs(new Date(wallAsUtc), timeZone);
+  return new Date(wallAsUtc - getUtcOffsetMs(new Date(firstGuess), timeZone));
+};
+
 /** The instant at which the calendar day `day` (a date-only value) begins in `timeZone`. */
 export const getStartOfDayInTimeZone = (day: Date, timeZone: string): Date => {
   const wallAsUtc = Date.UTC(day.getFullYear(), day.getMonth(), day.getDate());

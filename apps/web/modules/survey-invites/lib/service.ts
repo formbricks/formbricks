@@ -21,7 +21,7 @@ import {
 } from "./embedded-data";
 import { SURVEY_INVITES_MAX_ROWS_PER_CREATE, SURVEY_INVITE_EXTERNAL_REFERENCE_MAX_LENGTH } from "./limits";
 import { type TSurveyInviteStatus, getSurveyInviteStatus } from "./status";
-import { issueSurveyInviteToken } from "./token";
+import { issueSurveyInviteToken, readSurveyInviteToken } from "./token";
 
 /**
  * The survey invites module (spec 5.1, 5.2): what is stored and every change to it. The Invites API, its
@@ -226,6 +226,60 @@ const planRows = async (
   return { rows: planned, issues };
 };
 
+/** A row as the create operation would write it, every check passed. */
+export type TPlannedSurveyInvite = TPlannedRow;
+
+export type TPlanSurveyInvitesResult =
+  | { ok: true; rows: TPlannedSurveyInvite[] }
+  | Exclude<TCreateSurveyInvitesResult, { ok: true }>;
+
+/**
+ * Every check of `createSurveyInvites`, in its order, without writing anything: the row limit, a link
+ * survey, not archived, the contacts licence, then each row (contacts looked up for real). The create
+ * operation runs it first; a workflow's Test run runs it alone, to report what it would create (ADR 0049).
+ */
+export const planSurveyInvites = async (
+  input: TCreateSurveyInvitesInput
+): Promise<TPlanSurveyInvitesResult> => {
+  const now = input.now ?? new Date();
+  const maxRows = input.maxRows ?? SURVEY_INVITES_MAX_ROWS_PER_CREATE;
+
+  if (input.rows.length > maxRows) return { ok: false, reason: "too_many_rows", maxRows };
+  if (input.survey.type !== "link") return { ok: false, reason: "survey_not_link" };
+  if (input.survey.archived) return { ok: false, reason: "survey_archived" };
+  if (input.rows.some((row) => row.contact) && !(await getIsContactsEnabled(input.organizationId))) {
+    return { ok: false, reason: "contacts_not_entitled" };
+  }
+
+  const { rows, issues } = await planRows(input, now);
+  if (issues.length > 0) return { ok: false, reason: "invalid_rows", issues };
+  return { ok: true, rows };
+};
+
+/** The survey's invite for an external reference, or null: what a create with that reference would return. */
+export const getSurveyInviteByExternalReference = async (
+  surveyId: string,
+  externalReference: string
+): Promise<TSurveyInviteRecord | null> =>
+  prisma.surveyInvite.findFirst({ where: { surveyId, externalReference }, select: surveyInviteSelect });
+
+/**
+ * The tokens of the workspace's invites among `inviteIds`, by invite id, in plaintext; an invite that
+ * no longer exists (or is another workspace's) is absent. For a workflow run that puts an invite link
+ * back where it only kept the invite's ID (ADR 0081).
+ */
+export const getSurveyInviteTokens = async (
+  workspaceId: string,
+  inviteIds: readonly string[]
+): Promise<Map<string, string>> => {
+  if (inviteIds.length === 0) return new Map();
+  const invites = await prisma.surveyInvite.findMany({
+    where: { id: { in: [...new Set(inviteIds)] }, workspaceId },
+    select: { id: true, tokenEncrypted: true },
+  });
+  return new Map(invites.map((invite) => [invite.id, readSurveyInviteToken(invite.tokenEncrypted)]));
+};
+
 /**
  * Make 1 to `maxRows` invites, all or nothing (ADR 0075). Every row is checked before any is written, and
  * all of them are written in one transaction.
@@ -242,18 +296,9 @@ const planRows = async (
 export const createSurveyInvites = async (
   input: TCreateSurveyInvitesInput
 ): Promise<TCreateSurveyInvitesResult> => {
-  const now = input.now ?? new Date();
-  const maxRows = input.maxRows ?? SURVEY_INVITES_MAX_ROWS_PER_CREATE;
-
-  if (input.rows.length > maxRows) return { ok: false, reason: "too_many_rows", maxRows };
-  if (input.survey.type !== "link") return { ok: false, reason: "survey_not_link" };
-  if (input.survey.archived) return { ok: false, reason: "survey_archived" };
-  if (input.rows.some((row) => row.contact) && !(await getIsContactsEnabled(input.organizationId))) {
-    return { ok: false, reason: "contacts_not_entitled" };
-  }
-
-  const { rows, issues } = await planRows(input, now);
-  if (issues.length > 0) return { ok: false, reason: "invalid_rows", issues };
+  const plan = await planSurveyInvites(input);
+  if (!plan.ok) return plan;
+  const { rows } = plan;
 
   const tokens = rows.map(() => issueSurveyInviteToken());
 

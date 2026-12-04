@@ -292,6 +292,38 @@ describe("toRunDetailRows", () => {
     expect(rows[3]).toMatchObject({ error: "No recipient" });
   });
 
+  test("a Create invite step shows what it filled in and its link as kept, masked; a Test run's reads 'would create'", () => {
+    const detail = {
+      kind: "create_invite" as const,
+      surveyId: "srv_1",
+      inviteId: "inv_1",
+      created: false,
+      contactId: null,
+      externalReference: "apt_58213",
+      expiresAt: null,
+      link: "https://surveys.example.com/i/••••••?lang=de",
+      embeddedData: { branch: "Munich Central" },
+    };
+    const [, invite] = toRunDetailRows(
+      buildRun({ steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
+      definition
+    );
+    expect(invite).toMatchObject({
+      kind: "create_invite",
+      badge: "succeeded",
+      inviteId: "inv_1",
+      created: false,
+      link: "https://surveys.example.com/i/••••••?lang=de",
+      embeddedData: [["branch", "Munich Central"]],
+    });
+
+    const [, testRun] = toRunDetailRows(
+      buildRun({ isDryRun: true, steps: [step({ stepId: "invite", stepType: "create_invite", detail })] }),
+      definition
+    );
+    expect(badgeOf(testRun)).toBe("would_create");
+  });
+
   test("an HTTP request shows the request as sent, secret header values as recorded, and the response", () => {
     const [, http] = toRunDetailRows(
       buildRun({

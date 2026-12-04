@@ -20,6 +20,8 @@ export const getWorkflowStepInterruptedError = (stepType: string): string => {
   switch (stepType) {
     case "send_email":
       return `${prefix} The email may or may not have been sent, and the step is never run again.`;
+    case "create_invite":
+      return `${prefix} The invite may or may not have been created, and the step is never run again.`;
     case "http_request":
       return `${prefix} The request may or may not have reached its target, and the step is never run again.`;
     default:

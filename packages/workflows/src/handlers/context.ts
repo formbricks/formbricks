@@ -1,5 +1,6 @@
 import type { WorkflowDefinitionOptions, WorkflowDefinitionSummary } from "../analytics/definition-summary";
 import type { WorkflowsLogger } from "../services/ports";
+import type { TWorkflowInviteSurveyFacts } from "../types/actions/create-invite-survey-check";
 import type { TWorkflowStatus } from "../types/common";
 
 /** Permission level required for an operation, mirroring the v3 team-permission vocabulary. */
@@ -236,6 +237,16 @@ export interface WorkflowApiContext {
     workspaceId: string;
     surveyIds: string[];
   }) => Promise<SurveyLinkSurveyCheck[]>;
+  /**
+   * Injected lookup for the Create invite steps' Enable checks (ENG-7792), so the package stays
+   * survey-agnostic: the facts of each requested survey that is in this workspace (one entry per found
+   * id; a missing one is left out), and whether the workspace's organization has the contacts licence.
+   * Called once per enable or test, and only when a step makes an invite.
+   */
+  loadCreateInviteChecks: (input: {
+    workspaceId: string;
+    surveyIds: string[];
+  }) => Promise<{ surveys: TWorkflowInviteSurveyFacts[]; isContactsEnabled: boolean }>;
   recordAudit?: (detail: WorkflowAuditDetail) => void | Promise<void>;
   /**
    * Where secret header values are stored. Required by any write that carries a secret value; a
