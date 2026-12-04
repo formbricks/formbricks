@@ -242,7 +242,8 @@ overrides:
   # ENG-1111 / GHSA-58qx-3vcg-4xpx: ws is patched in 8.20.1+. GHSA-96hv-2xvq-fx4p raises that to 8.21.0.
   # GHSA-37g9-w4hg-h9qr (CVE-2026-140009): unbounded automatic pong responses exhaust memory; patched in
   # 8.23.0 (7.5.14 on the 7.x line). ws only enters the tree through dev and preview tooling (socket.io via
-  # react-email's preview server, storybook, happy-dom, @redocly/cli); no production process serves WebSockets.
+  # react-email's `email dev` preview CLI, storybook, happy-dom, @redocly/cli); no production process serves
+  # WebSockets.
   # load-bearing: socket.io-adapter resolves 8.17.1 and engine.io resolves 8.18.3.
   ws@8: 8.23.0
   # load-bearing: simple-websocket (via @redocly/cli) resolves 7.5.11.
