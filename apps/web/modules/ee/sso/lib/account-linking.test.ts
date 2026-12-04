@@ -279,7 +279,8 @@ describe("syncSsoIdentityForUser", () => {
   test("repairs the issuer on an existing canonical row", async () => {
     mocks.accountFindUnique.mockResolvedValue({ id: "account_1", userId: "user_1" });
 
-    await syncSsoIdentityForUser({ userId: "user_1", provider: "google", account });
+    // A replayed recovery takes this branch: it must not read as a new link (no second notice).
+    expect(await syncSsoIdentityForUser({ userId: "user_1", provider: "google", account })).toBe(false);
 
     expect(mocks.accountUpdate).toHaveBeenCalledWith({
       where: { id: "account_1" },

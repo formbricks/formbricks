@@ -1686,14 +1686,19 @@ restore_compose_file_if_unedited() {
     echo "$failed"
     return 2
   fi
-  # Interrupted while the target is set aside: put it back, unless a save has taken its place.
-  local previous_traps
-  previous_traps="$(trap -p INT TERM)"
+  # Interrupted while the target is set aside (a hang-up included): put it back, unless a save has taken its place.
+  local previous_traps args
+  previous_traps="$(trap -p INT TERM HUP)"
+  args="$(printf '%q ' "$target" "$aside" "$temp")"
   # shellcheck disable=SC2064 # the paths are fixed now, on purpose
-  trap "[[ -e $(printf '%q' "$target") ]] || mv $(printf '%q' "$aside") $(printf '%q' "$target"); rm -f $(printf '%q' "$temp"); exit 130" INT TERM
+  trap "restore_interrupted_compose_file $args 130" INT
+  # shellcheck disable=SC2064
+  trap "restore_interrupted_compose_file $args 143" TERM
+  # shellcheck disable=SC2064
+  trap "restore_interrupted_compose_file $args 129" HUP
   local status=0
   restore_set_aside_compose_file "$target" "$backup" "$expected" "$aside" "$temp" "$saved" "$failed" || status=$?
-  trap - INT TERM
+  trap - INT TERM HUP
   [[ -n "$previous_traps" ]] && eval "$previous_traps"
   return "$status"
 }
@@ -1702,6 +1707,21 @@ restore_compose_file_if_unedited() {
 # rename onto a still-free path where the filesystem refuses hard links.
 place_compose_file_if_free() {
   ln "$1" "$2" 2>/dev/null || { [[ ! -e "$2" ]] && mv "$1" "$2"; }
+}
+
+# The trap of restore_compose_file_if_unedited: puts the set-aside file back while its path is still free, says what
+# it left when it could not, and exits with the signal's status.
+restore_interrupted_compose_file() {
+  local target="$1" aside="$2" temp="$3" code="$4"
+  rm -f "$temp"
+  if [[ -e "$aside" ]]; then
+    if place_compose_file_if_free "$aside" "$target"; then
+      rm -f "$aside"
+    else
+      echo "❌ The update stopped while it restored $target. The version it had set aside is $aside."
+    fi
+  fi
+  exit "$code"
 }
 
 # The part of restore_compose_file_if_unedited that runs with the target set aside, under its trap.

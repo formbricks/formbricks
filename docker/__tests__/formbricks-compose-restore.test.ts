@@ -98,12 +98,32 @@ describe("restore_compose_file_if_unedited", () => {
   });
 
   // Stopped while the file is set aside: it goes back, so the update never leaves the project without it.
-  test("puts the file back when interrupted while it is set aside", () => {
-    const result = restore(`cksum() { [[ -e docker-compose.yml ]] || kill -TERM $$; command cksum "$@"; }`, 'command cksum <<<"$REWRITE_TEXT"');
+  test.each([
+    ["INT", 130],
+    ["TERM", 143],
+    ["HUP", 129],
+  ])("puts the file back when a %s stops it while the file is set aside", (signal, code) => {
+    const result = restore(
+      `cksum() { [[ -e docker-compose.yml ]] || kill -${signal} $$; command cksum "$@"; }`,
+      'command cksum <<<"$REWRITE_TEXT"'
+    );
 
     expect(result.status).toBeUndefined();
+    expect(result.stdout).not.toContain("❌");
     expect(compose()).toBe(REWRITE);
     expect(leftovers()).toEqual([]);
+  });
+
+  test("says what it left when a save took the path before the stop", () => {
+    const result = restore(
+      `cksum() { [[ -e docker-compose.yml ]] || { printf 'saved\\n' > docker-compose.yml; kill -TERM $$; }; command cksum "$@"; }`,
+      'command cksum <<<"$REWRITE_TEXT"'
+    );
+
+    expect(compose()).toBe("saved\n");
+    const [aside] = leftovers();
+    expect(result.stdout).toContain(`The version it had set aside is ${aside}.`);
+    expect(readFileSync(join(dir, aside), "utf8")).toBe(REWRITE);
   });
 
   test("leaves the file alone when the rewrite's checksum is unknown", () => {
