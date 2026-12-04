@@ -57,7 +57,7 @@ const CSS_PREVIOUS = { light: ".old{}", dark: "", processorVersion: 1 };
 
 const SURVEYS = 2_500;
 
-// `ORGANIZATION_KIT_LIMIT` of the kit upgrade, and the app's `BRAND_KIT_ORGANIZATION_LIMIT`.
+// The app's `BRAND_KIT_ORGANIZATION_LIMIT`.
 const BRAND_KIT_ORGANIZATION_LIMIT = 100;
 
 const SEED = `
@@ -249,16 +249,17 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
     expect((await kitOfWorkspace("ws_long_3")).name).toBe(`${"L".repeat(96)} (4)`);
   });
 
-  test("only an organization with one workspace or at the kit limit gets an Organization default kit", async () => {
+  test("every organization with a workspace gets its oldest workspace's kit as the Organization default kit", async () => {
     expect(await organizationDefault("org_single")).toBe((await kitOfWorkspace("ws_plain")).id);
-    // A fresh kit for the next workspace would be refused at the limit, and no kit can be deleted.
-    // The oldest workspace's, though it is last by id.
+    // The oldest by created_at, though it is last by id.
     expect(await organizationDefault("org_big")).toBe(
       (await kitOfWorkspace(`ws_big_${BRAND_KIT_ORGANIZATION_LIMIT}`)).id
     );
-    expect(await organizationDefault("org_almost")).toBeNull();
-    expect(await organizationDefault("org_multi")).toBeNull();
-    expect(await organizationDefault("org_long")).toBeNull();
+    // Created together, so the lowest id breaks the tie.
+    expect(await organizationDefault("org_multi")).toBe((await kitOfWorkspace("ws_api_logo")).id);
+    expect(await organizationDefault("org_almost")).toBe((await kitOfWorkspace("ws_almost_001")).id);
+    expect(await organizationDefault("org_long")).toBe((await kitOfWorkspace("ws_long_1")).id);
+    // No workspace, so no kit to fall back to.
     expect(await organizationDefault("org_empty")).toBeNull();
   });
 
@@ -340,6 +341,8 @@ describe.runIf(databaseUrl)("brand kit upgrade against PostgreSQL", () => {
   });
 
   test("a new workspace in an organization without a default kit gets a fresh kit with the default styling", async () => {
+    // The upgrade gave it one; an organization without one is the case under test.
+    await client.query(`UPDATE "Organization" SET "defaultBrandKitId" = NULL WHERE "id" = 'org_multi'`);
     await client.query(
       `INSERT INTO "Workspace" ("id", "name", "organizationId") VALUES ('ws_new_multi', 'Norway', 'org_multi')`
     );

@@ -4,12 +4,6 @@ import type { MigrationScript } from "../../src/scripts/migration-runner";
 
 const CHUNK_SIZE = 1000;
 
-/**
- * The app's `BRAND_KIT_ORGANIZATION_LIMIT` (apps/web/modules/brand-kits/types.ts), repeated because a
- * migration can't import from the app. Keep the two equal.
- */
-const ORGANIZATION_KIT_LIMIT = 100;
-
 /** `brand_kit_free_name` in the schema step: the longest kit name, in characters. */
 const NAME_MAX_LENGTH = 100;
 
@@ -149,18 +143,10 @@ export const createBrandKits: MigrationScript = {
       `;
     }
 
+    // "There is always a fallback": every organization with a workspace gets its oldest workspace's kit as
+    // its Organization default kit, so a new workspace starts with the customer's look, and an organization
+    // at the kit limit can still create one. Owners pick another default, or merge the kits, afterwards.
     const organizationDefaults = await tx.$executeRaw`
-      UPDATE "Organization" o SET "defaultBrandKitId" = single."kitId"
-      FROM (
-        SELECT w."organizationId", min(w."defaultBrandKitId") AS "kitId"
-        FROM "Workspace" w
-        GROUP BY w."organizationId"
-        HAVING count(*) = 1
-      ) single
-      WHERE o."id" = single."organizationId" AND o."defaultBrandKitId" IS NULL
-    `;
-
-    const overLimitDefaults = await tx.$executeRaw`
       UPDATE "Organization" o SET "defaultBrandKitId" = oldest."kitId"
       FROM (
         SELECT DISTINCT ON (w."organizationId") w."organizationId", w."defaultBrandKitId" AS "kitId"
@@ -168,9 +154,7 @@ export const createBrandKits: MigrationScript = {
         WHERE w."defaultBrandKitId" IS NOT NULL
         ORDER BY w."organizationId", w."created_at", w."id"
       ) oldest
-      WHERE o."id" = oldest."organizationId"
-        AND o."defaultBrandKitId" IS NULL
-        AND (SELECT count(*) FROM "BrandKit" b WHERE b."organizationId" = o."id") >= ${ORGANIZATION_KIT_LIMIT}
+      WHERE o."id" = oldest."organizationId" AND o."defaultBrandKitId" IS NULL
     `;
 
     const [{ workspacesWithoutKit }] = await tx.$queryRaw<{ workspacesWithoutKit: number }[]>`
@@ -178,7 +162,7 @@ export const createBrandKits: MigrationScript = {
     `;
 
     logger.info(
-      { kitsCreated, organizationDefaults, overLimitDefaults, workspacesWithoutKit },
+      { kitsCreated, organizationDefaults, workspacesWithoutKit },
       "Brand kits: created one per workspace"
     );
   },
