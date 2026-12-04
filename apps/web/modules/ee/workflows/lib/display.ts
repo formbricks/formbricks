@@ -8,12 +8,12 @@ import {
   type TWorkflowTriggerType,
   getBlankSendEmailContentFields,
 } from "@formbricks/workflows";
-import { hasUnplacedSurveyLink } from "@/modules/ee/workflows/lib/email-survey-link";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
 import {
   type TWorkflowNodeFieldFocusRequest,
   type TWorkflowValidationProblem,
   WORKFLOW_STEP_PANEL_FIELD,
+  getEmailBodyProblem,
   workflowProblemFields,
 } from "@/modules/ee/workflows/state/editor";
 
@@ -142,7 +142,7 @@ const TRIGGER_CONFIG_FIELD_TARGETS: Record<string, string> = {
 
 /**
  * The field an unfinished step's problem lands on: the email step's first blank required field (or
- * its body, when the body doesn't place its survey link), an
+ * its body, when a link or a fixed body's Variable is refused there), an
  * HTTP request's URL while it has none, otherwise the step's panel itself (an If/else or Switch
  * condition, or a field the step can't name), which opens with nothing focused.
  */
@@ -150,8 +150,7 @@ const getStepProblemField = (node: TWorkflowDefinition["nodes"][number]): string
   if (node.type === "action" && node.actionType === "send_email") {
     const blankField = getBlankSendEmailContentFields(node.config)[0];
     if (blankField) return blankField;
-    // A survey link with no place in the body is fixed from the body's Survey link button.
-    return hasUnplacedSurveyLink(node.config) ? "body" : WORKFLOW_STEP_PANEL_FIELD;
+    return getEmailBodyProblem(node.config) ? "body" : WORKFLOW_STEP_PANEL_FIELD;
   }
   if (node.type === "action" && node.actionType === "http_request" && !node.config.url.trim()) {
     return "url";

@@ -4760,6 +4760,8 @@ checksums:
     workspace/surveys/edit/limit_the_maximum_file_size: 6ae5944fe490b9acdaaee92b30381ec0
     workspace/surveys/edit/limit_upload_file_size_to_mb: 6f1e25f7488c195d55e1a0cedb6ee587
     workspace/surveys/edit/link_survey_description: f45569b5e6b78be6bc02bc6a46da948b
+    workspace/surveys/edit/link_target: aef9f94fd5634242473a34bf160433da
+    workspace/surveys/edit/link_web_address: 8200c20a7a709be2964220050baccc6f
     workspace/surveys/edit/list: 94f13e7ef909a4de9db7abaa1f9f0b61
     workspace/surveys/edit/load_segment: 5341d3de37ff10f7526152e38e25e3c5
     workspace/surveys/edit/lock_explanation_code: e787d67ba55c595be9b63bff5ce1573c
@@ -6326,6 +6328,7 @@ checksums:
     workspace/workflows/create_invite_external_reference_footer: c46a7d41f0d8b2685e31e3b6c3e97d8b
     workspace/workflows/create_invite_link_parameters: 3fcf6fb41f7eca4e46e41365088580e7
     workspace/workflows/create_invite_link_parameters_description: 3994b34dbec7430bdd4de1bbdef66d31
+    workspace/workflows/create_invite_link_parameters_fixed_email: be49176bf205e9dd95f5e7186a85298e
     workspace/workflows/create_invite_link_parameters_footer: fcd8b2b5db7313c1eae229897fab9076
     workspace/workflows/create_invite_output_contact_id: 76d8c4635732192cacd9f9e5a82a738d
     workspace/workflows/create_invite_output_created: 6045b4ff97fb7dca19ebadfa2e34a700
@@ -6383,12 +6386,15 @@ checksums:
     workspace/workflows/email_addresses_card: d56bb20869dd57b64486a53922201f94
     workspace/workflows/email_attach_response_data_description: 7d312092941888d63361690ee8706102
     workspace/workflows/email_attach_response_data_label: 32eff1a88e1a044fc22b0bff54f3c683
+    workspace/workflows/email_body_help_invite_links: 28201fc1f281e12ac12990f51d1a2124
+    workspace/workflows/email_body_help_variables: c313878f797baf81a5528a1e06e79ddb
     workspace/workflows/email_body_label: e88eb1ea71f5ef886aa43ea6ba292d87
     workspace/workflows/email_body_placeholder: 5d75f0b732254eff49d0e8c5c40de7cd
     workspace/workflows/email_body_required: ec8193d07de034ad764978b538d49d06
     workspace/workflows/email_from_label: 3d84daca8c92c8609deeab4b294b4afb
     workspace/workflows/email_include_embedded_data_description: 66718b6c27750ed227e54f3b8867aef6
     workspace/workflows/email_include_variables_label: 0b648c1972f7fbed137823fcde4bd632
+    workspace/workflows/email_link_no_invite: 785f1188a1ad3d4b55451b2cb5f63f66
     workspace/workflows/email_message_card: f2f72126bd244cfc534eab395e054362
     workspace/workflows/email_needs_survey: 3f1c21aa56fcafd73b7b5cec1e237bbd
     workspace/workflows/email_reply_to_description: 311428635d38c7ba848420005cb1750c
@@ -6397,24 +6403,6 @@ checksums:
     workspace/workflows/email_subject_label: de5b885eb327b2f233f3b67aab4c4c0a
     workspace/workflows/email_subject_placeholder: 9cd2b8d4de6fb9daade571497bc39864
     workspace/workflows/email_subject_required: e6eb6e2f6f952f58bcbc6931ca303079
-    workspace/workflows/email_survey_link_button: c22a8fa329b96ad7035c0f240c3cfca1
-    workspace/workflows/email_survey_link_chip: c22a8fa329b96ad7035c0f240c3cfca1
-    workspace/workflows/email_survey_link_chip_help: 7d7da3297eab00cfbf6693a281ad2201
-    workspace/workflows/email_survey_link_chip_passes: 6c8b2f9719aea768936ffe5fb8e7f909
-    workspace/workflows/email_survey_link_edit_title: efe23d864b44ebf4f2d7d7ab28f758e3
-    workspace/workflows/email_survey_link_insert: c42ce4cb6ed35d5bd1389523585cc57e
-    workspace/workflows/email_survey_link_insert_title: ce42a1a52f6e467180050395b076ff97
-    workspace/workflows/email_survey_link_key_not_taken: 381fe0c319040e440fa5be040cba2045
-    workspace/workflows/email_survey_link_no_fields: 058adcc41d84ed26c50f2d6e4962e394
-    workspace/workflows/email_survey_link_none: 634c49fb92d51516e3b57b11a0ab455c
-    workspace/workflows/email_survey_link_pass_data: fd20c44024d8350ed84097af7453d5e1
-    workspace/workflows/email_survey_link_pass_data_help: d8fbd4833d931bf5ce1906264c31146b
-    workspace/workflows/email_survey_link_placeholder: 767caeba4809f9633a3427c0b55c8901
-    workspace/workflows/email_survey_link_remove: 9d9529485ceda862869657de85e6db96
-    workspace/workflows/email_survey_link_tooltip: b99f2a18befbfa241d8524c4853dee55
-    workspace/workflows/email_survey_link_use_suggestion: 1f053157c3398bb0bc6e2a66755e2e1a
-    workspace/workflows/email_survey_link_value: 115027ee51fede94c64bf417f01c52df
-    workspace/workflows/email_survey_link_value_placeholder: 415006578edc0c57384ac48d335039f0
     workspace/workflows/email_to_label: fc84f35b3c44796dfcdd4b096c9b8d3d
     workspace/workflows/email_to_placeholder: 1323bfdf1926a863c93bc0b37ae61218
     workspace/workflows/email_to_required: d29dd2c5bdebdde1047f4baae12269a4
@@ -6596,7 +6584,6 @@ checksums:
     workspace/workflows/run_details_deleted: e7a1e2260a0d373209541886c6de42b4
     workspace/workflows/run_email_recipient: cccd041f08a57c1ae658324b5073fc7d
     workspace/workflows/run_email_subject: de5b885eb327b2f233f3b67aab4c4c0a
-    workspace/workflows/run_email_survey_link: c22a8fa329b96ad7035c0f240c3cfca1
     workspace/workflows/run_filter_ended: 62f6c287ee9760f2a4499ec968ba8749
     workspace/workflows/run_filter_passed: 7c73b7d3fbdce0a094463145ecc6db36
     workspace/workflows/run_http_body_truncated: 57c3fd1a50c2e5de77443f86d1dacf55
@@ -6654,7 +6641,6 @@ checksums:
     workspace/workflows/send_email: 0ef83c0bb40de25921a9ee7fa05babec
     workspace/workflows/send_email_description: 6a0fd687b591f3303a26efd64da13058
     workspace/workflows/send_email_summary: 23c31e7b1539ee670994c0e70cf7fdfe
-    workspace/workflows/send_email_summary_with_link: 2a550c692158d8813b0b518dad00023a
     workspace/workflows/send_email_unconfigured: 306f5a6768ec08c316c3234ce11f8b32
     workspace/workflows/step_copy_label: 17f13949b7c11ef2be35e6e28bbc8f29
     workspace/workflows/step_deleted: 9c7e235f3abeafdf12596a659e637565
@@ -6734,6 +6720,9 @@ checksums:
     workspace/workflows/upgrade_prompt_description: 526faca22b7a0b613fdce0ace49c0aa7
     workspace/workflows/upgrade_prompt_title: 5546aa81302c33f2b53857b9c62c16e2
     workspace/workflows/validation_failed: fbba0e27eca222e81a86d3036919d11a
+    workspace/workflows/validation_problem_create_invite_fixed_email_link_parameter: d4413029b89f2d383b400a2ffa2f79b6
+    workspace/workflows/validation_problem_email_body_not_fixed: 80db74b281f482c5512c9c6cb01e3e9e
+    workspace/workflows/validation_problem_email_link_target_invalid: 71bec4e1138d40dfb39fe5eaba8084dc
     workspace/workflows/validation_problem_fix_label: fe748ab52e0ad49e8a96247ec5814bb2
     workspace/workflows/validation_problem_flow_invalid: 36fedde58037952317f70216db10de41
     workspace/workflows/validation_problem_generic: a58601a8dd434a0ee3f8cdd4aca86213
@@ -6741,8 +6730,6 @@ checksums:
     workspace/workflows/validation_problem_step_incomplete: 07e724021a37da0d8d0614efac0e7b20
     workspace/workflows/validation_problem_step_needs_setup: 900ee50e5050a41be0f67dea2953ce96
     workspace/workflows/validation_problem_step_not_executable: 9cb186f12b28ad34935788b4b990497b
-    workspace/workflows/validation_problem_survey_link_not_placed: 08e984949a44c86559b76d21291fca5b
-    workspace/workflows/validation_problem_survey_link_without_survey: 03cdd636c4843d326a01ef7d94efec7c
     workspace/workflows/validation_problem_trigger_ending_not_found: 2a288324d1a1c0c96dfb24ec7df1111b
     workspace/workflows/validation_problem_trigger_missing: 7a9243dac736efe6023063de872b716f
     workspace/workflows/validation_problem_trigger_not_connected: 69a851839a4179bb9c2e995140b2ba93
@@ -6757,12 +6744,14 @@ checksums:
     workspace/workflows/variable_not_supported: 1d2d368337e3194d8bdc09abd8b27cb3
     workspace/workflows/variable_not_supported_yet: 4fa3052bd4c8052abe963d34815c0602
     workspace/workflows/variable_picker_example: 87b90bd7ee4f8f515e149ffa3ef66e02
+    workspace/workflows/variable_picker_invite_links_only: c15c21634d50c003cd5632fa5c83d602
     workspace/workflows/variable_picker_label: 2e1e9db24e58d5d1114b506c1fbb0d02
     workspace/workflows/variable_picker_list_not_supported: 0c1f1b386d66b0ec73ebdeeb96a8e1dd
     workspace/workflows/variable_picker_no_results: 68c7e6a827b7273bf0a2f90ce729f0b2
     workspace/workflows/variable_picker_no_sample: 4720ef1cb36c697fd86b41a07cd76946
     workspace/workflows/variable_picker_open_trigger: 78be9829c01722c7f88a472255143136
     workspace/workflows/variable_picker_search: f89f2254518f79b79ac208e29a33aa7e
+    workspace/workflows/variable_picker_trigger_own_only: d4413029b89f2d383b400a2ffa2f79b6
     workspace/workflows/variable_picker_truncated: 45dc6bbe7905a5a74c74c9b0832bb2ea
     workspace/workflows/variable_type_boolean: 4eb11fe48c5412a4968b065d4ad4f675
     workspace/workflows/variable_type_empty: 4dfd6c45dc6f255c897495085e5ddd46

@@ -4379,7 +4379,7 @@ paths:
         reachable from the trigger, only Scope 1 node types are present, the referenced survey
         and ending cards still exist, a Webhook trigger has its expected payload, and every `send_email` action addressing a *literal* email address
         targets someone who can access this workspace (an element-id `to` resolves to the respondent's own
-        address and is exempt), every `send_email` survey link points to a link survey in this workspace, a step with a Variable recipient has a fixed subject and body, and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
+        address and is exempt), a link whose target holds a Variable targets a Create invite step's link and nothing else, a step with a Variable recipient has a fixed subject and a body that inserts nothing but Create invite links (whose link parameters then take no step's output), and every stored secret header value of an HTTP request step was set for the origin its URL now has (a step moved to another host needs its secret values set again) — and then snapshots an immutable workflow version. Runs
         reference that snapshot via `workflowVersionId`, so later draft edits never change what an
         enabled workflow executes. Validation failures return **422** with code
         `workflow_not_executable` and structured `invalid_params`; calling enable in a state other
@@ -4512,9 +4512,9 @@ paths:
       operationId: testWorkflowV3
       summary: Dry-run (validate) a workflow
       description: |
-        Validates a workflow without running it or causing any side effect. It checks that the workflow's current definition is executable, that the trigger's referenced survey and ending cards still exist in the workspace, and that every `send_email` action addressing a *literal* email address targets someone who can access this workspace, and that every `send_email` survey link points to a link survey in this workspace. **No** workflow run is created and **no** email or webhook is sent.
+        Validates a workflow without running it or causing any side effect. It checks that the workflow's current definition is executable, that the trigger's referenced survey and ending cards still exist in the workspace, and that every `send_email` action addressing a *literal* email address targets someone who can access this workspace. **No** workflow run is created and **no** email or webhook is sent.
 
-        The response is always `200` with `{ data: { workflowId, ok, problems, warnings } }`. `data.ok` is `true` when the workflow would execute; otherwise `data.problems` lists every issue found — each with a machine-readable `code` and the offending `field` — so they can be fixed in a single pass. `data.warnings` lists things that don't stop a run, such as survey link Embedded Data keys the linked survey doesn't accept.
+        The response is always `200` with `{ data: { workflowId, ok, problems } }`. `data.ok` is `true` when the workflow would execute; otherwise `data.problems` lists every issue found — each with a machine-readable `code` and the offending `field` — so they can be fixed in a single pass.
 
         Drafts are testable — validating the setup before going live is the point of a dry run. Only an `archived` workflow is rejected, with **422** and code `invalid_workflow_state`.
       tags:
@@ -4551,18 +4551,6 @@ paths:
                       workflowId: clworkflow0000000000000000
                       ok: true
                       problems: []
-                      warnings: []
-                surveyLinkKeyNotAccepted:
-                  summary: Ready, but the linked survey drops one Embedded Data key
-                  value:
-                    data:
-                      workflowId: clworkflow0000000000000000
-                      ok: true
-                      problems: []
-                      warnings:
-                        - code: survey_link_key_not_accepted
-                          field: definition.nodes.0.config.surveyLink.embeddedData.1.key
-                          message: The linked survey has no passed-in Embedded Data field call_id, so the link leaves it off. Add the field to the survey to keep this value.
                 problems:
                   summary: Workflow has unresolved trigger references
                   value:
@@ -4576,7 +4564,6 @@ paths:
                         - code: ending_card_not_found
                           field: definition.trigger.config.endingCardIds
                           message: Ending card clending000000000000000000 does not exist on the survey.
-                      warnings: []
                 recipientNotAllowed:
                   summary: A send_email action addresses a literal recipient without workspace access
                   value:
@@ -4587,7 +4574,6 @@ paths:
                         - code: recipient_not_allowed
                           field: definition.nodes.config.to
                           message: Recipient outsider@external.example cannot access this workspace. A send_email action may only address someone with access to this workspace or a respondent field.
-                      warnings: []
         '401':
           $ref: '#/components/responses/V3Unauthorized'
         '403':
@@ -15862,43 +15848,6 @@ components:
             Variable path holding the address: `payload.<path>`, `steps.<stepId>.<path>` or `response.<name>` (a question's answer, an Embedded Data field or a built-in value of the response). Segments `__proto__`, `prototype` and `constructor` are refused.
           example: payload.customer.email
       additionalProperties: false
-    WorkflowSurveyLink:
-      type: object
-      description: |
-        The survey link a `send_email` step carries: `<public domain>/s/<surveyId>?key=value`, placed in the body with `#survey-link#`. The survey must be a link survey in this workflow's workspace (enable returns **422** otherwise). Embedded Data values may insert Variables and are URL-encoded; keys the survey doesn't accept as passed-in Embedded Data are left off the link, and enable and the dry run warn about them (`survey_link_key_not_accepted`).
-      required:
-        - surveyId
-        - embeddedData
-      properties:
-        surveyId:
-          type: string
-          format: cuid2
-          description: A link survey in this workflow's workspace.
-        embeddedData:
-          type: array
-          maxItems: 30
-          description: |
-            Embedded Data put on the link as URL parameters, in order. Keys are unique, compared case-insensitively as the link survey compares them.
-          items:
-            type: object
-            required:
-              - key
-              - value
-            properties:
-              key:
-                type: string
-                minLength: 1
-                maxLength: 100
-                description: Passed-in Embedded Data key the survey declares; the URL parameter name.
-                example: call_id
-              value:
-                type: string
-                maxLength: 2048
-                description: |
-                  Text that may insert Variables as recall tokens, e.g. `#recall:payload.call.id/fallback:#`. URL-encoded when the link is built.
-                example: '#recall:payload.call.id/fallback:#'
-            additionalProperties: false
-      additionalProperties: false
     WorkflowSendEmailActionConfig:
       type: object
       description: |-
@@ -15946,11 +15895,9 @@ components:
             are expanded against the response, the result is sanitized to a narrow HTML allowlist,
             and it is wrapped in the branded Follow-ups email template — identical rendering to survey Follow-ups.
 
-            `#survey-link#` places the survey link (`surveyLink`) as a link; a body with the token needs a `surveyLink`, and a `surveyLink` needs the token.
+            A Create invite step's link (`#recall:steps.<stepId>.link/fallback:#`) is sent as a clickable address. As a link's whole target (`<a href="#recall:steps.<stepId>.link/fallback:#">Start the survey</a>`) it is sent behind the author's text. Enabling refuses a link whose target holds any other Variable, text around the Variable, or a step that is not a Create invite step running before this one. When `to` is a Variable, the body may insert a Create invite link and nothing else.
         attachResponseData:
           type: boolean
-        surveyLink:
-          $ref: '#/components/schemas/WorkflowSurveyLink'
         includeEmbeddedData:
           type: boolean
           default: false
@@ -17063,7 +17010,6 @@ components:
         - kind
         - recipient
         - subject
-        - surveyLink
       properties:
         kind:
           type: string
@@ -17078,11 +17024,6 @@ components:
           type:
             - string
             - 'null'
-        surveyLink:
-          type:
-            - string
-            - 'null'
-          description: The survey link the email carried, or null.
       additionalProperties: false
     WorkflowRunHttpRequestDetail:
       type: object
@@ -17475,27 +17416,6 @@ components:
           maxLength: 120
           description: Optional name for the duplicate. If omitted, the server chooses a non-conflicting copy name.
       additionalProperties: false
-    WorkflowWarning:
-      type: object
-      description: |
-        Something that does not stop the workflow from running but probably needs a look, such as an Embedded Data key the linked survey does not accept (the link leaves it off).
-      required:
-        - code
-        - field
-        - message
-      properties:
-        code:
-          type: string
-          enum:
-            - survey_link_key_not_accepted
-          description: Machine-readable warning category.
-        field:
-          type: string
-          description: |
-            Dotted path to the field, e.g. `definition.nodes.0.config.surveyLink.embeddedData.1.key`.
-        message:
-          type: string
-          description: Human-readable explanation.
     WorkflowTestResult:
       type: object
       description: |
@@ -17504,7 +17424,6 @@ components:
         - workflowId
         - ok
         - problems
-        - warnings
       properties:
         workflowId:
           type: string
@@ -17513,7 +17432,7 @@ components:
         ok:
           type: boolean
           description: |
-            True when the definition is executable, every trigger reference resolves, every literal `send_email` recipient can access this workspace, and every survey link points to a link survey in this workspace.
+            True when the definition is executable, every trigger reference resolves, and every literal `send_email` recipient can access this workspace.
         problems:
           type: array
           description: Every problem found, so all issues can be fixed at once. Empty when `ok` is true.
@@ -17532,8 +17451,6 @@ components:
                   - ending_card_not_found
                   - survey_not_workspace_visible
                   - recipient_not_allowed
-                  - survey_link_survey_not_found
-                  - survey_link_survey_not_link
                   - create_invite_survey_missing
                   - create_invite_survey_not_link
                   - create_invite_survey_archived
@@ -17552,12 +17469,6 @@ components:
               message:
                 type: string
                 description: Human-readable explanation of the problem.
-        warnings:
-          type: array
-          description: |
-            Things that do not stop the workflow from running but probably need a look. They never make `ok` false.
-          items:
-            $ref: '#/components/schemas/WorkflowWarning'
     WorkflowSampleVariables:
       description: |
         The Variables inferred from a payload, in document order. Read for the first 500 paths; lists are reported as not supported yet.
@@ -22079,8 +21990,7 @@ components:
               status: opened
               field: embeddedData
     WorkflowEnableResponse:
-      description: |
-        Workflow enabled. `meta.warnings` is present only when something will not stop the workflow from running but probably needs a look, such as a survey link Embedded Data key the survey doesn't accept.
+      description: Workflow enabled.
       headers:
         X-Request-Id:
           schema:
@@ -22099,15 +22009,6 @@ components:
             properties:
               data:
                 $ref: '#/components/schemas/WorkflowResource'
-              meta:
-                type: object
-                required:
-                  - warnings
-                properties:
-                  warnings:
-                    type: array
-                    items:
-                      $ref: '#/components/schemas/WorkflowWarning'
     V3Conflict:
       description: Conflict — an `Idempotency-Key` retry arrived while the original request was still being processed (IETF `draft-ietf-httpapi-idempotency-key-header` semantics). Retry after the original request completes to receive its stored result.
       headers:

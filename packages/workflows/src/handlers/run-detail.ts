@@ -59,7 +59,6 @@ const describeSendEmail = (
   kind: "send_email",
   recipient: readAs(ZString, output.recipient),
   subject: readAs(ZString, input.subject),
-  surveyLink: readAs(ZString, output.surveyLink),
 });
 
 const pickRequest = (value: unknown) => {

@@ -422,3 +422,31 @@ describe("buildWorkflowEmailHtml logo", () => {
     expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].hideLogo).toBe(false);
   });
 });
+
+describe("buildWorkflowEmailHtml with a Create invite link (ADR 0082)", () => {
+  const link = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
+
+  beforeEach(() => {
+    mockGetTranslate.mockResolvedValue((key: string) => key);
+    mockParseRecallInfo.mockImplementation((body: string) => body);
+  });
+
+  test("keeps a filled-in link target and the author's text when it cleans the body", async () => {
+    await buildWorkflowEmailHtml({
+      body: `<p><a href="${link}" target="_blank" rel="noopener noreferrer" title="Create invite · Link">Start the survey</a></p>`,
+      logoUrl: "",
+    });
+
+    expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].body).toBe(
+      `<p><a href="${link}" target="_blank" rel="noopener noreferrer">Start the survey</a></p>`
+    );
+  });
+
+  test("keeps the link inserted with @ as a clickable address", async () => {
+    await buildWorkflowEmailHtml({ body: `<p>Your survey: <a href="${link}">${link}</a></p>`, logoUrl: "" });
+
+    expect(mockRenderFollowUpEmail.mock.calls.at(-1)?.[0].body).toBe(
+      `<p>Your survey: <a href="${link}">${link}</a></p>`
+    );
+  });
+});

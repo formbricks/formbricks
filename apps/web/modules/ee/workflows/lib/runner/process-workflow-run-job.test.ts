@@ -153,12 +153,6 @@ vi.mock("@/lib/posthog", () => ({
   capturePostHogEvent: mockCapturePostHogEvent,
 }));
 
-vi.mock("../survey-link-surveys", () => ({
-  getWorkflowSurveyLinkSurveys: vi.fn(async ({ surveyIds }: { surveyIds: string[] }) =>
-    surveyIds.map((surveyId) => ({ surveyId, status: "ok", acceptedEmbeddedDataKeys: ["call_id"] }))
-  ),
-}));
-
 vi.mock("@/lib/getPublicUrl", () => ({ getPublicDomain: () => "https://surveys.example.com" }));
 
 vi.mock("@formbricks/logger", () => {
@@ -1273,7 +1267,6 @@ describe("processWorkflowRunJob", () => {
   });
 
   describe("a Webhook run emailing a payload address (ENG-7180)", () => {
-    const linkSurveyId = "cm9zr4lnk000008l8btfy1vtz";
     const webhookDefinition = {
       schemaVersion: 1,
       entryNodeId: "trigger",
@@ -1288,12 +1281,8 @@ describe("processWorkflowRunJob", () => {
             from: "noreply@example.com",
             replyTo: [],
             subject: "How was your call?",
-            body: "<p>Tell us: #survey-link#</p>",
+            body: "<p>Thanks for calling.</p>",
             attachResponseData: false,
-            surveyLink: {
-              surveyId: linkSurveyId,
-              embeddedData: [{ key: "call_id", value: "#recall:payload.call.id/fallback:#" }],
-            },
           },
         },
       ],
@@ -1312,7 +1301,7 @@ describe("processWorkflowRunJob", () => {
       workflow: { definition: webhookDefinition, createdBy: "creator-1" },
     });
 
-    test("emails the payload address a survey link whose Embedded Data comes from the payload", async () => {
+    test("emails the payload address, recording the recipient and no body", async () => {
       mockWorkflowRunFindFirst.mockResolvedValue(webhookRun({ email: "lena@example.com" }));
 
       await expect(processWorkflowRunJob(data, baseContext)).resolves.toBeUndefined();
@@ -1326,9 +1315,10 @@ describe("processWorkflowRunJob", () => {
       );
       const completion = mockWorkflowRunUpdateMany.mock.calls.at(-1)?.[0];
       expect(completion.data.status).toBe("completed");
-      expect(completion.data.data.steps[0].output).toMatchObject({
+      expect(completion.data.data.steps[0].output).toEqual({
+        messageId: expect.any(String),
+        provider: "smtp",
         recipient: "lena@example.com",
-        surveyLink: `https://surveys.example.com/s/${linkSurveyId}?call_id=K-771`,
       });
     });
 

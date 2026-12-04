@@ -4,13 +4,20 @@ import { produce } from "immer";
 import { atom } from "jotai";
 import type { SetStateAction } from "react";
 import {
+  type TWorkflowCreateInviteActionNode,
   type TWorkflowDefinition,
   type TWorkflowResource,
+  type TWorkflowSendEmailActionConfig,
   type TWorkflowTriggerType,
   WORKFLOW_LIMITS,
   ZWorkflowEnableDefinition,
+  findWorkflowFixedEmailWithInviteLink,
   getBlankSendEmailContentFields,
+  hasInvalidWorkflowEmailLinkTarget,
+  insertsOnlyWorkflowInviteLinks,
+  insertsOnlyWorkflowTriggerOwnVariables,
   isResponseCompletedTrigger,
+  isVariableEmailRecipient,
 } from "@formbricks/workflows";
 import {
   type TWorkflowCanvasDirection,
@@ -18,7 +25,6 @@ import {
   getCanvasDirection,
 } from "@/modules/ee/workflows/lib/canvas-geometry";
 import { createDefaultTrigger } from "@/modules/ee/workflows/lib/default-workflow";
-import { hasUnplacedSurveyLink } from "@/modules/ee/workflows/lib/email-survey-link";
 import {
   settleSentSecretValues,
   settleUnstoredSecrets,
@@ -374,8 +380,9 @@ export type TWorkflowValidationProblemCode =
   | "step_not_executable"
   | "step_incomplete"
   | "step_needs_setup"
-  | "survey_link_not_placed"
-  | "survey_link_without_survey"
+  | "email_body_not_fixed"
+  | "email_link_target_invalid"
+  | "create_invite_fixed_email_link_parameter"
   | "definition_invalid";
 
 export type TWorkflowValidationProblem = {
@@ -407,19 +414,47 @@ export const workflowProblemFields = {
 } as const;
 
 /**
- * An email step's problem by the config path it is at: a blank recipient, subject or body; a survey
- * link the body doesn't place, or a Survey link chip with no link; else a general one (a fixed-text
- * rule, an Embedded Data value), never "fill in" fields that are filled in.
+ * An email step's problem by the config path it is at: a blank recipient, subject or body; a fixed
+ * body that inserts more than Create invite links, or a link whose target is refused (ADR 0082); else
+ * a general one, never "fill in" fields that are filled in.
  */
 const getEmailStepProblemCode = (
   configPath: string[],
-  config: Extract<TWorkflowDefinition["nodes"][number], { actionType: "send_email" }>["config"]
+  config: TWorkflowSendEmailActionConfig
 ): TWorkflowValidationProblemCode => {
   const [configField] = configPath;
   if ((getBlankSendEmailContentFields(config) as string[]).includes(configField)) return "step_incomplete";
-  if (configField === "body" && hasUnplacedSurveyLink(config)) return "survey_link_not_placed";
-  if (configField === "surveyLink" && configPath.length === 1 && !config.surveyLink) {
-    return "survey_link_without_survey";
+  if (configField === "body") return getEmailBodyProblem(config) ?? "step_needs_setup";
+  return "step_needs_setup";
+};
+
+/** What is wrong with an email's body beyond being blank, by the Enable rules of ADR 0082. */
+export const getEmailBodyProblem = (
+  config: TWorkflowSendEmailActionConfig
+): "email_body_not_fixed" | "email_link_target_invalid" | null => {
+  if (isVariableEmailRecipient(config.to) && !insertsOnlyWorkflowInviteLinks(config.body)) {
+    return "email_body_not_fixed";
+  }
+  return hasInvalidWorkflowEmailLinkTarget(config.body) ? "email_link_target_invalid" : null;
+};
+
+/**
+ * A Create invite step's problem at a link parameter: one that uses a step's output while the step's
+ * link goes into a fixed email (ADR 0082); else a general one.
+ */
+const getCreateInviteProblemCode = (
+  configPath: string[],
+  node: TWorkflowCreateInviteActionNode,
+  definition: TWorkflowDefinition
+): TWorkflowValidationProblemCode => {
+  const [configField, index] = configPath;
+  const parameter = configField === "linkParameters" ? node.config.linkParameters[Number(index)] : undefined;
+  if (
+    parameter &&
+    !insertsOnlyWorkflowTriggerOwnVariables(parameter.value) &&
+    findWorkflowFixedEmailWithInviteLink(definition.nodes, node.id)
+  ) {
+    return "create_invite_fixed_email_link_parameter";
   }
   return "step_needs_setup";
 };
@@ -444,11 +479,13 @@ const categorizeNodeIssue = (
     // request without a URL, an If/else on a Variable it can't see) gets a general message.
     const nodeIndex = Number(path[1]);
     const node = definition.nodes[nodeIndex];
-    const isEmail = node?.type === "action" && node.actionType === "send_email";
-    return {
-      code: isEmail ? getEmailStepProblemCode(path.slice(3), node.config) : "step_needs_setup",
-      field: workflowProblemFields.nodeConfig(nodeIndex),
-    };
+    let code: TWorkflowValidationProblemCode = "step_needs_setup";
+    if (node?.type === "action" && node.actionType === "send_email") {
+      code = getEmailStepProblemCode(path.slice(3), node.config);
+    } else if (node?.type === "action" && node.actionType === "create_invite") {
+      code = getCreateInviteProblemCode(path.slice(3), node, definition);
+    }
+    return { code, field: workflowProblemFields.nodeConfig(nodeIndex) };
   }
   return null;
 };

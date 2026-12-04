@@ -19,7 +19,6 @@ const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowR
   publicDomain: "https://app.example.com",
   webappUrl: "https://app.example.com",
   isContactsEnabled: false,
-  surveyLinkSurveys: new Map(),
   ...overrides,
 });
 

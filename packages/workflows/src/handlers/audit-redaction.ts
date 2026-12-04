@@ -60,21 +60,6 @@ const redactHttpRequestConfig = (config: Record<string, unknown>, key?: string):
   };
 };
 
-/**
- * A survey link's Embedded Data values can be literal text (a name, an id), so they are masked like
- * the subject; the survey id and the keys are configuration and stay readable.
- */
-const redactSurveyLink = (surveyLink: unknown, key?: string): unknown => {
-  if (!isRecord(surveyLink) || !Array.isArray(surveyLink.embeddedData)) return surveyLink;
-  const embeddedData: unknown[] = surveyLink.embeddedData;
-  return {
-    ...surveyLink,
-    embeddedData: embeddedData.map((entry) =>
-      isRecord(entry) && "value" in entry ? { ...entry, value: redactField(entry.value, key) } : entry
-    ),
-  };
-};
-
 /** Each `{…, value}` row with its value masked; other rows as they are. */
 const redactRowValues = (rows: unknown, key?: string): unknown =>
   Array.isArray(rows)
@@ -146,8 +131,6 @@ export const redactWorkflowDefinitionPII = (definition: unknown, key?: string): 
         redactedConfig[field] = redactField(redactedConfig[field], key);
       }
     }
-    redactedConfig.surveyLink = redactSurveyLink(redactedConfig.surveyLink, key);
-    if (redactedConfig.surveyLink === undefined) delete redactedConfig.surveyLink;
     return { ...node, config: redactedConfig };
   });
 

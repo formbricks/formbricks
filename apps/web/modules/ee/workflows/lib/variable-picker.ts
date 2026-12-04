@@ -17,6 +17,7 @@ import {
   WORKFLOW_LIMITS,
   WORKFLOW_TRIGGERS,
   detectWebhookVariables,
+  getWorkflowInviteLinkStepId,
   getWorkflowStepType,
   isResponseCompletedTrigger,
   isVariableEmailRecipient,
@@ -51,6 +52,11 @@ export interface TWorkflowVariableOption {
   path: string;
   /** What the picker and the chip show, e.g. `customer.id` or a question's headline. */
   label: string;
+  /**
+   * Step outputs only: what the chip shows, the label and the step's name (`link · Invite the
+   * customer`), since the chip has no group heading to say which step it reads.
+   */
+  chipLabel?: string;
   typeHint: TWorkflowVariableTypeHint;
   /**
    * False for a payload or step-output list: shown so the author sees why it is missing, but it
@@ -291,12 +297,17 @@ const getStepGroups = (
   definition: TWorkflowDefinition,
   nodeId: string,
   providers: TWorkflowStepVariableProviders,
-  context: TWorkflowStepVariableContext
+  context: TWorkflowStepVariableContext,
+  t: TFunction | undefined
 ): TWorkflowStepVariableGroup[] =>
   getEarlierWorkflowSteps(definition, nodeId).flatMap((step) => {
     const stepType = getWorkflowStepType(step);
     const provider = providers[stepType] as TWorkflowStepVariableProvider<TWorkflowStepType>;
-    const options = provider.getVariables(step, context);
+    // The step's name as its canvas card shows it: its own, else its type's.
+    const stepName = step.label ?? (t ? provider.getTypeLabel(t) : null);
+    const options = provider
+      .getVariables(step, context)
+      .map((option) => (stepName ? { ...option, chipLabel: `${option.label} · ${stepName}` } : option));
     if (options.length === 0) return [];
     return [{ kind: "step" as const, stepId: step.id, stepType, stepLabel: step.label ?? null, options }];
   });
@@ -461,7 +472,7 @@ export const buildWorkflowVariableGroups = ({
   }
 
   if (definition) {
-    groups.push(...getStepGroups(definition, nodeId, stepProviders, stepContext));
+    groups.push(...getStepGroups(definition, nodeId, stepProviders, stepContext, t));
   }
 
   if (isResponseCompletedTrigger(definition?.trigger) && survey) {
@@ -476,12 +487,31 @@ export const buildWorkflowVariableGroups = ({
   return groups;
 };
 
-/** A Variable's label from the groups; undefined for a path they don't offer. */
+/** What a Variable's chip shows: a step output also names its step (`chipLabel`). */
+export const getWorkflowVariableChipLabel = (option: TWorkflowVariableOption): string =>
+  option.chipLabel ?? option.label;
+
+/** A Variable's chip label from the groups; undefined for a path they don't offer. */
 export const getWorkflowVariableLabel = (
   groups: readonly TWorkflowVariableGroup[],
   path: string
-): string | undefined =>
-  groups.flatMap((group) => group.options).find((option) => option.path === path)?.label;
+): string | undefined => {
+  const option = groups.flatMap((group) => group.options).find((candidate) => candidate.path === path);
+  return option && getWorkflowVariableChipLabel(option);
+};
+
+/**
+ * What a fixed email's body may insert (ADR 0082): the link of each earlier Create invite step, and
+ * nothing else. The picker says why (`variable_picker_invite_links_only`).
+ */
+export const getInviteLinkVariableGroups = (
+  groups: readonly TWorkflowVariableGroup[]
+): TWorkflowVariableGroup[] =>
+  groups.flatMap((group) => {
+    if (group.kind !== "step" || group.stepType !== "create_invite") return [];
+    const options = group.options.filter((option) => getWorkflowInviteLinkStepId(option.path) !== null);
+    return options.length > 0 ? [{ ...group, options }] : [];
+  });
 
 /**
  * Adds Variable chips to another recall source, keeping its items and picker: a Response completed
@@ -498,10 +528,48 @@ export const withWorkflowVariableItems = (
 });
 
 /**
+ * The trigger's own Variables, no step's output (ADR 0082): what the link parameters of a Create invite
+ * step take when its link goes into a fixed email. Every group but a step's is the trigger's.
+ */
+export const getTriggerOwnVariableGroups = (
+  groups: readonly TWorkflowVariableGroup[]
+): TWorkflowVariableGroup[] => groups.filter((group) => group.kind !== "step");
+
+/** A step group's heading, e.g. "Create invite · Invite the customer", or the type alone without a name. */
+export const getWorkflowStepGroupLabel = (
+  group: Pick<TWorkflowStepVariableGroup, "stepType" | "stepLabel">,
+  t: TFunction
+): string => {
+  const typeLabel = WORKFLOW_STEP_VARIABLE_PROVIDERS[group.stepType].getTypeLabel(t);
+  return group.stepLabel ? `${typeLabel} · ${group.stepLabel}` : typeLabel;
+};
+
+/** A Variable as the @ picker writes it into a text (ADR 0045): `#recall:<path>/fallback:#`. */
+export const toWorkflowVariableToken = (path: string): string => `#recall:${path}/fallback:#`;
+
+/**
+ * The targets the email body's link button offers besides a web address (ADR 0082): each earlier
+ * Create invite step's link, "Create invite · <step name> · Link". The target is the bare Variable.
+ */
+export const getWorkflowInviteLinkTargets = (
+  groups: readonly TWorkflowVariableGroup[],
+  t: TFunction
+): { url: string; label: string }[] =>
+  getInviteLinkVariableGroups(groups).flatMap((group) => {
+    if (group.kind !== "step") return [];
+    const groupLabel = getWorkflowStepGroupLabel(group, t);
+    return group.options.map((option) => ({
+      url: toWorkflowVariableToken(option.path),
+      label: `${groupLabel} · ${t("workspace.workflows.create_invite_output_link")}`,
+    }));
+  });
+
+/**
  * Which `@` picker a Send email body gets:
- * - `none` when a Variable chooses the recipient: the caller then picks who gets the email, so its
- *   content must be fixed and takes no recall at all (ENG-7169, checked on Enable); also before
- *   there is a trigger.
+ * - `inviteLinks` when a Variable chooses the recipient: the caller then picks who gets the email, so
+ *   its content must be fixed, and its body inserts Create invite links and nothing else (ENG-7169,
+ *   ADR 0082, checked on Enable);
+ * - `none` before there is a trigger.
  * - `survey` for a Response completed trigger: the recall picker it has always had, which also
  *   offers Embedded Data and auto-captured fields a `response.` path can't reach.
  * - `variables` for a Webhook trigger: the Variable picker.
@@ -509,8 +577,8 @@ export const withWorkflowVariableItems = (
 export const getSendEmailBodyRecall = (
   trigger: TWorkflowDefinition["trigger"] | undefined,
   to: TWorkflowEmailRecipient
-): "none" | "survey" | "variables" => {
-  if (isVariableEmailRecipient(to)) return "none";
+): "none" | "inviteLinks" | "survey" | "variables" => {
+  if (isVariableEmailRecipient(to)) return "inviteLinks";
   if (isResponseCompletedTrigger(trigger)) return "survey";
   if (isWebhookTrigger(trigger)) return "variables";
   return "none";
@@ -585,7 +653,9 @@ export const getWorkflowVariableRecallItems = (
 ): TSurveyRecallItem[] => {
   if (!text.includes("#recall:")) return [];
   const labels = new Map(
-    groups.flatMap((group) => group.options.map((option) => [option.path, option.label] as const))
+    groups.flatMap((group) =>
+      group.options.map((option) => [option.path, getWorkflowVariableChipLabel(option)] as const)
+    )
   );
   return extractCompleteRecallIds(text)
     .filter((id) => isWorkflowVariablePath(id))

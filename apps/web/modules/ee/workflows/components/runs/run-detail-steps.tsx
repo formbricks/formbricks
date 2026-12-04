@@ -250,7 +250,7 @@ const SwitchBody = ({ row }: { readonly row: TRunDetailSwitchRow }) => {
 
 const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow }) => {
   const { t } = useTranslation();
-  if (!row.recipient && !row.subject && !row.surveyLink) return null;
+  if (!row.recipient && !row.subject) return null;
   return (
     <dl className="flex flex-col gap-1">
       {row.recipient ? (
@@ -258,16 +258,6 @@ const SendEmailBody = ({ row }: { readonly row: TRunDetailSendEmailRow }) => {
       ) : null}
       {row.subject ? (
         <FieldLine label={t("workspace.workflows.run_email_subject")} value={row.subject} />
-      ) : null}
-      {row.surveyLink ? (
-        <FieldLine
-          label={t("workspace.workflows.run_email_survey_link")}
-          value={
-            <a href={row.surveyLink} target="_blank" rel="noreferrer noopener" className="underline">
-              {row.surveyLink}
-            </a>
-          }
-        />
       ) : null}
     </dl>
   );

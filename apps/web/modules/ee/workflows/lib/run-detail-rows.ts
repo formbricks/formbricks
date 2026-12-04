@@ -106,7 +106,6 @@ export interface TRunDetailSendEmailRow extends TRunDetailStepRowBase {
   kind: "send_email";
   recipient: string | null;
   subject: string | null;
-  surveyLink: string | null;
 }
 
 export interface TRunDetailHttpRequestRow extends TRunDetailStepRowBase {
@@ -336,7 +335,6 @@ const toStepRow = (
         kind: "send_email",
         recipient: detail.recipient,
         subject: detail.subject,
-        surveyLink: detail.surveyLink,
       };
     case "http_request":
       return {

@@ -75,13 +75,11 @@ const sendEmailActionEntry: TWorkflowNodeRegistryEntry = {
   title: (node, t) => node.label ?? t("workspace.workflows.send_email"),
   summary: (node, t, labels) => {
     if (node.type !== "action" || node.actionType !== WORKFLOW_ACTIONS.SEND_EMAIL) return "";
-    const { to, surveyLink } = node.config;
+    const { to } = node.config;
     // A Variable recipient reads as the picker shows it: "@customer.email".
     const recipient = isVariableEmailRecipient(to) ? `@${getVariableDisplayName(to.ref, labels)}` : to;
     if (!recipient) return t("workspace.workflows.send_email_unconfigured");
-    return surveyLink
-      ? t("workspace.workflows.send_email_summary_with_link", { to: recipient })
-      : t("workspace.workflows.send_email_summary", { to: recipient });
+    return t("workspace.workflows.send_email_summary", { to: recipient });
   },
   ConfigForm: eraseForm(WorkflowEmailActionForm),
 };
