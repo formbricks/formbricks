@@ -125,7 +125,6 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
 
       logger.debug("Workspace state has expired. Starting sync.");
 
-      const userState = appConfig.get().user;
       const workspace = await fetchWorkspaceState({
         appUrl: appConfig.get().appUrl,
         workspaceId: appConfig.get().workspaceId,
@@ -133,7 +132,8 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
 
       if (workspace.ok) {
         const { data: state } = workspace;
-        const filteredSurveys = filterSurveys(state, userState);
+        // The user as it is now: a `logout` or user switch may have come while the request was out.
+        const filteredSurveys = filterSurveys(state, appConfig.get().user);
 
         appConfig.update({
           ...appConfig.get(),

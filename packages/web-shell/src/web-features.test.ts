@@ -230,7 +230,7 @@ describe("reCAPTCHA", () => {
     delete window.grecaptcha;
   });
 
-  test("a reCAPTCHA that fails to load ends the show, so the next trigger can show", async () => {
+  test("a reCAPTCHA that fails to load ends the show, and the next trigger loads it again", async () => {
     const { formbricks, renderer } = await openReadyPage(protectedWorkspace());
 
     await formbricks.track("checkout");
@@ -239,7 +239,7 @@ describe("reCAPTCHA", () => {
     await settle();
 
     expect(renderer.renderSurvey).not.toHaveBeenCalled();
-    document.getElementById("formbricks-recaptcha-script")?.remove();
+    expect(document.getElementById("formbricks-recaptcha-script")).toBeNull();
     await formbricks.track("checkout");
     await settle();
     expect(document.getElementById("formbricks-recaptcha-script")).not.toBeNull();

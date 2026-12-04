@@ -29,6 +29,8 @@ export const loadRecaptchaScript = (recaptchaSiteKey: string | undefined): Promi
       resolve();
     };
     script.onerror = () => {
+      // Off the page, so the next call loads it again instead of finding this dead one.
+      script.remove();
       reject(new Error("Error loading reCAPTCHA script"));
     };
     document.head.appendChild(script);

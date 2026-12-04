@@ -20,6 +20,8 @@ export type TSurveyAnswer =
 export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) => {
   // The show on the page, or on its way there while the renderer loads.
   let activeShowId: string | null = null;
+  // The active show's appearance, kept up to date by `survey.update` while the renderer loads.
+  let activeAppearance = "";
 
   const end = (id: string, message: TSurveyAnswer): void => {
     if (activeShowId !== id) return;
@@ -33,6 +35,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
       return;
     }
     activeShowId = id;
+    activeAppearance = props.appearance;
 
     let renderer: Awaited<ReturnType<typeof loadRenderer>>;
     try {
@@ -58,6 +61,7 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
     try {
       renderer.renderSurvey({
         ...props,
+        appearance: activeAppearance,
         onDisplayCreated: () => {
           answer({ type: "survey.displayCreated", id });
         },
@@ -93,7 +97,9 @@ export const createSurveyDisplay = (answer: (message: TSurveyAnswer) => void) =>
 
   /** `survey.update`: `setAppearance()` while a survey is open switches it in place. */
   const update = (id: string, appearance: string): void => {
-    if (activeShowId === id) setRendererAppearance(appearance);
+    if (activeShowId !== id) return;
+    activeAppearance = appearance;
+    setRendererAppearance(appearance);
   };
 
   return { show, close, update };

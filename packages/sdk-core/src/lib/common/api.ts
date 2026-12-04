@@ -25,7 +25,7 @@ const wait = (ms: number): Promise<void> =>
   });
 
 /**
- * How long a 429 asks to wait, from its `Retry-After` (seconds or an HTTP date), or `undefined` when it
+ * How long a 429 or 5xx asks to wait, from its `Retry-After` (seconds or an HTTP date), or `undefined` when it
  * sent none that can be read.
  */
 const readRetryAfterMs = (headers: Record<string, string>): number | undefined => {
@@ -43,8 +43,8 @@ const readRetryAfterMs = (headers: Record<string, string>): number | undefined =
 const retryWaitMs = (response: THttpResponse, retry: number): number | null => {
   const backoff = RETRY_WAITS_MS[retry] as number | undefined;
   if (backoff === undefined) return null;
-  if (!response.ok || response.status >= 500) return backoff;
-  if (response.status !== 429) return null;
+  if (!response.ok) return backoff;
+  if (response.status < 500 && response.status !== 429) return null;
   const retryAfter = readRetryAfterMs(response.headers);
   if (retryAfter === undefined) return backoff;
   return retryAfter <= MAX_RETRY_AFTER_MS ? retryAfter : null;

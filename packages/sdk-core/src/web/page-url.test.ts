@@ -110,6 +110,32 @@ describe("checkPageUrl", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
+  test("a survey still waiting from the last page does not block this page's, even listed first", async () => {
+    const pageAction = (name: string, value: string) =>
+      makeActionClass(name, {
+        key: null,
+        type: "noCode",
+        noCodeConfig: { type: "pageView", urlFilters: [{ value, rule: "contains" }] },
+      });
+    const account = pageAction("Account", "/account");
+    const checkout = pageAction("Checkout", "/checkout");
+    const harness = await createSetUpHarness({
+      build: "web",
+      workspace: makeWorkspaceState({
+        surveys: [
+          makeSurvey({ id: "survey-account", triggers: [{ actionClass: account }] }),
+          makeSurvey({ id: "survey-checkout", delay: 10, triggers: [{ actionClass: checkout }] }),
+        ],
+      }),
+    });
+
+    await harness.run("checkPageUrl", { url: PAGE });
+    await harness.run("checkPageUrl", { url: "https://shop.example.com/account" });
+    await harness.advance(15_000);
+
+    expect(harness.shownSurveyIds()).toEqual(["survey-account"]);
+  });
+
   test("leaving the page keeps a survey that is already on screen, and the guard with it", async () => {
     const harness = await setUpWith(pageViewAction([{ value: "/checkout", rule: "contains" }]));
 

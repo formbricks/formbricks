@@ -59,6 +59,14 @@ describe("readMobileManifest", () => {
       problem: "names a file on another origin (https://cdn.example.net)",
     });
   });
+
+  test("reports a copy URL that does not parse instead of throwing", () => {
+    const broken = { ...copy, url: "http://[" };
+
+    expect(readMobileManifest(reply(200, { copies: [broken] }), MANIFEST_URL)).toEqual({
+      problem: "names a file at an invalid URL (http://[)",
+    });
+  });
 });
 
 describe("describeMobileFileProblem", () => {

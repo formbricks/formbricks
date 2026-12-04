@@ -131,8 +131,11 @@ export const sendUpdatesToBackend = async ({
 
 export const sendUpdates = async ({
   updates,
+  isCurrent = () => true,
 }: {
   updates: TUpdates;
+  /** `false` once a user switch, `logout` or a clean start came after the call went out. */
+  isCurrent?: () => boolean;
 }): Promise<Result<{ hasWarnings: boolean }, ApiErrorResponse>> => {
   const config = Config.getInstance();
   const logger = Logger.getInstance();
@@ -147,6 +150,8 @@ export const sendUpdates = async ({
     if (!updatesResponse.ok) {
       return err(updatesResponse.error);
     }
+    // The answer is about a user this config no longer holds: writing it would bring that user back.
+    if (!isCurrent()) return ok({ hasWarnings: false });
 
     const userState = mergeUserState(config.get().user, updatesResponse.data.state);
     const filteredSurveys = filterSurveys(config.get().workspace, userState);

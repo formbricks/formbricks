@@ -6,6 +6,7 @@ import {
   inMinutes,
   makeSettings,
   makeSurvey,
+  makeUserState,
   makeWorkspaceState,
 } from "@/tests/fixtures";
 import { type THarness, createHarness, isEnvironmentRequest } from "@/tests/harness";
@@ -134,6 +135,23 @@ describe("the 60 s workspace check", () => {
 
     expect(harness.requests(isEnvironmentRequest)).toHaveLength(2);
     expect(harness.lastSaved()).toMatchObject({ workspace: fresh, filteredSurveys: [{ id: "fresh" }] });
+  });
+
+  test("filters the refreshed surveys for the user after the fetch, not the one before it", async () => {
+    const harness = await setUpExpiringIn(0.5);
+    const segment = { id: "segment-1", hasFilters: true };
+    harness.serve({ user: makeUserState({ userId: "user-1", segments: [segment.id] }, inMinutes(30)) });
+    await harness.run("setUserId", { userId: "user-1" });
+    harness.route(isEnvironmentRequest, () => "hang");
+    await harness.advance(60_000);
+    const refresh = harness.requests(isEnvironmentRequest).at(-1);
+
+    await harness.run("logout");
+    const fresh = makeWorkspaceState({ surveys: [makeSurvey({ id: "segmented", segment })] });
+    harness.respond(refresh?.id ?? "", { status: 200, body: environmentBody(fresh) });
+    await harness.settle();
+
+    expect(harness.lastSaved()).toMatchObject({ workspace: fresh, filteredSurveys: [] });
   });
 
   test("doesn't fetch while the state is still valid", async () => {

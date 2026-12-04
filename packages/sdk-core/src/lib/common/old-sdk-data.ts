@@ -84,6 +84,9 @@ export const adoptOldSdkData = (oldSdkData: unknown): TUserState | null => {
 export const getUntiedOldSdkUser = (saved: TConfig | undefined): TUserState | null => {
   // Saved data is unchecked JSON, so view it through a type that says any field may be missing.
   const loaded = saved as Partial<TConfig> | undefined;
-  if (!loaded || loaded.workspaceId || !isRecord(loaded.user)) return null;
+  if (!loaded || loaded.workspaceId || !isRecord(loaded.user) || !isRecord(loaded.user.data)) return null;
+  // Setup reads these lists; a user without them is unusable saved data, so the start is clean.
+  const { segments, displays, responses } = loaded.user.data;
+  if (![segments, displays, responses].every(Array.isArray)) return null;
   return loaded.user;
 };

@@ -96,6 +96,36 @@ describe("setUserId", () => {
     expect(harness.lastSaved()).toMatchObject({ user: { data: { userId: "user-2" } } });
   });
 
+  test("a /user call for the previous user that answers after the switch is not written back", async () => {
+    const harness = await setUp();
+    harness.route(isUserRequest, () => ({
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1" }, inMinutes(0.5))),
+    }));
+    await harness.run("setUserId", { userId: "user-1" });
+    // The 60 s check's sync for user-1 goes out and waits for its answer.
+    harness.route(isUserRequest, () => "hang");
+    await harness.advance(60_000);
+    const user1Sync = harness.requests(isUserRequest).at(-1);
+    expect(user1Sync && JSON.parse(user1Sync.body ?? "{}")).toMatchObject({ userId: "user-1" });
+
+    harness.route(isUserRequest, (request) => {
+      const { userId } = JSON.parse(request.body ?? "{}") as { userId: string };
+      return { status: 200, body: userBody(makeUserState({ userId }, inMinutes(30))) };
+    });
+    harness.command("setUserId", { userId: "user-2" });
+    await harness.advance(0);
+    const display = { surveyId: "survey-1", createdAt: new Date().toISOString() };
+    harness.respond(user1Sync?.id ?? "", {
+      status: 200,
+      body: userBody(makeUserState({ userId: "user-1", displays: [display] }, inMinutes(30))),
+    });
+    await harness.advance(1_000);
+    await harness.settle();
+
+    expect(harness.lastSaved()).toMatchObject({ user: { data: { userId: "user-2", displays: [] } } });
+  });
+
   test("a userId over 255 characters is refused before anything changes", async () => {
     const harness = await setUp();
     await harness.run("setUserId", { userId: "user-1" });

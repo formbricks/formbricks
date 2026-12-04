@@ -93,7 +93,7 @@ describe("network failures (ENG-7620 #3)", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
-  test("a 429 waits for the Retry-After the server sent", async () => {
+  test.each([429, 503])("a %i waits for the Retry-After the server sent", async (status) => {
     const harness = await createHarness();
     const times: number[] = [];
     const begin = Date.now();
@@ -101,7 +101,7 @@ describe("network failures (ENG-7620 #3)", () => {
     harness.route(isEnvironmentRequest, () => {
       times.push(Date.now() - begin);
       call += 1;
-      return call === 1 ? { status: 429, headers: { "retry-after": "7" }, body: "{}" } : OK;
+      return call === 1 ? { status, headers: { "retry-after": "7" }, body: "{}" } : OK;
     });
     harness.start();
 
@@ -225,6 +225,23 @@ describe("setup failures (ENG-7620 #4)", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
+  test("a setup while the 60 s check's refresh is out completes once: the check it replaced stays quiet", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
+    await harness.run("setup", SETUP, 60_000);
+    harness.route(isEnvironmentRequest, () => "hang");
+    await harness.advance(60_000);
+    const checkRefresh = harness.requests(isEnvironmentRequest).at(-1);
+
+    harness.route(isEnvironmentRequest, () => OK);
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    harness.respond(checkRefresh?.id ?? "", OK);
+    await harness.settle();
+
+    expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
+  });
+
   test("while the refresh keeps failing, the 60 s check keeps trying every minute", async () => {
     const harness = await createHarness();
     harness.route(isEnvironmentRequest, () => "network");
@@ -243,20 +260,26 @@ describe("setup failures (ENG-7620 #4)", () => {
 });
 
 describe("storage failures", () => {
-  test.each([["{broken"], ["42"], ["[]"], ['"text"'], ["null"], ['{"workspaceId":"workspace-1"}']])(
-    "an invalid saved value %s means a clean start",
-    async (saved) => {
-      const harness = await createHarness();
-      harness.route(isEnvironmentRequest, () => OK);
-      harness.start({ saved });
+  test.each([
+    ["{broken"],
+    ["42"],
+    ["[]"],
+    ['"text"'],
+    ["null"],
+    ['{"workspaceId":"workspace-1"}'],
+    ['{"user":{}}'],
+    ['{"user":{"data":{}}}'],
+  ])("an invalid saved value %s means a clean start", async (saved) => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => OK);
+    harness.start({ saved });
 
-      expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
 
-      expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
-      expect(await harness.run("track", { code: "checkout" })).toMatchObject({ ok: true });
-      expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
-    }
-  );
+    expect(harness.requests(isEnvironmentRequest)).toHaveLength(1);
+    expect(await harness.run("track", { code: "checkout" })).toMatchObject({ ok: true });
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
 
   test("a failed save is the shell's to log: SDK Core carries on", async () => {
     const harness = await createHarness();

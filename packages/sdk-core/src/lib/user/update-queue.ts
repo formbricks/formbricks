@@ -44,6 +44,8 @@ export class UpdateQueue {
    */
   private parked: TUpdates | null = null;
   private pendingFlush: Promise<boolean> | null = null;
+  /** Bumped by `clearUpdates`: a flush started before that must not write its user back. */
+  private generation = 0;
   private startPendingFlushNow: (() => void) | null = null;
   private readonly DEBOUNCE_DELAY = 500;
   private readonly PENDING_WORK_TIMEOUT = 5000;
@@ -76,6 +78,7 @@ export class UpdateQueue {
   public clearUpdates(): void {
     this.updates = null;
     this.parked = null;
+    this.generation += 1;
   }
 
   public isEmpty(): boolean {
@@ -156,15 +159,17 @@ export class UpdateQueue {
     this.parked = null;
     if (!payload) return "sent";
 
+    const generation = this.generation;
+    const isCurrent = (): boolean => this.generation === generation;
     let outcome: TFlushOutcome;
     try {
-      outcome = await sendQueuedUpdates(payload, Config.getInstance(), logger);
+      outcome = await sendQueuedUpdates(payload, Config.getInstance(), logger, isCurrent);
     } catch (error: unknown) {
       logger.error(`Failed to process updates: ${error instanceof Error ? error.message : "Unknown error"}`);
       outcome = "failed";
     }
 
-    if (outcome === "failed") {
+    if (outcome === "failed" && isCurrent()) {
       // Updates queued meanwhile are newer and win; they are merged over these when the next call goes out.
       this.parked = payload;
       logger.debug("Keeping the failed user updates for the next /user call");
@@ -200,7 +205,8 @@ const storeLanguageLocally = (updates: TUpdates, config: Config, logger: Logger)
 const sendQueuedUpdates = async (
   updates: TUpdates,
   config: Config,
-  logger: Logger
+  logger: Logger,
+  isCurrent: () => boolean
 ): Promise<TFlushOutcome> => {
   let currentUpdates = updates;
   const effectiveUserId = currentUpdates.userId || config.get().user.data.userId;
@@ -218,7 +224,7 @@ const sendQueuedUpdates = async (
     return "dropped";
   }
 
-  return sendUserUpdates(currentUpdates, effectiveUserId, config, logger);
+  return sendUserUpdates(currentUpdates, effectiveUserId, config, logger, isCurrent);
 };
 
 /** Sends the updates for `userId` to the backend and logs the outcome. */
@@ -226,14 +232,15 @@ const sendUserUpdates = async (
   updates: TUpdates,
   userId: string,
   config: Config,
-  logger: Logger
+  logger: Logger,
+  isCurrent: () => boolean
 ): Promise<TFlushOutcome> => {
   const previousUserId = config.get().user.data.userId;
   const isNewUser = updates.userId && updates.userId !== previousUserId;
   const attributes = updates.attributes ?? {};
   const hasAttributes = Object.keys(attributes).length > 0;
 
-  const result = await sendUpdates({ updates: { userId, attributes } });
+  const result = await sendUpdates({ updates: { userId, attributes }, isCurrent });
 
   if (!result.ok) {
     logger.error(`Failed to send updates: ${result.error.code} (status ${result.error.status.toString()})`);

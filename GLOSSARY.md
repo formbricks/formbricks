@@ -67,7 +67,7 @@ programming or UI concepts, and no implementation details.
 
 **SDK** — What a customer installs to show surveys in their site or app: Web, iOS, Android, React Native or Flutter. Each one is a shell with SDK Core inside.
 
-**SDK Core** — The one TypeScript package with all the business logic, built twice from one code base: a web build and a mobile build. It has its own version. _Avoid_: brain, mobile core.
+**SDK Core** — The one code base with all the business logic, which every SDK runs: a web build inside the web shell and a mobile build the mobile shells download. It has its own version. _Avoid_: brain, mobile core.
 
 **Business logic** — The rules SDK Core owns: which survey to show and when, setup, sync, the update queue and the saved data.
 
@@ -75,11 +75,11 @@ programming or UI concepts, and no implementation details.
 
 **Web shell** — The browser shell, served by the Formbricks server as one file with SDK Core inside.
 
-**Old JS Core** — `packages/js-core`, the web SDK from before SDK Core. Deprecated, and deleted at 7.0.
+**Old JS Core** — The web SDK from before SDK Core. Deprecated, and deleted at 7.0.
 
 **Old SDK** — Any SDK version from before SDK Core. Its requests carry no `sdk` parameter. _Avoid_: legacy SDK, old shell.
 
-**Renderer** — `packages/surveys`, which draws the survey a shell shows.
+**Renderer** — The part that draws the survey a shell shows.
 
 **Bridge contract** — The fixed set of JSON messages and data shapes between SDK Core and a shell. It only grows by adding (ADR 0065).
 

@@ -282,6 +282,22 @@ describe("a survey shows", () => {
     expect(renderer.setAppearance).toHaveBeenCalledWith("dark");
   });
 
+  test("setAppearance while the renderer still loads renders the survey in the new appearance", async () => {
+    const page = await openPage({ workspace: workspaceWith() });
+    await page.setup();
+    await page.formbricks.track("checkout");
+    await settle();
+
+    page.formbricks.setAppearance("dark");
+    await settle();
+    const renderer = createFakeRenderer();
+    window.formbricksSurveys = renderer;
+    document.querySelector('script[src*="surveys.umd.cjs"]')?.dispatchEvent(new Event("load"));
+    await settle();
+
+    expect(lastRender(renderer)).toMatchObject({ appearance: "dark" });
+  });
+
   test("logout takes the open survey off the page", async () => {
     const renderer = createFakeRenderer();
     window.formbricksSurveys = renderer;

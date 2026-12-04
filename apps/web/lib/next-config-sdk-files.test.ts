@@ -52,8 +52,8 @@ describe("the SDK Core manifest, /js/sdk/mobile.json", () => {
     const cacheControl = await headerValues("/js/sdk/mobile.json", "Cache-Control");
 
     expect(cacheControl).toHaveLength(1);
-    expect(cacheControl[0]).toContain("max-age=60");
-    expect(cacheControl[0]).toContain("s-maxage=60");
+    expect(cacheControl[0]).toMatch(/(^|[\s,])max-age=60(,|$)/);
+    expect(cacheControl[0]).toMatch(/(^|[\s,])s-maxage=60(,|$)/);
     expect(cacheControl[0]).not.toContain("2592000");
   });
 });

@@ -294,7 +294,11 @@
     },
     "@formbricks/web-shell#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],
-      "outputs": ["dist/**", "$TURBO_ROOT$/apps/web/public/js/sdk/web.*"]
+      "outputs": [
+        "dist/**",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
+      ]
     },
     "@formbricks/web-shell#test": {
       "cache": false,

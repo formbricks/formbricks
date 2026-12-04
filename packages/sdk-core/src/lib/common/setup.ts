@@ -254,17 +254,19 @@ const completeSetup = (target: TSetupTarget): void => {
  */
 const startRecoveryCheck = (target: TSetupTarget, always: boolean): void => {
   stopRecovery();
-  stopRecoveryCheck = startRepeatingTimer(async () => {
+  const stopThisCheck = startRepeatingTimer(async () => {
     if (getIsSetup()) {
       stopRecovery();
       return;
     }
     Logger.getInstance().debug("Not set up: trying the saved state's refresh again.");
     const refreshed = await refreshSavedState(target, { always });
-    if (!refreshed.ok) return;
+    // A newer setup replaced this check while the refresh was out; that setup completes on its own.
+    if (!refreshed.ok || stopRecoveryCheck !== stopThisCheck || getIsSetup()) return;
     stopRecovery();
     completeSetup(target);
   }, RECOVERY_CHECK_INTERVAL_MS);
+  stopRecoveryCheck = stopThisCheck;
 };
 
 /** No usable saved state for this target: fetch the workspace, then identify the user setup named. */

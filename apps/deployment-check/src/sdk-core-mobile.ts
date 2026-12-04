@@ -35,6 +35,8 @@ export const readMobileManifest = (
   if (!parsed.success) return { problem: "returned something that is not the SDK Core manifest" };
 
   const { origin } = new URL(manifestUrl);
+  const unparsable = parsed.data.copies.find((copy) => !URL.canParse(copy.url, manifestUrl));
+  if (unparsable) return { problem: `names a file at an invalid URL (${unparsable.url})` };
   const copies = parsed.data.copies.map((copy) => ({ ...copy, url: new URL(copy.url, manifestUrl).href }));
   const elsewhere = copies.find((copy) => new URL(copy.url).origin !== origin);
   if (elsewhere) return { problem: `names a file on another origin (${new URL(elsewhere.url).origin})` };
