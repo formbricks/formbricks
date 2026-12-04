@@ -356,6 +356,7 @@ describe("sso-recovery", () => {
       const refusal = getSsoRecoveryRefusal(error);
       const redirect = new URL(refusal.redirectUrl, "http://localhost:3000");
 
+      expect(`${redirect.origin}${redirect.pathname}`).toBe("http://localhost:3000/auth/login");
       expect(redirect.searchParams.get("error")).toBe(code);
       // `get` decodes, so this is the callback the login page follows, not a substring of the query.
       expect(redirect.searchParams.get("callbackUrl")).toBe(callbackUrl);

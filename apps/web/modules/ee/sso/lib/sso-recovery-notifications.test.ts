@@ -286,7 +286,7 @@ describe("sso-recovery", () => {
       await completeRecovery();
       await flushAfter();
 
-      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalled();
+      expect(sendSsoRecoveryFactorsRemovedEmail).toHaveBeenCalledTimes(1);
       expect(sendSsoIdentityLinkedEmail).not.toHaveBeenCalled();
     });
 
