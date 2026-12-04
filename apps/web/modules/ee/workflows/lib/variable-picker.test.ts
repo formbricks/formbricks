@@ -11,6 +11,7 @@ import {
   WORKFLOW_STEP_VARIABLE_PROVIDERS,
   buildWorkflowVariableGroups,
   filterWorkflowVariableGroups,
+  getHighlightedWorkflowVariable,
   getSendEmailBodyRecall,
   getStepOutputOptionsFromSample,
   getWorkflowVariableRecallItems,
@@ -324,6 +325,45 @@ describe("filterWorkflowVariableGroups", () => {
   test("matches nothing and keeps no group for a search no Variable fits", () => {
     expect(filterWorkflowVariableGroups(groups, "zzz")).toEqual({ groups: [], pickableCount: 0 });
   });
+
+  test("also matches the Variable's path", () => {
+    const result = filterWorkflowVariableGroups(groups, "steps.lookup");
+
+    expect(result.groups.flatMap((group) => group.options.map((option) => option.path))).toEqual([
+      "steps.lookup.tier",
+    ]);
+  });
+});
+
+describe("getHighlightedWorkflowVariable", () => {
+  const list = filterWorkflowVariableGroups(
+    [
+      {
+        kind: "payload",
+        hasSample: true,
+        truncated: false,
+        options: [
+          { path: "payload.tags", label: "tags", typeHint: "list", isPickable: false },
+          { path: "payload.channel", label: "channel", typeHint: "text", isPickable: true },
+          { path: "payload.tier", label: "tier", typeHint: "text", isPickable: true },
+        ],
+      },
+    ],
+    ""
+  );
+
+  test("is the row the author points at or moved to", () => {
+    expect(getHighlightedWorkflowVariable(list, "payload.tier")?.path).toBe("payload.tier");
+  });
+
+  test("is the first pickable row before the author moved, or once that row is filtered away", () => {
+    expect(getHighlightedWorkflowVariable(list, null)?.path).toBe("payload.channel");
+    expect(getHighlightedWorkflowVariable(list, "payload.gone")?.path).toBe("payload.channel");
+  });
+
+  test("is none for an empty list", () => {
+    expect(getHighlightedWorkflowVariable({ groups: [], pickableCount: 0 }, null)).toBeNull();
+  });
 });
 
 describe("getWorkflowVariableRecallItems", () => {
@@ -512,6 +552,81 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
       expect.arrayContaining(["response.url", "response.language", "response.utmSource"])
     );
     expect(surveyInfo.options.find((option) => option.path === "response.url")?.iconKey).toBe("reserved:url");
+  });
+
+  const surveyInfoOptions = (input: { survey?: TSurvey; isContactsEnabled?: boolean }) => {
+    const groups = buildWorkflowVariableGroups({
+      definition: responseDefinition(),
+      nodeId: "email",
+      sampleVariables: null,
+      survey: input.survey ?? survey,
+      isContactsEnabled: input.isContactsEnabled,
+    });
+    const group = groups.find(
+      (candidate) => candidate.kind === "response" && candidate.section === "surveyInfo"
+    );
+    return group?.options ?? [];
+  };
+
+  test("Survey info lists the response's server-side values and its link, in the fixed order (ADR 0089)", () => {
+    const paths = surveyInfoOptions({ isContactsEnabled: true }).map((option) => option.path);
+
+    expect(paths.slice(0, 8)).toEqual([
+      "response.responseId",
+      "response.responseLink",
+      "response.surveyId",
+      "response.contactId",
+      "response.startedAt",
+      "response.finishedAt",
+      "response.durationSeconds",
+      "response.language",
+    ]);
+    expect(paths).toEqual(
+      expect.arrayContaining([
+        "response.country",
+        "response.browser",
+        "response.os",
+        "response.deviceType",
+        "response.openedByCreativeId",
+        "response.openedByCreativeName",
+      ])
+    );
+    expect(paths).not.toContain("response.ipAddress");
+    expect(paths).not.toContain("response.finished");
+  });
+
+  test("Survey info gives each value its type and an example in the form a run reads it", () => {
+    const options = surveyInfoOptions({ isContactsEnabled: true });
+    const startedAt = options.find((option) => option.path === "response.startedAt");
+    const duration = options.find((option) => option.path === "response.durationSeconds");
+
+    expect(startedAt).toMatchObject({ typeHint: "text", example: "2026-12-07T08:00:00.000Z" });
+    expect(duration).toMatchObject({ typeHint: "number" });
+  });
+
+  test("Survey info lists the contact's ID only with the contacts licence", () => {
+    expect(surveyInfoOptions({ isContactsEnabled: false }).map((option) => option.path)).not.toContain(
+      "response.contactId"
+    );
+  });
+
+  test("a survey field with a built-in value's name is listed once, as the survey's own", () => {
+    const withCountry = {
+      ...survey,
+      embeddedFields: [embeddedField("country", "country", "ingested")],
+    } as unknown as TSurvey;
+    const groups = buildWorkflowVariableGroups({
+      definition: responseDefinition(),
+      nodeId: "email",
+      sampleVariables: null,
+      survey: withCountry,
+    });
+
+    const countryRows = groups
+      .flatMap((group) => group.options)
+      .filter((option) => option.path === "response.country");
+    expect(countryRows).toHaveLength(1);
+    expect(countryRows[0].section).toBe("hiddenFields");
   });
 
   test("has no Response group until the bound survey is loaded", () => {

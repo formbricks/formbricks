@@ -3,8 +3,10 @@ import { prisma } from "@formbricks/database";
 import { ZWorkflowDefinition, getTriggerSurveyId } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { DEFAULT_LOCALE, MAIL_FROM } from "@/lib/constants";
+import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getWorkspaceMembers } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
+import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { webhookTokenIssuer } from "@/modules/ee/workflows/lib/webhook/token";
 import type { TWorkflowEmailAuthoringContext } from "@/modules/ee/workflows/types/email-authoring-context";
 import { getUserEmail, getUserLocale } from "@/modules/survey/editor/lib/user";
@@ -48,6 +50,7 @@ export const getWorkflowEmailAuthoringContext = async ({
     userEmail: "",
     mailFrom,
     locale: DEFAULT_LOCALE,
+    isContactsEnabled: false,
   };
 
   if (!session?.user) {
@@ -58,17 +61,23 @@ export const getWorkflowEmailAuthoringContext = async ({
   // gate and the runner's send-time backstop check against (`getWorkspaceMemberEmails`), so the
   // picker can never offer an address the runtime would refuse to send to — and stops offering one
   // as soon as that access is revoked (ENG-2186).
-  const [workflow, workspaceMembers, userEmail, locale] = await Promise.all([
+  const [workflow, workspaceMembers, userEmail, locale, isContactsEnabled] = await Promise.all([
     workflowsService.getWorkflowById(workflowId),
     getWorkspaceMembers(workspaceId),
     getUserEmail(session.user.id),
     getUserLocale(session.user.id),
+    getOrganizationIdFromWorkspaceId(workspaceId).then(getIsContactsEnabled),
   ]);
 
   // Only serve context for a workflow that belongs to the URL workspace (defense in depth; the page
   // auth already gates workspace access).
   if (workflow?.workspaceId !== workspaceId) {
-    return { ...emptyContext, userEmail: userEmail ?? "", locale: locale ?? DEFAULT_LOCALE };
+    return {
+      ...emptyContext,
+      userEmail: userEmail ?? "",
+      locale: locale ?? DEFAULT_LOCALE,
+      isContactsEnabled,
+    };
   }
 
   // The trigger `surveyId` is author-set but NOT validated by the workflow patch handler, so a member
@@ -87,5 +96,6 @@ export const getWorkflowEmailAuthoringContext = async ({
     userEmail: userEmail ?? "",
     mailFrom,
     locale: locale ?? DEFAULT_LOCALE,
+    isContactsEnabled,
   };
 };
