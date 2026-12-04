@@ -477,6 +477,36 @@ describe("creating a segment", () => {
     expect(await prisma.segment.count({ where: { title } })).toBe(0);
   });
 
+  test("an attribute key only another directory has is a 422 invalid_reference", async () => {
+    // `plan` exists in both directories; this key exists only in F, so only the directory scope refuses it.
+    const key = "onlyInDirectoryF";
+    await prisma.contactAttributeKey.create({
+      data: {
+        key,
+        name: key,
+        dataType: "string",
+        directoryId: layout.directoryF,
+        workspaceId: layout.workspaceC,
+      },
+    });
+    const title = uniqueTitle();
+
+    const response = await create(keyAuth("writeA"), layout.directoryD, {
+      title,
+      filters: [attributeFilter(key, "x")],
+    });
+
+    expect(response.status).toBe(422);
+    expect((await problemOf(response)).invalid_params).toEqual([
+      expect.objectContaining({
+        name: "filters.0.resource.root.contactAttributeKey",
+        code: "invalid_reference",
+        identifier: key,
+      }),
+    ]);
+    expect(await prisma.segment.count({ where: { title } })).toBe(0);
+  });
+
   test("a shared segment of the directory may be nested", async () => {
     const shared = await insertSegment(layout.directoryD, layout.workspaceB, [
       attributeFilter("plan", "pro"),
