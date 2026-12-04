@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
+import { FIXTURE_DIR_PREFIX } from "./fixture-dirs.mjs";
 
 /*
  * Test helper for config regression tests: lints source snippets as if they sat at given paths inside
@@ -56,7 +57,7 @@ export function fixFixtures(workspaceDir, files, options = {}) {
 }
 
 function runFixtures(workspaceDir, files, { env = {}, typeAware = false, fix = false } = {}) {
-  const fixtureDir = mkdtempSync(path.join(workspaceDir, "oxlint-fixtures-"));
+  const fixtureDir = mkdtempSync(path.join(workspaceDir, FIXTURE_DIR_PREFIX));
   try {
     writeFileSync(
       path.join(fixtureDir, "oxlint.config.ts"),
