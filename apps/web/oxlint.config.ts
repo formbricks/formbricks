@@ -100,11 +100,11 @@ export default defineConfig(
            * `react/`. Each carries the strongest severity its remaining violation count allows, on the
            * same per-rule ratchet as the typescript-eslint baseline (ENG-2264).
            *
-           * Note the app does NOT run the React Compiler (there is no `reactCompiler` in
-           * next.config.mjs and no babel plugin), which is what splits these two groups apart.
+           * The app runs the React Compiler (`reactCompiler` in next.config.mjs, ENG-1271), which assumes
+           * the components it compiles follow these rules.
            */
 
-          // Real bug classes in plain React, so worth enforcing whether or not the compiler is on.
+          // Real bug classes in plain React, and the compiler's own safety assumptions.
           // At zero and enforced: `purity`, `refs` and `use-memo` come from flat.recommended and are
           // deliberately not listed here — nothing to opt out of.
           "react/error-boundaries": "error",
@@ -116,10 +116,10 @@ export default defineConfig(
           // carries an inline disable with its reason.
           "react/set-state-in-effect": "error",
 
-          // Off (ENG-7401). It reports a component the React Compiler would skip, and the app does not
-          // run the compiler, so it flags no defect here. Its 28 sites are react-hook-form's `watch()`
+          // Off (ENG-7401). It reports a component the React Compiler skips; the compiler leaves that
+          // component unoptimized, so it flags no defect. Its 28 sites are react-hook-form's `watch()`
           // and TanStack Table's `useReactTable`, both used on purpose. A disable comment at each site
-          // would carry the same reason 28 times. Turn it back on with the compiler.
+          // would carry the same reason 28 times.
           "react/incompatible-library": "off",
 
           // The main guard against stale closures. Upstream ships it at "warn"; it is at zero here, so
