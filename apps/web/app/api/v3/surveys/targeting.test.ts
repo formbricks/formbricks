@@ -789,10 +789,23 @@ describe("chargeV3SurveySegmentWrite (ENG-7746)", () => {
 describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
   const SURVEY_ID = "clsv1234567890123456789012";
   const OWN_ID = "clsgown0000000000000000001";
-  const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
+  const filters = [
+    {
+      id: "f",
+      connector: null,
+      resource: {
+        id: "r",
+        root: { type: "attribute", contactAttributeKey: "plan" },
+        qualifier: { operator: "equals" },
+        value: "pro",
+      },
+    },
+  ] as unknown as TV3SurveyTargetingFilters;
   const detach = (tx: unknown) =>
     detachV3SurveyToOwnSegment(tx as never, { surveyId: SURVEY_ID, workspaceId: "ws_1", filters });
-  const makeTx = (existing: unknown) => ({
+  const makeTx = (existing: unknown, presentKeys: string[] = ["plan"]) => ({
+    // The `FOR KEY SHARE` read of the directory's keys the filters name.
+    $queryRaw: vi.fn().mockResolvedValue(presentKeys.map((key) => ({ key }))),
     segment: {
       findUnique: vi.fn().mockResolvedValue(existing),
       upsert: vi.fn().mockResolvedValue({ id: OWN_ID }),
@@ -830,7 +843,35 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
       select: { id: true },
     });
     // The survey update connects it, under the survey's compare-and-set.
-    expect(JSON.stringify(tx.segment.upsert.mock.calls[0][0])).not.toContain("connect");
+    expect(JSON.stringify(tx.segment.upsert.mock.calls[0][0])).not.toContain('"connect"');
+  });
+
+  test("holds the attribute keys the filters name before it writes the segment", async () => {
+    const tx = makeTx(null);
+
+    await detach(tx);
+
+    const [sql, directoryId, keys] = tx.$queryRaw.mock.calls[0];
+    expect(sql.join("?")).toContain("FOR KEY SHARE");
+    expect([directoryId, keys]).toEqual(["dir_1", ["plan"]]);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.segment.upsert.mock.invocationCallOrder[0]
+    );
+  });
+
+  test("refuses a key deleted since the checks as a 422 on its filter, writing nothing", async () => {
+    const tx = makeTx(null, []);
+
+    await expect(detach(tx)).rejects.toMatchObject({
+      invalidParams: [
+        {
+          name: "targeting.filters.0.resource.root.contactAttributeKey",
+          code: "invalid_reference",
+          identifier: "plan",
+        },
+      ],
+    });
+    expect(tx.segment.upsert).not.toHaveBeenCalled();
   });
 
   test("keys the segment in the workspace while it has no directory", async () => {
@@ -839,6 +880,8 @@ describe("detachV3SurveyToOwnSegment (ENG-7746)", () => {
 
     await detach(tx);
 
+    // No directory has no keys to delete: nothing to hold.
+    expect(tx.$queryRaw).not.toHaveBeenCalled();
     expect(tx.segment.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({ workspaceId_title: { workspaceId: "ws_1", title: SURVEY_ID } }),

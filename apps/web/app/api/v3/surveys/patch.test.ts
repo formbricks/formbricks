@@ -36,6 +36,7 @@ import { V3SurveyReferenceValidationError } from "./reference-validation";
 import {
   assertV3SurveySegmentTarget,
   detachV3SurveyToOwnSegment,
+  lockV3SurveyOwnSegmentAttributeKeys,
   lockV3SurveySegmentTarget,
 } from "./saved-segment-targeting";
 import { ZV3CreateSurveyBody } from "./schemas";
@@ -136,6 +137,7 @@ vi.mock("./saved-segment-targeting", () => ({
   assertV3SurveySegmentTarget: vi.fn(),
   lockV3SurveySegmentTarget: vi.fn(),
   detachV3SurveyToOwnSegment: vi.fn(),
+  lockV3SurveyOwnSegmentAttributeKeys: vi.fn(),
 }));
 
 vi.mock("./targeting", async () => {
@@ -1665,6 +1667,16 @@ describe("patchV3Survey", () => {
           storedFilters: appCurrentSurvey.segment?.filters ?? [],
         },
         tx
+      );
+      // ENG-7746: the keys the filters name are held in that transaction before the write, so a key delete
+      // can't commit between the checks and the write.
+      expect(lockV3SurveyOwnSegmentAttributeKeys).toHaveBeenCalledWith(tx, {
+        workspaceId,
+        filters: attributeFilters,
+        storedFilters: appCurrentSurvey.segment?.filters ?? [],
+      });
+      expect(vi.mocked(lockV3SurveyOwnSegmentAttributeKeys).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(setV3SurveySegmentFilters).mock.invocationCallOrder[0]
       );
       // ENG-7269: the survey must still be on the segment the targeting was written to.
       expect(tx.survey.update).toHaveBeenCalledWith(

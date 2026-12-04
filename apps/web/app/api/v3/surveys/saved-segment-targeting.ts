@@ -9,6 +9,7 @@ import {
   lockWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import { assertActorCanTargetWithSegment } from "@/modules/ee/contacts/segments/lib/access";
+import { lockSegmentFilterAttributeKeys } from "@/modules/ee/contacts/segments/lib/attribute-key-use";
 import { PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import { privateSegmentKey } from "@/modules/ee/contacts/segments/lib/segment-scope";
 import { isNestedByAnotherSegment } from "@/modules/ee/contacts/segments/lib/segments";
@@ -25,6 +26,49 @@ import { V3SurveyTargetingChangedError, areV3SurveyTargetingFiltersEqual } from 
 const ownSegmentRefusal = (reason: string): V3SurveyReferenceValidationError =>
   new V3SurveyReferenceValidationError([{ name: "targeting.filters", reason }]);
 
+/** The keys an own segment's filters name, held; one deleted since the checks refused as they'd refuse it. */
+const lockOwnSegmentAttributeKeys = async (
+  tx: Prisma.TransactionClient,
+  directoryId: string,
+  filters: TV3SurveyTargetingFilters,
+  storedFilters: TBaseFilters = []
+): Promise<void> => {
+  const gone = await lockSegmentFilterAttributeKeys(tx, {
+    directoryId,
+    filters,
+    storedFilters,
+    basePath: "targeting.filters",
+  });
+  if (gone.length === 0) return;
+  throw new V3SurveyReferenceValidationError(
+    gone.map((ref) => ({
+      name: ref.path,
+      reason: `Contact attribute key '${ref.value}' was not found in this workspace`,
+      code: "invalid_reference",
+      identifier: ref.value,
+    }))
+  );
+};
+
+/**
+ * ENG-7746: hold the attribute keys a survey's rewrite of its own private segment names, in the caller's
+ * transaction, as `detachV3SurveyToOwnSegment` and a v3 segment write hold theirs: a key delete waits and then
+ * sees the segment using the key (409), and a key the write adds that was deleted since the request's checks
+ * refuses it with their 422. A key `storedFilters` already names stays saveable. A workspace without a
+ * contact directory has no keys to hold.
+ */
+export async function lockV3SurveyOwnSegmentAttributeKeys(
+  tx: Prisma.TransactionClient,
+  {
+    workspaceId,
+    filters,
+    storedFilters,
+  }: { workspaceId: string; filters: TV3SurveyTargetingFilters; storedFilters: TBaseFilters }
+): Promise<void> {
+  const directoryId = (await lockWorkspaceDirectory(tx, workspaceId))?.id ?? null;
+  if (directoryId) await lockOwnSegmentAttributeKeys(tx, directoryId, filters, storedFilters);
+}
+
 /**
  * ENG-7746: give a survey that leaves a shared segment its own private segment holding `filters`, in the
  * caller's transaction, and return its id; the survey update connects it under its compare-and-set on the
@@ -33,6 +77,10 @@ const ownSegmentRefusal = (reason: string): V3SurveyReferenceValidationError =>
  * reused when it is this survey's alone, and refused when a shared segment or another survey holds that
  * key, or when another segment nests it and the filters would change. A concurrent write to the same key
  * answers 409.
+ *
+ * The attribute keys `filters` names are held `FOR KEY SHARE` until the commit, as a v3 segment write holds
+ * them: a key delete waits and then sees the segment using the key (409), and a key deleted since the
+ * request's checks refuses this write with the 422 those checks give.
  */
 export async function detachV3SurveyToOwnSegment(
   tx: Prisma.TransactionClient,
@@ -43,6 +91,8 @@ export async function detachV3SurveyToOwnSegment(
   }: { surveyId: string; workspaceId: string; filters: TV3SurveyTargetingFilters }
 ): Promise<string> {
   const directoryId = (await lockWorkspaceDirectory(tx, workspaceId))?.id ?? null;
+  // No directory, no keys: no key delete can reach a segment outside one.
+  if (directoryId) await lockOwnSegmentAttributeKeys(tx, directoryId, filters);
   const key = privateSegmentKey(workspaceId, directoryId, surveyId);
   const existing = await tx.segment.findUnique({
     where: key,

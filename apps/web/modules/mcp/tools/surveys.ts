@@ -369,7 +369,11 @@ export function registerSurveyTools(server: McpServer): void {
       // The survey's own filters are discarded when it moves to the segment: not recoverable.
       annotations: DESTRUCTIVE_WRITE_ANNOTATIONS,
     },
-    [{ permission: "surveys", level: "write" }],
+    // The segment is the directory's, read and acted on by name: Segments: Read as well as Surveys: Write.
+    [
+      { permission: "surveys", level: "write" },
+      { permission: "segments", level: "read" },
+    ],
     async (input: TMcpSetSurveySegmentInput, ctx) => {
       const { surveyId, segmentId, expectedUpdatedAt, confirm } = input;
 

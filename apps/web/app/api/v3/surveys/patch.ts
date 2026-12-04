@@ -38,7 +38,11 @@ import {
   resolveV3SurveyPatchCustomCss,
 } from "./patch-write-steps";
 import { type TV3SurveyReportedVisibility, prepareV3SurveyPatchInput } from "./prepare";
-import { detachV3SurveyToOwnSegment, lockV3SurveySegmentTarget } from "./saved-segment-targeting";
+import {
+  detachV3SurveyToOwnSegment,
+  lockV3SurveyOwnSegmentAttributeKeys,
+  lockV3SurveySegmentTarget,
+} from "./saved-segment-targeting";
 import type { TV3SurveyDocument } from "./schemas";
 import { setV3SurveySegmentFilters } from "./targeting";
 import { NO_VISIBLE_SURVEYS } from "./visibility-context";
@@ -186,6 +190,11 @@ export async function executeV3SurveyPatch(params: {
   // no longer be correct. Under a caller's transaction (ENG-6845) that transaction is this one.
   const writeSurvey = async (tx: Prisma.TransactionClient) => {
     if (targetingWrite?.kind === "filters") {
+      await lockV3SurveyOwnSegmentAttributeKeys(tx, {
+        workspaceId: currentSurvey.workspaceId,
+        filters: targetingWrite.filters,
+        storedFilters: currentSurvey.segment?.filters ?? [],
+      });
       await setV3SurveySegmentFilters(
         {
           segmentId: targetingWrite.segmentId,

@@ -51,7 +51,8 @@ type TDeclaredGate = TScopeGate;
  * `list_charts` / `get_chart` need only `dashboards:read` (Charts: Read is the one bar for a chart
  * definition, D2), where they needed `feedbackRecords:read` too. `get_survey_visibility` is read-only but
  * was first gated at Surveys: Write; ENG-4109 lowers it to Read because the operation's
- * `survey.change_visibility` gate is what limits who may read its payload.
+ * `survey.change_visibility` gate is what limits who may read its payload. `set_survey_segment` also needs
+ * `audience:read` (Segments: Read, ENG-7746) for the segment it targets.
  */
 const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   list_surveys: ["surveys:read"],
@@ -60,8 +61,9 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
-  // ENG-7746: targets a survey at a saved segment; Surveys: Write on that survey is all it needs (ENG-7269).
-  set_survey_segment: ["surveys:write"],
+  // ENG-7746: targets a survey at a saved segment: Surveys: Write on that survey (ENG-7269), and Segments:
+  // Read, since it names a segment of the directory and acts on what that segment holds.
+  set_survey_segment: ["surveys:write", "audience:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],
@@ -240,8 +242,8 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   generate_survey: ["surveys:write"],
   validate_survey: ["surveys:read"],
   patch_survey: ["surveys:write"],
-  // ENG-7746: targets a survey at a saved segment; Surveys: Write on that survey is all it needs (ENG-7269).
-  set_survey_segment: ["surveys:write"],
+  // ENG-7746: Surveys: Write on the survey (ENG-7269) and Segments: Read on the segment it is targeted at.
+  set_survey_segment: ["surveys:write", "segments:read"],
   edit_survey_blocks: ["surveys:write"],
   set_survey_block_order: ["surveys:write"],
   get_survey_visibility: ["surveys:read"],

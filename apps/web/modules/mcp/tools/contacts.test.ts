@@ -139,7 +139,10 @@ beforeEach(() => {
   vi.mocked(getV3Contact).mockResolvedValue(successResponse(contact, { requestId: "req_tool" }));
   vi.mocked(patchV3Contact).mockResolvedValue(successResponse(contact, { requestId: "req_tool" }));
   vi.mocked(createV3Contact).mockResolvedValue(
-    createdResponse(contact, { requestId: "req_tool", location: `/api/v3/contacts/${contactId}` })
+    createdResponse(contact, {
+      requestId: "req_tool",
+      location: `/api/v3/contact-directories/${contactDirectoryId}/contacts/${contactId}`,
+    })
   );
   vi.mocked(bulkUpsertV3Contacts).mockResolvedValue(successResponse(bulkResult, { requestId: "req_tool" }));
 });
@@ -213,7 +216,10 @@ describe("injection fixture: hostile attribute values come back as data, and cha
     vi.mocked(getV3Contact).mockResolvedValue(successResponse(HOSTILE_CONTACT, { requestId: "req_tool" }));
     vi.mocked(patchV3Contact).mockResolvedValue(successResponse(HOSTILE_CONTACT, { requestId: "req_tool" }));
     vi.mocked(createV3Contact).mockResolvedValue(
-      createdResponse(HOSTILE_CONTACT, { requestId: "req_tool", location: `/api/v3/contacts/${contactId}` })
+      createdResponse(HOSTILE_CONTACT, {
+        requestId: "req_tool",
+        location: `/api/v3/contact-directories/${contactDirectoryId}/contacts/${contactId}`,
+      })
     );
   });
 

@@ -37,6 +37,7 @@ import {
   SURVEY_WORKSPACE_LOOKUP_BATCH_SIZE,
   searchForAttributeKeyInSegment,
 } from "@/modules/ee/contacts/segments/lib/utils";
+import { holdSegmentFilterAttributeKeys } from "./attribute-key-use";
 import {
   PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE,
   PRIVATE_SEGMENT_SHARED_WITH_OTHER_SURVEYS_MESSAGE,
@@ -466,26 +467,37 @@ const upsertPrivateSegment = async ({
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
   }
 
+  // ENG-7746: the attribute keys the filters name are held until the commit, so a key delete can't land
+  // between the write and its own check for segments using the key; one gone since refuses the save.
   const upsert = () =>
-    prisma.segment.upsert({
-      // A shared segment holding the title, or a private one other surveys also use (only possible
-      // through older bugs), is not this survey's to rewrite: the create clashes and the save is refused.
-      where: {
-        ...privateSegmentKey(workspaceId, directoryId, surveyId),
-        isPrivate: true,
-        surveys: { every: { id: surveyId } },
-      },
-      create: {
-        workspaceId,
-        directoryId,
-        title: surveyId,
-        description,
-        isPrivate: true,
-        filters,
-        surveys: { connect: { id: surveyId } },
-      },
-      update: { description, filters, surveys: { connect: { id: surveyId } } },
-      select: selectSegment,
+    prisma.$transaction(async (tx) => {
+      if (directoryId) {
+        await holdSegmentFilterAttributeKeys(tx, {
+          directoryId,
+          filters,
+          storedFilters: existing?.isPrivate ? (existing.filters as TBaseFilters) : [],
+        });
+      }
+      return tx.segment.upsert({
+        // A shared segment holding the title, or a private one other surveys also use (only possible
+        // through older bugs), is not this survey's to rewrite: the create clashes and the save is refused.
+        where: {
+          ...privateSegmentKey(workspaceId, directoryId, surveyId),
+          isPrivate: true,
+          surveys: { every: { id: surveyId } },
+        },
+        create: {
+          workspaceId,
+          directoryId,
+          title: surveyId,
+          description,
+          isPrivate: true,
+          filters,
+          surveys: { connect: { id: surveyId } },
+        },
+        update: { description, filters, surveys: { connect: { id: surveyId } } },
+        select: selectSegment,
+      });
     });
 
   try {
@@ -510,13 +522,17 @@ export const createSegment = async (segmentCreateInput: TSegmentCreateInput): Pr
 
     // A shared segment belongs to the directory, so a workspace with none cannot make one (decision 13).
     const directory = await requireWorkspaceContactDirectory(workspaceId);
-    return await insertSharedSegment(prisma, {
-      directoryId: directory.id,
-      workspaceId,
-      title,
-      description,
-      filters,
-      ...surveyConnect,
+    // ENG-7746: holding the keys the filters name until the commit, as a private segment's save does.
+    return await prisma.$transaction(async (tx) => {
+      await holdSegmentFilterAttributeKeys(tx, { directoryId: directory.id, filters });
+      return insertSharedSegment(tx, {
+        directoryId: directory.id,
+        workspaceId,
+        title,
+        description,
+        filters,
+        ...surveyConnect,
+      });
     });
   } catch (error) {
     throwSegmentTitleTaken(error);
@@ -1044,8 +1060,11 @@ export const updateSegment = async (
   segmentId: string,
   data: TSegmentUpdateInput,
   guards: TSegmentUpdateOptions = {},
-  /** Where the write runs: a caller's transaction (the v3 update, which holds the segment locked). */
-  client: Prisma.TransactionClient = prisma
+  /**
+   * Where the write runs: a caller's transaction (the v3 update, which holds the segment locked). Without
+   * one, a filter change runs in a transaction of its own, to hold the attribute keys it names.
+   */
+  client?: Prisma.TransactionClient
 ): Promise<TSegment> => {
   validateInputs([segmentId, ZId], [data, ZSegmentUpdateInput]);
 
@@ -1079,11 +1098,27 @@ export const updateSegment = async (
       );
     }
 
-    const segment = await client.segment.update({
-      where: guardedSegmentWhere(segmentId, guards),
-      data: updatedInput,
-      select: selectSegment,
-    });
+    // ENG-7746: a filter change holds the attribute keys it names until the commit, so a key delete waits
+    // and then sees this segment using the key (409); a key the change adds that is gone refuses it.
+    const { directoryId } = currentSegment;
+    const write = async (tx: Prisma.TransactionClient) => {
+      if (data.filters && directoryId) {
+        await holdSegmentFilterAttributeKeys(tx, {
+          directoryId,
+          filters: data.filters,
+          storedFilters: currentSegment.filters,
+        });
+      }
+      return tx.segment.update({
+        where: guardedSegmentWhere(segmentId, guards),
+        data: updatedInput,
+        select: selectSegment,
+      });
+    };
+    const segment =
+      client || !data.filters || !directoryId
+        ? await write(client ?? prisma)
+        : await prisma.$transaction(write);
 
     return transformPrismaSegment(segment);
   } catch (error) {

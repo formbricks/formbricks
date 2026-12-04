@@ -131,6 +131,13 @@ directories, not the contacts in them.
   `create_contact_directory`, `update_contact_directory`, `archive_contact_directory` and
   `restore_contact_directory`. No tool deletes a contact, a segment, an attribute key or a directory. See
   [MCP](/platform/mcp/overview#what-the-agent-can-do).
+- `set_survey_segment` needs Surveys: Write and Segments: Read (`audience:read`). On a survey that is not a
+  draft and already has responses, it changes nothing until the call passes `confirm: true`, as `patch_survey`
+  does.
+- The survey import preview has a new issue code, `targeting_detached` (a warning). It means the survey is
+  targeted at a saved segment and the file's filters differ from that segment's, so the update moves the survey
+  onto a segment of its own with the file's filters. The saved segment itself doesn't change. The issue's
+  `segment` parameter is the saved segment's title, which is user text.
 
 ## During a rolling upgrade
 

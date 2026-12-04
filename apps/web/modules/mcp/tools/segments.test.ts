@@ -4,8 +4,14 @@ import { ApiKeyPermission } from "@formbricks/database/prisma";
 import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import { createdResponse, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { createV3Segment, getV3Segment, patchV3Segment } from "@/app/api/v3/segments/lib/segment-operations";
+import {
+  createV3Segment,
+  deleteV3Segment,
+  getV3Segment,
+  patchV3Segment,
+} from "@/app/api/v3/segments/lib/segment-operations";
 import type { TMcpGrantPermissions } from "../grant";
+import { hostileSegment } from "./__fixtures__/hostile-audience";
 import { registerSegmentTools } from "./segments";
 import { FULL_MCP_GRANT } from "./test-utils";
 
@@ -312,4 +318,42 @@ describe("adapter mapping", () => {
     expect(result.isError).toBe(true);
     expect(result.structuredContent?.error).toMatchObject({ status: 409, code: "segment_title_taken" });
   });
+});
+
+describe("injection fixture: hostile segment text comes back as data, and changes nothing else", () => {
+  const writer = apiKeyAuthInfo(ApiKeyPermission.write, ["audience:read", "audience:write"]);
+  const HOSTILE_SEGMENT = hostileSegment(segmentId);
+
+  beforeEach(() => {
+    vi.mocked(getV3Segment).mockResolvedValue(successResponse(HOSTILE_SEGMENT, { requestId: "req_tool" }));
+    vi.mocked(patchV3Segment).mockResolvedValue(successResponse(HOSTILE_SEGMENT, { requestId: "req_tool" }));
+    vi.mocked(createV3Segment).mockResolvedValue(
+      createdResponse(HOSTILE_SEGMENT, {
+        requestId: "req_tool",
+        location: `/api/v3/contact-directories/${contactDirectoryId}/segments/${segmentId}`,
+      })
+    );
+  });
+
+  test.each([
+    ["get_segment", getV3Segment],
+    ["create_segment", createV3Segment],
+    ["update_segment", patchV3Segment],
+  ] as const)(
+    "%s relays the title, description and filter value verbatim inside the data envelope",
+    async (name, operation) => {
+      const result = await call(name, INPUTS[name], writer);
+
+      // Relayed verbatim inside the data envelope: never unwrapped into the result's own fields.
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toEqual({ data: HOSTILE_SEGMENT, requestId: "req_tool" });
+      // One call of its own operation, on the directory asked for; the text naming another directory, a
+      // delete or an update reached nothing.
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
+      for (const other of [getV3Segment, createV3Segment, patchV3Segment, deleteV3Segment]) {
+        if (other !== operation) expect(other, other.name).not.toHaveBeenCalled();
+      }
+    }
+  );
 });

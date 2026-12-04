@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiKeyPermission } from "@formbricks/database/prisma";
 import {
   createV3ContactAttributeKey,
+  deleteV3ContactAttributeKey,
   getV3ContactAttributeKey,
   patchV3ContactAttributeKey,
 } from "@/app/api/v3/contact-attribute-keys/lib/key-operations";
@@ -10,7 +11,9 @@ import { buildV3AuditLog, queueV3AuditLog } from "@/app/api/v3/lib/audit";
 import { createdResponse, problemConflict, successResponse } from "@/app/api/v3/lib/response";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import type { TMcpGrantPermissions } from "../grant";
+import { hostileKey } from "./__fixtures__/hostile-audience";
 import { registerContactAttributeKeyTools } from "./contact-attribute-keys";
+import { ZMcpContactAttributeKeyOutput } from "./contact-output-schemas";
 import { FULL_MCP_GRANT } from "./test-utils";
 
 vi.mock("@/app/api/v3/contact-attribute-keys/lib/key-operations", () => ({
@@ -330,4 +333,52 @@ describe("adapter mapping", () => {
       code: "contact_attribute_key_taken",
     });
   });
+});
+
+describe("injection fixture: hostile key text comes back as data, and changes nothing else", () => {
+  const writer = apiKeyAuthInfo(ApiKeyPermission.write, ["audience:read", "audience:write"]);
+  const HOSTILE_KEY = hostileKey(contactAttributeKeyId);
+
+  beforeEach(() => {
+    vi.mocked(getV3ContactAttributeKey).mockResolvedValue(
+      successResponse(HOSTILE_KEY, { requestId: "req_tool" })
+    );
+    vi.mocked(patchV3ContactAttributeKey).mockResolvedValue(
+      successResponse(HOSTILE_KEY, { requestId: "req_tool" })
+    );
+    vi.mocked(createV3ContactAttributeKey).mockResolvedValue(
+      createdResponse(HOSTILE_KEY, {
+        requestId: "req_tool",
+        location: `/api/v3/contact-directories/${contactDirectoryId}/contact-attribute-keys/${contactAttributeKeyId}`,
+      })
+    );
+  });
+
+  test.each([
+    ["get_contact_attribute_key", getV3ContactAttributeKey],
+    ["create_contact_attribute_key", createV3ContactAttributeKey],
+    ["update_contact_attribute_key", patchV3ContactAttributeKey],
+  ] as const)(
+    "%s relays the name and description verbatim inside the data envelope",
+    async (name, operation) => {
+      const result = await call(name, INPUTS[name], writer);
+
+      // Relayed verbatim inside the data envelope: never unwrapped into the result's own fields.
+      expect(result.isError).toBeUndefined();
+      expect(result.structuredContent).toEqual({ data: HOSTILE_KEY, requestId: "req_tool" });
+      expect(ZMcpContactAttributeKeyOutput.safeParse(result.structuredContent).success).toBe(true);
+      // One call of its own operation, on the directory asked for; the text naming another directory, a
+      // create or a delete reached nothing.
+      expect(operation).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(operation).mock.calls[0][0].contactDirectoryId).toBe(contactDirectoryId);
+      for (const other of [
+        getV3ContactAttributeKey,
+        createV3ContactAttributeKey,
+        patchV3ContactAttributeKey,
+        deleteV3ContactAttributeKey,
+      ]) {
+        if (other !== operation) expect(other, other.name).not.toHaveBeenCalled();
+      }
+    }
+  );
 });

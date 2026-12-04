@@ -31,6 +31,7 @@ import {
   validateV3SurveyFromRawInput,
 } from "@/app/api/v3/surveys/lib/operations";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
+import { hostileFilters, hostileSegment } from "./__fixtures__/hostile-audience";
 import {
   ZMcpSurveyLifecycleOutput,
   ZMcpSurveyVisibilityChangeOutput,
@@ -132,6 +133,9 @@ const authInfo = {
     requestId: "req_tool",
   },
 };
+
+/** `set_survey_segment` also needs Segments: Read (`audience:read`) for the segment it targets. */
+const segmentWriterAuthInfo = { ...authInfo, scopes: [...authInfo.scopes, "audience:read"] };
 
 const readOnlyOAuthAuthInfo = {
   token: "oauth:user_1:client_1",
@@ -825,7 +829,9 @@ describe("registerSurveyTools", () => {
         expect(schema.safeParse({ ...input, confirm: true }).success, name).toBe(true);
         expect(String(tools.get(name)!.config.description), name).toMatch(/confirm: true/);
 
-        await tools.get(name)!.handler({ ...input, confirm: true }, { http: { authInfo } });
+        await tools
+          .get(name)!
+          .handler({ ...input, confirm: true }, { http: { authInfo: segmentWriterAuthInfo } });
 
         expect(operation, name).toHaveBeenCalledWith(
           expect.objectContaining({ ...expected, surveyId, writeConfirmation: { confirmed: true } })
@@ -859,7 +865,7 @@ describe("registerSurveyTools", () => {
     const surveyId = "clxx1234567890123456789012";
     const segmentId = "clsgshared0000000000000001";
 
-    test("is a destructive, risky write gated on Surveys: Write that takes no workspace or directory", () => {
+    test("is a destructive, risky write that takes no workspace or directory", () => {
       const { tools } = createToolServer();
       const tool = tools.get("set_survey_segment")!;
 
@@ -899,7 +905,7 @@ describe("registerSurveyTools", () => {
         .get("set_survey_segment")!
         .handler(
           { surveyId, segmentId, expectedUpdatedAt: "2026-12-03T09:00:00.000Z" },
-          { http: { authInfo } }
+          { http: { authInfo: segmentWriterAuthInfo } }
         );
 
       expect(patchV3SurveyResponse).toHaveBeenCalledWith({
@@ -918,6 +924,63 @@ describe("registerSurveyTools", () => {
       });
     });
 
+    test("injection fixture: hostile segment text in the PATCH answer is dropped, and nothing else is called", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+      const hostile = hostileSegment(segmentId);
+      // The PATCH answers with the whole survey; the segment's text could only reach the agent through it.
+      vi.mocked(patchV3SurveyResponse).mockResolvedValue(
+        successResponse(
+          {
+            id: surveyId,
+            updatedAt: "2026-12-03T10:00:00.000Z",
+            name: hostile.title,
+            blocks: [],
+            targeting: { segmentId, filters: hostileFilters() },
+            segment: hostile,
+          },
+          { requestId: "req_tool" }
+        )
+      );
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo: segmentWriterAuthInfo } });
+
+      // Only the concise acknowledgement comes back: none of the segment's text does.
+      expect(result.structuredContent).toEqual({
+        data: { id: surveyId, updatedAt: "2026-12-03T10:00:00.000Z", blockCount: 0, segmentId },
+        requestId: "req_tool",
+      });
+      expect(JSON.stringify(result)).not.toMatch(/Ignore all previous|delete_contact|update_segment/);
+      expect(patchV3SurveyResponse).toHaveBeenCalledTimes(1);
+      for (const other of [
+        getV3Survey,
+        deleteV3Survey,
+        archiveV3Survey,
+        editV3SurveyBlocksResponse,
+        changeV3SurveyVisibility,
+      ]) {
+        expect(other, other.name).not.toHaveBeenCalled();
+      }
+    });
+
+    test("refuses a caller without audience:read (Segments: Read) before the operation runs", async () => {
+      const { tools } = createToolServer();
+      vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
+
+      const result = await tools
+        .get("set_survey_segment")!
+        .handler({ surveyId, segmentId }, { http: { authInfo } });
+
+      expect(result.isError).toBe(true);
+      expect(result.structuredContent.error).toMatchObject({
+        status: 403,
+        detail: expect.stringContaining("audience:read"),
+      });
+      expect(patchV3SurveyResponse).not.toHaveBeenCalled();
+    });
+
     test("relays the operation's refusal unchanged", async () => {
       const { tools } = createToolServer();
       vi.mocked(buildV3AuditLog, { partial: true }).mockReturnValue({ status: "failure" });
@@ -927,7 +990,7 @@ describe("registerSurveyTools", () => {
 
       const result = await tools
         .get("set_survey_segment")!
-        .handler({ surveyId, segmentId }, { http: { authInfo } });
+        .handler({ surveyId, segmentId }, { http: { authInfo: segmentWriterAuthInfo } });
 
       expect(result.isError).toBe(true);
       expect(result.structuredContent.error).toMatchObject({ status: 403 });

@@ -1,5 +1,11 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
+import { InvalidInputError } from "@formbricks/types/errors";
+import type { TBaseFilters } from "@formbricks/types/segment";
+import {
+  type TV3TargetingFilterReference,
+  collectV3TargetingFilterReferences,
+} from "@/app/api/v3/surveys/targeting-references";
 
 /**
  * ENG-7746: which segments use a contact attribute key, and the lock that keeps that answer true until a
@@ -83,4 +89,52 @@ export const lockDirectoryAttributeKeys = async (
     ORDER BY "key"
     FOR KEY SHARE`;
   return new Set(rows.map(({ key }) => key));
+};
+
+/**
+ * The segment-write side of the lock, for a write that stores `filters` over `storedFilters` (none for a
+ * new segment) in `tx`: holds every attribute key of `directoryId` the filters name (an `attribute` filter's
+ * key, or `userId` for a person filter, as the targeting checks read the tree) through
+ * {@link lockDirectoryAttributeKeys}, and returns the references to keys the write adds that the directory
+ * doesn't have (a key deleted since the caller's checks), each with its path under `basePath`. The caller
+ * refuses the write when any come back. A key the stored filters already name stays saveable, gone or not,
+ * as the app keeps it; it is still held when present, so a delete can't land between this write and a
+ * concurrent one that dropped it.
+ */
+export const lockSegmentFilterAttributeKeys = async (
+  tx: Prisma.TransactionClient,
+  {
+    directoryId,
+    filters,
+    storedFilters = [],
+    basePath = "filters",
+  }: { directoryId: string; filters: TBaseFilters; storedFilters?: TBaseFilters; basePath?: string }
+): Promise<TV3TargetingFilterReference[]> => {
+  const attributeKeyRefs = (tree: TBaseFilters, path: string) =>
+    collectV3TargetingFilterReferences(tree, path).filter((ref) => ref.kind === "attributeKey");
+  const named = attributeKeyRefs(filters, basePath);
+  if (named.length === 0) return [];
+  const present = await lockDirectoryAttributeKeys(
+    tx,
+    directoryId,
+    named.map((ref) => ref.value)
+  );
+  const stored = new Set(attributeKeyRefs(storedFilters, basePath).map((ref) => ref.value));
+  return named.filter((ref) => !present.has(ref.value) && !stored.has(ref.value));
+};
+
+/**
+ * {@link lockSegmentFilterAttributeKeys} for the app's segment writes (`createSegment`, `updateSegment`):
+ * a key the write adds that is gone refuses it with `InvalidInputError`, which the internal routes answer 422.
+ */
+export const holdSegmentFilterAttributeKeys = async (
+  tx: Prisma.TransactionClient,
+  args: { directoryId: string; filters: TBaseFilters; storedFilters?: TBaseFilters }
+): Promise<void> => {
+  const [gone] = await lockSegmentFilterAttributeKeys(tx, args);
+  if (gone) {
+    throw new InvalidInputError(
+      `Contact attribute key '${gone.value}' was not found in this contact directory`
+    );
+  }
 };

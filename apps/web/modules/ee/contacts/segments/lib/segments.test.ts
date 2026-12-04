@@ -2184,4 +2184,99 @@ describe("Segment Service Tests", () => {
       expect(logger.error).toHaveBeenCalledWith(expect.any(TypeError), "Error evaluating segment");
     });
   });
+
+  describe("holding the attribute keys a write's filters name (ENG-7746)", () => {
+    const planFilters = [
+      {
+        id: "f_plan",
+        connector: null,
+        resource: {
+          id: "r_plan",
+          root: { type: "attribute", contactAttributeKey: "plan" },
+          qualifier: { operator: "equals" },
+          value: "pro",
+        },
+      },
+    ] as unknown as TSegmentCreateInput["filters"];
+    const keysFound = (...keys: string[]) =>
+      vi.mocked(prisma.$queryRaw).mockResolvedValueOnce(keys.map((key) => ({ key })) as never);
+    const lockedKeys = () => vi.mocked(prisma.$queryRaw).mock.calls.at(-1)?.slice(1);
+
+    beforeEach(() => {
+      vi.mocked(prisma.$queryRaw).mockReset();
+      vi.mocked(prisma.$transaction).mockClear();
+    });
+
+    test("a shared create holds them in its transaction before the insert", async () => {
+      keysFound("plan");
+      vi.mocked(prisma.segment.create).mockResolvedValue(mockSegmentPrisma);
+
+      await createSegment({ ...mockSegmentCreateInput, filters: planFilters });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
+      expect(vi.mocked(prisma.$queryRaw).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prisma.segment.create).mock.invocationCallOrder.at(-1)!
+      );
+    });
+
+    test("a shared create naming a gone key is refused, writing nothing", async () => {
+      keysFound();
+      vi.mocked(prisma.segment.create).mockClear();
+
+      await expect(createSegment({ ...mockSegmentCreateInput, filters: planFilters })).rejects.toThrow(
+        "Contact attribute key 'plan' was not found in this contact directory"
+      );
+      expect(prisma.segment.create).not.toHaveBeenCalled();
+    });
+
+    test("a survey's private save keeps a gone key its stored filters already name", async () => {
+      keysFound();
+      vi.mocked(prisma.segment.findUnique).mockResolvedValueOnce({
+        id: segmentId,
+        isPrivate: true,
+        filters: planFilters,
+      } as never);
+      vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
+
+      await createSegment({
+        ...mockSegmentCreateInput,
+        title: surveyId,
+        isPrivate: true,
+        surveyId,
+        filters: planFilters,
+      });
+
+      expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
+      expect(prisma.segment.upsert).toHaveBeenCalled();
+    });
+
+    test("an update changing the filters runs in a transaction of its own and holds them", async () => {
+      keysFound("plan");
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+      vi.mocked(prisma.segment.update).mockResolvedValue(mockSegmentPrisma);
+
+      await updateSegment(segmentId, { filters: planFilters });
+
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(lockedKeys()).toEqual([directoryId, ["plan"]]);
+    });
+
+    test("an update in a caller's transaction holds them there, and a rename locks nothing", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(mockSegmentPrisma);
+      const tx = {
+        $queryRaw: vi.fn().mockResolvedValue([{ key: "plan" }]),
+        segment: { update: vi.fn().mockResolvedValue(mockSegmentPrisma) },
+      };
+
+      await updateSegment(segmentId, { filters: planFilters }, {}, tx as never);
+      expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
+      expect(tx.segment.update).toHaveBeenCalledTimes(1);
+
+      vi.mocked(prisma.segment.update).mockResolvedValue(mockSegmentPrisma);
+      await updateSegment(segmentId, { title: "Renamed" });
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.$queryRaw).not.toHaveBeenCalled();
+    });
+  });
 });
