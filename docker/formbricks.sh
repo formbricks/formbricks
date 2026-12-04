@@ -1547,6 +1547,14 @@ stop_formbricks() {
   echo "🎉 Formbricks instance stopped successfully!"
 }
 
+# Whether the .env next to a Compose file sets COMPOSE_FILE, which changes which files `docker compose` loads, so
+# the file a step would change may not be in the project at all. Compose accepts both `=` and `:` there.
+env_sets_compose_file() {
+  local env_file
+  env_file="$(dirname "$1")/.env"
+  [[ -f "$env_file" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"
+}
+
 # The override file `docker compose` loads next to a Compose file: the first of these names that exists, in the
 # order Compose looks for them. Prints nothing when there is none.
 compose_override_file() {
@@ -1959,11 +1967,8 @@ migrate_authzed_ops_environment() {
     fi
   fi
 
-  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the project the checks render may not
-  # hold this file. Compose accepts both `=` and `:` there.
-  local env_file
-  env_file="$(dirname "$compose_file")/.env"
-  if [[ -f "$env_file" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+  # The project the checks render may not hold this file.
+  if env_sets_compose_file "$compose_file"; then
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file holds the authzed-ops service and left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
     return 0
   fi
@@ -2151,12 +2156,8 @@ bind_formbricks_port_to_loopback() {
     return 1
   fi
 
-  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the files to narrow are unknown. Compose
-  # accepts both `=` and `:` there.
-  local env_file
-  env_file="$(dirname "$compose_file")/.env"
-  if [[ "$mode" == "validate" && -f "$env_file" ]] &&
-    grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+  # The files to narrow are unknown when .env picks them.
+  if [[ "$mode" == "validate" ]] && env_sets_compose_file "$compose_file"; then
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which files Docker Compose loads."
     return 1
   fi
@@ -2391,11 +2392,8 @@ enable_compose_ipv6() {
     return 1
   fi
 
-  # COMPOSE_FILE in .env changes which files `docker compose` loads, so the file to change is unknown.
-  local env_file
-  env_file="$(dirname "$compose_file")/.env"
-  if [[ "$mode" == "validate" && -f "$env_file" ]] &&
-    grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"; then
+  # The file to change is unknown when .env picks the files.
+  if [[ "$mode" == "validate" ]] && env_sets_compose_file "$compose_file"; then
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file to turn on IPv6 in."
     return 1
   fi
@@ -2612,7 +2610,7 @@ update_formbricks() {
     # the file was saved again while the check ran. That edit is the operator's, and stays.
     if [[ -n "${authzed_ops_rewrite_backup:-}" ]]; then
       if [[ "$(cksum <docker-compose.yml)" != "$authzed_ops_rewrite_cksum" ]]; then
-        echo "❌ docker-compose.yml changed while the upgrade check ran, so the update left it as it is. The file from before this update is $authzed_ops_rewrite_backup: reconcile the two, then run the update again."
+        echo "❌ docker-compose.yml changed since this update rewrote it, so the update left it as it is. The file from before this update is $authzed_ops_rewrite_backup: reconcile the two, then run the update again."
       else
         restore_compose_files docker-compose.yml "$authzed_ops_rewrite_backup" ||
           echo "❌ Restore docker-compose.yml from $authzed_ops_rewrite_backup by hand."

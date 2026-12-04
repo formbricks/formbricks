@@ -1484,6 +1484,7 @@ describe("docker/formbricks.sh authzed-ops environment migration (ENG-1825)", ()
     const start = contents.indexOf("\n  authzed-ops:\n") + 1;
     expect(start).toBeGreaterThan(0);
     const end = contents.indexOf("\n\n", start);
+    expect(end).toBeGreaterThan(start);
     return contents.slice(0, start) + authzedOps62Service + contents.slice(end);
   };
 
@@ -2007,7 +2008,7 @@ exit 0
     expect(getServiceBlock(kept, "authzed-ops")).toBe(
       getServiceBlock(withOneClickSecrets(template()), "authzed-ops")
     );
-    expect(result.stdout).toContain("docker-compose.yml changed while the upgrade check ran");
+    expect(result.stdout).toContain("docker-compose.yml changed since this update rewrote it");
     expect(result.stdout).not.toContain("Restored docker-compose.yml");
     expect(existsSync(`${composePath}${backupSuffix}`)).toBe(true);
   });
