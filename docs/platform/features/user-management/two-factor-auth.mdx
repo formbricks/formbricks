@@ -19,29 +19,29 @@ To use two-factor authentication, users must:
 
 Users can turn on 2FA from their profile:
 
-1. Navigate to **Settings → Account → Your Profile** via the menu in the lower right corner
-2. In the **Security** section, turn on the **Two-factor authentication** switch
+<Steps>
+  <Step title="Open the Security section">
+    Navigate to **Settings → Account → Your Profile** via the menu in the lower right corner. In the **Security** section, turn on the **Two-factor authentication** switch.
 
-![The Security section of your profile settings](/images/platform/features/user-management/two-factor-auth/setup.webp)
+    ![The Security section of your profile settings](/images/platform/features/user-management/two-factor-auth/setup.webp)
+  </Step>
+  <Step title="Confirm your password">
+    Enter your current password to verify your identity.
+  </Step>
+  <Step title="Scan the QR code and enter a code">
+    Scan the QR code with your authenticator app, or type the key shown next to it into the app. Then enter the 6-digit authenticator code the app shows and select **Turn on**.
+  </Step>
+  <Step title="Save your backup codes">
+    Copy or download the 10 backup codes and keep them somewhere safe, such as a password manager. Each code has 16 characters, like `a1b2-c3d4-e5f6-0718`. You won't see these codes again, and each backup code works only once.
 
-3. Follow the three steps:
-
-   **Step 1: Confirm your password**
-   - Enter your current password to verify your identity
-
-   **Step 2: Scan the QR code and enter a code**
-   - Scan the QR code with your authenticator app, or type the key shown next to it into the app
-   - Enter the 6-digit authenticator code the app shows, then select **Turn on**
-
-   **Step 3: Save your backup codes**
-   - Copy or download the 10 backup codes and keep them somewhere safe, such as a password manager. Each code has 16 characters, like `a1b2-c3d4-e5f6-0718`
-   - You won't see these codes again. Each backup code works only once
-   - The dialog closes with **Done** once you have copied or downloaded the codes, or ticked **I saved my backup codes**
+    The dialog closes with **Done** once you have copied or downloaded the codes, or ticked **I saved my backup codes**.
+  </Step>
+</Steps>
 
 When two-factor authentication turns on, Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs, and otherwise those sessions last until they expire. If Formbricks couldn't keep you signed in on this device either, the dialog asks you to sign in again once you have saved your backup codes. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies.
 
 <Note>
-  If you close the dialog before entering a code, nothing changes. Starting again gives you a new QR code, and
+  If you close the dialog before entering a code, two-factor authentication stays off. Starting again gives you a new QR code, and
   the old one stops working: delete the old Formbricks entry from your authenticator app.
 </Note>
 
@@ -57,7 +57,7 @@ Once 2FA is on, the login process requires an additional step:
 1. Enter your email and password as usual
 2. When prompted, enter either:
    - The 6-digit authenticator code from your app. Each code works once: if a code was just used, wait for the next one
-   - One of your backup codes. You can type it with or without hyphens, in upper or lower case. Backup codes saved before Formbricks 6.3 have 10 characters (`xxxxx-xxxxx`) and keep working
+   - One of your backup codes. You can type it with or without hyphens, in upper or lower case. Backup codes saved before Formbricks 6.3 have 10 characters (`xxxxx-xxxxx`) and keep working once your setup has carried over to 6.3. If it couldn't be, an administrator recovers your account: see [If accounts are unreadable](/self-hosting/upgrade/versions/6.3-security-hardening#if-accounts-are-unreadable) in the 6.3 upgrade notes
 
 ## Managing two-factor authentication
 
@@ -65,10 +65,17 @@ Once 2FA is on, the login process requires an additional step:
 
 To turn off two-factor authentication:
 
-1. Go to **Settings → Account → Your Profile** and scroll to the **Security** section
-2. Turn off the **Two-factor authentication** switch
-3. Enter your password and a 6-digit authenticator code. If you don't have your authenticator app, select **Use a backup code instead** and enter one of your backup codes; it can't be used again afterwards
-4. Select **Turn off**
+<Steps>
+  <Step title="Open the Security section">
+    Go to **Settings → Account → Your Profile**, scroll to the **Security** section, and turn off the **Two-factor authentication** switch.
+  </Step>
+  <Step title="Prove it's you">
+    Enter your password and a 6-digit authenticator code. If you don't have your authenticator app, select **Use a backup code instead** and enter one of your backup codes; it can't be used again afterwards.
+  </Step>
+  <Step title="Turn it off">
+    Select **Turn off**.
+  </Step>
+</Steps>
 
 Formbricks signs you out on your other devices. If that fails, the confirmation email doesn't say you were signed out, and you may stay signed in there for a while: Formbricks tries again in the background for about 20 minutes if your instance runs background jobs, and otherwise those sessions last until they expire. If your instance can send email, it also sends a confirmation to your email address; without email set up, the change still applies. We recommend turning 2FA back on as soon as you can.
 
