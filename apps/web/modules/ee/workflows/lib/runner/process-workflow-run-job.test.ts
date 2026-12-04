@@ -62,6 +62,14 @@ vi.mock("./run-step-gate", async (importOriginal) => ({
 
 // Survey visibility (ENG-3282) is not enforced here: the readiness marker is off, not read from a database.
 vi.mock("@/lib/authzed/scope-readiness", () => ({ isSurveyVisibilityReady: vi.fn(async () => false) }));
+
+// The run's starting data asks whether contacts are licensed (`response.contactId`). Left real, that reaches
+// the licence fetch, whose instance lookup hits this file's partial Prisma mock after a test has finished
+// and fails the whole suite with an unhandled rejection.
+vi.mock("@/modules/ee/license-check/lib/utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/modules/ee/license-check/lib/utils")>()),
+  getIsContactsEnabled: vi.fn(async () => true),
+}));
 // The live effects enqueue "Don't wait" HTTP calls (ENG-7179); no test here reaches the queue.
 vi.mock("@formbricks/jobs", () => ({
   enqueueWorkflowHttpRequestDeliveryJob: vi.fn(),
