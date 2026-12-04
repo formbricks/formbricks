@@ -11,9 +11,10 @@ export interface JobExecutionContext {
   /**
    * True once this process has been told to stop (the host's signal, or the runtime starting to close).
    * A long handler finishes the unit of work it is on, then returns `putJobBackFirst()` so another
-   * process continues it (ADR 0088).
+   * process continues it (ADR 0088). The runtime always passes it; a handler called outside the
+   * runtime (a Test run inside a request) may get none, which reads as "not stopping".
    */
-  isStopping: () => boolean;
+  isStopping?: () => boolean;
 }
 
 /**

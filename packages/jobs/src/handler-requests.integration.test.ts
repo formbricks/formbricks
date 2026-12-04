@@ -53,7 +53,7 @@ describe.skipIf(!redisUrl)("job handler requests", () => {
         runId: (data as { workflowRunId: string }).workflowRunId,
         attempt: context.attempt,
         at: Date.now(),
-        stopping: context.isStopping(),
+        stopping: context.isStopping?.() ?? false,
       };
       handled.push(entry);
       return entry;
@@ -138,9 +138,9 @@ describe.skipIf(!redisUrl)("job handler requests", () => {
     const runtime = await start(
       async (data, context) => {
         seen(data, context);
-        observed.push(context.isStopping());
+        observed.push(context.isStopping?.() ?? false);
         await gate;
-        observed.push(context.isStopping());
+        observed.push(context.isStopping?.() ?? false);
       },
       { isStopping: () => hostStopping }
     );
@@ -160,9 +160,9 @@ describe.skipIf(!redisUrl)("job handler requests", () => {
       releaseSecond = resolve;
     });
     const second = await start(async (_data, context) => {
-      observed.push(context.isStopping());
+      observed.push(context.isStopping?.() ?? false);
       await secondGate;
-      observed.push(context.isStopping());
+      observed.push(context.isStopping?.() ?? false);
     });
     await runtime.close();
     await queue!.add(JOB_NAMES.workflowRun, jobData(runIds[1]));
@@ -186,7 +186,7 @@ describe.skipIf(!redisUrl)("job handler requests", () => {
       async (data, context) => {
         handled.push({ ...record([])(data, context), process: "stopping" });
         await gate;
-        return context.isStopping() ? putJobBackFirst() : undefined;
+        return context.isStopping?.() ? putJobBackFirst() : undefined;
       },
       { isStopping: () => hostStopping }
     );
