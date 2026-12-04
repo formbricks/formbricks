@@ -3756,7 +3756,7 @@
         "name_placeholder": "ör. AEG",
         "name_required": "Marka kitine bir ad ver.",
         "name_too_long": "En fazla {max} karakter kullan.",
-        "nav_label": "Marka kitleri",
+        "nav_label": "Marka Kitleri",
         "new_kit": "Yeni marka kiti",
         "new_kit_description": "Kite bir ad ver. Stilini ve logosunu bir sonraki adımda ayarlayacaksın.",
         "no_organization_default_description": "Her yeni çalışma alanı, Formbricks'in varsayılan stilini kullanan yeni bir marka kitiyle oluşturulur. Yeni çalışma alanlarının belirli bir kitle başlaması için o kitin menüsünden Kuruluşun varsayılanı olarak ayarla seçeneğini seç.",

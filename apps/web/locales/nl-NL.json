@@ -3756,7 +3756,7 @@
         "name_placeholder": "bijv. AEG",
         "name_required": "Geef de huisstijl een naam.",
         "name_too_long": "Gebruik maximaal {max} tekens.",
-        "nav_label": "Huisstijlen",
+        "nav_label": "Merkkits",
         "new_kit": "Nieuwe huisstijl",
         "new_kit_description": "Geef de kit een naam. Daarna stel je de stijl en het logo in.",
         "no_organization_default_description": "Elke nieuwe werkruimte krijgt een nieuwe merkkit met de standaardstijl van Formbricks. Kies 'Instellen als standaard voor de organisatie' in het menu van een kit, zodat nieuwe werkruimten met die kit beginnen.",

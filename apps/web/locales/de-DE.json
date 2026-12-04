@@ -3756,7 +3756,7 @@
         "name_placeholder": "z. B. AEG",
         "name_required": "Gib dem Brand-Kit einen Namen.",
         "name_too_long": "Verwende höchstens {max} Zeichen.",
-        "nav_label": "Brand-Kits",
+        "nav_label": "Marken-Kits",
         "new_kit": "Neues Brand-Kit",
         "new_kit_description": "Gib dem Kit einen Namen. Als Nächstes richtest Du das Styling und das Logo ein.",
         "no_organization_default_description": "Jeder neue Workspace erhält ein neues Brand Kit mit dem Standarddesign von Formbricks. Wähle im Menü eines Brand Kits „Als Organisationsstandard festlegen“, damit neue Workspaces mit diesem Kit starten.",

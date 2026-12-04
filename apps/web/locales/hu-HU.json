@@ -3756,7 +3756,7 @@
         "name_placeholder": "pl. AEG",
         "name_required": "Kérjük, adjon nevet a márkakészletnek.",
         "name_too_long": "Kérjük, legfeljebb {max} karaktert használjon.",
-        "nav_label": "Márkakészletek",
+        "nav_label": "Arculati készletek",
         "new_kit": "Új márkakészlet",
         "new_kit_description": "Kérjük, nevezze el a készletet. Ezt követően beállíthatja annak stílusát és logóját.",
         "no_organization_default_description": "Minden új munkaterülethez új arculati készlet jön létre a Formbricks alapértelmezett stílusbeállításaival. Kérjük, válassza ki az adott készlet menüjében a „Beállítás a szervezet alapértelmezett arculati készleteként” lehetőséget, hogy az új munkaterületek ezzel a készlettel jöjjenek létre.",

@@ -3756,7 +3756,7 @@
         "name_placeholder": "e.g. AEG",
         "name_required": "Give the brand kit a name.",
         "name_too_long": "Use at most {max} characters.",
-        "nav_label": "Brand kits",
+        "nav_label": "Brand Kits",
         "new_kit": "New brand kit",
         "new_kit_description": "Name the kit. You set up its styling and logo next.",
         "no_organization_default_description": "Each new workspace gets a fresh brand kit with Formbricks' default styling. Choose Set as organization default in a kit's menu so new workspaces start with that kit.",

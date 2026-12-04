@@ -3621,7 +3621,7 @@ checksums:
     workspace/settings/brand_kits/name_placeholder: 90009ed876c248ca6cd122baa645866c
     workspace/settings/brand_kits/name_required: db12b926a1da8a9f8516db1d93e3aa2e
     workspace/settings/brand_kits/name_too_long: 1b4af5acae1db617ba8adf1d56bd2476
-    workspace/settings/brand_kits/nav_label: 428dd8f57768558d5aca86b1bf84f1f6
+    workspace/settings/brand_kits/nav_label: 2a60621cee727f3ecd8fb2b1f7ff0b1f
     workspace/settings/brand_kits/new_kit: 7f438d65df985738aeba337111dd576a
     workspace/settings/brand_kits/new_kit_description: fc361879d53ed0a135c65738efb240c9
     workspace/settings/brand_kits/no_organization_default_description: b28a15d32868897e1a9160b31569b10e
