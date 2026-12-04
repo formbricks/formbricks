@@ -128,6 +128,21 @@ describe("a default language change on save", () => {
     expect(await storedDefaultCode()).toBe("en");
   });
 
+  test("is refused when a payload lists languages but marks none as the default", async () => {
+    await prisma.response.create({ data: { surveyId } });
+    const survey = await loadSurvey();
+    const noDefault: TSurvey = {
+      ...survey,
+      languages: survey.languages.map((surveyLanguage) => ({ ...surveyLanguage, default: false })),
+    };
+
+    await expect(updateSurveyInternal(noDefault, true)).rejects.toThrow(
+      "The default language cannot be changed because this survey already has responses."
+    );
+
+    expect(await storedDefaultCode()).toBe("en");
+  });
+
   test("waits for a response that is mid-insert, then is refused", async () => {
     const survey = await loadSurvey();
     let releaseResponse: () => void = () => undefined;

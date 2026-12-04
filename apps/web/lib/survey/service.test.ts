@@ -1519,6 +1519,28 @@ describe("Tests for updateSurvey", () => {
         expect(prisma.survey.update).not.toHaveBeenCalled();
       });
 
+      test("refuses a draft payload that lists languages but marks none as the default", async () => {
+        vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
+          ...mockSurveyOutput,
+          status: "draft",
+        });
+        vi.mocked(prisma.response.count).mockResolvedValueOnce(1);
+        vi.mocked(prisma.language.findMany).mockResolvedValueOnce(
+          mockSurveyLanguages.map(({ language }) => language)
+        );
+        // Every flag false: the write would clear the stored default.
+        const noDefault = mockSurveyLanguages.map((surveyLanguage) => ({
+          ...surveyLanguage,
+          default: false,
+        }));
+
+        await expect(
+          updateSurveyInternal({ ...updateSurveyInput, languages: noDefault, status: "draft" }, true)
+        ).rejects.toThrow(InvalidInputError);
+
+        expect(prisma.survey.update).not.toHaveBeenCalled();
+      });
+
       test("refuses in the transaction when the stored default moved after the save read the survey", async () => {
         vi.mocked(prisma.survey.findUnique, { partial: true }).mockResolvedValueOnce({
           ...mockSurveyOutput,

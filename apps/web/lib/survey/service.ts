@@ -762,6 +762,15 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
 const getDefaultLanguageId = (survey: TSurvey): string | undefined =>
   survey.languages.find((surveyLanguage) => surveyLanguage.default)?.language.id;
 
+/**
+ * The default a save would store: the language id, `null` when the payload lists languages but marks
+ * none as the default (the write then clears every stored default flag, which changes the default as
+ * much as naming another one does), `undefined` when it lists no languages and so leaves the default to
+ * the existing handling.
+ */
+const getSavedDefaultLanguageId = (survey: TSurvey): string | null | undefined =>
+  survey.languages.length === 0 ? undefined : (getDefaultLanguageId(survey) ?? null);
+
 const refuseDefaultLanguageChangeWithResponses = async (
   db: Pick<Prisma.TransactionClient, "response">,
   surveyId: string
@@ -785,8 +794,8 @@ const assertDefaultLanguageChangeLooksAllowed = async (
   updatedSurvey: TSurvey
 ): Promise<void> => {
   const currentId = getDefaultLanguageId(currentSurvey);
-  const updatedId = getDefaultLanguageId(updatedSurvey);
-  if (!currentId || !updatedId || currentId === updatedId) return;
+  const updatedId = getSavedDefaultLanguageId(updatedSurvey);
+  if (!currentId || updatedId === undefined || currentId === updatedId) return;
   await refuseDefaultLanguageChangeWithResponses(prisma, currentSurvey.id);
 };
 
@@ -811,9 +820,9 @@ const SURVEY_LANGUAGE_LOCK_PREFIX = "survey-language:";
 const assertDefaultLanguageChangeHasNoResponses = async (
   tx: Prisma.TransactionClient,
   surveyId: string,
-  payloadDefaultId: string | undefined
+  payloadDefaultId: string | null | undefined
 ): Promise<void> => {
-  if (!payloadDefaultId) return;
+  if (payloadDefaultId === undefined) return;
 
   await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SURVEY_LANGUAGE_LOCK_PREFIX + surveyId}))`;
   const stored = await tx.surveyLanguage.findFirst({
@@ -1319,7 +1328,11 @@ export const updateSurveyInternal = async (
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
         if (languages) {
-          await assertDefaultLanguageChangeHasNoResponses(tx, surveyId, getDefaultLanguageId(updatedSurvey));
+          await assertDefaultLanguageChangeHasNoResponses(
+            tx,
+            surveyId,
+            getSavedDefaultLanguageId(updatedSurvey)
+          );
         }
 
         if (creativeBlockedChange) {
