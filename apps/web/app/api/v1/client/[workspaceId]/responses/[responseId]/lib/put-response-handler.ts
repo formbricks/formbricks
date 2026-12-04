@@ -228,12 +228,12 @@ const getUpdatedResponse = async (
 };
 
 type TSurveyInviteForUpdateResult =
-  | { surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey } }
+  | { surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey }; heldKeys?: Set<string> }
   | TRouteResult;
 
 /**
- * The invite the update's token names, checked by the gate, or nothing when it carries none. The fields
- * the invite holds are dropped from the incoming data: the browser can't change them (ADR 0071).
+ * The invite the update's token names, checked by the gate, and the storage keys of the fields it holds,
+ * which the browser can't change (ADR 0071); nothing when the update carries no token.
  */
 const getSurveyInviteForUpdate = async (
   responseUpdateInput: TClientResponseUpdateInput,
@@ -248,8 +248,10 @@ const getSurveyInviteForUpdate = async (
   if ("response" in checked) return { response: checked.response };
 
   const { heldKeys } = resolveSurveyInviteEmbeddedData(survey, checked.invite.embeddedData);
-  responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
-  return { surveyInvite: { inviteId: checked.invite.id, survey: toSurveyInviteGateSurvey(survey) } };
+  return {
+    surveyInvite: { inviteId: checked.invite.id, survey: toSurveyInviteGateSurvey(survey) },
+    heldKeys,
+  };
 };
 
 export const putResponseHandler = async ({
@@ -304,7 +306,8 @@ export const putResponseHandler = async ({
   if ("response" in inviteCheck) {
     return inviteCheck;
   }
-  const { surveyInvite } = inviteCheck;
+  const { surveyInvite, heldKeys } = inviteCheck;
+  if (heldKeys) responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
 
   // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
   // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
