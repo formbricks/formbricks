@@ -283,7 +283,7 @@ export const ThemeStylingPreviewSurvey = ({
             "w-full",
             isCardless
               ? "flex min-h-0 w-full flex-1 flex-col"
-              : cn(linkPreviewLogoOffsetClass, "z-0 mx-auto overflow-hidden rounded-lg p-4")
+              : cn(linkPreviewLogoOffsetClass, "z-0 mx-auto rounded-lg p-4")
           )}
           style={cardMaxWidthStyle}>
           <div
