@@ -2668,6 +2668,12 @@ paths:
             format: cuid2
           description: Optional contact scoping. Returns only responses submitted by this contact.
         - in: query
+          name: inviteId
+          schema:
+            type: string
+            format: cuid2
+          description: Optional survey invite scoping. Returns only the response submitted through this invite, so at most one. The list rows don't carry `inviteId`; the read of one response does.
+        - in: query
           name: includeTotalCount
           schema:
             type: boolean
@@ -3016,6 +3022,12 @@ paths:
             type: string
             format: cuid2
           description: Optional contact scoping.
+        - in: query
+          name: inviteId
+          schema:
+            type: string
+            format: cuid2
+          description: Optional survey invite scoping. Counts the response submitted through this invite.
         - $ref: '#/components/parameters/CreatedAtGteQuery'
         - $ref: '#/components/parameters/CreatedAtGtQuery'
         - $ref: '#/components/parameters/CreatedAtLteQuery'
@@ -3394,7 +3406,7 @@ paths:
       operationId: getResponseV3
       summary: Get a response
       description: |
-        Returns one response in the detailed view — everything the list view carries, plus `contact`, `displayId`, `singleUseId`, and the stored answer map `data`.
+        Returns one response in the detailed view — everything the list view carries, plus `contact`, `displayId`, `singleUseId`, `inviteId`, and the stored answer map `data`.
 
         The workspace is resolved from the response itself, so the caller cannot choose which scope it is authorized against and no `workspaceId` parameter is accepted. An unknown or inaccessible `responseId` answers **403**, not **404**, so response ids cannot be probed for existence.
 
@@ -3551,6 +3563,7 @@ paths:
                         userId: u_123
                       displayId: cldp1234567890123456789012
                       singleUseId: null
+                      inviteId: clin1234567890123456789012
                       data:
                         satisfaction: 4
                         signup_date: '2026-05-14'
@@ -3601,6 +3614,7 @@ paths:
                       contact: null
                       displayId: null
                       singleUseId: null
+                      inviteId: null
                       data:
                         cta_intro: clicked
         '400':
@@ -15259,6 +15273,7 @@ components:
             - contact
             - displayId
             - singleUseId
+            - inviteId
             - data
           properties:
             data:
@@ -15285,6 +15300,12 @@ components:
                 - string
                 - 'null'
               description: The single-use link id this response was submitted through, when the survey uses single-use links.
+            inviteId:
+              type:
+                - string
+                - 'null'
+              format: cuid2
+              description: 'The survey invite whose link this response was submitted through, or `null` when it came from no invite. Read the invite with `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`. It is the only fact about the invite a response carries: to get your own ID onto the response, declare an Embedded Data field and set it on the invite. Deleting the response also deletes its invite. Present on the detailed view only; filter the list by `inviteId` to find an invite''s response.'
       unevaluatedProperties: false
       description: |
         A survey response in the detailed view, as returned by `GET /api/v3/responses/{responseId}` and by the write endpoints. Everything in `ResponseListItem`, plus the identity and provenance fields the list view omits.
