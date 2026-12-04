@@ -28,6 +28,7 @@ export const WORKFLOW_TRIGGER_VARIABLE_SOURCES: Record<
 > = {
   "response.completed": ["response", "steps"],
   webhook: ["payload", "steps"],
+  schedule: ["schedule", "steps"],
 };
 
 export interface TWorkflowExecutableCheckContext {

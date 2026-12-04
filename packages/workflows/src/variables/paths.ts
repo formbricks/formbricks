@@ -4,8 +4,13 @@ import type { TWorkflowRunContext } from "./context";
 /**
  * Where a Variable's value comes from. Only these prefixes are accepted, so later namespaces
  * (`run.`, `item.`) can be added without meeting saved workflows that already use them (ADR 0045).
+ * `schedule.` is the Schedule trigger's own (ADR 0086).
  */
-export const WORKFLOW_VARIABLE_SOURCES = ["payload", "steps", "response"] as const;
+export const WORKFLOW_VARIABLE_SOURCES = ["payload", "steps", "response", "schedule"] as const;
+
+/** What a scheduled run reads under `schedule.` (ADR 0086): both come from the firing, not the clock. */
+export const WORKFLOW_SCHEDULE_VARIABLES = ["scheduledAt", "date"] as const;
+export type TWorkflowScheduleVariable = (typeof WORKFLOW_SCHEDULE_VARIABLES)[number];
 export type TWorkflowVariableSource = (typeof WORKFLOW_VARIABLE_SOURCES)[number];
 
 /** Segments refused everywhere: reading them could reach an object's prototype. */
@@ -23,9 +28,9 @@ export const WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE = "[A-Za-z0-9_-]+";
 
 /**
  * A whole Variable path as a regex source without anchors, for recall tokens:
- * `payload.a.b`, `steps.<stepId>…`, `response.<questionId>`.
+ * `payload.a.b`, `steps.<stepId>…`, `response.<questionId>`, `schedule.<value>`.
  */
-export const WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE = String.raw`(?:payload|steps|response)(?:\.${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE})+`;
+export const WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE = String.raw`(?:payload|steps|response|schedule)(?:\.${WORKFLOW_PATH_SEGMENT_PATTERN_SOURCE})+`;
 
 export const MAX_WORKFLOW_VARIABLE_PATH_LENGTH = 512;
 
@@ -109,6 +114,13 @@ export const parseWorkflowVariablePath = (path: string): TParsedWorkflowVariable
     return { ok: false, error: "A response Variable names exactly one question: response.<questionId>" };
   }
 
+  if (
+    source === "schedule" &&
+    (segments.length !== 1 || !(WORKFLOW_SCHEDULE_VARIABLES as readonly string[]).includes(segments[0]))
+  ) {
+    return { ok: false, error: "A schedule Variable reads schedule.scheduledAt or schedule.date" };
+  }
+
   if (source === "steps" && !isStepOutputPath(segments)) {
     return {
       ok: false,
@@ -164,6 +176,10 @@ export const resolveWorkflowVariable = (
       const [stepId, ...rest] = parsed.segments;
       if (!Object.hasOwn(context.steps, stepId)) return MISSING;
       return readObjectPath(context.steps[stepId], rest);
+    }
+    case "schedule": {
+      const value = context.schedule?.[parsed.segments[0] as TWorkflowScheduleVariable];
+      return value ? { found: true, value } : MISSING;
     }
     case "response": {
       const data = context.response?.data;

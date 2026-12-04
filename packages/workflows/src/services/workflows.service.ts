@@ -7,6 +7,7 @@ import type {
 import {
   WorkflowConflictError,
   WorkflowForbiddenError,
+  WorkflowNotExecutableError,
   isUniqueConstraintViolation,
   staleWorkflowError,
 } from "../errors";
@@ -22,6 +23,7 @@ import {
   decodeWorkflowRunListCursor,
   encodeWorkflowRunListCursor,
 } from "../handlers/runs-cursor";
+import { getNextScheduledTime } from "../schedule/next-run";
 import type { TWorkflowStatus } from "../types/common";
 import type { TWorkflowDefinition, TWorkflowExecutableDefinition } from "../types/document";
 import type { TWorkflowTriggerRunPayload } from "../types/runs";
@@ -31,6 +33,7 @@ import {
   WORKFLOW_SAMPLE_TRIGGER_SOURCE,
 } from "../types/samples";
 import { WORKFLOW_TRIGGERS } from "../types/triggers/enum";
+import { WORKFLOW_SCHEDULE_LIMITS } from "../types/triggers/schedule";
 import type {
   LastRunInclude,
   WebhookTokenIssuer,
@@ -44,6 +47,7 @@ import type {
   WorkflowSampleRow,
   WorkflowWhereInput,
   WorkflowsDb,
+  WorkflowsTransaction,
 } from "./ports";
 
 /** Identifies one workflow within its workspace, for composite-key (`id`, `workspaceId`) scoping. */
@@ -78,6 +82,8 @@ const LAST_RUN_INCLUDE: LastRunInclude = {
   // The Runs column counts real runs only, like the runs list's default and billing: Test runs are excluded.
   _count: { select: { runs: { where: { isDryRun: false } } } },
   secrets: { select: { id: true, boundOrigin: true } },
+  // "Next run" (ADR 0083): only an enabled Schedule workflow has a row.
+  schedule: { select: { nextRunAt: true } },
 };
 
 /** Every field a workflow update may set; mirrors the injected delegate's `update` data shape. */
@@ -247,6 +253,85 @@ export interface WorkflowsService {
   ) => Promise<{ id: string }>;
 }
 
+/** The field the Schedule limit's refusal names: the trigger it applies to. */
+export const WORKFLOW_SCHEDULE_LIMIT_FIELD = "definition.trigger";
+
+/** The refusal of the 51st enabled Schedule workflow in a workspace; the text names the limit. */
+export const workflowScheduleLimitError = (): WorkflowNotExecutableError => {
+  const message = `Could not enable the workflow: this workspace already has ${WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace} enabled workflows with a Schedule trigger. Disable one of them first.`;
+  return new WorkflowNotExecutableError(
+    [{ name: WORKFLOW_SCHEDULE_LIMIT_FIELD, reason: message, code: "limit_exceeded" }],
+    message
+  );
+};
+
+/**
+ * Inserts the schedule's row of a workflow being enabled (ADR 0083), with the next time strictly after
+ * now, so enabling never starts a run. The workspace's enables are serialized by a transaction-scoped
+ * advisory lock, so two enables at once can't both pass the limit of 50.
+ */
+const insertWorkflowSchedule = async (
+  tx: WorkflowsTransaction,
+  { workflowId, workspaceId }: WorkflowScopedParams,
+  definition: TWorkflowExecutableDefinition,
+  now: Date
+): Promise<void> => {
+  const { trigger } = definition;
+  if (trigger.triggerType !== WORKFLOW_TRIGGERS.SCHEDULE) return;
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`workflow-schedules:${workspaceId}`}))`;
+  const enabled = await tx.workflowSchedule.count({ where: { workspaceId, workflowId: { not: workflowId } } });
+  if (enabled >= WORKFLOW_SCHEDULE_LIMITS.maxEnabledPerWorkspace) throw workflowScheduleLimitError();
+
+  const nextRunAt = getNextScheduledTime(trigger.config, now);
+  await tx.workflowSchedule.upsert({
+    where: { workflowId },
+    create: { workflowId, workspaceId, nextRunAt },
+    update: { nextRunAt },
+  });
+};
+
+/**
+ * Sets a status other than enabled, and deletes the schedule's row in the same transaction (ADR 0083):
+ * a disabled or archived workflow has no schedule. A run already waiting still runs.
+ */
+const setStatusWithoutSchedule = (
+  prisma: WorkflowsDb,
+  params: WorkflowScopedParams,
+  status: Exclude<TWorkflowStatus, "enabled">
+): Promise<WorkflowRowWithLastRun> =>
+  prisma.$transaction(async (tx) => {
+    await tx.workflowSchedule.deleteMany({ where: { workflowId: params.workflowId } });
+    return updateWorkflowRow(tx.workflow, params, { status });
+  });
+
+/**
+ * The run list leaves out every trigger payload; a Schedule run's is read back in one query for the
+ * page, so its row can show the scheduled time and why a firing was skipped.
+ */
+const withScheduleTriggerPayloads = async (
+  prisma: WorkflowsDb,
+  runs: WorkflowRunListRow[]
+): Promise<WorkflowRunListRow[]> => {
+  const ids = runs.filter((run) => run.triggerType === WORKFLOW_TRIGGERS.SCHEDULE).map((run) => run.id);
+  if (ids.length === 0) return runs;
+  const payloads = new Map(
+    (
+      await prisma.workflowRun.findMany({
+        where: { id: { in: ids } },
+        orderBy: [],
+        take: ids.length,
+        omit: { data: true, testRunDefinition: true },
+        include: { workflow: { select: { name: true } } },
+      })
+    ).map((row) => [row.id, row.triggerPayload])
+  );
+  return runs.map((run) => {
+    const triggerPayload = payloads.get(run.id);
+    return triggerPayload ? { ...run, triggerPayload } : run;
+  });
+};
+
 /** Token columns for a newly issued Webhook Secret URL token. */
 const issueWebhookTokenColumns = (
   webhookTokens: WebhookTokenIssuer
@@ -408,8 +493,9 @@ export const createWorkflowsService = ({
     await prisma.workflow.delete({ where: { id_workspaceId: { id: workflowId, workspaceId } } });
   },
 
-  async setStatus({ workflowId, workspaceId }, status) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status });
+  async setStatus(params, status) {
+    if (status === "enabled") return updateWorkflowRow(prisma.workflow, params, { status });
+    return setStatusWithoutSchedule(prisma, params, status);
   },
 
   async enableWorkflow({ workflowId, workspaceId }, { definition, publishedBy }) {
@@ -437,6 +523,7 @@ export const createWorkflowsService = ({
         await tx.workflowVersion.create({
           data: { workflowId, workspaceId, version: (latest?.version ?? 0) + 1, definition, publishedBy },
         });
+        await insertWorkflowSchedule(tx, { workflowId, workspaceId }, definition, new Date());
 
         const enabled = await tx.workflow.findUnique({
           where: { id: workflowId },
@@ -458,8 +545,8 @@ export const createWorkflowsService = ({
     }
   },
 
-  async disableWorkflow({ workflowId, workspaceId }) {
-    return updateWorkflowRow(prisma.workflow, { workflowId, workspaceId }, { status: "disabled" });
+  async disableWorkflow(params) {
+    return setStatusWithoutSchedule(prisma, params, "disabled");
   },
 
   async listWorkflowRuns(input) {
@@ -477,7 +564,7 @@ export const createWorkflowsService = ({
     });
 
     const hasMore = rows.length > input.limit;
-    const runs = hasMore ? rows.slice(0, input.limit) : rows;
+    const runs = await withScheduleTriggerPayloads(prisma, hasMore ? rows.slice(0, input.limit) : rows);
     const lastRow = runs.at(-1);
 
     return {

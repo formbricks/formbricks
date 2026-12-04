@@ -8,7 +8,9 @@ description: >-
   `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`,
   `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info
   fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence,
-  and a survey's own field with a built-in name wins). Saving any other path is refused with
+  and a survey's own field with a built-in name wins), or `schedule.scheduledAt` and
+  `schedule.date` (on a Schedule run: the scheduled time with the trigger zone's offset, and that
+  day's date in the zone). Saving any other path is refused with
   **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may
   contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a
   list resolve as missing. A workflow saved before these rules may still return an older path.

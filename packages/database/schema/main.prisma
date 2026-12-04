@@ -900,6 +900,7 @@ model Workspace {
   workflows            Workflow[]
   surveyInvites        SurveyInvite[]
   workflowRuns         WorkflowRun[]
+  workflowSchedules    WorkflowSchedule[]
   mcpGrants            McpGrantWorkspace[]
 
   @@unique([organizationId, name])

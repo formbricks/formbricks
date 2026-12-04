@@ -70,6 +70,11 @@ export interface WorkflowRunRow {
    * `queuedReason`. Optional on the port: rows built by hand in tests may omit it.
    */
   nextAttemptAt?: Date | null;
+  /**
+   * What started the run. Optional on the port: the run list omits it, and adds it back only for Schedule
+   * runs, whose scheduled time and skip reason the summary shows.
+   */
+  triggerPayload?: TWorkflowTriggerRunPayload;
 }
 
 /** A workflow row with its most recent run eagerly loaded (for `lastRun`) and its real (non-Test) run count. */
@@ -81,6 +86,8 @@ export type WorkflowRowWithLastRun = WorkflowRow & {
    * read can say where each is sent. Never the value. Optional on the port: test rows may omit it.
    */
   secrets?: WorkflowSecretOriginRow[];
+  /** The schedule's row of an enabled Schedule workflow (ADR 0083), for `nextRunAt`. Optional on the port. */
+  schedule?: { nextRunAt: Date } | null;
 };
 
 /** A stored secret header value's id and the origin it was set for (null: before host binding). */
@@ -104,6 +111,7 @@ export interface LastRunInclude {
   creator: { select: { name: true } };
   _count: { select: { runs: { where: { isDryRun: false } } } };
   secrets: { select: { id: true; boundOrigin: true } };
+  schedule: { select: { nextRunAt: true } };
 }
 
 /** Narrow `where` filter the service builds — a deliberately small slice of Prisma's WhereInput. */
@@ -210,10 +218,27 @@ export interface WorkflowVersionDelegate {
   }) => Promise<WorkflowVersionRow>;
 }
 
+/**
+ * The slice of `prisma.workflowSchedule` the status changes call: one row per enabled Schedule workflow
+ * (ADR 0083), written in the transaction that enables, disables or archives it.
+ */
+export interface WorkflowScheduleDelegate {
+  upsert: (args: {
+    where: { workflowId: string };
+    create: { workflowId: string; workspaceId: string; nextRunAt: Date };
+    update: { nextRunAt: Date };
+  }) => Promise<unknown>;
+  deleteMany: (args: { where: { workflowId: string } }) => Promise<{ count: number }>;
+  count: (args: { where: { workspaceId: string; workflowId: { not: string } } }) => Promise<number>;
+}
+
 /** Delegates available inside an interactive transaction (the subset enable needs to be atomic). */
 export interface WorkflowsTransaction {
   workflow: WorkflowDelegate;
   workflowVersion: WorkflowVersionDelegate;
+  workflowSchedule: WorkflowScheduleDelegate;
+  /** Raw statement, for the transaction-scoped advisory lock that serializes a workspace's enables. */
+  $executeRaw: (query: TemplateStringsArray, ...values: unknown[]) => PromiseLike<number>;
 }
 
 /** A persisted `WorkflowRunLog` step trace row, matching `packages/database/schema/workflows.prisma`. */
@@ -262,7 +287,7 @@ export interface WorkflowRunWhereInput {
   status?: { in: TWorkflowRunStatus[] };
   isDryRun?: boolean;
   createdAt?: { lt: Date } | Date;
-  id?: { lt: string };
+  id?: { lt: string } | { in: string[] };
   surveyId?: null | { notIn: string[] };
   OR?: WorkflowRunWhereInput[];
   AND?: WorkflowRunWhereInput[];

@@ -124,6 +124,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   WorkflowRun: "parent_derived_or_data_integrity",
   WorkflowRunLog: "parent_derived_or_data_integrity",
   WorkflowSample: "parent_derived_or_data_integrity",
+  WorkflowSchedule: "parent_derived_or_data_integrity",
   WorkflowSecret: "parent_derived_or_data_integrity",
   WorkflowVersion: "parent_derived_or_data_integrity",
   Workspace: "direct_authorization_resource",

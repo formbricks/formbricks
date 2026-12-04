@@ -2139,7 +2139,7 @@ describe("listRuns", () => {
     );
 
     const res = await handlers.listRuns({
-      req: runsRequest(`workspaceId=${workspaceId}&filter[triggerType][in]=schedule`),
+      req: runsRequest(`workspaceId=${workspaceId}&filter[triggerType][in]=cron`),
       ctx: makeCtx(),
     });
     expect(res.status).toBe(400);

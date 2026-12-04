@@ -4033,6 +4033,7 @@ paths:
               enum:
                 - response.completed
                 - webhook
+                - schedule
           style: form
           explode: true
           description: |
@@ -15545,12 +15546,43 @@ components:
         - completed
         - failed
         - canceled
+        - skipped
       description: |
         Workflow run lifecycle state. `completed`, `failed`, and `canceled` are terminal. Valid
         transitions: `queued` → `running`, `running` → `queued` (retry/backoff), `queued` →
         `canceled`, and `running` → `completed`/`failed`/`canceled`. Retries do not introduce a
         separate status; retry state is exposed via `attempt`. A run waiting behind its
         organization's cap stays `queued`: `queuedReason` says so and `nextAttemptAt` when it is checked next.
+        `skipped` is a Schedule trigger's firing that started no run (`skip` says why): it is created in that status, has no steps, is never queued or billed, and is not counted as usage. It is not the run steps' `skipped`, which marks a step the run's path didn't take.
+    WorkflowScheduleSkip:
+      type: object
+      description: 'Why a `skipped` run started none, and which firings it stands for. `previous_run_unfinished`: the last run the schedule started was still queued or running (one firing). `not_running`: Formbricks was not running at these times; every firing dropped after the late run that came back first is one row. Timestamps carry the offset of the trigger''s time zone.'
+      required:
+        - reason
+        - count
+        - firstScheduledAt
+        - lastScheduledAt
+      properties:
+        reason:
+          type: string
+          enum:
+            - previous_run_unfinished
+            - not_running
+        count:
+          type: integer
+          minimum: 1
+          description: How many firings this row stands for.
+        firstScheduledAt:
+          type: string
+          format: date-time
+        lastScheduledAt:
+          type: string
+          format: date-time
+        previousScheduledAt:
+          type: string
+          format: date-time
+          description: 'The scheduled time of the run before these firings: the one that had not finished, or the late run that came back first after Formbricks was not running.'
+      additionalProperties: false
     WorkflowRunSummary:
       type: object
       description: |
@@ -15573,6 +15605,8 @@ components:
         - startedAt
         - finishedAt
         - queuedReason
+        - scheduledAt
+        - skip
       properties:
         id:
           type: string
@@ -15602,6 +15636,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
         surveyId:
           type:
             - string
@@ -15646,6 +15681,17 @@ components:
             - organization_concurrency_limit
             - null
           description: Why a `queued` run has not started. `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once; it starts as soon as one of them finishes, and fails after 24 hours of waiting. `null` for any run that isn't waiting.
+        scheduledAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: A Schedule run's scheduled time, with the offset of the trigger's time zone. A late run keeps the time it was due. `null` for other triggers.
+        skip:
+          anyOf:
+            - $ref: '#/components/schemas/WorkflowScheduleSkip'
+            - type: 'null'
+          description: Why a `skipped` run started none, and which firings it stands for. `null` for every other run.
     WorkflowListItem:
       type: object
       description: |
@@ -15666,6 +15712,7 @@ components:
         - updatedAt
         - lastRun
         - runCount
+        - nextRunAt
       properties:
         id:
           type: string
@@ -15688,6 +15735,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
             - null
           description: Derived from `definition.trigger.triggerType`. `null` while the draft has no trigger.
         surveyId:
@@ -15727,6 +15775,13 @@ components:
           type: integer
           minimum: 0
           description: Number of real runs for this workflow; Test runs (dry runs) are not counted.
+        nextRunAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          readOnly: true
+          description: When an enabled workflow with a Schedule trigger fires next. `null` for a draft, disabled or archived workflow and for every other trigger.
     WorkflowNodeUi:
       type: object
       description: Builder-only UI metadata that does not affect workflow execution. Additional keys are preserved.
@@ -15825,6 +15880,114 @@ components:
           default: {}
           additionalProperties: false
           description: Always empty. Optional on writes; always present in responses.
+        ui:
+          $ref: '#/components/schemas/WorkflowNodeUi'
+      additionalProperties: false
+    WorkflowScheduleTriggerNode:
+      type: object
+      description: |
+        A Schedule trigger: the workflow starts a run at the times its schedule sets, on the clock of the trigger's time zone. One schedule of one of three kinds; there is no cron expression. Daylight saving: a weekday schedule runs once on every chosen day (a time the clock skips runs later by the length of the gap, a time that comes twice runs at the first one); `every_hour` and `every_n_minutes` keep going in real time. A schedule never has more than one run outstanding: a firing behind an unfinished run, and the firings dropped after a time Formbricks was not running, are recorded as `skipped` runs. A workspace can have 50 enabled workflows with a Schedule trigger.
+      required:
+        - id
+        - type
+        - triggerType
+        - config
+      properties:
+        id:
+          type: string
+          minLength: 1
+          maxLength: 64
+          pattern: ^[A-Za-z0-9_-]+$
+          description: 'Trigger id, unique in the definition: letters, digits, `_` and `-`, at most 64 characters. Checked on writes and enable; a definition stored before the rule still loads and runs.'
+        type:
+          type: string
+          enum:
+            - trigger
+        triggerType:
+          type: string
+          enum:
+            - schedule
+        label:
+          type: string
+          minLength: 1
+          maxLength: 120
+          description: Optional display label shown in the builder.
+        config:
+          type: object
+          required:
+            - timeZone
+            - schedule
+          properties:
+            timeZone:
+              type: string
+              description: IANA time zone name, such as `Europe/Berlin`. A name the server doesn't know, or an offset such as `+01:00`, is refused when the workflow is saved.
+            schedule:
+              oneOf:
+                - type: object
+                  description: Every N minutes, on the clock (:00, :10, :20 and so on of each hour).
+                  required:
+                    - type
+                    - minutes
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - every_n_minutes
+                    minutes:
+                      type: integer
+                      enum:
+                        - 10
+                        - 15
+                        - 20
+                        - 30
+                  additionalProperties: false
+                - type: object
+                  description: Every hour, at the chosen minute.
+                  required:
+                    - type
+                    - minute
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - every_hour
+                    minute:
+                      type: integer
+                      minimum: 0
+                      maximum: 59
+                  additionalProperties: false
+                - type: object
+                  description: On the chosen days of the week at one time of day. All seven days runs daily.
+                  required:
+                    - type
+                    - days
+                    - time
+                  properties:
+                    type:
+                      type: string
+                      enum:
+                        - days_of_week
+                    days:
+                      type: array
+                      maxItems: 7
+                      description: Different days. A draft may save with none; enabling needs at least one.
+                      uniqueItems: true
+                      items:
+                        type: string
+                        enum:
+                          - mon
+                          - tue
+                          - wed
+                          - thu
+                          - fri
+                          - sat
+                          - sun
+                    time:
+                      type: string
+                      pattern: ^(?:[01]\d|2[0-3]):[0-5]\d$
+                      description: Hours and minutes on the 24-hour clock, such as `08:00`.
+                  additionalProperties: false
+          additionalProperties: false
         ui:
           $ref: '#/components/schemas/WorkflowNodeUi'
       additionalProperties: false
@@ -16282,7 +16445,7 @@ components:
       additionalProperties: false
     WorkflowDataRef:
       type: object
-      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
+      description: 'Reference to a workflow Variable, mirroring `ZWorkflowDataRef`. The path is a dot path whose first segment says where the value comes from: `payload.<path>` (Webhook trigger payload), `steps.<stepId>.status` or `steps.<stepId>.body.<path>` (an earlier HTTP request''s answer) or `response.<name>` (on a Response completed run: a question''s answer, an Embedded Data field, or a built-in value of the response: `responseId`, `surveyId`, `responseLink`, `contactId`, `startedAt`, `finishedAt`, `durationSeconds`, `country`, `browser`, `os`, `deviceType`, `openedByCreativeId` and `openedByCreativeName`, with the URL, language and other Survey info fields; timestamps are in UTC, the duration is a number, `contactId` needs the contacts licence, and a survey''s own field with a built-in name wins), or `schedule.scheduledAt` and `schedule.date` (on a Schedule run: the scheduled time with the trigger zone''s offset, and that day''s date in the zone). Saving any other path is refused with **400**, as are the segments `__proto__`, `prototype` and `constructor`. Segments may contain letters, digits, `_` and `-`. Payload and step-output paths that go into or end at a list resolve as missing. A workflow saved before these rules may still return an older path.'
       required:
         - path
       properties:
@@ -16617,7 +16780,8 @@ components:
           oneOf:
             - $ref: '#/components/schemas/WorkflowResponseCompletedTriggerNode'
             - $ref: '#/components/schemas/WorkflowWebhookTriggerNode'
-          description: 'The workflow''s one trigger: Response completed (`response.completed`) or a call to its Webhook Secret URL (`webhook`).'
+            - $ref: '#/components/schemas/WorkflowScheduleTriggerNode'
+          description: 'The workflow''s one trigger: Response completed (`response.completed`), a call to its Webhook Secret URL (`webhook`), or a schedule (`schedule`).'
         nodes:
           type: array
           default: []
@@ -16767,14 +16931,50 @@ components:
           type: string
           format: date-time
       additionalProperties: false
+    WorkflowScheduleTriggerPayload:
+      type: object
+      description: 'Trigger payload of a run a Schedule trigger started, or of a firing that started none (`skip`). `scheduledAt` and `date` are what the run reads as `schedule.scheduledAt` and `schedule.date`: they come from the firing, so a late or retried run sees the same values.'
+      required:
+        - type
+        - workspaceId
+        - scheduledAt
+        - date
+        - timeZone
+        - triggeredAt
+      properties:
+        type:
+          type: string
+          enum:
+            - schedule
+        workspaceId:
+          type: string
+          format: cuid2
+        scheduledAt:
+          type: string
+          format: date-time
+          description: The scheduled time, with the offset of the trigger's time zone, such as `2026-12-07T09:00:00+01:00`.
+        date:
+          type: string
+          format: date
+          description: That day's date in the trigger's time zone, such as `2026-12-07`.
+        timeZone:
+          type: string
+          description: The trigger's time zone when it fired.
+        skip:
+          $ref: '#/components/schemas/WorkflowScheduleSkip'
+        triggeredAt:
+          type: string
+          format: date-time
+      additionalProperties: false
     WorkflowTriggerPayload:
       description: |
         Trigger payload snapshot captured when a run is created, mirroring
-        `ZWorkflowTriggerRunPayload`: a completed survey response, or the JSON object a
-        Webhook Secret URL call delivered. `type` says which.
+        `ZWorkflowTriggerRunPayload`: a completed survey response, the JSON object a
+        Webhook Secret URL call delivered, or a Schedule trigger's firing. `type` says which.
       oneOf:
         - $ref: '#/components/schemas/WorkflowResponseCompletedTriggerPayload'
         - $ref: '#/components/schemas/WorkflowWebhookTriggerPayload'
+        - $ref: '#/components/schemas/WorkflowScheduleTriggerPayload'
     WorkflowRunLogStatus:
       type: string
       enum:
@@ -17378,6 +17578,7 @@ components:
           enum:
             - response.completed
             - webhook
+            - schedule
             - null
           description: Read-only echo, derived from `definition.trigger`. Must match the stored value or the one the submitted `definition` derives.
         surveyId:
@@ -17405,6 +17606,8 @@ components:
         lastRun:
           description: Ignored. Accepted so the workflow `GET` returns can be sent back.
         runCount:
+          description: Ignored. Accepted so the workflow `GET` returns can be sent back.
+        nextRunAt:
           description: Ignored. Accepted so the workflow `GET` returns can be sent back.
       additionalProperties: false
     DuplicateWorkflowRequest:
@@ -17759,7 +17962,7 @@ components:
       additionalProperties: false
     CreateWorkflowTestRunRequest:
       type: object
-      description: Starts a Test run of the workflow's draft. A Webhook workflow tests with `payload`; a Response completed workflow tests with `responseId`. Sending the other trigger's field answers 400.
+      description: Starts a Test run of the workflow's draft. A Webhook workflow tests with `payload`; a Response completed workflow tests with `responseId`; a Schedule workflow needs nothing and may send `scheduledAt`. Sending another trigger's field answers 400.
       properties:
         payload:
           type: object
@@ -17769,6 +17972,10 @@ components:
           type: string
           format: cuid2
           description: Response completed trigger only, and required there. An existing response of the trigger's survey to run against, completed or not, whatever ending it reached. A response of another survey or workspace, or of a survey the caller cannot read, answers 403.
+        scheduledAt:
+          type: string
+          format: date-time
+          description: Schedule trigger only. The scheduled time the Test run reads as `schedule.scheduledAt` and `schedule.date`, with an offset. Defaults to the next time the draft's schedule would fire; the run's `triggerPayload` says which time it used.
       additionalProperties: false
     ChartDateRange:
       description: |-

@@ -609,6 +609,7 @@ describe("@formbricks/jobs queue helpers", () => {
     ["usageTelemetry", "usage-telemetry.process:global:daily-usage-telemetry"],
     ["workflowRunReconcile", "workflow-run.reconcile:global:workflow-run-reconcile"],
     ["workflowRunRetention", "workflow-run.retention:global:workflow-run-retention"],
+    ["workflowScheduleTick", "workflow-schedule.tick:global:workflow-schedule-tick"],
     ["workflowsUsageSnapshot", "workflows-usage.snapshot:global:daily-workflows-usage-snapshot"],
   ] as const)("keeps the %s scheduler id stable", async (key, expectedSchedulerId) => {
     mockQueueUpsertJobScheduler.mockResolvedValue({

@@ -352,6 +352,7 @@ describe("@formbricks/jobs processor registry", () => {
     [JOB_NAMES.surveyScheduling, "survey scheduling"],
     [JOB_NAMES.workflowRunReconcile, "workflow run reconcile"],
     [JOB_NAMES.workflowRunRetention, "workflow run retention"],
+    [JOB_NAMES.workflowScheduleTick, "workflow schedule tick"],
   ])("fails fast for the unimplemented %s processor", async (jobName, label) => {
     await expect(
       processJob({

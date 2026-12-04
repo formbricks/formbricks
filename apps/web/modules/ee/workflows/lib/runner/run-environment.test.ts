@@ -30,6 +30,11 @@ describe("createInitialRunContext", () => {
     });
   });
 
+  test("a Schedule run reads its firing's scheduled time and date under `schedule`", () => {
+    const schedule = { scheduledAt: "2026-12-07T09:00:00+01:00", date: "2026-12-07" };
+    expect(createInitialRunContext(environment({ schedule }))).toEqual({ steps: {}, schedule });
+  });
+
   test("a run with no payload has no `payload` source", () => {
     expect(createInitialRunContext(environment())).toEqual({ steps: {} });
   });

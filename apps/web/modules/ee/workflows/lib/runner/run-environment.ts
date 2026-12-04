@@ -49,6 +49,8 @@ export interface WorkflowRunEnvironment {
   surveyResponse: WorkflowRunSurveyResponse | null;
   /** Only for Webhook runs: the JSON object the Webhook Secret URL call delivered (ENG-7177). */
   payload?: Record<string, unknown>;
+  /** Only for Schedule runs: the firing's scheduled time and date (ADR 0086), never the clock's. */
+  schedule?: { scheduledAt: string; date: string };
   logoUrl: string;
   /** The organization removed its email logo: the run's emails show none. */
   hideLogo: boolean;
@@ -175,6 +177,9 @@ export const loadWorkflowRunEnvironment = async ({
     configuredByUserId: actorUserId ?? undefined,
     surveyResponse,
     ...(trigger.type === "webhook" ? { payload: trigger.payload } : {}),
+    ...(trigger.type === "schedule"
+      ? { schedule: { scheduledAt: trigger.scheduledAt, date: trigger.date } }
+      : {}),
     logoUrl: organization?.whitelabel?.logoUrl ?? "",
     hideLogo: getEmailLogo(organization?.whitelabel).hideLogo,
     allowedRecipientEmails,
@@ -188,8 +193,8 @@ export const loadWorkflowRunEnvironment = async ({
 
 /**
  * The run context a run starts with (ADR 0045): the response's `response.<id>` Variables
- * (buildWorkflowResponseRunData); a Webhook run's payload for `payload.<path>` (ENG-7177); and no step
- * outputs yet.
+ * (buildWorkflowResponseRunData); a Webhook run's payload for `payload.<path>` (ENG-7177); a Schedule
+ * run's `schedule.scheduledAt` and `schedule.date` (ADR 0086); and no step outputs yet.
  */
 export const createInitialRunContext = (environment: WorkflowRunEnvironment): TWorkflowRunContext => {
   const surveyResponse = environment.surveyResponse;
@@ -206,5 +211,6 @@ export const createInitialRunContext = (environment: WorkflowRunEnvironment): TW
         }
       : {}),
     ...(environment.payload ? { payload: environment.payload } : {}),
+    ...(environment.schedule ? { schedule: environment.schedule } : {}),
   };
 };

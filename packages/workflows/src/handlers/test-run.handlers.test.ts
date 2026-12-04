@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type {
   WorkflowRowWithLastRun,
   WorkflowRunWithLogsRow,
@@ -296,6 +296,60 @@ describe("createTestRun", () => {
       workspaceId,
       newObject: { runId, status: "completed" },
     });
+  });
+});
+
+describe("createTestRun for a Schedule workflow", () => {
+  const scheduleDefinition = {
+    ...webhookDefinition,
+    trigger: {
+      id: "trigger",
+      type: "trigger" as const,
+      triggerType: "schedule" as const,
+      config: {
+        timeZone: "Europe/Berlin",
+        schedule: { type: "days_of_week" as const, days: ["mon" as const], time: "08:00" },
+      },
+    },
+  };
+
+  beforeEach(() => {
+    service.getWorkflowById.mockResolvedValue(makeRow({ definition: scheduleDefinition }));
+    vi.useFakeTimers({ toFake: ["Date"] });
+    // Saturday 5 December 2026: the next Monday 08:00 in Berlin is 7 December, 07:00 UTC.
+    vi.setSystemTime(new Date("2026-12-05T12:00:00.000Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  test("uses the next time the draft's schedule would fire, with nothing to send", async () => {
+    const res = await startTestRun();
+
+    expect(res.status).toBe(201);
+    expect(service.createTestRun.mock.calls[0][1].triggerPayload).toMatchObject({
+      type: "schedule",
+      workspaceId,
+      scheduledAt: "2026-12-07T08:00:00+01:00",
+      date: "2026-12-07",
+      timeZone: "Europe/Berlin",
+    });
+  });
+
+  test("takes another scheduled time from the caller, read in the trigger's time zone", async () => {
+    await startTestRun({ scheduledAt: "2026-12-24T23:30:00Z" });
+
+    expect(service.createTestRun.mock.calls[0][1].triggerPayload).toMatchObject({
+      scheduledAt: "2026-12-25T00:30:00+01:00",
+      date: "2026-12-25",
+    });
+  });
+
+  test("refuses a payload or a responseId", async () => {
+    expect((await startTestRun({ payload: { a: 1 } })).status).toBe(400);
+    expect((await startTestRun({ responseId })).status).toBe(400);
+    expect(service.createTestRun).not.toHaveBeenCalled();
   });
 });
 
