@@ -7,8 +7,9 @@ import {
   WORKFLOW_INVITE_LINK_PARAMETER_KEYS,
   WORKFLOW_INVITE_PREFILL_KEY,
   checkCreateInviteStepSurvey,
+  getInstantOfWallClock,
+  getWallClock,
 } from "@formbricks/workflows";
-import { getInstantOfWallClockInTimeZone, getWallClockInTimeZone } from "@/lib/date-ranges";
 import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
 
 /**
@@ -156,7 +157,7 @@ const pad = (value: number): string => value.toString().padStart(2, "0");
 
 /** A stored expiry moment as the date picker shows it (`2026-12-31T23:59`) in `timeZone`. */
 export const toExpiryPickerValue = (iso: string, timeZone: string): string => {
-  const wall = getWallClockInTimeZone(new Date(iso), timeZone);
+  const wall = getWallClock(new Date(iso), timeZone);
   return `${wall.year.toString()}-${pad(wall.month)}-${pad(wall.day)}T${pad(wall.hour)}:${pad(wall.minute)}`;
 };
 
@@ -167,7 +168,7 @@ export const fromExpiryPickerValue = (value: string, timeZone: string): string |
   const match = PICKER_VALUE.exec(value);
   if (!match) return null;
   const [year, month, day, hour, minute] = match.slice(1).map(Number);
-  return getInstantOfWallClockInTimeZone({ year, month, day, hour, minute }, timeZone).toISOString();
+  return getInstantOfWallClock({ year, month, day, hour, minute, second: 0 }, timeZone).toISOString();
 };
 
 /**

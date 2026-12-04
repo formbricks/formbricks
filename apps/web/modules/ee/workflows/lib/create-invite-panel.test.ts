@@ -131,6 +131,11 @@ describe("expiry date in the organization's time zone", () => {
     expect(toExpiryPickerValue("2026-12-31T22:59:00.000Z", "Europe/Berlin")).toBe("2026-12-31T23:59");
     expect(fromExpiryPickerValue("2026-12-31", "UTC")).toBeNull();
   });
+
+  test("a time the clock shows twice takes its first occurrence, as a schedule does", () => {
+    // Berlin sets its clock back from 03:00 to 02:00 on 25 October 2026: 02:30 comes at 00:30Z and 01:30Z.
+    expect(fromExpiryPickerValue("2026-10-25T02:30", "Europe/Berlin")).toBe("2026-10-25T00:30:00.000Z");
+  });
 });
 
 describe("an invite's expiry in run detail", () => {

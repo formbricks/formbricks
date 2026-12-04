@@ -1,8 +1,8 @@
 /**
- * Wall clocks in an IANA time zone, read with the `Intl` API built into Node.js (ADR 0085: no cron or
- * time zone library). Kept in this package because it has no dependencies; the app's own reader in
- * `apps/web/lib/date-ranges.ts` resolves a time that comes twice to its second occurrence, and a
- * schedule needs the first.
+ * Wall clocks in an IANA time zone, read with the `Intl` API (ADR 0085: no cron or time zone library).
+ * The one engine for workflow times: the Schedule trigger's firings and a Create invite expiry picked in
+ * the editor both use it, so a time that comes twice resolves to its first occurrence in both. Kept in
+ * this package because it has no dependencies and the app can import it, not the other way round.
  */
 
 export interface TWallClock {
