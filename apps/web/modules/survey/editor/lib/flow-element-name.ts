@@ -5,6 +5,11 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 
+/**
+ * The words the Flow tab names questions and endings with: a headline as plain text, and a question as its
+ * code or, for a CTA, its headline. Apart from `flow-outline-text`, which builds the sentences around them.
+ */
+
 /** A question's or ending's text as plain words, with recalled answers shown by name. */
 export const getHeadlineText = (headline: TI18nString | undefined, survey: TSurvey): string =>
   headline ? getTextContent(recallToHeadline(headline, survey, false, "default").default ?? "") : "";
@@ -13,9 +18,9 @@ export const getHeadlineText = (headline: TI18nString | undefined, survey: TSurv
 const isCta = (element: TSurveyElement): boolean => element.type === TSurveyElementTypeEnum.CTA;
 
 /**
- * How the Flow tab names a question in a rule, a show-if or a warning: by its question code (ENG-7036).
- * A CTA has none, so it is named by its headline, as the question list beside it is; its ID stands in only
- * when the headline is empty, so the name is never blank.
+ * How the Flow tab names a question in a rule, a show-if or a warning: by its question code. A CTA has none,
+ * so it is named by its headline, as the question list beside it is (ENG-7036); its ID stands in only when
+ * the headline is empty, so the name is never blank.
  */
 export const getFlowElementName = (element: TSurveyElement, survey: TSurvey): string =>
   (isCta(element) && getHeadlineText(element.headline, survey)) || getElementBadgeText(element);

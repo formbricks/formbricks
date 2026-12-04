@@ -439,15 +439,15 @@ describe("references as chips in rule summaries (ENG-6969 T3)", () => {
     ]);
   });
 
+  // The shared fixture's CTA, `learn_more`, has no question code, as every CTA.
+  const ctaClicked: TConditionGroup = {
+    id: "g",
+    connector: "and",
+    conditions: [{ id: "c1", leftOperand: { type: "element", value: "learn_more" }, operator: "isClicked" }],
+  };
+
   test("a CTA, which has no question code, is named by its headline instead of its ID (ENG-7036)", () => {
-    const clicked: TConditionGroup = {
-      id: "g",
-      connector: "and",
-      conditions: [
-        { id: "c1", leftOperand: { type: "element", value: "learn_more" }, operator: "isClicked" },
-      ],
-    };
-    const parts = describeConditionGroupParts(clicked, surveyFlowFixture, t);
+    const parts = describeConditionGroupParts(ctaClicked, surveyFlowFixture, t);
 
     expect(chips(parts)).toEqual([{ kind: "question", label: "Read about our panel", elementType: "cta" }]);
     expect(toPlainText(parts)).toBe("“Read about our panel” is_clicked");
@@ -457,15 +457,8 @@ describe("references as chips in rule summaries (ENG-6969 T3)", () => {
     const survey = structuredClone(surveyFlowFixture);
     const cta = survey.blocks.flatMap((block) => block.elements).find(({ id }) => id === "learn_more")!;
     cta.headline = { default: "" };
-    const clicked: TConditionGroup = {
-      id: "g",
-      connector: "and",
-      conditions: [
-        { id: "c1", leftOperand: { type: "element", value: "learn_more" }, operator: "isClicked" },
-      ],
-    };
 
-    expect(chips(describeConditionGroupParts(clicked, survey, t))).toEqual([
+    expect(chips(describeConditionGroupParts(ctaClicked, survey, t))).toEqual([
       { kind: "question", label: "learn_more", elementType: "cta" },
     ]);
   });
