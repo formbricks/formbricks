@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "Variables can only go in the path. Type @ after the / that follows the host.",
       "http_request_value_placeholder": "Value, @ for a Variable",
       "http_request_wait": "Wait and use it",
-      "http_request_wait_help": "The run waits up to 30 seconds for the response. This lets later steps work with the response data.",
+      "http_request_wait_help": "The run waits up to {seconds, plural, one {# second} other {# seconds}} for the response. This lets later steps work with the response data.",
       "http_response_fields": "Expected response body",
       "http_response_fields_empty": "Write an example of the body this API answers with, or send a test request and use its response.",
       "http_response_fields_help": "The body this API answers with. Its fields become variables you can use in later steps.",

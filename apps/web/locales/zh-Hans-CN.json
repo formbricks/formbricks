@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "变量只能放在路径中。请在主机后面的 / 之后输入 @。",
       "http_request_value_placeholder": "输入值,输入 @ 引用变量",
       "http_request_wait": "等待并使用响应",
-      "http_request_wait_help": "本次运行最多等待 30 秒以获取响应，让后续步骤能够使用响应数据。",
+      "http_request_wait_help": "运行时会等待响应，最长等待 {seconds, plural, other {# 秒}}，以便后续步骤使用响应数据。",
       "http_response_fields": "预期响应体",
       "http_response_fields_empty": "写一个该 API 返回的响应体示例,或者发送一次测试请求并使用它的响应。",
       "http_response_fields_help": "该 API 返回的响应体。其中的字段会变成变量,你可以在后续步骤中使用。",

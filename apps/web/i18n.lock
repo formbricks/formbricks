@@ -6482,7 +6482,7 @@ checksums:
     workspace/workflows/http_request_url_variables_in_path: f68ed81c301a6760b48f693cd0f6a7cb
     workspace/workflows/http_request_value_placeholder: 23e92a8f2d494c264ab687de38d308a4
     workspace/workflows/http_request_wait: d86c2232c7164311da9e0a791f0a2f9d
-    workspace/workflows/http_request_wait_help: 3c3b708734de87de11681bd8dcdfbbd3
+    workspace/workflows/http_request_wait_help: c1cc296e49f730755ca9dd184140b497
     workspace/workflows/http_response_fields: b4651a0e8c951a1405851860e208c3dc
     workspace/workflows/http_response_fields_empty: a0d5bad48356c5c27d49a1eebb666ced
     workspace/workflows/http_response_fields_help: 329a3e667b08564c194c595658aa1847

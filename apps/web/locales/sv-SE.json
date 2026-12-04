@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "Variabler kan bara användas i sökvägen. Skriv @ efter det snedstreck (/) som kommer efter värden.",
       "http_request_value_placeholder": "Värde, @ för en variabel",
       "http_request_wait": "Vänta och använd svaret",
-      "http_request_wait_help": "Körningen väntar i upp till 30 sekunder på svaret. Det gör att senare steg kan använda data från svaret.",
+      "http_request_wait_help": "Körningen väntar i upp till {seconds, plural, one {# sekund} other {# sekunder}} på svaret. Det gör att senare steg kan använda svarsdata.",
       "http_response_fields": "Förväntad svarskropp",
       "http_response_fields_empty": "Skriv ett exempel på den brödtext som det här API:et svarar med, eller skicka en testförfrågan och använd dess svar.",
       "http_response_fields_help": "Den brödtext som det här API:et svarar med. Dess fält blir variabler som du kan använda i senare steg.",

@@ -4,6 +4,7 @@ import { ZWorkflowDefinition, getTriggerSurveyId } from "@formbricks/workflows";
 import { createWorkflowsService } from "@formbricks/workflows/server";
 import { DEFAULT_LOCALE, MAIL_FROM } from "@/lib/constants";
 import { getReportingTimeZone } from "@/lib/date-ranges";
+import { env } from "@/lib/env";
 import { getOrganizationIdFromWorkspaceId } from "@/lib/utils/helper";
 import { getWorkspaceMembers } from "@/lib/workspace/service";
 import { getSession } from "@/modules/auth/lib/session";
@@ -53,6 +54,7 @@ export const getWorkflowEmailAuthoringContext = async ({
     locale: DEFAULT_LOCALE,
     isContactsEnabled: false,
     displayTimeZone: getReportingTimeZone(null),
+    httpRequestTimeoutSeconds: Math.round(env.WORKFLOW_HTTP_REQUEST_TIMEOUT_MS / 1000),
   };
 
   if (!session?.user) {
@@ -105,10 +107,10 @@ export const getWorkflowEmailAuthoringContext = async ({
   const survey = loadedSurvey?.workspaceId === workspaceId ? loadedSurvey : null;
 
   return {
+    ...emptyContext,
     survey,
     teamMemberDetails: workspaceMembers,
     userEmail: userEmail ?? "",
-    mailFrom,
     locale: locale ?? DEFAULT_LOCALE,
     isContactsEnabled,
     displayTimeZone,

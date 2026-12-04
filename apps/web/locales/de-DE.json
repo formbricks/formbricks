@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "Variablen können nur im Pfad stehen. Gib @ nach dem / ein, das auf den Host folgt.",
       "http_request_value_placeholder": "Wert, @ für eine Variable",
       "http_request_wait": "Warten und verwenden",
-      "http_request_wait_help": "Der Durchlauf wartet bis zu 30 Sekunden auf die Antwort. So können spätere Schritte mit den Antwortdaten arbeiten.",
+      "http_request_wait_help": "Der Durchlauf wartet bis zu {seconds, plural, one {# Sekunde} other {# Sekunden}} auf die Antwort. So können nachfolgende Schritte mit den Antwortdaten arbeiten.",
       "http_response_fields": "Erwarteter Response Body",
       "http_response_fields_empty": "Schreib ein Beispiel für den Body, mit dem diese API antwortet, oder sende eine Testanfrage und verwende deren Antwort.",
       "http_response_fields_help": "Der Body, mit dem diese API antwortet. Seine Felder werden zu Variablen, die du in späteren Schritten verwenden kannst.",

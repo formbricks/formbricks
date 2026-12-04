@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "變數只能放在路徑中，請在主機後方的 / 之後輸入 @。",
       "http_request_value_placeholder": "輸入值,或輸入 @ 插入變數",
       "http_request_wait": "等待並使用回應",
-      "http_request_wait_help": "執行時會等待回應，最長 30 秒，讓後續步驟能使用回應資料。",
+      "http_request_wait_help": "執行時最多會等待 {seconds, plural, other {# 秒}}以取得回應，讓後續步驟能使用回應資料。",
       "http_response_fields": "預期的回應內容",
       "http_response_fields_empty": "請寫一個此 API 回應內容的範例，或傳送測試請求並使用其回應。",
       "http_response_fields_help": "此 API 回應的內容本文。其中的欄位會成為變數，可在後續步驟中使用。",

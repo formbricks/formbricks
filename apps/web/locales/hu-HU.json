@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "A változók kizárólag az elérési útban helyezhetők el. Az @ karaktert a gazdagépet követő / jel után szíveskedjen beírni.",
       "http_request_value_placeholder": "Érték, @ a Változóhoz",
       "http_request_wait": "Várakozás és felhasználás",
-      "http_request_wait_help": "A végrehajtás legfeljebb 30 másodpercig várakozik a válaszra. Ez lehetővé teszi, hogy a későbbi lépések felhasználják a válasz adatait.",
+      "http_request_wait_help": "A munkafolyamat futása legfeljebb {seconds, plural, one {# másodpercig} other {# másodpercig}} várakozik a válaszra. Ez lehetővé teszi, hogy a későbbi lépések feldolgozzák a válasz adatait.",
       "http_response_fields": "Várt választörzs",
       "http_response_fields_empty": "Kérjük, írjon egy példát az API által küldött válasz törzsére, vagy küldjön tesztkérést, és használja annak válaszát.",
       "http_response_fields_help": "Az API válaszának törzse. Mezői olyan változókká válnak, amelyeket a későbbi lépésekben felhasználhat.",

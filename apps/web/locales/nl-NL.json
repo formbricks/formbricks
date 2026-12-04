@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "Variabelen kunnen alleen in het pad. Typ @ na de / die op de host volgt.",
       "http_request_value_placeholder": "Waarde, @ voor een variabele",
       "http_request_wait": "Wachten en gebruiken",
-      "http_request_wait_help": "De uitvoering wacht maximaal 30 seconden op het antwoord. Zo kunnen latere stappen de gegevens uit het antwoord gebruiken.",
+      "http_request_wait_help": "De uitvoering wacht maximaal {seconds, plural, one {# seconde} other {# seconden}} op het antwoord. Zo kunnen latere stappen de gegevens uit het antwoord gebruiken.",
       "http_response_fields": "Verwachte response body",
       "http_response_fields_empty": "Schrijf een voorbeeld van de body waarmee deze API antwoordt, of verstuur een testverzoek en gebruik het antwoord daarvan.",
       "http_response_fields_help": "De body waarmee deze API antwoordt. De velden ervan worden variabelen die je in latere stappen kunt gebruiken.",

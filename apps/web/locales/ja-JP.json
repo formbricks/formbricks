@@ -6732,7 +6732,7 @@
       "http_request_url_variables_in_path": "変数はパスにのみ使用できます。ホストの後ろの / の後に @ を入力してください。",
       "http_request_value_placeholder": "値、@で変数を挿入",
       "http_request_wait": "待機して利用する",
-      "http_request_wait_help": "レスポンスを最大30秒間待ちます。これにより、後続のステップでレスポンスデータを使えるようになります。",
+      "http_request_wait_help": "ワークフローの実行は、応答が返ってくるまで最大{seconds, plural, other {#秒}}待機します。これにより、後続のステップで応答データを使えるようになります。",
       "http_response_fields": "期待されるレスポンスボディ",
       "http_response_fields_empty": "このAPIが返すボディの例を入力するか、テストリクエストを送信してそのレスポンスを使いましょう。",
       "http_response_fields_help": "このAPIが返すボディです。各フィールドは、後続のステップで使える変数になります。",
