@@ -33,7 +33,10 @@ info:
     /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link
     survey that is answered once, with private Embedded Data, an optional contact, an external
     reference and an expiry; its link carries only a random token. `link` is returned only to callers
-    who can write.
+    who can write; whoever holds the link of an unfinished invite sees the answers given so far and can
+    change them. Deleting a response deletes its invite. A response carries its invite's ID as
+    `inviteId`, never the external reference: to get your own ID onto the response, set an Embedded Data
+    field the survey declares.
 
 
     **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and

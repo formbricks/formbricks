@@ -118,8 +118,8 @@ Supported scopes:
 
 | Scope                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats`                                                                                                                                                                                                                                                                                   |
-| `surveys:write`         | `create_survey`, `generate_survey`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`                                                                                                                                               |
+| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats`, `list_survey_invites`, `get_survey_invite`                                                                                                                                                                                                                                                                                   |
+| `surveys:write`         | `create_survey`, `generate_survey`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`, `create_survey_invites`, `update_survey_invite`, `revoke_survey_invite`, `delete_survey_invite`                                                                                                                                               |
 | `workflows:read`        | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`                                                                                                                                                                                                                                                                                                                           |
 | `workflows:write`       | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test`                                                                                                                                                                                                                                                                                      |
 | `feedbackRecords:read`  | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records`                                                                                                                                                                                                                                                        |
@@ -370,6 +370,11 @@ API key permissions are enforced through the same workspace access checks as the
 | `duplicate_creative`                                                                                                                                                                                        | `write` or `manage`                                                                                                                                                           |
 | `archive_creative`                                                                                                                                                                                          | `write` or `manage`                                                                                                                                                           |
 | `restore_creative`                                                                                                                                                                                          | `write` or `manage`                                                                                                                                                           |
+| `list_survey_invites`, `get_survey_invite`                                                                                                                                                                  | `read`, plus read access to the survey's responses; `link` is `null` without Invites: Write                                                                                   |
+| `create_survey_invites`                                                                                                                                                                                     | `write` or `manage`                                                                                                                                                           |
+| `update_survey_invite`                                                                                                                                                                                      | `write` or `manage`                                                                                                                                                           |
+| `revoke_survey_invite`                                                                                                                                                                                      | `write` or `manage`                                                                                                                                                           |
+| `delete_survey_invite`                                                                                                                                                                                      | `write` or `manage`                                                                                                                                                           |
 | `list_workflows`                                                                                                                                                                                            | `read`                                                                                                                                                                        |
 | `get_workflow`                                                                                                                                                                                              | `read`                                                                                                                                                                        |
 | `list_workflow_runs`                                                                                                                                                                                        | `read`                                                                                                                                                                        |
@@ -1731,6 +1736,60 @@ its counts. `get_creative_stats` reads Impressions, Clicks and Click rate per UT
 
 There is no `validate_creative` dry run yet.
 
+### Survey invite tools
+
+Six tools over the v3 Survey Invites API, one per operation: `list_survey_invites`, `get_survey_invite`,
+`create_survey_invites`, `update_survey_invite`, `revoke_survey_invite` and `delete_survey_invite`. A survey invite
+is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external
+reference and an expiry (see `GLOSSARY.md`). Each tool is a thin adapter in `modules/mcp/tools/invites.ts`: it parses
+its input, runs the operation in `app/api/v3/surveys/[surveyId]/invites/lib/operations.ts` as the caller, and relays
+the answer. None queries the database or checks access itself. An invite made here has `source: api`.
+
+**Permission.** Invites, in the Surveys category, on the existing `surveys:*` scope: read tools need Invites at
+Read, the other four at Write. No new scope is advertised, so existing connections need no migration. With an API
+key, a write tool also needs write on the workspace, and reading needs read access to the survey's responses.
+
+**Links.** The operation returns `link` only to a caller who can write; over MCP the grant narrows that further:
+the read tools return `link: null` unless the grant holds Invites at Write (`redactUnlessCallerHolds`), so an agent
+granted read access never holds a working entry to a survey. The create and read tools' descriptions tell the agent
+that a link lets its holder answer once in the invitee's place and see and change the answers of an unfinished
+response. The consent screen shows the same hint under the permission.
+
+- `list_survey_invites` — `{ surveyId, limit?, cursor?, status?, externalReference?, contactId?, workflowId?,
+  createdAtGte?, createdAtLte?, sortBy?, includeTotalCount? }`. 20 by default, 50 at most. `includeTotalCount`
+  answers "how many" without paging; there is no count tool.
+- `get_survey_invite` — `{ surveyId, inviteId }`.
+- `create_survey_invites` — `{ surveyId, invites, onContactNotFound? }`. At most **100** rows (a 422 names the
+  limit; REST takes 1,000). All or nothing, as over REST. A row whose external reference already has an invite
+  returns it unchanged with `created: false`. Draws from the same 600 calls / 60,000 invites a minute as the REST
+  route. Audited as `created` on `surveyInvite`, with the counts and never the values.
+- `update_survey_invite` — `{ surveyId, inviteId, embeddedData?, expiresAt? }`. Embedded Data merges, and only while
+  the invite was never opened; the expiry changes until it is completed or revoked. Anything else is `409
+  invalid_invite_state`. Annotated destructive.
+- `revoke_survey_invite` — `{ surveyId, inviteId, confirm? }`. Final; its link stops at once. Asks first through
+  `runConfirmedDelete` with its own wording, as the deletes do. A repeat returns the invite and writes no audit event.
+- `delete_survey_invite` — `{ surveyId, inviteId, confirm? }`. Only an invite without a response (`409` otherwise:
+  delete the response, and the invite goes with it). Behind the same delete confirmation.
+
+```json
+{
+  "invites": [{ "embeddedData": { "agent": "Dana" }, "externalReference": "order-10442" }],
+  "surveyId": "clsv1234567890123456789012"
+}
+```
+
+Injection assessment: an invite's external reference and Embedded Data values were written by an outside system,
+often from text its own customers typed, and reach the agent's context; error results can echo field names. A result
+never carries the token's hash, the encrypted token or the workspace ID, and carries a contact's ID, not its
+attributes. With Invites at Read, the worst case is the agent repeating references and values it was allowed to read
+wherever its other tools reach; it never holds a link. With Write, it can make unwanted invites (100 rows a call,
+inside the rate limit), revoke or delete invites (each behind a confirmation), or hand a link to someone, who can then
+answer once in the invitee's place and see the answers of an unfinished response. Every lookup is scoped to the
+authorized survey and workspace, so nothing crosses a user or tenant boundary, and no tool sends anything.
+
+Workflows that make invites need no tool of their own: `create_workflow` and `patch_workflow` write a
+`create_invite` step, and run data never holds an invite link (ADR 0081).
+
 ### Workflow tools
 
 Workflow tools operate on the v3 Workflows API (trigger → condition → action automations). They reuse
@@ -2731,6 +2790,20 @@ framework-agnostic `@formbricks/workflows` handlers used by the v3 REST routes:
 | `send_test_request` | `POST /api/v3/workflows/{workflowId}/steps/{stepId}/test-request` |
 | `set_expected_response` | `PUT /api/v3/workflows/{workflowId}/steps/{stepId}/expected-response` |
 | `run_test` | `POST /api/v3/workflows/{workflowId}/test-runs` |
+
+## Relationship to V3 Survey Invites API
+
+The invite tools call the same operations as the REST routes
+(`app/api/v3/surveys/[surveyId]/invites/lib/operations.ts`):
+
+| MCP Tool                | REST Contract                                                 |
+| ----------------------- | ------------------------------------------------------------- |
+| `list_survey_invites`   | `GET /api/v3/surveys/{surveyId}/invites`                      |
+| `get_survey_invite`     | `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`           |
+| `create_survey_invites` | `POST /api/v3/surveys/{surveyId}/invites`                     |
+| `update_survey_invite`  | `PATCH /api/v3/surveys/{surveyId}/invites/{inviteId}`         |
+| `revoke_survey_invite`  | `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`   |
+| `delete_survey_invite`  | `DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}`        |
 
 ## Relationship to V3 Creatives API
 

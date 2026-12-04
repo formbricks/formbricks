@@ -12,7 +12,7 @@ info:
 
     **Responses**: **GET /api/v3/responses**, **GET /api/v3/responses/count**, **POST /api/v3/responses/validate**, **POST /api/v3/responses/batch-delete**, **POST /api/v3/responses/batch-outcome**, **GET /api/v3/responses/{responseId}**, **POST /api/v3/responses**, **PATCH /api/v3/responses/{responseId}**, and **DELETE /api/v3/responses/{responseId}**.
 
-    **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external reference and an expiry; its link carries only a random token. `link` is returned only to callers who can write.
+    **Survey invites**: **GET** and **POST /api/v3/surveys/{surveyId}/invites**, **GET**, **PATCH** and **DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}**, and **POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke**. A survey invite is one entry to a link survey that is answered once, with private Embedded Data, an optional contact, an external reference and an expiry; its link carries only a random token. `link` is returned only to callers who can write; whoever holds the link of an unfinished invite sees the answers given so far and can change them. Deleting a response deletes its invite. A response carries its invite's ID as `inviteId`, never the external reference: to get your own ID onto the response, set an Embedded Data field the survey declares.
 
     **Creatives**: **GET /api/v3/creatives**, **POST /api/v3/creatives**, **GET**, **PATCH** and **DELETE /api/v3/creatives/{creativeId}**, **POST /api/v3/creatives/{creativeId}/archive**, **/restore** and **/duplicate**, **GET /api/v3/creatives/{creativeId}/stats**, and **POST /api/v3/creatives/pause**, which pauses every creative that opens a survey. A creative is a feedback button or a banner the web SDK renders on the customer's site; pressing it opens its Destination, a survey or a link. Writes set the author's `status`; reads add the derived `displayStatus`; `stats` returns its daily Impressions and Clicks.
 
@@ -3737,7 +3737,7 @@ paths:
       description: |
         Permanently deletes a response. Requires `manage` access; the workspace is resolved from the response, and an unknown or inaccessible `responseId` answers **403**.
 
-        Deletion cascades to any files uploaded with the response, which are removed from storage after the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists.
+        Deletion cascades to any files uploaded with the response, which are removed from storage after the row is committed. No `responseDeleted` webhook is emitted — no such trigger exists. A response that came from a survey invite (`inviteId` set) takes its invite with it: the invite's link stops working, and its external reference is free again.
 
         **The Hub copy is not removed.** A submission forwarded to the Hub stays there and stays searchable through the feedback-record endpoints after this returns 204. That cascade is ENG-2855 and lands after the Hub release; until then, an erasure workflow has to delete the feedback record itself. Stated because a caller cannot cheaply verify deletion semantics on a destructive endpoint.
       tags:
