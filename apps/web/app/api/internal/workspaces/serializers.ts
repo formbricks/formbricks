@@ -9,16 +9,7 @@ import type { TPostWorkspaceDeletionDestination } from "@/modules/workspaces/set
  */
 export type TWorkspaceSettingsResource = Pick<
   TWorkspace,
-  | "id"
-  | "name"
-  | "recontactDays"
-  | "inAppSurveyBranding"
-  | "linkSurveyBranding"
-  | "config"
-  | "placement"
-  | "clickOutsideClose"
-  | "overlay"
-  | "styling"
+  "id" | "name" | "recontactDays" | "config" | "placement" | "clickOutsideClose" | "overlay" | "styling"
 > & {
   updatedAt: string;
   overlayColor: TWorkspace["overlayColor"] | null;
@@ -32,8 +23,6 @@ export const serializeWorkspaceSettings = (workspace: TWorkspace): TWorkspaceSet
   updatedAt: workspace.updatedAt.toISOString(),
   name: workspace.name,
   recontactDays: workspace.recontactDays,
-  inAppSurveyBranding: workspace.inAppSurveyBranding,
-  linkSurveyBranding: workspace.linkSurveyBranding,
   config: workspace.config,
   placement: workspace.placement,
   clickOutsideClose: workspace.clickOutsideClose,

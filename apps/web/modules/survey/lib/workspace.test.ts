@@ -40,8 +40,7 @@ const mockWorkspacePrisma = {
   variables: {},
   languages: [],
   recontactDays: 0,
-  inAppSurveyBranding: false,
-  linkSurveyBranding: false,
+  organization: { inAppSurveyBranding: false, linkSurveyBranding: false },
   placement: "bottomRight",
   clickOutsideClose: false,
   overlay: "none",
@@ -51,14 +50,18 @@ const mockWorkspacePrisma = {
   config: { channel: "app", industry: "eCommerce" },
 } as unknown as Workspace;
 
-// The Workspace default kit's theme and logo, where the workspace kept them (ADR-0065).
+// The Workspace default kit's theme and logo, where the workspace kept them (ADR-0065), and the
+// organization's branding, where the workspace kept it.
 const {
   workspaceTeams: _workspaceTeams,
   defaultBrandKit: _defaultBrandKit,
+  organization: _organization,
   ...mockWorkspaceRow
 } = mockWorkspacePrisma as unknown as Record<string, unknown>;
 const mockWorkspaceWithTeam = {
   ...mockWorkspaceRow,
+  inAppSurveyBranding: false,
+  linkSurveyBranding: false,
   styling: { allowStyleOverwrite: true },
   logo: null,
   teamIds: ["team1", "team2"],
@@ -75,6 +78,7 @@ const expectedQuery = {
       },
     },
     defaultBrandKit: { select: { styling: true, logo: true } },
+    organization: { select: { linkSurveyBranding: true, inAppSurveyBranding: true } },
   },
 };
 

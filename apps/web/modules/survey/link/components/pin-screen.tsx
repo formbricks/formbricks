@@ -19,7 +19,7 @@ import { OTPInput } from "@/modules/ui/components/otp-input";
 
 interface PinScreenProps {
   surveyId: string;
-  workspace: Pick<Workspace, "linkSurveyBranding" | "customHeadScripts"> & TKitLookFields;
+  workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   singleUseId?: string;
   /** The single-use link as it appears in the URL, which the PIN check checks again. */
   suId?: string;

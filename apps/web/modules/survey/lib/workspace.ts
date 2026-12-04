@@ -7,16 +7,22 @@ import { DatabaseError } from "@formbricks/types/errors";
 import { sanitizeThemeStyling } from "@formbricks/types/styling-values";
 import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import { withDefaultKitLook, workspaceDefaultKitSelect } from "@/modules/brand-kits/lib/kit-look";
+import {
+  type TOrganizationBranding,
+  organizationBrandingSelect,
+  withOrganizationBranding,
+} from "@/modules/ee/whitelabel/remove-branding/lib/organization-branding";
 
 // ENG-2949: custom CSS is left out — this workspace reaches client props on the survey list, templates
 // and editor pages, and the stored CSS with its previous revision can be ~400 KB. The CSS editor reads
 // it through `getWorkspaceCustomCssRecord`. `styling` and `logo` are the Workspace default kit's
-// (ADR-0065).
-type WorkspaceWithTeam = Workspace & {
-  styling: TWorkspaceStyling;
-  logo: TLogo | null;
-  teamIds: string[];
-};
+// (ADR-0065); the branding is the organization's.
+type WorkspaceWithTeam = Workspace &
+  TOrganizationBranding & {
+    styling: TWorkspaceStyling;
+    logo: TLogo | null;
+    teamIds: string[];
+  };
 
 export const getWorkspaceWithTeamIds = reactCache(
   async (workspaceId: string): Promise<WorkspaceWithTeam | null> => {
@@ -24,6 +30,7 @@ export const getWorkspaceWithTeamIds = reactCache(
       include: {
         workspaceTeams: { select: { teamId: true } };
         defaultBrandKit: { select: { styling: true; logo: true } };
+        organization: { select: { linkSurveyBranding: true; inAppSurveyBranding: true } };
       };
     }> | null = null;
 
@@ -39,6 +46,7 @@ export const getWorkspaceWithTeamIds = reactCache(
             },
           },
           defaultBrandKit: workspaceDefaultKitSelect.defaultBrandKit,
+          ...organizationBrandingSelect,
         },
       });
 
@@ -48,7 +56,7 @@ export const getWorkspaceWithTeamIds = reactCache(
 
       const { workspaceTeams, ...workspace } = workspacePrisma;
       const teamIds = workspaceTeams.map((workspaceTeam) => workspaceTeam.teamId);
-      const withLook = withDefaultKitLook(workspace);
+      const withLook = withOrganizationBranding(withDefaultKitLook(workspace));
 
       return {
         ...withLook,

@@ -14,9 +14,12 @@ import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /**
  * The workspace as a link survey shows it. `styling` and `logo` are the look of the survey's brand kit
- * (ADR-0065), which `resolveSurveyLook` takes as the kit; the workspace keeps its branding and scripts.
+ * (ADR-0065), which `resolveSurveyLook` takes as the kit; the workspace keeps its scripts, and carries its
+ * organization's branding.
  */
-type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "linkSurveyBranding" | "customHeadScripts"> & {
+type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "customHeadScripts"> & {
+  /** The organization's link survey branding. */
+  linkSurveyBranding: boolean;
   styling: TWorkspaceStyling;
   logo: TLogo | null;
   logoPlacement: TBrandKitLogoPlacement;
@@ -60,12 +63,12 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
         select: {
           id: true,
           name: true,
-          linkSurveyBranding: true,
           customHeadScripts: true,
           organizationId: true,
           organization: {
             select: {
               id: true,
+              linkSurveyBranding: true,
               // Scoped to the workspace's organization: a kit id from elsewhere finds nothing.
               brandKits: {
                 where: { id: brandKitId },
@@ -108,7 +111,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
           styling: brandKit.styling,
           logo: brandKit.logo,
           logoPlacement: brandKit.logoPlacement,
-          linkSurveyBranding: workspace.linkSurveyBranding,
+          linkSurveyBranding: workspace.organization.linkSurveyBranding,
           customHeadScripts: workspace.customHeadScripts,
         },
         customCss: brandKit.customCss ?? null,
@@ -140,7 +143,8 @@ export const getWorkspaceById = reactCache(
   async (
     workspaceId: string
   ): Promise<
-    | (Pick<Workspace, "linkSurveyBranding" | "name" | "customHeadScripts"> & {
+    | (Pick<Workspace, "name" | "customHeadScripts"> & {
+        linkSurveyBranding: boolean;
         styling: TWorkspaceStyling;
         logo: TLogo | null;
       })
@@ -156,14 +160,16 @@ export const getWorkspaceById = reactCache(
           id: workspaceId,
         },
         select: {
-          linkSurveyBranding: true,
           name: true,
           customHeadScripts: true,
           defaultBrandKit: { select: { styling: true, logo: true } },
+          organization: { select: { linkSurveyBranding: true } },
         },
       });
+      if (!workspacePrisma) return null;
 
-      return workspacePrisma ? withDefaultKitLook(workspacePrisma) : null;
+      const { organization, ...workspace } = workspacePrisma;
+      return { ...withDefaultKitLook(workspace), linkSurveyBranding: organization.linkSurveyBranding };
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError) {
         logger.error(error, "Error fetching workspace by id");

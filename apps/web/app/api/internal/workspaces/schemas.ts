@@ -107,8 +107,8 @@ export type TWorkspaceCreateBody = z.infer<typeof ZWorkspaceCreateBody>;
  * and the default survey language. Custom CSS has its own resource (`/api/v3/workspaces/{id}/custom-css`).
  *
  * `organizationId` is the workspace's tenant anchor and never writable (ENG-1919), and team assignment is
- * not a workspace column, so both are refused rather than silently dropped. Survey branding is refused too:
- * `PATCH /api/internal/workspaces/{id}/branding` is its one write path, behind the licence check. So are
+ * not a workspace column, so both are refused rather than silently dropped. Survey branding is not a
+ * workspace setting: it belongs to the organization, written by `PATCH /api/internal/organizations/{id}/branding`. So are
  * the theme and logo (ADR-0065): they belong to the Workspace default kit, which other workspaces may
  * share, and the kit editor writes them behind `brandKit.manage`. The nested `config` rejects unknown keys like the top level does: the shared schema
  * strips them, which would answer a typo with a confident 200.
@@ -124,8 +124,6 @@ export const ZWorkspacePatchBody = strictDeep(
   ZWorkspaceUpdateInput.omit({
     organizationId: true,
     teamIds: true,
-    inAppSurveyBranding: true,
-    linkSurveyBranding: true,
     styling: true,
     logo: true,
     expectedUpdatedAt: true,

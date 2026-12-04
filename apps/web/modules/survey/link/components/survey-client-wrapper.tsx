@@ -31,7 +31,7 @@ import { SurveyInline } from "@/modules/ui/components/survey";
 
 interface SurveyClientWrapperProps {
   readonly survey: TSurvey;
-  readonly workspace: Pick<Workspace, "linkSurveyBranding" | "customHeadScripts"> & TKitLookFields;
+  readonly workspace: Pick<Workspace, "customHeadScripts"> & { linkSurveyBranding: boolean } & TKitLookFields;
   readonly styling: TWorkspaceStyling | TSurveyStyling;
   readonly publicDomain: string;
   readonly responseCount?: number;

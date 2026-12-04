@@ -107,7 +107,7 @@ const loadState = async () => {
     overlayColor: null,
     overlayOpacity: null,
     placement: "bottomRight",
-    inAppSurveyBranding: true,
+    organization: { inAppSurveyBranding: true },
     defaultBrandKitId: defaultKit.id,
     defaultBrandKit: defaultKit,
     actionClasses: [],

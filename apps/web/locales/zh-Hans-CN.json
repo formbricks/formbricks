@@ -3333,7 +3333,7 @@
       "font_workspace_description": "应用内问卷和创意素材会使用其所在网站的字体(页面字体),或使用问卷字体。链接问卷始终使用问卷字体。不会从其他网站加载任何字体。",
       "formbricks_branding": "Formbricks 品牌标识",
       "formbricks_branding_hidden": "Formbricks 品牌标识已隐藏。",
-      "formbricks_branding_settings_description": "我们很感谢您的支持，但如果您关闭它，我们也能理解。",
+      "formbricks_branding_settings_description": "适用于此组织中所有工作区的问卷。感谢你的支持，不过如果你选择关闭，我们也理解。",
       "formbricks_branding_shown": "Formbricks 品牌标识已显示。",
       "generate_theme_btn": "生成",
       "generate_theme_confirmation": "要根据你的品牌色生成一个匹配的配色主题吗？这将覆盖你当前的颜色设置。",

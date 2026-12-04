@@ -30,6 +30,8 @@ describe("getFirstOrganization", () => {
       isAISmartToolsEnabled: false,
       displayTimeZone: null,
       defaultBrandKitId: null,
+      linkSurveyBranding: true,
+      inAppSurveyBranding: true,
     };
     vi.mocked(prisma.organization.findFirst).mockResolvedValue(org);
     const result = await getFirstOrganization();

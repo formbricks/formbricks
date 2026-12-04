@@ -103,7 +103,7 @@ const mockWorkspaceData = {
   clickOutsideClose: true,
   overlay: "none",
   placement: "bottomRight",
-  inAppSurveyBranding: true,
+  organization: { inAppSurveyBranding: true },
   styling: { allowStyleOverwrite: false },
   actionClasses: [
     {
@@ -347,7 +347,7 @@ describe("getWorkspaceStateData", () => {
       clickOutsideClose: false,
       overlay: "dark",
       placement: "center",
-      inAppSurveyBranding: false,
+      organization: { inAppSurveyBranding: false },
       styling: { allowStyleOverwrite: true, brandColor: "#ff0000" },
     };
 

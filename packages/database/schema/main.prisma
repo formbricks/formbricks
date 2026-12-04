@@ -811,8 +811,10 @@ model Workspace {
   /// [WorkspaceConfig]
   config                      Json                         @default("{}")
   recontactDays               Int                          @default(7)
-  linkSurveyBranding          Boolean                      @default(true) // Determines if the survey branding should be displayed in link surveys
-  inAppSurveyBranding         Boolean                      @default(true) // Determines if the survey branding should be displayed in in-app surveys
+  /// Legacy branding, copied into the organization's columns by 20261204100001 and no longer read or
+  /// written. Dropped in a later release.
+  linkSurveyBranding          Boolean                      @default(true) @ignore
+  inAppSurveyBranding         Boolean                      @default(true) @ignore
   placement                   WidgetPlacement              @default(bottomRight)
   clickOutsideClose           Boolean                      @default(true)
   overlay                     SurveyOverlay                @default(none)
@@ -891,6 +893,10 @@ model Organization {
   invites               Invite[]
   isAISmartToolsEnabled Boolean                @default(false)
   displayTimeZone       String?
+  /// Whether link and in-app surveys show the "Powered by Formbricks" badge. Hiding it needs the
+  /// remove-branding licence. Replaces the workspace columns of the same name, kept for one release.
+  linkSurveyBranding    Boolean                @default(true)
+  inAppSurveyBranding   Boolean                @default(true)
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]

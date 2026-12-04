@@ -30,8 +30,7 @@ const mockWorkspace = {
   strictTargeting: false,
   waitingPeriod: 0,
   surveyPaused: false,
-  inAppSurveyBranding: false,
-  linkSurveyBranding: false,
+  organization: { inAppSurveyBranding: false, linkSurveyBranding: true },
   teamId: "team1",
   productOverwrites: null,
   defaultBrandKit: { styling: {}, logo: null },
@@ -56,12 +55,22 @@ describe("getWorkspace", () => {
       mockWorkspace as unknown as Awaited<ReturnType<typeof prisma.workspace.findUnique>>
     );
     const workspace = await getWorkspace("testWorkspaceId");
-    // The Workspace default kit's look, where the workspace kept it (ADR-0065).
-    const { defaultBrandKit: _defaultBrandKit, ...workspaceRow } = mockWorkspace;
-    expect(workspace).toEqual({ ...workspaceRow, styling: {}, logo: null });
+    // The Workspace default kit's look (ADR-0065) and the organization's branding, where the workspace
+    // kept them.
+    const { defaultBrandKit: _defaultBrandKit, organization: _organization, ...workspaceRow } = mockWorkspace;
+    expect(workspace).toEqual({
+      ...workspaceRow,
+      styling: {},
+      logo: null,
+      inAppSurveyBranding: false,
+      linkSurveyBranding: true,
+    });
     expect(prisma.workspace.findUnique).toHaveBeenCalledWith({
       where: { id: "testWorkspaceId" },
-      include: { defaultBrandKit: { select: { styling: true, logo: true } } },
+      include: {
+        defaultBrandKit: { select: { styling: true, logo: true } },
+        organization: { select: { linkSurveyBranding: true, inAppSurveyBranding: true } },
+      },
     });
   });
 

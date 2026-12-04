@@ -1,6 +1,6 @@
 import { type JSX, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { SurveyType, Workspace } from "@formbricks/database/prisma-browser";
+import { SurveyType } from "@formbricks/database/prisma-browser";
 import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { TWorkspaceStyling } from "@formbricks/types/workspace";
@@ -17,7 +17,7 @@ import { ResetProgressButton } from "@/modules/ui/components/reset-progress-butt
 
 interface LinkSurveyWrapperProps {
   children: JSX.Element;
-  workspace: Pick<Workspace, "linkSurveyBranding"> & TKitLookFields;
+  workspace: { linkSurveyBranding: boolean } & TKitLookFields;
   isWelcomeCardEnabled: boolean;
   surveyId: string;
   surveyType: SurveyType;

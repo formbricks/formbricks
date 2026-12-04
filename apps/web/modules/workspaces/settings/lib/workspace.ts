@@ -26,6 +26,10 @@ import {
   retainKitReferencedFiles,
 } from "@/modules/brand-kits/lib/kit-storage";
 import { BRAND_KIT_ORGANIZATION_LIMIT } from "@/modules/brand-kits/types";
+import {
+  organizationBrandingSelect,
+  withOrganizationBranding,
+} from "@/modules/ee/whitelabel/remove-branding/lib/organization-branding";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { deleteWorkspaceFilesBestEffort } from "@/modules/storage/service";
 
@@ -42,8 +46,6 @@ const selectWorkspace = {
   organizationId: true,
   languages: true,
   recontactDays: true,
-  linkSurveyBranding: true,
-  inAppSurveyBranding: true,
   config: true,
   placement: true,
   clickOutsideClose: true,
@@ -53,7 +55,15 @@ const selectWorkspace = {
   appSetupCompleted: true,
   customHeadScripts: true,
   ...workspaceDefaultKitSelect,
+  ...organizationBrandingSelect,
 };
+
+/** A selected row as `TWorkspace`: the default kit's look and the organization's branding in place. */
+const toWorkspace = <
+  T extends Parameters<typeof withDefaultKitLook>[0] & Parameters<typeof withOrganizationBranding>[0],
+>(
+  row: T
+) => withOrganizationBranding(withDefaultKitLook(row));
 
 const WORKSPACE_NAME_TAKEN = "A workspace with this name already exists in your organization";
 
@@ -94,7 +104,7 @@ export const updateWorkspace = async (
 
   let updatedWorkspace: TWorkspace;
   try {
-    updatedWorkspace = withDefaultKitLook(
+    updatedWorkspace = toWorkspace(
       await prisma.workspace.update({ where: { id: workspaceId }, data, select: selectWorkspace })
     );
   } catch (error) {
@@ -313,7 +323,7 @@ export const createWorkspace = async (
               select: { id: true, name: true },
             })
           : null;
-      return { ...withDefaultKitLook(workspace), freshBrandKit };
+      return { ...toWorkspace(workspace), freshBrandKit };
     })) as TCreatedWorkspace;
   } catch (error) {
     if (isWorkspaceNameTaken(error)) {
@@ -383,7 +393,7 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
 
   return {
     feedbackDirectoryAssignments,
-    workspace: withDefaultKitLook(workspace),
+    workspace: toWorkspace(workspace),
     deletedBrandKitIds,
     keptFileKeys,
   };

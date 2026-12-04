@@ -38,16 +38,28 @@ vi.mock("@/lib/authorization/resource-list", () => ({
   lookupAuthorizedWorkspaceIds: vi.fn(),
 }));
 
-/** The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0065). */
+/**
+ * The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0065),
+ * its branding on its organization.
+ */
 const asRow = ({
   styling,
   logo,
+  linkSurveyBranding,
+  inAppSurveyBranding,
   ...workspace
 }: {
   styling?: unknown;
   logo?: unknown;
+  linkSurveyBranding?: unknown;
+  inAppSurveyBranding?: unknown;
   [key: string]: unknown;
-}) => ({ ...workspace, defaultBrandKit: { styling, logo } }) as never;
+}) =>
+  ({
+    ...workspace,
+    defaultBrandKit: { styling, logo },
+    organization: { linkSurveyBranding, inAppSurveyBranding },
+  }) as never;
 
 describe("Workspace Service", () => {
   afterEach(() => {

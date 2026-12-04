@@ -215,7 +215,8 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         overlayColor: true,
         overlayOpacity: true,
         placement: true,
-        inAppSurveyBranding: true,
+        // Branding is the organization's (Organization settings › General); the SDK reads it as before.
+        organization: { select: { inAppSurveyBranding: true } },
         // The Workspace default kit (ADR-0065): its theme and CSS are the workspace-level ones the SDK
         // receives. Its stored custom CSS (ENG-3552) is read here only to derive the compiled output below;
         // the stored value carries the editable source and never reaches the response.
@@ -469,7 +470,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
           clickOutsideClose: workspaceData.clickOutsideClose,
           overlay: workspaceData.overlay,
           placement: workspaceData.placement,
-          inAppSurveyBranding: workspaceData.inAppSurveyBranding,
+          inAppSurveyBranding: workspaceData.organization.inAppSurveyBranding,
           styling: resolveStorageUrlsInObject(workspaceData.defaultBrandKit.styling),
           ...(customCss.workspace ? { customCss: customCss.workspace } : {}),
         },

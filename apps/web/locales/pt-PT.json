@@ -3333,7 +3333,7 @@
       "font_workspace_description": "Os inquéritos da app e os criativos usam o tipo de letra do site onde são apresentados (Tipo de letra da página) ou o tipo de letra do inquérito. Os inquéritos por link usam sempre o tipo de letra do inquérito. Nenhum tipo de letra é carregado a partir de outro site.",
       "formbricks_branding": "Marca Formbricks",
       "formbricks_branding_hidden": "A marca Formbricks está oculta.",
-      "formbricks_branding_settings_description": "Adoramos o teu apoio, mas compreendemos se preferires desativar.",
+      "formbricks_branding_settings_description": "Aplica-se aos inquéritos de todos os espaços de trabalho desta organização. Adoramos o teu apoio, mas compreendemos se desativares esta opção.",
       "formbricks_branding_shown": "A marca Formbricks está visível.",
       "generate_theme_btn": "Gerar",
       "generate_theme_confirmation": "Gostarias de gerar um tema de cores correspondente com base na cor da tua marca? Isto irá substituir as tuas definições de cor atuais.",

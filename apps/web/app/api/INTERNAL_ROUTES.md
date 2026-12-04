@@ -88,6 +88,7 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/copies` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/copies/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/image-uploads` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/image-uploads/route.ts` |
 | `/api/internal/organizations/{organizationId}/brand-kits/{brandKitId}/workspaces` | GET | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/brand-kits/[brandKitId]/workspaces/route.ts` |
+| `/api/internal/organizations/{organizationId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/branding/route.ts` |
 | `/api/internal/organizations/{organizationId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/default-brand-kit/route.ts` |
 | `/api/internal/organizations/{organizationId}/email-logo` | PUT, DELETE | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/email-logo/route.ts` |
 | `/api/internal/organizations/{organizationId}/test-emails` | POST | session | dashboard | `/api/internal` | `app/api/internal/organizations/[organizationId]/test-emails/route.ts` |
@@ -160,7 +161,6 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/workspaces/{workspaceId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/brand-kits` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/brand-kits/{brandKitId}/css` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/brand-kits/[brandKitId]/css/route.ts` |
-| `/api/internal/workspaces/{workspaceId}/branding` | PATCH | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/branding/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/default-brand-kit` | PUT | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/default-brand-kit/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/deletions` | POST | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/deletions/route.ts` |
 | `/api/internal/workspaces/{workspaceId}/file-upload-limit` | GET | session | dashboard | `/api/internal` | `app/api/internal/workspaces/[workspaceId]/file-upload-limit/route.ts` |

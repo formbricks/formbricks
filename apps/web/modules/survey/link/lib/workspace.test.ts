@@ -49,17 +49,17 @@ describe("getWorkspaceById", () => {
   test("should return workspace data when found", async () => {
     const workspaceId = "test-workspace-id";
     const mockWorkspace = {
-      linkSurveyBranding: true,
       name: "Test Workspace",
       customHeadScripts: null,
       defaultBrandKit: { logo: null, styling: { allowStyleOverwrite: true } },
+      organization: { linkSurveyBranding: true },
     };
 
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValueOnce(mockWorkspace);
 
     const result = await getWorkspaceById(workspaceId);
 
-    // The Workspace default kit's look, where the workspace kept it (ADR-0065).
+    // The Workspace default kit's look (ADR-0065) and the organization's branding.
     expect(result).toEqual({
       linkSurveyBranding: true,
       name: "Test Workspace",
@@ -73,9 +73,9 @@ describe("getWorkspaceById", () => {
       },
       select: {
         customHeadScripts: true,
-        linkSurveyBranding: true,
         name: true,
         defaultBrandKit: { select: { styling: true, logo: true } },
+        organization: { select: { linkSurveyBranding: true } },
       },
     });
   });
@@ -124,11 +124,11 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Test Workspace",
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9k",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9k",
+        linkSurveyBranding: true,
         brandKits: [
           {
             id: KIT_ID,
@@ -189,12 +189,12 @@ describe("getWorkspaceContextForLinkSurvey", () => {
       select: {
         id: true,
         name: true,
-        linkSurveyBranding: true,
         customHeadScripts: true,
         organizationId: true,
         organization: {
           select: {
             id: true,
+            linkSurveyBranding: true,
             brandKits: {
               where: { id: KIT_ID },
               select: {
@@ -237,7 +237,6 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Test Workspace",
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9p",
       organization: null,
@@ -256,11 +255,11 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     vi.mocked(prisma.workspace.findUnique, { partial: true }).mockResolvedValue({
       id: mockWorkspaceId,
       name: "Test Workspace",
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9y",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9y",
+        linkSurveyBranding: true,
         brandKits: [],
         billing: { stripeCustomerId: null, limits: {}, usageCycleAnchor: null, stripe: null },
       },
@@ -296,11 +295,11 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     const mockData = {
       id: mockWorkspaceId,
       name: "Minimal Workspace",
-      linkSurveyBranding: false,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9u",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9u",
+        linkSurveyBranding: false,
         brandKits: [
           {
             id: KIT_ID,
@@ -364,11 +363,11 @@ describe("getWorkspaceContextForLinkSurvey", () => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue({
       id: mockWorkspaceId,
       name: "Styled Workspace",
-      linkSurveyBranding: true,
       customHeadScripts: null,
       organizationId: "clh1a2b3c4d5e6f7g8h9w",
       organization: {
         id: "clh1a2b3c4d5e6f7g8h9w",
+        linkSurveyBranding: true,
         brandKits: [
           {
             id: KIT_ID,

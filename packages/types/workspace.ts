@@ -85,6 +85,7 @@ export const ZWorkspace = z.object({
     .max(365, {
       error: "Must be less than 365",
     }),
+  /** The organization's branding (Organization settings › General), read with every workspace. */
   inAppSurveyBranding: z.boolean(),
   linkSurveyBranding: z.boolean(),
   config: ZWorkspaceConfig,
@@ -120,8 +121,6 @@ export const ZWorkspaceUpdateInput = z.object({
   // This variable should be called `cooldownPeriod`, not `recontactDays`. It is related to the
   // Survey Cooldown Period feature (across surveys) and not the Recontact Options (per survey).
   recontactDays: z.int().optional(),
-  inAppSurveyBranding: z.boolean().optional(),
-  linkSurveyBranding: z.boolean().optional(),
   config: ZWorkspaceConfig.optional(),
   placement: ZPlacement.optional(),
   clickOutsideClose: z.boolean().optional(),

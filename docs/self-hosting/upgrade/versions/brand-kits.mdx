@@ -20,6 +20,12 @@ change, and the upgrade needs a maintenance window. There is no rolling upgrade 
 - The organization favicon (**Organization settings → Domain**) is now a setting of each brand kit. The migrations
   copy it into each of the organization's kits, and the Domain page no longer has it. A kit's favicon and link
   preview image need a license that can hide Formbricks branding.
+- Formbricks branding (**Show Formbricks Branding** for link and app surveys) moves from each workspace's
+  **Appearance** page to **Organization settings → General**, one setting per organization. A migration turns the
+  badge off for an organization if any of its workspaces had it off, so no survey starts showing it. The
+  workspace columns `linkSurveyBranding` and `inAppSurveyBranding` are no longer read and are dropped in a later
+  release. `PATCH /api/internal/workspaces/{workspaceId}/branding` is replaced by
+  `PATCH /api/internal/organizations/{organizationId}/branding`.
 - Every survey now needs a brand kit. The last migration makes `Survey.brandKitId` and `Workspace.defaultBrandKitId`
   required.
 - The permission schema (`authzed/schema.zed`) gets a `brand_kit` definition. Brand kits are written to SpiceDB

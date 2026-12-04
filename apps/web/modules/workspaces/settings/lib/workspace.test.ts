@@ -49,14 +49,21 @@ const baseWorkspace = {
 } satisfies TWorkspace & { contactDirectoryId: null };
 
 /**
- * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0065), and
- * the services put them back where `TWorkspace` keeps them.
+ * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0065), its
+ * branding on its organization, and the services put them back where `TWorkspace` keeps them.
  */
-const toRow = <T extends Partial<TWorkspace>>({ styling, logo, ...workspace }: T) =>
+const toRow = <T extends Partial<TWorkspace>>({
+  styling,
+  logo,
+  linkSurveyBranding,
+  inAppSurveyBranding,
+  ...workspace
+}: T) =>
   ({
     ...workspace,
     defaultBrandKitId: baseWorkspace.defaultBrandKitId,
     defaultBrandKit: { styling, logo },
+    organization: { linkSurveyBranding, inAppSurveyBranding },
   }) as never;
 
 vi.mock("@formbricks/database", () => ({

@@ -26,8 +26,6 @@ const baseWorkspace: Workspace = {
   organizationId: "org1",
   defaultBrandKitId: "clkit0000000000000000001",
   recontactDays: 0,
-  inAppSurveyBranding: false,
-  linkSurveyBranding: false,
   config: { channel: null, industry: null },
   placement: "bottomRight",
   clickOutsideClose: false,

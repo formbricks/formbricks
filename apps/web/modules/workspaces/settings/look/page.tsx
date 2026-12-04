@@ -6,8 +6,6 @@ import { getTranslate } from "@/lingodotdev/server";
 import { BrandKitsQueryClientProvider } from "@/modules/brand-kits/components/brand-kits-query-client-provider";
 import { canManageBrandKits } from "@/modules/brand-kits/lib/authorization";
 import { getWorkspaceDefaultBrandKit } from "@/modules/brand-kits/lib/service";
-import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
-import { BrandingSettingsCard } from "@/modules/ee/whitelabel/remove-branding/components/branding-settings-card";
 import { PageContentWrapper } from "@/modules/ui/components/page-content-wrapper";
 import { PageHeader } from "@/modules/ui/components/page-header";
 import { getWorkspaceAuth } from "@/modules/workspaces/lib/utils";
@@ -30,8 +28,7 @@ export const WorkspaceLookSettingsPage = async (props: {
     return notFound();
   }
 
-  const [canRemoveBranding, defaultBrandKit, canEditBrandKits] = await Promise.all([
-    getRemoveBrandingPermission(organization.id),
+  const [defaultBrandKit, canEditBrandKits] = await Promise.all([
     getWorkspaceDefaultBrandKit(params.workspaceId),
     canManageBrandKits({ type: "user", id: session.user.id }, organization.id),
   ]);
@@ -60,12 +57,6 @@ export const WorkspaceLookSettingsPage = async (props: {
         description={t("workspace.look.app_survey_placement_settings_description")}>
         <EditPlacementForm workspace={workspace} isReadOnly={isReadOnly} />
       </SettingsCard>
-
-      <BrandingSettingsCard
-        canRemoveBranding={canRemoveBranding}
-        workspace={workspace}
-        isReadOnly={isReadOnly}
-      />
     </PageContentWrapper>
   );
 };
