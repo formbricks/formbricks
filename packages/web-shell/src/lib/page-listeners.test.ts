@@ -2,9 +2,10 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import { addPageListeners, removePageListeners } from "@/lib/page-listeners";
 
 /*
- * The two listeners the old JS Core broke (spec section 1): its `beforeunload` cleanup was removed with a
- * new function, so it never came off, and its exit-intent listener was added on `body` but removed from
- * `document`. Each test here fails on that old behaviour.
+ * The page listeners stay for the life of the document. The old JS Core took them off on `beforeunload`,
+ * which also fires for a navigation the visitor then cancels and before a page goes into the back/forward
+ * cache; either way the page stayed with no listeners. Its exit-intent listener was also added on `body`
+ * but removed from `document`. The tests on those two fail on that old behaviour.
  */
 
 afterEach(() => {
@@ -14,55 +15,32 @@ afterEach(() => {
 
 const handlers = () => ({ onPageChange: vi.fn(), onNoCodeEvent: vi.fn() });
 
-describe("the beforeunload cleanup", () => {
-  test("is removed with the same function it was added with", () => {
-    const add = vi.spyOn(window, "addEventListener");
-    const remove = vi.spyOn(window, "removeEventListener");
-
-    addPageListeners(handlers());
-    const added = add.mock.calls.filter(([type]) => type === "beforeunload").map(([, listener]) => listener);
-    removePageListeners();
-
-    expect(added).toHaveLength(1);
-    expect(remove).toHaveBeenCalledWith("beforeunload", added[0]);
-  });
-
-  test("runs once on unload: it takes the page listeners off, then itself", () => {
+describe("the page listeners", () => {
+  test("stay on after a beforeunload, as the page may stay (a cancelled navigation, the back/forward cache)", () => {
     const page = handlers();
     addPageListeners(page);
-    const remove = vi.spyOn(window, "removeEventListener");
 
-    window.dispatchEvent(new Event("beforeunload"));
     window.dispatchEvent(new Event("beforeunload"));
     window.dispatchEvent(new Event("popstate"));
+    document.body.dispatchEvent(new MouseEvent("mouseleave", { clientY: 0 }));
 
-    expect(remove.mock.calls.filter(([type]) => type === "beforeunload")).toHaveLength(1);
-    expect(page.onPageChange).not.toHaveBeenCalled();
+    expect(page.onPageChange).toHaveBeenCalledTimes(1);
+    expect(page.onNoCodeEvent.mock.calls).toEqual([[{ kind: "exitIntent" }]]);
   });
 
-  test("is added once however often setup runs", () => {
-    const add = vi.spyOn(window, "addEventListener");
+  test("a setup that runs again adds no second set of listeners", () => {
+    const first = handlers();
+    const second = handlers();
+    addPageListeners(first);
+    addPageListeners(second);
 
-    addPageListeners(handlers());
-    addPageListeners(handlers());
+    window.dispatchEvent(new Event("popstate"));
 
-    expect(add.mock.calls.filter(([type]) => type === "beforeunload")).toHaveLength(1);
+    expect(first.onPageChange.mock.calls.length + second.onPageChange.mock.calls.length).toBe(1);
   });
 });
 
 describe("the exit-intent listener", () => {
-  test("is removed from the element it was added on", () => {
-    const add = vi.spyOn(document.body, "addEventListener");
-    const remove = vi.spyOn(document.body, "removeEventListener");
-
-    addPageListeners(handlers());
-    const added = add.mock.calls.filter(([type]) => type === "mouseleave").map(([, listener]) => listener);
-    removePageListeners();
-
-    expect(added).toHaveLength(1);
-    expect(remove).toHaveBeenCalledWith("mouseleave", added[0]);
-  });
-
   test("reports a pointer leaving through the top edge, and stops once removed", () => {
     const page = handlers();
     addPageListeners(page);

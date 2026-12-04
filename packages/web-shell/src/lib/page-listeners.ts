@@ -4,21 +4,15 @@ import { addPageChangeListeners, removePageChangeListeners } from "@/lib/page";
 
 /**
  * The listeners a set-up shell adds to the page: SPA navigation (page-view and time-on-page actions) and
- * clicks, exit intent and scroll (the other no-code actions). As in the old JS Core they come off when the
- * page unloads (`beforeunload`).
+ * clicks, exit intent and scroll (the other no-code actions). They stay for the life of the document.
  *
- * The old JS Core removed its `beforeunload` cleanup by passing a new function, so it was never removed;
- * here the same function is added once and removed with the rest.
+ * The old JS Core took them off on `beforeunload`. That event also fires for a navigation the visitor
+ * then cancels, and before a page goes into the back/forward cache, so the page came back without them.
  */
-
-let isCleanupAdded = false;
 
 export const removePageListeners = (): void => {
   removePageChangeListeners();
   removeNoCodeListeners();
-  if (!isCleanupAdded) return;
-  window.removeEventListener("beforeunload", removePageListeners);
-  isCleanupAdded = false;
 };
 
 export const addPageListeners = ({
@@ -30,7 +24,4 @@ export const addPageListeners = ({
 }): void => {
   addPageChangeListeners(onPageChange);
   addNoCodeListeners(onNoCodeEvent);
-  if (isCleanupAdded) return;
-  window.addEventListener("beforeunload", removePageListeners);
-  isCleanupAdded = true;
 };

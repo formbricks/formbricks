@@ -26,7 +26,7 @@ browser, and talks to SDK Core only through the bridge (ADR 0065):
 | `src/lib/survey-display.ts` | `survey.show` / `close` / `update`, and the renderer's callbacks           |
 | `src/lib/events.ts`         | `on()` / `off()`, the `dataLayer` push, the debug event buffer             |
 | `src/lib/page.ts`           | Debug mode, preferred languages, page facts, device facts, SPA navigation  |
-| `src/lib/page-listeners.ts` | The listeners a set-up shell adds, and their `beforeunload` cleanup        |
+| `src/lib/page-listeners.ts` | The listeners a set-up shell adds, kept for the life of the page           |
 | `src/lib/no-code.ts`        | Click ("does this element match?"), exit-intent and scroll detection       |
 | `src/lib/visit.ts`          | The page changes the visit counts                                          |
 | `src/lib/web-storage.ts`    | The web build's own sessionStorage and localStorage keys                   |
