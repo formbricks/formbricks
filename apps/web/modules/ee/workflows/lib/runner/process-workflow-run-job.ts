@@ -46,7 +46,7 @@ import { getWorkflowStepExecutor } from "./steps";
 import type { WorkflowStepExecutor } from "./steps/types";
 
 /** Run states from which there is no further work — replays/redeliveries on these are no-ops. */
-const TERMINAL_STATUS_LIST = ["completed", "failed", "canceled"] as const;
+const TERMINAL_STATUS_LIST = ["completed", "failed", "canceled", "skipped"] as const;
 const TERMINAL_STATUSES = new Set<string>(TERMINAL_STATUS_LIST);
 
 /** Run states a delivery may claim by transitioning to `running`. */

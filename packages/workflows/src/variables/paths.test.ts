@@ -67,6 +67,33 @@ describe("parseWorkflowVariablePath", () => {
   });
 });
 
+describe("schedule Variables", () => {
+  test("a schedule path names scheduledAt or date and nothing else", () => {
+    expect(parseWorkflowVariablePath("schedule.scheduledAt")).toEqual({
+      ok: true,
+      source: "schedule",
+      segments: ["scheduledAt"],
+    });
+    expect(parseWorkflowVariablePath("schedule.date")).toMatchObject({ ok: true, source: "schedule" });
+    expect(parseWorkflowVariablePath("schedule.now")).toMatchObject({ ok: false });
+    expect(parseWorkflowVariablePath("schedule.date.year")).toMatchObject({ ok: false });
+    expect(parseWorkflowVariablePath("schedule")).toMatchObject({ ok: false });
+  });
+
+  test("a scheduled run reads them from its firing", () => {
+    const scheduled: TWorkflowRunContext = {
+      schedule: { scheduledAt: "2026-12-07T09:00:00+01:00", date: "2026-12-07" },
+      steps: {},
+    };
+    expect(resolveWorkflowVariable(scheduled, "schedule.scheduledAt")).toEqual({
+      found: true,
+      value: "2026-12-07T09:00:00+01:00",
+    });
+    expect(resolveWorkflowVariable(scheduled, "schedule.date")).toEqual({ found: true, value: "2026-12-07" });
+    expect(resolveWorkflowVariable(context, "schedule.date")).toEqual({ found: false, reason: "missing" });
+  });
+});
+
 describe("getWorkflowStepOutputProblem", () => {
   test("each step type gives its own outputs", () => {
     expect(getWorkflowStepOutputProblem("http_request", ["status"])).toBeNull();

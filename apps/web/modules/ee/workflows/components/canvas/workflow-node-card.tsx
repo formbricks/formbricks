@@ -2,6 +2,7 @@
 
 import { Handle, Position } from "@xyflow/react";
 import {
+  CalendarClockIcon,
   FilterIcon,
   GitBranchIcon,
   GlobeIcon,
@@ -34,6 +35,7 @@ export const NODE_ICONS: Record<TWorkflowNodeIcon, LucideIcon> = {
   email: MailIcon,
   http: GlobeIcon,
   invite: TicketIcon,
+  schedule: CalendarClockIcon,
 };
 
 // Shared with the add-trigger / add-action pickers so selector icons carry the same category

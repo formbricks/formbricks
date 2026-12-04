@@ -116,10 +116,35 @@ export interface TWorkflowResponseVariableGroup {
   options: TWorkflowVariableOption[];
 }
 
+/** A Schedule run's own Variables (ADR 0086): the firing's scheduled time and date. */
+export interface TWorkflowScheduleVariableGroup {
+  kind: "schedule";
+  options: TWorkflowVariableOption[];
+}
+
 export type TWorkflowVariableGroup =
   | TWorkflowPayloadVariableGroup
   | TWorkflowStepVariableGroup
-  | TWorkflowResponseVariableGroup;
+  | TWorkflowResponseVariableGroup
+  | TWorkflowScheduleVariableGroup;
+
+/** `schedule.scheduledAt` and `schedule.date`, with the form a run reads them in as the example. */
+const getScheduleOptions = (t: TFunction | undefined): TWorkflowVariableOption[] => [
+  {
+    path: "schedule.scheduledAt",
+    label: t ? t("workspace.workflows.run_scheduled_time") : "scheduledAt",
+    typeHint: "text",
+    isPickable: true,
+    example: "2026-12-07T09:00:00+01:00",
+  },
+  {
+    path: "schedule.date",
+    label: t ? t("workspace.workflows.run_scheduled_date") : "date",
+    typeHint: "text",
+    isPickable: true,
+    example: "2026-12-07",
+  },
+];
 
 /** What a step-type provider may read besides the node, filled in by the editor. */
 export interface TWorkflowStepVariableContext {
@@ -447,8 +472,8 @@ const isWebhookTrigger = (
 const EMPTY_STEP_CONTEXT: TWorkflowStepVariableContext = { stepSamples: {} };
 
 /**
- * The picker's groups for a field of `nodeId`, in order: Payload (Webhook trigger), one group per
- * earlier step that gives Variables, Response (Response completed trigger).
+ * The picker's groups for a field of `nodeId`, in order: Payload (Webhook trigger) or Schedule trigger,
+ * one group per earlier step that gives Variables, Response (Response completed trigger).
  */
 export const buildWorkflowVariableGroups = ({
   definition,
@@ -469,6 +494,10 @@ export const buildWorkflowVariableGroups = ({
       truncated: sampleVariables?.truncated ?? false,
       options: sampleVariables ? getPayloadOptions(sampleVariables) : [],
     });
+  }
+
+  if (definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.SCHEDULE) {
+    groups.push({ kind: "schedule", options: getScheduleOptions(t) });
   }
 
   if (definition) {

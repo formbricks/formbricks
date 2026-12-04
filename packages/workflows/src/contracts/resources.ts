@@ -9,6 +9,7 @@ import {
   ZWorkflowTriggerRunPayload,
 } from "../types/runs";
 import { ZWorkflowTriggerType } from "../types/triggers";
+import { ZWorkflowScheduleSkip } from "../types/triggers/schedule";
 import { ZIsoDateTime } from "./common";
 import { ZWorkflowRunStep } from "./run-detail";
 
@@ -53,6 +54,12 @@ export const ZWorkflowRunSummary = z
     finishedAt: ZIsoDateTime.nullable(),
     queuedReason: ZWorkflowRunQueuedReason.nullable().describe(
       "Why a queued run has not started: `organization_concurrency_limit` while it waits behind its organization's cap on runs in progress at once. Null otherwise."
+    ),
+    scheduledAt: ZIsoDateTime.nullable().describe(
+      "A Schedule run's scheduled time, with the offset of the trigger's time zone. A late run keeps the time it was due. Null for other triggers."
+    ),
+    skip: ZWorkflowScheduleSkip.nullable().describe(
+      "Why a `skipped` run started none: its reason (`previous_run_unfinished` or `not_running`), how many firings it stands for and their first and last scheduled time. Null for every other run."
     ),
   })
   .describe("Slim run shape embedded as lastRun in workflow resources.");
@@ -185,6 +192,9 @@ export const ZWorkflowListItem = z
       .int()
       .nonnegative()
       .describe("Number of real runs for this workflow; Test runs (dry runs) are not counted."),
+    nextRunAt: ZIsoDateTime.nullable().describe(
+      "Read-only. When an enabled workflow with a Schedule trigger fires next. Null for any other workflow."
+    ),
   })
   .describe("Slim workflow shape returned by the workflow list. Excludes the definition.");
 export type TWorkflowListItem = z.infer<typeof ZWorkflowListItem>;

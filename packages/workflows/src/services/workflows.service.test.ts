@@ -79,7 +79,13 @@ const prisma: WorkflowsDb = {
   workflowVersion,
   workflowRun,
   workflowSample: { findUnique: vi.fn(), upsert: vi.fn() },
-  $transaction: (fn) => fn({ workflow, workflowVersion }),
+  $transaction: (fn) =>
+    fn({
+      workflow,
+      workflowVersion,
+      workflowSchedule: { upsert: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+      $executeRaw: vi.fn(),
+    }),
 };
 const service = createWorkflowsService({
   prisma,
@@ -155,6 +161,7 @@ describe("createWorkflow", () => {
       creator: { select: { name: true } },
       _count: { select: { runs: { where: { isDryRun: false } } } },
       secrets: { select: { id: true, boundOrigin: true } },
+      schedule: { select: { nextRunAt: true } },
     });
     expect(result).toBe(row);
   });
@@ -306,6 +313,7 @@ describe("getWorkflowById", () => {
         creator: { select: { name: true } },
         _count: { select: { runs: { where: { isDryRun: false } } } },
         secrets: { select: { id: true, boundOrigin: true } },
+        schedule: { select: { nextRunAt: true } },
       },
     });
   });

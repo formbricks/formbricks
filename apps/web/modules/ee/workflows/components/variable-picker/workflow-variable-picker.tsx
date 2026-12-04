@@ -1,7 +1,7 @@
 "use client";
 
 import type { TFunction } from "i18next";
-import { type LucideIcon, VariableIcon, WebhookIcon } from "lucide-react";
+import { CalendarClockIcon, type LucideIcon, VariableIcon, WebhookIcon } from "lucide-react";
 import { useId, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { WEBHOOK_VARIABLE_MAX_PATHS } from "@formbricks/workflows";
@@ -70,6 +70,8 @@ const getGroupLabel = (group: TWorkflowVariableListGroup, t: TFunction): string 
   switch (group.kind) {
     case "payload":
       return t("workspace.workflows.variable_group_payload");
+    case "schedule":
+      return t("workspace.workflows.schedule_trigger");
     case "response":
       return getResponseSectionLabel(group.section, t);
     case "step":
@@ -79,6 +81,7 @@ const getGroupLabel = (group: TWorkflowVariableListGroup, t: TFunction): string 
 
 const getOptionIcon = (group: TWorkflowVariableListGroup, option: TWorkflowVariableOption): LucideIcon => {
   if (group.kind === "payload") return WebhookIcon;
+  if (group.kind === "schedule") return CalendarClockIcon;
   return getResponseOptionIcon(option.iconKey) ?? VariableIcon;
 };
 

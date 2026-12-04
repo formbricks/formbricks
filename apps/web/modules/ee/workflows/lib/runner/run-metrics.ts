@@ -36,3 +36,32 @@ export const recordWorkflowRunTimeLimitFailure = (source: "runner" | "repair"): 
   record(() => timeLimitFailuresTotal.add(1, { source }));
 
 export const recordWorkflowRunInterruptedFailure = (): void => record(() => interruptedFailuresTotal.add(1));
+
+/*
+ * The Schedule trigger's tick (spec 5.4, "Watching the tick"): one count per tick, so an alert can see it
+ * go missing, the firings it started and skipped, and how late the oldest due firing was.
+ */
+const scheduleTicksTotal = meter.createCounter("formbricks_workflow_schedule_ticks_total", {
+  description: "Runs of the Schedule trigger's tick",
+});
+
+const scheduleFiringsTotal = meter.createCounter("formbricks_workflow_schedule_firings_total", {
+  description: "Schedule trigger firings, by outcome: started a run, or skipped",
+});
+
+const scheduleLag = meter.createHistogram("formbricks_workflow_schedule_due_lag_seconds", {
+  description: "How late the oldest due Schedule trigger firing was when the tick read it",
+  unit: "s",
+});
+
+export const recordWorkflowScheduleTick = (tick: {
+  started: number;
+  skipped: number;
+  oldestDueLagMs: number | null;
+}): void =>
+  record(() => {
+    scheduleTicksTotal.add(1);
+    scheduleFiringsTotal.add(tick.started, { outcome: "started" });
+    scheduleFiringsTotal.add(tick.skipped, { outcome: "skipped" });
+    scheduleLag.record(Math.max(0, tick.oldestDueLagMs ?? 0) / 1000);
+  });

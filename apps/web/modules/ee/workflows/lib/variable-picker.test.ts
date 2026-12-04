@@ -61,6 +61,60 @@ const webhookDefinition = (): TWorkflowDefinition => ({
   entryNodeId: "trigger",
 });
 
+describe("buildWorkflowVariableGroups on a Schedule workflow", () => {
+  const scheduleDefinition = (): TWorkflowDefinition => ({
+    ...webhookDefinition(),
+    trigger: {
+      id: "trigger",
+      type: "trigger",
+      triggerType: "schedule",
+      config: { timeZone: "Europe/Berlin", schedule: { type: "every_hour", minute: 0 } },
+    },
+  });
+
+  test("offers one Schedule trigger group with the scheduled time and date, and no payload or response", () => {
+    const groups = buildWorkflowVariableGroups({
+      definition: scheduleDefinition(),
+      nodeId: "email",
+      sampleVariables: null,
+      survey: null,
+      t: ((key: string) => key) as never,
+    });
+
+    expect(groups).toEqual([
+      {
+        kind: "schedule",
+        options: [
+          {
+            path: "schedule.scheduledAt",
+            label: "workspace.workflows.run_scheduled_time",
+            typeHint: "text",
+            isPickable: true,
+            example: "2026-12-07T09:00:00+01:00",
+          },
+          {
+            path: "schedule.date",
+            label: "workspace.workflows.run_scheduled_date",
+            typeHint: "text",
+            isPickable: true,
+            example: "2026-12-07",
+          },
+        ],
+      },
+    ]);
+  });
+
+  test("its group is the trigger's own, which a fixed email's invite link parameters may use", () => {
+    const groups = buildWorkflowVariableGroups({
+      definition: scheduleDefinition(),
+      nodeId: "email",
+      sampleVariables: null,
+      survey: null,
+    });
+    expect(getTriggerOwnVariableGroups(groups).map((group) => group.kind)).toEqual(["schedule"]);
+  });
+});
+
 describe("buildWorkflowVariableGroups", () => {
   test("a Webhook workflow offers the Sample payload's scalars under Payload, with type hints", () => {
     const groups = buildWorkflowVariableGroups({

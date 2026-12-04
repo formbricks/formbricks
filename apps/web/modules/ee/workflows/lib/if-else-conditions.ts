@@ -352,6 +352,7 @@ const getComboboxGroupLabel = (
 ): string => {
   if (group.kind === "step") return stepGroupLabel(group);
   if (group.kind === "response") return getResponseSectionLabel(group.section, t);
+  if (group.kind === "schedule") return t("workspace.workflows.schedule_trigger");
   return t("workspace.workflows.variable_group_payload");
 };
 

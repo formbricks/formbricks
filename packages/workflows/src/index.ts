@@ -19,3 +19,10 @@ export {
   resolveBoundWorkflowSecret,
 } from "./secret-headers/binding";
 export * from "./webhook";
+export {
+  type TMissedFirings,
+  getNextScheduledTime,
+  summarizeMissedFirings,
+  toScheduleVariables,
+} from "./schedule/next-run";
+export { formatInstantWithOffset, isKnownWorkflowTimeZone } from "./schedule/time-zone";

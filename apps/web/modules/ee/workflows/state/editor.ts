@@ -60,7 +60,8 @@ export type TWorkflowNodeIcon =
   | "switch"
   | "email"
   | "http"
-  | "invite";
+  | "invite"
+  | "schedule";
 
 export type TWorkflowNodeIssue = {
   /**
@@ -376,6 +377,7 @@ export type TWorkflowValidationProblemCode =
   | "trigger_survey_restricted"
   | "trigger_ending_not_found"
   | "trigger_not_connected"
+  | "trigger_schedule_no_days"
   | "flow_invalid"
   | "step_not_executable"
   | "step_incomplete"
@@ -404,6 +406,8 @@ export const workflowProblemFields = {
   trigger: "trigger",
   triggerSurveyId: "trigger.config.surveyId",
   triggerEndingCardIds: "trigger.config.endingCardIds",
+  /** A weekday schedule with no day chosen (ADR 0085): a draft saves, enabling refuses. */
+  triggerScheduleDays: "trigger.config.schedule.days",
   /** The step-level path `step_incomplete` groups a send_email node's blank fields under. */
   nodeConfig: (nodeIndex: number) => `nodes.${nodeIndex}.config`,
   /** Index back out of a `nodeConfig` path; null for any other shape (`nodes.N.type`, `edges`, …). */
@@ -500,6 +504,10 @@ const categorizeDefinitionIssue = (
   const path = issuePath.map(String);
   const field = path.join(".") || "definition";
   const [root] = path;
+
+  if (field === workflowProblemFields.triggerScheduleDays) {
+    return { code: "trigger_schedule_no_days", field };
+  }
 
   if (root === "trigger" || root === "entryNodeId") {
     // Without a trigger both fields fail together; normalizing the field collapses them into a
@@ -953,23 +961,26 @@ export const stepDeleteRequestAtom = atom<string | null>(null);
 // gets a placeholder surveyId that keeps the config schema-valid until the user binds a real survey;
 // a Webhook trigger has nothing to configure (its Secret URL is issued when the save lands). Opening
 // the config panel right away walks them into the next step either way.
-export const addWorkflowTriggerAtom = atom(null, (get, set, triggerType: TWorkflowTriggerType) => {
-  set(
-    workflowEditorAtom,
-    produce(get(workflowEditorAtom), (draft) => {
-      const definition = draft.definition;
-      if (!definition || definition.trigger) return;
+export const addWorkflowTriggerAtom = atom(
+  null,
+  (get, set, triggerType: TWorkflowTriggerType, timeZone?: string) => {
+    set(
+      workflowEditorAtom,
+      produce(get(workflowEditorAtom), (draft) => {
+        const definition = draft.definition;
+        if (!definition || definition.trigger) return;
 
-      const trigger = createDefaultTrigger(triggerType);
-      const triggerId = trigger.id;
-      definition.trigger = trigger;
-      definition.entryNodeId = triggerId;
+        const trigger = createDefaultTrigger(triggerType, timeZone);
+        const triggerId = trigger.id;
+        definition.trigger = trigger;
+        definition.entryNodeId = triggerId;
 
-      draft.selectedNodeId = triggerId;
-      draft.isNodeConfigModalOpen = true;
-    })
-  );
-});
+        draft.selectedNodeId = triggerId;
+        draft.isNodeConfigModalOpen = true;
+      })
+    );
+  }
+);
 
 // Fallback canvas position when the reference node/edge carries no stored position.
 const SEND_EMAIL_FALLBACK_POSITION = { x: 220, y: 200 };

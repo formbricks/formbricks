@@ -51,6 +51,21 @@ export const WorkflowTestPopover = ({
     store.set(closeTestFormAtom);
   }, [testRun.runId, store]);
 
+  // A Schedule workflow's Test run asks for nothing (ENG-7769 mock): one click runs it.
+  if (triggerKind === "schedule") {
+    return (
+      <Button
+        variant="secondary"
+        size="sm"
+        disabled={!canTest}
+        loading={testRun.isRunning}
+        onClick={() => void testRun.startTestRun()}>
+        <FlaskConicalIcon />
+        {t("workspace.workflows.test")}
+      </Button>
+    );
+  }
+
   return (
     <Popover
       open={canTest && isOpen}

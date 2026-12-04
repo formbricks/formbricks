@@ -65,6 +65,8 @@ const runSummary = {
   startedAt: null,
   finishedAt: null,
   queuedReason: null,
+  scheduledAt: null,
+  skip: null,
 };
 
 const runResource: TWorkflowRunResource = {
@@ -147,6 +149,7 @@ describe("workflow resources", () => {
     updatedAt: "2026-06-11T09:30:00.000Z",
     lastRun: null,
     runCount: 0,
+    nextRunAt: null,
   };
 
   test("parses a workflow list item and full resource", () => {

@@ -69,6 +69,50 @@ const buildRun = (overrides: Partial<TWorkflowRunResource> = {}): TWorkflowRunRe
     ...overrides,
   }) as TWorkflowRunResource;
 
+describe("toRunDetailRows for a Schedule run", () => {
+  const schedulePayload = {
+    type: "schedule",
+    workspaceId: "ws",
+    scheduledAt: "2026-12-07T09:00:00+01:00",
+    date: "2026-12-07",
+    timeZone: "Europe/Berlin",
+    triggeredAt: "2026-12-07T08:00:20.000Z",
+  } as const;
+
+  test("the trigger row carries the scheduled time and date the steps read", () => {
+    const [trigger] = toRunDetailRows(
+      buildRun({ triggerType: "schedule", triggerPayload: schedulePayload }),
+      definition
+    );
+    expect(trigger).toMatchObject({
+      kind: "trigger",
+      payload: null,
+      schedule: { scheduledAt: "2026-12-07T09:00:00+01:00", date: "2026-12-07", timeZone: "Europe/Berlin" },
+    });
+  });
+
+  test("a skipped firing has no rows: no trigger fired a run and no step ran", () => {
+    expect(
+      toRunDetailRows(
+        buildRun({
+          status: "skipped",
+          triggerType: "schedule",
+          triggerPayload: {
+            ...schedulePayload,
+            skip: {
+              reason: "previous_run_unfinished",
+              count: 1,
+              firstScheduledAt: schedulePayload.scheduledAt,
+              lastScheduledAt: schedulePayload.scheduledAt,
+            },
+          },
+        }),
+        definition
+      )
+    ).toEqual([]);
+  });
+});
+
 describe("toRunDetailRows", () => {
   test("starts with the trigger and its payload, then the steps in order, numbered from 2", () => {
     const rows = toRunDetailRows(
@@ -555,7 +599,7 @@ describe("a run whose details were deleted", () => {
 
   test("shows only the trigger, without a payload, instead of its steps", () => {
     expect(toRunDetailRows(deleted, definition)).toEqual([
-      { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null },
+      { kind: "trigger", position: 1, stepId: null, triggerType: "webhook", payload: null, schedule: null },
     ]);
   });
 

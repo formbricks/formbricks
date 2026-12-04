@@ -503,6 +503,8 @@ export const getMonthlyOrganizationWorkflowRunCount = reactCache(
           AND: [
             { workspaceId: { in: workspaceIds } },
             { isDryRun: false },
+            // A skipped Schedule firing started no run and is never billed (ADR 0084).
+            { status: { not: "skipped" } },
             { createdAt: { gte: usageCycleWindow.start, lt: usageCycleWindow.end } },
           ],
         },

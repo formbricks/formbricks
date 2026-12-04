@@ -47,6 +47,8 @@ import { processWorkflowHttpRequestDeliveryJob } from "@/modules/ee/workflows/li
 import { processWorkflowRunJob } from "@/modules/ee/workflows/lib/runner/process-workflow-run-job";
 import { processWorkflowRunReconcileJob } from "@/modules/ee/workflows/lib/runner/process-workflow-run-reconcile-job";
 import { WORKFLOW_RUN_RECONCILE_INTERVAL_MS } from "@/modules/ee/workflows/lib/runner/reconcile-constants";
+import { WORKFLOW_SCHEDULE_TICK_INTERVAL_MS } from "@/modules/ee/workflows/lib/schedule/constants";
+import { processWorkflowScheduleTickJob } from "@/modules/ee/workflows/lib/schedule/process-workflow-schedule-tick-job";
 import { processEmailAuditMaintenanceJob } from "@/modules/email/lib/email-audit-maintenance";
 import { processResponsePipelineJob } from "@/modules/response-pipeline/lib/process-response-pipeline-job";
 import { processWebhookDeliveryJob } from "@/modules/response-pipeline/lib/process-webhook-delivery-job";
@@ -223,6 +225,18 @@ export const RECURRING_JOB_REGISTRATIONS_BY_KEY: Record<TRecurringJobKey, Recurr
     job: recurringJobs.workflowRunRetention,
     schedule: {
       everyMs: WORKFLOW_RUN_RETENTION_INTERVAL_MS,
+      kind: "every",
+    },
+  },
+  // ENG-7795: new in this release, so scheduled only once the release is activated: a server of the
+  // previous release never receives a tick job (spec 5.4, "Rolling upgrade"). Each firing is its own
+  // guarded transaction, so an overlapping or retried tick is harmless.
+  workflowScheduleTick: {
+    requiresReleaseActivation: true,
+    handler: processWorkflowScheduleTickJob,
+    job: recurringJobs.workflowScheduleTick,
+    schedule: {
+      everyMs: WORKFLOW_SCHEDULE_TICK_INTERVAL_MS,
       kind: "every",
     },
   },

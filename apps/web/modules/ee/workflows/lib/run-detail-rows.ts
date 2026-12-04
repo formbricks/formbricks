@@ -57,6 +57,8 @@ export interface TRunDetailTriggerRow {
   triggerType: TWorkflowTriggerType;
   /** The Webhook payload the run started with; null for a response-completed run. */
   payload: Record<string, unknown> | null;
+  /** A Schedule run's firing: what its steps read as `schedule.scheduledAt` and `schedule.date`. */
+  schedule: { scheduledAt: string; date: string; timeZone: string } | null;
 }
 
 export interface TRunDetailConditionResult {
@@ -388,7 +390,17 @@ export const toRunDetailRows = (
     stepId: null,
     triggerType: run.triggerType,
     payload: !contentDeleted && run.triggerPayload.type === "webhook" ? run.triggerPayload.payload : null,
+    schedule:
+      run.triggerPayload.type === "schedule"
+        ? {
+            scheduledAt: run.triggerPayload.scheduledAt,
+            date: run.triggerPayload.date,
+            timeZone: run.triggerPayload.timeZone,
+          }
+        : null,
   };
+  // A skipped Schedule firing started no run (ADR 0084): it has no steps, and its summary says why.
+  if (run.status === "skipped") return [];
   // A run whose details were deleted shows the notice instead of its steps.
   if (contentDeleted) return [trigger];
   return [trigger, ...run.steps.map((step, index) => toStepRow(step, index + 2, run, definition))];

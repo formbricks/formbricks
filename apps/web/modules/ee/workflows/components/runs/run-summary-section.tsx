@@ -8,11 +8,12 @@ import {
   getWorkflowRunQueuedReasonText,
   getWorkflowRunStatusBadge,
 } from "@/modules/ee/workflows/lib/display";
-import { type TWorkflowRunSummary } from "@/modules/ee/workflows/types";
+import { getRunScheduleSummary } from "@/modules/ee/workflows/lib/schedule-display";
 import { Badge } from "@/modules/ui/components/badge";
 
 interface RunSummarySectionProps {
-  run: TWorkflowRunSummary & { callerIp?: string | null };
+  /** The fetched detail adds the caller IP and the trigger payload (a Schedule run's time zone). */
+  run: Parameters<typeof getRunScheduleSummary>[0] & { callerIp?: string | null };
   locale: string;
 }
 
@@ -39,6 +40,9 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
     callerIp?.kind === "unknown" ? t("workspace.workflows.run_caller_unknown") : (callerIp?.text ?? null);
   const caller = run.isDryRun ? t("workspace.workflows.run_caller_editor_test") : callerIpText;
   const queuedReason = getWorkflowRunQueuedReasonText(run.queuedReason, "long", t);
+  // A Schedule run shows its scheduled time beside the time it started, always (spec 5.4); a skipped
+  // firing never started, so it has only the scheduled time.
+  const schedule = getRunScheduleSummary(run, t, locale);
 
   return (
     <section className="flex flex-col gap-3">
@@ -52,12 +56,20 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
         />
       </div>
       <dl className="grid grid-cols-3 gap-3">
-        <div>
-          <dt className="text-xs text-slate-500">{t("workspace.workflows.run_started")}</dt>
-          <dd className="text-xs text-slate-800">
-            {run.startedAt ? formatStartedAt(run.startedAt, locale) : t("common.not_set")}
-          </dd>
-        </div>
+        {schedule.scheduledAt ? (
+          <div>
+            <dt className="text-xs text-slate-500">{t("workspace.workflows.run_scheduled_time")}</dt>
+            <dd className="text-xs break-all text-slate-800">{schedule.scheduledAt}</dd>
+          </div>
+        ) : null}
+        {run.status === "skipped" ? null : (
+          <div>
+            <dt className="text-xs text-slate-500">{t("workspace.workflows.run_started")}</dt>
+            <dd className="text-xs text-slate-800">
+              {run.startedAt ? formatStartedAt(run.startedAt, locale) : t("common.not_set")}
+            </dd>
+          </div>
+        )}
         {caller ? (
           <div>
             <dt className="text-xs text-slate-500">{t("workspace.workflows.run_caller")}</dt>
@@ -72,6 +84,10 @@ export const RunSummarySection = ({ run, locale }: Readonly<RunSummarySectionPro
       {queuedReason ? (
         <p className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">{queuedReason}</p>
       ) : null}
+      {schedule.note ? (
+        <p className="rounded-md bg-slate-100 px-3 py-2 text-sm text-slate-700">{schedule.note}</p>
+      ) : null}
+      {schedule.testRunNote ? <p className="text-xs text-slate-500">{schedule.testRunNote}</p> : null}
       {run.error ? <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{run.error}</p> : null}
     </section>
   );

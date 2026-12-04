@@ -24,6 +24,7 @@ import {
   setShowTestRuns,
   toRunListFilters,
 } from "@/modules/ee/workflows/lib/run-table-filters";
+import { getRunScheduleNote } from "@/modules/ee/workflows/lib/schedule-display";
 import { type TWorkflowRunListItem } from "@/modules/ee/workflows/types";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -66,6 +67,7 @@ const getRunColumns = (
     cell: ({ row }) => {
       const badge = getWorkflowRunStatusBadge(row.original.status, t);
       const queuedReason = getWorkflowRunQueuedReasonText(row.original.queuedReason, "short", t);
+      const scheduleNote = getRunScheduleNote(row.original, "short", t, locale);
       return (
         <span className="flex min-w-0 items-center gap-2">
           <Badge
@@ -76,6 +78,7 @@ const getRunColumns = (
           />
           {isWorkspaceScope ? null : <TestBadge run={row.original} />}
           {queuedReason ? <span className="truncate text-xs text-slate-500">{queuedReason}</span> : null}
+          {scheduleNote ? <span className="truncate text-xs text-slate-500">{scheduleNote}</span> : null}
         </span>
       );
     },

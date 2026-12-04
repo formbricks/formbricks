@@ -12,13 +12,11 @@ import { isVariableEmailRecipient } from "./send-email";
  * Enable checks and the editor's problem list.
  */
 
-/**
- * The trigger's own Variables: what the run started with, as opposed to a step's output. The Schedule
- * trigger's `schedule.` joins this list.
- */
+/** The trigger's own Variables: what the run started with, as opposed to a step's output. */
 export const WORKFLOW_TRIGGER_OWN_VARIABLE_SOURCES: ReadonlySet<TWorkflowVariableSource> = new Set([
   "payload",
   "response",
+  "schedule",
 ]);
 
 const RECALL_TOKEN_START = "#recall:";

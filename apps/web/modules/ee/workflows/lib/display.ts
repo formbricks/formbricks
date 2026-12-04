@@ -22,8 +22,11 @@ type TBadgeType = "warning" | "success" | "error" | "gray";
 interface TStatusBadge {
   label: string;
   type: TBadgeType;
-  /** A green check before the label: two for a completed run, one for a step that succeeded. */
-  tick?: "single" | "double";
+  /**
+   * A mark before the label: a green check, two for a completed run and one for a step that succeeded,
+   * or a skip icon for a firing that started no run.
+   */
+  tick?: "single" | "double" | "skip";
 }
 
 export const getWorkflowStatusBadge = (status: TWorkflowStatus, t: TFunction): TStatusBadge => {
@@ -50,6 +53,8 @@ export const getWorkflowRunStatusBadge = (status: TWorkflowRunStatus, t: TFuncti
       return { label: t("common.running"), type: "warning" };
     case "canceled":
       return { label: t("common.canceled"), type: "gray" };
+    case "skipped":
+      return { label: t("common.skipped"), type: "gray", tick: "skip" };
     case "queued":
     default:
       return { label: t("common.queued"), type: "gray" };
@@ -95,6 +100,7 @@ export const getWorkflowTriggerTypeLabel = (triggerType: TWorkflowTriggerType, t
   const labels: Record<TWorkflowTriggerType, string> = {
     "response.completed": t("common.response_completed"),
     webhook: t("common.webhook"),
+    schedule: t("workspace.workflows.trigger_type_schedule"),
   };
 
   return labels[triggerType];
@@ -138,6 +144,7 @@ export const getWorkflowValidationProblemLocation = (
 const TRIGGER_CONFIG_FIELD_TARGETS: Record<string, string> = {
   [workflowProblemFields.triggerSurveyId]: "surveyId",
   [workflowProblemFields.triggerEndingCardIds]: "endingCardIds",
+  [workflowProblemFields.triggerScheduleDays]: "schedule.days",
 };
 
 /**

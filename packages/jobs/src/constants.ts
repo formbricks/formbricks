@@ -82,6 +82,7 @@ export const JOB_NAMES = {
   workflowRun: "workflow-run.process",
   workflowRunReconcile: "workflow-run.reconcile",
   workflowRunRetention: "workflow-run.retention",
+  workflowScheduleTick: "workflow-schedule.tick",
   workflowHttpRequestDelivery: "workflow-http-request.deliver",
 } as const;
 
