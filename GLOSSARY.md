@@ -245,7 +245,7 @@ programming or UI concepts, and no implementation details.
 
 **Run** — One execution of a workflow from its trigger to its last step, tied to the version that was enabled when it started. The Runs view lists them as Runs, and Test runs separately. _Avoid_: execution, job, live run.
 
-**Run time limit** — The longest one run may take; a run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
+**Run time limit** — The longest one run may take, counted from when it first started: retries and a move to another server don't restart it, and time spent queued before the start doesn't count. A run over it fails. Outside Workflows, say "workflow run time limit". _Avoid_: workflow time limit (a workflow has none), timeout (an HTTP request has its own), deadline, max duration.
 
 **Test run** — A run started from the editor with the expected payload, for a Response completed workflow against an existing response of its survey, or for a Schedule workflow with its next scheduled time. It sends no email, calls nothing outside, makes no survey invite, is listed under Test runs (apart from the workflow's other runs, marked with a flask) and is never billed. _Avoid_: dry run, simulation, preview.
 

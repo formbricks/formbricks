@@ -35,3 +35,5 @@ A firing that starts no run is still shown, in the Runs view, where an author lo
 - A schedule adds at most one queued run per workflow, so the scheduled runs waiting at once never exceed the number of enabled Schedule workflows.
 - The schedule's row keeps the ID of the last run it started, so the check needs no new index on runs.
 - This amends ADR 0044: a skipped row does not stay until its workflow is deleted.
+
+> Amended by ADRs 0087 and 0088: a run stuck in "running" is failed 2 minutes after its time limit (about 10 minutes after it started, not one hour). A run that waits behind its organization's cap blocks its schedule until it starts, or for 24 hours at most.
