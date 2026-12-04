@@ -73,7 +73,7 @@ The same dialog imports Formbricks files and Word, Excel, CSV and Markdown quest
 | Signature                                                              | Signature                                                                     |
 | Pages                                                                  | Blocks, one per page                                                          |
 | Translations                                                           | Survey languages                                                              |
-| Embedded data fields                                                   | Hidden fields                                                                 |
+| Embedded data fields                                                   | Passed-in fields                                                                 |
 | Piped text from an earlier question or an embedded data field          | [Recall](/surveys/general-features/recall)                                    |
 | Force response                                                         | Required                                                                      |
 | Randomized choices                                                     | Shuffled options                                                              |
@@ -83,7 +83,7 @@ A few things change on the way, and each change is in the report:
 
 - A matrix that takes several answers per row becomes a matrix with one answer per row.
 - A Formbricks rating has 3, 4, 5, 6, 7 or 10 points. A slider of another size gets the next size up, at most 10.
-- Embedded data names that are not valid hidden field IDs are renamed, for example `Store-Name` to `store_name`.
+- Embedded data names that are not valid passed-in field IDs are renamed, for example `Store-Name` to `store_name`.
 - Duplicate option labels are numbered, for example `N/A` and `N/A (2)`.
 - A recall shows `...` when the recalled answer is empty. Set your own fallback in the editor.
 - A redirect URL needs a plan that allows external links. Without one, the redirect is removed.

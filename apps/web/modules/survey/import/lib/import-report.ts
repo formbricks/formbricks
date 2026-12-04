@@ -345,7 +345,7 @@ export const getSurveyImportFacts = (summary: TSurveyImportReport["summary"], t:
   // Joined with commas: the facts themselves are joined with middle dots.
   if (summary.languages.length > 0) facts.push(summary.languages.join(", "));
   if (summary.hiddenFields > 0) {
-    facts.push(t("workspace.surveys.import.facts.hidden_fields", { count: summary.hiddenFields }));
+    facts.push(t("workspace.surveys.import.facts.embedded_data_fields", { count: summary.hiddenFields }));
   }
   if (summary.importedLogicRules > 0) {
     facts.push(t("workspace.surveys.import.facts.logic_to_check", { count: summary.importedLogicRules }));
