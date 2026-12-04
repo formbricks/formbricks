@@ -153,17 +153,43 @@ describe("revokeUserSessionsExcept", () => {
 
   // A failed connect rejects every pending store call with one error object: each caller still gets its own set.
   test("hands each concurrent caller its own sessions when they fail on one shared error", async () => {
-    vi.mocked(getSessionsByUserId).mockImplementation(async (userId) => [
-      { id: `${userId}-session`, token: `${userId}-token` },
-    ]);
+    // Both store calls stay pending until the one connect fails. user_b reads its sessions only once
+    // user_a's call is pending, because vitest never settles a second in-flight `import()` of a mocked
+    // module (the helper imports `auth` dynamically).
     const sharedError = new Error("connect failed");
-    mocks.deleteSessions.mockRejectedValue(sharedError);
+    let failConnect = () => {};
+    const connect = new Promise<never>((_resolve, reject) => {
+      failConnect = () => reject(sharedError);
+    });
+    connect.catch(() => {});
+    const pendingStoreCalls: string[][] = [];
+    let userAPending = () => {};
+    const userAIsPending = new Promise<void>((resolve) => {
+      userAPending = resolve;
+    });
+    mocks.deleteSessions.mockImplementation(async (tokens: string[]) => {
+      pendingStoreCalls.push(tokens);
+      userAPending();
+      return await connect;
+    });
+    vi.mocked(getSessionsByUserId).mockImplementation(async (userId) => {
+      if (userId === "user_b") await userAIsPending;
+      return [{ id: `${userId}-session`, token: `${userId}-token` }];
+    });
     const forA = vi.fn();
     const forB = vi.fn();
 
-    await Promise.allSettled([
+    const settled = Promise.allSettled([
       revokeUserSessionsExcept({ userId: "user_a", onUnrevoked: forA }),
       revokeUserSessionsExcept({ userId: "user_b", onUnrevoked: forB }),
+    ]);
+    await vi.waitFor(() => expect(pendingStoreCalls).toHaveLength(2));
+    failConnect();
+    const results = await settled;
+
+    expect(results.map((result) => result.status === "rejected" && result.reason)).toEqual([
+      sharedError,
+      sharedError,
     ]);
 
     expect(forA).toHaveBeenCalledExactlyOnceWith(["user_a-session"]);
