@@ -1,6 +1,7 @@
 import {
   NEW_TOKEN,
   USER_ID,
+  UnrevokedSessionsError,
   betterAuthError,
   enabledUser,
   lastAudit,
@@ -85,9 +86,10 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
 
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
 
+    // The read itself failed, so there is no set: the retry ends every session but the new one.
     expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
       userId: USER_ID,
-      cutoff: expect.any(String),
+      sessionIds: null,
       keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
     });
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalledWith(
@@ -95,29 +97,20 @@ describe("POST /api/internal/users/me/two-factor/removal", () => {
     );
   });
 
-  // The first sweep ends every other session; its retry runs later, so it ends only those created by the
-  // removal: a sign-in since then met 2FA off by its own choice, and stays.
-  test("retries the sign-out for the sessions created by the time 2FA turned off", async () => {
-    const requestedAt = Date.parse("2026-12-03T12:00:00.000Z");
-    const turnedOffAt = requestedAt + 60_000;
-    vi.useFakeTimers({ toFake: ["Date"], now: requestedAt });
-    // Better Auth's disable takes a minute, and the removal's own write after it another: the cutoff is
-    // the moment the disable returned, neither when the request began nor once the cleanup ran.
-    mocks.disableTwoFactor.mockImplementationOnce(async () => {
-      vi.setSystemTime(turnedOffAt);
-      return { headers: replacedSessionCookies(), response: { status: true } };
-    });
-    prisma.user.updateMany.mockImplementationOnce((() => {
-      vi.setSystemTime(turnedOffAt + 60_000);
-      return Promise.resolve({ count: 1 });
-    }) as never);
-    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new Error("Redis down"));
+  // The retry ends exactly the sessions the sweep read, by id: a sign-in since then isn't among them, and no
+  // clocks are compared.
+  test("retries the sign-out for exactly the sessions the sweep read", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(
+      new UnrevokedSessionsError(["session_a", "session_b"])
+    );
 
     expect((await remove({ password: "Correct-horse-1", code: "123456" })).status).toBe(204);
 
-    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith(
-      expect.objectContaining({ cutoff: new Date(turnedOffAt).toISOString() })
-    );
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
+      userId: USER_ID,
+      sessionIds: ["session_a", "session_b"],
+      keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
+    });
   });
 
   test("queues no retry on an instance with no job consumer, and logs that none was scheduled", async () => {

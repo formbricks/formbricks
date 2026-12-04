@@ -68,7 +68,17 @@ vi.mock("@/modules/auth/lib/auth", () => ({
     },
   },
 }));
+/** Stands in for the real one: the sign-out read these sessions and couldn't revoke them. */
+const sessionRevocationErrors = vi.hoisted(() => ({
+  UnrevokedSessionsError: class UnrevokedSessionsError extends Error {
+    constructor(readonly sessionIds: string[]) {
+      super("Some sessions were not revoked");
+    }
+  },
+}));
+export const { UnrevokedSessionsError } = sessionRevocationErrors;
 vi.mock("@/modules/auth/lib/session-revocation", () => ({
+  UnrevokedSessionsError: sessionRevocationErrors.UnrevokedSessionsError,
   revokeUserSessionsExcept: mocks.revokeUserSessionsExcept,
   revokeSessionByToken: mocks.revokeSessionByToken,
   hashSessionToken: (token: string) => `sha256(${token})`,

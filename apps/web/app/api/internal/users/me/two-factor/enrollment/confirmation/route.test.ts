@@ -2,6 +2,7 @@ import {
   BACKUP_CODES,
   NEW_TOKEN,
   USER_ID,
+  UnrevokedSessionsError,
   betterAuthError,
   confirm,
   enabledUser,
@@ -426,49 +427,36 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     );
   });
 
-  // The retry ends the sessions that existed at the change, never the new one, named only by its hash.
+  // The retry ends the sessions the sweep read, never the new one, named only by its hash. When the read
+  // itself failed there is no set, and the retry ends every session but the new one.
   test("schedules a retry of the sign-out when it fails, keeping the new session", async () => {
     mocks.revokeUserSessionsExcept.mockRejectedValue(new Error("Redis down"));
-    const before = Date.now();
 
     await confirm({ code: "123456" });
 
     expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledTimes(1);
-    const [job] = mocks.enqueueTwoFactorSessionRevocationJob.mock.calls[0];
-    expect(job).toEqual({
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
       userId: USER_ID,
-      cutoff: expect.any(String),
+      sessionIds: null,
       keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
     });
-    expect(Date.parse(job.cutoff)).toBeGreaterThanOrEqual(before);
-    expect(Date.parse(job.cutoff)).toBeLessThanOrEqual(Date.now());
   });
 
-  // The first sweep ends every other session (it runs after the commit, whatever the clocks say); its
-  // retry runs later, so it ends only those created by the change: a sign-in since then met 2FA, and stays.
-  test("retries the sign-out for the sessions created by the time 2FA turned on", async () => {
-    const turnedOnAt = Date.parse("2026-12-03T12:00:00.000Z");
-    vi.useFakeTimers({ toFake: ["Date"] });
-    try {
-      vi.setSystemTime(turnedOnAt);
-      mocks.viewBackupCodes.mockImplementationOnce(async () => {
-        vi.setSystemTime(turnedOnAt + 60_000);
-        return { status: true, backupCodes: BACKUP_CODES };
-      });
-      mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new Error("Redis down"));
+  // A sign-in since the sweep met 2FA and isn't in the set the sweep read; no clocks are compared.
+  test("retries the sign-out for exactly the sessions the sweep read", async () => {
+    mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new UnrevokedSessionsError(["session_a"]));
 
-      await confirm({ code: "123456" });
-    } finally {
-      vi.useRealTimers();
-    }
+    await confirm({ code: "123456" });
 
     expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
       userId: USER_ID,
       keepSessionToken: NEW_TOKEN,
     });
-    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith(
-      expect.objectContaining({ cutoff: new Date(turnedOnAt).toISOString() })
-    );
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith({
+      userId: USER_ID,
+      sessionIds: ["session_a"],
+      keepSessionTokenHash: `sha256(${NEW_TOKEN})`,
+    });
   });
 
   test("does not schedule a retry when the sign-out succeeds", async () => {

@@ -421,39 +421,56 @@ describe("@formbricks/jobs queue helpers", () => {
   test("enqueues a two-factor sign-out retry with bounded backoff and an id per user and change", async () => {
     const data = {
       userId: "cm8cmpnjj000108jfdr9usr01",
-      cutoff: "2026-12-03T10:00:00.000Z",
+      sessionIds: ["session_a", "session_b"],
       keepSessionTokenHash: "a".repeat(64),
     };
     mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
 
     await enqueueTwoFactorSessionRevocationJob(data);
 
-    expect(mockQueueAdd).toHaveBeenCalledWith(JOB_NAMES.twoFactorSessionRevocation, data, {
-      attempts: 8,
-      backoff: { type: "exponential", delay: 10_000 },
-      jobId: `two-factor-sessions-cm8cmpnjj000108jfdr9usr01-${Date.parse(data.cutoff)}-${"a".repeat(16)}`,
-    });
+    const [name, payload, options] = mockQueueAdd.mock.calls[0] as [string, unknown, Record<string, unknown>];
+    expect([name, payload]).toEqual([JOB_NAMES.twoFactorSessionRevocation, data]);
+    expect(options).toMatchObject({ attempts: 8, backoff: { type: "exponential", delay: 10_000 } });
+    expect(options.jobId).toMatch(
+      /^two-factor-sessions-cm8cmpnjj000108jfdr9usr01-[\da-f]{8}(-[\da-f]{4}){3}-[\da-f]{12}$/
+    );
   });
 
-  // Two changes for one user can share a millisecond cutoff: neither retry may stand in for the other.
-  test("gives two-factor sign-out retries with the same cutoff but another kept session ids of their own", async () => {
-    const change = { userId: "cm8cmpnjj000108jfdr9usr01", cutoff: "2026-12-03T10:00:00.000Z" };
+  // An id from the payload would let a later change with the same sessions reuse the id of a failed job BullMQ
+  // kept, and the later job would be dropped.
+  test("gives every two-factor sign-out retry an id of its own, even for the same payload", async () => {
+    const data = {
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: ["session_a"],
+      keepSessionTokenHash: null,
+    };
     mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
 
-    await enqueueTwoFactorSessionRevocationJob({ ...change, keepSessionTokenHash: "a".repeat(64) });
-    await enqueueTwoFactorSessionRevocationJob({ ...change, keepSessionTokenHash: "b".repeat(64) });
-    await enqueueTwoFactorSessionRevocationJob({ ...change, keepSessionTokenHash: null });
+    await enqueueTwoFactorSessionRevocationJob(data);
+    await enqueueTwoFactorSessionRevocationJob(data);
 
     const jobIds = mockQueueAdd.mock.calls.map(([, , options]) => (options as { jobId?: string }).jobId);
-    expect(new Set(jobIds).size).toBe(3);
-    expect(jobIds[2]).toBe(`two-factor-sessions-${change.userId}-${Date.parse(change.cutoff)}-none`);
+    expect(new Set(jobIds).size).toBe(2);
+    expect(jobIds.join(" ")).not.toContain("session_a");
+  });
+
+  test("accepts a two-factor sign-out retry with no recorded sessions", async () => {
+    mockQueueAdd.mockResolvedValue({ id: "two-factor-sessions" });
+
+    await enqueueTwoFactorSessionRevocationJob({
+      userId: "cm8cmpnjj000108jfdr9usr01",
+      sessionIds: null,
+      keepSessionTokenHash: null,
+    });
+
+    expect(mockQueueAdd).toHaveBeenCalledTimes(1);
   });
 
   test("refuses a two-factor sign-out retry that carries a raw session token instead of its hash", async () => {
     await expect(
       enqueueTwoFactorSessionRevocationJob({
         userId: "cm8cmpnjj000108jfdr9usr01",
-        cutoff: "2026-12-03T10:00:00.000Z",
+        sessionIds: ["session_a"],
         keepSessionTokenHash: "raw-session-token",
       })
     ).rejects.toThrow();

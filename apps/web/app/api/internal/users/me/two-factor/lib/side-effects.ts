@@ -5,7 +5,11 @@ import { logger } from "@formbricks/logger";
 import type { TUserLocale } from "@formbricks/types/user";
 import { getJobsQueueingConfig } from "@/lib/jobs/config";
 import { loggableError } from "@/lib/utils/loggable-error";
-import { hashSessionToken, revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
+import {
+  UnrevokedSessionsError,
+  hashSessionToken,
+  revokeUserSessionsExcept,
+} from "@/modules/auth/lib/session-revocation";
 import { sendTwoFactorChangedEmail } from "@/modules/email/lib/account-security-emails";
 
 type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
@@ -18,21 +22,19 @@ type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
  * Sessions are enumerated from Postgres (`revokeUserSessionsExcept`), not with `auth.api.revokeOtherSessions`,
  * which reads the Redis `active-sessions` index and revokes nothing once that key is evicted. OAuth and MCP
  * grants and API keys are kept. When the new session's token is unknown, every session goes, this one too:
- * the user signs in again rather than an old session surviving. The first sweep ends every other session;
- * `changedAt`, when the change committed, bounds only its background retry (`signOutOtherSessions`).
+ * the user signs in again rather than an old session surviving. The sweep ends every other session, and its
+ * background retry the same sessions, named by id (`signOutOtherSessions`).
  */
 export const afterTwoFactorChange = async ({
   user,
   change,
   keepSessionToken,
-  changedAt,
 }: {
   user: TTwoFactorChangedUser;
   change: "enabled" | "disabled";
   keepSessionToken: string | null;
-  changedAt: Date;
 }): Promise<void> => {
-  const otherSessionsSignedOut = await signOutOtherSessions(user.id, keepSessionToken, change, changedAt);
+  const otherSessionsSignedOut = await signOutOtherSessions(user.id, keepSessionToken, change);
 
   // The email goes out after the response: the confirmation's answer carries the only copy of the backup
   // codes, and a slow mail server must not hold it until a proxy or the client gives up.
@@ -42,20 +44,19 @@ export const afterTwoFactorChange = async ({
 /**
  * Signs out every session of the user but `keepSessionToken` (every one when it is unknown), and says
  * whether it did. It never throws: a failure is logged by user id, and a background job retries the
- * sign-out for the sessions created by `cutoff`, the moment of the change. Also run on its own when a
- * confirmation or a removal can't tell whether 2FA changed, since signing the other sessions out is right
- * either way; the cutoff is then the moment that is found out.
+ * sign-out. Also run on its own when a confirmation or a removal can't tell whether 2FA changed, since
+ * signing the other sessions out is right either way.
  *
- * This first sweep takes no cutoff: it runs after the change committed, so it ends a password-only
- * sign-in that raced the turn-on whatever the replicas' clocks say (`repairStuckTwoFactorAfterHandler`
- * relies on that). It may also end a sign-in made in the milliseconds since, which then signs in again.
- * The retry runs later, after real sign-ins with the new setting, so only it needs the cutoff.
+ * The sessions are read once, after the change committed, so the set holds a password-only sign-in that
+ * raced the turn-on (`repairStuckTwoFactorAfterHandler` relies on that). It may also hold a sign-in made in
+ * the milliseconds since, which then signs in again. The retry revokes that same set by session id, so a
+ * sign-in after the sweep, which met the new setting, is never in it, and no clocks are compared. When the
+ * read itself failed there is no set, and the retry signs out every session but the kept one.
  */
 export const signOutOtherSessions = async (
   userId: string,
   keepSessionToken: string | null,
-  change: "enabled" | "disabled" | "unknown",
-  cutoff: Date = new Date()
+  change: "enabled" | "disabled" | "unknown"
 ): Promise<boolean> => {
   if (!keepSessionToken) {
     logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
@@ -70,25 +71,23 @@ export const signOutOtherSessions = async (
         ? "Other sessions were not signed out after a two-factor change of unknown outcome"
         : "Two-factor change committed but other sessions were not signed out"
     );
-    await scheduleSignOutRetry(userId, keepSessionToken, cutoff, change);
+    const sessionIds = error instanceof UnrevokedSessionsError ? error.sessionIds : null;
+    await scheduleSignOutRetry(userId, keepSessionToken, sessionIds, change);
     return false;
   }
 };
 
 /**
- * Hands the failed sign-out to a background job that retries it with backoff, for the sessions that existed
- * at `cutoff` and never the kept one (named by its hash, so no usable token is queued). The queue shares
- * Redis with the session store, so it can fail with it. An instance with no job consumer would only park
- * the job, so it isn't queued there. Either way that is logged by user id, and the sessions then end with
- * their expiry, as before the retry existed.
- *
- * `cutoff` is this replica's clock, and a session's `createdAt` the clock of whichever replica created it:
- * replica clocks are assumed to agree within the time a sign-in takes.
+ * Hands the failed sign-out to a background job that retries it with backoff, for the sessions the sweep
+ * read (`sessionIds`, row ids, which can't be used to sign in), and never the kept one (named by its hash,
+ * so no usable token is queued). The queue shares Redis with the session store, so it can fail with it. An
+ * instance with no job consumer would only park the job, so it isn't queued there. Either way that is
+ * logged by user id, and the sessions then end with their expiry, as before the retry existed.
  */
 const scheduleSignOutRetry = async (
   userId: string,
   keepSessionToken: string | null,
-  cutoff: Date,
+  sessionIds: string[] | null,
   change: "enabled" | "disabled" | "unknown"
 ): Promise<void> => {
   try {
@@ -97,7 +96,7 @@ const scheduleSignOutRetry = async (
     }
     await enqueueTwoFactorSessionRevocationJob({
       userId,
-      cutoff: cutoff.toISOString(),
+      sessionIds,
       keepSessionTokenHash: keepSessionToken ? hashSessionToken(keepSessionToken) : null,
     });
   } catch (error) {

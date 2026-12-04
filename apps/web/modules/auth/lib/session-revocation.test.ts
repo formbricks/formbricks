@@ -1,10 +1,15 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { getSessionTokensByUserId } from "@/modules/auth/lib/auth-session-repository";
 import {
+  getSessionTokensByIds,
+  getSessionTokensByUserId,
+  getSessionsByUserId,
+} from "@/modules/auth/lib/auth-session-repository";
+import {
+  UnrevokedSessionsError,
   hashSessionToken,
   retrySessionCacheCleanup,
+  revokeRecordedUserSessions,
   revokeSessionByToken,
-  revokeUserSessionsCreatedBy,
   revokeUserSessionsExcept,
 } from "@/modules/auth/lib/session-revocation";
 
@@ -15,6 +20,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/modules/auth/lib/auth-session-repository", () => ({
   getSessionTokensByUserId: vi.fn(),
+  getSessionTokensByIds: vi.fn(),
+  getSessionsByUserId: vi.fn(),
 }));
 
 vi.mock("@/modules/auth/lib/auth", () => ({
@@ -44,7 +51,10 @@ describe("revokeUserSessionsExcept", () => {
    * leave every revoked session still resolvable by `auth.api.getSession`.
    */
   test("revokes through Better Auth's adapter, so both session stores are cleared", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["token-a", "token-b"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "id-token-a", token: "token-a" },
+      { id: "id-token-b", token: "token-b" },
+    ]);
 
     const revoked = await revokeUserSessionsExcept({ userId: "user_1" });
 
@@ -53,7 +63,11 @@ describe("revokeUserSessionsExcept", () => {
   });
 
   test("spares the caller's own session", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["token-a", "keep-me", "token-b"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "id-token-a", token: "token-a" },
+      { id: "id-keep-me", token: "keep-me" },
+      { id: "id-token-b", token: "token-b" },
+    ]);
 
     const revoked = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: "keep-me" });
 
@@ -62,7 +76,7 @@ describe("revokeUserSessionsExcept", () => {
   });
 
   test("does not touch the adapter when the only session is the one being kept", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["keep-me"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([{ id: "id-keep-me", token: "keep-me" }]);
 
     const revoked = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: "keep-me" });
 
@@ -76,7 +90,10 @@ describe("revokeUserSessionsExcept", () => {
    * reach another user. These two pin that, because the opposite would be a real hole.
    */
   test("sweeps the caller too when no token is supplied", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["token-a", "token-b"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "id-token-a", token: "token-a" },
+      { id: "id-token-b", token: "token-b" },
+    ]);
 
     const revoked = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: undefined });
 
@@ -85,7 +102,10 @@ describe("revokeUserSessionsExcept", () => {
   });
 
   test("a token belonging to someone else spares nothing and reaches nothing", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["token-a", "token-b"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "id-token-a", token: "token-a" },
+      { id: "id-token-b", token: "token-b" },
+    ]);
 
     const revoked = await revokeUserSessionsExcept({
       userId: "user_1",
@@ -98,20 +118,38 @@ describe("revokeUserSessionsExcept", () => {
   });
 
   test("is a no-op for a user with no sessions", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue([]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([]);
 
     expect(await revokeUserSessionsExcept({ userId: "user_1" })).toBe(0);
     expect(mocks.deleteSessions).not.toHaveBeenCalled();
   });
 
   test("enumerates from Postgres, which is the store that always has every session", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["token-a"]);
+    vi.mocked(getSessionsByUserId).mockResolvedValue([{ id: "id-token-a", token: "token-a" }]);
 
     await revokeUserSessionsExcept({ userId: "user_1" });
 
     // Not `internalAdapter.listSessions`: under `secondaryStorage` that reads only the
     // `active-sessions-<userId>` Redis index and returns [] if it was evicted, revoking nothing.
-    expect(getSessionTokensByUserId).toHaveBeenCalledWith("user_1");
+    expect(getSessionsByUserId).toHaveBeenCalledWith("user_1");
+  });
+
+  // A two-factor change queues its retry for exactly this set, by id, so no token is queued.
+  test("names the sessions it read by id when the revocation fails", async () => {
+    vi.mocked(getSessionsByUserId).mockResolvedValue([
+      { id: "id-a", token: "token-a" },
+      { id: "id-keep", token: "keep-me" },
+    ]);
+    mocks.deleteSessions.mockRejectedValue(new Error("redis down"));
+
+    const error = await revokeUserSessionsExcept({ userId: "user_1", keepSessionToken: "keep-me" }).catch(
+      (thrown: unknown) => thrown
+    );
+
+    expect(error).toBeInstanceOf(UnrevokedSessionsError);
+    expect((error as UnrevokedSessionsError).sessionIds).toEqual(["id-a"]);
+    expect((error as Error).cause).toEqual(new Error("redis down"));
+    expect((error as Error).message).not.toContain("token-a");
   });
 });
 
@@ -137,59 +175,74 @@ describe("revokeSessionByToken", () => {
   });
 });
 
-describe("revokeUserSessionsCreatedBy", () => {
-  const cutoff = new Date("2026-12-03T10:00:00.000Z");
-
+describe("revokeRecordedUserSessions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.deleteSessions.mockResolvedValue(undefined);
   });
 
-  test("revokes only the sessions that existed at the cutoff", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "old-b"]);
+  // The retry's whole contract: exactly the recorded set, read by id, with no time comparison.
+  test("revokes exactly the sessions the change recorded", async () => {
+    vi.mocked(getSessionTokensByIds).mockResolvedValue(["old-a", "old-b"]);
 
     await expect(
-      revokeUserSessionsCreatedBy({ userId: "user_1", cutoff, keepSessionTokenHash: null })
+      revokeRecordedUserSessions({
+        userId: "user_1",
+        sessionIds: ["session_a", "session_b"],
+        keepSessionTokenHash: null,
+      })
     ).resolves.toBe(2);
 
-    expect(getSessionTokensByUserId).toHaveBeenCalledWith("user_1", { createdAtOrBefore: cutoff });
+    expect(getSessionTokensByIds).toHaveBeenCalledWith("user_1", ["session_a", "session_b"]);
+    expect(getSessionTokensByUserId).not.toHaveBeenCalled();
     expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "old-b"]);
   });
 
-  test("keeps the session whose token matches the kept hash", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "kept", "old-b"]);
+  test("never revokes the kept session, even if it is in the set", async () => {
+    vi.mocked(getSessionTokensByIds).mockResolvedValue(["old-a", "kept", "old-b"]);
 
     await expect(
-      revokeUserSessionsCreatedBy({
+      revokeRecordedUserSessions({
         userId: "user_1",
-        cutoff,
+        sessionIds: ["session_a", "session_kept", "session_b"],
         keepSessionTokenHash: hashSessionToken("kept"),
       })
     ).resolves.toBe(2);
 
     expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "old-b"]);
+  });
+
+  test("with no recorded set, revokes every session but the kept one", async () => {
+    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a", "kept", "new-b"]);
+
+    await expect(
+      revokeRecordedUserSessions({
+        userId: "user_1",
+        sessionIds: null,
+        keepSessionTokenHash: hashSessionToken("kept"),
+      })
+    ).resolves.toBe(2);
+
+    expect(getSessionTokensByIds).not.toHaveBeenCalled();
+    expect(mocks.deleteSessions).toHaveBeenCalledWith(["old-a", "new-b"]);
   });
 
   test("does nothing on a second run once the sessions are gone", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["kept"]);
+    vi.mocked(getSessionTokensByIds).mockResolvedValue([]);
 
     await expect(
-      revokeUserSessionsCreatedBy({
-        userId: "user_1",
-        cutoff,
-        keepSessionTokenHash: hashSessionToken("kept"),
-      })
+      revokeRecordedUserSessions({ userId: "user_1", sessionIds: ["session_a"], keepSessionTokenHash: null })
     ).resolves.toBe(0);
 
     expect(mocks.deleteSessions).not.toHaveBeenCalled();
   });
 
   test("lets a session-store failure propagate, so the job retries", async () => {
-    vi.mocked(getSessionTokensByUserId).mockResolvedValue(["old-a"]);
+    vi.mocked(getSessionTokensByIds).mockResolvedValue(["old-a"]);
     mocks.deleteSessions.mockRejectedValue(new Error("redis down"));
 
     await expect(
-      revokeUserSessionsCreatedBy({ userId: "user_1", cutoff, keepSessionTokenHash: null })
+      revokeRecordedUserSessions({ userId: "user_1", sessionIds: ["session_a"], keepSessionTokenHash: null })
     ).rejects.toThrow("redis down");
   });
 });

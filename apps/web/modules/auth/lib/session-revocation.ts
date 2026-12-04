@@ -4,7 +4,11 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
-import { getSessionTokensByUserId } from "@/modules/auth/lib/auth-session-repository";
+import {
+  getSessionTokensByIds,
+  getSessionTokensByUserId,
+  getSessionsByUserId,
+} from "@/modules/auth/lib/auth-session-repository";
 
 /**
  * Revoke every session a user holds except one, across BOTH session stores.
@@ -50,33 +54,63 @@ export const revokeUserSessionsExcept = async ({
   userId: string;
   keepSessionToken?: string;
 }): Promise<number> => {
-  const tokens = (await getSessionTokensByUserId(userId)).filter((token) => token !== keepSessionToken);
-  return await deleteUserSessionTokens(userId, tokens);
+  const sessions = (await getSessionsByUserId(userId)).filter(
+    (session) => session.token !== keepSessionToken
+  );
+  try {
+    return await deleteUserSessionTokens(
+      userId,
+      sessions.map((session) => session.token)
+    );
+  } catch (error) {
+    throw new UnrevokedSessionsError(
+      sessions.map((session) => session.id),
+      error
+    );
+  }
 };
+
+/**
+ * `revokeUserSessionsExcept` read the sessions but couldn't revoke them all. It names them by row id, which
+ * can't be used to sign in, so a caller can queue a retry for exactly that set; the message holds no id.
+ */
+export class UnrevokedSessionsError extends Error {
+  constructor(
+    readonly sessionIds: string[],
+    cause: unknown
+  ) {
+    super("Some sessions were not revoked", { cause });
+    this.name = "UnrevokedSessionsError";
+  }
+}
 
 /** SHA-256 of a session token, for naming a session where the token itself must not be stored. */
 export const hashSessionToken = (sessionToken: string): string =>
   createHash("sha256").update(sessionToken).digest("hex");
 
 /**
- * Revoke the sessions a user held at `cutoff`, except the one whose token hashes to `keepSessionTokenHash`.
- * A session created after the cutoff, such as a sign-in after a two-factor change, is kept. Idempotent: a
- * second run finds nothing left to revoke.
+ * Revokes the sessions a two-factor change recorded (`sessionIds`), never the one whose token hashes to
+ * `keepSessionTokenHash`. A session created since, such as a sign-in that met the new setting, isn't in the
+ * set, so it is kept without comparing clocks. With no recorded set (`null`: the change couldn't read its
+ * sessions), every session but the kept one goes, so a session from before the change can't survive; a
+ * sign-in made since then signs in again. Idempotent: a second run finds nothing left to revoke.
  *
  * @returns the number of sessions revoked.
  */
-export const revokeUserSessionsCreatedBy = async ({
+export const revokeRecordedUserSessions = async ({
   userId,
-  cutoff,
+  sessionIds,
   keepSessionTokenHash,
 }: {
   userId: string;
-  cutoff: Date;
+  sessionIds: string[] | null;
   keepSessionTokenHash: string | null;
 }): Promise<number> => {
-  const tokens = (await getSessionTokensByUserId(userId, { createdAtOrBefore: cutoff })).filter(
-    (token) => keepSessionTokenHash === null || hashSessionToken(token) !== keepSessionTokenHash
-  );
+  const tokens = (
+    sessionIds === null
+      ? await getSessionTokensByUserId(userId)
+      : await getSessionTokensByIds(userId, sessionIds)
+  ).filter((token) => keepSessionTokenHash === null || hashSessionToken(token) !== keepSessionTokenHash);
   return await deleteUserSessionTokens(userId, tokens);
 };
 

@@ -102,14 +102,16 @@ export const ZAttachmentExportReconcileJobData = ZGlobalScopeJobData;
 export type TAttachmentExportReconcileJobData = TGlobalScopeJobData;
 
 /**
- * Signs out a user's sessions that existed when a two-factor change committed, after the synchronous
- * sign-out failed (ENG-1825). The kept session is named by its SHA-256, so no usable token sits in Redis.
+ * Signs out the sessions a two-factor change read after it committed, after the synchronous sign-out failed
+ * (ENG-1825). Sessions are named by row id and the kept one by its SHA-256, so no usable token sits in Redis.
  */
 export const ZTwoFactorSessionRevocationJobData = z.object({
   userId: z.string().min(1),
-  // When the change committed: sessions created after it, such as a new sign-in, are kept.
-  cutoff: z.iso.datetime(),
-  // The session the change kept, or null when it kept none and every earlier session goes.
+  // The sessions to sign out, by row id: a session created since, such as a new sign-in, isn't among them.
+  // `null` when the change couldn't read them; then every session but the kept one goes. The bound only
+  // keeps a payload finite: no account holds that many live sessions.
+  sessionIds: z.array(z.string().min(1).max(64)).max(10_000).nullable(),
+  // The session the change kept, never signed out; null when it kept none.
   keepSessionTokenHash: z
     .string()
     .regex(/^[0-9a-f]{64}$/)

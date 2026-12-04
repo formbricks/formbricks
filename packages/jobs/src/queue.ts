@@ -321,15 +321,9 @@ export const enqueueAttachmentExportJob = async (
 };
 
 /**
- * How much of the kept session's hash the job id carries: enough to tell apart two changes in one millisecond, while
- * the logs that print job ids never hold an identifier of the whole session.
- */
-const KEPT_SESSION_ID_LENGTH = 16;
-
-/**
- * Enqueues the retry of a two-factor change's sign-out. The job id is derived from the user, the change's cutoff
- * and the session it kept (BullMQ rejects `:` in custom ids), so a second enqueue for the same change is a no-op,
- * and another change gets a job of its own, even one whose cutoff falls in the same millisecond.
+ * Enqueues the retry of a two-factor change's sign-out, once per change, under an id of its own (BullMQ rejects `:`
+ * in custom ids). An id derived from the payload would let a change reuse the id of an earlier one whose job was
+ * kept after it failed, and BullMQ would then drop the new job. The id names the user, never a session.
  */
 export const enqueueTwoFactorSessionRevocationJob = async (
   data: TTwoFactorSessionRevocationJobData
@@ -337,7 +331,7 @@ export const enqueueTwoFactorSessionRevocationJob = async (
   try {
     return await enqueueBackgroundJob(JOB_NAMES.twoFactorSessionRevocation, data, {
       ...TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
-      jobId: `two-factor-sessions-${data.userId}-${Date.parse(data.cutoff)}-${data.keepSessionTokenHash?.slice(0, KEPT_SESSION_ID_LENGTH) ?? "none"}`,
+      jobId: `two-factor-sessions-${data.userId}-${crypto.randomUUID()}`,
     });
   } catch (error) {
     logger.error(
