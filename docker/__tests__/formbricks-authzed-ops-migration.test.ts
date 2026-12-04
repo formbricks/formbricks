@@ -310,6 +310,26 @@ x-environment: &environment
     expect(existsSync(`${composePath}${backupSuffix}`)).toBe(status === 0);
   });
 
+  // The file is still the interrupted rewrite when checked, and is saved while the 6.2 file goes back.
+  test("after an interrupted run, keeps a file saved while it restores the 6.2 file, and stops", () => {
+    const original = asReleased62(template());
+    const composePath = writeCompose(template());
+    writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
+    const saved = "# saved during the restore\n";
+
+    const result = migrateAuthzedOpsEnvironment(
+      composePath,
+      "stub",
+      `cksum() { [[ -e '${composePath}' ]] || printf '# saved during the restore\\n' > '${composePath}'; command cksum "$@"; }`
+    );
+
+    expect(result.status).toBe(3);
+    expect(result.stdout).toContain(`${composePath} changed while the update checked it`);
+    expect(result.stdout).toContain(`Keep the version you want as ${composePath}`);
+    expect(readFileSync(composePath, "utf8")).toBe(saved);
+    expect(readFileSync(`${composePath}${backupSuffix}.unchecked`, "utf8")).toBe(original);
+  });
+
   test("after an interrupted run, leaves a file changed since alone and stops", () => {
     const original = asReleased62(template());
     const edited = `${template()}# edited by hand\n`;

@@ -1669,21 +1669,53 @@ restore_unedited_compose_files() {
 # while it does so. The target is renamed aside before its checksum is read, so a later save lands in a new file at
 # the target's path, and the restored file is linked into place only while that path is free. Returns 0 when it
 # restored the file, 2 when the restore failed, and 4 when the file was saved since and stays as saved.
+# On a filesystem without hard links, a plain rename onto a still-free path takes the link's place.
 restore_compose_file_if_unedited() {
   local target="$1" backup="$2" expected="$3"
   local aside="${target}.restore-check.$$" temp="${target}.restore.tmp"
   local saved="❌ $target changed while the update checked it, so the update left it as you saved it. The file from before the update is $backup."
+  local failed="❌ Could not restore $target. Restore it from $backup by hand."
   if [[ -z "$expected" ]]; then
     echo "❌ The update could not tell whether $target changed while it checked it, so it left the file as it is. The file from before the update is $backup."
     return 4
   fi
+  # Staged before the target is set aside, so the path is free only as long as a rename and a link take.
+  rm -f "$temp"
+  if ! cp -p "$backup" "$temp"; then
+    rm -f "$temp"
+    echo "$failed"
+    return 2
+  fi
+  # Interrupted while the target is set aside: put it back, unless a save has taken its place.
+  local previous_traps
+  previous_traps="$(trap -p INT TERM)"
+  # shellcheck disable=SC2064 # the paths are fixed now, on purpose
+  trap "[[ -e $(printf '%q' "$target") ]] || mv $(printf '%q' "$aside") $(printf '%q' "$target"); rm -f $(printf '%q' "$temp"); exit 130" INT TERM
+  local status=0
+  restore_set_aside_compose_file "$target" "$backup" "$expected" "$aside" "$temp" "$saved" "$failed" || status=$?
+  trap - INT TERM
+  [[ -n "$previous_traps" ]] && eval "$previous_traps"
+  return "$status"
+}
+
+# Puts <file> at <target> only while nothing else is there: a hard link, which fails on an existing target, or a
+# rename onto a still-free path where the filesystem refuses hard links.
+place_compose_file_if_free() {
+  ln "$1" "$2" 2>/dev/null || { [[ ! -e "$2" ]] && mv "$1" "$2"; }
+}
+
+# The part of restore_compose_file_if_unedited that runs with the target set aside, under its trap.
+restore_set_aside_compose_file() {
+  local target="$1" backup="$2" expected="$3" aside="$4" temp="$5" saved="$6" failed="$7"
   if ! mv "$target" "$aside"; then
-    echo "❌ Could not restore $target. Restore it from $backup by hand."
+    rm -f "$temp"
+    echo "$failed"
     return 2
   fi
   if [[ "$(cksum <"$aside" 2>/dev/null)" != "$expected" ]]; then
+    rm -f "$temp"
     # The operator's save: back into place, unless a newer one has taken the path meanwhile.
-    if ln "$aside" "$target" 2>/dev/null || { [[ ! -e "$target" ]] && mv "$aside" "$target"; }; then
+    if place_compose_file_if_free "$aside" "$target"; then
       rm -f "$aside"
       echo "$saved"
     else
@@ -1692,8 +1724,7 @@ restore_compose_file_if_unedited() {
     return 4
   fi
   # Still the rewrite: the backup goes in, unless a save has taken the path since the rename.
-  if cp -p "$backup" "$temp" &&
-    { ln "$temp" "$target" 2>/dev/null || { [[ ! -e "$target" ]] && mv "$temp" "$target"; }; }; then
+  if place_compose_file_if_free "$temp" "$target"; then
     rm -f "$temp" "$aside"
     echo "   Restored $target from $backup."
     return 0
@@ -1704,8 +1735,12 @@ restore_compose_file_if_unedited() {
     echo "$saved"
     return 4
   fi
-  mv "$aside" "$target"
-  echo "❌ Could not restore $target. Restore it from $backup by hand."
+  if place_compose_file_if_free "$aside" "$target"; then
+    rm -f "$aside"
+    echo "$failed"
+  else
+    echo "❌ Could not restore $target, or put back the version this update wrote, which is $aside. Restore $target from $backup by hand."
+  fi
   return 2
 }
 
@@ -2750,7 +2785,7 @@ update_formbricks() {
       local restore_status=0
       restore_compose_file_if_unedited docker-compose.yml "$authzed_ops_rewrite_backup" "$authzed_ops_rewrite_cksum" ||
         restore_status=$?
-      [[ $restore_status -eq 4 ]] && echo "   Reconcile the two, then run the update again."
+      [[ $restore_status -eq 4 ]] && echo "   Reconcile the files above, then run the update again."
     fi
     exit "$check_status"
   fi

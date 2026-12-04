@@ -72,7 +72,8 @@ describe("restore_compose_file_if_unedited", () => {
   // The save lands after the file was checked and before the backup goes in: the old compare-then-copy lost it.
   test("keeps a save made while it restores the file", () => {
     const result = restore(
-      `cp() { [[ "$1" == "-p" && "$2" == docker-compose.yml.before ]] && printf '%s' "$SAVED_TEXT" > docker-compose.yml; command cp "$@"; }; SAVED_TEXT='${SAVED}'`
+      `cksum() { [[ -e docker-compose.yml ]] || printf '%s' "$SAVED_TEXT" > docker-compose.yml; command cksum "$@"; }; SAVED_TEXT='${SAVED}'`,
+      'command cksum <<<"$REWRITE_TEXT"'
     );
 
     expect(result.status).toBe("4");
@@ -94,6 +95,15 @@ describe("restore_compose_file_if_unedited", () => {
     const [aside] = leftovers();
     expect(result.stdout).toContain(`the one before it is ${aside}`);
     expect(readFileSync(join(dir, aside), "utf8")).toBe(SAVED);
+  });
+
+  // Stopped while the file is set aside: it goes back, so the update never leaves the project without it.
+  test("puts the file back when interrupted while it is set aside", () => {
+    const result = restore(`cksum() { [[ -e docker-compose.yml ]] || kill -TERM $$; command cksum "$@"; }`, 'command cksum <<<"$REWRITE_TEXT"');
+
+    expect(result.status).toBeUndefined();
+    expect(compose()).toBe(REWRITE);
+    expect(leftovers()).toEqual([]);
   });
 
   test("leaves the file alone when the rewrite's checksum is unknown", () => {
