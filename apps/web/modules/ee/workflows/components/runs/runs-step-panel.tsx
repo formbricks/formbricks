@@ -11,12 +11,13 @@ import {
   WorkflowPanelCollapseButton,
   WorkflowPanelPill,
 } from "@/modules/ee/workflows/components/workflow-side-panel";
+import { getWorkflowRunStatusBadge } from "@/modules/ee/workflows/lib/display";
 import { getNodeRegistryEntry } from "@/modules/ee/workflows/lib/node-registry";
-import type { TRunDetailBadge, TRunDetailRow } from "@/modules/ee/workflows/lib/run-detail-rows";
+import type { TRunDetailRow } from "@/modules/ee/workflows/lib/run-detail-rows";
 import { formatRunTime } from "@/modules/ee/workflows/lib/runs-view";
 import type { TWorkflowRunDetail } from "@/modules/ee/workflows/types";
 import { Button } from "@/modules/ui/components/button";
-import { RunDetailRow } from "./run-detail-steps";
+import { RunDetailRow, getRunDetailBadge } from "./run-detail-steps";
 import { RunStepsBody } from "./run-steps-body";
 import { RunSummarySection } from "./run-summary-section";
 import { TestRunNotice } from "./workflow-run-detail-drawer";
@@ -198,18 +199,6 @@ const RunOverview = (props: Readonly<RunsStepPanelProps>) => {
   );
 };
 
-const STEP_DOT: Partial<Record<TRunDetailBadge, "success" | "error" | "gray">> = {
-  succeeded: "success",
-  sent: "success",
-  would_send: "success",
-  would_call: "success",
-  would_create: "success",
-  failed: "error",
-  delivery_failed: "error",
-  not_taken: "gray",
-  skipped: "gray",
-};
-
 /**
  * The collapsed right panel (review point 5): a pill at the run canvas's top-right with the selected
  * step (or the run) and its result as a dot, and the expand button.
@@ -234,7 +223,7 @@ export const RunsStepPill = ({
   const entry = node ? getNodeRegistryEntry(node) : null;
   if (node && entry) {
     const row = rows?.find((candidate) => candidate.kind !== "trigger" && candidate.stepId === node.id);
-    const stepDot = row && row.kind !== "trigger" ? STEP_DOT[row.badge] : undefined;
+    const stepDot = row && row.kind !== "trigger" ? getRunDetailBadge(row.badge, t).type : undefined;
     const status = node.id === definition?.trigger?.id ? "success" : stepDot;
     return (
       <WorkflowPanelPill
@@ -246,8 +235,7 @@ export const RunsStepPill = ({
       />
     );
   }
-  let runStatus: "success" | "error" | undefined;
-  if (run) runStatus = run.status === "failed" ? "error" : "success";
+  const runStatus = run ? getWorkflowRunStatusBadge(run.status, t).type : undefined;
   return (
     <WorkflowPanelPill
       side="right"
