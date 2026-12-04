@@ -161,9 +161,20 @@ const refreshWorkspace = async (
       responseMessage: workspaceResponse.error.message,
     });
   }
+  // The 60 s recovery check's fetch can come back after a newer setup moved to another workspace.
+  const current = config.peek();
+  if (current?.workspaceId !== target.workspaceId || current.appUrl !== target.appUrl) {
+    return err({
+      code: "network_error",
+      message: "Error fetching workspace state",
+      status: 500,
+      url: environmentUrl(target),
+      responseMessage: "Setup moved on",
+    });
+  }
   const workspace = workspaceResponse.data;
   logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
-  config.update({ ...config.get(), workspace });
+  config.update({ ...current, workspace });
   return okVoid();
 };
 

@@ -242,6 +242,26 @@ describe("setup failures (ENG-7620 #4)", () => {
     expect(harness.events("formbricks_setup_successful")).toEqual([{ workspaceId: WORKSPACE_ID }]);
   });
 
+  test("a setup for another workspace while the 60 s check's refresh is out keeps its own workspace", async () => {
+    const harness = await createHarness();
+    harness.route(isEnvironmentRequest, () => "network");
+    harness.start({ saved: makeSavedData({ workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }) }) });
+    await harness.run("setup", SETUP, 60_000);
+    harness.route(isEnvironmentRequest, () => "hang");
+    await harness.advance(60_000);
+    const checkRefresh = harness.requests(isEnvironmentRequest).at(-1);
+
+    const otherWorkspace = makeWorkspaceState({ surveys: [makeSurvey({ id: "survey-2" })] });
+    harness.route(isEnvironmentRequest, () => ({ status: 200, body: environmentBody(otherWorkspace) }));
+    expect(await harness.run("setup", { ...SETUP, workspaceId: "workspace-2" })).toMatchObject({ ok: true });
+    harness.respond(checkRefresh?.id ?? "", OK);
+    await harness.settle();
+
+    expect(await harness.run("track", { code: "checkout" })).toMatchObject({ ok: true });
+    expect(harness.shownSurveyIds()).toEqual(["survey-2"]);
+    expect(harness.lastSaved()).toMatchObject({ workspaceId: "workspace-2", workspace: otherWorkspace });
+  });
+
   test("while the refresh keeps failing, the 60 s check keeps trying every minute", async () => {
     const harness = await createHarness();
     harness.route(isEnvironmentRequest, () => "network");
