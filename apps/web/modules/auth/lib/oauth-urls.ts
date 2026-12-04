@@ -1,33 +1,24 @@
 import "server-only";
 import { AUTH_URL } from "@/lib/constants";
 import { env } from "@/lib/env";
+import { trimTrailingSlashes } from "@/lib/utils/strings";
 
 const DEFAULT_WEBAPP_URL = "http://localhost:3000";
 const AUTH_BASE_PATH = "/api/auth";
 const MCP_RESOURCE_PATH = "/api/mcp";
 const MCP_PROTECTED_RESOURCE_METADATA_PATH = "/.well-known/oauth-protected-resource/api/mcp";
 
-// A reverse scan, not `replace(/\/+$/, "")`: that pattern is greedy and unanchored at the start, so
-// on a run of N slashes the engine retries from every offset — O(N^2). Only ever fed configured
-// values here (WEBAPP_URL / BETTER_AUTH_URL / NEXTAUTH_URL), so this is not the reachable case that
-// better-auth-path-label.ts fixes — it is the same shape, kept off the codebase for good.
-const trimTrailingSlash = (value: string): string => {
-  let end = value.length;
-  while (end > 0 && value[end - 1] === "/") end--;
-  return value.slice(0, end);
-};
-
 const normalizeConfiguredUrl = (value: string | undefined, fallback = DEFAULT_WEBAPP_URL): URL => {
   const configured = value?.trim() || fallback;
   const url = new URL(configured);
   url.hash = "";
   url.search = "";
-  url.pathname = trimTrailingSlash(url.pathname);
+  url.pathname = trimTrailingSlashes(url.pathname);
   return url;
 };
 
 const appendPath = (base: URL, path: string): string => {
-  const basePath = trimTrailingSlash(base.pathname);
+  const basePath = trimTrailingSlashes(base.pathname);
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   const alreadyEndsWithPath = basePath === normalizedPath || basePath.endsWith(normalizedPath);
   const pathname = alreadyEndsWithPath ? basePath : `${basePath}${normalizedPath}`;

@@ -12,6 +12,18 @@ export const sanitizeString = (str: string, delimiter: string = "_", length: num
   return str.replace(/[^0-9a-zA-Z\-._]+/g, delimiter).substring(0, length);
 };
 
+/**
+ * The value without its trailing slashes, in one reverse scan.
+ *
+ * Not `replace(/\/+$/, "")`: that pattern is greedy and unanchored at the start, so on a run of N slashes the
+ * engine retries from every offset and backtracks the whole run each time, O(N^2).
+ */
+export const trimTrailingSlashes = (value: string): string => {
+  let end = value.length;
+  while (end > 0 && value[end - 1] === "/") end--;
+  return value.slice(0, end);
+};
+
 export const isCapitalized = (str: string) => str.charAt(0) === str.charAt(0).toUpperCase();
 
 export const startsWithVowel = (str: string): boolean => {
