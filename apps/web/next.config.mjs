@@ -219,8 +219,8 @@ const nextConfig = {
         headers: [{ key: "Content-Security-Policy", value: ASSET_PATH_CSP }],
       },
       {
-        // Surveys (/s/*) and contact survey links (/c/*) are embedded in iframes on any domain.
-        source: "/((?!s/|c/).*)",
+        // Surveys (/s/*), contact survey links (/c/*) and invite links (/i/*) are embedded in iframes on any domain.
+        source: "/((?!s/|c/|i/).*)",
         headers: [
           {
             key: "X-Frame-Options",

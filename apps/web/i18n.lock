@@ -906,6 +906,9 @@ checksums:
     s/create_your_own: 27976ec69029d6dd52d146a9b5765bc6
     s/enter_pin: 90bccdc2e51ee2550842287d1f02c999
     s/error_description: 715507c66ed2cf8908ff5749e473511c
+    s/invite_link_invalid: 11caee4f75bfd3c2fcbbef4501dc63bc
+    s/invite_link_revoked: 945fd802f2dff4642d8e5c26aea4fb72
+    s/invite_link_revoked_heading: c869b3e8f50b81feb5370490423ef635
     s/just_curious: d5e5c40e97fcfdab563707ab0de10862
     s/link_invalid: bd63a73fa5eecad2dfd0687cfed02114
     s/link_not_valid: 207db961156ccd178de206c9b600a37f
@@ -2884,6 +2887,13 @@ checksums:
     workspace/embedded_data/privacy_not_stored: 9f9036aed04ee00a5f1c6fd02ef9a6af
     workspace/embedded_data/privacy_query_removed: c92a007aed2adc08855242aeab0529d8
     workspace/embedded_data/promote_needs_save: 758adaf451f48ad9d1bf3ec121078347
+    workspace/embedded_data/public_value: a12b88ba0a0da50c4bfc87ba58b0646d
+    workspace/embedded_data/public_value_in_logic: c94f80e6be0e93d966e6cd8c8b7496be
+    workspace/embedded_data/public_value_in_recall: 8096fa903f048175d8e0ee7e20552089
+    workspace/embedded_data/public_value_in_recall_ending: edcdd449aa21e0238a4d4ed10c357ffe
+    workspace/embedded_data/public_value_in_recall_welcome: 544d645d405a30f13adfa38217385cc7
+    workspace/embedded_data/public_value_in_show_if: 2d30e24cabfffadd9020e29b0751c580
+    workspace/embedded_data/public_value_in_start_logic: ed4bcbc0c6d9fee70da2cf757a6bc14a
     workspace/embedded_data/remove_field_title: 1861221f6b95e799ca97c69b2dd15bd0
     workspace/embedded_data/remove_local_field_text: 1140835a518e3a49df2279ae74e42e0b
     workspace/embedded_data/search_library: 4dcb77319f119513a4c7fd6c4217556f

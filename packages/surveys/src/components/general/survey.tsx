@@ -252,6 +252,7 @@ export function Survey({
   singleUseId,
   singleUseResponseId,
   pinAuthToken,
+  inviteToken,
   isWebEnvironment = true,
   getRecaptchaToken,
   isSpamProtectionEnabled,
@@ -278,10 +279,18 @@ export function Survey({
   const surveyState = useMemo(() => {
     if (appUrl && workspaceId) {
       if (mode === "inline") {
-        return new SurveyState(survey.id, singleUseId, singleUseResponseId, userId, contactId, pinAuthToken);
+        return new SurveyState(
+          survey.id,
+          singleUseId,
+          singleUseResponseId,
+          userId,
+          contactId,
+          pinAuthToken,
+          inviteToken
+        );
       }
 
-      return new SurveyState(survey.id, null, null, userId, contactId, pinAuthToken);
+      return new SurveyState(survey.id, null, null, userId, contactId, pinAuthToken, inviteToken);
     }
     return null;
   }, [
@@ -294,6 +303,7 @@ export function Survey({
     singleUseResponseId,
     contactId,
     pinAuthToken,
+    inviteToken,
   ]);
 
   // Update the responseQueue to use the stored responseId
@@ -683,6 +693,7 @@ export function Survey({
       {
         ...params,
         pinAuthToken: surveyState?.pinAuthToken,
+        inviteToken: surveyState?.inviteToken,
         singleUseId: surveyState?.singleUseId,
         url: getWebSurveyMeta().url,
       }

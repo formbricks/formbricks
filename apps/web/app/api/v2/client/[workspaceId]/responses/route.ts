@@ -5,6 +5,13 @@ import { InvalidInputError, UniqueConstraintError } from "@formbricks/types/erro
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
 import { isPlainRecord, pickAutoCapturedResponseMeta } from "@formbricks/types/responses";
 import { findRecentDuplicateResponse } from "@/app/api/client/[workspaceId]/responses/lib/duplicate-response";
+import {
+  checkSurveyInviteCreate,
+  continueSurveyInviteResponse,
+  getSurveyInviteResponseContactId,
+  surveyInviteRefusalResponse,
+  toSurveyInviteGateSurvey,
+} from "@/app/api/client/[workspaceId]/responses/lib/survey-invite";
 import { checkSurveyValidity } from "@/app/api/v2/client/[workspaceId]/responses/lib/utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
 import { parseAndValidateJsonBody } from "@/app/lib/api/parse-and-validate-json-body";
@@ -24,6 +31,11 @@ import { getOpenedByCreativeMeta } from "@/modules/ee/creatives/lib/attribution"
 import { getIsContactsEnabled } from "@/modules/ee/license-check/lib/utils";
 import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { validateClientFileUploads } from "@/modules/storage/utils";
+import {
+  SurveyInviteResponseExistsError,
+  SurveyInviteWriteRefusedError,
+  overlaySurveyInviteEmbeddedData,
+} from "@/modules/survey-invites/lib/response-writes";
 import { createResponseWithQuotaEvaluation } from "./lib/response";
 import { TResponseInputV2, ZResponseInputV2 } from "./types/response";
 
@@ -74,9 +86,10 @@ const parseAndValidateResponseInput = async (
 
 const getContactsDisabledResponse = async (
   workspaceId: string,
-  contactId: string | null | undefined
+  { contactId, inviteToken }: Pick<TResponseInputV2, "contactId" | "inviteToken">
 ): Promise<Response | null> => {
-  if (!contactId) {
+  // With an invite token, a contact is the gate's 400: the invite page never sends one.
+  if (!contactId || inviteToken != null) {
     return null;
   }
 
@@ -92,9 +105,12 @@ const validateResponseSubmission = async (
   workspaceId: string,
   responseInputData: TResponseInputV2,
   survey: TResponseSurvey,
-  invalidCalElementId: string | undefined
+  invalidCalElementId: string | undefined,
+  viaSurveyInvite: boolean
 ): Promise<Response | null> => {
-  const surveyCheckResult = await checkSurveyValidity(survey, workspaceId, responseInputData);
+  const surveyCheckResult = await checkSurveyValidity(survey, workspaceId, responseInputData, {
+    viaSurveyInvite,
+  });
   if (surveyCheckResult) {
     return surveyCheckResult;
   }
@@ -161,7 +177,7 @@ const createResponseForRequest = async ({
   responseInputData: TResponseInputV2;
   country: string | undefined;
   ingestFlags: readonly TIngestFlag[];
-}): Promise<TResponseWithQuotaFull | Response> => {
+}): Promise<TResponseWithQuotaFull | Response | SurveyInviteResponseExistsError> => {
   const userAgent = request.headers.get("user-agent") || undefined;
   const agent = new UAParser(userAgent);
 
@@ -213,6 +229,10 @@ const createResponseForRequest = async ({
       return responses.conflictResponse(error.message, undefined, true);
     }
 
+    // Decided again under the invite's lock: refused, or another create made the invite's response first.
+    if (error instanceof SurveyInviteWriteRefusedError) return surveyInviteRefusalResponse(error.access);
+    if (error instanceof SurveyInviteResponseExistsError) return error;
+
     const response = getUnexpectedPublicErrorResponse();
     reportApiError({
       request,
@@ -221,6 +241,85 @@ const createResponseForRequest = async ({
     });
     return response;
   }
+};
+
+type TSurveyInviteCheck = Awaited<ReturnType<typeof checkSurveyInviteCreate>>;
+type TAllowedSurveyInviteCheck = Exclude<TSurveyInviteCheck, { response: Response }>;
+
+/** The gate's decision for a create that carries an invite token (ADR 0071), or null without one. */
+const getSurveyInviteCheck = async (
+  inviteToken: string | undefined,
+  survey: TResponseSurvey,
+  workspaceId: string,
+  responseInputData: TResponseInputV2
+): Promise<TSurveyInviteCheck | null> =>
+  inviteToken === undefined
+    ? null
+    : checkSurveyInviteCreate({
+        token: inviteToken,
+        survey,
+        workspaceId,
+        carriesIdentity: Boolean(responseInputData.contactId || responseInputData.singleUseId),
+      });
+
+/** The invite's Embedded Data over the browser's, in place on the input; the browser's alone without one. */
+const overlayInviteEmbeddedData = (
+  survey: TResponseSurvey,
+  inviteCheck: TAllowedSurveyInviteCheck | null,
+  responseInputData: TResponseInputV2,
+  flags: readonly TIngestFlag[]
+): { flags: TIngestFlag[]; heldKeys: Set<string> } => {
+  if (!inviteCheck) return { flags: [...flags], heldKeys: new Set<string>() };
+  const overlaid = overlaySurveyInviteEmbeddedData(survey, inviteCheck.invite, {
+    data: responseInputData.data,
+    flags,
+  });
+  responseInputData.data = overlaid.data;
+  return { flags: overlaid.flags, heldKeys: overlaid.heldKeys };
+};
+
+/**
+ * A create the gate let through with an invite: one for an unfinished response continues it; otherwise
+ * the input gets the invite's contact and is tied to the invite, which the transaction claims.
+ */
+const prepareSurveyInviteCreate = async (
+  inviteCheck: TAllowedSurveyInviteCheck,
+  survey: TResponseSurvey,
+  workspaceId: string,
+  responseInputData: TResponseInputV2,
+  continueInvite: (invite: { id: string }, responseId: string) => Promise<Response>
+): Promise<Response | null> => {
+  if (inviteCheck.continuesResponseId) {
+    return continueInvite(inviteCheck.invite, inviteCheck.continuesResponseId);
+  }
+  responseInputData.contactId = await getSurveyInviteResponseContactId(inviteCheck.invite, workspaceId);
+  responseInputData.surveyInvite = {
+    inviteId: inviteCheck.invite.id,
+    survey: toSurveyInviteGateSurvey(survey),
+  };
+  return null;
+};
+
+/**
+ * Same fold as the v1 endpoint (ENG-1147): a scanner's click-time check and the contact's own click submit
+ * identical answers seconds apart, and the second gets the first one's id. An invite needs none: it has one
+ * response, which a second create continues.
+ */
+const foldDuplicateSubmission = async (
+  survey: TResponseSurvey,
+  responseInputData: TResponseInputV2
+): Promise<Response | null> => {
+  const duplicate = await findRecentDuplicateResponse({
+    surveyId: survey.id,
+    surveyType: survey.type,
+    contactId: responseInputData.contactId,
+    data: responseInputData.data,
+    finished: responseInputData.finished,
+    calBookings: responseInputData.calBookings,
+  });
+  if (!duplicate) return null;
+  logger.info({ surveyId: survey.id, responseId: duplicate.id }, "Folded duplicate response submission");
+  return responses.successResponse({ id: duplicate.id, ...createQuotaFullObject() }, true);
 };
 
 export const OPTIONS = async (): Promise<Response> => {
@@ -251,11 +350,11 @@ export const POST = async (request: Request, context: Context): Promise<Response
   const { responseInputData } = validatedInput;
   const country = resolveResponseCountry(responseInputData.meta?.country, request.headers);
 
+  // A survey invite's link (ADR 0071). `null` is what the survey sends when there is none.
+  const inviteToken = responseInputData.inviteToken ?? undefined;
+
   try {
-    const contactsDisabledResponse = await getContactsDisabledResponse(
-      workspaceId,
-      responseInputData.contactId
-    );
+    const contactsDisabledResponse = await getContactsDisabledResponse(workspaceId, responseInputData);
     if (contactsDisabledResponse) {
       return contactsDisabledResponse;
     }
@@ -264,6 +363,9 @@ export const POST = async (request: Request, context: Context): Promise<Response
     if (!survey) {
       return responses.notFoundResponse("Survey", responseInputData.surveyId, true);
     }
+
+    const inviteCheck = await getSurveyInviteCheck(inviteToken, survey, workspaceId, responseInputData);
+    if (inviteCheck && "response" in inviteCheck) return inviteCheck.response;
 
     // The Embedded Data ingest contract (ENG-1845), re-run server-side because this endpoint is
     // public and the renderer's filtering is never trusted. It has to precede
@@ -274,41 +376,52 @@ export const POST = async (request: Request, context: Context): Promise<Response
     // The same step splits a Cal element's booking record out of `data` (the stored answer stays the
     // string "booked").
     const ingestResult = applyIngestContractToResponseInput(survey, responseInputData);
+    // An invite's Embedded Data wins over the browser's and the link's (ADR 0072), so validation and quotas
+    // see the invite's values.
+    const embedded = overlayInviteEmbeddedData(survey, inviteCheck, responseInputData, ingestResult.flags);
 
     const validationResponse = await validateResponseSubmission(
       workspaceId,
       responseInputData,
       survey,
-      ingestResult.invalidCalElementId
+      ingestResult.invalidCalElementId,
+      inviteCheck !== null
     );
     if (validationResponse) {
       return validationResponse;
     }
 
-    // Same fold as the v1 endpoint (ENG-1147): a scanner's click-time check and the contact's own
-    // click submit identical answers seconds apart, and the second gets the first one's id.
-    const duplicate = await findRecentDuplicateResponse({
-      surveyId: survey.id,
-      surveyType: survey.type,
-      contactId: responseInputData.contactId,
-      data: responseInputData.data,
-      finished: responseInputData.finished,
-      calBookings: responseInputData.calBookings,
-    });
-    if (duplicate) {
-      logger.info({ surveyId: survey.id, responseId: duplicate.id }, "Folded duplicate response submission");
-      return responses.successResponse({ id: duplicate.id, ...createQuotaFullObject() }, true);
-    }
+    const continueInvite = (invite: { id: string }, responseId: string) =>
+      continueSurveyInviteResponse({
+        responseId,
+        workspaceId,
+        survey,
+        invite,
+        input: responseInputData,
+        ingestFlags: embedded.flags,
+        heldKeys: embedded.heldKeys,
+      });
+
+    const earlyResponse = inviteCheck
+      ? await prepareSurveyInviteCreate(inviteCheck, survey, workspaceId, responseInputData, continueInvite)
+      : await foldDuplicateSubmission(survey, responseInputData);
+    if (earlyResponse) return earlyResponse;
 
     const createdResponse = await createResponseForRequest({
       request,
       survey,
       responseInputData,
       country,
-      ingestFlags: ingestResult.flags,
+      ingestFlags: embedded.flags,
     });
     if (createdResponse instanceof Response) {
       return createdResponse;
+    }
+    if (createdResponse instanceof SurveyInviteResponseExistsError) {
+      // Only a create tied to an invite claims one, so the check is there.
+      return inviteCheck
+        ? await continueInvite(inviteCheck.invite, createdResponse.responseId)
+        : getUnexpectedPublicErrorResponse();
     }
     const { quotaFull, ...responseData } = createdResponse;
 
