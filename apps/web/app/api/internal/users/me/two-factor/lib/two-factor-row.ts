@@ -64,9 +64,14 @@ export const clearAbandonedOldSetup = (userId: string): Promise<void> =>
     });
   });
 
+/** Where a confirmation stands once Better Auth has verified the row: see `turnOnForSignIn`. */
+export type TTurnOnOutcome = "on" | "pending" | "missing";
+
 /**
- * Sets `User.twoFactorEnabled` once Better Auth has verified the row, and says whether sign-in now asks for
- * the second factor. Better Auth sets the flag only when the session's snapshot of the user says it is
+ * Sets `User.twoFactorEnabled` once Better Auth has verified the row, and says where the setup stands: `on`
+ * (sign-in now asks for the second factor), `pending` (the setup is back to pending and the next code
+ * confirms it) or `missing` (the row is gone, such as one an SSO recovery removed; only a new setup can
+ * turn 2FA on). Better Auth sets the flag only when the session's snapshot of the user says it is
  * off; a snapshot older than a change made outside Better Auth says on, and the row would be verified
  * while sign-in still skipped the second factor. Old setup columns from before 6.3 are cleared in the same
  * write, so the verify-hook fallback can never copy an abandoned secret back.
@@ -80,16 +85,19 @@ export const clearAbandonedOldSetup = (userId: string): Promise<void> =>
  * this answers `null`, logged by user id. Nothing is left that locks the user out either way: off, the row
  * is inert and starting over clears it; on, the authenticator just confirmed signs in.
  */
-export const turnOnForSignIn = async (userId: string): Promise<boolean | null> => {
+export const turnOnForSignIn = async (userId: string): Promise<TTurnOnOutcome | null> => {
   try {
-    return await prisma.$transaction(async (tx) => {
+    return await prisma.$transaction(async (tx): Promise<TTurnOnOutcome> => {
       await lockUser(tx, userId);
       const { count } = await tx.user.updateMany({
         where: { id: userId, twoFactor: { is: { verified: true } } },
         data: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
       });
-      // No verified row any more (a start-over cleared it): the flag was off, and stays off.
-      return count > 0;
+      if (count > 0) return "on";
+      // No verified row any more: the flag was off, and stays off. Read under the same lock, so the answer
+      // says whether a code can still confirm the setup.
+      const row = await tx.twoFactor.findUnique({ where: { userId }, select: { verified: true } });
+      return row ? "pending" : "missing";
     });
   } catch (error) {
     logger.error({ ...loggableError(error), userId }, "2FA confirmed but User.twoFactorEnabled not set");
@@ -106,27 +114,30 @@ export const turnOnForSignIn = async (userId: string): Promise<boolean | null> =
 };
 
 /**
- * After `turnOnForSignIn`'s write failed: says whether 2FA is on anyway (Better Auth or another confirmation
- * set the flag), and otherwise puts the verified row back to pending. It keeps the step the code claimed, so
- * that code can't confirm the setup a second time; the next one can. When 2FA is on, it also clears the old
+ * After `turnOnForSignIn`'s write failed: says whether 2FA is on anyway (Better Auth or another
+ * confirmation set the flag), and otherwise puts the verified row back to pending, or says the row is
+ * gone. It keeps the step the code claimed, so that code can't confirm the setup a second time; the next
+ * one can. When 2FA is on, it also clears the old
  * setup columns the failed write would have, best effort: 2FA is on either way, so a failure here must not
  * stop the sign-out and the mail that follow. Both under the user's lock: a flag
  * write, Better Auth's included, waits on it, so the row is never reset under a flag that just turned on.
  * Exported for its integration test.
  */
-export const settleFailedTurnOn = async (userId: string): Promise<boolean> => {
-  const on = await prisma.$transaction(async (tx) => {
+export const settleFailedTurnOn = async (userId: string): Promise<TTurnOnOutcome> => {
+  const outcome = await prisma.$transaction(async (tx): Promise<TTurnOnOutcome> => {
     await lockUser(tx, userId);
     const user = await tx.user.findUnique({ where: { id: userId }, select: { twoFactorEnabled: true } });
-    if (user?.twoFactorEnabled) return true;
+    if (user?.twoFactorEnabled) return "on";
+    const row = await tx.twoFactor.findUnique({ where: { userId }, select: { verified: true } });
+    if (!row) return "missing";
     await tx.twoFactor.updateMany({
       where: { userId, verified: true },
       data: { verified: false },
     });
-    return false;
+    return "pending";
   });
-  if (on) await clearOldSetupColumns(userId);
-  return on;
+  if (outcome === "on") await clearOldSetupColumns(userId);
+  return outcome;
 };
 
 /** Clears the setup columns from before 6.3 while a verified row exists, logging a failure. */
@@ -213,7 +224,12 @@ export const settleFailedRemoval = async (userId: string): Promise<boolean | nul
  * - `undone`: 2FA was on with only a pending row. Better Auth sets the flag, replaces the session, then marks
  *   the row verified, so a failure between them leaves that state, which sign-in refuses: the user would
  *   be locked out. The flag is turned back off, and the next code confirms the setup again.
- * - `unchanged`: none of Better Auth's writes landed.
+ * - `unchanged`: none of Better Auth's writes landed, or 2FA is on over a pending row beside a setup
+ *   from before 6.3 (`twoFactorSecret` or `backupCodes` set). That is a 6.2 setup written during a mixed
+ *   rollout, not a failed confirmation, and a session alone must not turn off a factor nobody presented:
+ *   2FA stays on. Sign-in then refuses every code (the pending row is the one checked), so the account
+ *   fails closed until an operator resets its two-factor setup, as `repairStuckTwoFactorAfterHandler`
+ *   leaves it.
  *
  * The confirmation only runs while 2FA is off, and the operation lock keeps every other change out, so
  * what is found here is that confirmation's own doing. Also run before any 2FA change on an account found
@@ -224,9 +240,17 @@ export const settleFailedConfirmation = (userId: string): Promise<"confirmed" | 
     await lockUser(tx, userId);
     const row = await tx.twoFactor.findUnique({ where: { userId }, select: { verified: true } });
     if (row?.verified) return "confirmed";
-    // Only over a pending row: an account set up before 6.3 has 2FA on with no row at all, and stays on.
+    // Only over a pending row: an account set up before 6.3 has 2FA on with no row at all, and stays on. And
+    // only with no old setup beside it, read under the lock: lowering the flag over a live 6.2 factor would
+    // let a session, or a password at sign-in, turn off a second factor nobody presented.
     const { count } = await tx.user.updateMany({
-      where: { id: userId, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
+      where: {
+        id: userId,
+        twoFactorEnabled: true,
+        twoFactorSecret: null,
+        backupCodes: null,
+        twoFactor: { is: { verified: false } },
+      },
       data: { twoFactorEnabled: false },
     });
     return count > 0 ? "undone" : "unchanged";

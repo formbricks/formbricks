@@ -228,6 +228,40 @@ describe("turning 2FA on and off through the routes", () => {
     });
   });
 
+  // The cleanup runs before Better Auth checks the code, so even a refused code leaves no old setup behind.
+  test("a confirmation clears abandoned setup columns before the code is checked", async () => {
+    const owner = await seedOwner("legacy-cols-early");
+    const { cookie } = await signIn(owner.email, owner.password);
+    const enrolled = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: owner.password },
+      cookie,
+    });
+    expect(enrolled.status).toBe(201);
+    const { secret } = enrolled.body.data as { secret: string };
+    await prisma.user.update({
+      where: { id: owner.userId },
+      data: { twoFactorSecret: "abandoned-secret", backupCodes: "abandoned-codes" },
+    });
+    const right = codeAt(secret);
+    const wrong = `${(Number(right[0]) + 1) % 10}${right.slice(1)}`;
+
+    const refused = await callTwoFactorRoute(CONFIRM, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment/confirmation",
+      body: { code: wrong },
+      cookie,
+    });
+
+    expect(refused.status).toBe(422);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: owner.userId } })).toMatchObject({
+      twoFactorEnabled: false,
+      twoFactorSecret: null,
+      backupCodes: null,
+    });
+  });
+
   // Left by a confirmation whose flag write failed: verified, a step claimed, 2FA off.
   test("starting over clears a verified row while 2FA is off, even one that accepted a code", async () => {
     const owner = await seedOwner("stuck");
@@ -258,6 +292,41 @@ describe("turning 2FA on and off through the routes", () => {
     expect(await prisma.twoFactor.findUnique({ where: { userId: owner.userId } })).toMatchObject({
       verified: false,
       lastAcceptedStep: null,
+    });
+  });
+
+  // A 6.2 setup written beside a 6.3 pending row during a mixed rollout: a live factor in the old columns. A
+  // session alone must not turn it off by way of the undo of a failed confirmation.
+  test("a pending setup beside a live setup from before 6.3 keeps 2FA on, and a start-over is refused", async () => {
+    const owner = await seedOwner("legacy-pending");
+    const { cookie } = await signIn(owner.email, owner.password);
+    const started = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: owner.password },
+      cookie,
+    });
+    expect(started.status).toBe(201);
+    await prisma.user.update({
+      where: { id: owner.userId },
+      data: { twoFactorEnabled: true, twoFactorSecret: "legacy-secret", backupCodes: "legacy-codes" },
+    });
+
+    const restarted = await callTwoFactorRoute(ENROLL, {
+      method: "POST",
+      path: "/api/internal/users/me/two-factor/enrollment",
+      body: { password: owner.password },
+      cookie,
+    });
+
+    expect(restarted.status).toBe(409);
+    expect(await prisma.user.findUniqueOrThrow({ where: { id: owner.userId } })).toMatchObject({
+      twoFactorEnabled: true,
+      twoFactorSecret: "legacy-secret",
+      backupCodes: "legacy-codes",
+    });
+    expect(await prisma.twoFactor.findUnique({ where: { userId: owner.userId } })).toMatchObject({
+      verified: false,
     });
   });
 

@@ -21,15 +21,20 @@ import {
  * writes, so the only thing the helper can wait on is that lock: weakening it to a mode that doesn't
  * conflict with itself (`FOR SHARE`, `FOR KEY SHARE`) fails the waits.
  */
-const seed = async (twoFactorEnabled: boolean, verified: boolean | null) => {
+const LEGACY = { twoFactorSecret: "legacy-secret", backupCodes: "legacy-codes" };
+
+const seed = async (
+  twoFactorEnabled: boolean,
+  verified: boolean | null,
+  legacy: { twoFactorSecret: string | null; backupCodes: string | null } = LEGACY
+) => {
   const user = await prisma.user.create({
     data: {
       email: `row-${Math.random().toString(36).slice(2)}@example.com`,
       name: "Row",
       emailVerified: true,
       twoFactorEnabled,
-      twoFactorSecret: "legacy-secret",
-      backupCodes: "legacy-codes",
+      ...legacy,
     },
   });
   if (verified !== null) {
@@ -125,7 +130,7 @@ describe("clearInertTwoFactorRow", () => {
 describe("turnOnForSignIn", () => {
   test("sets the flag and clears the old setup columns while the verified row exists", async () => {
     const userId = await seed(false, true);
-    expect(await turnOnForSignIn(userId)).toBe(true);
+    expect(await turnOnForSignIn(userId)).toBe("on");
     expect((await state(userId)).user).toEqual({
       twoFactorEnabled: true,
       twoFactorSecret: null,
@@ -134,11 +139,11 @@ describe("turnOnForSignIn", () => {
   });
 
   test.each([
-    ["no row", null],
-    ["a pending row", false],
-  ])("leaves the flag off with %s", async (_name, verified) => {
+    ["no row", null, "missing"],
+    ["a pending row", false, "pending"],
+  ])("leaves the flag off with %s", async (_name, verified, outcome) => {
     const userId = await seed(false, verified);
-    expect(await turnOnForSignIn(userId)).toBe(false);
+    expect(await turnOnForSignIn(userId)).toBe(outcome);
     expect((await state(userId)).user.twoFactorEnabled).toBe(false);
   });
 
@@ -150,7 +155,7 @@ describe("turnOnForSignIn", () => {
       competing: () => turnOnForSignIn(userId),
     });
 
-    expect(turnedOn).toBe(false);
+    expect(turnedOn).toBe("missing");
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: false }, row: null });
   });
 });
@@ -204,7 +209,7 @@ describe("finishTwoFactorRemoval", () => {
 describe("settleFailedTurnOn", () => {
   test("puts the verified row back to pending while 2FA is off, keeping the step its code claimed", async () => {
     const userId = await seed(false, true);
-    expect(await settleFailedTurnOn(userId)).toBe(false);
+    expect(await settleFailedTurnOn(userId)).toBe("pending");
     expect((await state(userId)).row).toEqual({ verified: false });
     // The code that confirmed can't confirm again; only a later one can.
     expect(
@@ -214,7 +219,7 @@ describe("settleFailedTurnOn", () => {
 
   test("reports 2FA on when the flag is already set, clearing the old setup columns", async () => {
     const userId = await seed(true, true);
-    expect(await settleFailedTurnOn(userId)).toBe(true);
+    expect(await settleFailedTurnOn(userId)).toBe("on");
     expect(await state(userId)).toEqual({
       user: { twoFactorEnabled: true, twoFactorSecret: null, backupCodes: null },
       row: { verified: true },
@@ -229,17 +234,37 @@ describe("settleFailedTurnOn", () => {
       whileHeld: (tx) => tx.user.update({ where: { id: userId }, data: { twoFactorEnabled: true } }),
     });
 
-    expect(settled).toBe(true);
+    expect(settled).toBe("on");
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
+  });
+
+  test("says the setup is missing when the row is gone, changing nothing", async () => {
+    const userId = await seed(false, null);
+    expect(await settleFailedTurnOn(userId)).toBe("missing");
+    expect((await state(userId)).user.twoFactorEnabled).toBe(false);
   });
 });
 
 describe("settleFailedConfirmation", () => {
   test("turns 2FA back off when it is on with only a pending row, keeping the row", async () => {
-    const userId = await seed(true, false);
+    const userId = await seed(true, false, { twoFactorSecret: null, backupCodes: null });
     expect(await settleFailedConfirmation(userId)).toBe("undone");
     expect(await state(userId)).toMatchObject({
       user: { twoFactorEnabled: false },
+      row: { verified: false },
+    });
+  });
+
+  // A 6.2 setup written beside a 6.3 pending row during a mixed rollout: a live factor, so 2FA stays on.
+  test.each([
+    ["an old secret", { twoFactorSecret: "legacy-secret", backupCodes: null }],
+    ["old backup codes", { twoFactorSecret: null, backupCodes: "legacy-codes" }],
+    ["both", LEGACY],
+  ])("leaves 2FA on over a pending row beside %s", async (_name, legacy) => {
+    const userId = await seed(true, false, legacy);
+    expect(await settleFailedConfirmation(userId)).toBe("unchanged");
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: true, ...legacy },
       row: { verified: false },
     });
   });

@@ -18,18 +18,21 @@ type TTwoFactorChangedUser = { id: string; email: string; locale: TUserLocale };
  * Sessions are enumerated from Postgres (`revokeUserSessionsExcept`), not with `auth.api.revokeOtherSessions`,
  * which reads the Redis `active-sessions` index and revokes nothing once that key is evicted. OAuth and MCP
  * grants and API keys are kept. When the new session's token is unknown, every session goes, this one too:
- * the user signs in again rather than an old session surviving.
+ * the user signs in again rather than an old session surviving. The first sweep ends every other session;
+ * `changedAt`, when the change committed, bounds only its background retry (`signOutOtherSessions`).
  */
 export const afterTwoFactorChange = async ({
   user,
   change,
   keepSessionToken,
+  changedAt,
 }: {
   user: TTwoFactorChangedUser;
   change: "enabled" | "disabled";
   keepSessionToken: string | null;
+  changedAt: Date;
 }): Promise<void> => {
-  const otherSessionsSignedOut = await signOutOtherSessions(user.id, keepSessionToken, change);
+  const otherSessionsSignedOut = await signOutOtherSessions(user.id, keepSessionToken, change, changedAt);
 
   // The email goes out after the response: the confirmation's answer carries the only copy of the backup
   // codes, and a slow mail server must not hold it until a proxy or the client gives up.
@@ -37,19 +40,23 @@ export const afterTwoFactorChange = async ({
 };
 
 /**
- * Signs out every session of the user but `keepSessionToken` (every session when it is unknown), and says
+ * Signs out every session of the user but `keepSessionToken` (every one when it is unknown), and says
  * whether it did. It never throws: a failure is logged by user id, and a background job retries the
- * sign-out. Also run on its own when a confirmation or a removal can't tell whether 2FA changed, since
- * signing the other sessions out is right either way.
+ * sign-out for the sessions created by `cutoff`, the moment of the change. Also run on its own when a
+ * confirmation or a removal can't tell whether 2FA changed, since signing the other sessions out is right
+ * either way; the cutoff is then the moment that is found out.
+ *
+ * This first sweep takes no cutoff: it runs after the change committed, so it ends a password-only
+ * sign-in that raced the turn-on whatever the replicas' clocks say (`repairStuckTwoFactorAfterHandler`
+ * relies on that). It may also end a sign-in made in the milliseconds since, which then signs in again.
+ * The retry runs later, after real sign-ins with the new setting, so only it needs the cutoff.
  */
 export const signOutOtherSessions = async (
   userId: string,
   keepSessionToken: string | null,
-  change: "enabled" | "disabled" | "unknown"
+  change: "enabled" | "disabled" | "unknown",
+  cutoff: Date = new Date()
 ): Promise<boolean> => {
-  // The change has committed by now: a session created later, such as a sign-in with the new setting, is
-  // not one the change has to end.
-  const cutoff = new Date();
   if (!keepSessionToken) {
     logger.error({ userId, change }, "Two-factor change set no session cookie; signing out every session");
   }

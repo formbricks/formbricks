@@ -71,6 +71,9 @@ export const startWhileLocked = async <T>(
     await prisma.$transaction(
       async (tx) => {
         await hold(tx);
+        // A query on `tx` fails once its timeout has rolled it back: the work then never starts without
+        // the locks `hold` took.
+        await tx.$queryRaw`SELECT 1`;
         started = work().then(
           (value) => ({ status: "fulfilled", value }) as const,
           (reason: unknown) => ({ status: "rejected", reason }) as const

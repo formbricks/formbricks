@@ -257,16 +257,20 @@ async function confirmEnrollment({
 
   const turnedOn = await turnOnForSignIn(user.id);
   if (turnedOn === null) return answerOutcomeUnknown(user.id, setCookies, context);
-  if (!turnedOn) return withSetCookies(confirmationIncomplete(context), setCookies);
+  // The setup was removed meanwhile (an SSO recovery): no code can confirm it, so the user starts over.
+  if (turnedOn === "missing") return withSetCookies(setupNotStarted(context), setCookies);
+  if (turnedOn === "pending") return withSetCookies(confirmationIncomplete(context), setCookies);
 
-  // From here 2FA is on: nothing below may skip the sign-out, the audit or the mail.
+  // From here 2FA is on: nothing below may skip the sign-out, the audit or the mail. The sign-out ends
+  // every other session; this moment bounds its retry, so a sign-in after it (which met 2FA) is kept.
+  const changedAt = new Date();
   if (context.auditLog) context.auditLog.newObject = { twoFactorAuth: "enabled" };
   const backupCodes = await readBackupCodesOnce(user.id);
 
   // No session to keep means this browser's goes with the others: say so, so the user signs in again
   // after saving the codes instead of finding the next request refused.
   const keepSessionToken = await readSessionTokenToKeep(user.id, setCookies);
-  await afterTwoFactorChange({ user, change: "enabled", keepSessionToken });
+  await afterTwoFactorChange({ user, change: "enabled", keepSessionToken, changedAt });
   const response = backupCodes
     ? successResponse(
         serializeTwoFactorConfirmation({ backupCodes, signInAgain: keepSessionToken === null }),

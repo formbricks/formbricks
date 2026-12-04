@@ -147,6 +147,8 @@ async function removeTwoFactor({
   const disabled = await disableWithBetterAuth(user.id, body.password, context);
   if (disabled instanceof Response) return disabled;
   const setCookies = disabled;
+  // The sign-out ends every other session; this moment bounds its retry.
+  const changedAt = new Date();
 
   try {
     await finishTwoFactorRemoval(user.id);
@@ -164,6 +166,7 @@ async function removeTwoFactor({
     user,
     change: "disabled",
     keepSessionToken: await readSessionTokenToKeep(user.id, setCookies),
+    changedAt,
   });
   return withSetCookies(noContentResponse({ requestId: context.requestId }), setCookies);
 }

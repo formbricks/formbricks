@@ -81,8 +81,21 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(mocks.sendTwoFactorChangedEmail).toHaveBeenCalled();
   });
 
-  test("doesn't turn 2FA on when the verified row is gone by the time the flag is set", async () => {
+  // An SSO recovery removed the setup after Better Auth verified it: no code can confirm it now.
+  test("doesn't turn 2FA on when the setup is gone by the time the flag is set, and says to start over", async () => {
     prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.twoFactor.findUnique.mockResolvedValueOnce(null);
+
+    const response = await confirm({ code: "123456" });
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).code).toBe("two_factor_setup_not_started");
+    expect(mocks.sendTwoFactorChangedEmail).not.toHaveBeenCalled();
+  });
+
+  test("doesn't turn 2FA on when the setup is back to pending by the time the flag is set, and asks for the next code", async () => {
+    prisma.user.updateMany.mockResolvedValue({ count: 0 });
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
 
     const response = await confirm({ code: "123456" });
 
@@ -96,6 +109,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     prisma.user.updateMany
       .mockResolvedValueOnce({ count: 0 })
       .mockRejectedValue(new Error("connection reset"));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
 
     const response = await confirm({ code: "123456" });
 
@@ -303,15 +317,23 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect((await response.json()).code).toBe("two_factor_unreadable");
   });
 
-  test("still answers success when the email fails or the mailer isn't configured", async () => {
+  test("still answers success when the email fails, and logs it by user id", async () => {
     mocks.sendTwoFactorChangedEmail.mockRejectedValueOnce(new Error("SMTP down"));
-    expect((await confirm({ code: "123456" })).status).toBe(200);
 
+    expect((await confirm({ code: "123456" })).status).toBe(200);
+    expect(mocks.loggerError).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: USER_ID, change: "enabled", errName: "Error" }),
+      "Two-factor change committed but the email failed"
+    );
+  });
+
+  test("still answers success when the mailer isn't configured, and logs it by user id", async () => {
     mocks.sendTwoFactorChangedEmail.mockResolvedValueOnce(false);
+
     expect((await confirm({ code: "123456" })).status).toBe(200);
     expect(mocks.loggerError).toHaveBeenCalledWith(
       { userId: USER_ID, change: "enabled" },
-      expect.any(String)
+      "Two-factor change committed but the email was not sent"
     );
   });
 
@@ -344,6 +366,33 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect(Date.parse(job.cutoff)).toBeLessThanOrEqual(Date.now());
   });
 
+  // The first sweep ends every other session (it runs after the commit, whatever the clocks say); its
+  // retry runs later, so it ends only those created by the change: a sign-in since then met 2FA, and stays.
+  test("retries the sign-out for the sessions created by the time 2FA turned on", async () => {
+    const turnedOnAt = Date.parse("2026-12-03T12:00:00.000Z");
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(turnedOnAt);
+      mocks.viewBackupCodes.mockImplementationOnce(async () => {
+        vi.setSystemTime(turnedOnAt + 60_000);
+        return { status: true, backupCodes: BACKUP_CODES };
+      });
+      mocks.revokeUserSessionsExcept.mockRejectedValueOnce(new Error("Redis down"));
+
+      await confirm({ code: "123456" });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    expect(mocks.revokeUserSessionsExcept).toHaveBeenCalledWith({
+      userId: USER_ID,
+      keepSessionToken: NEW_TOKEN,
+    });
+    expect(mocks.enqueueTwoFactorSessionRevocationJob).toHaveBeenCalledWith(
+      expect.objectContaining({ cutoff: new Date(turnedOnAt).toISOString() })
+    );
+  });
+
   test("does not schedule a retry when the sign-out succeeds", async () => {
     await confirm({ code: "123456" });
 
@@ -373,18 +422,15 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     });
   });
 
-  // Old columns left with 2FA off would read as a live old setup once the flag turns on.
+  // Old columns left with 2FA off would read as a live old setup once the flag turns on. What the cleanup
+  // leaves is asserted on Postgres (`two-factor-routes.integration.test.ts`); here, only that it runs first.
   test("clears abandoned old setup columns while 2FA is off, before Better Auth confirms", async () => {
     await confirm({ code: "123456" });
 
-    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(1, {
-      where: {
-        id: USER_ID,
-        twoFactorEnabled: false,
-        OR: [{ twoFactorSecret: { not: null } }, { backupCodes: { not: null } }],
-      },
-      data: { twoFactorSecret: null, backupCodes: null },
-    });
+    expect(prisma.user.updateMany).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({ data: { twoFactorSecret: null, backupCodes: null } })
+    );
     expect(prisma.user.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
       mocks.verifyTOTP.mock.invocationCallOrder[0]
     );

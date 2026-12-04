@@ -24,7 +24,8 @@ const stateOf = (user: TTwoFactorAccount): TTwoFactorState => {
  * The signed-in user's 2FA standing, read fresh. Everything here acts on the caller's own account, so the
  * session is the authorization. Run under the operation lock, so 2FA on with only a pending row can't be a
  * confirmation in flight: it is one that failed partway and couldn't be undone then, which sign-in refuses.
- * It is undone here (`settleFailedConfirmation`), and the request goes on from 2FA off. This needs a session:
+ * It is undone here (`settleFailedConfirmation`), and the request goes on from 2FA off; a pending row
+ * beside a setup from before 6.3 is never undone, so 2FA stays on. This needs a session:
  * when the confirmation failed after Better Auth had already replaced the caller's, and the undo failed too,
  * nothing here can reach that account.
  */

@@ -43,8 +43,9 @@ const isStuckTurnOn = (account: NonNullable<Awaited<ReturnType<typeof readTwoFac
  *   it checked the password, so a confirmation committed since then left the flag off on `newSession.user`,
  *   and the plugin would let the sign-in through without a second factor. The flag is read again here and
  *   raised when it is on now. When it is still off, the turn-on hasn't committed, so the session row, which
- *   exists by now, is older than the change: the change's sign-out of the other sessions, and its retry,
- *   both end it.
+ *   exists by now, is older than the change: the change's sign-out of the other sessions ends it, since it
+ *   runs after the commit and takes no cutoff. Its retry, when that sign-out fails, ends the sessions
+ *   created by the change's time, which holds while replica clocks agree within a sign-in.
  * - **A stuck turn-on is undone.** 2FA left on over a pending row is a confirmation that failed partway:
  *   Better Auth turned the flag on and replaced the session, then failed before it marked the row verified,
  *   and the undo failed too. Sign-in can't use that account in any way: Better Auth refuses a pending row.

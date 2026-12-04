@@ -49,7 +49,21 @@ export const callTwoFactorRoute = async (...args: Parameters<typeof callRoute>) 
   return response;
 };
 
-/** The `Cookie` header a browser holds after the response set its cookies on top of `cookie`. */
+/** Whether a `Set-Cookie` removes its cookie, as a browser reads it: `Max-Age` ≤ 0 or a past `Expires`. */
+const expiresCookie = (setCookie: string): boolean => {
+  const [, ...attributes] = setCookie.split(";").map((part) => part.trim());
+  return attributes.some((attribute) => {
+    const [name, value = ""] = attribute.split("=");
+    if (name.toLowerCase() === "max-age") return Number(value) <= 0;
+    if (name.toLowerCase() === "expires") return Date.parse(value) <= Date.now();
+    return false;
+  });
+};
+
+/**
+ * The `Cookie` header a browser holds after the response set its cookies on top of `cookie`: a cookie the
+ * response expires is dropped, as a browser drops it, and any other replaces the one of the same name.
+ */
 export const applySetCookies = (cookie: string, headers: Headers): string => {
   const jar = new Map(
     cookie
@@ -59,7 +73,9 @@ export const applySetCookies = (cookie: string, headers: Headers): string => {
   );
   for (const setCookie of headers.getSetCookie()) {
     const pair = setCookie.split(";")[0];
-    jar.set(pair.slice(0, pair.indexOf("=")), pair);
+    const name = pair.slice(0, pair.indexOf("="));
+    if (expiresCookie(setCookie)) jar.delete(name);
+    else jar.set(name, pair);
   }
   return [...jar.values()].join("; ");
 };

@@ -97,7 +97,13 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     const response = await enroll({ password: "Correct-horse-1" });
 
     expect(prisma.user.updateMany).toHaveBeenCalledWith({
-      where: { id: USER_ID, twoFactorEnabled: true, twoFactor: { is: { verified: false } } },
+      where: {
+        id: USER_ID,
+        twoFactorEnabled: true,
+        twoFactorSecret: null,
+        backupCodes: null,
+        twoFactor: { is: { verified: false } },
+      },
       data: { twoFactorEnabled: false },
     });
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
