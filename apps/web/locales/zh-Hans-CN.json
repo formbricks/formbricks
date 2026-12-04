@@ -4497,7 +4497,6 @@
         "change_default_incomplete": "请先将所有文本翻译成{language}。{count, plural, other {还有 # 处文本未填写。}}",
         "change_default_swap_body": "{newDefault}将成为默认语言，{oldDefault}将成为翻译语言。不会删除任何文本。",
         "change_default_swap_description": "只要问卷仍是草稿且尚未收到任何答复，你就可以改回去。",
-        "change_default_swap_failed": "无法更改默认语言。请重新加载编辑器后再试。",
         "change_question_type": "更改 问题类型",
         "change_survey_type": "更改 调查 类型 会影 响 现有 访问",
         "change_the_background_to_a_color_image_or_animation": "将 背景 更改为 颜色 、 图像 或 动画。",

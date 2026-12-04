@@ -4497,7 +4497,6 @@
         "change_default_incomplete": "請先將所有文字翻譯成{language}。還有 {count, plural, other {# 處文字尚未填寫}}。",
         "change_default_swap_body": "{newDefault} 將成為預設語言，{oldDefault} 則會成為翻譯語言。不會刪除任何文字。",
         "change_default_swap_description": "只要問卷仍是草稿且尚未收到回覆，你隨時都能改回來。",
-        "change_default_swap_failed": "無法變更預設語言。請重新載入編輯器後再試一次。",
         "change_question_type": "變更問題類型",
         "change_survey_type": "切換問卷類型會影響現有訪問",
         "change_the_background_to_a_color_image_or_animation": "將背景變更為顏色、圖片或動畫。",

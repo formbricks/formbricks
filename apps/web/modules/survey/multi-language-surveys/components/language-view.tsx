@@ -269,8 +269,9 @@ export const LanguageView = ({
     });
   };
 
-  // Changing the default means removing every translation first, so both entry points share one
-  // confirmation that says so. From the default row the survey drops back to no languages; from
+  // The fallback when a swap is not possible (live survey, responses, or a language the survey does not
+  // hold yet): changing the default means removing every translation first, so both entry points share
+  // one confirmation that says so. From the default row the survey drops back to no languages; from
   // "Make default" on a language, that language becomes the sole default in the same step.
   const openChangeDefaultConfirmation = (onConfirm: () => void) => {
     setConfirmationModalInfo({
@@ -301,7 +302,7 @@ export const LanguageView = ({
   // lock has recorded a language against the texts yet, so every text stays where a reader finds it.
   const canSwapDefault = persistedSurvey.status === "draft" && responseCount === 0;
 
-  const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string) => {
+  const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
     setConfirmationModalInfo({
       open: true,
       title: t("workspace.surveys.edit.change_default"),
@@ -313,22 +314,23 @@ export const LanguageView = ({
       buttonText: t("workspace.surveys.edit.change_default"),
       buttonVariant: "default",
       onConfirm: () => {
-        const result = swapDefaultLanguage(localSurvey, code);
         setConfirmationModalInfo((prev) => ({ ...prev, open: false }));
-        if (result.ok) updateLocalSurvey(result.survey);
-        else toast.error(t("workspace.surveys.edit.change_default_swap_failed"));
+        updateLocalSurvey(swapped);
       },
     });
   };
 
-  // Returns true when the swap path took the request, so the caller does not fall back to removing translations.
-  const trySwapDefault = (code: string): boolean => {
+  // Returns true when the swap path handled the request (confirmation opened, or refused with a toast), so
+  // the caller does not fall back to removing translations.
+  const swapDefaultIfPossible = (code: string): boolean => {
     if (!canSwapDefault || !defaultLanguage) return false;
     if (!localSurvey.languages.some((surveyLanguage) => surveyLanguage.language.code === code)) return false;
+    // Nothing translated yet: there is no text to promote, so it keeps the remove-and-change flow.
+    if (computeTranslationProgress(translatableStrings, code).translated === 0) return false;
 
     const result = swapDefaultLanguage(localSurvey, code);
     if (result.ok) {
-      openSwapDefaultConfirmation(code, defaultLanguage.code);
+      openSwapDefaultConfirmation(code, defaultLanguage.code, result.survey);
     } else if (result.reason === "incomplete") {
       toast.error(
         t("workspace.surveys.edit.change_default_incomplete", {
@@ -341,7 +343,7 @@ export const LanguageView = ({
   };
 
   const handleMakeDefault = (code: string) => {
-    if (trySwapDefault(code)) return;
+    if (swapDefaultIfPossible(code)) return;
     const language =
       workspaceLanguages.find((l) => l.code === code) ??
       localSurvey.languages.find((sl) => sl.language.code === code)?.language;

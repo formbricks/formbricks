@@ -453,6 +453,40 @@ describe("multi-language survey utils", () => {
         expect(result.survey.metadata?.title).toEqual({ default: "Titel", en: "Title", fr: "Titre" });
       });
 
+      test("does not mutate the survey it is given", () => {
+        const original = swappable();
+        const before = structuredClone(original);
+
+        expect(swapDefaultLanguage(original, "de").ok).toBe(true);
+
+        expect(original).toEqual(before);
+      });
+
+      test("swaps the welcome card and end screens too", () => {
+        const survey = swappable();
+        Object.assign(survey, {
+          welcomeCard: { enabled: true, headline: { default: "Welcome", de: "Willkommen", fr: "Bienvenue" } },
+          endings: [
+            { id: "e1", type: "endScreen", headline: { default: "Thanks", de: "Danke", fr: "Merci" } },
+          ],
+        });
+
+        const result = swapDefaultLanguage(survey, "de");
+
+        expect(result.ok).toBe(true);
+        if (!result.ok) return;
+        expect(result.survey.welcomeCard.headline).toEqual({
+          default: "Willkommen",
+          en: "Welcome",
+          fr: "Bienvenue",
+        });
+        expect((result.survey.endings[0] as unknown as { headline: unknown }).headline).toEqual({
+          default: "Danke",
+          en: "Thanks",
+          fr: "Merci",
+        });
+      });
+
       test("flips only the default flags, keeps the list order and enables the new default", () => {
         const result = swapDefaultLanguage(swappable(), "de");
 

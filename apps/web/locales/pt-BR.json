@@ -4497,7 +4497,6 @@
         "change_default_incomplete": "Primeiro, traduza todos os textos para {language}. {count, plural, one {# texto ainda está vazio.} many {# textos ainda estão vazios.} other {# textos ainda estão vazios.}}",
         "change_default_swap_body": "{newDefault} passa a ser o idioma padrão e {oldDefault} passa a ser uma tradução. Nenhum texto é excluído.",
         "change_default_swap_description": "Você pode reverter essa alteração enquanto a pesquisa for um rascunho sem respostas.",
-        "change_default_swap_failed": "Não foi possível alterar o idioma padrão. Recarregue o editor e tente novamente.",
         "change_question_type": "Mudar tipo de pergunta",
         "change_survey_type": "Alterar o tipo de pesquisa afeta o acesso existente",
         "change_the_background_to_a_color_image_or_animation": "Mude o fundo para uma cor, imagem ou animação.",
