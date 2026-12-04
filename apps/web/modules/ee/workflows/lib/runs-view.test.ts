@@ -45,12 +45,16 @@ describe("resolveShownRunId", () => {
 
 describe("getRunCanvasBadges", () => {
   test("marks every step of the graph: what the run did, and Didn't run where it never got", () => {
-    const badges = getRunCanvasBadges(definition, [
-      { kind: "trigger" } as TRunDetailRow,
-      stepRow("branch", "succeeded"),
-      stepRow("email", "failed"),
-      stepRow("http", "not_taken"),
-    ]);
+    const badges = getRunCanvasBadges(
+      definition,
+      [
+        { kind: "trigger" } as TRunDetailRow,
+        stepRow("branch", "succeeded"),
+        stepRow("email", "failed"),
+        stepRow("http", "not_taken"),
+      ],
+      "failed"
+    );
     expect(Object.fromEntries(badges)).toEqual({
       trigger: "succeeded",
       branch: "succeeded",
@@ -60,9 +64,14 @@ describe("getRunCanvasBadges", () => {
   });
 
   test("a step the run has no row for didn't run (after a failure, or while it runs)", () => {
-    const badges = getRunCanvasBadges(definition, [stepRow("branch", "failed")]);
+    const badges = getRunCanvasBadges(definition, [stepRow("branch", "failed")], "running");
     expect(badges.get("email")).toBe("not_reached");
     expect(badges.get("http")).toBe("not_reached");
+  });
+
+  test("a queued run has started no step: its steps carry no badge, only the trigger that created it", () => {
+    const badges = getRunCanvasBadges(definition, [], "queued");
+    expect(Object.fromEntries(badges)).toEqual({ trigger: "succeeded" });
   });
 });
 

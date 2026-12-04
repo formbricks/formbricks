@@ -105,6 +105,9 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyAttributeFilter: "parent_derived_or_data_integrity",
   SurveyEmbeddedData: "parent_derived_or_data_integrity",
   SurveyFollowUp: "parent_derived_or_data_integrity",
+  // Survey invites have no SpiceDB definition of their own: every read and write is authorized through
+  // the survey they belong to (`read` to list and read, `write` to create, change, revoke and delete).
+  SurveyInvite: "parent_derived_or_data_integrity",
   SurveyLanguage: "parent_derived_or_data_integrity",
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
@@ -172,6 +175,8 @@ export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   retentionRun: "parent_derived_or_data_integrity",
   segment: "workspace_inherited_resource",
   survey: "direct_authorization_resource",
+  // Authorized through the invite's survey, like its Prisma model above.
+  surveyInvite: "parent_derived_or_data_integrity",
   tag: "workspace_inherited_resource",
   team: "direct_authorization_resource",
   twoFactorAuth: "authentication_or_application",

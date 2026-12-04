@@ -21,6 +21,7 @@ import {
   RouteIcon,
   ShieldIcon,
   SmartphoneIcon,
+  TicketIcon,
   TimerIcon,
   UserIcon,
 } from "lucide-react";
@@ -95,6 +96,8 @@ const RESERVED_FIELD_LABELS: Record<string, (t: TFunction) => string> = {
   // Opened by creative (ENG-4001): the name is what an author reads; the id is for joins and exports.
   openedByCreativeName: (t) => t("workspace.surveys.responses.opened_by_creative"),
   openedByCreativeId: (t) => t("workspace.surveys.responses.opened_by_creative_id"),
+  // The survey invite the response came from (ADR 0079).
+  inviteId: (t) => t("workspace.surveys.responses.invite_id"),
   // The two `display: "none"` entries a picker offers but no column ever shows: `durationSeconds`
   // to the response filter (ENG-1848/ENG-2894), and `language` — the only `availability: "both"`
   // entry — to the mid-survey recall and logic pickers (ENG-1853). Both reuse a key that already
@@ -150,6 +153,8 @@ export const RESERVED_FIELD_ICONS: Record<string, LucideIcon> = {
   // The Creatives navigation icon, so the pair reads as "a creative" in the table and the filter.
   openedByCreativeId: LayoutTemplateIcon,
   openedByCreativeName: LayoutTemplateIcon,
+  // The Create invite step's icon, so an invite reads the same in the editor, the table and the filter.
+  inviteId: TicketIcon,
   os: AirplayIcon,
   pagePath: FileTextIcon,
   pageReferrer: ArrowUpFromDotIcon,

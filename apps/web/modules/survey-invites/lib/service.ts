@@ -353,10 +353,7 @@ export const createSurveyInvites = async (
 // ---------------------------------------------------------------------------------------------------------
 
 /** One invite of the survey, or null when it doesn't exist or belongs to another survey. */
-export const getSurveyInvite = async (
-  surveyId: string,
-  inviteId: string
-): Promise<TSurveyInviteRecord | null> =>
+export const getSurveyInvite = (surveyId: string, inviteId: string): Promise<TSurveyInviteRecord | null> =>
   prisma.surveyInvite.findFirst({ where: { id: inviteId, surveyId }, select: surveyInviteSelect });
 
 export type TSurveyInviteListFilter = {
@@ -492,7 +489,7 @@ const expiryLocked = (invite: TSurveyInviteRecord): boolean =>
  * neither. The invite's row is locked for the check and the write, so the first open, which writes
  * `openedAt` on the same row, either comes first and the change is refused, or waits for it.
  */
-export const updateSurveyInvite = async ({
+export const updateSurveyInvite = ({
   survey,
   inviteId,
   patch,

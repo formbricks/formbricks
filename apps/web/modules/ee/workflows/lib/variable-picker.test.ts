@@ -571,10 +571,11 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
   test("Survey info lists the response's server-side values and its link, in the fixed order (ADR 0089)", () => {
     const paths = surveyInfoOptions({ isContactsEnabled: true }).map((option) => option.path);
 
-    expect(paths.slice(0, 8)).toEqual([
+    expect(paths.slice(0, 9)).toEqual([
       "response.responseId",
       "response.responseLink",
       "response.surveyId",
+      "response.inviteId",
       "response.contactId",
       "response.startedAt",
       "response.finishedAt",

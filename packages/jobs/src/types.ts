@@ -171,6 +171,9 @@ export const ZWebhookDeliveryJobData = z.object({
   // element or the response holds no booking, and for a job queued before the deploy, so such a webhook
   // body is byte-identical to what it was.
   calBookings: ZCalBookingsByQuestionId.optional(),
+  // The survey invite the response came from (ADR 0079), read from the response when the event fired, for
+  // the body's `inviteId`; `null` without one. Optional so a job queued before the deploy still parses.
+  inviteId: z.string().nullish(),
 });
 
 export type TWebhookDeliveryJobData = z.infer<typeof ZWebhookDeliveryJobData>;

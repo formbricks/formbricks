@@ -5,11 +5,21 @@ import {
   sanitizeString,
   startsWithVowel,
   toLogText,
+  trimTrailingSlashes,
   truncate,
   truncateText,
 } from "./strings";
 
 describe("String Utilities", () => {
+  describe("trimTrailingSlashes", () => {
+    test("removes every trailing slash and keeps the rest", () => {
+      expect(trimTrailingSlashes("https://app.example.com/base///")).toBe("https://app.example.com/base");
+      expect(trimTrailingSlashes("/a/b")).toBe("/a/b");
+      expect(trimTrailingSlashes("///")).toBe("");
+      expect(trimTrailingSlashes("")).toBe("");
+    });
+  });
+
   describe("truncate", () => {
     test("returns the string as is if length is less than the specified length", () => {
       expect(truncate("hello", 10)).toBe("hello");

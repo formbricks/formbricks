@@ -12,10 +12,12 @@ describe("listWorkflowSurveyInfo", () => {
   test("lists the values only the server knows, and the response link, in the picker's fixed order", () => {
     const listed = names(listWorkflowSurveyInfo({ declaredKeys: [], isContactsEnabled: true }));
 
-    expect(listed.slice(0, 15)).toEqual([
+    expect(listed.slice(0, 16)).toEqual([
       "responseId",
       "responseLink",
       "surveyId",
+      // The survey invite the response came from (ADR 0079): its catalog entry lands in its place.
+      "inviteId",
       "contactId",
       "startedAt",
       "finishedAt",

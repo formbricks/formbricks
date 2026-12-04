@@ -403,7 +403,7 @@ describe("Contacts Lib", () => {
 
       expect(result).toEqual({ ...mockPrismaContact, workspaceId: mockWorkspaceId });
       // The share check is part of the delete: a directory every workspace of which is the caller's, and
-      // no response or display in another workspace's survey.
+      // no response, display or survey invite in another workspace's survey.
       const otherWorkspace = { survey: { workspaceId: { not: mockWorkspaceId } } };
       expect(prisma.contact.deleteMany).toHaveBeenCalledWith({
         where: {
@@ -413,6 +413,7 @@ describe("Contacts Lib", () => {
           },
           responses: { none: otherWorkspace },
           displays: { none: otherWorkspace },
+          surveyInvites: { none: otherWorkspace },
         },
       });
     });

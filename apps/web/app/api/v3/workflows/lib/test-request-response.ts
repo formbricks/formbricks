@@ -50,7 +50,7 @@ export const loadTestRequestResponseData = async (
   if (survey?.workspaceId !== workspaceId || !isSurveyOutboundAllowed(survey)) return undefined;
 
   const responseId = await findNewestResponseId(surveyId);
-  const response = responseId ? await getResponse(responseId) : null;
+  const response = responseId ? await getResponse(responseId, { withInviteId: true }) : null;
   if (response?.surveyId !== surveyId) return undefined;
 
   const isContactsEnabled = await getIsContactsEnabled(await getOrganizationIdFromWorkspaceId(workspaceId));
