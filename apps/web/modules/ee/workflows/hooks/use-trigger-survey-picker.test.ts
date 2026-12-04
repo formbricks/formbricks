@@ -4,6 +4,7 @@
 import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { createWrapper, newQueryClient } from "./test-utils";
+import { useCreateInviteSurvey } from "./use-create-invite-survey";
 import { useWorkflowSurveyEndings, useWorkflowSurveyOptions } from "./use-trigger-survey-picker";
 
 const { listSurveysMock } = vi.hoisted(() => ({ listSurveysMock: vi.fn() }));
@@ -272,5 +273,33 @@ describe("useWorkflowSurveyEndings", () => {
 
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.endings).toEqual([]);
+  });
+
+  test("shares one fetch of the survey with the Create invite panel", async () => {
+    const fetchMock = vi.mocked(global.fetch);
+    fetchMock.mockImplementation(async () =>
+      jsonResponse({
+        data: {
+          id: "survey_1",
+          type: "link",
+          archivedAt: null,
+          defaultLanguage: "en",
+          embeddedFields: [],
+          blocks: [{ elements: [{ id: "q1", headline: { en: "How was it?" } }] }],
+          endings: [{ id: "end_1", type: "endScreen", headline: { en: "Thanks" } }],
+        },
+      })
+    );
+
+    const { result } = renderHook(
+      () => ({ endings: useWorkflowSurveyEndings("survey_1"), invite: useCreateInviteSurvey("survey_1") }),
+      { wrapper: createWrapper(newQueryClient()) }
+    );
+
+    await waitFor(() => expect(result.current.invite.survey).not.toBeNull());
+    await waitFor(() => expect(result.current.endings.isSuccess).toBe(true));
+    expect(result.current.invite.survey).toMatchObject({ id: "survey_1", type: "link", questionIds: ["q1"] });
+    expect(result.current.endings.resolvedSurveyId).toBe("survey_1");
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });
