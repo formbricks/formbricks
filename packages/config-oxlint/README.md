@@ -59,8 +59,8 @@ Notes:
   `RegExp()`, `globalThis.RegExp`, or a one-argument `.match`, `.matchAll` or `.search`; a pattern
   loaded from storage is not a source. A safe line disables it with its reason.
   `formbricks/no-tsx-unit-test` fails a `*.test.tsx`/`*.spec.tsx` (or `.jsx`) file (CODING_STANDARDS.md,
-  Testing Guidelines), except those in `TSX_UNIT_TEST_ALLOWLIST` (`base.mjs`). Both allowlists only
-  shrink.
+  Testing Guidelines), except those in `TSX_UNIT_TEST_ALLOWLIST` (`base.mjs`) and a `packages/surveys`
+  test that imports `__fixtures__/rendered-survey`. Both allowlists only shrink.
   JS plugins are slower than native rules. eslint-plugin-react, the slowest, was dropped (ENG-7401): its
   `prop-types` is left to TypeScript, and its `no-deprecated` to React 19's types and `react/no-unsafe`
   with `checkAliases`.

@@ -96,8 +96,9 @@ reviews:
     - path: "**/*.{test,spec}.{tsx,jsx}"
       instructions: |
         `formbricks/no-tsx-unit-test` (lint) already fails a new `.test.tsx` / `.spec.tsx`; do not
-        repeat it. The files in `TSX_UNIT_TEST_ALLOWLIST` (packages/config-oxlint/base.mjs) predate
-        the ban; do not raise it on edits to them. When the logic under test moves into a `.ts`
+        repeat it. The files in `TSX_UNIT_TEST_ALLOWLIST` (packages/config-oxlint/base.mjs) predate the
+        ban, and a `packages/surveys` test that renders through `__fixtures__/rendered-survey` is the
+        standard's exception; do not raise it on either. When the logic under test moves into a `.ts`
         module, do not ask for a Playwright spec instead: deleting a `.test.tsx` creates no E2E
         obligation, and a component is not an E2E subject.
 
