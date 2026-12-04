@@ -67,12 +67,13 @@ export const excelExportImportLane: TSurveyImportLane<
   rateLimit: null,
   prepare: async ({ read, fileName, workspaceId, organizationId, authentication, target, signal }) => {
     const userId = getSessionUserId(authentication);
-    const sheet = await read();
+    const [sheet, userLocale] = await Promise.all([read(), getUserLocaleOrDefault(userId)]);
     // The importer's language names what the editor would add (a new block's buttons, a placeholder);
-    // the sheet's own and English read its Type cells back.
+    // the sheet's own and English read its Type cells back. A 6.2 export never said which language it
+    // was written in (ENG-7065): the importer's is the likeliest, since teams export and import in their own.
     const [t, exportT, englishT] = await Promise.all([
-      getUserLocaleOrDefault(userId).then((locale) => getTranslate(locale)),
-      getTranslate(toExportLocale(sheet.locale)),
+      getTranslate(userLocale),
+      getTranslate(sheet.locale === null ? userLocale : toExportLocale(sheet.locale)),
       getTranslate(DEFAULT_LOCALE),
     ]);
     const applied = await applyExcelExport(target.survey, {

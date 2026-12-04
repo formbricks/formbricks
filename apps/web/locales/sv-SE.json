@@ -5527,7 +5527,6 @@
             "xml_depth": "Det här dokumentet har en för djup nästling för att kunna läsas. Spara det på nytt i Word och importera det igen.",
             "xml_elements": "Det här dokumentet innehåller mer innehåll än importen kan läsa. Dela upp det i mindre filer och importera dem var för sig."
           },
-          "earlier_excel_export": "Den här Excel-filen exporterades från en tidigare version av Formbricks, som inte kan uppdatera en enkät. Exportera enkäten igen och importera den nya filen.",
           "empty_file": "Den här filen är tom.",
           "excel_export_other_survey": "Ingen rad i det här bladet tillhör enkäten som det exporterades från. Exportera enkäten igen, redigera den filen och importera den.",
           "failed": "Importen misslyckades. Försök igen.",
@@ -5636,6 +5635,7 @@
           "script_dropped": "Ett skript har tagits bort från texten.",
           "sheet_formatting_dropped": "Rad {row} ({language}) hade formatering, till exempel fetstil eller länkar. Den redigerade texten är oformaterad.",
           "sheet_language_skipped_column_missing": "Kolumnen {code} hittades inte, så dess texter utelämnades. Har rubriken ändrats?",
+          "sheet_language_skipped_duplicate": "En annan kolumn innehåller redan de texter som kolumnen {code} skulle ha skrivit, så den utelämnades.",
           "sheet_language_skipped_not_in_survey": "Den här enkäten har inte längre språket {code}, så dess kolumn utelämnades.",
           "sheet_option_added": "Rad {row} lägger till ett alternativ eller ett fält i en fråga.",
           "sheet_question_added": "Rad {row} lägger till en fråga i ett nytt block efter frågan ovanför. Kontrollera dess inställningar och logik i redigeraren.",

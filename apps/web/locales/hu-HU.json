@@ -5527,7 +5527,6 @@
             "xml_depth": "Ez a dokumentum túlságosan mélyen egymásba ágyazott szerkezetű, ezért nem olvasható be. Kérjük, mentse el újra Wordben, majd importálja ismét.",
             "xml_elements": "Ez a dokumentum több tartalmat foglal magában, mint amennyit az import be tud olvasni. Kérjük, ossza fel kisebb fájlokra, és mindegyiket importálja külön."
           },
-          "earlier_excel_export": "Ezt az Excel-fájlt a Formbricks egy korábbi verziója exportálta, amely nem alkalmas felmérés frissítésére. Kérjük, exportálja ismét a felmérést, majd importálja az új fájlt.",
           "empty_file": "Ez a fájl üres.",
           "excel_export_other_survey": "A munkalap egyetlen sora sem tartozik ahhoz a felméréshez, amelyből exportálták. Exportálja újra a felmérést, szerkessze az így kapott fájlt, majd importálja azt.",
           "failed": "Az importálás sikertelen volt. Kérjük, próbálja újra.",
@@ -5636,6 +5635,7 @@
           "script_dropped": "A szövegből egy szkript eltávolításra került.",
           "sheet_formatting_dropped": "A(z) {row}. sor ({language}) formázást, például félkövér szöveget vagy hivatkozásokat tartalmazott. A szerkesztett szöveg formázás nélküli.",
           "sheet_language_skipped_column_missing": "A(z) {code} oszlop nem található, ezért a hozzá tartozó szövegek kimaradtak. Előfordulhat, hogy a fejlécét módosították?",
+          "sheet_language_skipped_duplicate": "Egy másik oszlop már tartalmazza azokat a szövegeket, amelyeket a(z) {code} oszlop írna, ezért az kimaradt.",
           "sheet_language_skipped_not_in_survey": "Ez a kérdőív már nem tartalmazza a(z) {code} nyelvet, ezért a hozzá tartozó oszlop kimaradt.",
           "sheet_option_added": "A(z) {row}. sor egy kérdéshez új lehetőséget vagy mezőt ad hozzá.",
           "sheet_question_added": "A(z) {row}. sor új kérdést ad hozzá, egy új blokkban, a fölötte lévő kérdés után. Ellenőrizze a kérdés beállításait és logikáját a szerkesztőben.",
