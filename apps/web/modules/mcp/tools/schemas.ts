@@ -154,6 +154,9 @@ export const ZMcpListSurveysInput = z
   })
   .strict();
 
+/** Longest block id `get_survey` accepts in `blockIds`; generated ids are 24–32 characters. */
+const MCP_SURVEY_BLOCK_ID_MAX_LENGTH = 255;
+
 export const ZMcpGetSurveyInput = z
   .object({
     surveyId: z.cuid2().describe("Survey ID to fetch."),
@@ -161,7 +164,8 @@ export const ZMcpGetSurveyInput = z
       max: MCP_MAX_LANGUAGE_CODES,
       description: "Optional language codes or configured aliases used to filter translatable survey fields.",
     }).optional(),
-    blockIds: lengthBoundedArray(z.string().trim().min(1), {
+    // Bounded per id too: unknown ids are echoed back in `blockFilter.missing`.
+    blockIds: lengthBoundedArray(z.string().trim().min(1).max(MCP_SURVEY_BLOCK_ID_MAX_LENGTH), {
       max: V3_SURVEY_MAX_BLOCKS,
       description:
         "Optional block ids: return only these blocks, in survey order. `blockFilter` (next to `data`) gives the survey's `blockCount` and any `missing` ids. A filtered survey is not whole: change its blocks with edit_survey_blocks, never by sending them back as patch_survey's `blocks`, which would delete the rest.",
@@ -171,8 +175,7 @@ export const ZMcpGetSurveyInput = z
       .default("full")
       .describe(
         "full (default) returns the v3 survey resource. outline returns only its structure: id, name, type, status, updatedAt, defaultLanguage, each block's id, name, show-if condition count, logic rule and condition counts and elements (id, type, code, headline cut to 80 characters, required, option counts, optionsCopiedFrom, show-if condition and validation rule counts), the endings' ids and types and the start rule count."
-      )
-      .optional(),
+      ),
   })
   .strict();
 

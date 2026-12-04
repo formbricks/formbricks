@@ -31,6 +31,7 @@ import {
   validateV3SurveyFromRawInput,
 } from "@/app/api/v3/surveys/lib/operations";
 import { changeV3SurveyVisibility, getV3SurveyVisibility } from "@/app/api/v3/surveys/visibility/operations";
+import { ZMcpGetSurveyInput } from "./schemas";
 import {
   ZMcpSurveyLifecycleOutput,
   ZMcpSurveyVisibilityChangeOutput,
@@ -642,6 +643,16 @@ describe("registerSurveyTools", () => {
       blockFilter: { requested: ["b2", "nope"], blockCount: 2, missing: ["nope"] },
       requestId: "req_tool",
     });
+    // A filtered survey is still redacted for a caller without Segments and Contact attributes: Read.
+    vi.mocked(getV3Survey).mockImplementation(async () =>
+      successResponse({ ...fullSurvey, targeting: { filters: [] } }, { requestId: "req_tool" })
+    );
+    const redacted = await handler({ surveyId, blockIds: ["b1"] }, { http: { authInfo } });
+    expect(redacted.structuredContent.data).not.toHaveProperty("targeting");
+    expect(JSON.stringify(redacted.content)).not.toContain("targeting");
+
+    expect(ZMcpGetSurveyInput.safeParse({ surveyId, blockIds: ["x".repeat(256)] }).success).toBe(false);
+
     // The v3 operation never sees the MCP-only arguments.
     expect(vi.mocked(getV3Survey).mock.calls.at(-1)?.[0]).not.toHaveProperty("blockIds");
   });

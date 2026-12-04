@@ -3,11 +3,15 @@
  * resource. A 30-block survey is ~15k tokens in full; to find the block or element an edit targets an agent
  * needs ids, types, codes and how much logic hangs where, not every label in every language.
  */
+import { getTextContent } from "@formbricks/types/surveys/validation";
 
 type TRecord = Record<string, unknown>;
 
 /** Headlines are cut to this many characters in the outline: enough to recognise a question. */
 export const MCP_SURVEY_OUTLINE_HEADLINE_MAX = 80;
+
+/** Characters of a headline parsed for its text; markup makes the visible text shorter than the source. */
+const HEADLINE_PARSE_MAX = 2000;
 
 const isRecord = (value: unknown): value is TRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,7 +40,8 @@ const headlineText = (headline: unknown, defaultLanguage: unknown): string | und
   const preferred = typeof defaultLanguage === "string" ? headline[defaultLanguage] : undefined;
   const text =
     typeof preferred === "string" ? preferred : Object.values(headline).find((v) => typeof v === "string");
-  return typeof text === "string" ? truncate(text.replaceAll(/<[^>]*>/g, "").trim()) : undefined;
+  // Bound the parse first: a headline can be as long as the request body, and only 80 characters are kept.
+  return typeof text === "string" ? truncate(getTextContent(text.slice(0, HEADLINE_PARSE_MAX))) : undefined;
 };
 
 const withDefined = (entries: Record<string, unknown>): TRecord =>

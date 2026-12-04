@@ -131,6 +131,27 @@ describe("surveyOutline (ENG-7264)", () => {
   });
 });
 
+describe("outline headlines (ENG-7264)", () => {
+  const headlineOf = (text: string) =>
+    (
+      surveyOutline({
+        defaultLanguage: "en-US",
+        blocks: [{ id: "b1", elements: [{ id: "q1", type: "openText", headline: { "en-US": text } }] }],
+      }) as { blocks: { elements: { headline?: string }[] }[] }
+    ).blocks[0].elements[0].headline;
+
+  test("reads the text of editor markup, entities decoded", () => {
+    expect(headlineOf("<p>Tom &amp; <b>Jerry</b></p>")).toBe("Tom & Jerry");
+  });
+
+  test("stays fast on a body-sized headline of unclosed tags", () => {
+    const started = performance.now();
+    const headline = headlineOf("<".repeat(1_000_000));
+    expect(performance.now() - started).toBeLessThan(1000);
+    expect(headline?.length).toBeLessThanOrEqual(MCP_SURVEY_OUTLINE_HEADLINE_MAX);
+  });
+});
+
 describe("filterSurveyBlocks (ENG-7264)", () => {
   test("keeps the named blocks in survey order and reports the rest", () => {
     const { data, blockFilter } = filterSurveyBlocks(survey, ["b2", "gone", "b1"]);
