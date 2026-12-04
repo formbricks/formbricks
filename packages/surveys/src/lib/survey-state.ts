@@ -10,6 +10,8 @@ export class SurveyState {
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
   pinAuthToken: string | null;
+  /** The survey invite whose link the survey runs on (ADR 0071); sent with every save. */
+  inviteToken: string | null;
 
   constructor(
     surveyId: string,
@@ -17,7 +19,8 @@ export class SurveyState {
     responseId?: string | null,
     userId?: string | null,
     contactId?: string | null,
-    pinAuthToken?: string | null
+    pinAuthToken?: string | null,
+    inviteToken?: string | null
   ) {
     this.surveyId = surveyId;
     this.userId = userId ?? null;
@@ -25,6 +28,7 @@ export class SurveyState {
     this.responseId = responseId ?? null;
     this.contactId = contactId ?? null;
     this.pinAuthToken = pinAuthToken ?? null;
+    this.inviteToken = inviteToken ?? null;
   }
 
   /**
@@ -45,7 +49,8 @@ export class SurveyState {
       this.responseId ?? undefined,
       this.userId ?? undefined,
       this.contactId ?? undefined,
-      this.pinAuthToken ?? undefined
+      this.pinAuthToken ?? undefined,
+      this.inviteToken ?? undefined
     );
     copyInstance.responseId = this.responseId;
     copyInstance.responseAcc = this.responseAcc;

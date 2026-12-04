@@ -40,6 +40,7 @@ const getSurveyState: () => SurveyState = () => ({
   surveyId: "survey1",
   singleUseId: "single1",
   pinAuthToken: null,
+  inviteToken: null,
   shouldCreateResponseFromState: false,
   responseAcc: { finished: false, data: {}, ttc: {}, variables: {} },
   updateResponseId: vi.fn(),
@@ -419,6 +420,28 @@ describe("ResponseQueue", () => {
     expect(apiMock.updateResponse).toHaveBeenCalledWith(
       expect.objectContaining({ responseId: "resp1", markLowQuality: true })
     );
+  });
+
+  test("an invite link's token rides on the create and on every update (ADR 0071)", async () => {
+    surveyState.inviteToken = "aB3dE5gH7jK9mN1pQ3sT5v";
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+
+    surveyState.responseId = "resp1";
+    apiMock.updateResponse.mockResolvedValue({ ok: true, data: { quotaFull: false } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.updateResponse).toHaveBeenCalledWith(
+      expect.objectContaining({ responseId: "resp1", inviteToken: "aB3dE5gH7jK9mN1pQ3sT5v" })
+    );
+  });
+
+  test("without an invite, no token is sent", async () => {
+    apiMock.createResponse.mockResolvedValue({ ok: true, data: { id: "newid" } });
+    await queue.sendResponse(responseUpdate);
+    expect(apiMock.createResponse).toHaveBeenCalledWith(expect.objectContaining({ inviteToken: undefined }));
   });
 
   test("a create from the accumulated response carries the flag an earlier submit asked for (ENG-6933)", async () => {

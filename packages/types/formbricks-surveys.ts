@@ -152,6 +152,11 @@ export interface SurveyContainerProps extends Omit<SurveyBaseProps, "onFileUploa
   singleUseId?: string;
   singleUseResponseId?: string;
   pinAuthToken?: string;
+  /**
+   * The token of the survey invite whose link the survey runs on (ADR 0071), sent with every response save
+   * and file upload. The server ties the response to the invite. Only the `/i/` page sets it.
+   */
+  inviteToken?: string;
   isWebEnvironment?: boolean;
   isSpamProtectionEnabled?: boolean;
   recaptchaSiteKey?: string;
