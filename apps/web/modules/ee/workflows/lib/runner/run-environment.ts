@@ -22,11 +22,7 @@ import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/em
 import { loadWorkflowSecretValues } from "@/modules/ee/workflows/lib/secret-headers/workflow-secret-store";
 import { resolveEmailActorUserId } from "@/modules/email/lib/email-actor";
 import { recordSurveyOutboundSkipped } from "@/modules/response-pipeline/lib/outbound-visibility-metrics";
-import {
-  buildWorkflowResponseLink,
-  buildWorkflowSurveyInfoValues,
-  getWorkflowSurveyDeclaredKeys,
-} from "../response-variables";
+import { buildWorkflowResponseRunData } from "../response-variables";
 import { getWorkflowSurveyLinkSurveys } from "../survey-link-surveys";
 
 /** Thrown when the run cannot be executed at all (definition, survey or response unusable). Fails the run. */
@@ -218,40 +214,24 @@ export const loadWorkflowRunEnvironment = async ({
 };
 
 /**
- * The `response.<name>` Survey info values of a run's response (ADR 0089): the built-in values, also
- * those only the server knows, its contact's ID with the contacts licence, and the link that opens it.
- * A name the survey's own questions or fields own is left to them, even when the response has no value
- * for it.
- */
-const getSurveyInfoValues = (
-  environment: WorkflowRunEnvironment,
-  { survey, response }: WorkflowRunSurveyResponse
-): Record<string, string | number> =>
-  buildWorkflowSurveyInfoValues({
-    response,
-    declaredKeys: getWorkflowSurveyDeclaredKeys(survey),
-    isContactsEnabled: environment.isContactsEnabled,
-    responseLink: buildWorkflowResponseLink({
-      webappUrl: environment.webappUrl,
-      workspaceId: environment.workspaceId,
-      surveyId: response.surveyId,
-      responseId: response.id,
-    }),
-  });
-
-/**
- * The run context a run starts with (ADR 0045): under `response.<id>`, the response's answers and its
- * Embedded Data (computed values win over answers on a shared id, as in survey recall), plus the
- * Survey info values (getSurveyInfoValues); a Webhook run's payload for `payload.<path>` (ENG-7177);
- * and no step outputs yet.
+ * The run context a run starts with (ADR 0045): the response's `response.<id>` Variables
+ * (buildWorkflowResponseRunData); a Webhook run's payload for `payload.<path>` (ENG-7177); and no step
+ * outputs yet.
  */
 export const createInitialRunContext = (environment: WorkflowRunEnvironment): TWorkflowRunContext => {
   const surveyResponse = environment.surveyResponse;
-  const response = surveyResponse?.response;
-  const surveyInfo = surveyResponse ? getSurveyInfoValues(environment, surveyResponse) : {};
   return {
     steps: {},
-    ...(response ? { response: { data: { ...surveyInfo, ...response.data, ...response.variables } } } : {}),
+    ...(surveyResponse
+      ? {
+          response: buildWorkflowResponseRunData({
+            ...surveyResponse,
+            workspaceId: environment.workspaceId,
+            webappUrl: environment.webappUrl,
+            isContactsEnabled: environment.isContactsEnabled,
+          }),
+        }
+      : {}),
     ...(environment.payload ? { payload: environment.payload } : {}),
   };
 };

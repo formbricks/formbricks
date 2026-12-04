@@ -8,7 +8,9 @@ import {
   projectReservedValues,
 } from "@formbricks/types/embedded-data-resolver";
 import type { TWorkflowResponseValueName } from "@formbricks/types/reserved-field-names";
+import type { TResponse } from "@formbricks/types/responses";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import type { TWorkflowRunContext } from "@formbricks/workflows";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 
 /**
@@ -225,4 +227,37 @@ export const buildWorkflowSurveyInfoValues = ({
     if (read !== undefined && read !== "") values[name] = read;
   }
   return values;
+};
+
+/**
+ * What a run reads under `response.<id>` (ADR 0045, 0089): the response's answers and its Embedded
+ * Data (computed values win over answers on a shared id, as in survey recall), over the Survey info
+ * values ({@link buildWorkflowSurveyInfoValues}). A run, a Test run and "Send test request" all start
+ * from this.
+ */
+export const buildWorkflowResponseRunData = ({
+  survey,
+  response,
+  workspaceId,
+  webappUrl,
+  isContactsEnabled,
+}: {
+  survey: Pick<TSurvey, "blocks" | "embeddedFields">;
+  response: TResponse;
+  workspaceId: string;
+  webappUrl: string;
+  isContactsEnabled: boolean;
+}): NonNullable<TWorkflowRunContext["response"]> => {
+  const surveyInfo = buildWorkflowSurveyInfoValues({
+    response,
+    declaredKeys: getWorkflowSurveyDeclaredKeys(survey),
+    isContactsEnabled,
+    responseLink: buildWorkflowResponseLink({
+      webappUrl,
+      workspaceId,
+      surveyId: response.surveyId,
+      responseId: response.id,
+    }),
+  });
+  return { data: { ...surveyInfo, ...response.data, ...response.variables } };
 };
