@@ -240,6 +240,10 @@ describe("registerSurveyTools", () => {
         idempotentHint: true,
       },
     });
+    // ENG-7264 #1: a long survey is built a block batch at a time, not in one create call.
+    expect(tools.get("create_survey")?.config.description).toContain(
+      "add the remaining blocks with edit_survey_blocks `insert` ops"
+    );
     expect(tools.get("get_survey")?.config).toMatchObject({
       title: "Get survey",
       annotations: {
