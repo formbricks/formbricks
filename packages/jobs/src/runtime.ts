@@ -31,6 +31,20 @@ const DEDICATED_WORKER_CONCURRENCY = 1;
  */
 const DEFAULT_WORKFLOW_RUNS_CONCURRENCY = 5;
 
+/** The queues served by one worker of their own: each dedicated queue and `workflow-runs`. */
+type TSingleWorkerQueueName = TDedicatedJobsQueueName | typeof WORKFLOW_RUNS_QUEUE_NAME;
+
+/** How many jobs the one worker of each such queue runs at once. */
+const getSingleWorkerQueueConcurrency = (
+  workflowRunsConcurrency: number
+): Readonly<Record<TSingleWorkerQueueName, number>> =>
+  ({
+    ...Object.fromEntries(
+      DEDICATED_JOBS_QUEUE_NAMES.map((queueName) => [queueName, DEDICATED_WORKER_CONCURRENCY])
+    ),
+    [WORKFLOW_RUNS_QUEUE_NAME]: workflowRunsConcurrency,
+  }) as Record<TSingleWorkerQueueName, number>;
+
 export interface JobsRuntimeOptions {
   redisUrl: string;
   /** The embedding HTTP server owns shutdown when false. */
@@ -133,8 +147,10 @@ export const startJobsRuntime = async ({
   let queues: Readonly<Record<TJobsQueueName, Queue>> | undefined;
   const workerConnections: { connection: IORedis; connectionName: string }[] = [];
   const workers: Worker[] = [];
-  const dedicatedWorkers: Partial<Record<TDedicatedJobsQueueName, Worker>> = {};
-  let workflowRunsWorker: Worker | undefined;
+  const queueConcurrency = getSingleWorkerQueueConcurrency(resolvedWorkflowRunsConcurrency);
+  const singleWorkerQueueNames = Object.keys(queueConcurrency) as TSingleWorkerQueueName[];
+  // Partial only while starting: a startup that throws midway leaves some unset for `closeRuntime`.
+  const queueWorkers: Partial<Record<TSingleWorkerQueueName, Worker>> = {};
   let closeRuntimePromise: Promise<void> | undefined;
   const isStopping = (): boolean => closeRuntimePromise !== undefined || isHostStopping?.() === true;
 
@@ -165,11 +181,10 @@ export const startJobsRuntime = async ({
 
       await Promise.all([
         ...workers.map((worker, index) => closeWorkerSafely(worker, JOBS_QUEUE_NAME, index + 1)),
-        ...DEDICATED_JOBS_QUEUE_NAMES.flatMap((queueName) => {
-          const worker = dedicatedWorkers[queueName];
+        ...singleWorkerQueueNames.flatMap((queueName) => {
+          const worker = queueWorkers[queueName];
           return worker ? [closeWorkerSafely(worker, queueName, 1)] : [];
         }),
-        ...(workflowRunsWorker ? [closeWorkerSafely(workflowRunsWorker, WORKFLOW_RUNS_QUEUE_NAME, 1)] : []),
       ]);
 
       if (queues) {
@@ -261,32 +276,16 @@ export const startJobsRuntime = async ({
       );
     }
 
-    for (const queueName of DEDICATED_JOBS_QUEUE_NAMES) {
-      dedicatedWorkers[queueName] = startWorker(
-        queueName,
-        1,
-        DEDICATED_WORKER_CONCURRENCY,
-        `${queueName}-worker`
-      );
+    for (const queueName of singleWorkerQueueNames) {
+      queueWorkers[queueName] = startWorker(queueName, 1, queueConcurrency[queueName], `${queueName}-worker`);
     }
-
-    workflowRunsWorker = startWorker(
-      WORKFLOW_RUNS_QUEUE_NAME,
-      1,
-      resolvedWorkflowRunsConcurrency,
-      `${WORKFLOW_RUNS_QUEUE_NAME}-worker`
-    );
-    const startedWorkflowRunsWorker = workflowRunsWorker;
-
-    // Every dedicated queue name was just assigned a worker above; the Partial only covers a startup
-    // that throws midway, which `closeRuntime` has to clean up.
-    const startedDedicatedWorkers = dedicatedWorkers as Record<TDedicatedJobsQueueName, Worker>;
+    // Every such queue was just given its worker.
+    const startedQueueWorkers = queueWorkers as Record<TSingleWorkerQueueName, Worker>;
 
     await Promise.all([
       ...Object.values(queues).map((queue) => queue.waitUntilReady()),
       ...workers.map((worker) => worker.waitUntilReady()),
-      ...Object.values(startedDedicatedWorkers).map((worker) => worker.waitUntilReady()),
-      startedWorkflowRunsWorker.waitUntilReady(),
+      ...Object.values(startedQueueWorkers).map((worker) => worker.waitUntilReady()),
     ]);
 
     if (manageSignals) {
@@ -310,8 +309,10 @@ export const startJobsRuntime = async ({
       queue: queues[JOBS_QUEUE_NAME],
       queues,
       workers,
-      dedicatedWorkers: startedDedicatedWorkers,
-      workflowRunsWorker: startedWorkflowRunsWorker,
+      dedicatedWorkers: Object.fromEntries(
+        DEDICATED_JOBS_QUEUE_NAMES.map((queueName) => [queueName, startedQueueWorkers[queueName]])
+      ) as Record<TDedicatedJobsQueueName, Worker>,
+      workflowRunsWorker: startedQueueWorkers[WORKFLOW_RUNS_QUEUE_NAME],
       close: closeRuntime,
     };
   } catch (error) {
