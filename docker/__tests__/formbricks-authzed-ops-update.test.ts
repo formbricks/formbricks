@@ -29,6 +29,8 @@ describe("docker/formbricks.sh update_formbricks: authzed-ops environment migrat
     startFrom63 = false,
     interruptedThenEdited = false,
     editedDuringCheck = false,
+    editedDuringRender = false,
+    preferredComposeYaml = false,
     envExtra = "",
   }: {
     failProfileRender?: boolean;
@@ -37,6 +39,10 @@ describe("docker/formbricks.sh update_formbricks: authzed-ops environment migrat
     interruptedThenEdited?: boolean;
     /** The operator saves docker-compose.yml while the upgrade check runs. */
     editedDuringCheck?: boolean;
+    /** The operator saves docker-compose.yml while the update renders the rewritten authzed-ops. */
+    editedDuringRender?: boolean;
+    /** A compose.yaml beside docker-compose.yml, which Compose loads instead. */
+    preferredComposeYaml?: boolean;
     envExtra?: string;
   } = {}) => {
     const tempDir = createTempDir();
@@ -53,6 +59,7 @@ describe("docker/formbricks.sh update_formbricks: authzed-ops environment migrat
       writeFileSync(`${composePath}${backupSuffix}.unchecked`, original);
       writeFileSync(composePath, `${withOneClickSecrets(template())}# edited by hand\n`);
     }
+    if (preferredComposeYaml) writeFileSync(join(installationDir, "compose.yaml"), original);
     writeFileSync(
       join(installationDir, ".env"),
       `FORMBRICKS_AUTHZED_V6_MIGRATION_ACKNOWLEDGED=true\n${envExtra}`
@@ -63,7 +70,9 @@ describe("docker/formbricks.sh update_formbricks: authzed-ops environment migrat
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
-  *"--profile authzed-ops config"*) [ "$FAIL_PROFILE" = "1" ] && exit 1; printf "%s" "$BINDINGS" ;;
+  *"--profile authzed-ops config"*)
+    [ "$EDIT_DURING_RENDER" = "1" ] && printf "# saved during the render\\n" >> docker-compose.yml
+    [ "$FAIL_PROFILE" = "1" ] && exit 1; printf "%s" "$BINDINGS" ;;
   *"upgrade check")
     [ "$EDIT_DURING_CHECK" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
     [ "$FAIL_CHECK" = "1" ] && exit 3 ;;
@@ -82,6 +91,7 @@ exit 0
         FAIL_PROFILE: failProfileRender ? "1" : "0",
         FAIL_CHECK: failUpgradeCheck ? "1" : "0",
         EDIT_DURING_CHECK: editedDuringCheck ? "1" : "0",
+        EDIT_DURING_RENDER: editedDuringRender ? "1" : "0",
         BINDINGS: matchingBindings,
         PATH: `${binDir}:${process.env.PATH ?? ""}`,
       },
@@ -165,6 +175,43 @@ exit 0
     expect(
       commands.filter((command) => /docker compose\b.*(?<![-\w])(pull|down|stop|up)(?![-\w])/.test(command))
     ).toEqual([]);
+  });
+
+  // The render fails, but the file on disk is no longer the rewrite: it is the operator's, and the backup stays.
+  test("the updater keeps a file saved while it validated the rewrite, and stops", () => {
+    const { result, composePath, original, commands } = runUpdate({
+      failProfileRender: true,
+      editedDuringRender: true,
+    });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the render");
+    expect(readFileSync(`${composePath}${backupSuffix}.unchecked`, "utf8")).toBe(original);
+    expect(result.stdout).toContain(
+      `❌ docker-compose.yml changed while the update checked it, so the update left it as you saved it. The file from before the update is docker-compose.yml${backupSuffix}.unchecked.`
+    );
+    expect(result.stdout).not.toContain("Restored");
+    expect(commands.some((command) => command.includes("docker compose pull"))).toBe(false);
+  });
+
+  // The rollback compares with the rewrite as staged, so an edit saved during validation is never taken for it.
+  test("the updater keeps an edit saved during validation when the upgrade check later fails", () => {
+    const { result, composePath } = runUpdate({ failUpgradeCheck: true, editedDuringRender: true });
+
+    expect(result.status).toBe(3);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the render");
+    expect(result.stdout).toContain("docker-compose.yml changed since this update rewrote it");
+    expect(result.stdout).not.toContain("Restored");
+  });
+
+  test("the updater leaves authzed-ops alone when Compose loads a compose.yaml instead", () => {
+    const { result, composePath, original } = runUpdate({ preferredComposeYaml: true });
+
+    expect(result.status).toBe(0);
+    expect(readFileSync(composePath, "utf8")).toBe(original);
+    expect(existsSync(`${composePath}${backupSuffix}`)).toBe(false);
+    expect(result.stdout).toContain("Docker Compose loads another file");
+    expect(result.stdout).toContain(upgradeNoteUrl);
   });
 
   test("the updater leaves a file it did not rewrite alone when the upgrade check fails", () => {

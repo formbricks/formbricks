@@ -95,7 +95,7 @@ export const startSsoRecovery = async ({
     const completionUrl = createSsoRecoveryCompletionUrl(stateId);
 
     failureReason = "verification_email_failed";
-    await sendVerificationEmail({
+    const sent = await sendVerificationEmail({
       id: existingUser.id,
       email: existingUser.email,
       locale: existingUser.locale,
@@ -104,6 +104,9 @@ export const startSsoRecovery = async ({
       ssoRecoveryStateId: stateId,
       ssoRecoveryProviderName: getSsoProviderDisplayNameFromId(provider),
     });
+    // `sendEmail` reports an unconfigured mailer by returning false: no link went out, so the user must not
+    // be sent to wait for one.
+    if (!sent) throw new Error("The SSO recovery email was not sent");
     failureReason = "verification_link_failed";
 
     getSsoRecoveryLogger("sso_recovery_started").info(

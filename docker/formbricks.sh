@@ -1555,6 +1555,20 @@ env_sets_compose_file() {
   [[ -f "$env_file" ]] && grep -qE '^[[:space:]]*(export[[:space:]]+)?COMPOSE_FILE[[:space:]]*[=:]' "$env_file"
 }
 
+# Whether `docker compose`, run in a Compose file's directory with no -f, loads that file: it takes the first of
+# these names that exists, so a compose.yaml beside docker-compose.yml is the project and docker-compose.yml is not.
+compose_loads_file() {
+  local dir name
+  dir="$(dirname "$1")"
+  for name in compose.yaml compose.yml docker-compose.yml docker-compose.yaml; do
+    if [[ -f "$dir/$name" ]]; then
+      [[ "$name" == "$(basename "$1")" ]]
+      return
+    fi
+  done
+  return 1
+}
+
 # The override file `docker compose` loads next to a Compose file: the first of these names that exists, in the
 # order Compose looks for them. Prints nothing when there is none.
 compose_override_file() {
@@ -1608,28 +1622,50 @@ replace_compose_files() {
 }
 
 # Like replace_compose_files, and then restores every file if the project no longer renders or `check` (a function
-# given the compose file) rejects the result. Arguments: <compose file> <check> then the triples.
+# given the compose file) rejects the result. Arguments: <compose file> <check> then the triples. Returns 1 when it
+# restored them, 2 when a restore failed, and 4 when a file was saved while it was checked: that file stays as saved,
+# beside its backup.
 replace_compose_files_validated() {
   local compose_file="$1"
   local check="$2"
   shift 2
   local triples=("$@")
-  local i pairs=()
+  local i guarded=() rewrite_cksum
 
-  replace_compose_files "${triples[@]}" || return $?
+  # Taken from each rewrite before it goes in, so a restore can tell the file was not saved since.
   for ((i = 0; i < ${#triples[@]}; i += 3)); do
-    pairs+=("${triples[i]}" "${triples[i + 2]}")
+    rewrite_cksum="$(cksum <"${triples[i + 1]}")" || rewrite_cksum=""
+    guarded+=("${triples[i]}" "${triples[i + 2]}" "$rewrite_cksum")
   done
+  replace_compose_files "${triples[@]}" || return $?
 
   if ! render_compose_project "$compose_file" >/dev/null; then
     echo "❌ The updated Compose files are invalid."
-    restore_compose_files "${pairs[@]}" || return 2
-    return 1
+  elif "$check" "$compose_file"; then
+    return 0
   fi
-  if ! "$check" "$compose_file"; then
-    restore_compose_files "${pairs[@]}" || return 2
-    return 1
-  fi
+  local restore_status=0
+  restore_unedited_compose_files "${guarded[@]}" || restore_status=$?
+  [[ $restore_status -ne 0 ]] && return "$restore_status"
+  return 1
+}
+
+# Restores each <target> <backup> <checksum> triple whose target is still the file with that checksum (the rewrite
+# this update put there). A target saved since is the operator's: it stays as saved, and its backup stays too.
+# Returns 2 when a restore failed, 4 when a target was left as saved, 0 otherwise.
+restore_unedited_compose_files() {
+  local triples=("$@")
+  local i edited=0 current
+  for ((i = 0; i < ${#triples[@]}; i += 3)); do
+    current="$(cksum <"${triples[i]}" 2>/dev/null)" || current=""
+    if [[ -z "${triples[i + 2]}" || "$current" != "${triples[i + 2]}" ]]; then
+      echo "❌ ${triples[i]} changed while the update checked it, so the update left it as you saved it. The file from before the update is ${triples[i + 1]}."
+      edited=1
+    elif ! restore_compose_files "${triples[i]}" "${triples[i + 1]}"; then
+      return 2
+    fi
+  done
+  [[ $edited -eq 0 ]] || return 4
 }
 
 # Restores each <target> <backup> pair, saying which it restored and which it could not. Fails if any could not be.
@@ -1779,11 +1815,12 @@ authzed_ops_matches_app_bindings() {
 # and set a placeholder key. Only that exact shape is rewritten, and only in authzed-ops: authzed-initialize keeps
 # its own. A file already in the 6.3 shape is left alone, and so is a service changed beyond recognition (an anchor
 # on it included: another service could extend it), with a warning. Returns 0 then too, 1 when the rewrite failed
-# and the file is unchanged, 2 when a restore failed, 3 when the operator has to act before the update can go on: an
-# interrupted run left a file to reconcile, or the file was saved while this run rewrote it. Sets authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the
-# rewritten file's checksum, so a later restore can tell the file was not edited since. With COMPOSE_FILE set in
-# .env, Compose may not load this file at all, so the step leaves it alone, with a warning, as the port and IPv6
-# steps do.
+# and the file is unchanged, 2 when a restore failed, 3 when the operator has to act before the update can go on
+# (an interrupted run left a file to reconcile, or the file was saved while this run rewrote it). Sets
+# authzed_ops_rewrite_backup when this call rewrote it, and authzed_ops_rewrite_cksum to the checksum of the rewrite
+# it staged, so a later restore can tell the file was not edited since. With COMPOSE_FILE set in .env, or a
+# compose.yaml that Compose prefers beside it, Compose may not load this file at all, so the step leaves it alone,
+# with a warning, as the port and IPv6 steps do.
 #
 # The backup keeps an `.unchecked` name until the rewritten file has passed its checks. A run stopped between
 # putting the rewrite in place and checking it leaves that name behind, and the next run restores it first, so a
@@ -1975,6 +2012,10 @@ migrate_authzed_ops_environment() {
     echo "⚠️ .env sets COMPOSE_FILE, so the update cannot tell which file holds the authzed-ops service and left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
     return 0
   fi
+  if ! compose_loads_file "$compose_file"; then
+    echo "⚠️ Docker Compose loads another file in $(dirname "$compose_file") (a compose.yaml, say) instead of $compose_file, so the update left $compose_file as it was. Upgrade preparation there needs the app's ENCRYPTION_KEY and auth secret: see the 6.3 upgrade notes, $authzed_ops_upgrade_note_url"
+    return 0
+  fi
 
   # Rewritten from a snapshot, so the file put in place is the rewrite of exactly what is backed up. Both are `cp -p`
   # copies, so the result keeps the original's mode: a one-click file holds the app's secrets.
@@ -2008,34 +2049,47 @@ migrate_authzed_ops_environment() {
     echo "$edited_during_rewrite"
     return 3
   fi
+  # The rewrite as staged, before it goes in: an edit saved during the checks below is then never taken for it.
+  local rewrite_cksum
+  if ! rewrite_cksum="$(cksum <"$temp_file")"; then
+    rm -f "$snapshot" "$temp_file"
+    echo "❌ Could not update the authzed-ops service. $compose_file is unchanged."
+    return 1
+  fi
   local replace_status=0
   replace_compose_files_validated "$compose_file" authzed_ops_matches_app_bindings \
     "$compose_file" "$temp_file" "$unchecked_backup" || replace_status=$?
   if [[ $replace_status -ne 0 ]]; then
     rm -f "$snapshot"
-    # Restored already, unless the restore failed: then the backup is what the operator restores by hand.
+    # Restored already, unless the restore failed (2): then the backup is what the operator restores by hand. A file
+    # saved during the checks (4) stays as saved, and the `.unchecked` backup beside it is what the next run compares.
     [[ $replace_status -eq 1 ]] && rm -f "$unchecked_backup"
+    [[ $replace_status -eq 4 ]] && return 3
     return "$replace_status"
   fi
   # The backup is the file as it was just before the rewrite went in: an edit saved since the snapshot is in it, and
-  # not in the rewrite, so it goes back.
+  # not in the rewrite, so it goes back, unless the file was saved again during the checks.
+  local restore_status=0
   if ! cmp -s "$snapshot" "$unchecked_backup"; then
     rm -f "$snapshot"
     echo "$edited_during_rewrite"
-    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
-    rm -f "$unchecked_backup"
+    restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
+    [[ $restore_status -eq 2 ]] && return 2
+    [[ $restore_status -eq 0 ]] && rm -f "$unchecked_backup"
     return 3
   fi
   rm -f "$snapshot"
   # A directory at the backup's path would take the file inside it, and the rollback would find no file there.
   if [[ -d "$backup_file" ]] || ! mv -f "$unchecked_backup" "$backup_file"; then
     echo "❌ Could not keep the backup of $compose_file as $backup_file (a directory there, or the move failed). Restoring it."
-    restore_compose_files "$compose_file" "$unchecked_backup" || return 2
+    restore_unedited_compose_files "$compose_file" "$unchecked_backup" "$rewrite_cksum" || restore_status=$?
+    [[ $restore_status -eq 2 ]] && return 2
+    [[ $restore_status -eq 4 ]] && return 3
     rm -f "$unchecked_backup"
     return 1
   fi
   authzed_ops_rewrite_backup="$backup_file"
-  authzed_ops_rewrite_cksum="$(cksum <"$compose_file")"
+  authzed_ops_rewrite_cksum="$rewrite_cksum"
 
   echo "✅ The authzed-ops service now takes the app's environment and .env, so upgrade preparation can run there."
   echo "   Backup: $backup_file"
@@ -2168,7 +2222,8 @@ formbricks_port_on_loopback_only() {
 # enforces (TLS, request limits, the forwarding headers the app trusts). Docker-published ports also skip UFW.
 # An override file beside it is narrowed too, so the merged project does not publish the port twice. With
 # "validate" (the update path) every changed file is backed up, and all are restored if the merged project does
-# not render or would not publish the port on 127.0.0.1 only. Returns 2 when a restore failed and the files are unsafe.
+# not render or would not publish the port on 127.0.0.1 only. Returns 2 when a restore failed and the files are unsafe,
+# and 4 when a file was saved during the checks and stays as saved.
 bind_formbricks_port_to_loopback() {
   local compose_file="${1:-docker-compose.yml}"
   local mode="${2:-}"
@@ -2404,7 +2459,8 @@ compose_default_network_in_use() {
 # metadata. Once Traefik has an IPv6 address, Docker routes the connection with ip6tables and keeps the visitor's
 # address. A networks.default the operator set, in the file or an override, is left alone. With "validate" (the
 # update path) the file is backed up and restored if the project no longer renders or the network would not get
-# IPv6. Returns 3 when there was nothing to change, or 2 when a restore failed and the file must be restored by hand.
+# IPv6. Returns 3 when there was nothing to change, 2 when a restore failed and the file must be restored by hand, or 4
+# when the file was saved during the checks and stays as saved.
 enable_compose_ipv6() {
   local compose_file="${1:-docker-compose.yml}"
   local mode="${2:-}"
@@ -2649,6 +2705,9 @@ update_formbricks() {
   if [[ $port_status -eq 2 ]]; then
     echo "❌ Stopped the update before touching the running stack. Restore the files above, then rerun it."
     exit 1
+  elif [[ $port_status -eq 4 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    exit 1
   elif [[ $port_status -ne 0 ]]; then
     echo "⚠️ Continuing the update with port 3000 published as before."
   fi
@@ -2662,6 +2721,9 @@ update_formbricks() {
   fi
   if [[ $ipv6_status -eq 2 ]]; then
     echo "❌ Stopped the update before touching the running stack. Restore the files above, then rerun it."
+    exit 1
+  elif [[ $ipv6_status -eq 4 ]]; then
+    echo "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
     exit 1
   elif [[ $ipv6_status -ne 0 && $ipv6_status -ne 3 ]]; then
     echo "⚠️ Continuing the update with IPv6 left off on the Compose network."

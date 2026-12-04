@@ -1,5 +1,6 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
 import type { TUserLocale } from "@formbricks/types/user";
 import { credentialPasswordAccountWhere } from "./password";
 
@@ -20,19 +21,27 @@ export type TTwoFactorAccount = {
   twoFactor: { verified: boolean } | null;
 };
 
-/** The user's 2FA standing in one query, or `null` when the user doesn't exist. */
+/**
+ * The user's 2FA standing from one snapshot, or `null` when the user doesn't exist. Prisma loads the nested
+ * relations with separate statements, so they run in a REPEATABLE READ transaction: a confirmation committing
+ * between them could otherwise pair the flag still off with a row already verified.
+ */
 export const getTwoFactorAccount = async (userId: string): Promise<TTwoFactorAccount | null> => {
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: {
-      id: true,
-      email: true,
-      locale: true,
-      twoFactorEnabled: true,
-      twoFactor: { select: { verified: true } },
-      accounts: { where: credentialPasswordAccountWhere(userId), select: { id: true }, take: 1 },
-    },
-  });
+  const user = await prisma.$transaction(
+    (tx) =>
+      tx.user.findUnique({
+        where: { id: userId },
+        select: {
+          id: true,
+          email: true,
+          locale: true,
+          twoFactorEnabled: true,
+          twoFactor: { select: { verified: true } },
+          accounts: { where: credentialPasswordAccountWhere(userId), select: { id: true }, take: 1 },
+        },
+      }),
+    { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
+  );
   if (!user) return null;
   const { accounts, ...rest } = user;
   // The column is a plain string holding a `ZUserLocale` value (same cast as `getUserLocale` in auth.ts).

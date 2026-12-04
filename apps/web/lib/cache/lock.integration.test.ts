@@ -107,7 +107,7 @@ describe("acquireLock against Valkey", () => {
 
     expect(latestExpiry).toBeGreaterThan(firstExpiry);
     // The last renewal, at about 2 s with 1.1 s of the hold left, ends the lease at the 3.1 s maximum hold, not a
-    // TTL past it (3.5 s). The slack covers the round trips between asking for the lock and Valkey taking it.
+    // TTL past it (3.5 s). The slack covers the round trips after Valkey took the lock: its reply, and the last renewal's request.
     expect(latestExpiry).toBeLessThanOrEqual(acquiredAt + 3_100 + 250);
     expect(await expiresAt(key)).toBe(-2);
 

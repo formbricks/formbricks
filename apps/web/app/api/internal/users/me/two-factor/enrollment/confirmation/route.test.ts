@@ -72,6 +72,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     mockUserRow(user({ twoFactorEnabled: true }));
     // The route's own read comes first; the re-check after the failed write sees the flag on.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
 
     expect((await confirm({ code: "123456" })).status).toBe(200);
     expect(prisma.twoFactor.updateMany).not.toHaveBeenCalledWith(
@@ -131,6 +132,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     // The route's own read comes first; the re-read after the failed write fails too.
     prisma.user.findUnique.mockResolvedValueOnce(pendingUser() as never);
     prisma.user.findUnique.mockRejectedValueOnce(new Error("connection reset"));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: true } as never);
 
     const response = await confirm({ code: "123456" });
 
@@ -150,7 +152,9 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
   // 2FA may have turned on: the other sessions go either way, and neither codes nor mail claim the change.
   test("when the verify fails and what it left can't be read either, answers that the outcome is unknown and signs the others out", async () => {
     mocks.verifyTOTP.mockRejectedValue(new Error("connection reset"));
+    // The account read and the old-setup cleanup work; the settle that reads what the verify left fails.
     prisma.$transaction
+      .mockImplementationOnce(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never)
       .mockImplementationOnce(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never)
       .mockRejectedValueOnce(new Error("connection reset"));
 
@@ -455,8 +459,8 @@ describe("POST /api/internal/users/me/two-factor/enrollment/confirmation", () =>
     expect((await confirm({ code: "1".repeat(65) })).status).toBe(400);
     // The cap counts the padding: trimming must not carry an oversized value past it.
     expect((await confirm({ code: `${" ".repeat(59)}123456` })).status).toBe(400);
-    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
     expect((await confirm({ code: "123456", trustDevice: true })).status).toBe(400);
+    expect(mocks.verifyTOTP).not.toHaveBeenCalled();
   });
 
   test("answers 429 with when the lock ends while Better Auth has the account locked", async () => {

@@ -147,6 +147,13 @@ describe("turnOnForSignIn", () => {
     expect((await state(userId)).user.twoFactorEnabled).toBe(false);
   });
 
+  // Better Auth set the flag, then an SSO recovery removed the row before the flag could be backed by it.
+  test("turns a flag set over a removed setup back off, and says it is missing", async () => {
+    const userId = await seed(true, null, { twoFactorSecret: null, backupCodes: null });
+    expect(await turnOnForSignIn(userId)).toBe("missing");
+    expect((await state(userId)).user.twoFactorEnabled).toBe(false);
+  });
+
   test("waits for a start-over that holds the user, then leaves 2FA off once the row is gone", async () => {
     const userId = await seed(false, true);
 
@@ -247,6 +254,12 @@ describe("settleFailedTurnOn", () => {
     expect(await state(userId)).toMatchObject({ user: { twoFactorEnabled: true }, row: { verified: true } });
   });
 
+  test("turns a flag left over a removed setup back off, and says it is missing", async () => {
+    const userId = await seed(true, null, { twoFactorSecret: null, backupCodes: null });
+    expect(await settleFailedTurnOn(userId)).toBe("missing");
+    expect((await state(userId)).user.twoFactorEnabled).toBe(false);
+  });
+
   test("says the setup is missing when the row is gone, changing nothing", async () => {
     const userId = await seed(false, null);
     expect(await settleFailedTurnOn(userId)).toBe("missing");
@@ -278,6 +291,16 @@ describe("settleFailedConfirmation", () => {
     });
   });
 
+  // An SSO recovery removed the setup while Better Auth confirmed it: no code can pass sign-in's challenge.
+  test("turns 2FA back off with no row and no old setup", async () => {
+    const userId = await seed(true, null, { twoFactorSecret: null, backupCodes: null });
+    expect(await settleFailedConfirmation(userId)).toBe("undone");
+    expect(await state(userId)).toEqual({
+      user: { twoFactorEnabled: false, twoFactorSecret: null, backupCodes: null },
+      row: null,
+    });
+  });
+
   test("leaves 2FA on for an account set up before 6.3, with no row at all", async () => {
     const userId = await seed(true, null);
     expect(await settleFailedConfirmation(userId)).toBe("unchanged");
@@ -287,8 +310,9 @@ describe("settleFailedConfirmation", () => {
     });
   });
 
+  // No old setup either: only the flag's own guard keeps this from counting as an undo.
   test("changes nothing when 2FA is off with a pending row: none of Better Auth's writes landed", async () => {
-    const userId = await seed(false, false);
+    const userId = await seed(false, false, { twoFactorSecret: null, backupCodes: null });
     expect(await settleFailedConfirmation(userId)).toBe("unchanged");
     expect(await state(userId)).toMatchObject({
       user: { twoFactorEnabled: false },

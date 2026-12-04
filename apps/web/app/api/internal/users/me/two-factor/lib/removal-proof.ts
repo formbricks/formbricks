@@ -18,8 +18,10 @@ import { normalizeBackupCodeInput } from "@/modules/auth/lib/backup-codes";
 export const TWO_FACTOR_REMOVAL_PROOF_TTL_MS = 10 * 60 * 1000;
 
 /**
- * The digest a proof is kept under. The code is read as the verify hook reads it (`normalizeBackupCodeInput`), so
- * a retry typed with other spacing, hyphens or case still matches.
+ * The digest a proof is kept under, of the code in its stored shape (`normalizeBackupCodeInput`), so a retry typed
+ * with other spacing, hyphens or case still matches. That is never stricter than the verify hook, and looser only
+ * for a mixed-case list, whose case the hook keeps: a variant gains nothing, as the proof exists only because the
+ * code itself passed in this session.
  */
 export const removalProofDigest = (userId: string, sessionToken: string, backupCode: string): string =>
   createHash("sha256")

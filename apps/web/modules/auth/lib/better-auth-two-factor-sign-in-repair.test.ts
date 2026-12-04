@@ -49,6 +49,17 @@ describe("repairStuckTwoFactorAfterHandler", () => {
     expect(release).toHaveBeenCalledOnce();
   });
 
+  // An SSO recovery removed the setup while a confirmation turned 2FA on: no code can pass the challenge.
+  test("turns 2FA left on with no row and no old setup back off", async () => {
+    prisma.user.findUnique.mockResolvedValueOnce({ ...stuck, twoFactor: null } as never);
+    const { ctx, user } = signedIn();
+
+    await repairStuckTwoFactorAfterHandler(ctx);
+
+    expect(settleFailedConfirmation).toHaveBeenCalledWith("user_1");
+    expect(user.twoFactorEnabled).toBe(false);
+  });
+
   // Old columns beside a pending row with 2FA on are a 6.2 setup made during a mixed rollout (confirmation
   // clears abandoned ones first): a factor the owner set up, so the account fails closed at the challenge.
   test.each([
@@ -101,7 +112,10 @@ describe("repairStuckTwoFactorAfterHandler", () => {
 
   test.each([
     ["a verified row", { ...stuck, twoFactor: { verified: true } }],
-    ["no row (an account set up before 6.3)", { twoFactor: null }],
+    [
+      "no row beside an old setup (an account set up before 6.3)",
+      { ...stuck, twoFactor: null, twoFactorSecret: "old" },
+    ],
     ["no user", null],
   ])("leaves %s alone, without taking the lock", async (_name, account) => {
     prisma.user.findUnique.mockResolvedValueOnce(account as never);

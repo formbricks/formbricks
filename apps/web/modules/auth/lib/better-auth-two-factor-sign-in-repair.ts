@@ -24,7 +24,8 @@ const readTwoFactorState = (userId: string) =>
   });
 
 /**
- * Exactly the state a failed confirmation leaves: a pending row and no old-column setup. Confirmation
+ * The states a failed confirmation leaves: no factor to present, as a pending row, or no row when an SSO
+ * recovery removed the setup while Better Auth confirmed it, with no old-column setup either. Confirmation
  * clears abandoned old columns before it turns 2FA on (`clearAbandonedOldSetup`), so old columns beside a
  * pending row with 2FA on are a setup made on 6.2 after that pending setup was started, during a mixed
  * rollout. Sign-in can't use it either, since the verify hook copies old columns only when there is no
@@ -32,7 +33,7 @@ const readTwoFactorState = (userId: string) =>
  * recipe recovers it, rather than signing in on the password alone.
  */
 const isStuckTurnOn = (account: NonNullable<Awaited<ReturnType<typeof readTwoFactorState>>>): boolean =>
-  account.twoFactor?.verified === false && account.twoFactorSecret === null && account.backupCodes === null;
+  account.twoFactor?.verified !== true && account.twoFactorSecret === null && account.backupCodes === null;
 
 /**
  * Settles a password sign-in's 2FA state before the twoFactor plugin decides on the challenge (ENG-7727).
@@ -105,7 +106,7 @@ const repairUnderLock = async (user: { id: string; twoFactorEnabled?: boolean | 
   try {
     if ((await settleFailedConfirmation(user.id)) === "undone") {
       user.twoFactorEnabled = false;
-      logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned off at sign-in");
+      logger.warn({ userId: user.id }, "Two-factor was on with no confirmed setup; turned off at sign-in");
       return;
     }
     // Nothing to undo here: an overlapping sign-in may have undone it first, or a confirmation finished. The

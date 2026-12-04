@@ -90,9 +90,12 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     expect(mocks.enableTwoFactor).toHaveBeenCalledTimes(enableCalls);
   });
 
-  test("turns 2FA back off when it is on with only a pending setup (a confirmation that failed partway), then starts over", async () => {
-    mockUserRow(user({ twoFactorEnabled: true, twoFactor: { verified: false } }));
-    prisma.twoFactor.findUnique.mockResolvedValueOnce({ verified: false } as never);
+  test.each([
+    ["only a pending setup (a confirmation that failed partway)", { verified: false }],
+    ["no setup at all (one an SSO recovery removed during a confirmation)", null],
+  ])("turns 2FA back off when it is on with %s, then starts over", async (_name, twoFactor) => {
+    mockUserRow(user({ twoFactorEnabled: true, twoFactor }));
+    prisma.twoFactor.findUnique.mockResolvedValueOnce(twoFactor as never);
 
     const response = await enroll({ password: "Correct-horse-1" });
 
@@ -103,7 +106,7 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
     );
     expect(mocks.loggerWarn).toHaveBeenCalledWith(
       { userId: USER_ID },
-      "Two-factor was on with only a pending setup; turned back off"
+      "Two-factor was on with no confirmed setup; turned back off"
     );
     expect(response.status).toBe(201);
     expect(mocks.enableTwoFactor).toHaveBeenCalledOnce();
@@ -122,13 +125,20 @@ describe("POST /api/internal/users/me/two-factor/enrollment", () => {
   });
 
   // An account with only old data has no verified row but its factor is active.
-  test("answers 409 while 2FA is on, even with no Better Auth row, without calling Better Auth", async () => {
+  test("answers 409 while 2FA is on from before 6.3, with no Better Auth row, without calling Better Auth", async () => {
     mockUserRow(user({ twoFactorEnabled: true }));
+    // The old columns hold the setup, so the undo of a flag with no factor leaves it on.
+    prisma.user.updateMany.mockResolvedValueOnce({ count: 0 });
 
     const response = await enroll({ password: "Correct-horse-1" });
 
     expect(response.status).toBe(409);
     expect((await response.json()).code).toBe("two_factor_already_enabled");
+    expect(prisma.user.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ twoFactorSecret: null, backupCodes: null }),
+      })
+    );
     expect(mocks.enableTwoFactor).not.toHaveBeenCalled();
   });
 

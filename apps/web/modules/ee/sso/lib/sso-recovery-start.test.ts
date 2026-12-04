@@ -99,6 +99,41 @@ describe("sso-recovery", () => {
     expect(JSON.stringify(mocks.queueAuditEventBackground.mock.calls)).not.toContain("550 rejected");
   });
 
+  // An unconfigured mailer returns false rather than throwing: the user must land on the failure page, not on
+  // "check your inbox" for a link that never went out.
+  test("fails the start, recorded by its step, when the verification email was not sent", async () => {
+    vi.mocked(sendVerificationEmail).mockResolvedValue(false);
+
+    await expect(
+      startSsoRecovery({
+        existingUser: {
+          id: "user_1",
+          email: "john.doe@example.com",
+          locale: "en-US",
+          emailVerified: false,
+          isActive: true,
+          identityProvider: "email",
+          identityProviderAccountId: null,
+          twoFactorEnabled: false,
+        },
+        provider: "google",
+        account: { type: "oauth", provider: "google", providerAccountId: "provider-account-1" },
+        callbackUrl: "",
+      })
+    ).rejects.toThrow("The SSO recovery email was not sent");
+
+    expect(buildVerificationRequestedPath).not.toHaveBeenCalled();
+    expect(mocks.queueAuditEventBackground).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: "sso_recovery_failed",
+        newObject: expect.objectContaining({ failureReason: "verification_email_failed" }),
+      })
+    );
+    expect(mocks.queueAuditEventBackground).not.toHaveBeenCalledWith(
+      expect.objectContaining({ action: "sso_recovery_started" })
+    );
+  });
+
   test("records a failed recovery start by its step when the intent cannot be created", async () => {
     mocks.createSsoRecoveryIntent.mockRejectedValueOnce(new Error("redis unavailable"));
 

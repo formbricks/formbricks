@@ -321,9 +321,9 @@ export const enqueueAttachmentExportJob = async (
 };
 
 /**
- * Enqueues the retry of a two-factor change's sign-out. The job id is derived from the user and the change's
- * cutoff (BullMQ rejects `:` in custom ids), so a second enqueue for the same change is a no-op, and a later
- * change gets a job of its own.
+ * Enqueues the retry of a two-factor change's sign-out. The job id is derived from the user, the change's cutoff
+ * and the session it kept (BullMQ rejects `:` in custom ids), so a second enqueue for the same change is a no-op,
+ * and another change gets a job of its own, even one whose cutoff falls in the same millisecond.
  */
 export const enqueueTwoFactorSessionRevocationJob = async (
   data: TTwoFactorSessionRevocationJobData
@@ -331,7 +331,7 @@ export const enqueueTwoFactorSessionRevocationJob = async (
   try {
     return await enqueueBackgroundJob(JOB_NAMES.twoFactorSessionRevocation, data, {
       ...TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
-      jobId: `two-factor-sessions-${data.userId}-${Date.parse(data.cutoff)}`,
+      jobId: `two-factor-sessions-${data.userId}-${Date.parse(data.cutoff)}-${data.keepSessionTokenHash ?? "none"}`,
     });
   } catch (error) {
     logger.error(

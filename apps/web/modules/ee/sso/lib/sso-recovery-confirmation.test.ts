@@ -257,6 +257,25 @@ describe("sso-recovery", () => {
         );
       });
 
+      // A failed read decides nothing: the session stays, the intent stays live, and the cancel can be retried.
+      test("a cancel whose linked-account read fails keeps the session and the intent", async () => {
+        vi.mocked(prisma.account.findUnique).mockRejectedValueOnce(new Error("connection reset"));
+
+        const outcome = cancelSsoRecovery(proven());
+
+        const error = await outcome.catch((caught: unknown) => caught);
+        expect(error).toBeInstanceOf(SsoRecoveryError);
+        expect((error as SsoRecoveryError).failure).toBe("intent_unusable");
+        expect(getSsoRecoveryRefusal(error as SsoRecoveryError).revokesSession).toBe(false);
+        expect(mocks.consumeSsoRecoveryIntent).not.toHaveBeenCalled();
+        expect(mocks.releaseClaim).toHaveBeenCalledTimes(1);
+        expect(mocks.queueAuditEventBackground).not.toHaveBeenCalledWith(
+          expect.objectContaining({
+            newObject: expect.objectContaining({ failureReason: "cancelled_by_user" }),
+          })
+        );
+      });
+
       /**
        * The address is checked before the claim; an email change that commits after that check must not
        * get linked anyway. The transaction re-reads it holding the user row, and refuses on a mismatch.

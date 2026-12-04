@@ -1,5 +1,6 @@
 import {
   advanceSteps,
+  advanceToFreshStep,
   atTheSpendTogether,
   challenge,
   codeAt,
@@ -24,7 +25,7 @@ describe("reused authenticator codes (ENG-7599)", () => {
   test("a code accepted at one sign-in challenge is refused at the next, and counts toward the lockout", async () => {
     const userId = await createUser("cross@example.com");
     const secret = await enrol("cross@example.com");
-    advanceSteps(1);
+    await advanceToFreshStep(userId, secret);
 
     expect((await verifyTotp(await challenge("cross@example.com"), codeAt(secret))).status).toBe(200);
 
@@ -42,10 +43,10 @@ describe("reused authenticator codes (ENG-7599)", () => {
   });
 
   test("an earlier step's code, still inside the window, is refused once a later one was accepted", async () => {
-    await createUser("older@example.com");
+    const userId = await createUser("older@example.com");
     const secret = await enrol("older@example.com");
-    // Enrolment claimed the step it confirmed on; two steps on, the one before now was never used.
-    advanceSteps(2);
+    // On to a step whose predecessor enrolment never claimed, with a code of its own.
+    await advanceToFreshStep(userId, secret, { previousToo: true });
     const previous = codeAt(secret, -1);
 
     expect((await verifyTotp(await challenge("older@example.com"), codeAt(secret))).status).toBe(200);
@@ -55,10 +56,9 @@ describe("reused authenticator codes (ENG-7599)", () => {
   test("of two concurrent challenges with the same code, exactly one signs in", async () => {
     const userId = await createUser("race@example.com");
     const secret = await enrol("race@example.com");
-    // A step whose code differs from the one before it, so neither request finds the step enrolment
-    // claimed: both contend for a fresh one, whatever digits the random secret gives.
-    advanceSteps(1);
-    while (codeAt(secret) === codeAt(secret, -1)) advanceSteps(1);
+    // Neither request finds the step enrolment claimed: both contend for a fresh one, whatever digits the
+    // random secret gives.
+    await advanceToFreshStep(userId, secret);
     const [first, second] = [await challenge("race@example.com"), await challenge("race@example.com")];
 
     const results = await atTheSpendTogether(userId, () => [
@@ -111,9 +111,9 @@ describe("reused authenticator codes (ENG-7599)", () => {
   });
 
   test("a code used to sign in can't be used again at step-up with the session it created", async () => {
-    await createUser("stepup@example.com");
+    const userId = await createUser("stepup@example.com");
     const secret = await enrol("stepup@example.com");
-    advanceSteps(1);
+    await advanceToFreshStep(userId, secret);
     // A random secret can give two neighbouring steps the same digits (one in a million): move on until
     // this step's code and the next differ, or the step-up below would claim the later step at sign-in.
     while (codeAt(secret) === codeAt(secret, 1)) advanceSteps(1);
@@ -235,7 +235,7 @@ describe("a challenge outliving a removal", () => {
     const userId = await createUser("removed@example.com");
     const secret = await enrol("removed@example.com");
     const { backupCodes } = await auth.api.viewBackupCodes({ body: { userId } });
-    advanceSteps(1);
+    await advanceToFreshStep(userId, secret);
     const [totpChallenge, backupChallenge] = [
       await challenge("removed@example.com"),
       await challenge("removed@example.com"),
@@ -257,7 +257,7 @@ describe("a locked account, end to end (ENG-7599)", () => {
   test("is answered with the lock error without checking the code, and a valid code works once the lock runs out", async () => {
     const userId = await createUser("locked@example.com");
     const secret = await enrol("locked@example.com");
-    advanceSteps(1);
+    await advanceToFreshStep(userId, secret);
     const { lastAcceptedStep } = await prisma.twoFactor.update({
       where: { userId },
       data: { lockedUntil: new Date(Date.now() + 60_000) },

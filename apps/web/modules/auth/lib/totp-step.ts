@@ -12,7 +12,7 @@ import { AUTHENTICATOR_CODE_DIGITS } from "./authenticator-code";
 export const TOTP_OPTIONS = { digits: AUTHENTICATOR_CODE_DIGITS, period: 30 } as const;
 
 /** Better Auth's `verify` window: the current step and one either side (`@better-auth/utils` `otp`). */
-const TOTP_WINDOW = 1;
+export const TOTP_WINDOW = 1;
 
 /** Better Auth's marker for a secret imported in base32 (`two-factor/totp` `decryptTOTPSecret`). */
 const BASE32_PREFIX = "base32:";

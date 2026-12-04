@@ -22,10 +22,10 @@ const stateOf = (user: TTwoFactorAccount): TTwoFactorState => {
 
 /**
  * The signed-in user's 2FA standing, read fresh. Everything here acts on the caller's own account, so the
- * session is the authorization. Run under the operation lock, so 2FA on with only a pending row can't be a
- * confirmation in flight: it is one that failed partway and couldn't be undone then, which sign-in refuses.
- * It is undone here (`settleFailedConfirmation`), and the request goes on from 2FA off; a pending row
- * beside a setup from before 6.3 is never undone, so 2FA stays on. This needs a session:
+ * session is the authorization. Run under the operation lock, so 2FA on with no confirmed setup (a pending row,
+ * or none left by an SSO recovery) can't be a confirmation in flight: it is one that failed partway and couldn't
+ * be undone then, which sign-in refuses. It is undone here (`settleFailedConfirmation`), and the request goes on
+ * from 2FA off; a setup from before 6.3 is never undone, so 2FA stays on. This needs a session:
  * when the confirmation failed after Better Auth had already replaced the caller's, and the undo failed too,
  * nothing here can reach that account.
  */
@@ -38,9 +38,11 @@ export const requireTwoFactorUser = async ({
   if (actor?.type !== "user") return problemUnauthorized(requestId, "Session required", instance);
   const user = await getTwoFactorAccount(actor.id);
   if (!user) return problemUnauthorized(requestId, "Session required", instance);
-  if (!user.twoFactorEnabled || !hasPendingTwoFactorSetup(user)) return user;
+  // A verified row is a setup in use. With none, the undo reads the old columns under the user's lock and
+  // leaves a setup from before 6.3 on.
+  if (!user.twoFactorEnabled || user.twoFactor?.verified) return user;
   if ((await settleFailedConfirmation(user.id)) !== "undone") return user;
-  logger.warn({ userId: user.id }, "Two-factor was on with only a pending setup; turned back off");
+  logger.warn({ userId: user.id }, "Two-factor was on with no confirmed setup; turned back off");
   return { ...user, twoFactorEnabled: false };
 };
 

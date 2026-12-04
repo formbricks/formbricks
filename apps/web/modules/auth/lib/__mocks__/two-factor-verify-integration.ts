@@ -7,6 +7,7 @@ import { ENCRYPTION_KEY } from "@/lib/constants";
 import { hashSecret, symmetricEncrypt } from "@/lib/crypto";
 import { auth } from "@/modules/auth/lib/auth";
 import { generateTotpSecret } from "@/modules/auth/lib/totp";
+import { TOTP_WINDOW } from "@/modules/auth/lib/totp-step";
 import * as auditHandler from "@/modules/ee/audit-logs/lib/handler";
 import { runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
 
@@ -41,6 +42,42 @@ export const codeAt = (secret: string, stepsFromNow = 0): string =>
   generateSync({ secret, epoch: Math.floor(Date.now() / 1000) + 30 * stepsFromNow });
 
 export const advanceSteps = (steps: number) => vi.setSystemTime(Date.now() + steps * PERIOD_MS);
+
+const currentStep = () => Math.floor(Date.now() / PERIOD_MS);
+
+/** The step the step finder takes `code` for now: the latest in the window whose code it is (`findTotpStep`). */
+const stepOf = (secret: string, code: string): number | null => {
+  let matched: number | null = null;
+  for (let offset = -TOTP_WINDOW; offset <= TOTP_WINDOW; offset++) {
+    if (codeAt(secret, offset) === code) matched = currentStep() + offset;
+  }
+  return matched;
+};
+
+/**
+ * Moves the clock on until this step's code claims a step after the last one accepted, and with `previousToo`,
+ * until the step before it is unclaimed too and its code is its own. A random secret can give neighbouring steps
+ * the same digits, and the finder then takes the later one: enrolment may have claimed the step after its own.
+ */
+export const advanceToFreshStep = async (
+  userId: string,
+  secret: string,
+  { previousToo = false }: { previousToo?: boolean } = {}
+): Promise<void> => {
+  const { lastAcceptedStep } = await prisma.twoFactor.findUniqueOrThrow({
+    where: { userId },
+    select: { lastAcceptedStep: true },
+  });
+  const claimed = lastAcceptedStep ?? Number.NEGATIVE_INFINITY;
+  for (;;) {
+    advanceSteps(1);
+    const fresh = (stepOf(secret, codeAt(secret)) ?? claimed) > claimed;
+    const previous = currentStep() - 1;
+    const previousFresh =
+      !previousToo || (previous > claimed && stepOf(secret, codeAt(secret, -1)) === previous);
+    if (fresh && previousFresh) return;
+  }
+};
 
 export const createUser = async (email: string): Promise<string> => {
   await auth.api.signUpEmail({ body: { email, password: PASSWORD, name: "Verify" }, asResponse: true });

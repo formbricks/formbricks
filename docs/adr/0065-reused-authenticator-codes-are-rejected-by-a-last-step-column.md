@@ -11,6 +11,6 @@ Better Auth's two-factor plugin accepts an authenticator code again for as long 
 ## Consequences
 
 - The rewrite is load-bearing: near a step boundary, Better Auth's later clock could accept a step the hook never claimed. Don't replace it with an early return.
-- A parity test ("our step finder matches" equals "Better Auth `verify` accepts") fails on any Better Auth bump that changes digits, period, window, hash or secret decoding. A bump that breaks it is fixed in the hook, not by loosening the test.
+- A parity test ("our step finder matches" equals "Better Auth `verify` accepts") fails on any Better Auth bump that changes digits, period, window, hash or secret decoding: its codes come from an independent RFC 6238 implementation (otplib), and Better Auth checks them through its own verify-totp route, reading the secret as stored. A bump that breaks it is fixed in the hook, not by loosening the test.
 - If Better Auth ships its own last-used step (1.8 or later), we move to it and drop our column. The Formbricks-specific name keeps the two from colliding until then.
 - One column serves sign-in and settings, so a user going straight from sign-in to turning 2FA off may wait up to 30 seconds for a fresh code.

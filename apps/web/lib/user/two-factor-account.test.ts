@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/__mocks__/database";
-import { describe, expect, test, vi } from "vitest";
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { Prisma } from "@formbricks/database/prisma";
 import { getTwoFactorAccount, hasPendingTwoFactorSetup } from "./two-factor-account";
 
 vi.mock("server-only", () => ({}));
@@ -15,6 +16,20 @@ const row = (accounts: number, twoFactor: { verified: boolean } | null) =>
   }) as never;
 
 describe("getTwoFactorAccount", () => {
+  beforeEach(() => {
+    // The read runs inside a transaction; hand the callback the mocked client as its transaction client.
+    prisma.$transaction.mockImplementation(((fn: (tx: typeof prisma) => unknown) => fn(prisma)) as never);
+  });
+
+  // Prisma reads the 2FA row with its own statement; one snapshot keeps it consistent with the flag.
+  test("reads the flag and the 2FA row in one REPEATABLE READ snapshot", async () => {
+    prisma.user.findUnique.mockResolvedValue(row(1, { verified: true }));
+    await getTwoFactorAccount("user_1");
+    expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
+      isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead,
+    });
+  });
+
   test("an account with a credential password can use 2FA", async () => {
     prisma.user.findUnique.mockResolvedValue(row(1, { verified: true }));
     await expect(getTwoFactorAccount("user_1")).resolves.toEqual({
