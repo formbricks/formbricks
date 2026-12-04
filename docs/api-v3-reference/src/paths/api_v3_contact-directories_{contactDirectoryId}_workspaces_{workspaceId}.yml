@@ -15,12 +15,16 @@ put:
 
 
     Needs the Contact directories permission (write) in the directory's organization, and manage on the
-    workspace. A directory that already has workspaces also needs write on one of them: the link would
-    give write on the directory's contacts through the new workspace, so only a caller who can already
-    write them may add one. A directory with no workspaces has no reachable contacts and needs only the
-    first two. An unknown or unreachable directory, a workspace you can't manage, a directory whose
-    contacts you can't write, and a workspace of another organization all answer **403**, as does an
-    organization without Contacts on its plan. Takes no body.
+    workspace. The link gives write on the directory's contacts, attribute keys and segments through the
+    new workspace, so only a caller who can already write them may add one. A directory that already has
+    workspaces needs write on one of them. A directory with no workspaces keeps what it held when its
+    workspaces were unlinked or it was archived; one that still holds contacts, custom attribute keys or
+    shared segments needs access covering the whole organization: an Owner or Manager session (or an MCP
+    grant selecting the whole organization whose user is one), or an API key with write on every
+    workspace of the organization. Only a directory holding none of them needs just the first two. An
+    unknown or unreachable directory, a workspace you can't manage, a directory whose contents you can't
+    write, and a workspace of another organization all answer **403**, as does an organization without
+    Contacts on its plan. Takes no body.
   tags:
     - V3 Contact Directories
   parameters:

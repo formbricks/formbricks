@@ -65,12 +65,13 @@ export class ContactDirectoryArchivedError extends Error {
 }
 
 /**
- * A link into a directory with workspaces, by a caller who can't write its contents through any of them
- * (ENG-7746, ADR 0065). Answered as the indistinguishable 403, like a directory that isn't there.
+ * A link by a caller whose access doesn't cover the directory's contents (ENG-7746, ADR 0065): write on
+ * none of its workspaces, or, for a directory with none that still holds contents, access short of the
+ * whole organization. Answered as the indistinguishable 403, like a directory that isn't there.
  */
 export class ContactDirectoryContentsNotWritableError extends Error {
   constructor() {
-    super("The caller can't write the contact directory's contents through any of its workspaces");
+    super("The caller can't write the contact directory's contents, which linking a workspace would expose");
     this.name = "ContactDirectoryContentsNotWritableError";
   }
 }

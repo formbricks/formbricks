@@ -107,8 +107,10 @@ post:
     Creates a contact directory in the organization (see `CreateContactDirectoryRequest`), with no
     contacts and the default attribute keys, and links the workspaces you name to it. Needs the Contact
     directories permission (write): an Owner or Manager session, or an API key of `organizationId` with
-    Contact directories write. Each workspace in `workspaceIds` also needs **manage**. Anything else
-    answers **403**, as does an organization without Contacts on its plan (checked after authorization).
+    Contact directories write. Each workspace in `workspaceIds` must belong to `organizationId` and also
+    needs **manage**: an unknown workspace, one you can't manage and one of another organization (even
+    one you manage there) all answer the same **403**. Anything else answers **403** too, as does an
+    organization without Contacts on its plan (checked after authorization).
 
 
     A name another directory of the organization holds, whatever its case, answers **409**

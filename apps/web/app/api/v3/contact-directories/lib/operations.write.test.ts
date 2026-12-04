@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import { prisma } from "@formbricks/database";
 import { DatabaseError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
@@ -9,6 +10,7 @@ import {
   ContactDirectoryArchiveHasWorkspacesError,
   ContactDirectoryChangedError,
   ContactDirectoryNameTakenError,
+  ContactDirectoryWorkspacesNotFoundError,
 } from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   createContactDirectory,
@@ -45,6 +47,7 @@ vi.mock("server-only", () => ({}));
 
 // The real permission, licence and service behaviour is proven by `write-operations.*.integration.test.ts`;
 // here they are seams.
+vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findMany: vi.fn() } } }));
 vi.mock("@/app/api/v3/lib/organization-access", () => ({
   requireV3ContactDirectoriesAccess: vi.fn(),
 }));
@@ -65,6 +68,7 @@ vi.mock("@formbricks/logger", () => ({
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([]);
 });
 
 describe("createV3ContactDirectory", () => {
@@ -73,6 +77,10 @@ describe("createV3ContactDirectory", () => {
   test("creates the directory, links the managed workspaces and audits it", async () => {
     grantAccess();
     vi.mocked(getV3AuthorizationActor).mockReturnValue({ type: "user", id: userId });
+    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([
+      { id: workspaceId },
+      { id: otherWorkspaceId },
+    ]);
     vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockResolvedValue([workspaceId, otherWorkspaceId]);
     vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
     vi.mocked(createContactDirectory).mockResolvedValue({ id: contactDirectoryId });
@@ -100,6 +108,10 @@ describe("createV3ContactDirectory", () => {
       "manage",
       expect.any(Promise)
     );
+    expect(prisma.workspace.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [workspaceId, otherWorkspaceId] }, organizationId },
+      select: { id: true },
+    });
     await expect(vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mock.calls[0][2]).resolves.toEqual([
       workspaceId,
       otherWorkspaceId,
@@ -143,6 +155,48 @@ describe("createV3ContactDirectory", () => {
     expect(response.status).toBe(403);
     expect(assertV3ContactsEnabled).not.toHaveBeenCalled();
     expect(createContactDirectory).not.toHaveBeenCalled();
+  });
+
+  test("a workspace of another organization the caller also manages is the same 403", async () => {
+    grantAccess();
+    vi.mocked(getV3AuthorizationActor).mockReturnValue({ type: "user", id: userId });
+    // Only the first is in the organization; the caller manages whatever it is asked about.
+    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([
+      { id: workspaceId },
+    ]);
+    vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockImplementation(async (_actor, _permission, ids) => [
+      ...(await ids),
+    ]);
+
+    const response = await createV3ContactDirectory({
+      ...context(),
+      body: { ...body, workspaceIds: [workspaceId, otherWorkspaceId] },
+    });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("forbidden");
+    expect(createContactDirectory).not.toHaveBeenCalled();
+  });
+
+  test("a workspace deleted since it was authorized is a 403, not the save's 422", async () => {
+    grantAccess();
+    vi.mocked(getV3AuthorizationActor).mockReturnValue({ type: "user", id: userId });
+    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([
+      { id: workspaceId },
+    ]);
+    vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockResolvedValue([workspaceId]);
+    vi.mocked(assertV3ContactsEnabled).mockResolvedValue(null);
+    vi.mocked(createContactDirectory).mockRejectedValue(
+      new ContactDirectoryWorkspacesNotFoundError([workspaceId])
+    );
+
+    const response = await createV3ContactDirectory({
+      ...context(),
+      body: { ...body, workspaceIds: [workspaceId] },
+    });
+
+    expect(response.status).toBe(403);
+    expect((await response.json()).code).toBe("forbidden");
   });
 
   test("without an actor no workspace counts as managed", async () => {

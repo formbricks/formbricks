@@ -5,10 +5,8 @@ import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context"
 import { buildVisibleSurveyWhere, visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import type { TContactDirectoryTargetedSurveys } from "../types";
 import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
-import {
-  ContactDirectoryContentsNotWritableError,
-  ContactDirectoryWorkspaceHasTargetedSurveysError,
-} from "./directory-errors";
+import { ContactDirectoryWorkspaceHasTargetedSurveysError } from "./directory-errors";
+import { type TDirectoryContentsWriteAccess, assertMayLinkInto } from "./directory-link-access";
 import { type TDirectorySave, saveContactDirectory } from "./directory-save";
 import { type TClient, getTargetedSurveysWhere } from "./directory-workspaces";
 
@@ -144,36 +142,60 @@ export const getContactDirectoryTargetedSurveys = async (
 };
 
 /**
+ * Whether the directory holds anything a link would expose: a contact, a custom attribute key or a shared
+ * segment. The default keys every directory gets don't count, nor do private segments, which belong to a
+ * survey. Run under the directory's lock, which every content write waits on.
+ */
+const directoryHoldsContents = async (tx: TClient, directoryId: string): Promise<boolean> => {
+  const [contact, attributeKey, segment] = await Promise.all([
+    tx.contact.findFirst({ where: { directoryId }, select: { id: true } }),
+    tx.contactAttributeKey.findFirst({ where: { directoryId, type: "custom" }, select: { id: true } }),
+    tx.segment.findFirst({ where: { directoryId, isPrivate: false }, select: { id: true } }),
+  ]);
+  return contact !== null || attributeKey !== null || segment !== null;
+};
+
+/** The organization's workspaces, read under the save's locks. */
+const organizationWorkspaceIds = async (tx: TClient, organizationId: string): Promise<string[]> => {
+  const rows = await tx.workspace.findMany({ where: { organizationId }, select: { id: true } });
+  return rows.map(({ id }) => id);
+};
+
+/**
  * Links one workspace to the directory, leaving its other workspaces as they are. The workspace must have
  * no directory (decision 3: never moved out of another one), and an archived directory takes none (ADR
  * 0064). Linking a workspace the directory already has changes nothing.
  *
- * A directory with workspaces takes another only from a caller who can already write its contents
- * (ENG-7746, ADR 0065): one of `writableWorkspaceIds`, the directory's workspaces the caller holds write
- * on, must still be linked when the save holds the directory's lock, or the link throws
- * {@link ContactDirectoryContentsNotWritableError}. So an unlink of the caller's last such workspace that
- * commits first refuses the link. A directory with none has no contents anyone reaches, and takes it.
+ * The link gives write on the directory's contents through the new workspace, so it is taken only from a
+ * caller whose `access` already covers them (ENG-7746, ADR 0065, {@link assertMayLinkInto}): write on one
+ * of the directory's workspaces, or, for a directory with none that still holds contacts, custom keys or
+ * shared segments (unlinking and archiving keep them, ADR 0063), access covering the whole organization.
+ * Only a truly empty directory takes it from anyone allowed to link. The decision reads the directory as
+ * the save finds it under its lock, or the link throws `ContactDirectoryContentsNotWritableError`: an
+ * unlink of the caller's last writable workspace, or a contact added, that commits first is seen.
  */
 export const linkWorkspaceToContactDirectory = ({
   organizationId,
   directoryId,
   workspaceId,
-  writableWorkspaceIds,
+  access,
 }: {
   organizationId: string;
   directoryId: string;
   workspaceId: string;
-  writableWorkspaceIds: ReadonlyArray<string>;
+  access: TDirectoryContentsWriteAccess;
 }): Promise<TDirectorySave> =>
   saveContactDirectory({
     organizationId,
     directoryId,
     nextWorkspaceIds: (currentIds) => [...currentIds, workspaceId],
-    beforeAdding: (current) => {
-      if (current.length > 0 && !current.some((id) => writableWorkspaceIds.includes(id))) {
-        throw new ContactDirectoryContentsNotWritableError();
-      }
-    },
+    beforeAdding: (tx, current) =>
+      assertMayLinkInto({
+        linkedWorkspaceIds: current,
+        access,
+        holdsContents: () => directoryHoldsContents(tx, directoryId),
+        organizationWorkspaceIds: () => organizationWorkspaceIds(tx, organizationId),
+      }),
   });
 
 /** Most targeted surveys an unlink refusal names; it counts the rest. */

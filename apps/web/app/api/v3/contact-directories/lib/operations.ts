@@ -1,4 +1,5 @@
 import "server-only";
+import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { getV3AuthorizationActor } from "@/app/api/v3/lib/auth";
@@ -19,6 +20,7 @@ import {
   successListResponse,
 } from "@/app/api/v3/lib/response";
 import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
+import { ContactDirectoryWorkspacesNotFoundError } from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   type TContactDirectoryPageCursor,
   createContactDirectory,
@@ -152,9 +154,9 @@ export async function getV3ContactDirectory({
 
 /**
  * `POST /api/v3/contact-directories` → 201 `{ data }` with `Location`: a directory with the default
- * attribute keys, linked to the workspaces named. Each of those needs manage, checked in one lookup
- * whatever their count; an unknown one, one of another organization and one the caller can't manage all
- * answer the same 403.
+ * attribute keys, linked to the workspaces named. Each of those must be in `organizationId` and needs
+ * manage, checked in one query and one lookup whatever their count; an unknown one, one of another
+ * organization (even one the caller manages) and one the caller can't manage all answer the same 403.
  */
 export async function createV3ContactDirectory({
   body,
@@ -179,10 +181,16 @@ export async function createV3ContactDirectory({
     if (workspaceIds.length > 0) {
       const actor = getV3AuthorizationActor(authentication);
       const managed = actor
-        ? await lookupAuthorizedWorkspaceIdsAmong(actor, "manage", Promise.resolve(workspaceIds))
+        ? await lookupAuthorizedWorkspaceIdsAmong(
+            actor,
+            "manage",
+            prisma.workspace
+              .findMany({ where: { id: { in: workspaceIds }, organizationId }, select: { id: true } })
+              .then((rows) => rows.map(({ id }) => id))
+          )
         : [];
       if (managed.length !== workspaceIds.length) {
-        log.warn({ statusCode: 403 }, "Workspaces to link are not all managed by the caller");
+        log.warn({ statusCode: 403 }, "Workspaces to link are not all in the organization and managed");
         return problemForbidden(requestId, undefined, instance);
       }
     }
@@ -210,6 +218,12 @@ export async function createV3ContactDirectory({
 
     return createdResponse(directory, { location: contactDirectoryLocation(id), requestId });
   } catch (error) {
+    // The workspaces were authorized in the organization, so only one deleted since lands here: the 403
+    // an unknown one answers, as a link does, not the 422 the app's save gives.
+    if (error instanceof ContactDirectoryWorkspacesNotFoundError) {
+      log.warn({ statusCode: 403 }, "Workspace to link not found");
+      return problemForbidden(requestId, undefined, instance);
+    }
     return mapWriteError(error, { log, requestId, instance, operation: "contactDirectories.create" });
   }
 }

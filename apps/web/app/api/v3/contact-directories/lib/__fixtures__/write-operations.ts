@@ -44,7 +44,7 @@ export const layout = {
   freeWorkspace: "",
   spareWorkspace: "",
   foreignDirectory: "",
-  users: { owner: "", member: "" },
+  users: { owner: "", member: "", twoOrgOwner: "" },
   keys: {} as Record<
     | "directoryWriter"
     | "writerManagingFree"
@@ -156,14 +156,19 @@ export const seed = async () => {
   ).id;
   layout.foreignDirectory = (await createWorkspaceWithContactDirectory(foreign.id, "Foreign")).directoryId;
 
-  const makeUser = async (label: string, role: "owner" | "member") => {
+  const makeUser = async (label: string, role: "owner" | "member", organizationIds = [organization.id]) => {
     const user = await prisma.user.create({ data: { email: `${label}@directory-writes.test`, name: label } });
-    await prisma.membership.create({
-      data: { accepted: true, organizationId: organization.id, role, userId: user.id },
-    });
+    for (const organizationId of organizationIds) {
+      await prisma.membership.create({ data: { accepted: true, organizationId, role, userId: user.id } });
+    }
     return user.id;
   };
-  layout.users = { owner: await makeUser("owner", "owner"), member: await makeUser("member", "member") };
+  layout.users = {
+    owner: await makeUser("owner", "owner"),
+    member: await makeUser("member", "member"),
+    // Owns this organization and the foreign one, so manages workspaces in both.
+    twoOrgOwner: await makeUser("two-org-owner", "owner", [organization.id, foreign.id]),
+  };
 
   const makeKey = async (
     label: string,

@@ -98,7 +98,7 @@ describe("linking into a directory whose contents the caller can't write", () =>
     expect(await directoryOf(w)).toBeNull();
   });
 
-  test("a directory with no workspaces has no reachable contents, so manage on the workspace is enough", async () => {
+  test("a truly empty directory with no workspaces needs only manage on the workspace", async () => {
     const w = await createWorkspace();
     const directory = await createDirectory();
     const auth = apiKeyAuth(await makeKey("empty", WRITE, [{ workspaceId: w, permission: "manage" }]));
@@ -125,8 +125,9 @@ describe("linking into a directory whose contents the caller can't write", () =>
 
   test("a link that waited for an unlink of the caller's only writable linked workspace is refused", async () => {
     const { directoryId, x, w } = await directoryWithContents();
-    // A workspace the caller can't write, still linked once X goes: left with none, the directory
-    // would have no contents to protect, and would take W.
+    // A workspace the caller can't write, still linked once X goes, so the link is judged by write on
+    // the directory's workspaces as its lock shows them. (Left with none, the contact it holds would
+    // refuse the key anyway: workspace-links.populated-directory.integration.test.ts.)
     const y = await createWorkspace();
     await prisma.workspace.update({ where: { id: y }, data: { contactDirectoryId: directoryId } });
     const auth = apiKeyAuth(

@@ -106,6 +106,24 @@ describe("creating a contact directory", () => {
     }
   });
 
+  test("a workspace of another organization the caller also owns is the same 403, and nothing is created", async () => {
+    const foreignWorkspace = await prisma.workspace.findFirstOrThrow({
+      where: { organizationId: layout.foreignOrganizationId },
+    });
+    const name = uniqueName();
+
+    const response = await create(sessionOf(layout.users.twoOrgOwner), {
+      name,
+      workspaceIds: [layout.spareWorkspace, foreignWorkspace.id],
+    });
+
+    expect(await outcomeOf(response)).toEqual({ status: 403, code: "forbidden" });
+    expect(await prisma.contactDirectory.count({ where: { name } })).toBe(0);
+    expect(
+      (await prisma.workspace.findUniqueOrThrow({ where: { id: layout.spareWorkspace } })).contactDirectoryId
+    ).toBeNull();
+  });
+
   test.each([
     ["a Member session", () => sessionOf(layout.users.member)],
     ["an API key with Contact directories read", () => apiKeyAuth(layout.keys.directoryReader)],

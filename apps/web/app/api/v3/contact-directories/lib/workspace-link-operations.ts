@@ -1,11 +1,8 @@
 import "server-only";
-import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
-import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
+import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { mapV3ThrownError } from "@/app/api/v3/lib/errors";
 import { noContentResponse, problemForbidden, successResponse } from "@/app/api/v3/lib/response";
-import type { TV3Authentication } from "@/app/api/v3/lib/types";
-import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import { ContactDirectoryWorkspacesNotFoundError } from "@/modules/ee/contacts/directories/lib/directory-errors";
 import {
   getContactDirectoryTargetedSurveys,
@@ -14,6 +11,7 @@ import {
 } from "@/modules/ee/contacts/directories/lib/directory-workspace-links";
 import type { TContactDirectoryTargetedSurveys } from "@/modules/ee/contacts/directories/types";
 import { queuePausedSurveyAudits } from "./audit";
+import { resolveV3DirectoryContentsWriteAccess } from "./contents-write-access";
 import {
   type TLog,
   type TV3ContactDirectoryOperationContext,
@@ -52,34 +50,6 @@ const requireWorkspaceToLink =
     return null;
   };
 
-/** The workspaces linked to a directory of the organization. */
-const linkedWorkspaceIds = (
-  organizationId: string,
-  contactDirectoryId: string
-): Promise<ReadonlyArray<string>> =>
-  prisma.workspace
-    .findMany({ where: { organizationId, contactDirectoryId }, select: { id: true } })
-    .then((rows) => rows.map(({ id }) => id));
-
-/**
- * The directory's linked workspaces the caller holds write on, an MCP grant's reach applied: the access
- * `requireV3ContactDirectoryContents` resolves for a contents write. Read before the link's transaction;
- * the link checks them against the workspaces it finds under the directory's lock.
- */
-const contentsWritableWorkspaceIds = async (
-  authentication: TV3Authentication,
-  organizationId: string,
-  contactDirectoryId: string
-): Promise<ReadonlyArray<string>> => {
-  const actor = getV3AuthorizationActor(authentication);
-  if (!actor) return [];
-  return lookupAuthorizedWorkspaceIdsAmong(
-    actor,
-    "write",
-    linkedWorkspaceIds(organizationId, contactDirectoryId)
-  );
-};
-
 type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
   contactDirectoryId: string;
   workspaceId: string;
@@ -88,9 +58,10 @@ type TWorkspaceLinkParams = TV3ContactDirectoryOperationContext & {
 /**
  * `PUT /api/v3/contact-directories/{contactDirectoryId}/workspaces/{workspaceId}` → 200 `{ data }`: links
  * the workspace, leaving the directory's other workspaces linked, and answers the directory. Needs
- * Contact directories write and manage on the workspace, and for a directory with workspaces write on one
- * of them (ENG-7746, ADR 0065): the contents write the link would otherwise grant through the new
- * workspace, checked under the directory's lock. A workspace that uses another directory, an archived
+ * Contact directories write and manage on the workspace, and access already covering the directory's
+ * contents (ENG-7746, ADR 0065), checked under the directory's lock: write on one of its workspaces, or,
+ * for a directory with none that still holds contents, organization manage for a session or MCP grant and
+ * write on every workspace of the organization for an API key. A workspace that uses another directory, an archived
  * directory and a workspace bringing contacts that would merge are the service's 409s; linking a
  * workspace the directory already has changes nothing, so a retry is safe.
  */
@@ -119,11 +90,7 @@ export async function linkV3ContactDirectoryWorkspace({
       organizationId,
       directoryId: contactDirectoryId,
       workspaceId,
-      writableWorkspaceIds: await contentsWritableWorkspaceIds(
-        context.authentication,
-        organizationId,
-        contactDirectoryId
-      ),
+      access: await resolveV3DirectoryContentsWriteAccess(context.authentication, organizationId),
     });
     auditChange(auditLog, change);
 

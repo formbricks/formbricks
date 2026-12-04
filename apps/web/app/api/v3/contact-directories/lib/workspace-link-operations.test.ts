@@ -1,11 +1,9 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
-import { prisma } from "@formbricks/database";
 import { DatabaseError } from "@formbricks/types/errors";
-import { getV3AuthorizationActor, requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
+import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { assertV3ContactsEnabled } from "@/app/api/v3/lib/contacts-entitlement";
 import { requireV3ContactDirectoriesAccess } from "@/app/api/v3/lib/organization-access";
 import type { TV3AuditLog } from "@/app/api/v3/lib/types";
-import { lookupAuthorizedWorkspaceIdsAmong } from "@/lib/authorization/resource-list";
 import {
   ContactDirectoryArchivedError,
   ContactDirectoryContentsNotWritableError,
@@ -38,6 +36,7 @@ import {
   workspaceId,
 } from "./__fixtures__/contact-directory-operations";
 import { queuePausedSurveyAudits } from "./audit";
+import { resolveV3DirectoryContentsWriteAccess } from "./contents-write-access";
 import { resolveV3TargetedSurveysViewer } from "./targeted-surveys-viewer";
 import {
   linkV3ContactDirectoryWorkspace,
@@ -49,16 +48,12 @@ vi.mock("server-only", () => ({}));
 
 // The real permission, lock and link rules are proven by `workspace-links.*.integration.test.ts`; here they
 // are seams.
-vi.mock("@formbricks/database", () => ({ prisma: { workspace: { findMany: vi.fn() } } }));
 vi.mock("@/app/api/v3/lib/organization-access", () => ({
   requireV3ContactDirectoriesAccess: vi.fn(),
 }));
 vi.mock("@/app/api/v3/lib/contacts-entitlement", () => ({ assertV3ContactsEnabled: vi.fn() }));
-vi.mock("@/app/api/v3/lib/auth", () => ({
-  getV3AuthorizationActor: vi.fn(),
-  requireV3WorkspaceAccess: vi.fn(),
-}));
-vi.mock("@/lib/authorization/resource-list", () => ({ lookupAuthorizedWorkspaceIdsAmong: vi.fn() }));
+vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: vi.fn() }));
+vi.mock("./contents-write-access", () => ({ resolveV3DirectoryContentsWriteAccess: vi.fn() }));
 vi.mock("@/modules/ee/contacts/directories/lib/directory-service", () => ({
   getContactDirectory: vi.fn(),
   getContactDirectoryOrganizationId: vi.fn(),
@@ -75,7 +70,6 @@ vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => ({ error: vi.fn(), warn: vi.fn() })) },
 }));
 
-const actor = { type: "user" as const, id: userId };
 const instance = `/api/v3/contact-directories/${contactDirectoryId}/workspaces/${workspaceId}`;
 
 const directory = {
@@ -117,13 +111,10 @@ describe("linkV3ContactDirectoryWorkspace", () => {
     { workspaceIds: [linkedWorkspaceId, workspaceId] }
   );
 
-  test("links the workspace with the caller's writable linked workspaces, audits it and returns the directory", async () => {
+  test("links the workspace with the caller's contents write access, audits it and returns the directory", async () => {
     grantAll();
-    vi.mocked(getV3AuthorizationActor).mockReturnValue(actor);
-    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockResolvedValue([
-      { id: linkedWorkspaceId },
-    ]);
-    vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mockResolvedValue([linkedWorkspaceId]);
+    const access = { writableWorkspaceIds: [linkedWorkspaceId], wholeOrganization: "denied" } as const;
+    vi.mocked(resolveV3DirectoryContentsWriteAccess).mockResolvedValue(access);
     vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change);
     vi.mocked(getContactDirectory).mockResolvedValue(directory);
     const log = auditLog();
@@ -146,19 +137,12 @@ describe("linkV3ContactDirectoryWorkspace", () => {
       requestId,
       instance
     );
-    expect(prisma.workspace.findMany).toHaveBeenCalledWith({
-      where: { organizationId, contactDirectoryId },
-      select: { id: true },
-    });
-    expect(lookupAuthorizedWorkspaceIdsAmong).toHaveBeenCalledWith(actor, "write", expect.any(Promise));
-    await expect(vi.mocked(lookupAuthorizedWorkspaceIdsAmong).mock.calls[0][2]).resolves.toEqual([
-      linkedWorkspaceId,
-    ]);
+    expect(resolveV3DirectoryContentsWriteAccess).toHaveBeenCalledWith(authentication, organizationId);
     expect(linkWorkspaceToContactDirectory).toHaveBeenCalledWith({
       organizationId,
       directoryId: contactDirectoryId,
       workspaceId,
-      writableWorkspaceIds: [linkedWorkspaceId],
+      access,
     });
     expect(log).toMatchObject({
       organizationId,
@@ -166,21 +150,6 @@ describe("linkV3ContactDirectoryWorkspace", () => {
       oldObject: change.previous,
       newObject: change.next,
     });
-  });
-
-  test("without an actor no linked workspace counts as writable", async () => {
-    grantAll();
-    vi.mocked(getV3AuthorizationActor).mockReturnValue(null);
-    vi.mocked(linkWorkspaceToContactDirectory).mockResolvedValue(change);
-    vi.mocked(getContactDirectory).mockResolvedValue(directory);
-
-    const response = await linkV3ContactDirectoryWorkspace(params());
-
-    expect(response.status).toBe(200);
-    expect(lookupAuthorizedWorkspaceIdsAmong).not.toHaveBeenCalled();
-    expect(linkWorkspaceToContactDirectory).toHaveBeenCalledWith(
-      expect.objectContaining({ writableWorkspaceIds: [] })
-    );
   });
 
   test("a workspace the caller can't manage answers that refusal before the licence", async () => {
@@ -229,7 +198,7 @@ describe("linkV3ContactDirectoryWorkspace", () => {
     expect((await response.json()).code).toBe("forbidden");
   });
 
-  test("contents the caller can't write through any linked workspace are the indistinguishable 403", async () => {
+  test("contents the caller's access doesn't cover are the indistinguishable 403", async () => {
     grantAll();
     vi.mocked(linkWorkspaceToContactDirectory).mockRejectedValue(
       new ContactDirectoryContentsNotWritableError()

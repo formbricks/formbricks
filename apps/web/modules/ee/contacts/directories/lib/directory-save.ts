@@ -135,8 +135,8 @@ export type TDirectorySave = {
  * have. `beforeRemoving` runs under the workspaces' locks, before anything is written, with the workspaces
  * the save would remove; a survey's targeting write holds its workspace's row `FOR SHARE`, so a check
  * there sees every targeting change committed before it. `beforeAdding` runs there too, with the
- * workspaces the directory has and the ones the save would add, so a check of them sees every save of the
- * directory committed before it.
+ * workspaces the directory has and the ones the save would add, so a check of them, or of the directory's
+ * contents, sees every save of the directory and every content write committed before it.
  */
 export const saveContactDirectory = async ({
   organizationId,
@@ -157,7 +157,11 @@ export const saveContactDirectory = async ({
   pauseSurveysInWorkspaceIds?: string[];
   expectedUpdatedAt?: Date;
   beforeRemoving?: (tx: TClient, removing: string[]) => Promise<void>;
-  beforeAdding?: (current: ReadonlyArray<string>, adding: ReadonlyArray<string>) => void;
+  beforeAdding?: (
+    tx: TClient,
+    current: ReadonlyArray<string>,
+    adding: ReadonlyArray<string>
+  ) => Promise<void>;
 }): Promise<TDirectorySave> => {
   const nameChange = name === undefined ? undefined : normalizeName(name);
 
@@ -198,7 +202,7 @@ export const saveContactDirectory = async ({
 
     const locked = await lockWorkspaces(tx, organizationId, [...adding, ...removing]);
     if (beforeRemoving && removing.length > 0) await beforeRemoving(tx, removing);
-    if (beforeAdding && adding.length > 0) beforeAdding(currentIds, adding);
+    if (beforeAdding && adding.length > 0) await beforeAdding(tx, currentIds, adding);
 
     const pausedSurveyIds = await pauseTargetedSurveys(
       tx,
