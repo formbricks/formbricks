@@ -134,7 +134,7 @@ describe("describeWorkflowRunSteps", () => {
     expect(unreadable.detail).toEqual({ kind: "switch", branch: null, cases: [] });
   });
 
-  test("shows whom an email went to, its subject and the survey link", () => {
+  test("shows whom an email went to and its subject", () => {
     const [step] = describeWorkflowRunSteps(
       [
         log({
@@ -145,7 +145,6 @@ describe("describeWorkflowRunSteps", () => {
             messageId: "<x@y>",
             provider: "smtp",
             recipient: "ana@example.com",
-            surveyLink: "https://app.example.com/s/s1?plan=pro",
           },
         }),
       ],
@@ -156,7 +155,6 @@ describe("describeWorkflowRunSteps", () => {
       kind: "send_email",
       recipient: "ana@example.com",
       subject: "Welcome",
-      surveyLink: "https://app.example.com/s/s1?plan=pro",
     });
   });
 

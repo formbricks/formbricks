@@ -1,0 +1,130 @@
+import type { TWorkflowRunContext } from "./context";
+import {
+  escapeWorkflowHtml,
+  findWorkflowRecallTokens,
+  renderWorkflowTokenText,
+  replaceWorkflowRecallTokens,
+} from "./insert";
+import { parseWorkflowVariablePath } from "./paths";
+
+/**
+ * A Create invite step's link in a Send email body (ADR 0082). It goes in two ways: inserted with @, as
+ * the token `#recall:steps.<stepId>.link/fallback:#` in the text, sent as a clickable address; or as
+ * the target of a link the author wrote, `<a href="#recall:steps.<stepId>.link/fallback:#">Start the
+ * survey</a>`, sent with the author's text. A link's target that holds a Variable is the step's link
+ * and nothing else: nothing stands before or after it, and no other Variable can be a target.
+ */
+
+/** The step whose link a Variable path names (`steps.<stepId>.link`), or null for any other path. */
+export const getWorkflowInviteLinkStepId = (path: string): string | null => {
+  const parsed = parseWorkflowVariablePath(path);
+  if (!parsed.ok || parsed.source !== "steps") return null;
+  const [stepId, output, ...rest] = parsed.segments;
+  return output === "link" && rest.length === 0 ? stepId : null;
+};
+
+/** The value of one link's target (`href`) in a body, where it stands in the body, unquoted. */
+export interface TWorkflowEmailLinkTarget {
+  start: number;
+  end: number;
+  value: string;
+}
+
+const ANCHOR_START = /<a[\s/>]/gi;
+const HREF_ATTRIBUTE = /\shref\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+))/i;
+
+/**
+ * Every `<a>` tag's `href` value in an HTML body, in order. Index scans, so a long run of `<a` with no
+ * `>` stays linear: a tag without its `>` ends the scan.
+ */
+export const findWorkflowEmailLinkTargets = (html: string): TWorkflowEmailLinkTarget[] => {
+  const targets: TWorkflowEmailLinkTarget[] = [];
+  ANCHOR_START.lastIndex = 0;
+  for (let match = ANCHOR_START.exec(html); match; match = ANCHOR_START.exec(html)) {
+    const tagEnd = html.indexOf(">", match.index + 2);
+    if (tagEnd === -1) break;
+    // From the character after `<a`, so the attribute's leading whitespace is part of the tag text.
+    const tagStart = match.index + 2;
+    const tag = html.slice(tagStart, tagEnd);
+    const href = HREF_ATTRIBUTE.exec(tag);
+    if (href) {
+      // One of the three groups matched: double-quoted, single-quoted or unquoted.
+      const groups: readonly (string | undefined)[] = href;
+      const value = groups[1] ?? groups[2] ?? groups[3] ?? "";
+      const closingQuote = groups[3] === undefined ? 1 : 0;
+      const start = tagStart + href.index + href[0].length - value.length - closingQuote;
+      targets.push({ start, end: start + value.length, value });
+    }
+    ANCHOR_START.lastIndex = tagEnd + 1;
+  }
+  return targets;
+};
+
+const RECALL_TOKEN_START = "#recall:";
+
+export type TWorkflowEmailLinkTargetKind =
+  /** No Variable: an ordinary web address. */
+  | { kind: "address" }
+  /** Exactly one Create invite step's link and nothing else. */
+  | { kind: "inviteLink"; stepId: string }
+  /** The step's link with text before or after it. */
+  | { kind: "inviteLinkWithText" }
+  /** Another Variable, or a survey answer. */
+  | { kind: "otherVariable" };
+
+/** What a link's target holds, by the rule above. */
+export const getWorkflowEmailLinkTargetKind = (value: string): TWorkflowEmailLinkTargetKind => {
+  if (!value.includes(RECALL_TOKEN_START)) return { kind: "address" };
+  const tokens = findWorkflowRecallTokens(value);
+  const recallCount = value.split(RECALL_TOKEN_START).length - 1;
+  const stepIds = tokens.map((token) => getWorkflowInviteLinkStepId(token.path));
+  // A survey answer (bare question id) is a recall token findWorkflowRecallTokens doesn't return.
+  if (recallCount > tokens.length || stepIds.some((stepId) => stepId === null)) {
+    return { kind: "otherVariable" };
+  }
+  const [only] = tokens;
+  if (tokens.length === 1 && only.start === 0 && only.end === value.length && stepIds[0]) {
+    return { kind: "inviteLink", stepId: stepIds[0] };
+  }
+  return { kind: "inviteLinkWithText" };
+};
+
+/** Whether some link in a body has a target the rule above refuses. */
+export const hasInvalidWorkflowEmailLinkTarget = (body: string): boolean =>
+  findWorkflowEmailLinkTargets(body).some((target) => {
+    const { kind } = getWorkflowEmailLinkTargetKind(target.value);
+    return kind === "otherVariable" || kind === "inviteLinkWithText";
+  });
+
+/** The Create invite steps whose link a body inserts, in the text or as a link's target. */
+export const getWorkflowEmailInviteLinkStepIds = (body: string): Set<string> =>
+  new Set(
+    findWorkflowRecallTokens(body).flatMap((token) => {
+      const stepId = getWorkflowInviteLinkStepId(token.path);
+      return stepId ? [stepId] : [];
+    })
+  );
+
+/**
+ * An email body as it is sent: payload and step Variables go in HTML-escaped (data never becomes
+ * markup), and a `response.<questionId>` token is rewritten to the bare `#recall:<questionId>/…#` survey
+ * recall already expands, so answers keep recall's formatting (dates, lists joined with ", ").
+ *
+ * A Create invite step's link inserted in the text becomes a link to itself, and a link's target that
+ * is exactly that link is replaced by it, the author's text kept. Both are filled before the body's
+ * HTML is cleaned, which keeps an http(s) target.
+ */
+export const renderWorkflowEmailBody = (template: string, context: TWorkflowRunContext): string => {
+  const targets = findWorkflowEmailLinkTargets(template);
+  const isInTarget = (position: number) =>
+    targets.some((target) => position >= target.start && position < target.end);
+  return replaceWorkflowRecallTokens(template, (token) => {
+    const [source, questionId] = token.path.split(".");
+    if (source === "response") {
+      return `${RECALL_TOKEN_START}${questionId}/fallback:${token.rawFallback}#`;
+    }
+    const value = escapeWorkflowHtml(renderWorkflowTokenText(token, context));
+    if (isInTarget(token.start) || getWorkflowInviteLinkStepId(token.path) === null) return value;
+    return value === "" ? "" : `<a href="${value}">${value}</a>`;
+  });
+};

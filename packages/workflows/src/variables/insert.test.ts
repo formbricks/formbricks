@@ -3,7 +3,6 @@ import { type TWorkflowRunContext } from "./context";
 import {
   WorkflowTemplateError,
   buildWorkflowQueryString,
-  renderWorkflowEmailBody,
   renderWorkflowHeaderValue,
   renderWorkflowJsonBody,
   renderWorkflowText,
@@ -123,13 +122,5 @@ describe("renderWorkflowJsonBody", () => {
     expect(() => renderWorkflowJsonBody(`{"a": ${token("payload.count")}}`, context)).toThrow(
       WorkflowTemplateError
     );
-  });
-});
-
-describe("renderWorkflowEmailBody", () => {
-  test("escapes inserted values as HTML and hands response tokens to survey recall", () => {
-    expect(
-      renderWorkflowEmailBody(`<p>${token("payload.html")} ${token("response.q1", "none")}</p>`, context)
-    ).toBe(`<p>&lt;b&gt;bold&lt;/b&gt; ${token("q1", "none")}</p>`);
   });
 });

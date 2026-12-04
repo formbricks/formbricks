@@ -1,6 +1,7 @@
 import { findWorkflowRecallTokens } from "../../variables/insert";
 import { type TWorkflowExecutableCheckContext, checkTextVariables } from "../executable-checks";
 import type { TWorkflowCreateInviteActionNode } from "./create-invite";
+import { findWorkflowFixedEmailWithInviteLink, insertsOnlyWorkflowTriggerOwnVariables } from "./fixed-email";
 
 const RECALL_TOKEN_START = "#recall:";
 const countRecallTokens = (text: string): number => text.split(RECALL_TOKEN_START).length - 1;
@@ -17,6 +18,28 @@ const checkText = (
   checkTextVariables(text, context, path);
   if (countRecallTokens(text) > findWorkflowRecallTokens(text).length) {
     context.addIssue("Create invite settings may only insert Variables (payload., steps., response.)", path);
+  }
+};
+
+/**
+ * A link that goes into a fixed email takes the trigger's own Variables and fixed text in its link
+ * parameters, and no step's output (ADR 0082): parameters are visible in the URL, so a value an HTTP
+ * request fetched would be mailed to whoever the caller names. Embedded Data stays on the server and
+ * may use any Variable.
+ */
+const checkFixedEmailLinkParameters = (
+  node: TWorkflowCreateInviteActionNode,
+  context: TWorkflowExecutableCheckContext
+): void => {
+  const email = findWorkflowFixedEmailWithInviteLink(context.steps.values(), node.id);
+  if (!email) return;
+  for (const [index, parameter] of node.config.linkParameters.entries()) {
+    if (!insertsOnlyWorkflowTriggerOwnVariables(parameter.value)) {
+      context.addIssue(
+        `create_invite node ${node.id}'s link goes into the fixed email ${email.id}, whose recipient comes from a Variable, so its link parameters may use the trigger's own Variables and fixed text, and no step's output`,
+        ["config", "linkParameters", index, "value"]
+      );
+    }
   }
 };
 
@@ -61,4 +84,5 @@ export const checkCreateInvite = (
   for (const [index, parameter] of config.linkParameters.entries()) {
     checkText(parameter.value, context, ["config", "linkParameters", index, "value"]);
   }
+  checkFixedEmailLinkParameters(node, context);
 };

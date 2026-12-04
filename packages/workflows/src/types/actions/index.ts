@@ -9,6 +9,7 @@ export * from "./send-email";
 export * from "./http-request";
 export * from "./create-invite";
 export * from "./create-invite-survey-check";
+export * from "./fixed-email";
 
 export const WORKFLOW_ACTION_CONFIG_SCHEMAS = {
   [WORKFLOW_ACTIONS.SEND_EMAIL]: ZWorkflowSendEmailActionConfig,

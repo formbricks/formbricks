@@ -65,7 +65,6 @@ export const ZWorkflowRunSendEmailDetail = z
       .nullable()
       .describe("The address the email went to (in a Test run: would go to). Null when none was resolved."),
     subject: z.string().nullable(),
-    surveyLink: z.string().nullable().describe("The survey link the email carried, or null."),
   })
   .strict();
 
