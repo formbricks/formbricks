@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0090
+---
+
 # An unfinished invite shows its earlier answers only to the browser that started it
 
 An unfinished survey invite is continued when its link is opened again. Continuing with the earlier answers on screen means the server sends stored answers to a browser, which no survey link does today: a personal link and a single-use link reopen the same response, but the browser learns only the response's ID and starts empty at the first question. An invite link is the only thing its holder needs, and links travel. They are forwarded, sit in shared mailboxes, are opened by mail scanners that run pages, and are kept in the response's `meta.url`. If the link alone were enough, every holder could read what the respondent typed so far.

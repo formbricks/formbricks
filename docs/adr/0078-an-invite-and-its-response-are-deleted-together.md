@@ -1,6 +1,6 @@
 # An invite and its response are deleted together
 
-A survey invite holds its Embedded Data, its contact, its external reference and the hash of its browser key (ADR 0073). When its response is created, the server copies the Embedded Data and the contact onto the response (ADR 0071). So the same personal data sits in two rows. Invites have no screen in the app: they are reached through the API and the Create invite step. A response deleted in the app, or by a Data Retention policy, would leave that person's data on an invite that nobody using the app can see or remove.
+A survey invite holds its Embedded Data, its contact and its external reference. When its response is created, the server copies the Embedded Data and the contact onto the response (ADR 0071). So the same personal data sits in two rows. Invites have no screen in the app: they are reached through the API and the Create invite step. A response deleted in the app, or by a Data Retention policy, would leave that person's data on an invite that nobody using the app can see or remove.
 
 So an invite and its response go together, whichever is deleted first.
 
@@ -39,5 +39,4 @@ Nothing removes an invite by age. An unanswered invite stays until it is deleted
 - A response removed through its invite skips the file and Hub clean-up, as every response removed with its contact does today.
 - The trigger also runs for the responses a survey's cascade removes, so deleting a large survey deletes its invites twice over.
 - After a workflow is deleted, the list filter by `workflowId` no longer finds its invites.
-- The browser key's hash goes with the row. The cookie in the respondent's browser then matches nothing and expires by itself, and a new invite has a new token and a new cookie.
 - A workflow run's data can still name a deleted invite by its ID.

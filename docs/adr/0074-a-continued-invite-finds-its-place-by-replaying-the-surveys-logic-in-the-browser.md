@@ -1,3 +1,7 @@
+---
+status: superseded by ADR-0090
+---
+
 # A continued invite finds its place by replaying the survey's logic in the browser
 
 A response stores answers. It does not store the block the respondent stopped on, the path they took to it, or the Back history. The decision of where a respondent goes next lives in the survey runtime, in one function that reads nothing from the page; the server runs no survey logic. So when an invite is continued in the browser that started it (ADR 0073), the server sends what it stored and the runtime works out the rest.
