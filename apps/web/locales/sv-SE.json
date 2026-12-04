@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Hur man identifierar användare",
         "ip_address": "IP-adress",
         "last_name": "Efternamn",
+        "linked_response_not_found": "Det här svaret finns inte längre. Det har tagits bort eller hör inte till den här enkäten.",
         "locale": "Enhetsspråk",
         "low_quality": "Låg kvalitet",
         "mark_low_quality": "Markera som låg kvalitet",

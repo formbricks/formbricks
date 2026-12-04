@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Cum să identifici utilizatorii",
         "ip_address": "Adresă IP",
         "last_name": "Nume de familie",
+        "linked_response_not_found": "Acest răspuns nu mai există. A fost șters sau nu aparține acestui sondaj.",
         "locale": "Limbă dispozitiv",
         "low_quality": "Calitate scăzută",
         "mark_low_quality": "Marchează ca fiind de calitate scăzută",

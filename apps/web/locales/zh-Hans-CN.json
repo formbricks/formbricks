@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "如何 识别 用户",
         "ip_address": "IP地址",
         "last_name": "姓",
+        "linked_response_not_found": "这份答卷已不存在。它可能已被删除，或不属于此问卷。",
         "locale": "设备区域设置",
         "low_quality": "低质量",
         "mark_low_quality": "标记为低质量",

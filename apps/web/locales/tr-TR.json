@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Kullanıcılar nasıl tanımlanır",
         "ip_address": "IP Adresi",
         "last_name": "Soyadı",
+        "linked_response_not_found": "Bu yanıt artık mevcut değil. Silinmiş veya bu ankete ait bir yanıt değil.",
         "locale": "Cihaz Dili",
         "low_quality": "Düşük kaliteli",
         "mark_low_quality": "Düşük kaliteli olarak işaretle",

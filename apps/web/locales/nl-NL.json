@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Hoe gebruikers te identificeren",
         "ip_address": "IP-adres",
         "last_name": "Achternaam",
+        "linked_response_not_found": "Deze reactie bestaat niet meer. De reactie is verwijderd of hoort niet bij deze enquête.",
         "locale": "Apparaatlocale",
         "low_quality": "Lage kwaliteit",
         "mark_low_quality": "Markeren als lage kwaliteit",

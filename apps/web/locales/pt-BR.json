@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Como identificar usuários",
         "ip_address": "Endereço IP",
         "last_name": "Sobrenome",
+        "linked_response_not_found": "Esta resposta não existe mais. Ela foi excluída ou não pertence a esta pesquisa.",
         "locale": "Localidade do dispositivo",
         "low_quality": "Baixa qualidade",
         "mark_low_quality": "Marcar como baixa qualidade",

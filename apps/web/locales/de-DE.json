@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Wie Nutzer identifiziert werden",
         "ip_address": "IP-Adresse",
         "last_name": "Nachname",
+        "linked_response_not_found": "Diese Antwort existiert nicht mehr. Sie wurde gelöscht oder gehört nicht zu dieser Umfrage.",
         "locale": "Gerätesprache",
         "low_quality": "Geringe Qualität",
         "mark_low_quality": "Als minderwertig markieren",

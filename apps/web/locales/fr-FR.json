@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "Comment identifier les utilisateurs",
         "ip_address": "Adresse IP",
         "last_name": "Nom de famille",
+        "linked_response_not_found": "Cette réponse n’existe plus. Elle a été supprimée ou ne fait pas partie des réponses à cette enquête.",
         "locale": "Paramètres régionaux de l'appareil",
         "low_quality": "Mauvaise qualité",
         "mark_low_quality": "Marquer comme de mauvaise qualité",

@@ -5799,6 +5799,7 @@
         "how_to_identify_users": "How to identify users",
         "ip_address": "IP Address",
         "last_name": "Last Name",
+        "linked_response_not_found": "This response no longer exists. It was deleted, or it is not a response of this survey.",
         "locale": "Device Locale",
         "low_quality": "Low quality",
         "mark_low_quality": "Mark as low quality",
