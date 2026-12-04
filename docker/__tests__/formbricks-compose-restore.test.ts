@@ -87,7 +87,7 @@ describe("restore_compose_file_if_unedited", () => {
 
     const result = restore(
       `cksum() { [[ ! -e docker-compose.yml ]] && printf 'second save\\n' > docker-compose.yml; command cksum "$@"; }`,
-      "command cksum <<<\"$REWRITE_TEXT\""
+      'command cksum <<<"$REWRITE_TEXT"'
     );
 
     expect(result.status).toBe("4");
