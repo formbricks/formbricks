@@ -12,6 +12,8 @@
  *
  * `formbricks/prefer-read-only-props` replaces eslint-plugin-react's rule of the same name, whose
  * component detection cost about half of apps/web's lint run (ENG-7401).
+ *
+ * `formbricks/loggable-error` reports a caught error handed to a logger raw (ENG-7688).
  */
 
 const restrictedSyntax = {
@@ -356,9 +358,186 @@ const preferReadOnlyProps = {
   },
 };
 
+/*
+ * `loggable-error`: inside a `catch`, a logger call must not carry the caught value raw. Pass
+ * `loggableError(error)`, which keeps the name and frames and drops the message: a message can carry
+ * prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).
+ *
+ * A logger call is `<method>(…)` with a log-level method on a receiver named `log` or `logger`, or
+ * ending in `Log`/`Logger`/`_log`/`_logger`, anywhere along its chain (`logger.error`, `log.warn`,
+ * `this.logger.error`, `logger.withContext({…}).info`); `dialog.error` is not one.
+ *
+ * The call is reported, once and over its whole span, when it carries the caught value: as an argument, as
+ * `error.message` or `error.stack` (`error["message"]` too), or anywhere inside an object, array, template
+ * literal, cast, conditional, `&&`/`||`, `+`, optional chain or spread argument, or serialised by
+ * `String(…)`, `JSON.stringify(…)` or `.toString()` (`{ error }`, `{ err: error }`, `error as Error`,
+ * `` `failed: ${error.message}` ``, `[...error]`, `String(error)`). The caught value is the catch parameter's
+ * binding, from scope analysis, so a same-named variable declared inside the catch is not it; a
+ * destructured parameter contributes its `message`, `stack` and rest bindings (`catch ({ message })`).
+ */
+const LOG_METHODS = new Set(["trace", "debug", "info", "warn", "error", "fatal"]);
+// `log`, `logger`, or a camelCase or snake_case name ending in one (`authLogger`, `requestLog`,
+// `audit_logger`). Not a word that merely ends in "log" (`dialog`, `catalog`, `backlog`).
+const isLoggerName = (name) =>
+  /^log(ger)?$/i.test(name) || /[a-z0-9](Log|Logger)$/.test(name) || /_log(ger)?$/i.test(name);
+
+// Every name along a receiver chain: `this.logger` gives `logger`, `logger.withContext({…})` gives
+// `logger` and `withContext`, `ctx.log` gives `ctx` and `log`. A computed member (`this["logger"]`) adds
+// no name.
+const receiverNames = (node) => {
+  if (node.type === "Identifier") return [node.name];
+  if (node.type === "MemberExpression") {
+    const own = !node.computed && node.property.type === "Identifier" ? [node.property.name] : [];
+    return [...receiverNames(node.object), ...own];
+  }
+  if (node.type === "CallExpression") return receiverNames(node.callee);
+  return [];
+};
+
+const isLoggerCall = (node) => {
+  const { callee } = node;
+  if (callee.type !== "MemberExpression" || callee.computed || callee.property.type !== "Identifier") {
+    return false;
+  }
+  return LOG_METHODS.has(callee.property.name) && receiverNames(callee.object).some(isLoggerName);
+};
+
+const loggableError = {
+  meta: {
+    type: "problem",
+    docs: { description: "Log a caught error through loggableError, never raw." },
+    schema: [],
+  },
+  create(context) {
+    // The identifier nodes that read an enclosing catch parameter, from scope analysis: a same-named
+    // binding inside the catch (`for (const error of …)`) is a different variable and is not here.
+    const caughtReads = new Set();
+    let openCatches = 0;
+    const isCaught = (node) => node.type === "Identifier" && caughtReads.has(node);
+    const propertyName = (node) => {
+      if (!node.computed) return node.property.type === "Identifier" ? node.property.name : null;
+      return node.property.type === "Literal" && typeof node.property.value === "string"
+        ? node.property.value
+        : null;
+    };
+    // `.stack` starts with the message, so it leaks the same text.
+    const LEAKING_PROPERTIES = new Set(["message", "stack"]);
+    const WRAPPERS = new Set([
+      "TSAsExpression",
+      "TSNonNullExpression",
+      "TSSatisfiesExpression",
+      "TSTypeAssertion",
+      "ParenthesizedExpression",
+    ]);
+    const unwrap = (node) => (WRAPPERS.has(node.type) ? unwrap(node.expression) : node);
+    const isSerialising = (call) => {
+      const { callee } = call;
+      if (callee.type === "Identifier" && callee.name === "String") return call.arguments.some(carriesCaught);
+      if (callee.type !== "MemberExpression" || callee.computed) return false;
+      if (callee.object.type === "Identifier" && callee.object.name === "JSON") {
+        return callee.property.name === "stringify" && call.arguments.some(carriesCaught);
+      }
+      return callee.property.name === "toString" && carriesCaught(callee.object);
+    };
+    const carriesCaught = (node) => rawUses(node).length > 0;
+    // The bindings of a catch parameter that hold the error or its text: the parameter itself, and from
+    // `catch ({ message, stack: s, ...rest })` the `message`, `s` and `rest` bindings (`rest` keeps the
+    // own `message` property). `{ name }` and other keys are not tracked.
+    const bindingName = (target) => {
+      const inner = target?.type === "AssignmentPattern" ? target.left : target;
+      return inner?.type === "Identifier" ? inner.name : null;
+    };
+    const keyName = (property) => {
+      if (!property.computed && property.key.type === "Identifier") return property.key.name;
+      return property.key.type === "Literal" && typeof property.key.value === "string"
+        ? property.key.value
+        : null;
+    };
+    const leakingBindingNames = (param) => {
+      if (param?.type === "Identifier") return new Set([param.name]);
+      if (param?.type !== "ObjectPattern") return new Set();
+      const names = param.properties.map((property) => {
+        if (property.type === "RestElement") return bindingName(property.argument);
+        return LEAKING_PROPERTIES.has(keyName(property)) ? bindingName(property.value) : null;
+      });
+      return new Set(names.filter(Boolean));
+    };
+    const rawUses = (node) => {
+      if (!node) return [];
+      if (isCaught(node)) return [node];
+      switch (node.type) {
+        case "MemberExpression":
+          return isCaught(unwrap(node.object)) && LEAKING_PROPERTIES.has(propertyName(node)) ? [node] : [];
+        // `error as Error`, `error!`, `error satisfies Error`, `(error)`: still the caught value.
+        case "TSAsExpression":
+        case "TSNonNullExpression":
+        case "TSSatisfiesExpression":
+        case "TSTypeAssertion":
+        case "ParenthesizedExpression":
+          return rawUses(node.expression);
+        // `error?.message`, `rest?.stack`: optional access wraps the member access in a ChainExpression.
+        case "ChainExpression":
+          return rawUses(node.expression);
+        // `error instanceof Error ? error : new Error(String(error))`: either branch may be logged.
+        case "ConditionalExpression":
+          return [...rawUses(node.consequent), ...rawUses(node.alternate)];
+        // `"failed: " + error.message`: concatenation carries the text as a template literal does. A
+        // comparison (`error instanceof TypeError`, `error.message === "timeout"`) yields a boolean.
+        case "BinaryExpression":
+          return node.operator === "+" ? [...rawUses(node.left), ...rawUses(node.right)] : [];
+        case "LogicalExpression":
+          return [...rawUses(node.left), ...rawUses(node.right)];
+        // `String(error)`, `JSON.stringify(error)`, `error.toString()`: serialising puts the message in.
+        case "CallExpression":
+          return isSerialising(node) ? [node] : [];
+        case "TemplateLiteral":
+          return node.expressions.flatMap(rawUses);
+        case "ObjectExpression":
+          return node.properties.flatMap((property) =>
+            property.type === "SpreadElement" ? rawUses(property.argument) : rawUses(property.value)
+          );
+        case "ArrayExpression":
+          return node.elements.flatMap(rawUses);
+        // `[...error]`, `logger.error(...args)` with a caught array: the spread value is logged.
+        case "SpreadElement":
+          return rawUses(node.argument);
+        default:
+          return [];
+      }
+    };
+
+    return {
+      CatchClause(node) {
+        openCatches += 1;
+        const names = leakingBindingNames(node.param);
+        if (names.size === 0) return;
+        for (const variable of context.sourceCode.getDeclaredVariables(node)) {
+          if (!names.has(variable.name)) continue;
+          for (const reference of variable.references) caughtReads.add(reference.identifier);
+        }
+      },
+      "CatchClause:exit"() {
+        openCatches -= 1;
+      },
+      CallExpression(node) {
+        if (openCatches === 0 || !isLoggerCall(node)) return;
+        if (node.arguments.flatMap(rawUses).length === 0) return;
+        // Reported on the whole call, so the pre-commit hook fails a staged call around an unchanged
+        // `error,` line as well as a staged `error` inside an unchanged call.
+        context.report({
+          node,
+          message:
+            "Log a caught error as `loggableError(error)`, catching it whole rather than destructured: its name and frames, never its message, which can carry prompts, file text, OAuth codes or respondent answers (CODING_STANDARDS.md, Errors).",
+        });
+      },
+    };
+  },
+};
+
 export default {
   meta: { name: "formbricks" },
   rules: {
+    "loggable-error": loggableError,
     "no-inline-lint-config": noInlineLintConfig,
     "prefer-read-only-props": preferReadOnlyProps,
     "restricted-syntax": restrictedSyntax,

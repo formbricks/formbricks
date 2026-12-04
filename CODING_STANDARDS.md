@@ -193,7 +193,9 @@ Downloads:
   ([ADR-0016](docs/adr/0016-abuse-limits-fail-closed.md)).
 - Log a caught error through `loggableError` (`apps/web/lib/utils/loggable-error.ts`): its name and frames,
   never its message. A message can carry prompts, file text, OAuth codes or respondent answers, so a new
-  `logger.*({ error })` on a path that handles such content is a finding.
+  `logger.*({ error })` on a path that handles such content is a finding. The pre-commit hook fails a new
+  raw log inside a `catch` (`formbricks/loggable-error`); review still catches the ones it cannot see,
+  such as an error passed to a helper that logs it.
 
 ## Performance in Review
 
