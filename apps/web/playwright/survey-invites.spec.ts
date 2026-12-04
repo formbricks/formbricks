@@ -94,8 +94,7 @@ test.describe("Survey invites @slow", () => {
       },
     });
 
-    let invite: { id: string; path: string };
-    await test.step("make an invite through the API", async () => {
+    const invite = await test.step("make an invite through the API", async () => {
       const response = await request.post(`/api/v3/surveys/${survey.id}/invites`, {
         headers: { "content-type": "application/json", "x-api-key": apiKey },
         data: { invites: [{ externalReference: "order-1001" }] },
@@ -103,8 +102,9 @@ test.describe("Survey invites @slow", () => {
       expect(response.status()).toBe(201);
       const body = (await response.json()) as { data: { id: string; link: string }[] };
       // The link is built on the public domain; the test opens its path on the server under test.
-      invite = { id: body.data[0].id, path: new URL(body.data[0].link).pathname };
-      expect(invite.path).toMatch(/^\/i\/[0-9A-Za-z]{22}$/);
+      const made = { id: body.data[0].id, path: new URL(body.data[0].link).pathname };
+      expect(made.path).toMatch(/^\/i\/[0-9A-Za-z]{22}$/);
+      return made;
     });
 
     await test.step("open the link and answer the first block", async () => {
