@@ -2,6 +2,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
+import { FIXTURE_DIR_PREFIX } from "@formbricks/config-oxlint/fixture-dirs";
 
 const WEB_ROOT = join(dirname(fileURLToPath(import.meta.url)), "../..");
 const REPOSITORY_ROOT = join(WEB_ROOT, "../..");
@@ -18,7 +19,10 @@ const walkRuntimeSources = (directory: string): ReadonlyArray<string> =>
   readdirSync(directory, { withFileTypes: true }).flatMap((entry) => {
     const absolutePath = join(directory, entry.name);
     if (entry.isDirectory()) {
-      return IGNORED_DIRECTORIES.has(entry.name) ? [] : walkRuntimeSources(absolutePath);
+      // Lint tests write and delete `oxlint-fixtures-*` directories here mid-run (ENG-7802).
+      return IGNORED_DIRECTORIES.has(entry.name) || entry.name.startsWith(FIXTURE_DIR_PREFIX)
+        ? []
+        : walkRuntimeSources(absolutePath);
     }
     if (!/\.(ts|tsx|mjs)$/.test(entry.name) || /\.(test|spec)\.(ts|tsx)$/.test(entry.name)) return [];
     return [absolutePath];

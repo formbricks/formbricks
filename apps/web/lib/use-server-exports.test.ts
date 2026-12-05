@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
 import { describe, expect, test } from "vitest";
+import { FIXTURE_DIR_PREFIX } from "@formbricks/config-oxlint/fixture-dirs";
 
 // Every value exported from a module whose first statement is "use server" is a Server Function, and
 // Next.js may register it as a Server Action (see .next/server/server-reference-manifest.json) whether
@@ -25,7 +26,10 @@ const SKIPPED_DIRS = new Set(["node_modules", ".next", "dist", "coverage", "publ
 const listSourceFiles = (dir: string): string[] =>
   fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     if (entry.isDirectory()) {
-      return SKIPPED_DIRS.has(entry.name) ? [] : listSourceFiles(path.join(dir, entry.name));
+      // Lint tests write and delete `oxlint-fixtures-*` directories here mid-run (ENG-7802).
+      return SKIPPED_DIRS.has(entry.name) || entry.name.startsWith(FIXTURE_DIR_PREFIX)
+        ? []
+        : listSourceFiles(path.join(dir, entry.name));
     }
     return /\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith(".d.ts")
       ? [path.join(dir, entry.name)]
