@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getWebhookSurveyOptions, mergePickedSurveyIds } from "./survey-options";
+import { getWebhookSurveyOptions, mergePickedSurveyIds, summarizeWebhookSurveys } from "./survey-options";
 
 const open = { id: "open", name: "Open survey", visibility: "workspace" as const };
 const restricted = { id: "restricted", name: "Restricted survey", visibility: "restricted" as const };
@@ -33,5 +33,35 @@ describe("mergePickedSurveyIds", () => {
 
   test("keeps attached surveys the picker does not list", () => {
     expect(mergePickedSurveyIds(["hidden", "a"], [], ["a", "b"])).toEqual(["hidden"]);
+  });
+});
+
+describe("summarizeWebhookSurveys", () => {
+  test("summarises an all-surveys webhook by its label, naming no survey, restricted or not", () => {
+    expect(summarizeWebhookSurveys([], [open, restricted], true)).toEqual({
+      kind: "all",
+      skipsRestricted: true,
+    });
+  });
+
+  test("says an all-surveys webhook skips restricted surveys only while they are enforced", () => {
+    expect(summarizeWebhookSurveys([], [open, restricted], false)).toEqual({
+      kind: "all",
+      skipsRestricted: false,
+    });
+  });
+
+  test("names a webhook's chosen surveys in its order, restricted ones included", () => {
+    expect(summarizeWebhookSurveys(["restricted", "open"], [open, restricted], true)).toEqual({
+      kind: "chosen",
+      names: ["Restricted survey", "Open survey"],
+    });
+  });
+
+  test("leaves out a chosen survey the viewer cannot see", () => {
+    expect(summarizeWebhookSurveys(["hidden", "open"], [open], true)).toEqual({
+      kind: "chosen",
+      names: ["Open survey"],
+    });
   });
 });
