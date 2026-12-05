@@ -108,7 +108,7 @@ const putBackInviteLinks = async (
   if (inviteIds.length === 0) return { request, tokens: [] };
   const tokensById = await getSurveyInviteTokens(workspaceId, inviteIds);
   const tokens = inviteIds.map((id) => tokensById.get(id));
-  if (tokens.some((token) => token === undefined)) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
+  if (tokens.includes(undefined)) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
   const restored = putBackInviteTokens(request, tokens as string[]);
   if (!restored) return { error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR };
   return { request: restored, tokens: [...new Set(tokens as string[])] };

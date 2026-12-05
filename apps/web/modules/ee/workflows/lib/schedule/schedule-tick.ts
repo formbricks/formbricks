@@ -97,7 +97,7 @@ const readScheduledAt = (payload: TWorkflowTriggerRunPayload | undefined): strin
  * queued run, or a skipped row when the last run is unfinished, and one skipped row for the firings
  * dropped while no tick ran (ADR 0084).
  */
-const fireSchedule = async (
+const fireSchedule = (
   schedule: TDueSchedule,
   config: TScheduleTriggerConfig,
   versionId: string,

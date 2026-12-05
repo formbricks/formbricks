@@ -1,11 +1,17 @@
 import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
-import type { TWorkflowRunSummary } from "@formbricks/workflows";
+import type {
+  TWorkflowRunSummary,
+  TWorkflowTriggerNode,
+  TWorkflowTriggerRunPayload,
+} from "@formbricks/workflows";
 import {
   formatScheduledTime,
   getRunScheduleNote,
+  getRunScheduleSummary,
   getScheduleMinuteMarks,
   getScheduleSummary,
+  getScheduleTriggerSummary,
   getWeekdayOptions,
 } from "./schedule-display";
 
@@ -87,14 +93,89 @@ describe("formatScheduledTime", () => {
     expect(formatScheduledTime("2026-12-04T07:10:00+01:00", "en-US")).toBe("Dec 4, 7:10 AM");
     expect(formatScheduledTime("2026-12-04T07:10:00+01:00", "en-US", "time")).toBe("07:10");
   });
+
+  test("shows a value that is not a scheduled time as it is", () => {
+    expect(formatScheduledTime("soon", "en-US")).toBe("soon");
+  });
+});
+
+describe("getScheduleTriggerSummary", () => {
+  const trigger = {
+    id: "trigger",
+    type: "trigger",
+    triggerType: "schedule",
+    config: { timeZone: "Europe/Berlin", schedule: { type: "every_n_minutes", minutes: 15 } },
+  } as unknown as TWorkflowTriggerNode;
+
+  test("is undefined for a trigger that is not Schedule, and without a trigger", () => {
+    const webhook = { ...trigger, triggerType: "webhook" } as unknown as TWorkflowTriggerNode;
+    expect(getScheduleTriggerSummary(webhook, null, t, "en-US")).toBeUndefined();
+    expect(getScheduleTriggerSummary(null, null, t, "en-US")).toBeUndefined();
+  });
+
+  test("names the schedule and its time zone, without a next run while the workflow is not enabled", () => {
+    expect(getScheduleTriggerSummary(trigger, null, t, "en-US")).toBe(
+      'workspace.workflows.schedule_summary_every_n_minutes {"minutes":15} · Europe/Berlin'
+    );
+  });
+
+  test("adds the next run on the trigger zone's clock, not the browser's", () => {
+    expect(getScheduleTriggerSummary(trigger, "2026-12-07T08:00:00.000Z", t, "en-US")).toBe(
+      'workspace.workflows.schedule_summary_every_n_minutes {"minutes":15} · Europe/Berlin · workspace.workflows.schedule_next_run Mon, Dec 7, 9:00 AM'
+    );
+  });
+});
+
+describe("getRunScheduleSummary", () => {
+  const schedulePayload = {
+    type: "schedule",
+    workspaceId: "cm9zr4mps000008l8btfy1vtz",
+    scheduledAt: "2026-12-04T07:00:00+01:00",
+    date: "2026-12-04",
+    timeZone: "Europe/Berlin",
+    triggeredAt: "2026-12-04T06:00:20.000Z",
+  } as TWorkflowTriggerRunPayload;
+
+  test("says nothing for a run that has no scheduled time", () => {
+    expect(getRunScheduleSummary(summary({ scheduledAt: null }), t, "en-US")).toEqual({
+      scheduledAt: null,
+      note: null,
+      testRunNote: null,
+    });
+  });
+
+  test("shows the scheduled time with the trigger's zone, and no Test run note on a real run", () => {
+    expect(getRunScheduleSummary({ ...summary({}), triggerPayload: schedulePayload }, t, "en-US")).toEqual({
+      scheduledAt: "Dec 4, 7:00 AM (Europe/Berlin)",
+      note: null,
+      testRunNote: null,
+    });
+  });
+
+  test("a Test run says which scheduled time it used", () => {
+    const run = { ...summary({ isDryRun: true }), triggerPayload: schedulePayload };
+    expect(getRunScheduleSummary(run, t, "en-US").testRunNote).toBe(
+      'workspace.workflows.test_run_schedule_used {"time":"Dec 4, 7:00 AM","timeZone":"Europe/Berlin"}'
+    );
+  });
+
+  test("shows the time alone when the run's detail carries no zone", () => {
+    const result = getRunScheduleSummary({ ...summary({ isDryRun: true }) }, t, "en-US");
+    expect(result).toMatchObject({ scheduledAt: "Dec 4, 7:00 AM", testRunNote: null });
+  });
+
+  test("carries the note of a late run in its long form", () => {
+    const late = summary({ createdAt: "2026-12-04T06:58:00.000Z", startedAt: "2026-12-04T06:58:02.000Z" });
+    expect(getRunScheduleSummary(late, t, "en-US").note).toContain("run_started_late_detail");
+  });
 });
 
 describe("getRunScheduleNote", () => {
   test("a run of another trigger, or a Schedule run on time, has none", () => {
     expect(
       getRunScheduleNote(summary({ triggerType: "webhook", scheduledAt: null }), "short", t, "en-US")
-    ).toBe(null);
-    expect(getRunScheduleNote(summary({}), "short", t, "en-US")).toBe(null);
+    ).toBeNull();
+    expect(getRunScheduleNote(summary({}), "short", t, "en-US")).toBeNull();
   });
 
   test("a firing skipped behind an unfinished run says so, naming that run's time in detail", () => {
@@ -149,6 +230,48 @@ describe("getRunScheduleNote", () => {
 
   test("a run that only waited in the queue is not late: the tick found it on time", () => {
     const waited = summary({ createdAt: "2026-12-04T06:00:30.000Z", startedAt: "2026-12-04T06:40:00.000Z" });
-    expect(getRunScheduleNote(waited, "short", t, "en-US")).toBe(null);
+    expect(getRunScheduleNote(waited, "short", t, "en-US")).toBeNull();
+  });
+
+  test("a Test run is never late, however long after its scheduled time it ran", () => {
+    const testRun = summary({ isDryRun: true, createdAt: "2026-12-04T09:00:00.000Z" });
+    expect(getRunScheduleNote(testRun, "short", t, "en-US")).toBeNull();
+  });
+
+  test("a run hours late says so in hours, counted from its creation when it never started", () => {
+    const late = summary({ createdAt: "2026-12-04T09:00:00.000Z", startedAt: null });
+    expect(getRunScheduleNote(late, "long", t, "en-US")).toBe(
+      'workspace.workflows.run_started_late_detail {"duration":"3 hours","time":"07:00"}'
+    );
+  });
+
+  test("a skipped firing whose unfinished run had no scheduled time says so without a time", () => {
+    const skipped = summary({
+      status: "skipped",
+      skip: {
+        reason: "previous_run_unfinished",
+        count: 1,
+        firstScheduledAt: "2026-12-04T13:20:00+01:00",
+        lastScheduledAt: "2026-12-04T13:20:00+01:00",
+      },
+    });
+    expect(getRunScheduleNote(skipped, "long", t, "en-US")).toBe(
+      "workspace.workflows.run_skipped_previous_unfinished_detail_unknown"
+    );
+  });
+
+  test("dropped firings after a skipped one name no earlier run", () => {
+    const skipped = summary({
+      status: "skipped",
+      skip: {
+        reason: "not_running",
+        count: 2,
+        firstScheduledAt: "2026-12-04T07:10:00+01:00",
+        lastScheduledAt: "2026-12-04T07:20:00+01:00",
+      },
+    });
+    expect(getRunScheduleNote(skipped, "long", t, "en-US")).toBe(
+      'workspace.workflows.run_skipped_not_running_detail {"count":2,"first":"Dec 4, 7:10 AM","last":"Dec 4, 7:20 AM"}'
+    );
   });
 });

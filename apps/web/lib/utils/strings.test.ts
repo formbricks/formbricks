@@ -164,10 +164,10 @@ describe("isStringMatch", () => {
 
     test("hasLogUnsafeCharacters tells the same characters, call after call", () => {
       expect(hasLogUnsafeCharacters("order\u0007")).toBe(true);
-      expect(hasLogUnsafeCharacters("order‮1")).toBe(true);
+      expect(hasLogUnsafeCharacters("order\u202e1")).toBe(true);
       // Asked twice: a global pattern's state would make the second answer differ.
-      expect(hasLogUnsafeCharacters("order ")).toBe(true);
-      expect(hasLogUnsafeCharacters("order ")).toBe(true);
+      expect(hasLogUnsafeCharacters("order\u2028")).toBe(true);
+      expect(hasLogUnsafeCharacters("order\u2028")).toBe(true);
       expect(hasLogUnsafeCharacters("Bestellung-ü 1")).toBe(false);
     });
 

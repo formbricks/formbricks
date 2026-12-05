@@ -162,7 +162,8 @@ const externalReferenceIssue = (reference: string, path: string): InvalidParam |
 export const expiryProblem = (expiresAt: Date, now: Date): string | null =>
   expiresAt.getTime() > now.getTime() ? null : "The expiry must be later than now.";
 
-type TPlannedRow = {
+/** A row as the create operation would write it, every check passed. */
+export type TPlannedSurveyInvite = {
   index: number;
   externalReference: string | null;
   embeddedData: TSurveyInviteEmbeddedData;
@@ -201,7 +202,7 @@ const referenceIssue = (
 const planRows = async (
   input: TCreateSurveyInvitesInput,
   now: Date
-): Promise<{ rows: TPlannedRow[]; issues: InvalidParam[] }> => {
+): Promise<{ rows: TPlannedSurveyInvite[]; issues: InvalidParam[] }> => {
   const { survey, rows, onContactNotFound } = input;
   const issues: InvalidParam[] = [];
   const firstRowOfReference = new Map<string, number>();
@@ -232,7 +233,7 @@ const planRows = async (
     rows.flatMap((row, index) => (row.contact && !existingOf(row, index) ? [row.contact] : []))
   );
 
-  const planned = rows.map((row, index): TPlannedRow => {
+  const planned = rows.map((row, index): TPlannedSurveyInvite => {
     const path = rowPath(index);
     const reference = row.externalReference ?? null;
     const referenceProblem = referenceIssues[index];
@@ -287,9 +288,6 @@ const planRows = async (
   return { rows: planned, issues };
 };
 
-/** A row as the create operation would write it, every check passed. */
-export type TPlannedSurveyInvite = TPlannedRow;
-
 export type TPlanSurveyInvitesResult =
   | { ok: true; rows: TPlannedSurveyInvite[] }
   | Exclude<TCreateSurveyInvitesResult, { ok: true }>;
@@ -318,7 +316,7 @@ export const planSurveyInvites = async (
 };
 
 /** The survey's invite for an external reference, or null: what a create with that reference would return. */
-export const getSurveyInviteByExternalReference = async (
+export const getSurveyInviteByExternalReference = (
   surveyId: string,
   externalReference: string
 ): Promise<TSurveyInviteRecord | null> =>

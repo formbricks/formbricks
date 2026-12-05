@@ -1,4 +1,1 @@
-import { InviteSurveyPage, generateMetadata } from "@/modules/survey/link/invite-survey/page";
-
-export { generateMetadata };
-export default InviteSurveyPage;
+export { InviteSurveyPage as default, generateMetadata } from "@/modules/survey/link/invite-survey/page";

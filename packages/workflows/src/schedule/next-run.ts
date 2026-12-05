@@ -41,9 +41,11 @@ const nextDayOfWeek = (
 ): Date => {
   const [hour, minute] = time.split(":").map(Number);
   const today = getWallClock(after, timeZone);
+  const wantedDays = new Set(days);
   for (let offset = 0; offset <= 7; offset++) {
     const day = new Date(Date.UTC(today.year, today.month - 1, today.day + offset));
-    if (!days.includes(DAYS_BY_UTC_INDEX[day.getUTCDay()])) continue;
+    const dayName = DAYS_BY_UTC_INDEX[day.getUTCDay()];
+    if (!wantedDays.has(dayName)) continue;
     const instant = getInstantOfWallClock(
       {
         year: day.getUTCFullYear(),

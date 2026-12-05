@@ -79,7 +79,7 @@ export const getWorkflowEmailLinkTargetKind = (value: string): TWorkflowEmailLin
   const recallCount = value.split(RECALL_TOKEN_START).length - 1;
   const stepIds = tokens.map((token) => getWorkflowInviteLinkStepId(token.path));
   // A survey answer (bare question id) is a recall token findWorkflowRecallTokens doesn't return.
-  if (recallCount > tokens.length || stepIds.some((stepId) => stepId === null)) {
+  if (recallCount > tokens.length || stepIds.includes(null)) {
     return { kind: "otherVariable" };
   }
   const [only] = tokens;
