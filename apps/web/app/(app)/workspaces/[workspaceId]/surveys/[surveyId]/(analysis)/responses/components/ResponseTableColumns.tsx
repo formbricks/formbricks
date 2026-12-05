@@ -325,7 +325,9 @@ export const generateResponseTableColumns = (
   isReadOnly: boolean,
   locale: TUserLocale,
   t: TFunction,
-  showQuotasColumn: boolean
+  showQuotasColumn: boolean,
+  /** The viewer's zone, from `useViewerTimeZone`: stored instants are shown in it. */
+  timeZone: string
 ): ColumnDef<TResponseTableData>[] => {
   const elements = getElementsFromBlocks(survey.blocks);
   const elementColumns = elements.flatMap((element) =>
@@ -338,7 +340,7 @@ export const generateResponseTableColumns = (
     header: () => t("common.date"),
     size: 200,
     cell: ({ row }) => {
-      const { text, title } = formatResponseDateCell(row.original.createdAt, locale);
+      const { text, title } = formatResponseDateCell(row.original.createdAt, locale, timeZone);
       return (
         <p className="truncate text-slate-900" title={title}>
           {text}
@@ -477,7 +479,8 @@ export const generateResponseTableColumns = (
           const shown = displayEmbeddedFieldValue(
             row.original.variables[link.storageKey],
             field.dataType,
-            locale
+            locale,
+            timeZone
           );
           if (shown === null) return null;
           return (
@@ -510,7 +513,8 @@ export const generateResponseTableColumns = (
         const hiddenFieldResponse = displayEmbeddedFieldValue(
           row.original.responseData[link.storageKey],
           field.dataType,
-          locale
+          locale,
+          timeZone
         );
         if (hiddenFieldResponse !== null) {
           return (
