@@ -179,21 +179,21 @@ describe("revokeSurveyInvite", () => {
 
   test("revokes a live invite and says it did", async () => {
     prisma.surveyInvite.updateMany.mockResolvedValue({ count: 1 });
-    prisma.surveyInvite.findFirst.mockResolvedValue(record({ revokedAt: NOW }));
+    prisma.surveyInvite.findFirst.mockResolvedValue(record({ revokedAt: NOW }) as never);
 
     expect(await revoke()).toEqual({ ok: true, invite: record({ revokedAt: NOW }), revoked: true });
   });
 
   test("changes nothing on a repeat, and says so", async () => {
     prisma.surveyInvite.updateMany.mockResolvedValue({ count: 0 });
-    prisma.surveyInvite.findFirst.mockResolvedValue(record({ revokedAt: PAST }));
+    prisma.surveyInvite.findFirst.mockResolvedValue(record({ revokedAt: PAST }) as never);
 
     expect(await revoke()).toEqual({ ok: true, invite: record({ revokedAt: PAST }), revoked: false });
   });
 
   test("refuses a completed invite", async () => {
     prisma.surveyInvite.updateMany.mockResolvedValue({ count: 0 });
-    prisma.surveyInvite.findFirst.mockResolvedValue(record({ startedAt: PAST, completedAt: PAST }));
+    prisma.surveyInvite.findFirst.mockResolvedValue(record({ startedAt: PAST, completedAt: PAST }) as never);
 
     expect(await revoke()).toEqual({
       ok: false,
@@ -216,7 +216,7 @@ describe("deleteSurveyInvite", () => {
     deleteSurveyInvite({ surveyId: survey.id, inviteId: "invite0000000000000001", now: NOW });
 
   test("answers the deleted invite, without reading it again", async () => {
-    prisma.surveyInvite.delete.mockResolvedValue(record());
+    prisma.surveyInvite.delete.mockResolvedValue(record() as never);
 
     expect(await remove()).toEqual({ ok: true, invite: record() });
     expect(prisma.surveyInvite.findFirst).not.toHaveBeenCalled();
@@ -224,7 +224,7 @@ describe("deleteSurveyInvite", () => {
 
   test("refuses an invite whose state keeps it, naming that state", async () => {
     prisma.surveyInvite.delete.mockRejectedValue(notFoundError());
-    prisma.surveyInvite.findFirst.mockResolvedValue(record({ openedAt: PAST, startedAt: PAST }));
+    prisma.surveyInvite.findFirst.mockResolvedValue(record({ openedAt: PAST, startedAt: PAST }) as never);
 
     expect(await remove()).toEqual({
       ok: false,

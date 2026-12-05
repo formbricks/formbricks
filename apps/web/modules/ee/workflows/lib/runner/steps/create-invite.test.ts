@@ -296,7 +296,11 @@ describe("createInviteStepExecutor", () => {
     });
 
     const rowIssue = (name: string, reason: string) =>
-      refused({ ok: false, reason: "invalid_rows", issues: [{ name, reason, code: "invalid_value" }] });
+      refused({
+        ok: false,
+        reason: "invalid_rows",
+        issues: [{ name, reason, code: "forbidden_identifier" }],
+      });
 
     test("an external reference the invites module refuses, naming the Variable it came from", async () => {
       createSurveyInvite.mockResolvedValue(

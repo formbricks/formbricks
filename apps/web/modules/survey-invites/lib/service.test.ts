@@ -243,7 +243,7 @@ describe("planSurveyInvites: refusals before the rows, in order", () => {
 
   test("a row naming a contact needs the contacts licence, also when its reference already has an invite", async () => {
     mockGetIsContactsEnabled.mockResolvedValue(false);
-    prisma.surveyInvite.findMany.mockResolvedValue([record({ externalReference: "order-1" })]);
+    prisma.surveyInvite.findMany.mockResolvedValue([record({ externalReference: "order-1" })] as never);
 
     expect(
       await planSurveyInvites(
@@ -378,7 +378,7 @@ describe("planSurveyInvites: a reference that already has an invite", () => {
       contactId: "contactOld",
       expiresAt: LATER,
     });
-    prisma.surveyInvite.findMany.mockResolvedValue([existing]);
+    prisma.surveyInvite.findMany.mockResolvedValue([existing] as never);
 
     const result = await planSurveyInvites(
       input([
@@ -478,7 +478,7 @@ describe("createSurveyInvites", () => {
 
   test("a reference that already had an invite returns it unchanged with created: false, and inserts nothing", async () => {
     const existing = record({ id: "inviteOld", externalReference: "order-1" });
-    prisma.surveyInvite.findMany.mockResolvedValue([existing]);
+    prisma.surveyInvite.findMany.mockResolvedValue([existing] as never);
     tx.surveyInvite.findMany.mockResolvedValue([existing]);
 
     const result = await createSurveyInvites(input([{ externalReference: "order-1" }]));
@@ -540,7 +540,7 @@ describe("reading invites", () => {
 
   test("an external reference is looked up on its own survey", async () => {
     const existing = record({ externalReference: "order-1" });
-    prisma.surveyInvite.findFirst.mockResolvedValue(existing);
+    prisma.surveyInvite.findFirst.mockResolvedValue(existing as never);
 
     expect(await getSurveyInviteByExternalReference("survey1", "order-1")).toBe(existing);
     expect(prisma.surveyInvite.findFirst.mock.calls[0][0]?.where).toEqual({

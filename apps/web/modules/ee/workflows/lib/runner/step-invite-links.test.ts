@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
+import type { TWorkflowStepType } from "@formbricks/workflows";
 import { executeStepWithInviteLinks, getMissingInviteLinkError } from "./step-invite-links";
 import type { WorkflowStepExecution, WorkflowStepExecutor, WorkflowStepOutcome } from "./steps/types";
 
@@ -20,17 +21,17 @@ const execution = (
     context: { payload: {}, steps },
     environment: { workspaceId: "ws_1" },
     saveOutput: vi.fn(async () => undefined),
-  }) as unknown as WorkflowStepExecution<"http_request"> & { saveOutput: ReturnType<typeof vi.fn> };
+  }) as unknown as WorkflowStepExecution<TWorkflowStepType> & { saveOutput: ReturnType<typeof vi.fn> };
 
 /** A step that records the link it was given, in its saved request, its output and its error. */
-const echoingExecutor = (status: WorkflowStepOutcome["status"] = "completed") =>
+const echoingExecutor = (status: WorkflowStepOutcome["status"] = "succeeded") =>
   ({
     execute: vi.fn(async (run: WorkflowStepExecution<"http_request">) => {
       const link = (run.context.steps.invite as { link?: string }).link ?? "none";
       await run.saveOutput({ request: { url: link } });
       return { status, output: { sent: link }, error: status === "failed" ? `failed for ${link}` : null };
     }),
-  }) as unknown as WorkflowStepExecutor<"http_request">;
+  }) as unknown as WorkflowStepExecutor<TWorkflowStepType>;
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -53,7 +54,7 @@ describe("executeStepWithInviteLinks", () => {
   test("keeps a null error null", async () => {
     const run = execution({ invite: { link: LINK, inviteId: "inv_1", created: true } });
 
-    const outcome = await executeStepWithInviteLinks(echoingExecutor("completed"), run);
+    const outcome = await executeStepWithInviteLinks(echoingExecutor("succeeded"), run);
 
     expect(outcome.error).toBeNull();
   });
@@ -63,14 +64,14 @@ describe("executeStepWithInviteLinks", () => {
     const executor = {
       execute: vi.fn(async (step: WorkflowStepExecution<"http_request">) => {
         await step.saveOutput({ request: { url: "https://crm.example.com" } });
-        return { status: "completed", output: { ok: true }, error: null };
+        return { status: "succeeded", output: { ok: true }, error: null };
       }),
-    } as unknown as WorkflowStepExecutor<"http_request">;
+    } as unknown as WorkflowStepExecutor<TWorkflowStepType>;
 
     const outcome = await executeStepWithInviteLinks(executor, run);
 
     expect(run.saveOutput).toHaveBeenCalledWith({ request: { url: "https://crm.example.com" } });
-    expect(outcome).toEqual({ status: "completed", output: { ok: true }, error: null });
+    expect(outcome).toEqual({ status: "succeeded", output: { ok: true }, error: null });
     expect(getSurveyInviteTokens).not.toHaveBeenCalled();
   });
 

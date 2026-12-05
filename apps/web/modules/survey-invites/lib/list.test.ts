@@ -83,10 +83,10 @@ const matches = (candidate: TRow, where: Record<string, unknown>): boolean =>
     return matchesCondition(candidate[key as keyof TRow], condition);
   });
 
+type TListInput = Parameters<typeof listSurveyInvites>[0];
+
 const list = async (
-  options: Partial<Parameters<typeof listSurveyInvites>[0]> & {
-    filter?: Partial<Parameters<typeof listSurveyInvites>[0]["filter"]>;
-  } = {}
+  options: Partial<Omit<TListInput, "filter">> & { filter?: Partial<TListInput["filter"]> } = {}
 ) => {
   await listSurveyInvites({
     direction: "desc",
