@@ -2,7 +2,8 @@
 import react from "@vitejs/plugin-react";
 import { PluginOption, loadEnv } from "vite";
 import tsconfigPaths from "vite-tsconfig-paths";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
+import { FIXTURE_DIR_EXCLUDE } from "@formbricks/config-oxlint/fixture-dirs";
 
 // CI runs the suite in shards (`vitest run --shard=<i>/<n> --reporter=blob`, see
 // .github/workflows/test.yml) and merges them with `vitest run --merge-reports --coverage`. A shard
@@ -15,7 +16,14 @@ export default defineConfig({
   test: {
     // Integration tests run only via `pnpm test:integration` (vitest.integration.config.mts) against a
     // real Postgres + Redis; the unit config mocks the DB, so they must be excluded here (ENG-1054).
-    exclude: ["playwright/**", "node_modules/**", ".next/**", "**/*.integration.test.ts"],
+    // Lint tests write throwaway `*.test.ts` fixtures here (@formbricks/config-oxlint/fixture-dirs).
+    exclude: [
+      "playwright/**",
+      "node_modules/**",
+      ".next/**",
+      "**/*.integration.test.ts",
+      FIXTURE_DIR_EXCLUDE,
+    ],
     setupFiles: ["./vitestSetup.ts"],
     env: loadEnv("", process.cwd(), ""),
     // Node 25+ defines its own global localStorage and sessionStorage (undefined without
@@ -64,6 +72,7 @@ export default defineConfig({
           name: "rsc",
           environment: "node",
           include: ["**/*.rsc.test.ts"],
+          exclude: [...configDefaults.exclude, FIXTURE_DIR_EXCLUDE],
           env: loadEnv("", process.cwd(), ""),
           setupFiles: ["./vitestSetup.rsc.ts"],
         },
