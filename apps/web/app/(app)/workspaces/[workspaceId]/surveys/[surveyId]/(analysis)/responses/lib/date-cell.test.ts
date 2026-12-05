@@ -14,7 +14,8 @@ describe("formatResponseDateCell", () => {
     process.env.TZ = "Europe/Berlin";
   });
   afterEach(() => {
-    process.env.TZ = originalTimeZone;
+    if (originalTimeZone === undefined) delete process.env.TZ;
+    else process.env.TZ = originalTimeZone;
   });
   /* eslint-enable turbo/no-undeclared-env-vars */
 
