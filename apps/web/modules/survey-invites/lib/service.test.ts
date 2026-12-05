@@ -304,7 +304,7 @@ describe("planSurveyInvites: each row", () => {
   test("an external reference with a control character, a bidi mark or edge spaces is refused, not trimmed", async () => {
     const issues = await issuesOf([
       { externalReference: "order\n1" },
-      { externalReference: "order‮1" },
+      { externalReference: "order\u202e1" },
       { externalReference: " order-1" },
       { externalReference: "order-1 " },
     ]);
