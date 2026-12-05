@@ -1,8 +1,4 @@
-import {
-  type TOutboundSurvey,
-  isRestrictedSurveyPick,
-  isSkippedByAllSurveysConnection,
-} from "@/modules/survey/visibility/lib/outbound";
+import { type TOutboundSurvey, isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
 
 type TWebhookPickerSurvey = TOutboundSurvey & Readonly<{ name: string }>;
 
@@ -47,25 +43,32 @@ export const mergePickedSurveyIds = (
   return [...previousSurveyIds.filter((id) => !listed.has(id)), ...pickedSurveyIds];
 };
 
+export type TWebhookSurveysSummary =
+  /** Every current and new survey; `skipsRestricted` while dispatch skips restricted ones. */
+  | Readonly<{ kind: "all"; skipsRestricted: boolean }>
+  /** The chosen surveys' names, in the order chosen. */
+  | Readonly<{ kind: "chosen"; names: string[] }>;
+
 /**
- * The names a webhook's list row and Overview show for the surveys it serves. An all-surveys webhook
- * (`surveyIds` empty) lists only the surveys dispatch delivers for: with the visibility gate on, a
- * restricted survey is skipped (ENG-3942). A webhook's chosen surveys are listed as chosen, restricted
- * ones included, since the row marks those as paused; one the viewer can't see is left out.
+ * What a webhook's list row and Overview say about the surveys it serves. An all-surveys webhook
+ * (`surveyIds` empty) is summarised by its label, never by a list of names: dispatch skips restricted
+ * surveys, and the list would stop at the surveys the page loaded (ENG-3942). A chosen survey that is
+ * restricted is still named (the row marks it as paused); one the viewer can't see is left out.
  */
-export const getWebhookSurveyNames = (
+export const summarizeWebhookSurveys = (
   surveyIds: ReadonlyArray<string>,
-  surveys: ReadonlyArray<TWebhookPickerSurvey>,
+  surveys: ReadonlyArray<Readonly<{ id: string; name: string }>>,
   surveyVisibilityEnabled: boolean
-): string[] => {
+): TWebhookSurveysSummary => {
   if (surveyIds.length === 0) {
-    return surveys
-      .filter((survey) => !isSkippedByAllSurveysConnection(surveyVisibilityEnabled, survey))
-      .map((survey) => survey.name);
+    return { kind: "all", skipsRestricted: surveyVisibilityEnabled };
   }
   const namesById = new Map(surveys.map((survey) => [survey.id, survey.name]));
-  return surveyIds.flatMap((surveyId) => {
-    const name = namesById.get(surveyId);
-    return name === undefined ? [] : [name];
-  });
+  return {
+    kind: "chosen",
+    names: surveyIds.flatMap((surveyId) => {
+      const name = namesById.get(surveyId);
+      return name === undefined ? [] : [name];
+    }),
+  };
 };

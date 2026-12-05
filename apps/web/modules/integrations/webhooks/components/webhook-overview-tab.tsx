@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { type TUserLocale } from "@formbricks/types/user";
 import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
-import { getWebhookSurveyNames } from "@/modules/integrations/webhooks/lib/survey-options";
+import { summarizeWebhookSurveys } from "@/modules/integrations/webhooks/lib/survey-options";
 import type { TWebhookListItem } from "@/modules/integrations/webhooks/types/webhooks";
 import { Label } from "@/modules/ui/components/label";
 
@@ -36,6 +36,7 @@ export const WebhookOverviewTab = ({
   surveyVisibilityEnabled,
 }: ActivityTabProps) => {
   const { t } = useTranslation();
+  const surveysSummary = summarizeWebhookSurveys(webhook.surveyIds, surveys, surveyVisibilityEnabled);
   return (
     <div className="grid grid-cols-3 pb-2">
       <div className="col-span-2 space-y-4 pr-6">
@@ -61,12 +62,23 @@ export const WebhookOverviewTab = ({
         <div>
           <Label className="text-slate-500">{t("common.surveys")}</Label>
 
-          {getWebhookSurveyNames(webhook.surveyIds, surveys, surveyVisibilityEnabled).map(
-            (surveyName, index) => (
+          {surveysSummary.kind === "all" ? (
+            <>
+              <p className="text-sm text-slate-900">
+                {t("workspace.integrations.webhooks.all_current_and_new_surveys")}
+              </p>
+              {surveysSummary.skipsRestricted && (
+                <p className="text-xs text-slate-500">
+                  {t("workspace.surveys.visibility.all_surveys_skip_restricted")}
+                </p>
+              )}
+            </>
+          ) : (
+            surveysSummary.names.map((surveyName, index) => (
               <p key={index} className="text-sm text-slate-900">
                 {surveyName}
               </p>
-            )
+            ))
           )}
         </div>
         <div>
