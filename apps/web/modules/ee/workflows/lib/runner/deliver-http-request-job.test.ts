@@ -3,20 +3,21 @@ import { Prisma } from "@formbricks/database/prisma";
 import type { TWorkflowHttpRequestDeliveryJobData } from "@formbricks/jobs";
 import type { WorkflowHttpCallResult } from "../http-request/send-http-request";
 import {
+  WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR,
   createWorkflowHttpRequestDeliveryJobHandler,
   processWorkflowHttpRequestDeliveryJob,
 } from "./deliver-http-request-job";
 
-const { runFindFirst, logFindFirst, logUpdateMany, loadSecrets, liveSend, admitDelivery } = vi.hoisted(
-  () => ({
+const { runFindFirst, logFindFirst, logUpdateMany, loadSecrets, liveSend, admitDelivery, inviteTokens } =
+  vi.hoisted(() => ({
+    inviteTokens: vi.fn(),
     admitDelivery: vi.fn(),
     runFindFirst: vi.fn(),
     logFindFirst: vi.fn(),
     logUpdateMany: vi.fn(),
     loadSecrets: vi.fn(),
     liveSend: vi.fn(),
-  })
-);
+  }));
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
@@ -31,6 +32,7 @@ vi.mock("@/modules/ee/workflows/lib/secret-headers/workflow-secret-store", () =>
 // The slot under the organization's cap is proven against Postgres in run-admission.integration.test.ts.
 // Here its claim is the stamp on the shared row, so a delivery run twice still sees it.
 vi.mock("./run-admission", () => ({ admitHttpRequestDelivery: admitDelivery }));
+vi.mock("@/modules/survey-invites/lib/service", () => ({ getSurveyInviteTokens: inviteTokens }));
 const claimByStamp = async ({
   runId,
   stepId,
@@ -231,6 +233,84 @@ describe("workflow HTTP request delivery job", () => {
     expect(send.mock.calls[0][0]).toMatchObject({ headers: { Authorization: SLASHED_SECRET } });
     expect(finalWrite().data).toMatchObject({ output: { body: { youSent: "••••••" } } });
     expect(JSON.stringify(logUpdateMany.mock.calls)).not.toContain("sk_live/job");
+  });
+
+  describe("a request that carries a Create invite link", () => {
+    const TOKEN = "Ab3dE5gH7jK9mN1pQ3sT5v";
+    const maskedLink = "https://surveys.example.com/i/••••••";
+    const rowWithLink = (maskedInviteIds: unknown) => ({
+      ...sendingRow,
+      output: {
+        ...sendingRow.output,
+        request: { ...sendingRow.output.request, body: JSON.stringify({ link: maskedLink }) },
+        maskedInviteIds,
+      },
+    });
+
+    test("puts the link back from its invite before sending, and keeps an echo of it masked", async () => {
+      logFindFirst.mockResolvedValue(rowWithLink(["inv_1"]));
+      inviteTokens.mockResolvedValue(new Map([["inv_1", TOKEN]]));
+      send.mockResolvedValue({
+        response: {
+          status: 200,
+          contentType: "application/json",
+          bodyText: JSON.stringify({ received: `https://surveys.example.com/i/${TOKEN}` }),
+          truncated: false,
+        },
+        error: null,
+        attempts: 1,
+      });
+
+      await handler(data, jobContext);
+
+      expect(inviteTokens).toHaveBeenCalledWith(data.workspaceId, ["inv_1"]);
+      expect(send).toHaveBeenCalledWith(
+        expect.objectContaining({ body: JSON.stringify({ link: `https://surveys.example.com/i/${TOKEN}` }) }),
+        expect.anything()
+      );
+      expect(finalWrite().data).toMatchObject({ status: "succeeded" });
+      expect(JSON.stringify(logUpdateMany.mock.calls)).not.toContain(TOKEN);
+    });
+
+    test("fails without sending when the invite was deleted", async () => {
+      logFindFirst.mockResolvedValue(rowWithLink(["inv_1"]));
+      inviteTokens.mockResolvedValue(new Map());
+
+      await handler(data, jobContext);
+
+      expect(send).not.toHaveBeenCalled();
+      expect(finalWrite().data).toMatchObject({
+        status: "failed",
+        error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR,
+      });
+    });
+
+    test("fails without sending when the masks in the request don't match its invites", async () => {
+      logFindFirst.mockResolvedValue(rowWithLink(["inv_1", "inv_2"]));
+      inviteTokens.mockResolvedValue(
+        new Map([
+          ["inv_1", TOKEN],
+          ["inv_2", "Zy8xW6vU4tS2rQ0pO8nM6l"],
+        ])
+      );
+
+      await handler(data, jobContext);
+
+      expect(send).not.toHaveBeenCalled();
+      expect(finalWrite().data).toMatchObject({
+        status: "failed",
+        error: WORKFLOW_HTTP_REQUEST_INVITE_GONE_ERROR,
+      });
+    });
+
+    test("ignores a list of masked invites that holds no invite IDs", async () => {
+      logFindFirst.mockResolvedValue(rowWithLink([42, null]));
+
+      await handler(data, jobContext);
+
+      expect(inviteTokens).not.toHaveBeenCalled();
+      expect(send).toHaveBeenCalled();
+    });
   });
 
   test("a final failure shows on the step (the run is left alone)", async () => {

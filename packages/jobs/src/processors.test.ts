@@ -1,5 +1,7 @@
+import { DelayedError, WaitingError } from "bullmq";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { JOB_NAMES } from "./constants";
+import { type JobPutBack, putJobBackFirst, putJobBackLater } from "./contracts";
 import { getBackgroundJobDefinition } from "./definitions";
 import type { JobExecutionContext, TResponsePipelineJobData } from "./index";
 import { getJobProcessor, processJob } from "./processors/registry";
@@ -411,5 +413,119 @@ describe("@formbricks/jobs processor registry", () => {
     ).rejects.toThrow();
 
     expect(mockWarn).not.toHaveBeenCalled();
+  });
+
+  describe("a handler that puts its job back", () => {
+    const putBackJob = () => ({
+      attemptsMade: 0,
+      data: { message: "put back" },
+      id: "job-back",
+      name: JOB_NAMES.testLog,
+      opts: { attempts: 3 },
+      queueName: "background-jobs",
+      moveToDelayed: vi.fn().mockResolvedValue(undefined),
+      moveToWait: vi.fn().mockResolvedValue(undefined),
+    });
+    const handlerReturning = (outcome: JobPutBack) => ({
+      [JOB_NAMES.testLog]: vi.fn().mockResolvedValue(outcome),
+    });
+
+    test("moves it to delayed for its delay with the worker's lock, using up no attempt", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-04T12:00:00.000Z") });
+      const job = putBackJob();
+
+      try {
+        await expect(
+          processJob(job as never, {
+            token: "lock-1",
+            handlerOverrides: handlerReturning(putJobBackLater(5_000)),
+          })
+        ).rejects.toBeInstanceOf(DelayedError);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(job.moveToDelayed).toHaveBeenCalledWith(Date.parse("2026-12-04T12:00:05.000Z"), "lock-1");
+    });
+
+    test("never moves it into the past for a negative delay", async () => {
+      vi.useFakeTimers({ now: new Date("2026-12-04T12:00:00.000Z") });
+      const job = putBackJob();
+
+      try {
+        await expect(
+          processJob(job as never, {
+            token: "lock-1",
+            handlerOverrides: handlerReturning(putJobBackLater(-1)),
+          })
+        ).rejects.toBeInstanceOf(DelayedError);
+      } finally {
+        vi.useRealTimers();
+      }
+
+      expect(job.moveToDelayed).toHaveBeenCalledWith(Date.parse("2026-12-04T12:00:00.000Z"), "lock-1");
+    });
+
+    test("moves it back to the front of the line", async () => {
+      const job = putBackJob();
+      const onHandOver = vi.fn();
+
+      await expect(
+        processJob(job as never, {
+          token: "lock-1",
+          onHandOver,
+          handlerOverrides: handlerReturning(putJobBackFirst()),
+        })
+      ).rejects.toBeInstanceOf(WaitingError);
+
+      expect(job.moveToWait).toHaveBeenCalledWith("lock-1");
+      expect(onHandOver).not.toHaveBeenCalled();
+    });
+
+    test("hands over first while the process is stopping, so this process takes no further job", async () => {
+      const job = putBackJob();
+      const order: string[] = [];
+      const onHandOver = vi.fn(() => {
+        order.push("handOver");
+        return Promise.resolve();
+      });
+      job.moveToWait.mockImplementation(() => {
+        order.push("moveToWait");
+        return Promise.resolve();
+      });
+
+      await expect(
+        processJob(job as never, {
+          token: "lock-1",
+          isStopping: () => true,
+          onHandOver,
+          handlerOverrides: handlerReturning(putJobBackFirst()),
+        })
+      ).rejects.toBeInstanceOf(WaitingError);
+
+      expect(order).toEqual(["handOver", "moveToWait"]);
+    });
+
+    test("fails without moving it when there is no lock token to move it with", async () => {
+      const job = putBackJob();
+
+      await expect(
+        processJob(job as never, { handlerOverrides: handlerReturning(putJobBackFirst()) })
+      ).rejects.toThrow("Job job-back cannot be put back without its lock token");
+
+      expect(job.moveToWait).not.toHaveBeenCalled();
+    });
+
+    test("passes the process's stopping signal to the handler", async () => {
+      const handler = vi.fn<(data: unknown, context: JobExecutionContext) => Promise<void>>();
+      handler.mockResolvedValue(undefined);
+
+      await processJob(putBackJob() as never, {
+        isStopping: () => true,
+        handlerOverrides: { [JOB_NAMES.testLog]: handler },
+      });
+
+      expect(handler.mock.calls[0]?.[1].isStopping?.()).toBe(true);
+    });
   });
 });

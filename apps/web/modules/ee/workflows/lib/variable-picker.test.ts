@@ -15,6 +15,7 @@ import {
   getInviteLinkVariableGroups,
   getSendEmailBodyRecall,
   getStepOutputOptionsFromSample,
+  getSurveyVariableLabels,
   getTriggerOwnVariableGroups,
   getWorkflowInviteLinkTargets,
   getWorkflowVariableLabel,
@@ -712,6 +713,15 @@ describe("buildWorkflowVariableGroups for a Response completed workflow", () => 
       .filter((option) => option.path === "response.country");
     expect(countryRows).toHaveLength(1);
     expect(countryRows[0].section).toBe("hiddenFields");
+  });
+
+  test("names each survey Variable for summaries by its question or field, and nothing before the survey loads", () => {
+    const labels = getSurveyVariableLabels(survey);
+
+    expect(labels.get("response.name")).toBe("What is your name?");
+    expect(labels.get("response.plan")).toBe("Plan");
+    expect(labels.get("response.score_total")).toBe("Total");
+    expect(getSurveyVariableLabels(null).size).toBe(0);
   });
 
   test("has no Response group until the bound survey is loaded", () => {

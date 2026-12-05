@@ -294,5 +294,85 @@ describe("createInviteStepExecutor", () => {
       expect((await run(undefined, long)).error).toMatch(/over 2 KB/);
       expect(createSurveyInvite).not.toHaveBeenCalled();
     });
+
+    const rowIssue = (name: string, reason: string) =>
+      refused({ ok: false, reason: "invalid_rows", issues: [{ name, reason, code: "invalid_value" }] });
+
+    test("an external reference the invites module refuses, naming the Variable it came from", async () => {
+      createSurveyInvite.mockResolvedValue(
+        rowIssue("invites[0].externalReference", "It is longer than 255 characters.")
+      );
+      await expectRefusal(
+        await run(),
+        "The external reference from @ticket is not valid: It is longer than 255 characters. No invite was created."
+      );
+    });
+
+    test("a fixed external reference the invites module refuses", async () => {
+      createSurveyInvite.mockResolvedValue(
+        rowIssue("invites[0].externalReference", "It has a control character.")
+      );
+      await expectRefusal(
+        await run({ externalReference: "fixed-ref" }),
+        "The external reference is not valid: It has a control character. No invite was created."
+      );
+    });
+
+    test("a fixed expiry date that has passed", async () => {
+      createSurveyInvite.mockResolvedValue(
+        rowIssue("invites[0].expiresAt", "The expiry must be later than now.")
+      );
+      await expectRefusal(
+        await run({ expiry: { type: "onDate", date: "2030-01-01T00:00:00.000Z" } }),
+        "The expiry date set on the step is not later than the time the step ran. No invite was created."
+      );
+    });
+
+    test("a value its Embedded Data field can't store", async () => {
+      createSurveyInvite.mockResolvedValue(
+        rowIssue("invites[0].embeddedData.score", "'score' can't be stored as an Embedded Data value.")
+      );
+      await expectRefusal(
+        await run(),
+        'The value filled in for the Embedded Data field "score" can\'t be stored in it. No invite was created.'
+      );
+    });
+
+    test.each([
+      ["a survey gone from the workspace", { kind: "survey_missing" }, /no longer exists in this workspace/],
+      ["a survey restricted to some people", { kind: "survey_restricted" }, /restricted to some people/],
+      [
+        "a refusal the step has no words for",
+        { kind: "refused", result: { ok: false, reason: "too_many_rows", maxRows: 1 } },
+        /error in Formbricks/,
+      ],
+      [
+        "an issue on a setting the step doesn't know",
+        {
+          kind: "refused",
+          result: { ok: false, reason: "invalid_rows", issues: [{ name: "invites[0].other", reason: "x" }] },
+        },
+        /error in Formbricks/,
+      ],
+    ])("%s", async (_, outcome, message) => {
+      createSurveyInvite.mockResolvedValue(outcome as TWorkflowInviteOutcome);
+      const result = await run();
+      expect(result).toMatchObject({ status: "failed", retryable: false });
+      expect(result.error).toMatch(message);
+    });
+
+    test("an error inside Formbricks while making the invite", async () => {
+      createSurveyInvite.mockRejectedValue(new Error("connection reset"));
+      await expectRefusal(
+        await run(),
+        "The invite could not be created because of an error in Formbricks. No invite was created."
+      );
+    });
+  });
+
+  test("its input names only the survey, never the filled-in values", () => {
+    expect(createInviteStepExecutor.describeInput(node())).toEqual({
+      surveyId: "cm9zr4mps000108l8btfy1vtz",
+    });
   });
 });
