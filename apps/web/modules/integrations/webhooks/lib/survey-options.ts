@@ -1,4 +1,8 @@
-import { type TOutboundSurvey, isRestrictedSurveyPick } from "@/modules/survey/visibility/lib/outbound";
+import {
+  type TOutboundSurvey,
+  isRestrictedSurveyPick,
+  isSkippedByAllSurveysConnection,
+} from "@/modules/survey/visibility/lib/outbound";
 
 type TWebhookPickerSurvey = TOutboundSurvey & Readonly<{ name: string }>;
 
@@ -41,4 +45,27 @@ export const mergePickedSurveyIds = (
 ): string[] => {
   const listed = new Set(listedSurveyIds);
   return [...previousSurveyIds.filter((id) => !listed.has(id)), ...pickedSurveyIds];
+};
+
+/**
+ * The names a webhook's list row and Overview show for the surveys it serves. An all-surveys webhook
+ * (`surveyIds` empty) lists only the surveys dispatch delivers for: with the visibility gate on, a
+ * restricted survey is skipped (ENG-3942). A webhook's chosen surveys are listed as chosen, restricted
+ * ones included, since the row marks those as paused; one the viewer can't see is left out.
+ */
+export const getWebhookSurveyNames = (
+  surveyIds: ReadonlyArray<string>,
+  surveys: ReadonlyArray<TWebhookPickerSurvey>,
+  surveyVisibilityEnabled: boolean
+): string[] => {
+  if (surveyIds.length === 0) {
+    return surveys
+      .filter((survey) => !isSkippedByAllSurveysConnection(surveyVisibilityEnabled, survey))
+      .map((survey) => survey.name);
+  }
+  const namesById = new Map(surveys.map((survey) => [survey.id, survey.name]));
+  return surveyIds.flatMap((surveyId) => {
+    const name = namesById.get(surveyId);
+    return name === undefined ? [] : [name];
+  });
 };

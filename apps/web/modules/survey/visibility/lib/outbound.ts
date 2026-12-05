@@ -43,6 +43,10 @@ export const isRestrictedSurveyPick = (
   attachedSurveyIds: ReadonlyArray<string> = []
 ): boolean => enforced && isRestricted(survey) && !attachedSurveyIds.includes(survey.id);
 
+/** Whether dispatch skips this survey on a connection that serves every survey. */
+export const isSkippedByAllSurveysConnection = (enforced: boolean, survey: TOutboundSurvey): boolean =>
+  enforced && isRestricted(survey);
+
 /** Whether a connection serves at least one restricted survey, which dispatch then skips. */
 export const hasRestrictedAttachedSurvey = (
   enforced: boolean,

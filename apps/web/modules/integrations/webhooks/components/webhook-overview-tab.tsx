@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { type TUserLocale } from "@formbricks/types/user";
 import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
+import { getWebhookSurveyNames } from "@/modules/integrations/webhooks/lib/survey-options";
 import type { TWebhookListItem } from "@/modules/integrations/webhooks/types/webhooks";
 import { Label } from "@/modules/ui/components/label";
 
@@ -12,18 +13,8 @@ interface ActivityTabProps {
   readonly webhook: TWebhookListItem;
   readonly surveys: TSurvey[];
   readonly locale: TUserLocale;
+  readonly surveyVisibilityEnabled: boolean;
 }
-
-const getSurveyNamesForWebhook = (webhook: TWebhookListItem, allSurveys: TSurvey[]): string[] => {
-  if (webhook.surveyIds.length === 0) {
-    return allSurveys.map((survey) => survey.name);
-  } else {
-    return webhook.surveyIds.map((surveyId) => {
-      const survey = allSurveys.find((survey) => survey.id === surveyId);
-      return survey ? survey.name : "";
-    });
-  }
-};
 
 const convertTriggerIdToName = (triggerId: string, t: TFunction): string => {
   switch (triggerId) {
@@ -38,7 +29,12 @@ const convertTriggerIdToName = (triggerId: string, t: TFunction): string => {
   }
 };
 
-export const WebhookOverviewTab = ({ webhook, surveys, locale }: ActivityTabProps) => {
+export const WebhookOverviewTab = ({
+  webhook,
+  surveys,
+  locale,
+  surveyVisibilityEnabled,
+}: ActivityTabProps) => {
   const { t } = useTranslation();
   return (
     <div className="grid grid-cols-3 pb-2">
@@ -65,11 +61,13 @@ export const WebhookOverviewTab = ({ webhook, surveys, locale }: ActivityTabProp
         <div>
           <Label className="text-slate-500">{t("common.surveys")}</Label>
 
-          {getSurveyNamesForWebhook(webhook, surveys).map((surveyName, index) => (
-            <p key={index} className="text-sm text-slate-900">
-              {surveyName}
-            </p>
-          ))}
+          {getWebhookSurveyNames(webhook.surveyIds, surveys, surveyVisibilityEnabled).map(
+            (surveyName, index) => (
+              <p key={index} className="text-sm text-slate-900">
+                {surveyName}
+              </p>
+            )
+          )}
         </div>
         <div>
           <Label className="text-slate-500">{t("workspace.integrations.webhooks.triggers")}</Label>
