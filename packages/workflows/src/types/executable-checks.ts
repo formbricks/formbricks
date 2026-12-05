@@ -1,18 +1,21 @@
+import { findWorkflowEmailLinkTargets, getWorkflowEmailLinkTargetKind } from "../variables/email-body";
 import { findWorkflowRecallTokens } from "../variables/insert";
-import { type TWorkflowVariableSource, parseWorkflowVariablePath } from "../variables/paths";
-import { checkHttpRequest } from "./actions/http-request-check";
 import {
-  type TWorkflowSendEmailActionNode,
-  WORKFLOW_SURVEY_LINK_TOKEN,
-  isVariableEmailRecipient,
-} from "./actions/send-email";
+  type TWorkflowVariableSource,
+  getWorkflowStepOutputProblem,
+  parseWorkflowVariablePath,
+} from "../variables/paths";
+import { checkCreateInvite } from "./actions/create-invite-check";
+import { insertsOnlyWorkflowInviteLinks } from "./actions/fixed-email";
+import { checkHttpRequest } from "./actions/http-request-check";
+import { type TWorkflowSendEmailActionNode, isVariableEmailRecipient } from "./actions/send-email";
 import { type TWorkflowDataRef } from "./common";
 import { flattenWorkflowConditions } from "./conditions/base";
 import type { TWorkflowFilterNode } from "./conditions/filter";
 import type { TWorkflowIfElseNode } from "./conditions/if-else";
 import type { TWorkflowSwitchNode } from "./conditions/switch";
 import { getBlankSendEmailContentFields } from "./content";
-import type { TWorkflowStepNodeOfType, TWorkflowStepType } from "./steps";
+import type { TWorkflowStepNode, TWorkflowStepNodeOfType, TWorkflowStepType } from "./steps";
 import type { TWorkflowTriggerType } from "./triggers/enum";
 
 /**
@@ -25,11 +28,16 @@ export const WORKFLOW_TRIGGER_VARIABLE_SOURCES: Record<
 > = {
   "response.completed": ["response", "steps"],
   webhook: ["payload", "steps"],
+  schedule: ["schedule", "steps"],
 };
 
 export interface TWorkflowExecutableCheckContext {
   /** Ids of the steps that always run before this one: its ancestors on the one path from the trigger. */
   upstreamStepIds: ReadonlySet<string>;
+  /** Every step's type by id, so a `steps.<id>.<output>` reads an output that step's type gives. */
+  stepTypes: ReadonlyMap<string, TWorkflowStepType>;
+  /** Every step by id, for the rules that span two steps (a fixed email and the invite it links). */
+  steps: ReadonlyMap<string, TWorkflowStepNode>;
   /** Variable sources the workflow's trigger provides. */
   availableSources: ReadonlySet<TWorkflowVariableSource>;
   /** Reports a problem; `path` is relative to the node (e.g. `["config", "subject"]`). */
@@ -60,19 +68,23 @@ export const checkWorkflowVariableRef = (
     );
     return;
   }
-  if (parsed.source === "steps" && !context.upstreamStepIds.has(parsed.segments[0])) {
-    context.addIssue(
-      `Variable ${ref.path} reads step ${parsed.segments[0]}, which never runs before this step`,
-      path
-    );
+  if (parsed.source !== "steps") return;
+  const [stepId, ...output] = parsed.segments;
+  if (!context.upstreamStepIds.has(stepId)) {
+    context.addIssue(`Variable ${ref.path} reads step ${stepId}, which never runs before this step`, path);
+    return;
   }
+  // Each step type gives its own outputs (ADR 0080): a Create invite step's link, not an HTTP body.
+  const stepType = context.stepTypes.get(stepId);
+  const problem = stepType ? getWorkflowStepOutputProblem(stepType, output) : null;
+  if (problem) context.addIssue(`Variable ${ref.path}: ${problem}`, path);
 };
 
 const isDataRef = (value: unknown): value is TWorkflowDataRef =>
   typeof value === "object" && value !== null && !Array.isArray(value) && "path" in value;
 
 /** Checks every Variable-path recall token in a text field against what the step can see. */
-const checkTextVariables = (
+export const checkTextVariables = (
   text: string,
   context: TWorkflowExecutableCheckContext,
   path: (string | number)[]
@@ -88,82 +100,64 @@ const checkTextVariables = (
 };
 
 const RECALL_TOKEN_START = "#recall:";
-const countRecallTokens = (text: string): number => text.split(RECALL_TOKEN_START).length - 1;
+
+const FIXED_EMAIL_REASON = "the recipient comes from a Variable, so the email must be fixed";
 
 /**
- * The fixed-body rule (ENG-7169): when a Variable picks the recipient, the caller picks who gets the
- * email, so nothing the caller sends may decide what it says. Subject and body take no recall token
- * at all (a Variable or a survey answer) and no response data is attached. Only the survey link's
- * Embedded Data may carry Variables, and never a step's output (`steps.`): that is data the caller
- * didn't send (a CRM record an HTTP request fetched), and the caller picks who receives it. Without
- * this, a leaked Webhook Secret URL would let anyone send any text, links included, from the
- * customer's sender domain, or have a workflow's fetched data mailed to them.
+ * The fixed-body rule (ENG-7169, ADR 0082): when a Variable picks the recipient, the caller picks who
+ * gets the email, so nothing the caller sends may decide what it says. The subject takes no recall
+ * token at all (a Variable or a survey answer), no response data is attached, and the body inserts one
+ * kind of Variable only: the link of a Create invite step that runs before it. That step's link
+ * parameters are checked with the step (`checkCreateInvite`). Without this, a leaked Webhook Secret URL
+ * would let anyone send any text, links included, from the customer's sender domain, or have a
+ * workflow's fetched data mailed to them.
  */
 const checkFixedContent = (
   node: TWorkflowSendEmailActionNode,
   context: TWorkflowExecutableCheckContext
 ): void => {
   const { subject, body, attachResponseData } = node.config;
-  const reason = "the recipient comes from a Variable, so the email must be fixed";
-  if (body.includes(RECALL_TOKEN_START)) {
-    context.addIssue(`send_email node ${node.id} body may not insert Variables or answers: ${reason}`, [
-      "config",
-      "body",
-    ]);
+  if (!insertsOnlyWorkflowInviteLinks(body)) {
+    context.addIssue(
+      `send_email node ${node.id} body may insert a Create invite link and nothing else: ${FIXED_EMAIL_REASON}`,
+      ["config", "body"]
+    );
   }
   if (subject.includes(RECALL_TOKEN_START)) {
-    context.addIssue(`send_email node ${node.id} subject may not insert Variables or answers: ${reason}`, [
-      "config",
-      "subject",
-    ]);
+    context.addIssue(
+      `send_email node ${node.id} subject may not insert Variables or answers: ${FIXED_EMAIL_REASON}`,
+      ["config", "subject"]
+    );
   }
   if (attachResponseData) {
-    context.addIssue(`send_email node ${node.id} may not set attachResponseData: ${reason}`, [
+    context.addIssue(`send_email node ${node.id} may not set attachResponseData: ${FIXED_EMAIL_REASON}`, [
       "config",
       "attachResponseData",
     ]);
   }
-  for (const [index, { value }] of (node.config.surveyLink?.embeddedData ?? []).entries()) {
-    const readsStepOutput = findWorkflowRecallTokens(value).some((token) => {
-      const parsed = parseWorkflowVariablePath(token.path);
-      return parsed.ok && parsed.source === "steps";
-    });
-    if (readsStepOutput) {
-      context.addIssue(
-        `send_email node ${node.id} survey link Embedded Data may not insert a step's output (steps.): ${reason}`,
-        ["config", "surveyLink", "embeddedData", index, "value"]
-      );
-    }
-  }
 };
 
-const checkSurveyLink = (
+/**
+ * A link's target that holds a Variable is a Create invite step's link and nothing else (ADR 0082): a
+ * payload value as a target would let whoever calls a Webhook Secret URL choose where the email's link
+ * leads. Whether that step exists and runs before the email is the Variable check's.
+ */
+const checkLinkTargets = (
   node: TWorkflowSendEmailActionNode,
   context: TWorkflowExecutableCheckContext
 ): void => {
-  const { surveyLink, body } = node.config;
-  const placesLink = body.includes(WORKFLOW_SURVEY_LINK_TOKEN);
-  if (!surveyLink) {
-    if (placesLink) {
+  for (const target of findWorkflowEmailLinkTargets(node.config.body)) {
+    const { kind } = getWorkflowEmailLinkTargetKind(target.value);
+    if (kind === "otherVariable") {
       context.addIssue(
-        `send_email node ${node.id} places a survey link but has no surveyLink to build it from`,
-        ["config", "surveyLink"]
+        `send_email node ${node.id} has a link whose target is a Variable: only a Create invite step's link can be a link's target`,
+        ["config", "body"]
       );
-    }
-    return;
-  }
-  if (!placesLink) {
-    context.addIssue(
-      `send_email node ${node.id} has a survey link but its body never places it: insert ${WORKFLOW_SURVEY_LINK_TOKEN}`,
-      ["config", "body"]
-    );
-  }
-  for (const [index, { value }] of surveyLink.embeddedData.entries()) {
-    const path = ["config", "surveyLink", "embeddedData", index, "value"];
-    checkTextVariables(value, context, path);
-    // Survey recall (a bare question id) is not expanded on a link, so it would go out as written.
-    if (countRecallTokens(value) > findWorkflowRecallTokens(value).length) {
-      context.addIssue("Embedded Data values may only insert Variables (payload., steps., response.)", path);
+    } else if (kind === "inviteLinkWithText") {
+      context.addIssue(
+        `send_email node ${node.id} has a link whose target adds text to a Create invite step's link: the target is the link and nothing before or after it. Parameters belong in the step's Extra link parameters`,
+        ["config", "body"]
+      );
     }
   }
 };
@@ -184,7 +178,7 @@ const checkSendEmail = (
     checkWorkflowVariableRef({ path: to.ref }, context, ["config", "to"]);
     checkFixedContent(node, context);
   }
-  checkSurveyLink(node, context);
+  checkLinkTargets(node, context);
 };
 
 /** Every Variable an If/else's or a Filter's conditions read is one this step can see. */
@@ -221,6 +215,7 @@ export const WORKFLOW_EXECUTABLE_NODE_CHECKS: { [T in TWorkflowStepType]: TWorkf
   {
     send_email: checkSendEmail,
     http_request: checkHttpRequest,
+    create_invite: checkCreateInvite,
     if_else: checkConditions,
     filter: checkConditions,
     switch: checkSwitch,

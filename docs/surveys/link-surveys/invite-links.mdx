@@ -1,0 +1,261 @@
+---
+title: "Invite links"
+description: "Give one person a link to a survey that is answered once, with private Embedded Data stored in Formbricks instead of in the URL."
+icon: "envelope-open-text"
+---
+
+A **survey invite** is one entry to a link survey that is answered once. You make one per recipient and occasion,
+such as a delivered order, a closed ticket or a visit, and Formbricks gives you its **invite link**. The link
+carries nothing but a random token: the invite's Embedded Data and its contact stay in Formbricks. Making an invite
+sends nothing. You deliver the link yourself, by your own email or SMS tool, or with a workflow.
+
+Invites are made in two ways:
+
+- **The Invites API**, from your own system: 1 to 1,000 invites per call. See [Make invites through the API](#make-invites-through-the-api).
+- **The [Create invite](/workflows/create-invite) step** of a workflow, which makes one invite per run and gives
+  later steps its link.
+
+<Note>
+  Invites need no licence of their own. An invite with a contact needs the Contacts licence, and the Create invite
+  step needs Workflows, which are part of the [Enterprise Edition](/self-hosting/advanced/license).
+</Note>
+
+## When to use invite links
+
+| You want to…                                                                 | Use                                                         |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Ask one person about one occasion, with data the respondent shouldn't see or change | **Invite links**                                      |
+| Let a respondent stop and continue later, on any device                     | **Invite links**                                            |
+| List, correct or take back links after you sent them                        | **Invite links**                                            |
+| Hand out many links that each take one response, with nothing stored per link | [Single-use links](/surveys/link-surveys/single-use-links) |
+| Give each contact of a segment a link that ties the response to them        | [Personal links](/surveys/link-surveys/personal-links)      |
+
+Single-use links and personal links are a signed value in the URL and store nothing in Formbricks. Values you want
+on the response can only travel in the URL, where the respondent can read and change them, and a respondent who
+leaves halfway starts again at the first question.
+
+## What an invite holds
+
+| Part                   | What it is                                                                                                   |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------ |
+| **Survey**             | The link survey the link opens. App surveys don't take invites.                                              |
+| **Embedded Data**      | Values the response starts with, such as an order ID or the agent's name. Only fields the survey declares.   |
+| **Contact**            | Optional. The contact the response is tied to, found by contact ID, email or user ID.                        |
+| **External reference** | Optional. Your own ID for the occasion, such as `order-10442`. A survey has at most one invite per external reference, so asking again returns the same invite. |
+| **Expiry**             | Optional. After it, the link no longer opens.                                                                |
+
+An invite has no address, no language and no message. To open the survey in a language, add a
+[link parameter](#add-link-parameters) to the link.
+
+### Put your own ID on the response
+
+The response gets the invite's ID, not its external reference. To get your own ID on the response, declare an
+[Embedded Data field](/surveys/embedded-data/overview#declaring-a-field) such as `orderId` on the survey and set it on
+each invite. It then shows in the response table, the export, the filters, the webhook body and workflows like any
+other Embedded Data.
+
+## The invite link
+
+An invite link looks like `https://<your Formbricks domain>/i/Q8xT2mVb7LpZ4nRc9KdWfA`. The token is 22 random
+letters and digits, so it can't be guessed. The survey's ID, the contact and the Embedded Data are never part of it.
+
+- **The link is built when you read it.** Formbricks stores the token, not the link. After a domain change the API
+  returns existing invites with the new domain. Links you already sent keep the old one, so redirect the old host,
+  as for any survey link.
+- **Opening the link needs nothing else.** No PIN, no email check and no login, also when the survey has
+  [PIN protection](/surveys/link-surveys/pin-protected-surveys) or
+  [email verification](/surveys/link-surveys/verify-email-before-survey). A survey that verifies emails stores no
+  verified email for an invite's response.
+- **Link previews don't open it.** A chat app's link preview, a plain fetch or a mail scanner that doesn't run the
+  page neither opens the invite nor locks its Embedded Data. A scanner that runs the page like a browser does open
+  it, so "opened" counts at most the people who opened it.
+- **The link sets no cookie** and keeps nothing in the browser.
+- **The page title and preview** are the survey's, the same for every invite of the survey. They never show the
+  invite's Embedded Data.
+
+### Add link parameters
+
+Add [link parameters](/surveys/link-surveys/data-prefilling) as an ordinary query string after the token, for
+example `https://<your Formbricks domain>/i/Q8xT2mVb7LpZ4nRc9KdWfA?lang=de&utm_source=crm`. The invite stores
+none of them. Whoever holds the link can read and change them, so a value that must stay private, or that the
+respondent must not change, belongs in the invite's Embedded Data.
+
+- **The invite's Embedded Data wins.** A link parameter for a field the invite holds is ignored, without an error.
+  A field the invite doesn't hold is filled from the link as on any survey link, unless it is locked.
+- **`country`** sets the respondent's country, as on any survey link. An invite can't hold a field named `country`.
+- **Offline support is off.** Invite links ignore the link parameter for [offline support](/surveys/link-surveys/offline-support):
+  an invite can't be answered offline.
+- **When a response exists**, `startAt`, answer prefill and `skipPrefilled` are ignored: the survey
+  [continues](#continue-an-unfinished-invite) where the response stopped.
+
+## What the respondent sees
+
+| The invite or survey                                                 | What the link shows                                                              |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Live, survey in progress                                             | The survey                                                                       |
+| Live, with an unfinished response                                    | The survey, where the response stopped. See [Continue an unfinished invite](#continue-an-unfinished-invite) |
+| Completed                                                            | "The survey has already been answered."                                          |
+| Expired                                                              | "Your link is expired."                                                          |
+| Revoked                                                              | "This link is no longer available."                                              |
+| Unknown token, or the invite was deleted                             | "This link is not valid."                                                        |
+| Survey paused, scheduled or closed                                   | The survey's own closed screens, as on its survey link                           |
+| Survey is a draft, archived or no longer a link survey               | The survey link's "not found" page                                               |
+
+The completed, expired and revoked screens show your workspace's branding, but never the survey's name, the contact
+or an answer.
+
+### Halfway through
+
+- **Expiry** stops opening the link and starting a response. A respondent who is already answering can finish from
+  the page they have open. Opening the link again shows "expired".
+- **Revoking** stops everything at once: the next answer the respondent saves is refused. The unfinished response
+  stays.
+- **Closing or pausing the survey** stops a respondent at the next save, as on every survey link.
+
+A refused save shows the survey's usual error. Reloading the page shows the matching screen above.
+
+## Continue an unfinished invite
+
+A respondent who closes the survey halfway can open the same link again and continue. The survey opens on the block
+where the response stopped, with the earlier answers shown, without the welcome card. **This works in any browser
+and on any device**: a survey started in a mail app on the phone can be finished on a laptop. It also works when the
+survey is [embedded in another site](/surveys/link-surveys/embed-surveys), because it depends on the link alone.
+
+<Warning>
+  **Whoever holds the link of an unfinished invite sees the answers given so far and can change them**, and can
+  complete the response, until it is completed or the link stops opening. Links get forwarded and land in shared
+  mailboxes. Nothing in the product says so, and nothing identifies a browser: there is no key, no cookie and no
+  code by email. Keep this in mind for a sensitive survey. The same holds for the emailed personal links of other
+  survey tools: Qualtrics and Alchemer bring a respondent who opens their link again back to the same response, and
+  SurveyMonkey lets email invitees go on from any computer, because the response is tied to the invitation and not
+  to a cookie.
+</Warning>
+
+What is restored:
+
+- The answers to the survey's current questions, and the time spent on each. A revisited question adds to its time.
+- The language the response was started in, even when the link names another one.
+- The Back history, Set value results, pre-selected answers and what was not shown, worked out again from the
+  answers. The response's Embedded Data is never sent back to the browser.
+
+How it handles changes and special questions:
+
+- **The survey changed.** The survey continues on the survey as it is now. A removed question's answer stays on the
+  response but isn't shown. A new question on the path is where the survey continues. An answer that no longer fits
+  its question, for example a choice that was removed, counts as not given.
+- **Every block was answered** but the response isn't completed: the survey opens on the last block with its answers,
+  and submitting it completes the response.
+- **Uploaded files** are shown by name and can be kept or replaced. The file itself can't be downloaded through the
+  link.
+- **A booked meeting** counts as answered. Going back to it shows the booking widget again.
+- **Two browsers at once** don't sync. The last save per question wins, and a reload shows what the other browser
+  saved. Once one completes the response, the other shows "already answered" on reload.
+- **Response limit and quotas.** An unfinished invite holds no place under the survey's response limit, and a closed
+  survey can't be continued. Quotas are checked on the next save.
+- **Displays.** Each time the survey is shown, also when continuing, a Display is recorded, as on every survey link.
+
+Personal links and single-use links don't continue: they start empty at the first question.
+
+## Embedded Data stays private
+
+An invite's Embedded Data is stored with the invite and copied onto the response when it is created. It reaches the
+respondent's browser only when something the browser itself works out reads the field:
+
+- a condition of a rule, start logic or a show-if;
+- a Set value;
+- a Pre-select answer;
+- recall in any text the survey shows, including an ending's button link and redirect URL.
+
+A field used only by a quota, or only as the recipient of a follow-up email, stays on the server. The survey editor
+marks a field whose values reach the browser as **Public value**, and says where the survey reads it. Adding logic
+or recall on a field makes its values visible on every invite opened afterwards, also invites made earlier.
+
+When the survey changed after the invite was made:
+
+- **A field was removed:** its value is skipped.
+- **A field was locked:** its value is skipped and the lock's fixed value applies.
+- **A value no longer fits the field's type:** it is stored as it is and flagged, as a link parameter's value is.
+
+The invite itself is not rewritten, so a field declared or unlocked again before the response starts gets its value
+back.
+
+## Invite status
+
+| Status        | When                                                         |
+| ------------- | ------------------------------------------------------------ |
+| **Completed** | Its response is completed. Final.                            |
+| **Revoked**   | Someone revoked it. Final.                                   |
+| **Expired**   | Its expiry passed before it was completed.                   |
+| **Started**   | Its response exists.                                         |
+| **Opened**    | A browser loaded its survey at least once.                   |
+| **Created**   | None of the above.                                           |
+
+When several apply, the first in the table wins.
+
+- **Embedded Data can change** until the invite is first opened, also when it has expired.
+- **The expiry can change** until the invite is completed or revoked. Moving it later makes an expired invite
+  answerable again.
+- **The contact and the external reference** never change.
+
+## The response and its invite
+
+A response created through an invite link is tied to it:
+
+- **The invite's Embedded Data** is written onto the response, over anything the browser sent for those fields.
+- **The invite's contact** becomes the response's contact, when the organization has the Contacts licence and the
+  contact is still in the workspace's contact directory. Otherwise the response has no contact, but the respondent is
+  never stopped.
+- **The invite's ID** is a [Survey info](/surveys/embedded-data/reserved-fields) value of the response, **Invite ID**:
+  in the response card's details, as a column of the response table, in the export and in the filters. Filter on
+  **Invite ID is set** to see only responses that came from invites. The webhook body and API v3 carry it as `inviteId`.
+
+### What deleting does
+
+| You delete                       | What happens to invites                                                              |
+| -------------------------------- | ------------------------------------------------------------------------------------ |
+| A response                       | Its invite is deleted with it, also for an unfinished response. The link then shows "This link is not valid.", and the same external reference makes a new invite. |
+| An invite (only one without a response) | It is gone, and its external reference is free again.                          |
+| A contact                        | Its invites are deleted, and their responses with them.                             |
+| A survey                         | Its invites are deleted.                                                             |
+| A workflow                       | Nothing. The invites it made keep working.                                           |
+
+Archiving a survey stops its invite links (they show "not found") until you restore it. The expiry keeps counting.
+
+To erase one person's data: delete the response if the invite has one, otherwise delete the invite.
+
+## Who can see an invite link
+
+- **Through the API, only callers who can write get the link.** A read-only API key gets every invite with
+  `link: null`, so a reporting tool can't answer in an invitee's place.
+- **Workflow runs never keep the link.** Run detail shows it as `https://<your Formbricks domain>/i/••••••`. See
+  [Create invite](/workflows/create-invite#a-run-never-keeps-the-link).
+- **The response keeps the address it was opened on**, token included, as for every survey link. Whoever can read
+  an unfinished response, its export or its webhook body can open the link.
+- **Formbricks' own logs never contain the token.**
+- **Other sites never see the link:** the page sends only your domain as the referrer.
+- **On self-hosted instances, [custom head scripts](/surveys/link-surveys/custom-head-scripts) run on invite links**
+  as on every link survey, so your own analytics can see invite links.
+
+## Make invites through the API
+
+The Invites API is part of API v3, which is in private beta: see the
+[API v3 reference](/api-v3-reference/introduction#survey-invites). It has six operations under the survey:
+
+| Operation | Method and path                                               |
+| --------- | ------------------------------------------------------------- |
+| Create    | `POST /api/v3/surveys/{surveyId}/invites`                     |
+| List      | `GET /api/v3/surveys/{surveyId}/invites`                      |
+| Read      | `GET /api/v3/surveys/{surveyId}/invites/{inviteId}`           |
+| Update    | `PATCH /api/v3/surveys/{surveyId}/invites/{inviteId}`         |
+| Revoke    | `POST /api/v3/surveys/{surveyId}/invites/{inviteId}/revoke`   |
+| Delete    | `DELETE /api/v3/surveys/{surveyId}/invites/{inviteId}`        |
+
+```bash
+curl -X POST "https://app.formbricks.com/api/v3/surveys/<surveyId>/invites" \
+  -H "x-api-key: $FORMBRICKS_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"invites": [{"externalReference": "order-10442", "embeddedData": {"agent": "Dana"}, "expiresAt": "2026-12-18T09:00:00+01:00"}]}'
+```
+
+Each returned invite has its `link` and `created`, which is `false` when the external reference already had an
+invite. An AI agent can do the same through the [MCP server](/platform/mcp/overview)'s six invite tools.

@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Creatives, V3 Responses, V3 Survey Invites — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 /**
@@ -108,6 +108,7 @@ export const zProblem = z.object({
       "dashboards_plan_required",
       "forbidden",
       "internal_server_error",
+      "invalid_invite_state",
       "invalid_workflow_state",
       "member_attribute_key_in_use",
       "member_attributes_plan_required",
@@ -117,6 +118,7 @@ export const zProblem = z.object({
       "projection_pending",
       "service_unavailable",
       "stored_survey_invalid",
+      "survey_archived",
       "survey_has_linked_creatives",
       "survey_not_workspace_visible",
       "too_many_requests",
@@ -142,6 +144,171 @@ export type ProblemZodType = z.infer<typeof zProblem>;
 export const zLocaleCode = z.string().regex(/^[a-z]{2}(?:-[A-Z][a-z]{3})?-[A-Z]{2}$/);
 
 export type LocaleCodeZodType = z.infer<typeof zLocaleCode>;
+
+/**
+ * Read from the invite's timestamps; when several apply, the first of `completed`, `revoked`, `expired`, `started`, `opened` and `created` is the status. `completed` and `revoked` are final. `expired` is not: moving the expiry later makes the invite answerable again. `expired` depends on the current time, so an invite can change status between two reads without anyone touching it.
+ *
+ */
+export const zSurveyInviteStatus = z.enum([
+  "created",
+  "opened",
+  "started",
+  "completed",
+  "expired",
+  "revoked",
+]);
+
+export type SurveyInviteStatusZodType = z.infer<typeof zSurveyInviteStatus>;
+
+/**
+ * The invite's Embedded Data, **keyed by field name**, with text, number or boolean values. The values go onto the invite's response and are private: the respondent sees one only where the survey itself shows it (logic, recall, a pre-selected answer).
+ *
+ * On a write, a name must be an Embedded Data field the survey declares; a locked field, a reserved name and a field the survey's logic computes are refused by name with **422**, as is a value that is not a text, number or boolean. The whole map is at most **16 KB** as JSON (**422** over it). On a read, a value whose field was later removed from the survey, or locked, is returned as stored.
+ *
+ */
+export const zSurveyInviteEmbeddedData = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
+
+export type SurveyInviteEmbeddedDataZodType = z.infer<typeof zSurveyInviteEmbeddedData>;
+
+/**
+ * The fields every survey invite shape carries. Open on purpose and never a shape by itself: each shape composes it with `allOf` and closes the result with `unevaluatedProperties: false`.
+ */
+export const zSurveyInviteBase = z.object({
+  id: z.cuid2(),
+  surveyId: z.cuid2(),
+  status: zSurveyInviteStatus,
+  link: z.string().nullable(),
+  externalReference: z.string().nullable(),
+  embeddedData: zSurveyInviteEmbeddedData,
+  contactId: z.cuid2().nullable(),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+  openedAt: z.iso.datetime({ offset: true }).nullable(),
+  startedAt: z.iso.datetime({ offset: true }).nullable(),
+  completedAt: z.iso.datetime({ offset: true }).nullable(),
+  revokedAt: z.iso.datetime({ offset: true }).nullable(),
+  source: z.enum(["api", "workflow"]),
+  workflowId: z.cuid2().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type SurveyInviteBaseZodType = z.infer<typeof zSurveyInviteBase>;
+
+/**
+ * A survey invite: one entry to a link survey that is answered once, made for one recipient and one occasion. Making it sends nothing; the caller delivers `link` itself. Never carries the token's hash or the workspace. There is no `responseId`.
+ */
+export const zSurveyInvite = z.strictObject({
+  id: z.cuid2(),
+  surveyId: z.cuid2(),
+  status: zSurveyInviteStatus,
+  link: z.string().nullable(),
+  externalReference: z.string().nullable(),
+  embeddedData: zSurveyInviteEmbeddedData,
+  contactId: z.cuid2().nullable(),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+  openedAt: z.iso.datetime({ offset: true }).nullable(),
+  startedAt: z.iso.datetime({ offset: true }).nullable(),
+  completedAt: z.iso.datetime({ offset: true }).nullable(),
+  revokedAt: z.iso.datetime({ offset: true }).nullable(),
+  source: z.enum(["api", "workflow"]),
+  workflowId: z.cuid2().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+});
+
+export type SurveyInviteZodType = z.infer<typeof zSurveyInvite>;
+
+/**
+ * A list `meta` carrying pagination and the filtered total. `totalCount` is `required` but nullable, gated on the operation's `includeTotalCount` parameter.
+ */
+export const zCountedListMeta = z.strictObject({
+  limit: z.int().gte(1),
+  nextCursor: z.string().nullable(),
+  totalCount: z.int().gte(0).nullable(),
+});
+
+export type CountedListMetaZodType = z.infer<typeof zCountedListMeta>;
+
+/**
+ * The contact the invite's response is tied to, named by exactly one of its ID, email or user ID. Email and user ID are looked up in the workspace's contact directory. Needs the contacts licence: a call in which any row names a contact answers **403** without it.
+ */
+export const zSurveyInviteContact = z.union([
+  z.strictObject({
+    id: z.cuid2(),
+  }),
+  z.strictObject({
+    email: z.string().min(1),
+  }),
+  z.strictObject({
+    userId: z.string().min(1),
+  }),
+]);
+
+export type SurveyInviteContactZodType = z.infer<typeof zSurveyInviteContact>;
+
+/**
+ * One invite to make. Every field is optional; an empty row makes an invite with nothing attached.
+ *
+ */
+export const zCreateSurveyInviteRow = z.strictObject({
+  externalReference: z.string().optional(),
+  embeddedData: zSurveyInviteEmbeddedData.optional(),
+  contact: zSurveyInviteContact.optional(),
+  expiresAt: z.iso.datetime({ offset: true }).optional(),
+});
+
+export type CreateSurveyInviteRowZodType = z.infer<typeof zCreateSurveyInviteRow>;
+
+/**
+ * The rows to make, and one setting for the whole call. The call is all or nothing: every row is checked before any is written, and one bad row refuses the call with **422** naming each bad row by its position (at most 50 are named), and makes no invite.
+ *
+ * **Limits.** At most **1,000** rows (**422** over it; 100 over MCP). The body is at most **8 MB** (**413** over it), and that limit binds first: 1,000 rows with 16 KB of Embedded Data each are about 16 MB, so send rows that large in smaller batches.
+ *
+ */
+export const zCreateSurveyInvitesRequest = z.strictObject({
+  invites: z.array(zCreateSurveyInviteRow).min(1),
+  onContactNotFound: z.enum(["reject", "createWithoutContact"]).optional().default("reject"),
+});
+
+export type CreateSurveyInvitesRequestZodType = z.infer<typeof zCreateSurveyInvitesRequest>;
+
+/**
+ * One row of the create answer, in the order of the rows sent.
+ */
+export const zCreatedSurveyInvite = z.strictObject({
+  id: z.cuid2(),
+  surveyId: z.cuid2(),
+  status: zSurveyInviteStatus,
+  link: z.string().nullable(),
+  externalReference: z.string().nullable(),
+  embeddedData: zSurveyInviteEmbeddedData,
+  contactId: z.cuid2().nullable(),
+  expiresAt: z.iso.datetime({ offset: true }).nullable(),
+  openedAt: z.iso.datetime({ offset: true }).nullable(),
+  startedAt: z.iso.datetime({ offset: true }).nullable(),
+  completedAt: z.iso.datetime({ offset: true }).nullable(),
+  revokedAt: z.iso.datetime({ offset: true }).nullable(),
+  source: z.enum(["api", "workflow"]),
+  workflowId: z.cuid2().nullable(),
+  createdAt: z.iso.datetime({ offset: true }),
+  updatedAt: z.iso.datetime({ offset: true }),
+  created: z.boolean(),
+});
+
+export type CreatedSurveyInviteZodType = z.infer<typeof zCreatedSurveyInvite>;
+
+/**
+ * What to change. Both fields in one call are all or nothing; a field left out stays as it is.
+ *
+ * **What can change when.** `embeddedData` can change while the invite was never opened and is not revoked, also when it has expired. `expiresAt` can change until the invite is completed or revoked. Anything else answers **409** `invalid_invite_state`, naming the invite's status and the field.
+ *
+ */
+export const zPatchSurveyInviteRequest = z.strictObject({
+  embeddedData: z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]).nullable()).optional(),
+  expiresAt: z.iso.datetime({ offset: true }).nullish(),
+});
+
+export type PatchSurveyInviteRequestZodType = z.infer<typeof zPatchSurveyInviteRequest>;
 
 /**
  * What the respondent was **not shown**: the parts of the survey a show-if, a hidden option or a question left with no options kept from them, by stable ids. The survey records it while the respondent answers, so it says what was decided at answer time; editing a show-if later never changes it. Anything not listed was shown, or never reached.
@@ -781,6 +948,7 @@ export const zResponseResource = z.strictObject({
   contact: zResponseContact.nullable(),
   displayId: z.string().nullable(),
   singleUseId: z.string().nullable(),
+  inviteId: z.cuid2().nullable(),
 });
 
 export type ResponseResourceZodType = z.infer<typeof zResponseResource>;
@@ -1662,18 +1830,11 @@ export const zCreativeStats = z.strictObject({
 export type CreativeStatsZodType = z.infer<typeof zCreativeStats>;
 
 /**
- * Workspace identifier. This is the canonical container ID for v3 APIs.
+ * Survey identifier. A survey the caller can't see answers **403**, whether or not it exists.
  */
-export const zWorkspaceIdQuery = z.cuid2();
+export const zSurveyIdPath = z.cuid2();
 
-export type WorkspaceIdQueryZodType = z.infer<typeof zWorkspaceIdQuery>;
-
-/**
- * Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
- */
-export const zLimitQuery = z.int().gte(1).lte(250).default(20);
-
-export type LimitQueryZodType = z.infer<typeof zLimitQuery>;
+export type SurveyIdPathZodType = z.infer<typeof zSurveyIdPath>;
 
 /**
  * Opaque cursor returned as `meta.nextCursor` from the previous page. Omit on the first request.
@@ -1711,6 +1872,27 @@ export const zCreatedAtLtQuery = z.iso.datetime({ offset: true });
 export type CreatedAtLtQueryZodType = z.infer<typeof zCreatedAtLtQuery>;
 
 /**
+ * Survey invite identifier. An invite of another survey, and an id that does not exist, answer **403** like a survey the caller can't see.
+ */
+export const zSurveyInviteIdPath = z.cuid2();
+
+export type SurveyInviteIdPathZodType = z.infer<typeof zSurveyInviteIdPath>;
+
+/**
+ * Workspace identifier. This is the canonical container ID for v3 APIs.
+ */
+export const zWorkspaceIdQuery = z.cuid2();
+
+export type WorkspaceIdQueryZodType = z.infer<typeof zWorkspaceIdQuery>;
+
+/**
+ * Page size. A value above the maximum is rejected with **400** rather than silently reduced to it — v3 rejects unusable input instead of substituting its own, the same way it rejects unrecognized query parameters. The server may still return fewer items than requested, so treat `meta.nextCursor` as the only end-of-collection signal rather than comparing the page length against `limit`.
+ */
+export const zLimitQuery = z.int().gte(1).lte(250).default(20);
+
+export type LimitQueryZodType = z.infer<typeof zLimitQuery>;
+
+/**
  * Response identifier.
  */
 export const zResponseIdPath = z.cuid2();
@@ -1724,12 +1906,78 @@ export const zCreativeIdPath = z.cuid2();
 
 export type CreativeIdPathZodType = z.infer<typeof zCreativeIdPath>;
 
+export const zGetSurveyInvitesV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type GetSurveyInvitesV3PathZodType = z.infer<typeof zGetSurveyInvitesV3Path>;
+
+export const zGetSurveyInvitesV3Query = z.object({
+  limit: z.int().gte(1).lte(250).optional().default(50),
+  cursor: z.string().optional(),
+  "filter[status][in]": z.array(zSurveyInviteStatus).optional(),
+  "filter[externalReference][in]": z.array(z.string()).optional(),
+  contactId: z.cuid2().optional(),
+  workflowId: z.cuid2().optional(),
+  "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
+  "filter[createdAt][gt]": z.iso.datetime({ offset: true }).optional(),
+  "filter[createdAt][lte]": z.iso.datetime({ offset: true }).optional(),
+  "filter[createdAt][lt]": z.iso.datetime({ offset: true }).optional(),
+  sortBy: z.enum(["-createdAt", "createdAt"]).optional().default("-createdAt"),
+  includeTotalCount: z.boolean().optional().default(false),
+});
+
+export type GetSurveyInvitesV3QueryZodType = z.infer<typeof zGetSurveyInvitesV3Query>;
+
+export const zCreateSurveyInvitesV3Body = zCreateSurveyInvitesRequest;
+
+export type CreateSurveyInvitesV3BodyZodType = z.infer<typeof zCreateSurveyInvitesV3Body>;
+
+export const zCreateSurveyInvitesV3Path = z.object({
+  surveyId: z.cuid2(),
+});
+
+export type CreateSurveyInvitesV3PathZodType = z.infer<typeof zCreateSurveyInvitesV3Path>;
+
+export const zDeleteSurveyInviteV3Path = z.object({
+  surveyId: z.cuid2(),
+  inviteId: z.cuid2(),
+});
+
+export type DeleteSurveyInviteV3PathZodType = z.infer<typeof zDeleteSurveyInviteV3Path>;
+
+export const zGetSurveyInviteV3Path = z.object({
+  surveyId: z.cuid2(),
+  inviteId: z.cuid2(),
+});
+
+export type GetSurveyInviteV3PathZodType = z.infer<typeof zGetSurveyInviteV3Path>;
+
+export const zUpdateSurveyInviteV3Body = zPatchSurveyInviteRequest;
+
+export type UpdateSurveyInviteV3BodyZodType = z.infer<typeof zUpdateSurveyInviteV3Body>;
+
+export const zUpdateSurveyInviteV3Path = z.object({
+  surveyId: z.cuid2(),
+  inviteId: z.cuid2(),
+});
+
+export type UpdateSurveyInviteV3PathZodType = z.infer<typeof zUpdateSurveyInviteV3Path>;
+
+export const zRevokeSurveyInviteV3Path = z.object({
+  surveyId: z.cuid2(),
+  inviteId: z.cuid2(),
+});
+
+export type RevokeSurveyInviteV3PathZodType = z.infer<typeof zRevokeSurveyInviteV3Path>;
+
 export const zGetResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
   limit: z.int().gte(1).lte(250).optional().default(20),
   cursor: z.string().optional(),
   surveyId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
+  inviteId: z.cuid2().optional(),
   includeTotalCount: z.boolean().optional().default(false),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][gt]": z.iso.datetime({ offset: true }).optional(),
@@ -1751,6 +1999,7 @@ export const zCountResponsesV3Query = z.object({
   workspaceId: z.cuid2(),
   surveyId: z.cuid2().optional(),
   contactId: z.cuid2().optional(),
+  inviteId: z.cuid2().optional(),
   "filter[createdAt][gte]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][gt]": z.iso.datetime({ offset: true }).optional(),
   "filter[createdAt][lte]": z.iso.datetime({ offset: true }).optional(),

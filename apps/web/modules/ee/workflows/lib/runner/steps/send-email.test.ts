@@ -22,7 +22,9 @@ vi.mock("@/modules/email/lib/survey-response-email", async (importOriginal) => {
   };
 });
 
-const linkSurveyId = "cm9zr4q7i000108l84gozfggr";
+// What an earlier Create invite step gave the run (in a Test run, the placeholder link).
+const inviteLink = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&source=crm";
+const inviteLinkHtml = "https://surveys.example.com/i/AbCdEfGhIjKlMnOpQrStUv?lang=de&amp;source=crm";
 
 const node = (
   config: Partial<TWorkflowSendEmailActionNode["config"]> = {}
@@ -35,19 +37,15 @@ const node = (
     from: "noreply@example.com",
     replyTo: [],
     subject: "How was your call?",
-    body: "<p>Thanks for calling. #survey-link#</p>",
+    body: '<p>Thanks for calling. <a href="#recall:steps.invite.link/fallback:#">Start the survey</a></p>',
     attachResponseData: false,
-    surveyLink: {
-      surveyId: linkSurveyId,
-      embeddedData: [{ key: "call_id", value: "#recall:payload.call.id/fallback:#" }],
-    },
     ...config,
   },
 });
 
 const webhookContext = (customer: Record<string, unknown>): TWorkflowRunContext => ({
   payload: { customer, call: { id: "K-771" } },
-  steps: {},
+  steps: { invite: { link: inviteLink, inviteId: "inv_1", created: true } },
 });
 
 const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowRunEnvironment => ({
@@ -62,9 +60,8 @@ const environment = (overrides: Partial<WorkflowRunEnvironment> = {}): WorkflowR
   secretValues: new Map(),
   rateLimit: { organizationId: "org_1", actorUserId: "creator-1" },
   publicDomain: "https://surveys.example.com",
-  surveyLinkSurveys: new Map([
-    [linkSurveyId, { surveyId: linkSurveyId, status: "ok", acceptedEmbeddedDataKeys: ["call_id"] }],
-  ]),
+  webappUrl: "https://surveys.example.com",
+  isContactsEnabled: false,
   ...overrides,
 });
 
@@ -73,6 +70,7 @@ const effects: WorkflowRunEffects = {
   sendEmail,
   sendHttpRequest: vi.fn(),
   enqueueHttpRequestDelivery: vi.fn(),
+  createSurveyInvite: vi.fn(),
 };
 
 const run = (
@@ -88,24 +86,24 @@ const run = (
     saveOutput: vi.fn(),
   });
 
-const surveyLink = `https://surveys.example.com/s/${linkSurveyId}?call_id=K-771`;
-
 beforeEach(() => {
   vi.clearAllMocks();
   sendEmail.mockResolvedValue(true);
 });
 
 describe("send_email to an address from the payload (ENG-7180)", () => {
-  test("a Webhook run emails the payload address a survey link carrying its Embedded Data", async () => {
+  test("a Webhook run emails the payload address its invite link behind the author's text", async () => {
     const outcome = await run(node(), webhookContext({ email: "lena@example.com" }));
 
-    expect(outcome).toMatchObject({
+    // The step records the recipient and no body, so no link is stored (ADR 0081).
+    expect(outcome).toEqual({
       status: "succeeded",
-      output: { recipient: "lena@example.com", surveyLink },
+      error: null,
+      output: { messageId: expect.any(String), provider: "smtp", recipient: "lena@example.com" },
     });
     expect(buildFixedHtml).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: `<p>Thanks for calling. <a href="${surveyLink}">${surveyLink}</a></p>`,
+        body: `<p>Thanks for calling. <a href="${inviteLinkHtml}">Start the survey</a></p>`,
       })
     );
     expect(sendEmail).toHaveBeenCalledWith(
@@ -152,24 +150,22 @@ describe("send_email to an address from the payload (ENG-7180)", () => {
     expect(outcome.error).toMatch(/rate limit/i);
   });
 
-  test("a linked survey that is no longer a link survey in the workspace fails the step", async () => {
-    const outcome = await run(
-      node(),
-      webhookContext({ email: "lena@example.com" }),
-      environment({
-        surveyLinkSurveys: new Map([
-          [linkSurveyId, { surveyId: linkSurveyId, status: "not_link", acceptedEmbeddedDataKeys: [] }],
-        ]),
-      })
+  test("an invite link inserted with @ is sent as a clickable address", async () => {
+    await run(
+      node({ body: "<p>Your survey: #recall:steps.invite.link/fallback:#</p>" }),
+      webhookContext({ email: "lena@example.com" })
     );
 
-    expect(outcome).toMatchObject({ status: "failed", retryable: false });
-    expect(sendEmail).not.toHaveBeenCalled();
+    expect(buildFixedHtml).toHaveBeenCalledWith(
+      expect.objectContaining({
+        body: `<p>Your survey: <a href="${inviteLinkHtml}">${inviteLinkHtml}</a></p>`,
+      })
+    );
   });
 
   test("a literal workspace member can be emailed from a run without a response", async () => {
     const outcome = await run(
-      node({ to: "team@example.com", surveyLink: undefined, body: "<p>A call ended.</p>" }),
+      node({ to: "team@example.com", body: "<p>A call ended.</p>" }),
       webhookContext({})
     );
 
@@ -188,7 +184,6 @@ describe("send_email with a survey response", () => {
     await run(
       node({
         to: "team@example.com",
-        surveyLink: undefined,
         body: "<p>New response</p>",
         attachResponseData: true,
         includeEmbeddedData: true,

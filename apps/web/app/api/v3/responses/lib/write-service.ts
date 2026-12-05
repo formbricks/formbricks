@@ -27,6 +27,7 @@ import {
   loadQuotaEvaluationContext,
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 import {
   type TOutcomeScope,
   type TV3OutcomeChange,
@@ -651,7 +652,7 @@ export async function updateScopedResponse({
       // Evaluated on every patch, not only on one that finishes the response. For a quota with
       // `countPartialSubmissions: false` the link row is written only once the response is finished,
       // so a create-only evaluation silently under-counts every response that finishes later.
-      await evaluateResponseQuotas({
+      const quotaResult = await evaluateResponseQuotas({
         surveyId: survey.id,
         responseId: updated.id,
         data: updated.data as TResponseData,
@@ -662,6 +663,8 @@ export async function updateScopedResponse({
         tx,
         quotaContext,
       });
+      // Spec 5.1: finishing an invite's response completes the invite, in this transaction.
+      if (updated.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, updated.id);
 
       const { drainNowIds } = outcomeChanged
         ? await enqueueOutcomeCleanup(tx, workspaceId, [{ id: updated.id, surveyId: survey.id }])

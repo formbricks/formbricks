@@ -1,0 +1,164 @@
+import {
+  type TWorkflowCreateInviteActionConfig,
+  type TWorkflowCreateInviteActionNode,
+  type TWorkflowCreateInviteProblem,
+  type TWorkflowInviteLinkParameter,
+  type TWorkflowInviteSurveyFacts,
+  WORKFLOW_INVITE_LINK_PARAMETER_KEYS,
+  WORKFLOW_INVITE_PREFILL_KEY,
+  checkCreateInviteStepSurvey,
+} from "@formbricks/workflows";
+import { DATE_DISPLAY_OPTIONS, formatDateTimeForDisplay } from "@/lib/utils/datetime";
+
+/**
+ * The Create invite panel's logic (spec 5.3), kept out of the component: the survey as the step's checks
+ * read it, the problems Enable would refuse by setting, the Embedded Data rows, the link parameter keys
+ * still free, and an invite's expiry as run detail shows it.
+ */
+
+/** What the panel reads of `GET /api/v3/surveys/{id}`. */
+export interface TV3InviteSurvey {
+  id: string;
+  type: string;
+  archivedAt: string | null;
+  embeddedFields: { name: string; storageKey: string; source: string; locked: boolean }[];
+  /** The survey's question ids, in order. */
+  questionIds: string[];
+}
+
+/**
+ * The survey's facts for `checkCreateInviteStepSurvey`, as the browser can know them. A field an invite
+ * can set is an ingested, unlocked field that no question owns; Enable checks it again on the server with
+ * the invites module's own rule.
+ */
+export const toInviteSurveyFacts = (
+  survey: TV3InviteSurvey,
+  isRestricted: boolean
+): TWorkflowInviteSurveyFacts => {
+  const questionIds = new Set(survey.questionIds);
+  let status: TWorkflowInviteSurveyFacts["status"] = "ok";
+  if (survey.type !== "link") status = "not_link";
+  else if (survey.archivedAt) status = "archived";
+  else if (isRestricted) status = "restricted";
+  return {
+    surveyId: survey.id,
+    status,
+    fields: survey.embeddedFields.map((field) => ({
+      name: field.name,
+      settable: field.source === "ingested" && !field.locked && !questionIds.has(field.storageKey),
+    })),
+    questionIds: survey.questionIds,
+  };
+};
+
+/** Enable's problems for this step, by the setting each sits on (`embeddedData.2.field`). */
+export const getCreateInviteProblemsBySetting = (
+  node: TWorkflowCreateInviteActionNode,
+  survey: TWorkflowInviteSurveyFacts | null,
+  options: { isContactsEnabled: boolean; now: Date }
+): Map<string, TWorkflowCreateInviteProblem> =>
+  new Map(checkCreateInviteStepSurvey(node, survey, options).map((problem) => [problem.configPath, problem]));
+
+export interface TCreateInviteEmbeddedRow {
+  field: string;
+  value: string;
+  /** Index in `config.embeddedData`, or null while the field has no value. */
+  index: number | null;
+}
+
+/**
+ * The Embedded Data card's rows: one per field an invite can set, then every stored row whose field the
+ * survey no longer takes (removed or locked), so its error shows and the author can clear it.
+ */
+export const getCreateInviteEmbeddedRows = (
+  config: TWorkflowCreateInviteActionConfig,
+  survey: TWorkflowInviteSurveyFacts
+): { rows: TCreateInviteEmbeddedRow[]; hiddenCount: number } => {
+  const stored = new Map(
+    config.embeddedData.map((row, index) => [row.field.toLowerCase(), { ...row, index }])
+  );
+  const settable = survey.fields.filter((field) => field.settable);
+  const rows: TCreateInviteEmbeddedRow[] = settable.map((field) => {
+    const row = stored.get(field.name.toLowerCase());
+    return { field: field.name, value: row?.value ?? "", index: row?.index ?? null };
+  });
+  const listed = new Set(settable.map((field) => field.name.toLowerCase()));
+  for (const row of stored.values()) {
+    if (!listed.has(row.field.toLowerCase()))
+      rows.push({ field: row.field, value: row.value, index: row.index });
+  }
+  return { rows, hiddenCount: survey.fields.length - settable.length };
+};
+
+/** The step's Embedded Data with one field's value set; an empty value removes its row. */
+export const setCreateInviteEmbeddedValue = (
+  rows: TWorkflowCreateInviteActionConfig["embeddedData"],
+  field: string,
+  value: string
+): TWorkflowCreateInviteActionConfig["embeddedData"] => {
+  const others = rows.filter((row) => row.field.toLowerCase() !== field.toLowerCase());
+  if (value === "") return others;
+  const index = rows.findIndex((row) => row.field.toLowerCase() === field.toLowerCase());
+  if (index === -1) return [...rows, { field, value }];
+  return rows.map((row, i) => (i === index ? { field: row.field, value } : row));
+};
+
+/** The keys row `index` may switch to: its own, any key no other row uses, and "Prefill answer" (once per question). */
+export const getAvailableLinkParameterKeys = (
+  parameters: readonly TWorkflowInviteLinkParameter[],
+  index: number
+): string[] => {
+  const used = new Set(parameters.filter((_, i) => i !== index).map((parameter) => parameter.key));
+  return [
+    ...WORKFLOW_INVITE_LINK_PARAMETER_KEYS.filter((key) => !used.has(key)),
+    WORKFLOW_INVITE_PREFILL_KEY,
+  ];
+};
+
+/** A new link parameter row: the first key no row uses, else a prefill of a question not yet prefilled. */
+export const createLinkParameterRow = (
+  parameters: readonly TWorkflowInviteLinkParameter[],
+  questionIds: readonly string[]
+): TWorkflowInviteLinkParameter | null => {
+  const [key] = getAvailableLinkParameterKeys(parameters, -1);
+  if (key !== WORKFLOW_INVITE_PREFILL_KEY)
+    return { key: key as TWorkflowInviteLinkParameter["key"], value: "" } as TWorkflowInviteLinkParameter;
+  const prefilled = new Set(
+    parameters.flatMap((parameter) =>
+      parameter.key === WORKFLOW_INVITE_PREFILL_KEY ? [parameter.questionId] : []
+    )
+  );
+  const questionId = questionIds.find((id) => !prefilled.has(id));
+  return questionId ? { key: WORKFLOW_INVITE_PREFILL_KEY, questionId, value: "" } : null;
+};
+
+/** A row switched to another key; a prefill takes the first question no other row prefills. */
+export const changeLinkParameterKey = (
+  parameters: readonly TWorkflowInviteLinkParameter[],
+  index: number,
+  key: string,
+  questionIds: readonly string[]
+): TWorkflowInviteLinkParameter => {
+  const { value } = parameters[index];
+  if (key !== WORKFLOW_INVITE_PREFILL_KEY) {
+    return { key: key as Exclude<TWorkflowInviteLinkParameter["key"], "prefill">, value };
+  }
+  const prefilled = new Set(
+    parameters.flatMap((parameter, i) =>
+      i !== index && parameter.key === WORKFLOW_INVITE_PREFILL_KEY ? [parameter.questionId] : []
+    )
+  );
+  return { key, questionId: questionIds.find((id) => !prefilled.has(id)) ?? questionIds[0] ?? "", value };
+};
+
+/**
+ * An invite's expiry as run detail shows it: on the clock of the zone the panel picks it in (the
+ * organization's display time zone), with that zone named, never the browser's.
+ */
+export const formatInviteExpiresAt = (expiresAt: string, locale: string, timeZone: string): string =>
+  `${formatDateTimeForDisplay(new Date(expiresAt), locale, {
+    ...DATE_DISPLAY_OPTIONS,
+    hour: "numeric",
+    minute: "2-digit",
+    timeZone,
+  })} (${timeZone})`;

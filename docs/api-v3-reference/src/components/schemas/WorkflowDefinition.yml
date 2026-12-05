@@ -44,9 +44,10 @@ properties:
     oneOf:
       - $ref: ./WorkflowResponseCompletedTriggerNode.yml
       - $ref: ./WorkflowWebhookTriggerNode.yml
+      - $ref: ./WorkflowScheduleTriggerNode.yml
     description: >-
-      The workflow's one trigger: Response completed (`response.completed`) or
-      a call to its Webhook Secret URL (`webhook`).
+      The workflow's one trigger: Response completed (`response.completed`), a
+      call to its Webhook Secret URL (`webhook`), or a schedule (`schedule`).
   nodes:
     type: array
     default: []
@@ -55,6 +56,7 @@ properties:
       oneOf:
         - $ref: ./WorkflowSendEmailActionNode.yml
         - $ref: ./WorkflowHttpRequestActionNode.yml
+        - $ref: ./WorkflowCreateInviteActionNode.yml
         - $ref: ./WorkflowIfElseNode.yml
         - $ref: ./WorkflowFilterNode.yml
         - $ref: ./WorkflowSwitchNode.yml

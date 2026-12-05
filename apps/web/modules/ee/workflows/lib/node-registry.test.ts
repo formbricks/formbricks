@@ -3,6 +3,7 @@ import { describe, expect, test } from "vitest";
 import type {
   TWorkflowHttpRequestActionNode,
   TWorkflowIfElseNode,
+  TWorkflowNode,
   TWorkflowResponseCompletedTriggerNode,
   TWorkflowSendEmailActionNode,
 } from "@formbricks/workflows";
@@ -165,20 +166,6 @@ describe("getNodeRegistryEntry", () => {
     expect(getNodeRegistryEntry(toVariable).summary(toVariable, t)).toContain("@customer.email");
   });
 
-  test("send-email summary with a payload recipient and a survey link passes t() a string, not the recipient object", () => {
-    const toVariableWithLink: TWorkflowSendEmailActionNode = {
-      ...sendEmailNode,
-      config: {
-        ...sendEmailNode.config,
-        to: { type: "variable", ref: "payload.customer.email" },
-        surveyLink: { surveyId: "cmw3rc8lv004kj8okxqfkbyvj", embeddedData: [] },
-      },
-    };
-    expect(getNodeRegistryEntry(toVariableWithLink).summary(toVariableWithLink, t)).toBe(
-      'workspace.workflows.send_email_summary_with_link:{"to":"@customer.email"}'
-    );
-  });
-
   test("if-else summary says its first condition in words and how many more follow", () => {
     const node = {
       ...ifElseNode,
@@ -238,5 +225,103 @@ describe("getNodeRegistryEntry", () => {
     expect(getNodeRegistryEntry(node).summary(node, t)).toBe(
       'workspace.workflows.if_else_operator_not_exists:{"variable":"status"}'
     );
+  });
+
+  test("schedule trigger card reads as its schedule and time zone", () => {
+    const node = {
+      id: "trigger",
+      type: "trigger",
+      triggerType: "schedule",
+      config: { timeZone: "Europe/Berlin", schedule: { type: "every_n_minutes", minutes: 15 } },
+    } as unknown as TWorkflowNode;
+    const entry = getNodeRegistryEntry(node);
+
+    expect(entry.icon).toBe("schedule");
+    expect(entry.title(node, t)).toBe("workspace.workflows.schedule_trigger");
+    expect(entry.summary(node, t)).toBe(
+      'workspace.workflows.schedule_summary_every_n_minutes:{"minutes":15} · Europe/Berlin'
+    );
+  });
+
+  describe("create-invite card", () => {
+    const inviteNode = (config: Record<string, unknown>) =>
+      ({
+        id: "invite-1",
+        type: "action",
+        actionType: "create_invite",
+        config: { surveyId: "u9aohwvk1n3e0gms8p2q6lwt", expiry: { type: "never" }, ...config },
+      }) as unknown as TWorkflowNode;
+
+    test("says what the step does until a survey is picked", () => {
+      const node = inviteNode({ surveyId: "" });
+      expect(getNodeRegistryEntry(node).summary(node, t)).toBe(
+        "workspace.workflows.create_invite_description"
+      );
+    });
+
+    test.each([
+      [{ type: "afterDays", days: 14 }, 'workspace.workflows.create_invite_summary_after_days:{"count":14}'],
+      [{ type: "never" }, "workspace.workflows.create_invite_summary_never"],
+      [{ type: "onDate", value: "2027-01-01" }, "workspace.workflows.create_invite_summary_on_date"],
+    ])("reads as when the invite expires (%j)", (expiry, expected) => {
+      const node = inviteNode({ expiry });
+      expect(getNodeRegistryEntry(node).summary(node, t)).toBe(expected);
+    });
+
+    test("shows the step's own name when it has one", () => {
+      const node = { ...inviteNode({}), label: "Invite to NPS" } as TWorkflowNode;
+      expect(getNodeRegistryEntry(node).title(node, t)).toBe("Invite to NPS");
+      const unnamed = inviteNode({});
+      expect(getNodeRegistryEntry(unnamed).title(unnamed, t)).toBe("workspace.workflows.create_invite");
+    });
+  });
+
+  test("filter card reads as its condition, or what a filter does while it has none", () => {
+    const empty = { ...ifElseNode, id: "filter-1", type: "filter" } as unknown as TWorkflowNode;
+    const entry = getNodeRegistryEntry(empty);
+    expect(entry.icon).toBe("filter");
+    expect(entry.title(empty, t)).toBe("workspace.workflows.filter");
+    expect(entry.summary(empty, t)).toBe("workspace.workflows.filter_summary");
+
+    const onChannel = {
+      ...empty,
+      config: {
+        condition: {
+          id: "group-1",
+          connector: "and",
+          conditions: [{ id: "c1", left: { path: "steps.http-1.status" }, operator: "notExists" }],
+        },
+      },
+    } as unknown as TWorkflowNode;
+    expect(entry.summary(onChannel, t)).toBe(
+      'workspace.workflows.if_else_operator_not_exists:{"variable":"status"}'
+    );
+  });
+
+  test("switch card names the Variable it routes on and how many cases it has", () => {
+    const node = {
+      id: "switch-1",
+      type: "switch",
+      config: {
+        left: { path: "payload.customer.tier" },
+        cases: [
+          { id: "gold", name: "Gold", operator: "equals", right: "gold" },
+          { id: "silver", name: "Silver", operator: "equals", right: "silver" },
+        ],
+      },
+    } as unknown as TWorkflowNode;
+    const entry = getNodeRegistryEntry(node);
+
+    expect(entry.title(node, t)).toBe("workspace.workflows.switch");
+    expect(entry.summary(node, t)).toBe(
+      'workspace.workflows.switch_summary:{"variable":"customer.tier","count":2}'
+    );
+  });
+
+  test("a card's summary stays empty, never wrong, when handed a node of another kind", () => {
+    for (const kind of [triggerNode, sendEmailNode] as TWorkflowNode[]) {
+      const other = kind === triggerNode ? sendEmailNode : triggerNode;
+      expect(getNodeRegistryEntry(kind).summary(other, t)).toBe("");
+    }
   });
 });

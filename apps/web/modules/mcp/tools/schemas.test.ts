@@ -11,8 +11,10 @@ import {
   V3_SURVEY_MAX_VARIABLES,
 } from "@/app/api/v3/surveys/schemas";
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
+import { SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX } from "@/modules/survey-invites/lib/limits";
 import * as audienceSchemas from "./audience-schemas";
 import * as creativeSchemas from "./creative-schemas";
+import * as inviteSchemas from "./invite-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
 import * as surveyAndFeedbackSchemas from "./schemas";
 import * as tagSchemas from "./tag-schemas";
@@ -137,6 +139,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...tagSchemas,
   ...audienceSchemas,
   ...memberAttributeSchemas,
+  ...inviteSchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);
@@ -161,11 +164,14 @@ const creativeTextMapPaths = (content: string): string[] =>
 const workflowDefinitionUiPaths = (definition: string): string[] => [
   `${definition}.nodes[].anyOf|0.oneOf|0.ui`,
   `${definition}.nodes[].anyOf|0.oneOf|1.ui`,
+  // The Create invite step (ENG-7792): its builder metadata, like every step's.
+  `${definition}.nodes[].anyOf|0.oneOf|2.ui`,
   `${definition}.nodes[].anyOf|1.ui`,
   `${definition}.nodes[].anyOf|2.ui`,
   `${definition}.nodes[].anyOf|3.ui`,
   `${definition}.trigger.anyOf|0.oneOf|0.ui`,
   `${definition}.trigger.anyOf|0.oneOf|1.ui`,
+  `${definition}.trigger.anyOf|0.oneOf|2.ui`,
   `${definition}.ui`,
 ];
 
@@ -219,6 +225,10 @@ const EXPECTED_FREE_FORM_PATHS: Record<string, string[]> = {
   // Everything else in the definition is strict (ENG-2437).
   ZMcpCreateWorkflowInput: workflowDefinitionUiPaths("ZMcpCreateWorkflowInput.definition"),
   ZMcpPatchWorkflowInput: workflowDefinitionUiPaths("ZMcpPatchWorkflowInput.data.definition"),
+  // An invite's Embedded Data is keyed by the survey's field names: the keys are data, not declared
+  // fields. The operation checks each against the survey, so a misspelled field is refused (422).
+  ZMcpCreateSurveyInvitesInput: ["ZMcpCreateSurveyInvitesInput.invites[].embeddedData"],
+  ZMcpUpdateSurveyInviteInput: ["ZMcpUpdateSurveyInviteInput.embeddedData"],
 };
 
 describe("MCP tool input schemas reject undeclared arguments (ENG-2256)", () => {
@@ -476,6 +486,24 @@ describe("array arguments are length-bounded (ENG-3384)", () => {
       workflowSchemas.ZMcpListWorkflowsInput,
       { workspaceId, filter: { status: { in: Array.from({ length: 11 }, () => "draft") } } },
       ["filter", "status", "in"],
+    ],
+    [
+      "list_survey_invites externalReference",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      {
+        surveyId: "clsv1234567890123456789012",
+        externalReference: Array.from(
+          { length: SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX + 1 },
+          () => "x"
+        ),
+      },
+      ["externalReference"],
+    ],
+    [
+      "list_survey_invites status",
+      inviteSchemas.ZMcpListSurveyInvitesInput,
+      { surveyId: "clsv1234567890123456789012", status: Array.from({ length: 7 }, () => "created") },
+      ["status"],
     ],
   ];
 

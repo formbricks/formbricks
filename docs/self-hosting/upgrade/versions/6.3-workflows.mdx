@@ -1,0 +1,83 @@
+---
+title: "6.3: Workflow run queue, Schedule trigger and survey invites"
+description: "The new job queue for workflow runs, the settings that size it, and what API clients and custom workers change when they upgrade to 6.3."
+icon: "diagram-project"
+---
+
+**Applies to:** the upgrade to 6.3. Check it if you run your own background-job consumer, deploy with plain Docker
+or Docker Compose, or have API clients that set or read a response's country.
+
+## What changes
+
+- **Workflow runs get a queue of their own,** `workflow-runs`. Runs and HTTP requests set to "Don't wait" move to
+  it, so slow workflows no longer hold up response processing and webhook deliveries on `background-jobs`. Every web
+  process starts one worker for it, with a concurrency of 5.
+- **Runs get a cap per organization and a time limit.** An organization has at most 5 runs in progress at once;
+  more wait as Queued. A run fails after 5 minutes. A run whose server died is failed within about 10 minutes
+  instead of an hour.
+- **Four new settings,** all optional: `WORKFLOW_RUN_WORKER_CONCURRENCY`, `WORKFLOW_RUN_ORG_CONCURRENCY`,
+  `WORKFLOW_RUN_TIME_LIMIT_MS` and `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`. See
+  [Workflow runs queue](/self-hosting/configuration/job-runner#workflow-runs-queue).
+- **An HTTP request step waits up to 30 seconds per attempt,** set by `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`.
+- **The [Schedule trigger](/workflows/schedule-trigger)** starts workflows by the clock, through a new recurring job,
+  `workflow-schedule.tick`, on `background-jobs`.
+- **[Survey invites](/surveys/link-surveys/invite-links)** and the [Create invite](/workflows/create-invite) step.
+  Invite links are served on `/i/`, beside `/s/` and `/c/`.
+
+The database migrations add the `SurveyInvite` and `WorkflowSchedule` tables, an optional `inviteId` column on
+responses with its unique index (built without locking the responses table), a trigger that deletes an invite when
+its response is deleted, and the run status `skipped`. Nothing is backfilled.
+
+## Before you upgrade
+
+| Who | What to do |
+| --- | --- |
+| Custom job consumer (`BULLMQ_WORKER_ENABLED=0`) | Serve the `workflow-runs` queue too, for `workflow-run.process` and `workflow-http-request.deliver`. Unserved, workflow runs stay queued and fail after 24 hours. See [Use a custom external worker](/self-hosting/configuration/job-runner#use-a-custom-external-worker). |
+| Plain Docker or Docker Compose with workflows that call slow targets | A stopping container gets 10 seconds, and an HTTP request step can now wait 30. Set `stop_grace_period: 40s` on the Formbricks service, or a deploy can cut off requests in flight. See [When a web process stops](/self-hosting/configuration/job-runner#when-a-web-process-stops). |
+| Several web processes and a small database connection pool | Each process can now work on 5 workflow jobs at once. Check your pool, or lower `WORKFLOW_RUN_WORKER_CONCURRENCY`. |
+| API v3 or MCP clients that read workflow runs | Handle the new run status `skipped`. See [Changes for API clients](#changes-for-api-clients). |
+| Everyone else | Nothing. The in-process worker serves the new queue by itself. |
+
+## During a rolling upgrade
+
+Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the upgrade runs.
+
+- **Runs already queued** on `background-jobs` are worked off there, by any server. 6.2 servers keep adding new runs
+  to `background-jobs` until they are gone; 6.3 servers add theirs to `workflow-runs`, which 6.2 servers don't serve.
+  No run is left behind on a queue nobody serves.
+- **The cap and the time limit** are checked inside the run, so a 6.2 server applies neither to a run it takes. That
+  lasts as long as the upgrade.
+- **Responses written or deleted by a 6.2 server** stay valid. Deleting a response through a 6.2 server still
+  deletes its invite, because the database does it.
+- **Start making invites once every server runs 6.3.** A 6.2 server doesn't know the invite routes, so a request that
+  lands there finds nothing.
+- **Enable workflows with a Create invite step or a Schedule trigger after the upgrade.** A 6.2 server fails a run
+  that reaches a step it doesn't know. Schedules start only once the upgrade has finished.
+- **The Workflows list on a 6.2 server** can answer with an error once a workflow uses a trigger that 6.2 doesn't
+  know. It works again when the upgrade ends.
+- **[Online upgrade mode](/self-hosting/configuration/online-upgrade)** pauses and drains `background-jobs` only.
+  `workflow-runs` stays outside it, like the other queues of their own.
+
+**Rolling back:** the repair job of the 6.2 servers puts queued runs back on `background-jobs`.
+
+## Changes for API clients
+
+- **Breaking:** a response's country is kept only as an assigned two-letter ISO 3166-1 code, in upper case. The v1
+  and v2 client and management response calls store `de` as `DE` and drop any other value in `meta.country`. The
+  `CF-IPCountry` and `CloudFront-Viewer-Country` headers follow the same rule, so Cloudflare's `XX` (unknown) and
+  `T1` (Tor) are no longer stored. Send two-letter codes, and expect them in upper case in exports and webhooks.
+- A workflow run's `status` can be `skipped`: a Schedule trigger's firing that started no run. It is not a step's
+  `skipped` status, which means a step the run's path didn't take.
+- **Added:** `queuedReason` on runs (`organization_concurrency_limit` while a run waits for a free slot),
+  `outcomeUnknown` on run steps, `scheduledAt` and `skip` on runs, `nextRunAt` on workflows, and the invites
+  operations under `/api/v3/surveys/{surveyId}/invites`.
+- **Added:** `inviteId` on `GET /api/v3/responses/{responseId}`, an `inviteId` filter on the response list and
+  count, and `inviteId` in the outgoing webhook body.
+- **Added to a shared schema:** the client API's response create and update calls take an optional
+  `inviteToken`, which only the invite page sends.
+
+## Check it worked
+
+- The `BullMQ runtime started` log line shows `workflowRunsConcurrency`.
+- A workflow run completes, and run detail shows no "Waiting for a free slot" unless your organization has 5 runs in
+  progress.

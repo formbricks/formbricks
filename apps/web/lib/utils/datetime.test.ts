@@ -7,6 +7,7 @@ import {
   formatDateWithOrdinal,
   formatLocalDay,
   formatStoredDateValue,
+  formatTimeAmount,
   getDateFnsLocale,
   getFormattedDateTimeString,
   isValidDateString,
@@ -268,4 +269,12 @@ describe("formatStoredDateValue: a stored date in the app's date format (P65)", 
       expect(formatStoredDateValue(value, "en-US")).toBeNull();
     }
   );
+});
+
+describe("formatTimeAmount: an amount of time in the locale's words", () => {
+  test("writes the unit short by default, or long", () => {
+    expect(formatTimeAmount(42, "second", "en-US")).toBe("42 sec");
+    expect(formatTimeAmount(58, "minute", "en-US", "long")).toBe("58 minutes");
+    expect(formatTimeAmount(3, "hour", "de-DE", "long")).toBe("3 Stunden");
+  });
 });

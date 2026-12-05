@@ -1,4 +1,4 @@
-import { ATTACHMENT_EXPORT_QUEUE_NAME, JOB_NAMES } from "@/src/constants";
+import { ATTACHMENT_EXPORT_QUEUE_NAME, JOB_NAMES, WORKFLOW_RUNS_QUEUE_NAME } from "@/src/constants";
 import { type AnyBackgroundJobDefinition, toAnyBackgroundJobDefinition } from "@/src/contracts";
 import { processAttachmentExportJob } from "@/src/processors/attachment-export";
 import { processResponsePipelineJob } from "@/src/processors/response-pipeline";
@@ -47,11 +47,13 @@ export const backgroundJobDefinitions: Record<string, AnyBackgroundJobDefinition
   [JOB_NAMES.workflowRun]: toAnyBackgroundJobDefinition({
     handle: processWorkflowRunJob,
     name: JOB_NAMES.workflowRun,
+    queueName: WORKFLOW_RUNS_QUEUE_NAME,
     schema: ZWorkflowRunJobData,
   }),
   [JOB_NAMES.workflowHttpRequestDelivery]: toAnyBackgroundJobDefinition({
     handle: processWorkflowHttpRequestDeliveryJob,
     name: JOB_NAMES.workflowHttpRequestDelivery,
+    queueName: WORKFLOW_RUNS_QUEUE_NAME,
     schema: ZWorkflowHttpRequestDeliveryJobData,
   }),
 };

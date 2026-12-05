@@ -11,7 +11,7 @@ import { WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE, resolveWorkflowVariable } from "
  * - header value → line breaks stripped (`renderWorkflowHeaderValue`);
  * - JSON body → a token that is the whole string value keeps its type, inside a string it is text
  *   that JSON escaping covers (`renderWorkflowJsonBody`);
- * - email body → HTML-escaped (`renderWorkflowEmailBody`).
+ * - email body → HTML-escaped, a Create invite link as a link (`renderWorkflowEmailBody`, email-body.ts).
  * - HTTP request URL path → one encoded path segment per value (`renderWorkflowUrlPath`, ADR 0053);
  *   the URL's origin takes none.
  * A missing value uses the fallback, else `null` in JSON and empty text elsewhere.
@@ -29,7 +29,7 @@ const RECALL_PREFIX = "#recall:";
 // fallback text runs to the next `#`, found with indexOf so a long run of open tokens stays linear.
 const PATH_TOKEN_HEAD = new RegExp(`#recall:(${WORKFLOW_VARIABLE_PATH_PATTERN_SOURCE})/fallback:`, "y");
 
-interface TPathToken {
+export interface TPathToken {
   start: number;
   end: number;
   path: string;
@@ -72,7 +72,8 @@ export const findWorkflowRecallTokens = (text: string): TPathToken[] => {
   return tokens;
 };
 
-const replaceTokens = (text: string, replace: (token: TPathToken) => string): string => {
+/** `text` with each complete Variable-path recall token replaced by what `replace` returns for it. */
+export const replaceWorkflowRecallTokens = (text: string, replace: (token: TPathToken) => string): string => {
   const tokens = findWorkflowRecallTokens(text);
   if (tokens.length === 0) return text;
 
@@ -93,14 +94,15 @@ const valueToText = (value: unknown): string => {
   return String(value);
 };
 
-const tokenText = (token: TPathToken, context: TWorkflowRunContext): string => {
+/** A token's value as text, or its fallback when the run has no value there. */
+export const renderWorkflowTokenText = (token: TPathToken, context: TWorkflowRunContext): string => {
   const resolved = resolveWorkflowVariable(context, token.path);
   return resolved.found ? valueToText(resolved.value) : token.fallback;
 };
 
 /** Plain text insertion; bare-id survey recall tokens are left as written. */
 export const renderWorkflowText = (template: string, context: TWorkflowRunContext): string =>
-  replaceTokens(template, (token) => tokenText(token, context));
+  replaceWorkflowRecallTokens(template, (token) => renderWorkflowTokenText(token, context));
 
 /** `name=value&…` with every name and value (inserted Variables included) URL-encoded once. */
 export const buildWorkflowQueryString = (
@@ -120,7 +122,12 @@ const LINE_BREAKS = /[\r\n\u2028\u2029]/g;
 export const renderWorkflowHeaderValue = (template: string, context: TWorkflowRunContext): string =>
   renderWorkflowText(template, context).replaceAll(LINE_BREAKS, "");
 
-const renderJsonString = (value: string, context: TWorkflowRunContext): unknown => {
+/**
+ * Text whose whole value is one Variable keeps the Variable's type (a missing one becomes the fallback
+ * text, else `null`); any other text is filled in as text. A JSON body's strings and a Create invite
+ * step's Embedded Data values both go in this way.
+ */
+export const renderWorkflowTypedText = (value: string, context: TWorkflowRunContext): unknown => {
   const tokens = findWorkflowRecallTokens(value);
   const [only] = tokens;
   if (tokens.length === 1 && only.start === 0 && only.end === value.length) {
@@ -132,7 +139,7 @@ const renderJsonString = (value: string, context: TWorkflowRunContext): unknown 
 };
 
 const renderJsonValue = (value: unknown, context: TWorkflowRunContext): unknown => {
-  if (typeof value === "string") return renderJsonString(value, context);
+  if (typeof value === "string") return renderWorkflowTypedText(value, context);
   if (Array.isArray(value)) return value.map((item) => renderJsonValue(item, context));
   if (typeof value === "object" && value !== null) {
     // Keys are copied as written; only values take Variables.
@@ -169,17 +176,3 @@ const HTML_ENTITIES: Record<string, string> = {
 /** Escapes text for HTML content or a double-quoted attribute value. */
 export const escapeWorkflowHtml = (value: string): string =>
   value.replaceAll(/[&<>"']/g, (char) => HTML_ENTITIES[char]);
-
-/**
- * An email body: payload and step Variables go in HTML-escaped (data never becomes markup), and a
- * `response.<questionId>` token is rewritten to the bare `#recall:<questionId>/…#` survey recall
- * already expands, so answers keep recall's formatting (dates, lists joined with ", ").
- */
-export const renderWorkflowEmailBody = (template: string, context: TWorkflowRunContext): string =>
-  replaceTokens(template, (token) => {
-    const [source, questionId] = token.path.split(".");
-    if (source === "response") {
-      return `${RECALL_PREFIX}${questionId}/fallback:${token.rawFallback}#`;
-    }
-    return escapeWorkflowHtml(tokenText(token, context));
-  });

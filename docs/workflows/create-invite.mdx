@@ -1,0 +1,189 @@
+---
+title: "Create invite"
+description: "Make a survey invite in a workflow run and pass its link to Send email, an HTTP request or both."
+icon: "ticket"
+---
+
+The **Create invite** action makes a [survey invite](/surveys/link-surveys/invite-links) each time a run reaches it,
+and gives later steps the invite's link as a [Variable](/workflows/variables). It is the only step that makes a
+survey link. It sends nothing: a later [Send email](/workflows/send-email) or [HTTP request](/workflows/http-request)
+step delivers the link, or both, and the respondent can still answer only once.
+
+For example, a help desk calls a workflow's [Webhook Secret URL](/workflows/webhook-trigger) when a ticket closes.
+A Create invite step makes an invite with the ticket ID and the agent's name as Embedded Data, and a Send email step
+sends its link to the customer.
+
+`Webhook trigger` → `Create invite` → `Filter: Created is true` → `Send email to payload.customer.email`
+
+<Note>
+  Workflows are part of the Formbricks [Enterprise Edition](/self-hosting/advanced/license). A Contact on the step
+  also needs the Contacts licence.
+</Note>
+
+## Configure the step
+
+Only **Survey** is required.
+
+| Setting                   | What it takes                                                                                             |
+| ------------------------- | --------------------------------------------------------------------------------------------------------- |
+| **Survey**                | A link survey of the workspace, picked from the list. It can't come from a Variable.                      |
+| **Embedded Data**         | One row per field of the survey an invite can set. Each value is text, Variables, or both, at most 2 KB. A row left empty is left off the invite. Locked fields and fields the survey calculates aren't listed. |
+| **Contact**               | **No contact**, or a **Contact ID**, email or **User ID**, as text or a Variable. Shown only with the Contacts licence. |
+| **Create the invite even when the contact isn't found** | Off by default: when no contact matches, the step fails and the run stops. On: the invite is made without a contact. |
+| **External reference**    | Your own ID for the occasion, such as `@payload.ticket.id`. Text, Variables, or both.                     |
+| **Expires**               | **Never** (the default), **After a number of days** (1 to 3,650, counted from when the step runs), **On a date** you pick, or **From a Variable**. |
+| **Extra link parameters** | Up to 30 rows, each a key from a fixed list and a value. See [Extra link parameters](#extra-link-parameters). |
+
+A Variable that is the whole value of an Embedded Data row keeps its type, so a number stays a number, as in an HTTP
+request's body.
+
+### External reference
+
+A survey has one invite per external reference. A run with a reference that already has an invite gets that invite
+back, unchanged: the step's Embedded Data, contact and expiry are ignored, and **Created** is false. So a second run
+for the same order makes no second invite. Put a [Filter](/workflows/filter) on **Created** to keep it from sending a
+second email.
+
+Left empty, every run makes a new invite. When the reference fills in empty or invalid at run time, the step fails
+instead of making an invite without one.
+
+### Expires
+
+- **On a date** is shown and read in your organization's display time zone, or UTC when none is set, and the panel
+  names the zone.
+- **From a Variable** needs a full date and time with an offset, such as `2026-12-31T23:59:00+01:00`. A bare date
+  fails the step. A [Schedule](/workflows/schedule-trigger) run's `schedule.scheduledAt` and a response's
+  `response.finishedAt` have that form.
+- An expiry that isn't later than now fails the step. The step never makes an invite without an expiry instead.
+
+After its expiry the link no longer opens. A respondent who is already answering can finish.
+
+### Extra link parameters
+
+The step adds these to the invite's link when it runs. Pick each key from the list:
+
+`lang`, `startAt`, `skipPrefilled`, `source`, `utm_source`, `utm_medium`, `utm_campaign`, `utm_term`, `utm_content`,
+`country`, and **Prefill answer** with a question of the step's survey.
+
+- Each key once, and **Prefill answer** once per question.
+- Values are text, Variables, or both, at most 2 KB each, and URL-encoded by the step. A value that fills in empty
+  leaves its parameter off.
+- The finished link may be at most 2 KB, or the step fails.
+- Any other key is refused when the workflow is saved, and so is the name of one of the survey's Embedded Data
+  fields: set that field under **Embedded Data** instead, where its value stays private.
+
+Link parameters are visible to whoever holds the link, and they can change them. A value that must stay private, or
+that the respondent must not change, belongs in Embedded Data. Two runs with the same external reference and
+different parameters get the same invite with different query strings.
+
+## Use the link in later steps
+
+The step gives later steps four Variables. In the `@` picker they are under **Create invite ·** and the step's name.
+
+| Variable                     | Path                       | What it holds                                                     |
+| ---------------------------- | -------------------------- | ----------------------------------------------------------------- |
+| **Link**                     | `steps.<stepId>.link`      | The invite link with the step's extra link parameters             |
+| **Invite ID**                | `steps.<stepId>.inviteId`  | The invite's ID                                                   |
+| **Contact ID**               | `steps.<stepId>.contactId` | The invite's contact, empty when it has none                      |
+| **Created**                  | `steps.<stepId>.created`   | False when the external reference already had an invite           |
+
+- **In an email**, insert the Link with `@`, where it is sent as a clickable address, or select text in the body and
+  choose the step's link with the toolbar's link button. See [Send email](/workflows/send-email#send-a-survey-invite).
+- **In an HTTP request**, insert it in the body, for example to have your marketing or SMS tool send it.
+- To invite the respondent of one survey to another, set the Contact to `@response.contactId` in a
+  [Response completed](/workflows/response-completed) workflow.
+
+## A run never keeps the link
+
+Run detail can be read by everyone with read access to the workspace, also a read-only API key, for 90 days. A
+stored link would let any of them answer in the invitee's place. So:
+
+- **The link exists only while the run executes.** Run detail shows it as
+  `https://<your Formbricks domain>/i/••••••?lang=de`, to everyone alike.
+- **A later step's record masks it too.** Wherever an HTTP request sent the link, in its URL, a header or the body,
+  run detail shows the token as `••••••`. Send email records the recipient and no body.
+- **To get the link**, read the invite through the API by its ID, where only callers who can write get it.
+
+Run detail shows what the step filled in: the survey, the invite's ID, whether this run created it, the contact, the
+external reference, the expiry and the Embedded Data values. These follow the rules of all run data: visible with
+read access, and cleared with the run's content.
+
+<Warning>
+  **Whoever holds the link of an unfinished invite sees the answers given so far and can change them.** And a survey
+  that shows an Embedded Data field to the respondent, for example with recall, shows it to whoever opens the link.
+  See [Invite links](/surveys/link-surveys/invite-links#continue-an-unfinished-invite).
+</Warning>
+
+## What stops enabling
+
+**Enable** is refused, naming the step and the setting, when:
+
+- the survey is missing, isn't a link survey, is archived, or isn't visible to the whole workspace;
+- an Embedded Data row names a field that the survey doesn't declare, that is locked, reserved, or calculated by the
+  survey;
+- a **Prefill answer** names a question the survey doesn't have;
+- a picked expiry date has passed;
+- a Variable can't exist at that step;
+- the step names a contact and your plan doesn't include Contacts;
+- a [fixed email](/workflows/send-email#why-the-message-is-fixed) sends the step's link and one of its link parameters
+  uses another step's output.
+
+A draft, paused or completed survey doesn't stop enabling. Make sure it is published and open while the workflow
+makes invites.
+
+## What fails a run
+
+The step checks everything again when it runs. Any refusal fails the step for good, without a retry, and fails the
+run. The error names the field or the Variable, never the value.
+
+| Case                                                                                | Result                                                       |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| A field was removed from the survey or locked after enabling                       | The step fails. The value is not dropped.                    |
+| The survey was archived, is no longer a link survey, or was restricted             | The step fails.                                              |
+| The contact isn't found, also when its value fills in empty                        | With the switch off, the step fails. With it on, the invite is made without a contact. |
+| The Contacts licence lapsed after enabling                                         | The step fails and makes no invite. The switch doesn't cover this. |
+| The external reference fills in empty, longer than 255 characters, or with control characters or spaces at either end | The step fails.                                |
+| The expiry isn't later than now, or a Variable holds a bare date                   | The step fails.                                              |
+| The filled-in Embedded Data is over 16 KB, or the finished link is over 2 KB        | The step fails.                                              |
+
+<Warning>
+  **Editing a survey can fail the runs of an enabled workflow that uses it**: removing or locking a field the step
+  sets, archiving the survey, or restricting who sees it. The survey editor doesn't warn about this.
+</Warning>
+
+A retried run never repeats a finished step, and a step cut off in the middle isn't run again, so a retry can't make
+a second invite. If the server stops right after the invite was made, the run fails and one unanswered invite stays
+that no run points to.
+
+## Test runs
+
+A [Test run](/workflows/test-runs) makes no invite: a test with the reference `order-123` would otherwise make the
+real invite for that order. It runs every check the real step runs, looks the contact up for real, and shows
+**Would create** with what it would create. Later steps get the placeholder link
+`https://<your Formbricks domain>/i/TEST-RUN` with the step's link parameters, which opens nothing.
+
+## Limits
+
+| Limit                                    | Value                         |
+| ---------------------------------------- | ----------------------------- |
+| Embedded Data value, before Variables are filled in | 2 KB               |
+| Embedded Data per invite, filled in      | 16 KB                         |
+| External reference and contact value, before Variables are filled in | 2 KB |
+| External reference, filled in            | 1 to 255 characters           |
+| Extra link parameters                    | 30, each value at most 2 KB   |
+| Finished link                            | 2 KB                          |
+| Expiry after a number of days            | 1 to 3,650                    |
+
+There is no limit on Create invite steps beyond the 25 steps a workflow may have. Each run makes one invite per
+Create invite step it reaches.
+
+## Next steps
+
+<CardGroup cols={2}>
+  <Card title="Invite links" icon="envelope-open-text" href="/surveys/link-surveys/invite-links">
+    What the respondent sees, continuing an unfinished invite, and what deleting does.
+  </Card>
+  <Card title="Send the link by email" icon="envelope" href="/workflows/send-email#send-a-survey-invite">
+    Insert the link in an email, also one to an address from the payload.
+  </Card>
+</CardGroup>

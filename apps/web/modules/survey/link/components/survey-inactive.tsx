@@ -1,4 +1,10 @@
-import { CalendarClockIcon, CheckCircle2Icon, HelpCircleIcon, PauseCircleIcon } from "lucide-react";
+import {
+  CalendarClockIcon,
+  CheckCircle2Icon,
+  HelpCircleIcon,
+  Link2OffIcon,
+  PauseCircleIcon,
+} from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { Workspace } from "@formbricks/database/prisma-browser";
@@ -13,7 +19,18 @@ export const SurveyInactive = async ({
   surveyClosedMessage,
   workspace,
 }: {
-  readonly status: "paused" | "completed" | "link invalid" | "response submitted" | "link expired";
+  /**
+   * `invite link invalid` and `invite link revoked` are a survey invite's (spec 5.1, ADR 0070): the first
+   * for a token that matches no invite, the second for a revoked one. Neither names the survey.
+   */
+  readonly status:
+    | "paused"
+    | "completed"
+    | "link invalid"
+    | "response submitted"
+    | "link expired"
+    | "invite link invalid"
+    | "invite link revoked";
   readonly isScheduled?: boolean;
   readonly surveyClosedMessage?: TSurveyClosedMessage | null;
   readonly workspace?: Pick<Workspace, "linkSurveyBranding">;
@@ -25,6 +42,8 @@ export const SurveyInactive = async ({
     "link invalid": <HelpCircleIcon className="size-20" />,
     "response submitted": <CheckCircle2Icon className="size-20" />,
     "link expired": <CalendarClockIcon className="size-20" />,
+    "invite link invalid": <HelpCircleIcon className="size-20" />,
+    "invite link revoked": <Link2OffIcon className="size-20" />,
   };
 
   const descriptions = {
@@ -33,6 +52,8 @@ export const SurveyInactive = async ({
     "link invalid": t("s.link_invalid"),
     "response submitted": t("s.response_submitted"),
     "link expired": t("c.link_expired_description"),
+    "invite link invalid": t("s.invite_link_invalid"),
+    "invite link revoked": t("s.invite_link_revoked"),
   };
   const headings = {
     paused: isScheduled ? t("common.survey_scheduled") : t("s.paused_heading"),
@@ -40,6 +61,8 @@ export const SurveyInactive = async ({
     "link invalid": t("s.link_not_valid"),
     "response submitted": t("s.survey_already_answered_heading"),
     "link expired": t("c.link_expired_heading"),
+    "invite link invalid": t("s.link_not_valid"),
+    "invite link revoked": t("s.invite_link_revoked_heading"),
   };
 
   const title =
@@ -54,6 +77,8 @@ export const SurveyInactive = async ({
     status !== "link invalid" &&
     status !== "link expired" &&
     status !== "response submitted" &&
+    status !== "invite link invalid" &&
+    status !== "invite link revoked" &&
     ((status !== "paused" && status !== "completed") || workspace?.linkSurveyBranding || !workspace) &&
     !(status === "completed" && surveyClosedMessage);
 

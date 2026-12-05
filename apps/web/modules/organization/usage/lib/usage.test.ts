@@ -126,7 +126,12 @@ describe("getOrganizationUsage", () => {
 
     expect(prisma.workflowRun.groupBy).toHaveBeenCalledWith({
       by: ["workspaceId"],
-      where: { workspace: { organizationId: ORG_ID }, isDryRun: false, createdAt: { gte: from, lte: to } },
+      where: {
+        workspace: { organizationId: ORG_ID },
+        isDryRun: false,
+        status: { not: "skipped" },
+        createdAt: { gte: from, lte: to },
+      },
       _count: { _all: true },
     });
     expect(usage.workspaces.map((workspace) => workspace.workflowRunCount)).toEqual([7, 0, 0]);

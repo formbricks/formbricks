@@ -19,6 +19,7 @@ import {
 } from "@/modules/ee/quotas/lib/evaluation-service";
 import { requestEmailAuditErasureRequired } from "@/modules/email/lib/email-audit-maintenance";
 import { enqueueReplacedSignatureFileCleanup } from "@/modules/storage/lib/replaced-signature-files";
+import { recordSurveyInviteCompletion } from "@/modules/survey-invites/lib/link";
 
 export const getResponse = reactCache(async (responseId: string) => {
   try {
@@ -356,6 +357,7 @@ export const updateResponseWithQuotaEvaluation = async (
       tx,
       quotaContext,
     });
+    if (response.finished || quotaResult.shouldEndSurvey) await recordSurveyInviteCompletion(tx, response.id);
 
     if (quotaResult.shouldEndSurvey) {
       if (quotaResult.refreshedResponse) {

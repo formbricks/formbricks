@@ -175,3 +175,26 @@ export const getMetadataForContactSurvey = async ({
     robots: getSurveyNoIndexRobots(),
   };
 };
+
+/**
+ * Metadata for /i/<token> (spec 5.1, "Page title and link preview"): a live invite, or one whose survey is
+ * paused, scheduled or closed, shows what /s/ shows for its survey: the same for every invite of the survey,
+ * built without the invite's Embedded Data (recall shows its fallback). The preview carries no address of
+ * the survey, so its ID stays out of an invite link's preview. An unknown, completed, revoked or expired
+ * invite, and a survey the page 404s, get the generic metadata.
+ */
+export const getMetadataForInviteSurvey = async ({
+  survey,
+  languageCode,
+  acceptedLanguages = [],
+}: {
+  survey: TLinkSurvey | null;
+  languageCode?: string;
+  acceptedLanguages?: string[];
+}): Promise<Metadata> => {
+  if (!survey || !isLinkSurveyServable(survey)) return getGenericSurveyMetadata();
+
+  const metadata = await getServableSurveyMetadata(survey, languageCode, acceptedLanguages);
+  if (metadata.openGraph) delete metadata.openGraph.url;
+  return { ...metadata, robots: getSurveyNoIndexRobots() };
+};

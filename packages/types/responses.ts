@@ -3,6 +3,7 @@ import type { TWithCalBookings } from "./cal-booking";
 import { ZId } from "./common";
 import { ISO_COUNTRY_CODES } from "./country-codes";
 import { ZSurveyQuota } from "./quota";
+import { ZSurveyInviteToken } from "./survey-invite";
 import { MAX_NOT_SHOWN_ID_LENGTH, ZResponseNotShown, ZResponseNotShownInput } from "./surveys/not-shown";
 import { ZSurvey } from "./surveys/types";
 import { ZTag } from "./tags";
@@ -906,6 +907,7 @@ export const ZResponseMarkLowQuality = z.literal(true);
 export const ZClientResponseInput = ZResponseInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseInput = z.infer<typeof ZClientResponseInput> & TWithCalBookings;
@@ -933,6 +935,7 @@ export type TResponseUpdateInput = z.infer<typeof ZResponseUpdateInput> & TWithC
 export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
+  inviteToken: ZSurveyInviteToken.nullish(),
 });
 
 export type TClientResponseUpdateInput = z.infer<typeof ZClientResponseUpdateInput> & TWithCalBookings;
@@ -1019,6 +1022,12 @@ export const ZResponseWithQuotas = ZResponse.extend({
    * exactly as before.
    */
   notShown: ZResponseNotShown.nullish(),
+  /**
+   * The survey invite the response came from (ADR 0079); `null` without one. Read for the app's own
+   * results, the export and Workflows, and served by the webhook body and API v3 through their own
+   * reads. Not on `ZResponse` for the reason `notShown` isn't: the v1 and v2 payloads stay as they were.
+   */
+  inviteId: z.string().nullish(),
 });
 
 export type TResponseWithQuotas = z.infer<typeof ZResponseWithQuotas>;

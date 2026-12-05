@@ -1,5 +1,15 @@
 import { TResponseUpdate } from "@formbricks/types/responses";
 
+/** What a survey's state starts with besides its survey: each one optional, `null` when not given. */
+export type TSurveyStateOptions = {
+  singleUseId?: string | null;
+  responseId?: string | null;
+  userId?: string | null;
+  contactId?: string | null;
+  pinAuthToken?: string | null;
+  inviteToken?: string | null;
+};
+
 export class SurveyState {
   responseId: string | null = null;
   displayId: string | null = null;
@@ -10,21 +20,17 @@ export class SurveyState {
   responseAcc: TResponseUpdate = { finished: false, data: {}, ttc: {}, variables: {} };
   singleUseId: string | null;
   pinAuthToken: string | null;
+  /** The survey invite whose link the survey runs on (ADR 0071); sent with every save. */
+  inviteToken: string | null;
 
-  constructor(
-    surveyId: string,
-    singleUseId?: string | null,
-    responseId?: string | null,
-    userId?: string | null,
-    contactId?: string | null,
-    pinAuthToken?: string | null
-  ) {
+  constructor(surveyId: string, options: TSurveyStateOptions = {}) {
     this.surveyId = surveyId;
-    this.userId = userId ?? null;
-    this.singleUseId = singleUseId ?? null;
-    this.responseId = responseId ?? null;
-    this.contactId = contactId ?? null;
-    this.pinAuthToken = pinAuthToken ?? null;
+    this.userId = options.userId ?? null;
+    this.singleUseId = options.singleUseId ?? null;
+    this.responseId = options.responseId ?? null;
+    this.contactId = options.contactId ?? null;
+    this.pinAuthToken = options.pinAuthToken ?? null;
+    this.inviteToken = options.inviteToken ?? null;
   }
 
   /**
@@ -39,14 +45,14 @@ export class SurveyState {
    * Get a copy of the current state
    */
   copy() {
-    const copyInstance = new SurveyState(
-      this.surveyId,
-      this.singleUseId ?? undefined,
-      this.responseId ?? undefined,
-      this.userId ?? undefined,
-      this.contactId ?? undefined,
-      this.pinAuthToken ?? undefined
-    );
+    const copyInstance = new SurveyState(this.surveyId, {
+      singleUseId: this.singleUseId,
+      responseId: this.responseId,
+      userId: this.userId,
+      contactId: this.contactId,
+      pinAuthToken: this.pinAuthToken,
+      inviteToken: this.inviteToken,
+    });
     copyInstance.responseId = this.responseId;
     copyInstance.responseAcc = this.responseAcc;
     return copyInstance;

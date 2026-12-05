@@ -250,6 +250,32 @@ describe("contact delete (decision 9)", () => {
     expect(await prisma.response.count({ where: { surveyId: surveyOfB } })).toBe(1);
   });
 
+  // ADR 0078: deleting the contact would delete that invite, and its response, in another workspace.
+  test("is refused when a workspace that left the directory has a survey invite for the contact", async () => {
+    const surveyOfB = (
+      await prisma.survey.create({
+        data: { name: "Survey of B", type: "link", status: "inProgress", workspaceId: layout.workspaceB },
+        select: { id: true },
+      })
+    ).id;
+    await prisma.surveyInvite.create({
+      data: {
+        surveyId: surveyOfB,
+        workspaceId: layout.workspaceB,
+        contactId: layout.contactFromA,
+        tokenHash: "hash-of-b",
+        tokenEncrypted: "encrypted",
+        source: "api",
+      },
+    });
+    await prisma.workspace.update({ where: { id: layout.workspaceB }, data: { contactDirectoryId: null } });
+
+    await expect(deleteContactInWorkspace(layout.contactFromA, layout.workspaceA)).rejects.toBeInstanceOf(
+      ContactInSharedDirectoryError
+    );
+    expect(await prisma.surveyInvite.count({ where: { surveyId: surveyOfB } })).toBe(1);
+  });
+
   test("does not reach a contact of another directory", async () => {
     await expect(deleteContactInWorkspace(layout.contactOfC, layout.workspaceA)).rejects.toBeInstanceOf(
       ResourceNotFoundError

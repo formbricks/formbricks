@@ -13,6 +13,7 @@ const mockUpsertUsageTelemetry = vi.fn();
 const mockRemoveWorkflowRunReconcile = vi.fn();
 const mockUpsertWorkflowRunReconcile = vi.fn();
 const mockUpsertWorkflowRunRetention = vi.fn();
+const mockUpsertWorkflowScheduleTick = vi.fn();
 const mockRemoveWorkflowsUsageSnapshot = vi.fn();
 const mockUpsertWorkflowsUsageSnapshot = vi.fn();
 const mockUpsertAuthzedProjectionDelivery = vi.fn();
@@ -33,6 +34,7 @@ const mockProcessUsageTelemetryJob = vi.fn();
 const mockProcessWorkflowRunJob = vi.fn();
 const mockProcessWorkflowRunReconcileJob = vi.fn();
 const mockProcessWorkflowRunRetentionJob = vi.fn();
+const mockProcessWorkflowScheduleTickJob = vi.fn();
 const mockProcessWorkflowsUsageSnapshotJob = vi.fn();
 const mockProcessAuthzedProjectionDeliveryJob = vi.fn();
 const mockObserveAuthzedOutboxHealth = vi.fn();
@@ -148,6 +150,12 @@ vi.mock("@formbricks/jobs", () => ({
       scope: "global",
       upsert: mockUpsertWorkflowRunRetention,
     },
+    workflowScheduleTick: {
+      name: "workflow-schedule.tick",
+      scheduleId: "workflow-schedule-tick",
+      scope: "global",
+      upsert: mockUpsertWorkflowScheduleTick,
+    },
     workflowsUsageSnapshot: {
       name: "workflows-usage.snapshot",
       remove: mockRemoveWorkflowsUsageSnapshot,
@@ -205,6 +213,10 @@ vi.mock("@/modules/ee/workflows/lib/runner/process-workflow-run-reconcile-job", 
 
 vi.mock("@/modules/ee/workflows/lib/retention/process-workflow-run-retention-job", () => ({
   processWorkflowRunRetentionJob: mockProcessWorkflowRunRetentionJob,
+}));
+
+vi.mock("@/modules/ee/workflows/lib/schedule/process-workflow-schedule-tick-job", () => ({
+  processWorkflowScheduleTickJob: mockProcessWorkflowScheduleTickJob,
 }));
 
 vi.mock("@/modules/ee/workflows/lib/analytics/process-workflows-usage-snapshot-job", () => ({
@@ -347,6 +359,7 @@ describe("instrumentation-jobs", () => {
     expect(mockStartJobsRuntime).toHaveBeenCalledTimes(1);
     expect(mockStartJobsRuntime).toHaveBeenCalledWith({
       manageSignals: true,
+      isStopping: expect.any(Function),
       concurrency: 4,
       jobHandlerOverrides: {
         "attachment-export.process": expect.any(Function),
@@ -369,6 +382,7 @@ describe("instrumentation-jobs", () => {
         "usage-telemetry.process": expect.any(Function),
         "workflow-run.reconcile": expect.any(Function),
         "workflow-run.retention": expect.any(Function),
+        "workflow-schedule.tick": expect.any(Function),
         "workflows-usage.snapshot": expect.any(Function),
       },
       redisUrl: "redis://localhost:6379",
@@ -630,6 +644,7 @@ describe("instrumentation-jobs", () => {
     const emailAudit = RECURRING_JOB_REGISTRATIONS_BY_KEY.emailAuditMaintenance.job.upsert;
     const creativeStats = RECURRING_JOB_REGISTRATIONS_BY_KEY.creativeStatsFlush.job.upsert;
     const runRetention = RECURRING_JOB_REGISTRATIONS_BY_KEY.workflowRunRetention.job.upsert;
+    const scheduleTick = RECURRING_JOB_REGISTRATIONS_BY_KEY.workflowScheduleTick.job.upsert;
     const delivery = RECURRING_JOB_REGISTRATIONS_BY_KEY.authzedProjectionDelivery.job.upsert;
 
     await registerRecurringJobs();
@@ -640,6 +655,8 @@ describe("instrumentation-jobs", () => {
     expect(creativeStats).not.toHaveBeenCalled();
     // It deletes data, and replicas of the previous release have no handler for it.
     expect(runRetention).not.toHaveBeenCalled();
+    // A server of the previous release never receives a Schedule tick (spec 5.4, "Rolling upgrade").
+    expect(scheduleTick).not.toHaveBeenCalled();
     // Revocations must keep reaching SpiceDB throughout the upgrade, or every check fails closed.
     expect(delivery).toHaveBeenCalled();
 
@@ -650,6 +667,7 @@ describe("instrumentation-jobs", () => {
     expect(emailAudit).toHaveBeenCalledOnce();
     expect(creativeStats).toHaveBeenCalledOnce();
     expect(runRetention).toHaveBeenCalledOnce();
+    expect(scheduleTick).toHaveBeenCalledOnce();
   });
 
   slowTest(
@@ -761,6 +779,10 @@ describe("instrumentation-jobs", () => {
       expect(mockUpsertWorkflowRunRetention).toHaveBeenCalledOnce();
       expect(mockUpsertWorkflowRunRetention).toHaveBeenCalledWith({
         everyMs: WORKFLOW_RUN_RETENTION_INTERVAL_MS,
+        kind: "every",
+      });
+      expect(mockUpsertWorkflowScheduleTick).toHaveBeenCalledExactlyOnceWith({
+        everyMs: 60_000,
         kind: "every",
       });
       expect(mockUpsertWorkflowsUsageSnapshot).toHaveBeenCalledTimes(1);

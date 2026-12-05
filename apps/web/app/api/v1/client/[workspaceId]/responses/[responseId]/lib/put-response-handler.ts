@@ -9,18 +9,28 @@ import { TSurvey } from "@formbricks/types/surveys/types";
 import { type ApiErrorResult, handleApiError } from "@/app/lib/api/handle-api-error";
 import { responses } from "@/app/lib/api/response";
 import { THandlerParams } from "@/app/lib/api/with-api-logging";
-import { sendToPipeline } from "@/app/lib/pipelines";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
 import { getResponse } from "@/lib/response/service";
 import { getSurvey } from "@/lib/survey/service";
 import { resolveClientApiIds } from "@/lib/utils/resolve-client-id";
 import { formatValidationErrorsForV1Api, validateResponseData } from "@/modules/api/lib/validation";
 import { validateOtherOptionLengthForMultipleChoice } from "@/modules/api/v2/lib/element";
-import { createQuotaFullObject } from "@/modules/ee/quotas/lib/helpers";
 import { validateClientFileUploads } from "@/modules/storage/utils";
+import {
+  checkSurveyInviteUpdate,
+  surveyInviteRefusalResponse,
+  toSurveyInviteGateSurvey,
+} from "@/modules/survey-invites/lib/client-responses";
+import type { TSurveyInviteGateSurvey } from "@/modules/survey-invites/lib/gate";
+import { resolveSurveyInviteEmbeddedData } from "@/modules/survey-invites/lib/link";
+import {
+  SurveyInviteWriteRefusedError,
+  withoutSurveyInviteFields,
+} from "@/modules/survey-invites/lib/response-writes";
 import { verifyLinkSurveyPinToken } from "@/modules/survey/link/lib/pin-token";
 import { VERIFIED_EMAIL_RESPONSE_KEY } from "@/modules/survey/link/lib/verify-email-gate";
 import { getStoredResponseNotShown, updateResponseWithQuotaEvaluation } from "./response";
+import { answerClientResponseUpdate } from "./update-answer";
 import { getValidatedResponseUpdateInput } from "./validated-response-update-input";
 
 type TRouteResult = ApiErrorResult;
@@ -210,8 +220,38 @@ const getUpdatedResponse = async (
     if (error instanceof ResponseAlreadyFinishedError) {
       return responseAlreadyFinished();
     }
+    if (error instanceof SurveyInviteWriteRefusedError) {
+      return { response: surveyInviteRefusalResponse(error.access) };
+    }
     return handleApiError(error, { cors: true });
   }
+};
+
+type TSurveyInviteForUpdateResult =
+  | { surveyInvite?: { inviteId: string; survey: TSurveyInviteGateSurvey }; heldKeys?: Set<string> }
+  | TRouteResult;
+
+/**
+ * The invite the update's token names, checked by the gate, and the storage keys of the fields it holds,
+ * which the browser can't change (ADR 0071); nothing when the update carries no token.
+ */
+const getSurveyInviteForUpdate = async (
+  responseUpdateInput: TClientResponseUpdateInput,
+  survey: TSurvey,
+  responseId: string,
+  workspaceId: string
+): Promise<TSurveyInviteForUpdateResult> => {
+  const token = responseUpdateInput.inviteToken ?? undefined;
+  if (token === undefined) return {};
+
+  const checked = await checkSurveyInviteUpdate({ token, survey, responseId, workspaceId });
+  if ("response" in checked) return { response: checked.response };
+
+  const { heldKeys } = resolveSurveyInviteEmbeddedData(survey, checked.invite.embeddedData);
+  return {
+    surveyInvite: { inviteId: checked.invite.id, survey: toSurveyInviteGateSurvey(survey) },
+    heldKeys,
+  };
 };
 
 export const putResponseHandler = async ({
@@ -259,10 +299,20 @@ export const putResponseHandler = async ({
     };
   }
 
+  // A survey invite's response takes a save only with its invite's token (ADR 0071), and with it the PIN
+  // doesn't apply. The values of the fields the invite holds can't change from the browser. Without a
+  // token, an invite's response is refused under its row lock in `updateResponseWithQuotaEvaluation`.
+  const inviteCheck = await getSurveyInviteForUpdate(responseUpdateInput, survey, responseId, workspaceId);
+  if ("response" in inviteCheck) {
+    return inviteCheck;
+  }
+  const { surveyInvite, heldKeys } = inviteCheck;
+  if (heldKeys) responseUpdateInput.data = withoutSurveyInviteFields(responseUpdateInput.data, heldKeys);
+
   // Mirror the POST endpoint: PIN-protected link surveys require a server-verifiable PIN token.
   // Without this, an unfinished response of a PIN survey could be updated/finalized without the PIN
   // (CWE-602, ENG-1579).
-  if (survey.pin && !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id)) {
+  if (!surveyInvite && survey.pin && !verifyLinkSurveyPinToken(responseUpdateInput.pinAuthToken, survey.id)) {
     return {
       response: responses.forbiddenResponse("Survey is protected by a PIN", true, {
         surveyId: survey.id,
@@ -310,40 +360,17 @@ export const putResponseHandler = async ({
     surveyId: survey.id,
     responseInput: responseUpdateInput,
     ingestFlags: ingestResult.flags,
+    surveyInvite,
   });
   if ("response" in updatedResponseResult) {
     return updatedResponseResult;
   }
-  const { updatedResponse } = updatedResponseResult;
-
-  const { quotaFull, ...responseData } = updatedResponse;
-
-  await sendToPipeline({
-    event: "responseUpdated",
-    workspaceId: survey.workspaceId,
-    surveyId: survey.id,
-    response: responseData,
-  });
-
-  // The update ran on a locked, unfinished row, so `finished` here is this request's own transition: the
-  // finish event fires once per response, never again for a later write.
-  if (updatedResponse.finished) {
-    await sendToPipeline({
-      event: "responseFinished",
+  // `survey` is the stored response's own, so its workspace is the one the pipeline answers for.
+  return {
+    response: await answerClientResponseUpdate({
       workspaceId: survey.workspaceId,
       surveyId: survey.id,
-      response: responseData,
-    });
-  }
-
-  const quotaObj = createQuotaFullObject(quotaFull);
-
-  const responseDataWithQuota = {
-    id: responseData.id,
-    ...quotaObj,
-  };
-
-  return {
-    response: responses.successResponse(responseDataWithQuota, true),
+      updated: updatedResponseResult.updatedResponse,
+    }),
   };
 };

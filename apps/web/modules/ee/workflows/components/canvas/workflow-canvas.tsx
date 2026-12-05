@@ -44,6 +44,7 @@ import {
   workflowDefinitionToFlowNodes,
 } from "@/modules/ee/workflows/lib/definition-to-flow";
 import { isEdgeOffRunPath } from "@/modules/ee/workflows/lib/run-canvas-highlight";
+import { getScheduleTriggerSummary } from "@/modules/ee/workflows/lib/schedule-display";
 import { getSurveyVariableLabels, getSurveyVariableRefs } from "@/modules/ee/workflows/lib/variable-picker";
 import { countUsableVariables } from "@/modules/ee/workflows/lib/webhook-trigger-panel";
 import { hasSavedWebhookTrigger } from "@/modules/ee/workflows/lib/workflow-samples";
@@ -92,7 +93,8 @@ interface WorkflowCanvasProps {
 }
 
 const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) => {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
   const workflow = useAtomValue(workflowAtom);
   const definition = useAtomValue(workflowDefinitionAtom);
   const flowNodes = useAtomValue(workflowFlowNodesAtom);
@@ -140,13 +142,20 @@ const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) =>
     ? t("workspace.workflows.webhook_trigger_summary_sample", {
         count: countUsableVariables(webhookSample.variables),
       })
-    : undefined;
+    : getScheduleTriggerSummary(definition?.trigger ?? null, workflow?.nextRunAt ?? null, t, locale);
 
   // Summaries name survey answers by their question, never by its id (`response.<questionId>`).
   const authoringContext = useWorkflowEmailAuthoringContext();
   const boundSurvey = resolveBoundTriggerSurvey(authoringContext, definition);
-  const variableLabels = useMemo(() => getSurveyVariableLabels(boundSurvey, t), [boundSurvey, t]);
-  const variableRefs = useMemo(() => getSurveyVariableRefs(boundSurvey, t), [boundSurvey, t]);
+  const isContactsEnabled = authoringContext?.isContactsEnabled ?? false;
+  const variableLabels = useMemo(
+    () => getSurveyVariableLabels(boundSurvey, t, isContactsEnabled),
+    [boundSurvey, t, isContactsEnabled]
+  );
+  const variableRefs = useMemo(
+    () => getSurveyVariableRefs(boundSurvey, t, isContactsEnabled),
+    [boundSurvey, t, isContactsEnabled]
+  );
   const choiceLabels = useMemo(() => getSurveyChoiceLabels(boundSurvey), [boundSurvey]);
 
   const derivedFlowNodes = useMemo(
@@ -359,7 +368,9 @@ const WorkflowCanvasContent = ({ isEditable }: Readonly<WorkflowCanvasProps>) =>
       {isTriggerPickerVisible && (
         <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center">
           <div className="pointer-events-auto">
-            <WorkflowAddTriggerPicker onSelect={addTrigger} />
+            <WorkflowAddTriggerPicker
+              onSelect={(triggerType) => addTrigger(triggerType, authoringContext?.displayTimeZone)}
+            />
           </div>
         </div>
       )}
