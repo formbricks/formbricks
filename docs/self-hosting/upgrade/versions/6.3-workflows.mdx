@@ -5,7 +5,7 @@ icon: "diagram-project"
 ---
 
 **Applies to:** the upgrade to 6.3. Check it if you run your own background-job consumer, deploy with plain Docker
-or Docker Compose, or have API or MCP clients that read workflow runs.
+or Docker Compose, or have API clients that set or read a response's country.
 
 ## What changes
 
@@ -18,7 +18,7 @@ or Docker Compose, or have API or MCP clients that read workflow runs.
 - **Four new settings,** all optional: `WORKFLOW_RUN_WORKER_CONCURRENCY`, `WORKFLOW_RUN_ORG_CONCURRENCY`,
   `WORKFLOW_RUN_TIME_LIMIT_MS` and `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`. See
   [Workflow runs queue](/self-hosting/configuration/job-runner#workflow-runs-queue).
-- **An HTTP request step waits 30 seconds per attempt** instead of 10.
+- **An HTTP request step waits up to 30 seconds per attempt,** set by `WORKFLOW_HTTP_REQUEST_TIMEOUT_MS`.
 - **The [Schedule trigger](/workflows/schedule-trigger)** starts workflows by the clock, through a new recurring job,
   `workflow-schedule.tick`, on `background-jobs`.
 - **[Survey invites](/surveys/link-surveys/invite-links)** and the [Create invite](/workflows/create-invite) step.
@@ -62,10 +62,12 @@ Servers of 6.2 and 6.3 share the database, Redis and `background-jobs` while the
 
 ## Changes for API clients
 
-- **Breaking:** a workflow run's `status` can be `skipped`: a Schedule trigger's firing that started no run. A
-  client that handles each status has to handle it. It is not a step's `skipped` status, which means a step the
-  run's path didn't take.
-- **Breaking for slow targets:** an HTTP request step waits 30 seconds per attempt instead of 10.
+- **Breaking:** a response's country is kept only as an assigned two-letter ISO 3166-1 code, in upper case. The v1
+  and v2 client and management response calls store `de` as `DE` and drop any other value in `meta.country`. The
+  `CF-IPCountry` and `CloudFront-Viewer-Country` headers follow the same rule, so Cloudflare's `XX` (unknown) and
+  `T1` (Tor) are no longer stored. Send two-letter codes, and expect them in upper case in exports and webhooks.
+- A workflow run's `status` can be `skipped`: a Schedule trigger's firing that started no run. It is not a step's
+  `skipped` status, which means a step the run's path didn't take.
 - **Added:** `queuedReason` on runs (`organization_concurrency_limit` while a run waits for a free slot),
   `outcomeUnknown` on run steps, `scheduledAt` and `skip` on runs, `nextRunAt` on workflows, and the invites
   operations under `/api/v3/surveys/{surveyId}/invites`.
