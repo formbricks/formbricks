@@ -3,7 +3,7 @@
 import { useSyncExternalStore } from "react";
 
 /** The zone the server renders times in, and the browser keeps while it hydrates that markup. */
-export const TIME_ZONE_BEFORE_HYDRATION = "UTC";
+const TIME_ZONE_BEFORE_HYDRATION = "UTC";
 
 const subscribeToNothing = () => () => {};
 
