@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { FIXTURE_DIR_PREFIX } from "@formbricks/config-oxlint/fixture-dirs";
+import { isFixtureDir } from "@formbricks/config-oxlint/fixture-dirs";
 
 /**
  * Static scans behind the API boundary guard (`api-boundary.test.ts`) and the internal route inventory
@@ -22,8 +22,7 @@ const SKIPPED_DIRECTORIES = new Set(["node_modules", ".next", "playwright", "cov
  * this scan may be running: walking into one reads paths that vanish mid-scan, and its snippets are not app
  * code anyway (ENG-7802).
  */
-const isSkippedDirectory = (name: string) =>
-  SKIPPED_DIRECTORIES.has(name) || name.startsWith(FIXTURE_DIR_PREFIX);
+const isSkippedDirectory = (name: string) => SKIPPED_DIRECTORIES.has(name) || isFixtureDir(name);
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
