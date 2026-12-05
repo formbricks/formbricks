@@ -18,7 +18,6 @@ import { TUserLocale } from "@formbricks/types/user";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { extractChoiceIdsFromResponse } from "@/lib/response/utils";
 import { getContactIdentifier } from "@/lib/utils/contact";
-import { formatDateTimeForDisplay } from "@/lib/utils/datetime";
 import { recallToHeadline } from "@/lib/utils/recall";
 import { RenderResponse } from "@/modules/analysis/components/SingleResponseCard/components/RenderResponse";
 import { ContactNotAvailable } from "@/modules/analysis/components/contact-not-available";
@@ -34,6 +33,7 @@ import { IdBadge } from "@/modules/ui/components/id-badge";
 import { ResponseBadges } from "@/modules/ui/components/response-badges";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { cn } from "@/modules/ui/lib/utils";
+import { formatResponseDateCell } from "../lib/date-cell";
 import { isEmptyCellContent, isEmptyResponseValue } from "../lib/empty-cell";
 import {
   RESERVED_COLUMN_ENTRIES,
@@ -59,14 +59,6 @@ const withEmptyDash = (column: ColumnDef<TResponseTableData>): ColumnDef<TRespon
       return isEmptyCellContent(content) ? EMPTY_CELL : content;
     },
   };
-};
-
-const COMPACT_DATE_TIME: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "numeric",
-  minute: "2-digit",
 };
 
 const getElementColumnsData = (
@@ -346,11 +338,10 @@ export const generateResponseTableColumns = (
     header: () => t("common.date"),
     size: 200,
     cell: ({ row }) => {
-      const date = new Date(row.original.createdAt);
-      // A short month keeps date and time inside the column; the tooltip carries the long form.
+      const { text, title } = formatResponseDateCell(row.original.createdAt, locale);
       return (
-        <p className="truncate text-slate-900" title={formatDateTimeForDisplay(date, locale)}>
-          {formatDateTimeForDisplay(date, locale, COMPACT_DATE_TIME)}
+        <p className="truncate text-slate-900" title={title}>
+          {text}
         </p>
       );
     },
