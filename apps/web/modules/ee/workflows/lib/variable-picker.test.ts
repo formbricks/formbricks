@@ -765,7 +765,12 @@ describe("a Create invite step's link in an email", () => {
     ],
     entryNodeId: "trigger",
   };
-  const t = ((key: string) => (key === "workspace.workflows.create_invite" ? "Create invite" : key)) as never;
+  const t = ((key: string) =>
+    ({
+      "workspace.workflows.create_invite": "Create invite",
+      "workspace.workflows.create_invite_output_link": "Link",
+      "workspace.workflows.create_invite_output_created": "Created",
+    })[key] ?? key) as never;
   const groups = buildWorkflowVariableGroups({
     definition,
     nodeId: "email",
@@ -774,11 +779,12 @@ describe("a Create invite step's link in an email", () => {
     t,
   });
 
-  test("its chip names the step, or the step type when the step has no name", () => {
-    expect(getWorkflowVariableLabel(groups, "steps.invite.link")).toBe("link · Invite the customer");
-    expect(getWorkflowVariableLabel(groups, "steps.second.link")).toBe("link · Create invite");
+  test("its chip names the output and the step, or the step type when the step has no name", () => {
+    expect(getWorkflowVariableLabel(groups, "steps.invite.link")).toBe("Link · Invite the customer");
+    expect(getWorkflowVariableLabel(groups, "steps.second.link")).toBe("Link · Create invite");
+    expect(getWorkflowVariableLabel(groups, "steps.invite.created")).toBe("Created · Invite the customer");
     expect(getWorkflowVariableRecallItems("<p>#recall:steps.invite.link/fallback:#</p>", groups)).toEqual([
-      { id: "steps.invite.link", label: "link · Invite the customer", type: "variable" },
+      { id: "steps.invite.link", label: "Link · Invite the customer", type: "variable" },
     ]);
   });
 

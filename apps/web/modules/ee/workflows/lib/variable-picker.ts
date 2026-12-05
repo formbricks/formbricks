@@ -30,6 +30,10 @@ import {
   getWorkflowSurveyInfoExample,
   listWorkflowSurveyInfo,
 } from "@/modules/ee/workflows/lib/response-variables";
+import {
+  formatStepOutputChipLabel,
+  getCreateInviteOutputLabel,
+} from "@/modules/ee/workflows/lib/step-output-labels";
 import { getVariableDisplayName } from "@/modules/ee/workflows/lib/variable-name";
 import { getReservedFieldLabel } from "@/modules/embedded-data/lib/field-display";
 import { isRecallExcludedElementType } from "@/modules/survey/components/element-form-input/utils";
@@ -153,6 +157,8 @@ export interface TWorkflowStepVariableContext {
    * step type whose output shape is only known from an example.
    */
   stepSamples: Readonly<Record<string, Record<string, unknown>>>;
+  /** For outputs with a translated name (Create invite's); without it they read by their key. */
+  t?: TFunction;
 }
 
 /** Lists the `steps.<id>.…` Variables a step of one type gives the steps after it. */
@@ -196,13 +202,13 @@ const CREATE_INVITE_TYPE_HINTS: Record<TWorkflowCreateInviteOutput, TWorkflowVar
 };
 
 /**
- * A Create invite step's four outputs as `steps.<id>.<output>` Variables, labelled by their key; the
- * picker and the panel's Variables card name them. Exported for Send email, which inserts the link.
+ * A Create invite step's four outputs as `steps.<id>.<output>` Variables, named Link, Invite ID,
+ * Contact ID and Created (by their key without `t`). The picker and the panel's Variables card list them.
  */
-export const getCreateInviteVariables = (stepId: string): TWorkflowVariableOption[] =>
+export const getCreateInviteVariables = (stepId: string, t?: TFunction): TWorkflowVariableOption[] =>
   WORKFLOW_CREATE_INVITE_OUTPUTS.map((output) => ({
     path: `steps.${stepId}.${output}`,
-    label: output,
+    label: t ? getCreateInviteOutputLabel(output, t) : output,
     typeHint: CREATE_INVITE_TYPE_HINTS[output],
     isPickable: true,
   }));
@@ -225,7 +231,7 @@ export const WORKFLOW_STEP_VARIABLE_PROVIDERS: TWorkflowStepVariableProviders = 
   // "Create invite · <step name>": Link, Invite ID, Contact ID and Created (ADR 0080).
   create_invite: {
     getTypeLabel: (t) => t("workspace.workflows.create_invite"),
-    getVariables: (node) => getCreateInviteVariables(node.id),
+    getVariables: (node, { t }) => getCreateInviteVariables(node.id, t),
   },
 };
 
@@ -331,8 +337,10 @@ const getStepGroups = (
     // The step's name as its canvas card shows it: its own, else its type's.
     const stepName = step.label ?? (t ? provider.getTypeLabel(t) : null);
     const options = provider
-      .getVariables(step, context)
-      .map((option) => (stepName ? { ...option, chipLabel: `${option.label} · ${stepName}` } : option));
+      .getVariables(step, { ...context, t })
+      .map((option) =>
+        stepName ? { ...option, chipLabel: formatStepOutputChipLabel(option.label, stepName) } : option
+      );
     if (options.length === 0) return [];
     return [{ kind: "step" as const, stepId: step.id, stepType, stepLabel: step.label ?? null, options }];
   });
