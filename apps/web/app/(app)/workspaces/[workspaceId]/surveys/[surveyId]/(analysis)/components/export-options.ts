@@ -210,6 +210,15 @@ export const countLineParts = ({
   return parts;
 };
 
+/** Whether the count box shows its second line, the numbers `countLineParts` gives. */
+export const hasCountLine = ({
+  parts,
+}: {
+  parts: readonly TCountLinePart[];
+  /** The Low quality responses the filter reaches, in the file or not. */
+  lowQualityInScope: number;
+}): boolean => parts.length > 0;
+
 export const toggleAdvanced = (
   options: TExportOptions,
   id: TExportAdvancedOptionId,

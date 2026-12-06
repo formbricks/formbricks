@@ -46,6 +46,7 @@ import {
   excelAlternative,
   excelVerdictForSelection,
   exportFileExtension,
+  hasCountLine,
   isExcelBlocked,
   isExcelTooLarge,
   isExportReady,
@@ -448,8 +449,10 @@ const ExportModalBody = ({
               <span className="font-medium text-slate-900">
                 {t("workspace.surveys.export.count_include", { count: counts.data.included })}
               </span>
-              {countParts.length > 0 && (
-                <span className="text-slate-500">{countParts.map(countPartText).join(" · ")}</span>
+              {hasCountLine({ parts: countParts, lowQualityInScope: counts.data.lowQualityInScope }) && (
+                <span className="text-slate-500" aria-hidden={countParts.length === 0 || undefined}>
+                  {countParts.length > 0 ? countParts.map(countPartText).join(" · ") : "\u00A0"}
+                </span>
               )}
             </>
           )}
