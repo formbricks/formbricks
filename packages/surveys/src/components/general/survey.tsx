@@ -48,7 +48,12 @@ import { CardlessSurveyLayout } from "@/components/wrappers/cardless-survey-layo
 import { StackedCardsContainer } from "@/components/wrappers/stacked-cards-container";
 import { ApiClient } from "@/lib/api-client";
 import { advanceFromBlock, enterBlock, getPageAnswers, getPageVisibility } from "@/lib/block-flow";
-import { type TWebSurveyMeta, createWebSurveyMetaSnapshot, readExplicitCountry } from "@/lib/browser-context";
+import {
+  type TWebSurveyMeta,
+  createWebSurveyMetaSnapshot,
+  readExplicitCountry,
+  readExplicitLocation,
+} from "@/lib/browser-context";
 import { getCardStartsWithMedia } from "@/lib/card-header";
 import { type TFinishOnLoad, getFinishOnLoadToSend, prepareResponseCreate } from "@/lib/finish-on-load";
 import { getLocalizedValue } from "@/lib/i18n";
@@ -315,17 +320,19 @@ export function Survey({
    */
   const webSurveyMetaRef = useRef<(() => TWebSurveyMeta) | null>(null);
   webSurveyMetaRef.current ??= (() => {
+    const hostValueSources = {
+      hiddenFieldsRecord,
+      isLinkSurvey: survey.type === "link",
+      shadowingNames: listShadowingNames(
+        getSurveyEmbeddedFields(survey),
+        getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id)
+      ),
+    };
     const snapshot = createWebSurveyMetaSnapshot(
       isWebEnvironment,
       visit,
-      readExplicitCountry({
-        hiddenFieldsRecord,
-        isLinkSurvey: survey.type === "link",
-        shadowingNames: listShadowingNames(
-          getSurveyEmbeddedFields(survey),
-          getElementsFromSurveyBlocks(survey.blocks).map((element) => element.id)
-        ),
-      })
+      readExplicitCountry(hostValueSources),
+      readExplicitLocation(hostValueSources)
     );
     // The editor preview's Test values can stand in for the page address (`previewPageUrl`); a live
     // survey always reports the page it is shown on.

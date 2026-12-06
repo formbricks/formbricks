@@ -15,6 +15,7 @@ import {
   ZResponseUpdate,
   ZResponseUpdateInput,
   checkResponseDataSize,
+  normalizeCoordinates,
   normalizeCountryCode,
   pickAutoCapturedResponseMeta,
 } from "./responses";
@@ -474,5 +475,45 @@ describe("normalizeCountryCode", () => {
     for (const value of ["ZZ", "XX", "QQ", "UK", "SU", "EU", "UN", "T1"]) {
       expect(normalizeCountryCode(value)).toBeUndefined();
     }
+  });
+});
+
+describe("normalizeCoordinates", () => {
+  test("keeps a pair of numbers in range, unchanged", () => {
+    expect(normalizeCoordinates(38.9, -77.04)).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(normalizeCoordinates(-90, 180)).toEqual({ latitude: -90, longitude: 180 });
+    expect(normalizeCoordinates(0, 0)).toEqual({ latitude: 0, longitude: 0 });
+  });
+
+  test("parses numeric strings, the shape a CDN header or a URL parameter arrives in", () => {
+    expect(normalizeCoordinates("52.52437", " 13.41053 ")).toEqual({ latitude: 52.52437, longitude: 13.41053 });
+  });
+
+  test("refuses a pair with either half missing, so no response mixes two sources", () => {
+    expect(normalizeCoordinates(38.9, undefined)).toBeUndefined();
+    expect(normalizeCoordinates(undefined, -77.04)).toBeUndefined();
+    expect(normalizeCoordinates(null, null)).toBeUndefined();
+  });
+
+  test("refuses values out of range or not a number", () => {
+    for (const [lat, lng] of [
+      [91, 0],
+      [0, -181],
+      ["", "1"],
+      ["north", "1"],
+      [Number.NaN, 1],
+      [Infinity, 1],
+      [true, 1],
+      [[1], 1],
+    ]) {
+      expect(normalizeCoordinates(lat, lng)).toBeUndefined();
+    }
+  });
+});
+
+describe("ZResponseMeta latitude/longitude", () => {
+  test("keeps numbers and drops anything else rather than refusing the response", () => {
+    expect(ZResponseMeta.parse({ latitude: 38.9, longitude: -77.04 })).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(ZResponseMeta.parse({ latitude: "38.9", longitude: {} })).toEqual({});
   });
 });

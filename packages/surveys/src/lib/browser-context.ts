@@ -1,4 +1,9 @@
-import { type TResponseUpdate, normalizeCountryCode } from "@formbricks/types/responses";
+import {
+  type TResponseCoordinates,
+  type TResponseUpdate,
+  normalizeCoordinates,
+  normalizeCountryCode,
+} from "@formbricks/types/responses";
 import type { TVisitSnapshot } from "@formbricks/types/show-conditions";
 import { type TVisitUtm, UTM_PARAMS, VISIT_URLS_SEPARATOR, readUtmParams } from "@formbricks/types/visit";
 
@@ -127,14 +132,19 @@ const readVisitContextMeta = (visit: TVisitSnapshot | undefined): TWebSurveyMeta
   });
 };
 
-const readRawCountry = (
+/**
+ * One host-set value by name: from the bag first (matched case-insensitively), then — on a link survey
+ * only — from the survey's own URL.
+ */
+const readRawHostValue = (
+  name: string,
   hiddenFieldsRecord: Record<string, unknown> | undefined,
   isLinkSurvey: boolean
 ): unknown => {
-  const bagKey = Object.keys(hiddenFieldsRecord ?? {}).find((key) => key.toLowerCase() === "country");
+  const bagKey = Object.keys(hiddenFieldsRecord ?? {}).find((key) => key.toLowerCase() === name);
   if (bagKey !== undefined) return hiddenFieldsRecord?.[bagKey];
   if (!isLinkSurvey) return undefined;
-  return readString(() => new URL(window.location.href).searchParams.get("country"));
+  return readString(() => new URL(window.location.href).searchParams.get(name));
 };
 
 /**
@@ -166,7 +176,7 @@ export const readExplicitCountry = ({
 }): string | undefined => {
   if (shadowingNames.some((name) => name.toLowerCase() === "country")) return undefined;
 
-  const raw = readRawCountry(hiddenFieldsRecord, isLinkSurvey);
+  const raw = readRawHostValue("country", hiddenFieldsRecord, isLinkSurvey);
   if (raw === undefined || raw === null) return undefined;
 
   const country = normalizeCountryCode(raw);
@@ -176,6 +186,42 @@ export const readExplicitCountry = ({
     );
   }
   return country;
+};
+
+/**
+ * The respondent's latitude and longitude, when the host set them explicitly — the same two inputs, in
+ * the same order, as {@link readExplicitCountry}: `latitude` and `longitude` in the bag, else
+ * `?latitude=` and `?longitude=` on a link survey's own URL. The ingest routes prefer the pair over the
+ * CDN's estimate.
+ *
+ * Kept only as a whole, valid pair in decimal degrees (`normalizeCoordinates`). Half a pair, or a value
+ * out of range, is dropped with a warning, so the CDN pair still applies and the developer learns why
+ * theirs did not. A survey that declares its own `latitude` or `longitude` field, or a question with
+ * that id, keeps the name, and the pair is then left to the CDN.
+ */
+export const readExplicitLocation = ({
+  hiddenFieldsRecord,
+  isLinkSurvey,
+  shadowingNames,
+}: {
+  hiddenFieldsRecord: Record<string, unknown> | undefined;
+  isLinkSurvey: boolean;
+  shadowingNames: readonly string[];
+}): TResponseCoordinates | undefined => {
+  if (shadowingNames.some((name) => ["latitude", "longitude"].includes(name.toLowerCase()))) return undefined;
+
+  const latitude = readRawHostValue("latitude", hiddenFieldsRecord, isLinkSurvey);
+  const longitude = readRawHostValue("longitude", hiddenFieldsRecord, isLinkSurvey);
+  const isUnset = (value: unknown): boolean => value === undefined || value === null;
+  if (isUnset(latitude) && isUnset(longitude)) return undefined;
+
+  const location = normalizeCoordinates(latitude, longitude);
+  if (location === undefined) {
+    console.warn(
+      `Formbricks: "latitude" and "longitude" must both be set, in decimal degrees (latitude -90 to 90, longitude -180 to 180), so ${JSON.stringify({ latitude, longitude })} was ignored.`
+    );
+  }
+  return location;
 };
 
 const hasUtm = (meta: TWebSurveyMeta): boolean => UTM_PARAMS.some(([, key]) => meta[key] !== undefined);
@@ -235,7 +281,8 @@ const readAttributedPageContextMeta = (visit: TVisitSnapshot | undefined): TWebS
 export const createWebSurveyMetaSnapshot = (
   isWebEnvironment: boolean,
   visit?: TVisitSnapshot,
-  country?: string
+  country?: string,
+  location?: TResponseCoordinates
 ): (() => TWebSurveyMeta) => {
   const snapshot: TWebSurveyMeta = {
     ...(isWebEnvironment ? readAttributedPageContextMeta(visit) : {}),
@@ -243,6 +290,8 @@ export const createWebSurveyMetaSnapshot = (
     ...readVisitContextMeta(visit),
     // From `readExplicitCountry`, frozen with the rest: the host's value at display is the answer.
     ...(country === undefined ? {} : { country }),
+    // From `readExplicitLocation`, likewise: both or neither.
+    ...location,
   };
   return () => snapshot;
 };

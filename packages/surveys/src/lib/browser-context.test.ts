@@ -4,6 +4,7 @@ import {
   createWebSurveyMetaSnapshot,
   readDeviceContextMeta,
   readExplicitCountry,
+  readExplicitLocation,
   readPageContextMeta,
 } from "./browser-context";
 
@@ -440,6 +441,80 @@ describe("readExplicitCountry", () => {
 
     expect(getMeta().country).toBe("DE");
     expect(createWebSurveyMetaSnapshot(true)()).not.toHaveProperty("country");
+  });
+});
+
+describe("readExplicitLocation", () => {
+  let warnSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(() => {
+    warnSpy = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    warnSpy.mockRestore();
+  });
+
+  test("takes the pair from the host's bag, in any key casing, numbers or numeric strings", () => {
+    expect(
+      readExplicitLocation({
+        hiddenFieldsRecord: { Latitude: 38.9, LONGITUDE: "-77.04" },
+        isLinkSurvey: false,
+        shadowingNames: [],
+      })
+    ).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  test("reads `?latitude=` and `?longitude=` on a link survey's own URL", () => {
+    setLocation("/s/abc?latitude=52.52&longitude=13.41");
+
+    expect(readExplicitLocation({ hiddenFieldsRecord: {}, isLinkSurvey: true, shadowingNames: [] })).toEqual({
+      latitude: 52.52,
+      longitude: 13.41,
+    });
+  });
+
+  test("ignores the URL on an app survey: that URL is the customer's page", () => {
+    setLocation("/map?latitude=52.52&longitude=13.41");
+
+    expect(
+      readExplicitLocation({ hiddenFieldsRecord: undefined, isLinkSurvey: false, shadowingNames: [] })
+    ).toBeUndefined();
+  });
+
+  test("drops half a pair or a value out of range, with a warning, so the CDN pair still applies", () => {
+    const read = (hiddenFieldsRecord: Record<string, unknown>) =>
+      readExplicitLocation({ hiddenFieldsRecord, isLinkSurvey: false, shadowingNames: [] });
+
+    expect(read({ latitude: 38.9 })).toBeUndefined();
+    expect(read({ latitude: 120, longitude: 10 })).toBeUndefined();
+
+    expect(warnSpy).toHaveBeenCalledTimes(2);
+    expect(warnSpy.mock.calls[0][0]).toContain('"latitude" and "longitude" must both be set');
+  });
+
+  test("leaves a survey's own `latitude` or `longitude` field alone", () => {
+    const args = { hiddenFieldsRecord: { latitude: 38.9, longitude: -77.04 }, isLinkSurvey: false };
+
+    expect(readExplicitLocation({ ...args, shadowingNames: ["Longitude"] })).toBeUndefined();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  test("nothing set is no location and no warning", () => {
+    setLocation("/s/abc");
+
+    expect(
+      readExplicitLocation({ hiddenFieldsRecord: { plan: "pro" }, isLinkSurvey: true, shadowingNames: [] })
+    ).toBeUndefined();
+    expect(warnSpy).not.toHaveBeenCalled();
+  });
+
+  test("the snapshot carries the pair and freezes it with the rest", () => {
+    const getMeta = createWebSurveyMetaSnapshot(true, undefined, undefined, { latitude: 38.9, longitude: -77.04 });
+
+    expect(getMeta()).toMatchObject({ latitude: 38.9, longitude: -77.04 });
+    expect(createWebSurveyMetaSnapshot(true)()).not.toHaveProperty("latitude");
   });
 });
 
