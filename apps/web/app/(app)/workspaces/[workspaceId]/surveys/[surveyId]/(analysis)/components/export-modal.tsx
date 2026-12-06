@@ -64,6 +64,7 @@ import {
   setQuestions,
   setSpss,
   setZip,
+  showsLowQualityOption,
   toExportRequest,
   toggleAdvanced,
 } from "./export-options";
@@ -450,7 +451,7 @@ const ExportModalBody = ({
                 {t("workspace.surveys.export.count_include", { count: counts.data.included })}
               </span>
               {hasCountLine({ parts: countParts, lowQualityInScope: counts.data.lowQualityInScope }) && (
-                <span className="text-slate-500" aria-hidden={countParts.length === 0 || undefined}>
+                <span className="text-slate-500">
                   {countParts.length > 0 ? countParts.map(countPartText).join(" · ") : "\u00A0"}
                 </span>
               )}
@@ -543,7 +544,7 @@ const ExportModalBody = ({
           onChange={(excluded) => setOptions((current) => setExcludedColumns(current, excluded))}
         />
 
-        {(counts.data?.lowQualityInScope ?? 0) > 0 && (
+        {showsLowQualityOption(counts.data?.lowQualityInScope ?? 0) && (
           <OptionRow
             id="export-low-quality"
             checked={isLowQualityIncluded(options)}

@@ -240,8 +240,14 @@ describe("hasCountLine", () => {
   });
 
   test("a filter or a selection has its line either way", () => {
-    const parts = countLineParts({ scope: { filter: { finished: true } }, lowQualityLeftOut: 0, total: 9 });
-    expect(hasCountLine({ parts, lowQualityInScope: 0 })).toBe(true);
+    const filtered = countLineParts({
+      scope: { filter: { finished: true } },
+      lowQualityLeftOut: 0,
+      total: 9,
+    });
+    const selected = countLineParts({ scope: { responseIds: ["a"] }, lowQualityLeftOut: 0, total: 9 });
+    expect(hasCountLine({ parts: filtered, lowQualityInScope: 0 })).toBe(true);
+    expect(hasCountLine({ parts: selected, lowQualityInScope: 0 })).toBe(true);
   });
 });
 
