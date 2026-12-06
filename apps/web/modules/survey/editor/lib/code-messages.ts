@@ -78,7 +78,7 @@ const describeQuestionInBlock = (block: TSurveyBlock, element: TSurveyElement, t
 
 /**
  * Why a name cannot be taken when it is a question's code, in the Recode section's words for a clash
- * ("q2 is already used by How are you? in Block 1"). `undefined` when no question has that code.
+ * ("q2 is already used by “How are you?” in Block 1"). `undefined` when no question has that code.
  * Case-insensitive, like `validateId`, which refuses such a name for an Embedded Data field.
  */
 export const describeQuestionCodeClash = (
@@ -103,7 +103,7 @@ export const describeQuestionCodeClash = (
 
 /**
  * What a duplicate code clashes with, as a reader would name it: a question by its text and block
- * ("How are you? in Block 1"), an answer by its label. `undefined` for the other kinds.
+ * ("“How are you?” in Block 1", or "an untitled Multi-Select in Block 3" without text), an answer by its label. `undefined` for the other kinds.
  */
 export const getCodeClashLabel = (survey: TSurvey, issue: TCodeIssue, t: TFunction): string | undefined => {
   if (!issue.clashesWith) return undefined;

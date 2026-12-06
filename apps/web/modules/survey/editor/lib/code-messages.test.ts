@@ -136,18 +136,18 @@ describe("getCodeClashLabel", () => {
   test("names a question without text by its type, not its ID", () => {
     const untitled = {
       blocks: [
+        { id: "b1", name: "Block 1", elements: [{ id: "z", type: "openText", code: "q1" }] },
         {
           id: "b3",
           name: "Block 3",
           elements: [
             { id: "ciaxsa2hcnhtb16r9z2i4rmw", type: "multipleChoiceMulti", code: "q3", headline: {} },
+            { id: "y", type: "openText", code: "q3", headline: { default: "Why?" } },
           ],
         },
       ],
     } as unknown as TSurvey;
-    const [issue] = validateSurveyCodes({
-      blocks: [...untitled.blocks, { elements: [{ id: "z", type: "openText", code: "q3" }] }] as unknown[],
-    });
+    const [issue] = validateSurveyCodes({ blocks: untitled.blocks });
     expect(getCodeClashLabel(untitled, issue, t)).toBe("an untitled Multi-Select in Block 3");
   });
 
@@ -168,6 +168,16 @@ describe("describeCodeIssueAtPath", () => {
     ]);
     expect(describeCodeIssueAtPath(survey, ["blocks", 0, "elements", 1, "code"], t)).toBe(
       "q1 is already used by “How are you?” in Block 1"
+    );
+  });
+
+  test("names a clashing question without a headline by its type, not its ID", () => {
+    const survey = surveyOf([
+      { ...element("ciaxsa2hcnhtb16r9z2i4rmw", "q1"), type: "multipleChoiceMulti", headline: {} },
+      { ...element("b", "q1"), headline: { default: "How are you?" } },
+    ]);
+    expect(describeCodeIssueAtPath(survey, ["blocks", 0, "elements", 1, "code"], t)).toBe(
+      "q1 is already used by an untitled Multi-Select in Block 1"
     );
   });
 
