@@ -9,6 +9,7 @@ import {
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
+import { getElementTypeLabel } from "@/modules/survey/lib/element-type-labels";
 import { type TOptionListKey, getElementCodeIssues, optionIssueKey } from "./element-codes";
 
 /**
@@ -60,12 +61,20 @@ export const describeCodeIssue = (
   }
 };
 
-/** A question as a reader would name it: by its text (its ID when it has none) and its block. */
-const describeQuestionInBlock = (block: TSurveyBlock, element: TSurveyElement, t: TFunction): string =>
-  t("workspace.surveys.edit.code_clash_question_in_block", {
-    question: getTextContent(getLocalizedValue(element.headline, "default")) || element.id,
+/**
+ * A question as a reader would name it: its text in quotes and its block, or, while it has no text yet,
+ * its type ("an untitled Multi-Select in Block 3"). Never its ID, which no author recognises.
+ */
+const describeQuestionInBlock = (block: TSurveyBlock, element: TSurveyElement, t: TFunction): string => {
+  const question = getTextContent(getLocalizedValue(element.headline, "default"));
+  if (question) {
+    return t("workspace.surveys.edit.code_clash_question_in_block", { question, block: block.name });
+  }
+  return t("workspace.surveys.edit.code_clash_untitled_question_in_block", {
+    type: getElementTypeLabel(element.type, t),
     block: block.name,
   });
+};
 
 /**
  * Why a name cannot be taken when it is a question's code, in the Recode section's words for a clash
