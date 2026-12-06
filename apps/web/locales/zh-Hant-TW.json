@@ -6337,6 +6337,8 @@
       "number_value": "數值",
       "or_drag_and_drop": "或拖曳檔案",
       "original_text": "原文",
+      "question_scope_all": "已選取所有支援的題目，因此之後新增至這份問卷的題目也會自動納入追蹤。",
+      "question_scope_specific": "只會追蹤選取的題目。之後新增至這份問卷的題目不會自動納入追蹤。",
       "question_type_not_supported": "不支援此題型",
       "refresh_feedback_records": "重新整理回饋紀錄",
       "refreshing_feedback_records": "正在更新回饋紀錄…",
