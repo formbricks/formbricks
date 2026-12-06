@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 import { type TJsFileUploadParams } from "@formbricks/types/js";
-import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
+import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import { type TUploadFileConfig } from "@formbricks/types/storage";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
@@ -68,7 +68,8 @@ const focusFirstControl = (root: HTMLElement, preferInvalid = false): void => {
 interface BlockConditionalProps {
   block: TSurveyBlock;
   value: TResponseData;
-  onChange: (responseData: TResponseData) => void;
+  onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
+  choiceIds?: TResponseChoiceIds;
   onSubmit: (data: TResponseData, ttc: TResponseTtc) => void;
   onBack: () => void;
   onFileUpload: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
@@ -107,6 +108,7 @@ export function BlockConditional({
   block,
   value,
   onChange,
+  choiceIds,
   onSubmit,
   onBack,
   isFirstBlock,
@@ -248,7 +250,11 @@ export function BlockConditional({
   );
 
   // Handle change for an individual element
-  const handleElementChange = (elementId: string, responseData: TResponseData) => {
+  const handleElementChange = (
+    elementId: string,
+    responseData: TResponseData,
+    changedChoiceIds?: TResponseChoiceIds
+  ) => {
     // If user moved to a different element, we should track it
     if (elementId !== currentElementId) {
       setCurrentElementId(elementId);
@@ -273,7 +279,7 @@ export function BlockConditional({
     // Pass up only this element's change; `Survey` merges it into the latest answers. Sending
     // `mergedValue` would write back this render's copy of every other answer, which is stale
     // when the change comes from a file upload that finished after the respondent kept editing.
-    onChange(responseData);
+    onChange(responseData, changedChoiceIds);
 
     if (
       shouldTriggerAutoProgress({
@@ -548,7 +554,10 @@ export function BlockConditional({
                   surveyLanguages={surveyLanguages}
                   element={element}
                   value={value[element.id]}
-                  onChange={(responseData) => handleElementChange(element.id, responseData)}
+                  collectedChoiceIds={Object.getOwnPropertyDescriptor(choiceIds ?? {}, element.id)?.value}
+                  onChange={(responseData, changedIds) =>
+                    handleElementChange(element.id, responseData, changedIds)
+                  }
                   onFileUpload={onFileUpload}
                   languageCode={languageCode}
                   ttc={ttc}

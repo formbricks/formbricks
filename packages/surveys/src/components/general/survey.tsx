@@ -16,6 +16,7 @@ import {
 import { SurveyContainerProps } from "@formbricks/types/formbricks-surveys";
 import { TJsFileUploadParams, type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import type {
+  TResponseChoiceIds,
   TResponseData,
   TResponseTtc,
   TResponseUpdate,
@@ -84,6 +85,7 @@ import {
   undoSubmit,
 } from "@/lib/preselection-state";
 import { parseRecallInformation, replaceRecallInfo } from "@/lib/recall";
+import { useResponseProvenance } from "@/lib/response-provenance";
 import { ResponseQueue } from "@/lib/response-queue";
 import { clearSignatureDrafts, createSignatureDraftStore } from "@/lib/signature-answer";
 import { startSurvey } from "@/lib/start-survey";
@@ -600,6 +602,7 @@ export function Survey({
   const [entryNotShownStep, setEntryNotShownStep] = useState<TNotShownStep | null>(null);
   const isNavigatingBackRef = useRef(false);
   const [responseData, setResponseData] = useState<TResponseData>(ingestedFieldsRecord);
+  const responseProvenance = useResponseProvenance();
   /**
    * Pre-select answer (ENG-7437): what rules pre-selected that no page opened with yet, what pages
    * opened with that is not submitted yet, and one step per submit so Back undoes it
@@ -853,6 +856,7 @@ export function Survey({
       screenOutHandledRef.current = true;
       setBlockId(progress.blockId);
       setResponseData(progress.responseData);
+      responseProvenance.restore(progress.responseData, progress.choiceIds);
       setTtc(progress.ttc);
       setCurrentVariables(progress.currentVariables);
       setHistory(getRestorableHistory(localSurvey, progress.history));
@@ -1028,7 +1032,8 @@ export function Survey({
 
   // Merges into the latest answers, not this render's copy: a file upload calls this when it
   // finishes, seconds after the render it started in, and other answers may have changed since.
-  const onChange = (responseDataUpdate: TResponseData) => {
+  const onChange = (responseDataUpdate: TResponseData, choiceIds?: TResponseChoiceIds) => {
+    responseProvenance.capture(responseDataUpdate, choiceIds);
     setResponseData((prev) => ({ ...prev, ...responseDataUpdate }));
   };
 
@@ -1160,6 +1165,7 @@ export function Survey({
           displayId: surveyState.displayId,
           endingId: responseUpdate.endingId,
           notShown: responseUpdate.notShown,
+          choiceIds: responseUpdate.choiceIds,
           // The filtered record, not the raw prop: `ResponseQueue` merges `hiddenFields` over `data`
           // on every submit, so sending the raw bag here would put the dropped and uncoerced values
           // straight back.
@@ -1494,6 +1500,7 @@ export function Survey({
     // answer (ENG-6936): from the answers later conditions and recall read. The server removes it from
     // the response.
     const droppedElementIds = [...hiddenElementIds, ...notShownElementIds];
+    responseProvenance.discard(droppedElementIds);
     setResponseData((prev) => mergeSubmittedAnswers(prev, submittedData, droppedElementIds));
     onChangeVariables(calculatedVariables);
 
@@ -1509,6 +1516,7 @@ export function Survey({
 
     void onResponseCreateOrUpdate({
       data: submittedData,
+      choiceIds: responseProvenance.forAnswers(submittedData),
       ttc: responsettc,
       finished,
       variables: calculatedVariables,
@@ -1529,6 +1537,9 @@ export function Survey({
         blockId: nextCardId,
         // The same answers the renderer keeps: without the ones the record now lists (ENG-6936).
         responseData: mergeSubmittedAnswers(responseData, submittedData, droppedElementIds),
+        choiceIds: responseProvenance.forAnswers(
+          mergeSubmittedAnswers(responseData, submittedData, droppedElementIds)
+        ),
         ttc: { ...ttc, ...responsettc },
         currentVariables: calculatedVariables,
         history: newHistory,
@@ -1743,6 +1754,7 @@ export function Survey({
               ),
             }}
             value={getPageAnswers(responseData, pageVisibility)}
+            choiceIds={responseProvenance.forAnswers(responseData)}
             onChange={onChange}
             onSubmit={(data, ttc) => onSubmit(block.id, data, ttc)}
             onBack={() => onBack(block.id)}

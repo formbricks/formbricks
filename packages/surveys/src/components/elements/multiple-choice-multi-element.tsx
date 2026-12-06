@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useState } from "preact/hooks";
 import { useTranslation } from "react-i18next";
 import { MultiSelect, type MultiSelectOption } from "@formbricks/survey-ui";
-import { type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
+import { type TResponseChoiceIds, type TResponseData, type TResponseTtc } from "@formbricks/types/responses";
 import type { TSurveyMultipleChoiceElement } from "@formbricks/types/surveys/elements";
+import { choiceIdsForSelection, resolveChoiceSelection } from "@/lib/choice-selection";
 import { htmlToPlainText } from "@/lib/html-utils";
 import { getLocalizedValue } from "@/lib/i18n";
 import { getUpdatedTtc, useTtc } from "@/lib/ttc";
@@ -11,7 +12,8 @@ import { getShuffledChoicesIds } from "@/lib/utils";
 interface MultipleChoiceMultiElementProps {
   element: TSurveyMultipleChoiceElement;
   value: string[];
-  onChange: (responseData: TResponseData) => void;
+  onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
+  collectedChoiceIds?: TResponseChoiceIds[string];
   languageCode: string;
   ttc: TResponseTtc;
   setTtc: (ttc: TResponseTtc) => void;
@@ -25,6 +27,7 @@ export function MultipleChoiceMultiElement({
   element,
   value,
   onChange,
+  collectedChoiceIds,
   languageCode,
   ttc,
   setTtc,
@@ -91,88 +94,26 @@ export function MultipleChoiceMultiElement({
     return options;
   }, [options, noneOption, languageCode]);
 
-  // Determine if "other" is selected
-  const isOtherSelected = useMemo(() => {
-    if (!otherOption) return false;
-    if (!Array.isArray(value) || value.length === 0) return false;
-
-    // Current representation: "" sentinel means "other selected"
-    if (value.includes("")) return true;
-
-    // Backwards-compat: "other" option ID might have been stored
-    if (value.includes(otherOption.id)) return true;
-
-    // Backwards-compat: if any entry is neither a known label nor a known option id, treat as custom "other" text
-    const knownLabels = new Set(
-      elementChoices
-        .filter((c) => c && c.id !== "other")
-        .map((c) => getLocalizedValue(c!.label, languageCode))
-    );
-    const knownIds = new Set(elementChoices.filter((c) => c && c.id !== "other").map((c) => c!.id));
-
-    return value.some((v) => v !== "" && !knownLabels.has(v) && !knownIds.has(v));
-  }, [value, otherOption, elementChoices, languageCode]);
-
-  // Extract the other value from the response value array (supports legacy representations)
+  const selection = useMemo(
+    () => resolveChoiceSelection(value, allOptions, otherOption?.id, collectedChoiceIds, true),
+    [value, allOptions, otherOption?.id, collectedChoiceIds]
+  );
   useEffect(() => {
-    if (!isOtherSelected || !Array.isArray(value)) return;
-
-    // Current representation: ["", "<custom>"]
-    const sentinelIndex = value.indexOf("");
-    if (sentinelIndex !== -1) {
-      setOtherValue(value[sentinelIndex + 1] ?? "");
-      return;
-    }
-
-    // Legacy: ["other", "<custom>"] or ["other"]
-    if (otherOption) {
-      const otherIdIndex = value.indexOf(otherOption.id);
-      if (otherIdIndex !== -1) {
-        setOtherValue(value[otherIdIndex + 1] ?? "");
-        return;
-      }
-    }
-
-    // Legacy: ["<custom>"] (no sentinel) - take the first unknown entry
-    const knownLabels = new Set(
-      elementChoices
-        .filter((c) => c && c.id !== "other")
-        .map((c) => getLocalizedValue(c!.label, languageCode))
-    );
-    const knownIds = new Set(elementChoices.filter((c) => c && c.id !== "other").map((c) => c!.id));
-    const unknown = value.find((v) => v !== "" && !knownLabels.has(v) && !knownIds.has(v));
-    setOtherValue(unknown ?? "");
-  }, [isOtherSelected, value, otherOption, elementChoices, languageCode]);
-
-  const getNormalizedSelectedLabels = useCallback((): string[] => {
-    if (!Array.isArray(value) || value.length === 0) return [];
-
-    const selectedLabels: string[] = [];
-    value.forEach((v) => {
-      if (!v || v === "" || v === otherOption?.id) return;
-
-      // If an ID was stored, map to label
-      const byId = allOptions.find((opt) => opt.id === v);
-      if (byId) {
-        selectedLabels.push(byId.label);
-        return;
-      }
-
-      // If a label was stored, keep it (but ensure it is a known option)
-      const byLabel = allOptions.find((opt) => opt.label === v);
-      if (byLabel) selectedLabels.push(byLabel.label);
-    });
-
-    return selectedLabels;
-  }, [value, otherOption?.id, allOptions]);
+    setOtherValue(selection.otherValue);
+  }, [selection.otherValue]);
 
   const handleOtherValueChange = (newOtherValue: string) => {
     setOtherValue(newOtherValue);
-    const baseLabels = getNormalizedSelectedLabels();
-
-    const nextValue = [...baseLabels, newOtherValue];
-
-    onChange({ [element.id]: nextValue });
+    const regularIds = selection.selectedIds.filter((id) => id !== otherOption?.id);
+    const regularOptions = regularIds.flatMap((id) => {
+      const option = allOptions.find((candidate) => candidate.id === id);
+      return option ? [option] : [];
+    });
+    const nextIds = [...regularOptions.map((option) => option.id), "other"];
+    onChange(
+      { [element.id]: [...regularOptions.map((option) => option.label), newOtherValue] },
+      { [element.id]: choiceIdsForSelection(selection, nextIds, "other") }
+    );
   };
 
   const handleSubmit = (e: Event) => {
@@ -182,58 +123,32 @@ export function MultipleChoiceMultiElement({
     setTtc(updatedTtcObj);
   };
 
-  // For the survey-ui component, we need to map labels to IDs
-  const selectedValues = useMemo(() => {
-    if (!value || !Array.isArray(value)) return [];
-
-    const selected: string[] = [];
-    value.forEach((val) => {
-      if (val === "") {
-        // Empty string indicates "other" is selected
-        if (otherOption) {
-          selected.push(otherOption.id);
-        }
-      } else {
-        // Backwards-compat: if value is already an option ID
-        const idMatch = allOptions.find((opt) => opt.id === val);
-        if (idMatch) {
-          selected.push(idMatch.id);
-          return;
-        }
-
-        // Normal: value is a label
-        const labelMatch = allOptions.find((opt) => opt.label === val);
-        if (labelMatch) selected.push(labelMatch.id);
-      }
-    });
-
-    // Legacy: custom value without sentinel => "other" should be selected
-    if (isOtherSelected && otherOption && !selected.includes(otherOption.id)) {
-      selected.push(otherOption.id);
-    }
-
-    return selected;
-  }, [value, allOptions, otherOption, isOtherSelected]);
+  const selectedValues = selection.selectedIds;
 
   // Handle selection changes - store labels directly instead of IDs
   const handleMultiSelectChange = (selectedIds: string[]) => {
     const nextLabels: string[] = [];
+    const nextIds: string[] = [];
     const isOtherNowSelected = Boolean(otherOption) && selectedIds.includes(otherOption!.id);
 
     selectedIds.forEach((id) => {
       if (id === otherOption?.id) return;
       const matchingOption = allOptions.find((opt) => opt.id === id);
-      if (matchingOption) nextLabels.push(matchingOption.label);
+      if (matchingOption) {
+        nextLabels.push(matchingOption.label);
+        nextIds.push(matchingOption.id);
+      }
     });
 
     if (isOtherNowSelected) {
       nextLabels.push(otherValue);
+      nextIds.push("other");
     } else if (otherValue) {
       // If other was deselected, clear any stale other value
       setOtherValue("");
     }
 
-    onChange({ [element.id]: nextLabels });
+    onChange({ [element.id]: nextLabels }, { [element.id]: choiceIdsForSelection(selection, nextIds) });
 
     const updatedTtcObj = getUpdatedTtc(ttc, element.id, performance.now() - startTime);
     setTtc(updatedTtcObj);

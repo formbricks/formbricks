@@ -87,6 +87,11 @@ The `@formbricks/surveys` package is pre-compiled (Vite → UMD + ESM) and the b
 
 ## Stale package builds after a branch switch
 
+`@formbricks/jobs` bundles shared response schemas into its runtime and declarations. Its build and
+typecheck explicitly hash the shared TypeScript sources and package manifest, since that source-only
+package has no build task to carry schema changes into the dependency hash. Keep those inputs when
+changing either task; exclude generated logs and caches from the globs.
+
 The same trap applies to **every** workspace package consumed through its built output rather than its
 source — `@formbricks/ai`, `@formbricks/database` and `@formbricks/i18n-utils` resolve via `dist/` in
 their `exports` map, so `apps/web` imports the build, not `src/`. `git switch`, a rebase, or a pull changes `src/` but leaves

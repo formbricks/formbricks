@@ -6,6 +6,7 @@ import { PrismaErrorType } from "@formbricks/database/types/error";
 import { ZId, ZOptionalNumber, ZString } from "@formbricks/types/common";
 import { type TIngestFlag, mergeIngestFlags } from "@formbricks/types/embedded-data-ingest";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
+import { mergeResponseChoiceIds } from "@formbricks/types/response-provenance";
 import {
   TClientResponseUpdateInput,
   TResponse,
@@ -677,6 +678,15 @@ export const updateResponse = async (
       responseInput.calBookings !== undefined ||
       Object.keys(mergedCalBookings).length !== Object.keys(storedCalBookings).length;
 
+    const previousChoiceIds = currentResponse.meta?.choiceIds;
+    const updateChoiceIds = previousChoiceIds !== undefined || responseInput.choiceIds !== undefined;
+    const choiceIds = mergeResponseChoiceIds(
+      previousChoiceIds,
+      responseInput.data ?? {},
+      responseInput.choiceIds,
+      data
+    );
+
     const responsePrisma = await prismaClient.response.update({
       where: {
         id: responseId,
@@ -693,6 +703,7 @@ export const updateResponse = async (
         // `null` has to stay reserved for "no ingest boundary has written this".
         ...(mergedIngestFlags !== undefined && { ingestFlags: mergedIngestFlags }),
         ...(calBookingsChanged && { calBookings: mergedCalBookings }),
+        ...(updateChoiceIds && { meta: { ...currentResponse.meta, choiceIds } }),
       },
       select: responseSelection,
     });

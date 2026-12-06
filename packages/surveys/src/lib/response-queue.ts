@@ -13,6 +13,7 @@ import {
   getPendingResponsesStrict,
   removePendingResponseStrict,
 } from "./offline-storage";
+import { getResponseCreatePayload } from "./response-payload";
 import { SurveyState } from "./survey-state";
 
 interface QueueConfig {
@@ -649,41 +650,6 @@ export class ResponseQueue {
     return error.details?.code === RECAPTCHA_VERIFICATION_ERROR_CODE;
   }
 
-  private getCreatePayload(
-    responseUpdate: TResponseUpdate
-  ): Omit<
-    Parameters<ApiClient["createResponse"]>[0],
-    "contactId" | "userId" | "singleUseId" | "surveyId" | "displayId" | "recaptchaToken"
-  > {
-    if (!this.surveyState.shouldCreateResponseFromState) {
-      return {
-        finished: responseUpdate.finished,
-        data: { ...responseUpdate.data, ...responseUpdate.hiddenFields },
-        ttc: responseUpdate.ttc,
-        variables: responseUpdate.variables,
-        language: responseUpdate.language,
-        meta: responseUpdate.meta,
-        endingId: responseUpdate.endingId,
-        markLowQuality: responseUpdate.markLowQuality,
-        notShown: responseUpdate.notShown,
-      };
-    }
-
-    const accumulatedResponse = this.surveyState.responseAcc;
-
-    return {
-      finished: accumulatedResponse.finished,
-      data: { ...accumulatedResponse.data, ...responseUpdate.hiddenFields },
-      ttc: accumulatedResponse.ttc,
-      variables: accumulatedResponse.variables,
-      language: accumulatedResponse.language ?? responseUpdate.language,
-      meta: accumulatedResponse.meta ?? responseUpdate.meta,
-      endingId: accumulatedResponse.endingId ?? responseUpdate.endingId,
-      markLowQuality: accumulatedResponse.markLowQuality ?? responseUpdate.markLowQuality,
-      notShown: accumulatedResponse.notShown ?? responseUpdate.notShown,
-    };
-  }
-
   private handleSuccessfulResponse(responseUpdate: TResponseUpdate, quotaFullResponse?: TQuotaFullResponse) {
     if (responseUpdate.finished) {
       this.config.onResponseSendingFinished?.();
@@ -733,7 +699,7 @@ export class ResponseQueue {
           return err(response.error);
         }
       } else {
-        const createPayload = this.getCreatePayload(responseUpdate);
+        const createPayload = getResponseCreatePayload(responseUpdate, this.surveyState);
         response = await this.api.createResponse({
           ...createPayload,
           surveyId: this.surveyState.surveyId,

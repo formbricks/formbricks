@@ -1,10 +1,15 @@
 import { z } from "zod";
 import { type TWithCalBookings } from "@formbricks/types/cal-booking";
 import { ZId } from "@formbricks/types/common";
-import { ZResponseInput, ZResponseMarkLowQuality } from "@formbricks/types/responses";
+import {
+  ZResponseChoiceIdsInput,
+  ZResponseInput,
+  ZResponseMarkLowQuality,
+} from "@formbricks/types/responses";
 import { ZResponseNotShownInput } from "@formbricks/types/surveys/not-shown";
 
 export const ZResponseInputV2 = ZResponseInput.omit({ userId: true }).extend({
+  choiceIds: ZResponseChoiceIdsInput.optional(),
   contactId: ZId.nullish(),
   recaptchaToken: z.string().nullish(),
   // ENG-6933: one way; see `ZResponseMarkLowQuality`.

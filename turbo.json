@@ -111,6 +111,11 @@
     },
     "@formbricks/jobs#build": {
       "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ],
       "outputs": ["dist/**"]
     },
     "@formbricks/jobs#test": {
@@ -126,7 +131,12 @@
       "passThroughEnv": ["REDIS_TLS_CA"]
     },
     "@formbricks/jobs#typecheck": {
-      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"]
+      "dependsOn": ["@formbricks/logger#build", "@formbricks/redis-config#build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/packages/types/**/*.ts",
+        "$TURBO_ROOT$/packages/types/package.json"
+      ]
     },
     "@formbricks/js-core#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],

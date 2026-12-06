@@ -1243,7 +1243,11 @@ describe("transformResponseToFeedbackRecords", () => {
 
       expect(result).toHaveLength(1);
       // The generic path published no metadata at all before ENG-1554.
-      expect(result[0].metadata).toEqual(sharedContext);
+      expect(result[0].metadata).toEqual({
+        ...sharedContext,
+        question_type: "openText",
+        answer_origin: "open_text",
+      });
     });
 
     test("keeps question_type alongside the response context on every expanded record", () => {
@@ -1265,7 +1269,7 @@ describe("transformResponseToFeedbackRecords", () => {
       expect(byField("el-matrix")).toMatchObject({ question_type: "matrix" });
       expect(byField("el-ranking")).toMatchObject({ question_type: "ranking", total_items: 2 });
       expect(byField("el-multi")).toMatchObject({ question_type: "multipleChoiceMulti" });
-      expect(byField("el-text")).not.toHaveProperty("question_type");
+      expect(byField("el-text")).toMatchObject({ question_type: "openText", answer_origin: "open_text" });
     });
 
     test("never publishes the respondent's IP address on any record", () => {
@@ -1296,9 +1300,7 @@ describe("transformResponseToFeedbackRecords", () => {
       }
     });
 
-    test("omits metadata entirely when the response carries no context", () => {
-      // Hub stores metadata nullable and compares it byte-wise, so sending {} would count as a
-      // change and fire a pointless feedback_record.updated webhook.
+    test("retains eligibility provenance when the response carries no context", () => {
       const bareResponse = {
         id: "resp-bare",
         createdAt: NOW,
@@ -1312,7 +1314,7 @@ describe("transformResponseToFeedbackRecords", () => {
       const result = transformResponseToFeedbackRecords(bareResponse, bareSurvey, mappings, mockTenantId);
 
       expect(result).toHaveLength(1);
-      expect(result[0]).not.toHaveProperty("metadata");
+      expect(result[0].metadata).toEqual({ question_type: "openText", answer_origin: "open_text" });
     });
   });
 
@@ -1350,6 +1352,8 @@ describe("transformResponseToFeedbackRecords", () => {
      * regression in these keys, and so could never fail on one.
      */
     const responseContext = {
+      question_type: "openText",
+      answer_origin: "open_text",
       source: "link",
       url: "https://app.example.com/s/survey-1",
       browser: "Chrome",

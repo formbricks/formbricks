@@ -1,6 +1,11 @@
 import { useEffect, useRef } from "preact/hooks";
 import { type TJsFileUploadParams } from "@formbricks/types/js";
-import { type TResponseData, type TResponseDataValue, type TResponseTtc } from "@formbricks/types/responses";
+import {
+  type TResponseChoiceIds,
+  type TResponseData,
+  type TResponseDataValue,
+  type TResponseTtc,
+} from "@formbricks/types/responses";
 import { type TUploadFileConfig } from "@formbricks/types/storage";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
 import { type TSurveyElement } from "@formbricks/types/surveys/elements";
@@ -43,7 +48,8 @@ const asRecord = (value: TResponseDataValue): Record<string, string> =>
 interface ElementConditionalProps {
   element: TSurveyElement;
   value: TResponseDataValue;
-  onChange: (responseData: TResponseData) => void;
+  onChange: (responseData: TResponseData, choiceIds?: TResponseChoiceIds) => void;
+  collectedChoiceIds?: TResponseChoiceIds[string];
   onFileUpload: (file: TJsFileUploadParams["file"], config?: TUploadFileConfig) => Promise<string>;
   languageCode: string;
   ttc: TResponseTtc;
@@ -66,6 +72,7 @@ export function ElementConditional({
   element,
   value,
   onChange,
+  collectedChoiceIds,
   languageCode,
   ttc,
   setTtc,
@@ -154,6 +161,7 @@ export function ElementConditional({
             key={element.id}
             element={element}
             value={text}
+            collectedChoiceIds={collectedChoiceIds}
             onChange={onChange}
             languageCode={languageCode}
             ttc={ttc}
@@ -170,6 +178,7 @@ export function ElementConditional({
             key={element.id}
             element={element}
             value={listOrEmpty}
+            collectedChoiceIds={collectedChoiceIds}
             onChange={onChange}
             languageCode={languageCode}
             ttc={ttc}
@@ -361,6 +370,7 @@ export function ElementConditional({
             dir={dir}
             element={element}
             value={listOrEmpty}
+            collectedChoiceIds={collectedChoiceIds}
             onChange={onChange}
             languageCode={languageCode}
             ttc={ttc}

@@ -2,6 +2,12 @@
 
 Responses store the label text the respondent saw, in their language, not an option ID (picture selection is the one exception), so a stored answer carries no code. The Analysis export finds the option an answer picked by matching that text against the survey's current options (response language first, then any language) and takes the code from the matched option. To keep that match valid, option text in every language and the deletion of options that existed at launch are locked once a survey is published, and the lock is enforced on the server in every write path, not only in the editor. We chose this over storing option IDs in responses because that change touches every consumer of response data and cannot land in time for the first launch of coded exports, while a lock is cheap and fixes every new survey.
 
+AI Taxonomy 2 adds supplemental collected choice identity in `Response.meta.choiceIds` for new survey
+submissions. The answer values remain labels, and Analysis export continues its label-based matching
+and publish locks. A missing identity, or a `null` slot carried from legacy progress, remains unknown;
+it cannot establish that a respondent wrote an Other answer. Historical label-only responses retain
+the ambiguity described here. This addition does not introduce an Unlock step or change export coding.
+
 ## Considered Options
 
 - **Store option IDs in responses** (ENG-4020, keep choice option identity stable across languages, edits and responses): the right long-term answer, and what will make an Unlock step possible; rejected for now because of its reach.

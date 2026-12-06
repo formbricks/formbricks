@@ -1,21 +1,22 @@
 import "server-only";
 import type { TEmbeddedFieldsSurvey } from "@formbricks/types/embedded-data-resolver";
-import { TFeedbackSourceFormbricksMapping, THubFieldType } from "@formbricks/types/feedback-source";
+import { TFeedbackSourceFormbricksMapping } from "@formbricks/types/feedback-source";
+import { getResponseChoiceIds } from "@formbricks/types/response-provenance";
 import { TResponse, TResponseData, TResponseDataValue } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import type {
-  TSurveyElement,
-  TSurveyElementChoice,
-  TSurveyMatrixElement,
-  TSurveyMatrixElementChoice,
-  TSurveyMultipleChoiceElement,
-  TSurveyRankingElement,
-} from "@formbricks/types/surveys/elements";
+import type { TSurveyElement } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
-import { getTextContent } from "@formbricks/types/surveys/validation";
-import { getLanguageCode, getLocalizedValue } from "@/lib/i18n/utils";
+import { getLanguageCode } from "@/lib/i18n/utils";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import type { FeedbackRecordCreateParams } from "@/modules/hub";
+import {
+  expandMatrixToRecords,
+  expandMultiChoiceToRecords,
+  expandRankingToRecords,
+  getChoiceAnswerOrigin,
+  normalizeElementValue,
+} from "./choice-records";
+import { BaseRecordFields, convertValueToHubFields, getHeadlineFromElement } from "./record-fields";
 import { type TRecordMetadata, buildEmbeddedDataMetadata, buildResponseMetadata } from "./response-metadata";
 
 /**
@@ -29,62 +30,6 @@ import { type TRecordMetadata, buildEmbeddedDataMetadata, buildResponseMetadata 
  */
 export type TFeedbackRecordSurvey = Pick<TSurvey, "id" | "name" | "type" | "blocks" | "languages"> &
   TEmbeddedFieldsSurvey;
-
-const getHeadlineFromElement = (element?: TSurveyElement): string => {
-  if (!element?.headline) return "Untitled";
-  const raw = getLocalizedValue(element.headline, "default");
-  return getTextContent(raw) || "Untitled";
-};
-
-const getChoiceLabel = (choice: { label: TSurveyElementChoice["label"] }, language: string): string => {
-  return getTextContent(getLocalizedValue(choice.label, language));
-};
-
-const findChoiceByLabel = <T extends { id: string; label: TSurveyElementChoice["label"] }>(
-  choices: T[],
-  label: string,
-  language: string
-): T | undefined => {
-  return choices.find((choice) => getChoiceLabel(choice, language) === label);
-};
-
-interface NormalizedChoiceValue {
-  value: TResponseDataValue;
-  /**
-   * Stable id of the matched choice (ENG-1673), set when the submitted value matched a known
-   * choice. Unmatched values ("other" free text, edited labels) have none. Multi-select answers
-   * are split into one record per option upstream (expandMultiChoiceToRecords), so each selected
-   * option keeps its own id.
-   */
-  valueId?: string;
-}
-
-/**
- * Normalize a single choice answer for storage.
- *
- * - value_text = the choice's DEFAULT-language label (canonical) for a selection that matched a
- *   known choice, so the same option reads and groups consistently regardless of the response
- *   language. Unmatched values ("other" free text, edited labels) are stored as submitted.
- * - value_id   = stable cross-language grouping id consumed by charts, set to the matched choice id.
- *
- * Multi-select answers are split into one record per option before they reach here
- * (expandMultiChoiceToRecords), so this helper only ever sees a single value.
- */
-const normalizeChoiceValue = (
-  choices: { id: string; label: TSurveyElementChoice["label"] }[] | undefined,
-  value: TResponseDataValue,
-  language: string
-): NormalizedChoiceValue => {
-  if (!choices?.length) return { value };
-
-  if (typeof value === "string") {
-    const choice = findChoiceByLabel(choices, value, language);
-    // Canonicalize to the default-language label; value_id is the stable grouping key.
-    return choice ? { value: getChoiceLabel(choice, "default"), valueId: choice.id } : { value };
-  }
-
-  return { value };
-};
 
 const toIsoTimestamp = (value: unknown): string | null => {
   if (value instanceof Date) {
@@ -107,77 +52,6 @@ function extractResponseValue(responseData: TResponseData, elementId: string): T
   if (!responseData || typeof responseData !== "object") return undefined;
   return responseData[elementId];
 }
-
-type THubValueFields = Partial<
-  Pick<FeedbackRecordCreateParams, "value_text" | "value_number" | "value_boolean" | "value_date">
->;
-
-const toHubTextField = (value: NonNullable<TResponseDataValue>): THubValueFields => {
-  if (typeof value === "string") return { value_text: value };
-  if (Array.isArray(value)) return { value_text: value.join(", ") };
-  if (typeof value === "object") return { value_text: JSON.stringify(value) };
-  return { value_text: String(value) };
-};
-
-const toHubNumberField = (value: NonNullable<TResponseDataValue>): THubValueFields => {
-  if (typeof value === "number") return { value_number: value };
-  if (typeof value === "string") {
-    const parsed = Number.parseFloat(value);
-    if (!Number.isNaN(parsed)) return { value_number: parsed };
-  }
-  return {};
-};
-
-const toHubBooleanField = (value: NonNullable<TResponseDataValue>): THubValueFields => {
-  if (typeof value === "boolean") return { value_boolean: value };
-  if (typeof value === "string") {
-    return { value_boolean: value.toLowerCase() === "true" || value === "1" };
-  }
-  return {};
-};
-
-const toHubDateField = (value: NonNullable<TResponseDataValue>): THubValueFields => {
-  if (typeof value === "string") {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return { value_date: date.toISOString() };
-  }
-  if (value instanceof Date) return { value_date: value.toISOString() };
-  return {};
-};
-
-const convertValueToHubFields = (value: TResponseDataValue, hubFieldType: THubFieldType): THubValueFields => {
-  if (value === undefined || value === null) {
-    return {};
-  }
-
-  switch (hubFieldType) {
-    case "number":
-    case "rating":
-    case "nps":
-    case "csat":
-    case "ces":
-      return toHubNumberField(value);
-
-    case "boolean":
-      return toHubBooleanField(value);
-
-    case "date":
-      return toHubDateField(value);
-
-    // "text", "categorical" and any other type store the value as text.
-    default:
-      return toHubTextField(value);
-  }
-};
-
-type BaseRecordFields = Pick<
-  FeedbackRecordCreateParams,
-  "collected_at" | "source_type" | "submission_id" | "tenant_id" | "source_id" | "source_name"
-> & {
-  language?: string;
-  user_id?: string;
-  metadata?: TRecordMetadata;
-};
 
 /**
  * The response's language as a real language code. Responses in the survey's default language are
@@ -224,185 +98,37 @@ const buildBaseFields = (
   };
 };
 
-const expandMatrixToRecords = (
-  element: TSurveyMatrixElement,
+const buildElementRecord = (
+  element: TSurveyElement,
   mapping: TFeedbackSourceFormbricksMapping,
   value: TResponseDataValue,
   baseFields: BaseRecordFields,
-  lookupLanguage: string
-): FeedbackRecordCreateParams[] => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return [];
-
-  // Guard against malformed/legacy blocks where rows is absent (same class as ENG-1939): the
-  // schema requires it, but stored survey.blocks JSON is not re-validated here. columns flows
-  // through normalizeChoiceValue below, which already tolerates an absent array.
-  const rows = element.rows ?? [];
-  const groupLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
-  const records: FeedbackRecordCreateParams[] = [];
-
-  for (const [rowLabel, columnLabel] of Object.entries(value)) {
-    if (columnLabel === undefined || columnLabel === null || columnLabel === "") continue;
-
-    const row = findChoiceByLabel<TSurveyMatrixElementChoice>(rows, rowLabel, lookupLanguage);
-    if (!row) continue;
-
-    // Column labels are localized like the row labels — store the label as submitted and
-    // attach the column id as stable cross-language identity (ENG-1673).
-    const matchedColumn = normalizeChoiceValue(element.columns, columnLabel, lookupLanguage);
-    const valueFields = convertValueToHubFields(matchedColumn.value, mapping.hubFieldType);
-
-    records.push({
-      ...baseFields,
-      field_id: `${element.id}__${row.id}`,
-      field_type: mapping.hubFieldType,
-      field_label: getChoiceLabel(row, "default"),
-      field_group_id: element.id,
-      field_group_label: groupLabel,
-      // Spread the shared response context first: this property overrides the one in ...baseFields,
-      // so anything not re-stated here is dropped from the record.
-      metadata: { ...baseFields.metadata, question_type: "matrix" },
-      ...valueFields,
-      ...(matchedColumn.valueId ? { value_id: matchedColumn.valueId } : {}),
-    });
-  }
-
-  return records;
-};
-
-const expandRankingToRecords = (
-  element: TSurveyRankingElement,
-  mapping: TFeedbackSourceFormbricksMapping,
-  value: TResponseDataValue,
-  baseFields: BaseRecordFields,
-  lookupLanguage: string
-): FeedbackRecordCreateParams[] => {
-  if (!Array.isArray(value) || value.length === 0) return [];
-
-  // Guard against malformed/legacy blocks where choices is absent (same class as ENG-1939): the
-  // schema requires it, but stored survey.blocks JSON is not re-validated here.
-  const choices = element.choices ?? [];
-  const otherChoice = choices.find((choice) => choice.id === "other");
-  const groupLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
-  const records: FeedbackRecordCreateParams[] = [];
-
-  value.forEach((itemLabel, index) => {
-    if (typeof itemLabel !== "string" || itemLabel === "") return;
-
-    const matched = findChoiceByLabel<TSurveyElementChoice>(choices, itemLabel, lookupLanguage);
-    // A ranked "Other" stores the respondent's text in its slot, so an entry that matches no
-    // regular choice is it — ranked under the stable "other" id, with the text kept in metadata.
-    const isOtherText = otherChoice !== undefined && (!matched || matched.id === "other");
-    const choice = isOtherText ? otherChoice : matched;
-    if (!choice) return;
-
-    records.push({
-      ...baseFields,
-      field_id: `${element.id}__${choice.id}`,
-      field_type: "number",
-      field_label: getChoiceLabel(choice, "default"),
-      field_group_id: element.id,
-      field_group_label: groupLabel,
-      metadata: {
-        ...baseFields.metadata,
-        question_type: "ranking",
-        total_items: value.length,
-        ...(isOtherText && { other_text: itemLabel }),
-      },
-      value_number: index + 1,
-    });
-  });
-
-  return records;
-};
-
-/**
- * Split a multi-select answer into one record per selected option (ENG-1702, building on the
- * ENG-1673 stable-identity work). A single value_id column cannot hold multiple option ids, so —
- * like matrix and ranking — the answer expands into one record per selection, each carrying its
- * own value_id. Every record shares field_group_id (the element id) so analytics can aggregate
- * across the set, and inherits submission_id via baseFields to stay tied to the respondent.
- *
- * value_text = the choice's DEFAULT-language label (canonical) for matched selections; unmatched
- * entries ("other" free text, edited labels) keep the submitted text. When the element offers an
- * "other" option, unmatched entries group under the stable "other" id (survey convention: the
- * other option's choice id is "other"). Empty selections produce no records.
- */
-const expandMultiChoiceToRecords = (
-  element: TSurveyMultipleChoiceElement,
-  mapping: TFeedbackSourceFormbricksMapping,
-  value: TResponseDataValue,
-  baseFields: BaseRecordFields,
-  lookupLanguage: string
-): FeedbackRecordCreateParams[] => {
-  if (!Array.isArray(value) || value.length === 0) return [];
-
+  lookupLanguage: string,
+  collectedIds?: (string | null)[]
+): FeedbackRecordCreateParams => {
   const fieldLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
-  const choices = element.choices ?? [];
-  const hasOtherOption =
-    element.otherOptionPlaceholder !== undefined || choices.some((choice) => choice.id === "other");
-  const records: FeedbackRecordCreateParams[] = [];
 
-  value.forEach((entry) => {
-    if (typeof entry !== "string" || entry === "") return;
+  const collectedId = collectedIds?.[0];
+  const normalized = normalizeElementValue(element, value, lookupLanguage, collectedId);
+  const valueFields = convertValueToHubFields(normalized.value, mapping.hubFieldType);
+  const metadata: TRecordMetadata = { ...baseFields.metadata, question_type: element.type };
+  if (element.type === TSurveyElementTypeEnum.OpenText) metadata.answer_origin = "open_text";
+  else if (
+    element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
+    element.type === TSurveyElementTypeEnum.MultipleChoiceMulti
+  )
+    metadata.answer_origin = getChoiceAnswerOrigin(collectedId);
+  else metadata.answer_origin = "unknown";
 
-    const choice = findChoiceByLabel(choices, entry, lookupLanguage);
-    // Matched choice → canonical default-language label + stable id. Unmatched entry → the "other"
-    // free text; group it under the stable "other" id when the element offers that option.
-    const valueId = choice?.id ?? (hasOtherOption ? "other" : undefined);
-    const canonicalValue = choice ? getChoiceLabel(choice, "default") : entry;
-    const valueFields = convertValueToHubFields(canonicalValue, mapping.hubFieldType);
-
-    records.push({
-      ...baseFields,
-      field_id: `${element.id}__${valueId ?? entry}`,
-      field_type: mapping.hubFieldType,
-      field_label: fieldLabel,
-      field_group_id: element.id,
-      field_group_label: fieldLabel,
-      metadata: { ...baseFields.metadata, question_type: "multipleChoiceMulti" },
-      ...valueFields,
-      ...(valueId ? { value_id: valueId } : {}),
-    });
-  });
-
-  return records;
-};
-
-/**
- * Normalize an element's answer for storage. Choice elements canonicalize labels and resolve
- * value_id via normalizeChoiceValue; every other element type stores the value as submitted.
- *
- * "Other" free-text answers never match a choice label, so they'd otherwise carry no
- * value_id and each distinct free-text string would chart as its own bucket. When the
- * element offers an "other" option, group them all under the stable "other" choice id
- * (the survey convention: the other option's choice id is "other").
- */
-const normalizeElementValue = (
-  element: TSurveyElement | undefined,
-  value: TResponseDataValue,
-  lookupLanguage: string
-): NormalizedChoiceValue => {
-  const isChoiceElement =
-    element &&
-    (element.type === TSurveyElementTypeEnum.MultipleChoiceSingle ||
-      element.type === TSurveyElementTypeEnum.MultipleChoiceMulti);
-  if (!isChoiceElement) return { value };
-
-  // Elements come from stored survey.blocks JSON that is not re-validated here, so choices may be
-  // absent at runtime even though the schema requires it (min(2)). Fall back like the siblings
-  // (normalizeChoiceValue, expandMultiChoiceToRecords) instead of dereferencing it raw.
-  const choices = element.choices ?? [];
-  const normalized = normalizeChoiceValue(choices, value, lookupLanguage);
-
-  if (
-    !normalized.valueId &&
-    typeof value === "string" &&
-    (element.otherOptionPlaceholder !== undefined || choices.some((c) => c.id === "other"))
-  ) {
-    normalized.valueId = "other";
-  }
-
-  return normalized;
+  return {
+    ...baseFields,
+    field_id: mapping.elementId,
+    field_type: mapping.hubFieldType,
+    field_label: fieldLabel,
+    metadata,
+    ...valueFields,
+    ...(normalized.valueId ? { value_id: normalized.valueId } : {}),
+  };
 };
 
 /**
@@ -447,6 +173,7 @@ export function transformResponseToFeedbackRecords(
     // rows when removing them would leave a survey with none, on the stated grounds that they are
     // inert. They were not inert until this guard existed.
     if (!element) continue;
+    const collectedIds = getResponseChoiceIds(response.meta?.choiceIds, element.id, value);
 
     if (element.type === TSurveyElementTypeEnum.Matrix) {
       feedbackRecords.push(...expandMatrixToRecords(element, mapping, value, baseFields, lookupLanguage));
@@ -454,7 +181,9 @@ export function transformResponseToFeedbackRecords(
     }
 
     if (element.type === TSurveyElementTypeEnum.Ranking) {
-      feedbackRecords.push(...expandRankingToRecords(element, mapping, value, baseFields, lookupLanguage));
+      feedbackRecords.push(
+        ...expandRankingToRecords(element, mapping, value, baseFields, lookupLanguage, collectedIds)
+      );
       continue;
     }
 
@@ -462,24 +191,14 @@ export function transformResponseToFeedbackRecords(
     // value_id (ENG-1702). A single string answer falls through to the generic path below.
     if (element.type === TSurveyElementTypeEnum.MultipleChoiceMulti && Array.isArray(value)) {
       feedbackRecords.push(
-        ...expandMultiChoiceToRecords(element, mapping, value, baseFields, lookupLanguage)
+        ...expandMultiChoiceToRecords(element, mapping, value, baseFields, lookupLanguage, collectedIds)
       );
       continue;
     }
 
-    const fieldLabel = mapping.customFieldLabel || getHeadlineFromElement(element);
-
-    const normalized = normalizeElementValue(element, value, lookupLanguage);
-    const valueFields = convertValueToHubFields(normalized.value, mapping.hubFieldType);
-
-    feedbackRecords.push({
-      ...baseFields,
-      field_id: mapping.elementId,
-      field_type: mapping.hubFieldType,
-      field_label: fieldLabel,
-      ...valueFields,
-      ...(normalized.valueId ? { value_id: normalized.valueId } : {}),
-    });
+    feedbackRecords.push(
+      buildElementRecord(element, mapping, value, baseFields, lookupLanguage, collectedIds)
+    );
   }
 
   return feedbackRecords;

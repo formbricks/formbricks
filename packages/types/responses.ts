@@ -3,9 +3,24 @@ import type { TWithCalBookings } from "./cal-booking";
 import { ZId } from "./common";
 import { ISO_COUNTRY_CODES } from "./country-codes";
 import { ZSurveyQuota } from "./quota";
+import {
+  MAX_RESPONSE_DATA_ENTRIES,
+  MAX_RESPONSE_DATA_KEYS,
+  MAX_RESPONSE_DATA_VALUES,
+  MAX_RESPONSE_VARIABLE_KEYS,
+} from "./response-limits";
+import { ZResponseChoiceIds, ZResponseChoiceIdsInput } from "./response-provenance";
 import { MAX_NOT_SHOWN_ID_LENGTH, ZResponseNotShown, ZResponseNotShownInput } from "./surveys/not-shown";
 import { ZSurvey } from "./surveys/types";
 import { ZTag } from "./tags";
+
+export {
+  MAX_RESPONSE_DATA_KEYS,
+  MAX_RESPONSE_DATA_VALUES,
+  MAX_RESPONSE_DATA_ENTRIES,
+  MAX_RESPONSE_VARIABLE_KEYS,
+} from "./response-limits";
+export { ZResponseChoiceIds, ZResponseChoiceIdsInput, type TResponseChoiceIds } from "./response-provenance";
 
 const buildResponseDataValue = <TArray extends z.ZodType>(array: TArray) =>
   z.union([z.string(), z.number(), array, z.record(z.string(), z.string())]).optional();
@@ -56,25 +71,6 @@ export type TResponseData = z.infer<typeof ZResponseData>;
 export const ZResponseVariables = z.record(z.string(), z.union([z.string(), z.number(), z.boolean()]));
 
 export type TResponseVariables = z.infer<typeof ZResponseVariables>;
-
-/**
- * Cardinality caps on a submitted response, per the ENG-1652 input policy. They bound the create and
- * update inputs, one request at a time: the stored schemas (`ZResponseData`, `ZResponseVariables`,
- * `ZResponseTtc`) stay unbounded, so rows written before the caps still parse.
- *
- * They are generous caps set well above what surveys hold, not limits a survey can reach by design: only
- * v3 survey writes cap a survey's size (1,000 blocks, 200 hidden fields, 100 variables), and the editor
- * and v1 survey writes do not. `data` and `ttc` have one key per answered element or hidden field, so
- * 2,000 keys covers a survey at the v3 limits with one element per block; the largest survey in
- * production has 31 blocks. A multi-select answer holds one entry per choice and a matrix one per row,
- * both far under 1,000. `variables` has one key per survey variable. The entry budget counts the whole
- * `data` map — its keys plus every array item and matrix row — so 2,000 answers can still carry 8,000
- * selections between them.
- */
-export const MAX_RESPONSE_DATA_KEYS = 2_000;
-export const MAX_RESPONSE_DATA_VALUES = 1_000;
-export const MAX_RESPONSE_DATA_ENTRIES = 10_000;
-export const MAX_RESPONSE_VARIABLE_KEYS = 500;
 
 export const isPlainRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -778,6 +774,8 @@ export const ZAutoCapturedResponseMeta = z.object({
 export type TAutoCapturedResponseMeta = z.infer<typeof ZAutoCapturedResponseMeta>;
 
 export const ZResponseMeta = ZAutoCapturedResponseMeta.extend({
+  /** Collected option identity, stored alongside the unchanged answer values. */
+  choiceIds: ZResponseChoiceIds.optional(),
   source: z.string().optional(),
   url: z.string().optional(),
   userAgent: z
@@ -802,6 +800,9 @@ export const ZResponseMeta = ZAutoCapturedResponseMeta.extend({
 });
 
 export type TResponseMeta = z.infer<typeof ZResponseMeta>;
+
+// Collected identity is accepted only through the bounded client input, never arbitrary metadata.
+const ZResponseMetaInput = ZResponseMeta.omit({ choiceIds: true });
 
 /**
  * The client-supplied half of `meta`, narrowed to exactly the auto-captured keys.
@@ -875,12 +876,10 @@ export const ZResponseInput = z.object({
   data: ZResponseDataInput,
   variables: ZResponseVariablesInput.optional(),
   ttc: ZResponseTtcInput.optional(),
-  // The same shape as the stored `ZResponseMeta`, and now literally it: this used to be a hand-copied
-  // duplicate, which is how a field added to one could pass review and still fail to parse on the way
-  // in. The ingest routes rebuild `meta` from a whitelist afterwards, so accepting a key here is not
-  // the same as trusting it — `userAgent` and `ipAddress` are always re-derived server-side, and a
-  // client `country` is kept only as a two-letter code (`normalizeCountryCode`).
-  meta: ZResponseMeta.optional(),
+  // Collected choice identity is excluded here: only the client's bounded top-level `choiceIds`
+  // contract may write it. The remaining metadata keeps the existing format; ingest routes still
+  // derive server-owned fields such as userAgent and ipAddress themselves.
+  meta: ZResponseMetaInput.optional(),
 });
 
 // `TWithCalBookings` is not in `ZResponseInput` on purpose: the client routes derive it from the survey
@@ -904,6 +903,7 @@ export const ZResponseMarkLowQuality = z.literal(true);
  * `ZResponseInput` itself, which the v1 and v2 management APIs also parse, so their contracts stay as they are.
  */
 export const ZClientResponseInput = ZResponseInput.extend({
+  choiceIds: ZResponseChoiceIdsInput.optional(),
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
 });
@@ -931,6 +931,7 @@ export type TResponseUpdateInput = z.infer<typeof ZResponseUpdateInput> & TWithC
  * it lists. Kept off `ZResponseUpdateInput`, which the management APIs also parse.
  */
 export const ZClientResponseUpdateInput = ZResponseUpdateInput.extend({
+  choiceIds: ZResponseChoiceIdsInput.optional(),
   markLowQuality: ZResponseMarkLowQuality.optional(),
   notShown: ZResponseNotShownInput.optional(),
 });
@@ -952,6 +953,7 @@ export type TResponseHiddenFieldValue = z.infer<typeof ZResponseHiddenFieldValue
 export const ZResponseUpdate = z.object({
   finished: z.boolean(),
   data: ZResponseData,
+  choiceIds: ZResponseChoiceIdsInput.optional(),
   language: z.string().optional(),
   variables: ZResponseVariables.optional(),
   ttc: ZResponseTtcInput.optional(),

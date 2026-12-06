@@ -1,4 +1,5 @@
 import {
+  type TResponseChoiceIds,
   TResponseData,
   TResponseTtc,
   TResponseUpdate,
@@ -36,6 +37,8 @@ export interface SurveyProgressEntry {
   surveyId: string;
   blockId: string;
   responseData: TResponseData;
+  /** Optional for entries written by an older survey bundle, whose choice identity is unknown. */
+  choiceIds?: TResponseChoiceIds;
   ttc: TResponseTtc;
   currentVariables: TResponseVariables;
   history: string[];

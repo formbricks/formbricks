@@ -101,6 +101,7 @@ export class ApiClient {
     pinAuthToken,
     markLowQuality,
     notShown,
+    choiceIds,
   }: TClientResponseUpdateInput & { responseId: string }): Promise<
     Result<TResponseUpdateResponse, ApiErrorResponse>
   > {
@@ -114,6 +115,7 @@ export class ApiClient {
       pinAuthToken,
       markLowQuality,
       notShown,
+      choiceIds,
     });
   }
 
