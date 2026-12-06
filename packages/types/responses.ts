@@ -994,10 +994,9 @@ export const ZResponseUpdate = z.object({
   variables: ZResponseVariables.optional(),
   ttc: ZResponseTtcInput.optional(),
   // Only what a browser can actually observe, plus `country` and the `latitude`/`longitude` pair when
-  // the host set them explicitly. The
-  // other server-derived keys (`userAgent`, `ipAddress`) stay out on purpose: this is the
-  // renderer-to-queue shape, and the renderer has no business claiming a value the ingest route
-  // derives from the request itself.
+  // the host set them explicitly. The other server-derived keys (`userAgent`, `ipAddress`) stay out
+  // on purpose: this is the renderer-to-queue shape, and the renderer has no business claiming a
+  // value the ingest route derives from the request itself.
   meta: ZAutoCapturedResponseMeta.extend({
     url: z.string().optional(),
     source: z.string().optional(),

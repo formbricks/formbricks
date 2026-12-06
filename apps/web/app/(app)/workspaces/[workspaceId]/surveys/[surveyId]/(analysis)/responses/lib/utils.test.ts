@@ -238,7 +238,9 @@ describe("utils", () => {
       expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("visitUrls");
       // ENG-4001's "Opened by creative" pair arrived the same way.
       expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("openedByCreativeName");
-      expect(RESERVED_COLUMN_ENTRIES).toHaveLength(28);
+      // ENG-7817's latitude/longitude pair too.
+      expect(RESERVED_COLUMN_ENTRIES.map((entry) => entry.name)).toContain("latitude");
+      expect(RESERVED_COLUMN_ENTRIES).toHaveLength(30);
     });
 
     test("today's six columns are still visible by default, and the new ones are not", () => {
