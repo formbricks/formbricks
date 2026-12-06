@@ -210,14 +210,19 @@ export const countLineParts = ({
   return parts;
 };
 
-/** Whether the count box shows its second line, the numbers `countLineParts` gives. */
+/**
+ * Whether the count box shows its second line, the numbers `countLineParts` gives. While the "Include Low
+ * quality responses" checkbox is on screen the line stays, blank when it has nothing to say: ticking the
+ * checkbox then changes the line's text, not the box's height, so the checkbox stays under the pointer.
+ */
 export const hasCountLine = ({
   parts,
+  lowQualityInScope,
 }: {
   parts: readonly TCountLinePart[];
-  /** The Low quality responses the filter reaches, in the file or not. */
+  /** The Low quality responses the filter reaches, in the file or not: the checkbox shows when above 0. */
   lowQualityInScope: number;
-}): boolean => parts.length > 0;
+}): boolean => parts.length > 0 || lowQualityInScope > 0;
 
 export const toggleAdvanced = (
   options: TExportOptions,

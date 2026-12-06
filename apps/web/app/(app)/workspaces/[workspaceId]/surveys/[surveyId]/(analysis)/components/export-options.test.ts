@@ -6,6 +6,7 @@ import {
   excelAlternative,
   excelVerdictForSelection,
   exportFileExtension,
+  hasCountLine,
   isExcelBlocked,
   isExcelTooLarge,
   isExportReady,
@@ -222,6 +223,25 @@ describe("countLineParts", () => {
     expect(countLineParts({ scope: { responseIds: ["a"] }, lowQualityLeftOut: 0, total: 9 })[0]).toEqual({
       key: "selection",
     });
+  });
+});
+
+describe("hasCountLine", () => {
+  test("ticking Include Low quality keeps the second line, so the controls below it stay put", () => {
+    const scope = {};
+    const leftOut = countLineParts({ scope, lowQualityLeftOut: 2, total: 5 });
+    const included = countLineParts({ scope, lowQualityLeftOut: 0, total: 5 });
+    expect(hasCountLine({ parts: leftOut, lowQualityInScope: 2 })).toBe(true);
+    expect(hasCountLine({ parts: included, lowQualityInScope: 2 })).toBe(true);
+  });
+
+  test("no line when nothing needs explaining and there is no Low quality checkbox", () => {
+    expect(hasCountLine({ parts: [], lowQualityInScope: 0 })).toBe(false);
+  });
+
+  test("a filter or a selection has its line either way", () => {
+    const parts = countLineParts({ scope: { filter: { finished: true } }, lowQualityLeftOut: 0, total: 9 });
+    expect(hasCountLine({ parts, lowQualityInScope: 0 })).toBe(true);
   });
 });
 
