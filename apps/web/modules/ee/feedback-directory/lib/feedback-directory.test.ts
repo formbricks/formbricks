@@ -29,6 +29,7 @@ vi.mock("@formbricks/database", () => {
     feedbackDirectory: {
       findMany: vi.fn(),
       findUnique: vi.fn(),
+      findFirst: vi.fn().mockResolvedValue({ knowledgeGraphId: "graph-1" }),
       create: vi.fn(),
       update: vi.fn(),
     },
@@ -38,10 +39,14 @@ vi.mock("@formbricks/database", () => {
     },
     workspace: {
       count: vi.fn(),
+      findMany: vi.fn(async (args: { where: { id: { in: string[] } } }) =>
+        args.where.id.in.map((id) => ({ id, knowledgeGraphId: "graph-1" }))
+      ),
     },
     feedbackSource: {
       count: vi.fn().mockResolvedValue(0),
     },
+    $queryRaw: vi.fn().mockResolvedValue([{ id: "organization" }]),
     $transaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb(prismaMock)),
   };
   return { prisma: prismaMock };
@@ -94,6 +99,15 @@ const makeForeignKeyError = (constraintName: string): PrismaClientKnownRequestEr
 describe("FeedbackDirectory Service", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: mockOrganizationId }]);
+    vi.mocked(prisma.workspace.findMany, { partial: true, deep: true }).mockImplementation(async (args) => {
+      const filter = args?.where?.id;
+      const ids = typeof filter === "object" && filter !== null && Array.isArray(filter.in) ? filter.in : [];
+      return ids.map((id) => ({ id, knowledgeGraphId: "graph-1" }));
+    });
+    vi.mocked(prisma.feedbackDirectory.findFirst, { partial: true }).mockResolvedValue({
+      knowledgeGraphId: "graph-1",
+    });
     vi.mocked(prisma.feedbackDirectory.findUnique, { partial: true, deep: true }).mockResolvedValue(
       mockDirectoryDetailsDbRow
     );
@@ -307,7 +321,6 @@ describe("FeedbackDirectory Service", () => {
     });
 
     test("creates a directory with workspace links", async () => {
-      vi.mocked(prisma.workspace.count).mockResolvedValueOnce(2);
       vi.mocked(prisma.feedbackDirectory.create).mockResolvedValueOnce({
         id: mockDirectoryId,
       } as Awaited<ReturnType<typeof prisma.feedbackDirectory.create>>);
@@ -318,13 +331,11 @@ describe("FeedbackDirectory Service", () => {
       ]);
 
       expect(result).toBe(mockDirectoryId);
-      expect(prisma.workspace.count).toHaveBeenCalledWith({
-        where: { id: { in: [mockWorkspaceId1, mockWorkspaceId2] }, organizationId: mockOrganizationId },
-      });
       expect(prisma.feedbackDirectory.create).toHaveBeenCalledWith({
         data: {
           name: "With Workspaces",
           organizationId: mockOrganizationId,
+          knowledgeGraphId: "graph-1",
           workspaces: {
             create: [{ workspaceId: mockWorkspaceId1 }, { workspaceId: mockWorkspaceId2 }],
           },
@@ -341,7 +352,7 @@ describe("FeedbackDirectory Service", () => {
     });
 
     test("throws InvalidInputError when workspaceIds belong to different org", async () => {
-      vi.mocked(prisma.workspace.count).mockResolvedValueOnce(0);
+      vi.mocked(prisma.workspace.findMany).mockResolvedValueOnce([]);
 
       await expect(
         createFeedbackDirectory(mockOrganizationId, "Bad Workspaces", [mockWorkspaceId1])
@@ -349,7 +360,6 @@ describe("FeedbackDirectory Service", () => {
     });
 
     test("throws InvalidInputError when a workspace is already assigned to another active directory", async () => {
-      vi.mocked(prisma.workspace.count).mockResolvedValueOnce(1);
       vi.mocked(prisma.feedbackDirectoryWorkspace.findFirst).mockResolvedValueOnce({
         workspaceId: mockWorkspaceId1,
       } as Awaited<ReturnType<typeof prisma.feedbackDirectoryWorkspace.findFirst>>);
@@ -369,7 +379,6 @@ describe("FeedbackDirectory Service", () => {
     });
 
     test("allows creation when workspace is only assigned to archived directory", async () => {
-      vi.mocked(prisma.workspace.count).mockResolvedValueOnce(1);
       vi.mocked(prisma.feedbackDirectoryWorkspace.findFirst).mockResolvedValueOnce(null);
       vi.mocked(prisma.feedbackDirectory.create).mockResolvedValueOnce({
         id: mockDirectoryId,
@@ -429,7 +438,7 @@ describe("FeedbackDirectory Service", () => {
 
       expect(result).toBe(true);
       expect(prisma.feedbackDirectory.update).toHaveBeenCalledWith({
-        where: { id: mockDirectoryId },
+        where: { id: mockDirectoryId, organizationId: mockOrganizationId },
         data: { name: "Updated Name" },
       });
     });
@@ -447,7 +456,7 @@ describe("FeedbackDirectory Service", () => {
         where: { feedbackDirectoryId: mockDirectoryId },
       });
       expect(prisma.feedbackDirectory.update).toHaveBeenCalledWith({
-        where: { id: mockDirectoryId },
+        where: { id: mockDirectoryId, organizationId: mockOrganizationId },
         data: { isArchived: true },
       });
     });
@@ -480,7 +489,7 @@ describe("FeedbackDirectory Service", () => {
         select: { workspaceId: true },
       });
       expect(prisma.feedbackDirectory.update).toHaveBeenCalledWith({
-        where: { id: mockDirectoryId },
+        where: { id: mockDirectoryId, organizationId: mockOrganizationId },
         data: { isArchived: false },
       });
     });

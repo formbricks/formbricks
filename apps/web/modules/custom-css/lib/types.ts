@@ -5,4 +5,9 @@ import type { Workspace } from "@formbricks/database/prisma-browser";
  * to ~400 KB). The general workspace getters omit them so they never reach the browser; Custom CSS is
  * read through `getWorkspaceCustomCssRecord` instead (ENG-2949).
  */
-export type TWorkspaceWithoutCustomCss = Omit<Workspace, "customCss" | "customCssPrevious">;
+// Knowledge Graph identity is read through its own authorized settings/context operation. Existing
+// presentation objects (including survey authoring) do not gain that unrelated required property.
+export type TWorkspaceWithoutCustomCss = Omit<
+  Workspace,
+  "customCss" | "customCssPrevious" | "knowledgeGraphId"
+>;

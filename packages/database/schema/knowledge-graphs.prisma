@@ -1,0 +1,35 @@
+/// Organization-owned business context. A revision is a complete snapshot, never a partial import.
+model KnowledgeGraph {
+  id             String                   @id @default(cuid())
+  createdAt      DateTime                 @default(now()) @map(name: "created_at")
+  updatedAt      DateTime                 @updatedAt @map(name: "updated_at")
+  organizationId String
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  revision       Int                      @default(1)
+  document       Json                     @default("{\"schemaVersion\":1,\"sections\":[]}")
+  isDefault      Boolean                  @default(false)
+  creationKey    String?
+  creationHash   String?
+  archivedAt     DateTime?
+  revisions      KnowledgeGraphRevision[]
+  workspaces     Workspace[]
+  datasets       FeedbackDirectory[]
+  // One default per organization uses a partial unique index in the migration.
+
+  @@unique([id, organizationId])
+  @@unique([organizationId, name])
+  @@unique([organizationId, creationKey])
+  @@index([organizationId, archivedAt])
+}
+
+/// Immutable context versions, including the initial empty graph. Written in the graph transaction.
+model KnowledgeGraphRevision {
+  graphId   String
+  graph     KnowledgeGraph @relation(fields: [graphId], references: [id], onDelete: Cascade)
+  revision  Int
+  createdAt DateTime       @default(now()) @map(name: "created_at")
+  document  Json
+
+  @@id([graphId, revision])
+}

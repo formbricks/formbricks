@@ -11,6 +11,16 @@ export type OnlineIndex = Readonly<{
 }>;
 
 export const ONLINE_INDEXES: readonly OnlineIndex[] = [
+  {
+    name: "Workspace_knowledgeGraphId_organizationId_idx",
+    table: "Workspace",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
+  {
+    name: "FeedbackDirectory_knowledgeGraphId_organizationId_idx",
+    table: "FeedbackDirectory",
+    columns: ["knowledgeGraphId", "organizationId"],
+  },
   { name: "Response_created_at_id_idx", table: "Response", columns: ["created_at", "id"] },
   {
     name: "Response_surveyId_created_at_id_idx",

@@ -22,6 +22,7 @@ const baseWorkspace: Workspace = {
   updatedAt: new Date(),
   legacyEnvironmentId: null,
   contactDirectoryId: null,
+  knowledgeGraphId: "knowledge-graph-1",
   name: "Workspace 1",
   organizationId: "org1",
   styling: { allowStyleOverwrite: true },

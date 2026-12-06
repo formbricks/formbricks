@@ -10,6 +10,7 @@ import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types"
  * This feeds the editor's client state on every tab-focus refetch; the CSS editor reads it through
  * `getWorkspaceCustomCssRecord` instead.
  */
+// Knowledge Graph context belongs to Topics & Subtopics, not survey authoring or its refresh payload.
 export type TEditorWorkspace = TWorkspaceWithoutCustomCss;
 
 export const getWorkspace = reactCache(async (workspaceId: string): Promise<TEditorWorkspace | null> => {
@@ -18,7 +19,7 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<TEdi
       where: {
         id: workspaceId,
       },
-      omit: { customCss: true, customCssPrevious: true },
+      omit: { customCss: true, customCssPrevious: true, knowledgeGraphId: true },
     });
 
     return workspacePrisma;

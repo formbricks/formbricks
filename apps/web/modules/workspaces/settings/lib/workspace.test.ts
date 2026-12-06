@@ -31,6 +31,7 @@ const baseWorkspace = {
   organizationId: "org1",
   legacyEnvironmentId: null,
   contactDirectoryId: null,
+  knowledgeGraphId: "knowledge-graph-1",
   languages: [],
   recontactDays: 0,
   linkSurveyBranding: false,
@@ -46,7 +47,12 @@ const baseWorkspace = {
   customHeadScripts: null,
   customCss: null,
   customCssPrevious: null,
-} satisfies TWorkspace & { customCss: null; customCssPrevious: null; contactDirectoryId: null };
+} satisfies TWorkspace & {
+  customCss: null;
+  customCssPrevious: null;
+  contactDirectoryId: null;
+  knowledgeGraphId: string;
+};
 
 vi.mock("@formbricks/database", () => ({
   prisma: {

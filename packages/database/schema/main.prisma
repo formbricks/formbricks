@@ -797,6 +797,9 @@ model Workspace {
   legacyEnvironmentId         String?                      @unique
   organization                Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   organizationId              String
+  /// The insert trigger supplies the organization's default for old and new writers.
+  knowledgeGraphId            String                       @default(dbgenerated())
+  knowledgeGraph              KnowledgeGraph               @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
   /// [Styling]
   styling                     Json                         @default("{\"allowStyleOverwrite\":true}")
   /// [WorkspaceConfig]
@@ -846,6 +849,7 @@ model Workspace {
   mcpGrants            McpGrantWorkspace[]
 
   @@unique([organizationId, name])
+  @@index([knowledgeGraphId, organizationId])
   // Built concurrently after the migrations (ONLINE_INDEXES in packages/database/src/scripts/online-indexes.ts).
   @@index([contactDirectoryId])
 }
@@ -878,6 +882,7 @@ model Organization {
   teams                 Team[]
   apiKeys               ApiKey[]
   feedbackDirectories   FeedbackDirectory[]
+  knowledgeGraphs       KnowledgeGraph[]
   contactDirectories    ContactDirectory[]
   retentionPolicies     RetentionPolicy[]
   retentionExemptions   RetentionExemption[]
@@ -2305,6 +2310,9 @@ model FeedbackDirectory {
   name                   String
   isArchived             Boolean                            @default(false)
   organizationId         String
+  /// Retained when the dataset loses its last workspace; defaults only on creation.
+  knowledgeGraphId       String                             @default(dbgenerated())
+  knowledgeGraph         KnowledgeGraph                     @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
   organization           Organization                       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   workspaces             FeedbackDirectoryWorkspace[]
   feedbackSources        FeedbackSource[]
@@ -2315,6 +2323,7 @@ model FeedbackDirectory {
   viewerAccessConditions FeedbackDirectoryViewerCondition[]
 
   @@unique([organizationId, name])
+  @@index([knowledgeGraphId, organizationId])
 }
 
 enum DashboardViewerAccessJoin {
