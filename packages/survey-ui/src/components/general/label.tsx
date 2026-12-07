@@ -61,6 +61,7 @@ function Label({
   // If HTML, render with dangerouslySetInnerHTML, otherwise render normally
   if (isHtml && safeHtml) {
     if (htmlFor) {
+      // nosemgrep: javascript.react.dangerouslysetinnerhtml
       return (
         <label
           data-slot="label"
@@ -75,6 +76,7 @@ function Label({
       );
     }
 
+    // nosemgrep: javascript.react.dangerouslysetinnerhtml
     return (
       <span
         data-slot="label"

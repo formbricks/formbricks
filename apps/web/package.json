@@ -129,7 +129,7 @@
     "csv-parse": "7.0.3",
     "date-fns": "catalog:",
     "disposable-email-domains": "1.0.62",
-    "dompurify": "3.4.17",
+    "dompurify": "3.5.0",
     "fflate": "0.8.3",
     "framer-motion": "12.35.2",
     "get-nonce": "catalog:",

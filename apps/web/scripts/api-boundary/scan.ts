@@ -2,6 +2,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import ts from "typescript";
+import { isFixtureDir } from "@formbricks/config-oxlint/fixture-dirs";
 
 /**
  * Static scans behind the API boundary guard (`api-boundary.test.ts`) and the internal route inventory
@@ -17,13 +18,19 @@ const OPENAPI_BUNDLE = join(REPO_ROOT, "docs/api-v3-reference/openapi.yml");
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 const SKIPPED_DIRECTORIES = new Set(["node_modules", ".next", "playwright", "coverage", "dist"]);
+/**
+ * Lint regression tests write throwaway `oxlint-fixtures-*` directories into apps/web and delete them while
+ * this scan may be running: walking into one reads paths that vanish mid-scan, and its snippets are not app
+ * code anyway (ENG-7802).
+ */
+const isSkippedDirectory = (name: string) => SKIPPED_DIRECTORIES.has(name) || isFixtureDir(name);
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
 const walk = (directory: string, files: string[] = []): string[] => {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(join(directory, entry.name), files);
+      if (!isSkippedDirectory(entry.name)) walk(join(directory, entry.name), files);
     } else if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) {
       files.push(join(directory, entry.name));
     }
