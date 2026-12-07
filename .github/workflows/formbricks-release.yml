@@ -222,13 +222,13 @@ jobs:
       - name: Validate Helm update PR app configuration
         if: steps.update.outputs.changed == 'true'
         env:
-          APP_CLIENT_ID: ${{ vars.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
+          APP_CLIENT_ID: ${{ secrets.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
           APP_PRIVATE_KEY: ${{ secrets.HELM_APP_VERSION_PR_APP_PRIVATE_KEY }}
         run: |
           set -euo pipefail
 
           if [[ -z "$APP_CLIENT_ID" || -z "$APP_PRIVATE_KEY" ]]; then
-            echo "::error::Configure HELM_APP_VERSION_PR_APP_CLIENT_ID as a repository variable and HELM_APP_VERSION_PR_APP_PRIVATE_KEY as a repository secret."
+            echo "::error::Configure HELM_APP_VERSION_PR_APP_CLIENT_ID and HELM_APP_VERSION_PR_APP_PRIVATE_KEY as repository secrets."
             exit 1
           fi
 
@@ -237,7 +237,7 @@ jobs:
         if: steps.update.outputs.changed == 'true'
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
-          client-id: ${{ vars.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
+          client-id: ${{ secrets.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
           private-key: ${{ secrets.HELM_APP_VERSION_PR_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
