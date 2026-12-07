@@ -41,7 +41,7 @@ export { getDateFnsLocale } from "@/lib/locale";
 export { FB_PART, FB_PART_ATTRIBUTE, FB_PARTS, type TFbPart } from "@/lib/parts";
 export { SurveyPortalContainerContext } from "@/lib/portal-container";
 export { sanitizeSurveyHtml, stripInlineStyles } from "@/lib/utils";
-export { isSafeMediaUrl } from "@/lib/video";
+export { asSafeMediaUrl, getVideoUrlWithParams, isSafeMediaUrl } from "@/lib/video";
 export { isSafeLinkUrl } from "@/lib/url";
 export {
   PictureSelect,
