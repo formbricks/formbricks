@@ -137,8 +137,10 @@ const sizeOf = (state: TPlanningState, element: TRecord | undefined): number => 
   if (!element) return 0;
   const known = typeof element.id === "string" ? state.sizes.get(element.id) : undefined;
   if (known !== undefined) return known;
+  // Each copy repeats the option in its show-if too, which names its id a second time: charge that
+  // copy of the id as well, so a long option id cannot ride in uncharged.
   const size = getCopyableOptions(element).reduce(
-    (total, option) => total + JSON.stringify(option).length,
+    (total, option) => total + JSON.stringify(option).length + option.id.length,
     0
   );
   if (typeof element.id === "string") state.sizes.set(element.id, size);

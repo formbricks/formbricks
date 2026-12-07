@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { OperationNotAllowedError } from "@formbricks/types/errors";
 import { requireV3WorkspaceAccess } from "@/app/api/v3/lib/auth";
 import { applyV3OperationRateLimit } from "@/app/api/v3/lib/operation-rate-limit";
-import { problemTooManyRequests } from "@/app/api/v3/lib/response";
+import { problemForbidden, problemTooManyRequests } from "@/app/api/v3/lib/response";
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertOrganizationAIConfigured } from "@/lib/ai/service";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
@@ -143,6 +143,18 @@ describe("importV3SurveyText (ENG-7264)", () => {
     );
     expect(response.status).toBe(403);
     expect(openSurveyImportUpload).not.toHaveBeenCalled();
+  });
+
+  test("stops at a workspace the caller cannot write before the AI gate, the slot or a read", async () => {
+    const denial = problemForbidden("req_1", "You are not authorized to access this resource", "/api/mcp");
+    vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(denial);
+
+    const response = await run();
+
+    expect(response).toBe(denial);
+    expect(assertOrganizationAIConfigured).not.toHaveBeenCalled();
+    expect(openSurveyImportUpload).not.toHaveBeenCalled();
+    expect(runDocumentImport).not.toHaveBeenCalled();
   });
 
   test("returns the draft, its report and the create's verdict, and frees its slot", async () => {
