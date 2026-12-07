@@ -1,3 +1,6 @@
+/**
+ * @vitest-environment jsdom
+ */
 import { act, renderHook } from "@testing-library/react";
 import { useController, useForm } from "react-hook-form";
 import { describe, expect, test } from "vitest";
