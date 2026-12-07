@@ -264,7 +264,10 @@ overrides:
   # GHSA-p98j-92pf-mc4p / GHSA-6688-9rhm-gjv2: IN_PLACE sanitization leaves executable removed roots.
   # ENG-6676 / GHSA-cg2g-xh64-v4q7, GHSA-mrv2-3pqr-j5jr and GHSA-c6gr-qvv4-5v3f: SAFE_FOR_TEMPLATES,
   # IN_PLACE-hook and XHTML-mode findings (none reachable with our configs); patched in 3.4.17.
-  dompurify: 3.4.17
+  # GHSA-qm7q-q8h9-jg8q (CVE-2026-140391) and GHSA-hrxw-jjj6-2g2j (CVE-2026-144292): SAFE_FOR_TEMPLATES
+  # can be bypassed when sanitized output is reparsed; patched in 3.4.18 and 3.5.0. We never set
+  # SAFE_FOR_TEMPLATES, so it is not reachable in our own code. 3.5.0 is the lowest version with both fixes.
+  dompurify: 3.5.0
   # GHSA-gh4j-gqv2-49f6 + GHSA-jp2q-39xq-3w4g are patched in 5.7.0, but 5.7.0 and 5.7.1 reject
   # entity names starting with "#", and @aws-sdk/xml-builder registers "#xD"/"#10" on its parser —
   # which threw on every XML-parsed S3 response and silently disabled storage prefix cleanup
