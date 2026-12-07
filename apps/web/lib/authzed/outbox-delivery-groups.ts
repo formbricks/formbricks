@@ -7,6 +7,7 @@ import { readDashboardIdsSelectedByGrants } from "./dashboard-source";
 import { reconcileFeedbackDirectoryRelationships } from "./feedback-directory";
 import { reconcileKnowledgeGraphRelationships } from "./knowledge-graph";
 import { reconcileKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key";
+import { reconcileKnowledgeGraphMcpRelationships } from "./knowledge-graph-mcp";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import {
   deleteOrganizationRelationships,
@@ -187,6 +188,13 @@ export const buildDeliveryGroups = (grouped: TGroupedEvents): ReadonlyArray<TDel
   ): ReadonlyArray<TAuthzedOutboxEvent> => targetTypes.flatMap((type) => [...(grouped.get(type) ?? [])]);
 
   const groups: ReadonlyArray<TDeliveryGroup> = [
+    {
+      events: collect("knowledge_graph_mcp"),
+      run: (events) =>
+        runChunkedProjection(reconcileKnowledgeGraphMcpRelationships, {
+          grantIds: events.map(({ primaryId }) => primaryId),
+        }),
+    },
     {
       events: collect("knowledge_graph_api_key"),
       run: (events) =>

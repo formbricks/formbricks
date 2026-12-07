@@ -1,30 +1,27 @@
-/// Better Auth 1.7 (ENG-2343): a protected resource the authorization server issues tokens for, with
-/// its own token lifetimes, scope allow-list and claims. Replaces the flat `validAudiences` option —
-/// a token is now bound to the resource it was approved for instead of to a static allow-list.
-/// `identifier` is the RFC 8707 `resource` value and is the natural key other rows point at.
 /// What one user allows one MCP client to do (GLOSSARY.md "Grant", ADR-0041): its organization & workspace
 /// access and an access level per permission. One per OAuth connection, keyed by user and client rather
 /// than by `oauthConsent` row, because the provider can write duplicate consent rows for one connection
 /// and settles them later. Every MCP request reads it; without one the request is refused. The client's
 /// OAuth scopes stay on the consent and cap it.
 model McpGrant {
-  id            String                 @id @default(cuid())
-  createdAt     DateTime               @default(now()) @map(name: "created_at")
-  updatedAt     DateTime               @updatedAt @map(name: "updated_at")
-  userId        String
-  user          User                   @relation(fields: [userId], references: [id], onDelete: Cascade)
-  clientId      String
-  client        oauthClient            @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
+  id                   String                    @id @default(cuid())
+  createdAt            DateTime                  @default(now()) @map(name: "created_at")
+  updatedAt            DateTime                  @updatedAt @map(name: "updated_at")
+  userId               String
+  user                 User                      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId             String
+  client               oauthClient               @relation(fields: [clientId], references: [clientId], onDelete: Cascade)
   /// Which organizations and workspaces the grant reaches (ENG-7153): All access, only the organizations
   /// in `organizations` (and every workspace in them, later ones included), or only the workspaces in
   /// `workspaces`. Enforced in SpiceDB through `can()` (ADR-0042); a value no row backs reaches nothing.
-  access        McpGrantAccess         @default(all)
+  access               McpGrantAccess            @default(all)
   /// The access level per permission of `apps/web/modules/mcp/permissions.ts`: `{ "surveys": "write" }`.
   /// A permission that is absent has No access.
-  permissions   Json                   @default("{}")
+  permissions          Json                      @default("{}")
   /// The selections behind `organizations` and `workspaces` access (ENG-7153).
-  organizations McpGrantOrganization[]
-  workspaces    McpGrantWorkspace[]
+  organizations        McpGrantOrganization[]
+  workspaces           McpGrantWorkspace[]
+  knowledgeGraphAccess McpKnowledgeGraphAccess[]
 
   @@unique([userId, clientId])
   @@index([clientId])

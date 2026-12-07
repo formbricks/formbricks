@@ -16,6 +16,7 @@ model KnowledgeGraph {
   workspaces     Workspace[]
   datasets       FeedbackDirectory[]
   apiKeyGrants   ApiKeyKnowledgeGraphGrant[]
+  mcpGrants      McpKnowledgeGraphGrant[]
   // One default per organization uses a partial unique index in the migration.
 
   @@unique([id, organizationId])
@@ -62,5 +63,33 @@ model ApiKeyKnowledgeGraphGrant {
   graph          KnowledgeGraph                @relation(fields: [graphId, organizationId], references: [id, organizationId], onDelete: Cascade)
 
   @@id([apiKeyId, graphId])
+  @@index([graphId, organizationId])
+}
+
+/// A user's OAuth connection has independently issued graph access in each organization.
+/// Organization/workspace selections and generic tool permissions never populate this authority.
+model McpKnowledgeGraphAccess {
+  grantId        String
+  organizationId String
+  grant          McpGrant                 @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  updatedAt      DateTime                 @updatedAt
+  canCreate      Boolean                  @default(false)
+  grants         McpKnowledgeGraphGrant[]
+
+  @@id([grantId, organizationId])
+  @@index([organizationId])
+}
+
+/// Reach restriction only: a request must also satisfy its user's current graph permission.
+model McpKnowledgeGraphGrant {
+  grantId        String
+  organizationId String
+  graphId        String
+  permission     KnowledgeGraphGrantPermission
+  access         McpKnowledgeGraphAccess       @relation(fields: [grantId, organizationId], references: [grantId, organizationId], onDelete: Cascade)
+  graph          KnowledgeGraph                @relation(fields: [graphId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@id([grantId, graphId])
   @@index([graphId, organizationId])
 }

@@ -1,11 +1,11 @@
 import "server-only";
 import type { Prisma } from "@formbricks/database/prisma";
 import { AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
-import { readKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key-observation";
 import {
   expectedKnowledgeGraphApiKeyRelationships,
   readKnowledgeGraphApiKeySnapshot,
 } from "./knowledge-graph-api-key-source";
+import { readKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-credential-observation";
 import {
   deleteLostKnowledgeGraphCredentialRelationshipsBeforeCommit,
   knowledgeGraphRelationshipKey,

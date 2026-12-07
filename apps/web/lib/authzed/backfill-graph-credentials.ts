@@ -3,7 +3,7 @@ import { findUnprojectedSourceRefs, summarizeObservation } from "./backfill-diff
 import type { TAuthzedSourceRef } from "./backfill-diff";
 import type { TAuthzedOrganizationSource } from "./backfill-source";
 import type { TAuthzedClient, TAuthzedRelationship } from "./client";
-import { readKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key-observation";
+import { readKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-credential-observation";
 import { forEachRelationshipPage } from "./relationship-reads";
 
 /**

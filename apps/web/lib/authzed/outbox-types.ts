@@ -9,6 +9,7 @@ export const AUTHZED_OUTBOX_TARGET_TYPES = [
   "feedback_directory_assignment",
   "knowledge_graph",
   "knowledge_graph_api_key",
+  "knowledge_graph_mcp",
   "knowledge_graph_organization",
   "mcp_grant",
   "membership",

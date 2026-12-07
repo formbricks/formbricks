@@ -4,12 +4,18 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import {
-  KNOWLEDGE_GRAPH_CREDENTIAL_SAVE_TIMEOUT_MS,
-  deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit,
-  reconcileKnowledgeGraphApiKeyRelationships,
-} from "@/lib/authzed/knowledge-graph-api-key";
+import { KNOWLEDGE_GRAPH_CREDENTIAL_SAVE_TIMEOUT_MS } from "@/lib/authzed/knowledge-graph-credential-timeouts";
 import { validateInputs } from "@/lib/utils/validate";
+import {
+  type TGraphCredential,
+  countOtherGraphCredentials,
+  findGraphCredential,
+  narrowGraphCredentialBeforeCommit,
+  projectGraphCredentialAfterCommit,
+  readGraphCredentialAccessRow,
+  readGraphCredentialGrantPage,
+  writeGraphCredentialAccess,
+} from "./credential-access-repository";
 import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError, knowledgeGraphInputError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
@@ -35,10 +41,16 @@ const ZCredentialAccess = z
   );
 
 const ZGrantCursor = z
-  .object({ organizationId: ZId, apiKeyId: ZId, afterGraphId: ZId, updatedAt: z.string().datetime() })
+  .object({
+    organizationId: ZId,
+    credentialId: ZId,
+    credentialType: z.enum(["apiKey", "mcpGrant"]),
+    afterGraphId: ZId,
+    updatedAt: z.string().datetime(),
+  })
   .strict();
 
-const readCursor = (cursor: unknown, organizationId: string, apiKeyId: string) => {
+const readCursor = (cursor: unknown, organizationId: string, credential: TGraphCredential) => {
   if (cursor === null) return undefined;
   const encoded = z
     .string()
@@ -55,7 +67,12 @@ const readCursor = (cursor: unknown, organizationId: string, apiKeyId: string) =
     throw new InvalidInputError("Invalid Knowledge Graph credential cursor");
   }
   const parsed = ZGrantCursor.safeParse(value);
-  if (!parsed.success || parsed.data.organizationId !== organizationId || parsed.data.apiKeyId !== apiKeyId) {
+  if (
+    !parsed.success ||
+    parsed.data.organizationId !== organizationId ||
+    parsed.data.credentialId !== credential.id ||
+    parsed.data.credentialType !== credential.type
+  ) {
     throw new InvalidInputError("Invalid Knowledge Graph credential cursor");
   }
   return parsed.data;
@@ -64,23 +81,21 @@ const readCursor = (cursor: unknown, organizationId: string, apiKeyId: string) =
 const readAccess = async (
   db: Prisma.TransactionClient,
   organizationId: string,
-  apiKeyId: string,
+  credential: TGraphCredential,
   cursor?: z.infer<typeof ZGrantCursor>
 ) => {
-  const row = await db.apiKeyKnowledgeGraphAccess.findUnique({
-    where: { apiKeyId_organizationId: { apiKeyId, organizationId } },
-    select: { canCreate: true, updatedAt: true },
-  });
+  const row = await readGraphCredentialAccessRow(db, organizationId, credential);
   if (cursor && cursor.updatedAt !== row?.updatedAt.toISOString()) {
     throw new KnowledgeGraphConflictError("Credential graph access changed; reload its current version");
   }
   const page = row
-    ? await db.apiKeyKnowledgeGraphGrant.findMany({
-        where: { apiKeyId, organizationId, ...(cursor ? { graphId: { gt: cursor.afterGraphId } } : {}) },
-        select: { graphId: true, permission: true },
-        orderBy: { graphId: "asc" },
-        take: KNOWLEDGE_GRAPH_LIMITS.credentialReadPage + 1,
-      })
+    ? await readGraphCredentialGrantPage(
+        db,
+        organizationId,
+        credential,
+        KNOWLEDGE_GRAPH_LIMITS.credentialReadPage + 1,
+        cursor?.afterGraphId
+      )
     : [];
   const grants = page.slice(0, KNOWLEDGE_GRAPH_LIMITS.credentialReadPage);
   const nextCursor =
@@ -88,7 +103,8 @@ const readAccess = async (
       ? Buffer.from(
           JSON.stringify({
             organizationId,
-            apiKeyId,
+            credentialId: credential.id,
+            credentialType: credential.type,
             afterGraphId: grants[grants.length - 1].graphId,
             updatedAt: row.updatedAt.toISOString(),
           })
@@ -98,33 +114,36 @@ const readAccess = async (
 };
 
 /** Storage boundary: the session-only operation authorizes the issuer, then every query retains its org scope. */
-export const getApiKeyKnowledgeGraphAccess = async (
+const getGraphCredentialAccess = async (
   organizationId: string,
-  apiKeyId: string,
+  credential: TGraphCredential,
   cursor: unknown = null
 ) => {
-  validateInputs([organizationId, ZId], [apiKeyId, ZId]);
-  const decodedCursor = readCursor(cursor, organizationId, apiKeyId);
+  validateInputs([organizationId, ZId], [credential.id, ZId]);
+  if (credential.type === "mcpGrant") validateInputs([credential.userId, ZId]);
+  const decodedCursor = readCursor(cursor, organizationId, credential);
   return prisma.$transaction(
     async (tx) => {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
-      const key = await tx.apiKey.findFirst({
-        where: { id: apiKeyId, organizationId },
-        select: { id: true },
-      });
-      if (!key) throw new ResourceNotFoundError("API key", apiKeyId);
-      return readAccess(tx, organizationId, apiKeyId, decodedCursor);
+      if (!(await findGraphCredential(tx, organizationId, credential, false))) {
+        throw new ResourceNotFoundError(
+          credential.type === "apiKey" ? "API key" : "MCP connection",
+          credential.id
+        );
+      }
+      return readAccess(tx, organizationId, credential, decodedCursor);
     },
     { isolationLevel: "RepeatableRead" }
   );
 };
 
-export const setApiKeyKnowledgeGraphAccess = async (
+const setGraphCredentialAccess = async (
   organizationId: string,
-  apiKeyId: string,
+  credential: TGraphCredential,
   input: unknown
 ) => {
-  validateInputs([organizationId, ZId], [apiKeyId, ZId]);
+  validateInputs([organizationId, ZId], [credential.id, ZId]);
+  if (credential.type === "mcpGrant") validateInputs([credential.userId, ZId]);
   const parsed = ZCredentialAccess.safeParse(input);
   if (!parsed.success)
     throw knowledgeGraphInputError(parsed.error, "Invalid Knowledge Graph credential grants or update token");
@@ -135,11 +154,13 @@ export const setApiKeyKnowledgeGraphAccess = async (
   const result = await prisma.$transaction(
     async (tx) => {
       await lockKnowledgeGraphOrganization(tx, organizationId);
-      const keys = await tx.$queryRaw<{ id: string }[]>`
-      SELECT "id" FROM "ApiKey" WHERE "id"=${apiKeyId} AND "organizationId"=${organizationId} FOR UPDATE
-    `;
-      if (keys.length === 0) throw new ResourceNotFoundError("API key", apiKeyId);
-      const current = await readAccess(tx, organizationId, apiKeyId);
+      if (!(await findGraphCredential(tx, organizationId, credential, true))) {
+        throw new ResourceNotFoundError(
+          credential.type === "apiKey" ? "API key" : "MCP connection",
+          credential.id
+        );
+      }
+      const current = await readAccess(tx, organizationId, credential);
       const canCreate = parsed.data.canCreate ?? current.canCreate;
       const sameGrants =
         requestedGrants === undefined ||
@@ -151,7 +172,7 @@ export const setApiKeyKnowledgeGraphAccess = async (
               grant.permission === requestedGrants[index].permission
           ));
       if (current.canCreate === canCreate && sameGrants) {
-        await deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit(tx, apiKeyId);
+        await narrowGraphCredentialBeforeCommit(tx, credential);
         return current;
       }
       if (
@@ -171,38 +192,42 @@ export const setApiKeyKnowledgeGraphAccess = async (
           "Every selected Knowledge Graph must be active and belong to this organization"
         );
       }
-      const counts = await tx.apiKeyKnowledgeGraphGrant.groupBy({
-        by: ["graphId"],
-        where: { organizationId, graphId: { in: graphIds }, apiKeyId: { not: apiKeyId } },
-        _count: { _all: true },
-      });
-      if (counts.some((count) => count._count._all >= KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph)) {
+      const counts = await countOtherGraphCredentials(tx, organizationId, credential, graphIds);
+      if (counts.some((count) => count >= KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph)) {
         throw new KnowledgeGraphLimitError(
           `A Knowledge Graph supports at most ${KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph} credential grants`
         );
       }
       const updatedAt = new Date(Math.max(Date.now(), (current.updatedAt?.getTime() ?? 0) + 1));
-      await tx.apiKeyKnowledgeGraphAccess.upsert({
-        where: { apiKeyId_organizationId: { apiKeyId, organizationId } },
-        create: { apiKeyId, organizationId, canCreate, updatedAt },
-        update: { canCreate, updatedAt },
-      });
-      if (requestedGrants) {
-        await tx.apiKeyKnowledgeGraphGrant.deleteMany({ where: { apiKeyId, organizationId } });
-        await tx.apiKeyKnowledgeGraphGrant.createMany({
-          data: requestedGrants.map(({ graphId, permission }) => ({
-            apiKeyId,
-            organizationId,
-            graphId,
-            permission,
-          })),
-        });
-      }
-      await deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit(tx, apiKeyId);
-      return readAccess(tx, organizationId, apiKeyId);
+      await writeGraphCredentialAccess(tx, organizationId, credential, canCreate, updatedAt, requestedGrants);
+      await narrowGraphCredentialBeforeCommit(tx, credential);
+      return readAccess(tx, organizationId, credential);
     },
     { timeout: KNOWLEDGE_GRAPH_CREDENTIAL_SAVE_TIMEOUT_MS }
   );
-  await reconcileKnowledgeGraphApiKeyRelationships({ apiKeyIds: [apiKeyId] });
+  await projectGraphCredentialAfterCommit(credential);
   return result;
 };
+
+export const getApiKeyKnowledgeGraphAccess = (
+  organizationId: string,
+  apiKeyId: string,
+  cursor: unknown = null
+) => getGraphCredentialAccess(organizationId, { type: "apiKey", id: apiKeyId }, cursor);
+
+export const setApiKeyKnowledgeGraphAccess = (organizationId: string, apiKeyId: string, input: unknown) =>
+  setGraphCredentialAccess(organizationId, { type: "apiKey", id: apiKeyId }, input);
+
+export const getMcpKnowledgeGraphAccess = (
+  organizationId: string,
+  userId: string,
+  grantId: string,
+  cursor: unknown = null
+) => getGraphCredentialAccess(organizationId, { type: "mcpGrant", id: grantId, userId }, cursor);
+
+export const setMcpKnowledgeGraphAccess = (
+  organizationId: string,
+  userId: string,
+  grantId: string,
+  input: unknown
+) => setGraphCredentialAccess(organizationId, { type: "mcpGrant", id: grantId, userId }, input);

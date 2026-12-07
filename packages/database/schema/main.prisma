@@ -867,29 +867,30 @@ model Workspace {
 /// @property isAISmartToolsEnabled - Controls access to AI smart tools (e.g. translations) that never touch collected data
 /// @property displayTimeZone - Optional IANA time zone used for human-facing response timestamps (exports, integrations) and for the calendar days behind the analytics date filters (survey summary, charts, dashboards); null means UTC
 model Organization {
-  id                    String                 @id @default(cuid())
-  createdAt             DateTime               @default(now()) @map(name: "created_at")
-  updatedAt             DateTime               @updatedAt @map(name: "updated_at")
-  name                  String
-  memberships           Membership[]
-  workspaces            Workspace[]
-  billing               OrganizationBilling?
+  id                      String                    @id @default(cuid())
+  createdAt               DateTime                  @default(now()) @map(name: "created_at")
+  updatedAt               DateTime                  @updatedAt @map(name: "updated_at")
+  name                    String
+  memberships             Membership[]
+  workspaces              Workspace[]
+  billing                 OrganizationBilling?
   /// [OrganizationWhitelabel]
-  whitelabel            Json                   @default("{}")
-  invites               Invite[]
-  isAISmartToolsEnabled Boolean                @default(false)
-  displayTimeZone       String?
-  teams                 Team[]
-  apiKeys               ApiKey[]
-  feedbackDirectories   FeedbackDirectory[]
-  knowledgeGraphs       KnowledgeGraph[]
-  contactDirectories    ContactDirectory[]
-  retentionPolicies     RetentionPolicy[]
-  retentionExemptions   RetentionExemption[]
-  retentionRuns         RetentionRun[]
-  retentionNotices      RetentionNotice[]
-  mcpGrants             McpGrantOrganization[]
-  memberAttributeKeys   MemberAttributeKey[]
+  whitelabel              Json                      @default("{}")
+  invites                 Invite[]
+  isAISmartToolsEnabled   Boolean                   @default(false)
+  displayTimeZone         String?
+  teams                   Team[]
+  apiKeys                 ApiKey[]
+  feedbackDirectories     FeedbackDirectory[]
+  knowledgeGraphs         KnowledgeGraph[]
+  mcpKnowledgeGraphAccess McpKnowledgeGraphAccess[]
+  contactDirectories      ContactDirectory[]
+  retentionPolicies       RetentionPolicy[]
+  retentionExemptions     RetentionExemption[]
+  retentionRuns           RetentionRun[]
+  retentionNotices        RetentionNotice[]
+  mcpGrants               McpGrantOrganization[]
+  memberAttributeKeys     MemberAttributeKey[]
 }
 
 /// Stores billing and Stripe synchronization data for an organization.
@@ -1325,6 +1326,10 @@ model oauthConsent {
   @@index([userId])
 }
 
+/// Better Auth 1.7 (ENG-2343): a protected resource the authorization server issues tokens for, with
+/// its own token lifetimes, scope allow-list and claims. Replaces the flat `validAudiences` option —
+/// a token is now bound to the resource it was approved for instead of to a static allow-list.
+/// `identifier` is the RFC 8707 `resource` value and is the natural key other rows point at.
 model oauthResource {
   id                            String                @id @default(cuid())
   identifier                    String                @unique
