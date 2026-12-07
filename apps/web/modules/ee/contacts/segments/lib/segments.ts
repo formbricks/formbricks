@@ -511,6 +511,23 @@ const upsertPrivateSegment = async (
 };
 
 /**
+ * ENG-7756: the filters a survey's private segment stores now, for the create that upserts it. Only the
+ * references a write adds are checked (`assertNoAddedPrivateSegmentReferences`), so this is its baseline:
+ * a tree that already nests a private segment stays saveable. `[]` when there is none yet, as for a new one.
+ */
+export const getPrivateSegmentFilters = async (
+  workspaceId: string,
+  directoryId: string | null,
+  surveyId: string
+): Promise<unknown> => {
+  const segment = await prisma.segment.findUnique({
+    where: privateSegmentKey(workspaceId, directoryId, surveyId),
+    select: { filters: true },
+  });
+  return segment?.filters ?? [];
+};
+
+/**
  * ENG-7756: the contact directory `assertNoAddedPrivateSegmentReferences` checked the new segment's filters
  * against — the directory the segment must therefore land in, so the guard and the write can't read
  * different ones. `null` while the workspace had none.

@@ -40,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   getOrganizationIdFromWorkspaceId: vi.fn(),
   getWorkspaceIdFromSurveyId: vi.fn(),
   getSurveyWorkspaceIdMap: vi.fn(),
+  getPrivateSegmentFilters: vi.fn(),
   getSegmentInWorkspace: vi.fn(),
   getOtherWorkspaceSurveyIds: vi.fn(),
   getWorkspaceContactDirectory: vi.fn(),
@@ -91,6 +92,7 @@ vi.mock("@/modules/ee/contacts/segments/lib/segments", () => ({
   deleteSegment: mocks.deleteSegment,
   getExistingWorkspaceSurveyIds: mocks.getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds: mocks.getOtherWorkspaceSurveyIds,
+  getPrivateSegmentFilters: mocks.getPrivateSegmentFilters,
   getSegmentInWorkspace: mocks.getSegmentInWorkspace,
   getSurveyIdsTargetedThroughNesting: mocks.getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace: mocks.getSurveyRefsForWorkspace,
@@ -276,6 +278,7 @@ beforeEach(() => {
   mocks.resolveSurveyActorContext.mockResolvedValue(memberActor);
   mocks.restoreHiddenSegmentSurveyIds.mockImplementation(async (filters: unknown) => filters);
   mocks.getSegmentInWorkspace.mockResolvedValue(storedSegment());
+  mocks.getPrivateSegmentFilters.mockResolvedValue([]);
   mocks.isPrivateSegmentOfHiddenSurvey.mockResolvedValue(false);
   mocks.createSegment.mockResolvedValue(storedSegment());
   mocks.updateSegment.mockResolvedValue(storedSegment({ title: "Renamed" }));
@@ -433,6 +436,24 @@ describe("POST /api/internal/segments", () => {
       DIRECTORY_ID
     );
     expect(mocks.createSegment).not.toHaveBeenCalled();
+  });
+
+  // ENG-7756: a private create upserts the survey's private segment, so the tree it already stores is the
+  // baseline: resending it must not read as adding its references.
+  test("checks a private create against the stored tree it upserts", async () => {
+    const stored = [{ id: "stored", connector: null, resource: FILTERS[0].resource }];
+    mocks.getPrivateSegmentFilters.mockResolvedValueOnce(stored);
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.getPrivateSegmentFilters).toHaveBeenCalledWith(WORKSPACE_ID, DIRECTORY_ID, SURVEY_ID);
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      FILTERS,
+      stored,
+      WORKSPACE_ID,
+      DIRECTORY_ID
+    );
   });
 
   test("creates the segment, audits it and captures it in PostHog", async () => {

@@ -218,6 +218,27 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
     expect(await prisma.segment.count({ where: { title: { startsWith: "Copy of" } } })).toBe(0);
   });
 
+  test("a private create resending a tree that already nests B's private segment stays saveable", async () => {
+    // The survey's own private segment as a save before the rule left it. A create titled with the survey's
+    // id upserts it, so the stored tree is what its references are compared against.
+    const stored = nesting(ids.privateB);
+    await prisma.segment.update({ where: { id: ids.privateA }, data: { filters: stored } });
+
+    const response = await createSegmentOperation({
+      body: ZSegmentCreateBody.parse({
+        workspaceId: ids.workspaceA,
+        title: ids.surveyA,
+        isPrivate: true,
+        surveyId: ids.surveyA,
+        filters: stored,
+      }),
+      ...context(),
+    });
+
+    expect(response.status).toBe(201);
+    expect(await storedFilters(ids.privateA)).toContain(ids.privateB);
+  });
+
   test("a tree that already nests B's private segment stays saveable", async () => {
     const stored = nesting(ids.privateB);
     const segmentId = await insertSharedSegment(stored);

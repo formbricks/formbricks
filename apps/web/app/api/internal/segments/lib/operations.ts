@@ -55,6 +55,7 @@ import {
   deleteSegment,
   getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds,
+  getPrivateSegmentFilters,
   getSegmentInWorkspace,
   getSurveyIdsTargetedThroughNesting,
   getSurveyRefsForWorkspace,
@@ -273,7 +274,13 @@ export async function createSegmentOperation({
       await resolveSurveyActorContext({ type: "user", id: userId }, organizationId)
     );
 
-    await assertNoAddedPrivateSegmentReferences(body.filters, [], workspaceId, directoryId);
+    // ENG-7756: a private create upserts the survey's existing private segment, so only the references it
+    // adds are checked: a stored tree that already nests a private segment stays saveable, as on a save.
+    const storedFilters = body.isPrivate
+      ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
+      : [];
+
+    await assertNoAddedPrivateSegmentReferences(body.filters, storedFilters, workspaceId, directoryId);
 
     segment = await createSegment(
       { ...body, surveyId: body.surveyId ?? "" },
