@@ -13,7 +13,7 @@ const PASSWORD_RESET_PATHS = new Set(["/request-password-reset", "/reset-passwor
  * app's own entry points (`POST /api/internal/password-reset-requests`, `POST /api/internal/password-resets`) correctly blocked.
  *
  * Shaped like the other policy gates in the before hook (ENG-2402): it reads the operator switch itself
- * and carries a stable `code` a client localizes against; the message is display copy.
+ * and carries a stable `code` a caller can match on instead of the English message.
  *
  * ENG-2105.
  */
