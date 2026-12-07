@@ -23,7 +23,8 @@ model Chart {
   config              Json              @default("{}")
   creator             User?             @relation("chartCreatedBy", fields: [createdBy], references: [id], onDelete: SetNull)
   createdBy           String?
-  feedbackDirectory   FeedbackDirectory @relation(fields: [feedbackDirectoryId], references: [id])
+  /// The SQL migration also makes this FK DEFERRABLE INITIALLY DEFERRED so both parent cascades finish before commit.
+  feedbackDirectory   FeedbackDirectory @relation(fields: [feedbackDirectoryId], references: [id], onDelete: NoAction)
   feedbackDirectoryId String
   widgets             DashboardWidget[]
 
