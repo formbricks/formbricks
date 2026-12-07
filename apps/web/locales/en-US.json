@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "The following options are used in logic or in a “shown only if” condition: {questionIndexes}. Remove them there first.",
         "other_text_from_label": "Fill “Other” with the text typed into the “Other” of",
         "other_text_from_none": "No question (respondents type their own text)",
-        "other_text_from_unavailable": "A question that is gone or has no “Other” option",
+        "other_text_from_unavailable": "A question that can no longer fill it (deleted, moved below, or without “Other”)",
         "other_used_for_piped_text_error": "Question {questionIndex} fills its “Other” option with the text typed here. Change that first.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Override the brand kit with individual styles for this survey.",
         "overwrite_global_cooldown_period": "Set custom Cooldown Period",

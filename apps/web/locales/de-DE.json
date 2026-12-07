@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Die folgenden Optionen werden in der Logik oder in einer „Nur anzeigen, wenn“-Bedingung verwendet: {questionIndexes}. Entferne sie zuerst dort.",
         "other_text_from_label": "„Sonstiges“ mit dem Text aus dem Feld „Sonstiges“ der folgenden Frage füllen:",
         "other_text_from_none": "Keine Frage (Befragte geben ihren eigenen Text ein)",
-        "other_text_from_unavailable": "Eine Frage, die nicht mehr vorhanden ist oder keine Option „Sonstiges“ hat",
+        "other_text_from_unavailable": "Eine Frage, die dieses Feld nicht mehr ausfüllen kann (gelöscht, nach unten verschoben oder ohne „Sonstiges“)",
         "other_used_for_piped_text_error": "Frage {questionIndex} füllt ihre Option „Sonstiges“ mit dem hier eingegebenen Text. Ändere das zuerst.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Überschreibe das Brand-Kit mit individuellen Styles für diese Umfrage.",
         "overwrite_global_cooldown_period": "Individuelle Abkühlphase festlegen",

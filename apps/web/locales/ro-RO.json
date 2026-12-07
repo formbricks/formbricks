@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Următoarele opțiuni sunt folosite în logică sau într-o condiție „afișată doar dacă”: {questionIndexes}. Elimină-le mai întâi de acolo.",
         "other_text_from_label": "Completează „Altceva” cu textul introdus în opțiunea „Altceva” a întrebării",
         "other_text_from_none": "Nicio întrebare (respondenții introduc propriul text)",
-        "other_text_from_unavailable": "O întrebare care nu mai există sau nu are opțiunea „Altceva”",
+        "other_text_from_unavailable": "O întrebare care nu îl mai poate completa (ștearsă, mutată mai jos sau fără opțiunea „Altceva”)",
         "other_used_for_piped_text_error": "Întrebarea {questionIndex} își completează opțiunea „Altceva” cu textul introdus aici. Schimbă mai întâi această setare.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Înlocuiește setul de brand cu stiluri individuale pentru acest chestionar.",
         "overwrite_global_cooldown_period": "Setează o Perioadă de așteptare personalizată",

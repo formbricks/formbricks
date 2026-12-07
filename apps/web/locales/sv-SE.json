@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Följande alternativ används i logik eller i ett villkor av typen ”visas endast om”: {questionIndexes}. Ta först bort dem därifrån.",
         "other_text_from_label": "Fyll i ”Annat” med texten som skrivits in under ”Annat” i",
         "other_text_from_none": "Ingen fråga (respondenterna skriver sin egen text)",
-        "other_text_from_unavailable": "En fråga som har tagits bort eller saknar alternativet ”Annat”",
+        "other_text_from_unavailable": "En fråga som inte längre kan fylla i det (borttagen, flyttad längre ned eller utan ”Annat”)",
         "other_used_for_piped_text_error": "Fråga {questionIndex} fyller i alternativet ”Annat” med texten som skrivs in här. Ändra det först.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Åsidosätt varumärkespaketet med egna stilar för den här enkäten.",
         "overwrite_global_cooldown_period": "Ange anpassad väntetid",

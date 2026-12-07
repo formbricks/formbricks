@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "As seguintes opções são usadas em uma lógica ou em uma condição “exibir somente se”: {questionIndexes}. Remova-as de lá primeiro.",
         "other_text_from_label": "Preencher “Outro” com o texto digitado na opção “Outro” de",
         "other_text_from_none": "Nenhuma pergunta (os participantes digitam seu próprio texto)",
-        "other_text_from_unavailable": "Uma pergunta que foi removida ou não tem a opção “Outro”",
+        "other_text_from_unavailable": "Uma pergunta que não pode mais preencher esse campo (excluída, movida para baixo ou sem a opção “Outro”)",
         "other_used_for_piped_text_error": "A pergunta {questionIndex} preenche a opção “Outro” com o texto digitado aqui. Altere essa configuração primeiro.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Substitua o kit de marca por estilos individuais para esta pesquisa.",
         "overwrite_global_cooldown_period": "Definir Período de Resfriamento personalizado",

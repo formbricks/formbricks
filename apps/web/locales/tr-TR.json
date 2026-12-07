@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Şu seçenekler mantık kurallarında veya “yalnızca şu durumda göster” koşulunda kullanılıyor: {questionIndexes}. Önce onları oralardan kaldır.",
         "other_text_from_label": "“Diğer” alanını şu sorunun “Diğer” alanına yazılan metinle doldur:",
         "other_text_from_none": "Hiçbir soru (katılımcılar kendi metinlerini yazar)",
-        "other_text_from_unavailable": "Silinmiş veya “Diğer” seçeneği olmayan bir soru",
+        "other_text_from_unavailable": "Artık bu alanı dolduramayan bir soru (silinmiş, aşağı taşınmış veya “Diğer” seçeneği olmayan)",
         "other_used_for_piped_text_error": "{questionIndex}. soru, “Diğer” seçeneğini buraya yazılan metinle dolduruyor. Önce bunu değiştir.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Bu anket için marka kitini tekil stillerle geçersiz kıl.",
         "overwrite_global_cooldown_period": "Özel Bekleme Süresi Ayarla",

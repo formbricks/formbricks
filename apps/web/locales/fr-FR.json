@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "Les options suivantes sont utilisées dans une logique ou dans une condition « affichée uniquement si » : {questionIndexes}. Retire-les d'abord de là.",
         "other_text_from_label": "Remplir « Autre » avec le texte saisi dans le champ « Autre » de",
         "other_text_from_none": "Aucune question (les répondants saisissent leur propre texte)",
-        "other_text_from_unavailable": "Une question qui n’existe plus ou qui n’a pas d’option « Autre »",
+        "other_text_from_unavailable": "Une question qui ne peut plus le remplir (supprimée, déplacée plus bas ou sans option « Autre »)",
         "other_used_for_piped_text_error": "La question {questionIndex} remplit son option « Autre » avec le texte saisi ici. Modifie d’abord ce réglage.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Remplace le kit de marque par des styles individuels pour ce sondage.",
         "overwrite_global_cooldown_period": "Définir une période de refroidissement personnalisée",

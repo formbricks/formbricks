@@ -119,6 +119,15 @@ describe("withPipedOtherOption", () => {
     expect(ids[0]).toBe(PIPED_OTHER_OPTION_ID);
   });
 
+  test("gives the piped option an id no authored option has as its label either", () => {
+    const clash = { ...c2, choices: [option("a", PIPED_OTHER_OPTION_ID, "x"), ...c2.choices] };
+    const piped = withPipedOtherOption(clash, "XYZ brand").choices.find(
+      (choice) => choice.label.default === "XYZ brand"
+    );
+    expect(piped?.id).not.toBe(PIPED_OTHER_OPTION_ID);
+    expect(piped?.id.startsWith(PIPED_OTHER_OPTION_ID)).toBe(true);
+  });
+
   test("leaves the question as it is without a text", () => {
     expect(withPipedOtherOption(c2, undefined)).toBe(c2);
   });

@@ -1744,10 +1744,12 @@ export function Survey({
                   optionsNotShown[element.id]
                 );
                 // ENG-7427: "Other" shows the text typed into an earlier question's "Other", ready to pick.
+                // The text is checked against every option, hidden ones included, so it never stands in
+                // for an authored option.
                 if (!("choices" in shown)) return shown;
                 return withPipedOtherOption(
                   shown,
-                  getPipedOtherText(localSurvey.blocks, shown, pageVisibility.data, selectedLanguage)
+                  getPipedOtherText(localSurvey.blocks, element, pageVisibility.data, selectedLanguage)
                 );
               }),
             }}

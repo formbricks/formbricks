@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "A következő beállítások logikában vagy „csak akkor jelenik meg, ha” feltételben szerepelnek: {questionIndexes}. Kérjük, először távolítsa el őket onnan.",
         "other_text_from_label": "Az „Egyéb” mező kitöltése a következő kérdés „Egyéb” mezőjébe beírt szöveggel:",
         "other_text_from_none": "Nincs kérdés (a válaszadók saját szöveget adnak meg)",
-        "other_text_from_unavailable": "Olyan kérdés, amely már nem létezik, vagy nem tartalmaz „Egyéb” válaszlehetőséget",
+        "other_text_from_unavailable": "Olyan kérdés, amely már nem alkalmas a kitöltésére (törölték, lejjebb helyezték, vagy nem tartalmaz „Egyéb” válaszlehetőséget)",
         "other_used_for_piped_text_error": "A(z) {questionIndex}. kérdés „Egyéb” válaszlehetősége az ide beírt szöveggel kerül kitöltésre. Kérjük, először módosítsa ezt a beállítást.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Az arculati csomag felülbírálása egyéni stílusokkal ennél a felmérésnél.",
         "overwrite_global_cooldown_period": "Egyéni várakozási időszak beállítása",

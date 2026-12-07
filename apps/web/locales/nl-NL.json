@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "De volgende opties worden gebruikt in logica of in een voorwaarde 'alleen tonen als': {questionIndexes}. Verwijder ze daar eerst.",
         "other_text_from_label": "Vul ‘Anders’ in met de tekst die is ingevoerd bij ‘Anders’ in",
         "other_text_from_none": "Geen vraag (respondenten voeren hun eigen tekst in)",
-        "other_text_from_unavailable": "Een vraag die niet meer bestaat of geen optie ‘Anders’ heeft",
+        "other_text_from_unavailable": "Een vraag die dit niet meer kan invullen (verwijderd, naar beneden verplaatst of zonder ‘Anders’)",
         "other_used_for_piped_text_error": "Vraag {questionIndex} vult de optie ‘Anders’ in met de tekst die hier is ingevoerd. Pas dat eerst aan.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Overschrijf de huisstijlkit met individuele stijlen voor deze enquête.",
         "overwrite_global_cooldown_period": "Aangepaste cooldown-periode instellen",

@@ -100,7 +100,7 @@ export const getPipedOtherText = (
 /**
  * `element` as the respondent sees it with `pipedText`: its "Other" option becomes an ordinary
  * option labelled with the text in every language, with no text box. Its id is
- * `PIPED_OTHER_OPTION_ID`, made unique among the question's options when one already has it.
+ * `PIPED_OTHER_OPTION_ID`, made unique among the question's option ids and labels when one already has it.
  * `element` itself when there is nothing to pipe.
  */
 export const withPipedOtherOption = <TElement extends { choices?: readonly TChoiceLike[] }>(
@@ -110,9 +110,12 @@ export const withPipedOtherOption = <TElement extends { choices?: readonly TChoi
   if (pipedText === undefined || !element.choices?.some((choice) => choice.id === OTHER_OPTION_ID)) {
     return element;
   }
-  const ids = new Set(element.choices.map((choice) => choice.id));
+  // Renderers match a stored answer against option ids before labels, so the id avoids both.
+  const taken = new Set(
+    element.choices.flatMap((choice) => [choice.id, ...Object.values(choice.label ?? {})])
+  );
   let id = PIPED_OTHER_OPTION_ID;
-  while (ids.has(id)) id = `${id}-`;
+  while (taken.has(id)) id = `${id}-`;
   return {
     ...element,
     choices: element.choices.map((choice) => {

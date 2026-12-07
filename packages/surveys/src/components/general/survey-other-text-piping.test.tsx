@@ -96,4 +96,18 @@ describe("Piped Other text in the survey renderer", () => {
     expect(screen.getAllByLabelText("Initech")).toHaveLength(1);
     expect(screen.getByLabelText("Other")).toBeTruthy();
   });
+
+  test("when C1's text names a hidden option of C2, C2 doesn't offer it as piped text", async () => {
+    const hiddenInitech = { id: "initech", label: i18n("Initech"), hidden: true };
+    const withHidden = { ...favourite, choices: [hiddenInitech, ...favourite.choices] };
+    renderSurvey(buildSurvey({ elements: [brands, withHidden] }));
+
+    fireEvent.click(await screen.findByLabelText("Other"));
+    fireEvent.input(await screen.findByPlaceholderText("Please specify"), { target: { value: "Initech" } });
+    fireEvent.click(navButton("common.next"));
+
+    await waitFor(() => expect(screen.getByText("Which is your favourite?")).toBeTruthy());
+    expect(screen.queryByLabelText("Initech")).toBeNull();
+    expect(screen.getByLabelText("Other")).toBeTruthy();
+  });
 });

@@ -5147,7 +5147,7 @@
         "options_used_in_logic_or_show_if_bulk_error": "As seguintes opções são utilizadas na lógica ou numa condição «mostrar apenas se»: {questionIndexes}. Remove-as primeiro daí.",
         "other_text_from_label": "Preencher «Outro» com o texto introduzido na opção «Outro» de",
         "other_text_from_none": "Nenhuma pergunta (os inquiridos introduzem o seu próprio texto)",
-        "other_text_from_unavailable": "Uma pergunta que já não existe ou não tem a opção «Outro»",
+        "other_text_from_unavailable": "Uma pergunta que já não o pode preencher (eliminada, movida para baixo ou sem a opção «Outro»)",
         "other_used_for_piped_text_error": "A pergunta {questionIndex} preenche a sua opção «Outro» com o texto introduzido aqui. Altera primeiro essa definição.",
         "override_brand_kit_with_individual_styles_for_this_survey": "Substitui o kit de marca por estilos individuais para este inquérito.",
         "overwrite_global_cooldown_period": "Definir Período de Espera personalizado",
