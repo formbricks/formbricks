@@ -33,12 +33,16 @@ export const AUTHZED_RECONCILIATION_QUEUE_NAME = "authzed-reconciliation";
  */
 export const ATTACHMENT_EXPORT_QUEUE_NAME = "attachment-export";
 
+/** Complete context delivery must not wait behind exports or consume authorization delivery slots. */
+export const TAXONOMY_CONTEXT_QUEUE_NAME = "taxonomy-context";
+
 /** Queues that each get exactly one worker of their own, outside `workerCount`/`concurrency`. */
 export const DEDICATED_JOBS_QUEUE_NAMES = [
   AUTHZED_PROJECTION_QUEUE_NAME,
   AUTHZED_RECONCILIATION_QUEUE_NAME,
   DATA_RETENTION_QUEUE_NAME,
   ATTACHMENT_EXPORT_QUEUE_NAME,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
 ] as const;
 
 export const JOBS_QUEUE_NAMES = [JOBS_QUEUE_NAME, ...DEDICATED_JOBS_QUEUE_NAMES] as const;
@@ -61,6 +65,7 @@ export const JOB_NAMES = {
   deletionCleanupDrain: "deletion-cleanup.drain",
   oauthClientCleanup: "oauth-client.cleanup",
   testLog: "system.test-log",
+  taxonomyContextDelivery: "taxonomy-context.deliver",
   responsePipeline: "response-pipeline.process",
   surveyScheduling: "survey-scheduling.reconcile",
   surveyArchivePurge: "survey-archive-purge.process",

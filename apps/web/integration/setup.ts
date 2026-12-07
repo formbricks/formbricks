@@ -35,6 +35,7 @@ vi.mock("server-only", () => ({}));
 // module replaces this wholesale, so an incomplete copy silently drops senders or gets their return
 // type wrong — which is exactly how the undefined-vs-boolean bug above got in. Add senders here.
 vi.mock("@/modules/email", () => ({
+  sendEmail: vi.fn(async () => true),
   sendVerificationLinkEmail: vi.fn(async () => true),
   // The SSO-recovery pair (ENG-2783): startSsoRecovery sends the first, completeSsoRecovery the second.
   sendVerificationEmail: vi.fn(async () => true),

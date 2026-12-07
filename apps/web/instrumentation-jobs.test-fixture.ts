@@ -101,6 +101,12 @@ vi.mock("@formbricks/jobs", () => ({
     workflowHttpRequestDelivery: "workflow-http-request.deliver",
   },
   recurringJobs: {
+    taxonomyContextDelivery: {
+      name: "taxonomy-context.deliver",
+      scheduleId: "taxonomy-context-delivery",
+      scope: "global",
+      upsert: vi.fn(),
+    },
     attachmentExportReconcile: {
       name: "attachment-export.reconcile",
       scheduleId: "attachment-export-reconcile",
@@ -279,6 +285,10 @@ vi.mock("@/modules/email/lib/email-audit-maintenance", () => ({
 vi.mock("@/lib/authzed/outbox-processor", () => ({
   observeAuthzedOutboxHealth: mockObserveAuthzedOutboxHealth,
   processAuthzedProjectionDeliveryJob: mockProcessAuthzedProjectionDeliveryJob,
+}));
+
+vi.mock("@/modules/ee/knowledge-graphs/lib/process-taxonomy-context-delivery-job", () => ({
+  processTaxonomyContextDeliveryJob: vi.fn(),
 }));
 
 vi.mock("@/lib/authzed/outbox-safety-net", () => ({

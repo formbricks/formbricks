@@ -56,6 +56,7 @@ describe("instrumentation-jobs", () => {
     const creativeStats = RECURRING_JOB_REGISTRATIONS_BY_KEY.creativeStatsFlush.job.upsert;
     const runRetention = RECURRING_JOB_REGISTRATIONS_BY_KEY.workflowRunRetention.job.upsert;
     const delivery = RECURRING_JOB_REGISTRATIONS_BY_KEY.authzedProjectionDelivery.job.upsert;
+    const contextDelivery = RECURRING_JOB_REGISTRATIONS_BY_KEY.taxonomyContextDelivery.job.upsert;
 
     await registerRecurringJobs();
     expect(sweep).not.toHaveBeenCalled();
@@ -67,6 +68,7 @@ describe("instrumentation-jobs", () => {
     expect(runRetention).not.toHaveBeenCalled();
     // Revocations must keep reaching SpiceDB throughout the upgrade, or every check fails closed.
     expect(delivery).toHaveBeenCalled();
+    expect(contextDelivery).not.toHaveBeenCalled();
 
     online.enabled = true;
     await vi.advanceTimersByTimeAsync(30_000);
@@ -75,6 +77,7 @@ describe("instrumentation-jobs", () => {
     expect(emailAudit).toHaveBeenCalledOnce();
     expect(creativeStats).toHaveBeenCalledOnce();
     expect(runRetention).toHaveBeenCalledOnce();
+    expect(contextDelivery).toHaveBeenCalledOnce();
   });
 
   slowTest(

@@ -34,5 +34,5 @@ import { prisma } from "@formbricks/database";
  */
 export const resetDb = (): Promise<unknown> =>
   prisma.$executeRawUnsafe(
-    'TRUNCATE "User", "Organization", "Team", "AuthzedProjectionOutbox", "AuthzedProjectionScopeState", "oauthResource", "DeletionCleanup", "InstanceSetup" RESTART IDENTITY CASCADE;'
+    'TRUNCATE "User", "Organization", "Team", "AuthzedProjectionOutbox", "AuthzedProjectionScopeState", "oauthResource", "DeletionCleanup", "InstanceSetup", "TaxonomyContextDeliveryCursor" RESTART IDENTITY CASCADE;'
   );

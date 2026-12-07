@@ -113,6 +113,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   SurveyQuota: "parent_derived_or_data_integrity",
   SurveyTrigger: "parent_derived_or_data_integrity",
   Tag: "workspace_inherited_resource",
+  TaxonomyContextDelivery: "parent_derived_or_data_integrity",
+  TaxonomyContextDeliveryCursor: "authentication_or_application",
   TagsOnResponses: "parent_derived_or_data_integrity",
   Team: "direct_authorization_resource",
   TeamDashboard: "relationship_or_grant_source",

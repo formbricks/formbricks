@@ -88,6 +88,7 @@ describe("instrumentation-jobs", () => {
         "attachment-export.process": expect.any(Function),
         "attachment-export.reconcile": expect.any(Function),
         "authzed-projection.deliver": expect.any(Function),
+        "taxonomy-context.deliver": expect.any(Function),
         "authzed-reconciliation.audit": expect.any(Function),
         "authzed-survey.audit": expect.any(Function),
         "creative-stats.flush": expect.any(Function),

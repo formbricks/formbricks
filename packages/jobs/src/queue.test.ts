@@ -11,6 +11,7 @@ import {
   JOBS_QUEUE_NAME,
   JOBS_QUEUE_NAMES,
   JOB_NAMES,
+  TAXONOMY_CONTEXT_QUEUE_NAME,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
 } from "./constants";
 import { backgroundJobDefinitions } from "./definitions";
@@ -113,6 +114,7 @@ describe("@formbricks/jobs queue helpers", () => {
       Object.values(backgroundJobDefinitions).map((definition) => [definition.name, definition.queueName])
     );
     const dedicated: Record<string, string> = {
+      [JOB_NAMES.taxonomyContextDelivery]: TAXONOMY_CONTEXT_QUEUE_NAME,
       [JOB_NAMES.authzedProjectionDelivery]: AUTHZED_PROJECTION_QUEUE_NAME,
       [JOB_NAMES.authzedReconciliationAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,
       [JOB_NAMES.authzedSurveyAudit]: AUTHZED_RECONCILIATION_QUEUE_NAME,

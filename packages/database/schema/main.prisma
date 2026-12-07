@@ -2159,23 +2159,24 @@ model ContactDirectory {
 /// @property organization - The parent organization
 /// @property workspaces - Workspaces assigned to this directory
 model FeedbackDirectory {
-  id                     String                             @id @default(cuid())
-  createdAt              DateTime                           @default(now()) @map(name: "created_at")
-  updatedAt              DateTime                           @updatedAt @map(name: "updated_at")
-  name                   String
-  isArchived             Boolean                            @default(false)
-  organizationId         String
+  taxonomyContextDelivery TaxonomyContextDelivery?
+  id                      String                             @id @default(cuid())
+  createdAt               DateTime                           @default(now()) @map(name: "created_at")
+  updatedAt               DateTime                           @updatedAt @map(name: "updated_at")
+  name                    String
+  isArchived              Boolean                            @default(false)
+  organizationId          String
   /// Retained when the dataset loses its last workspace; defaults only on creation.
-  knowledgeGraphId       String                             @default(dbgenerated())
-  knowledgeGraph         KnowledgeGraph                     @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
-  organization           Organization                       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  workspaces             FeedbackDirectoryWorkspace[]
-  feedbackSources        FeedbackSource[]
-  charts                 Chart[]
+  knowledgeGraphId        String                             @default(dbgenerated())
+  knowledgeGraph          KnowledgeGraph                     @relation(fields: [knowledgeGraphId, organizationId], references: [id, organizationId], onDelete: NoAction)
+  organization            Organization                       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  workspaces              FeedbackDirectoryWorkspace[]
+  feedbackSources         FeedbackSource[]
+  charts                  Chart[]
   /// How the Dashboard Viewer access conditions combine: every one ("all") or at least one ("any").
-  viewerAccessJoin       DashboardViewerAccessJoin          @default(all)
+  viewerAccessJoin        DashboardViewerAccessJoin          @default(all)
   /// Dashboard Viewer access (ENG-7476, ADR-0061): with no conditions, Dashboard Viewers see every record.
-  viewerAccessConditions FeedbackDirectoryViewerCondition[]
+  viewerAccessConditions  FeedbackDirectoryViewerCondition[]
 
   @@unique([organizationId, name])
   @@index([knowledgeGraphId, organizationId])

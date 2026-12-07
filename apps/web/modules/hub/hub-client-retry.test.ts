@@ -17,7 +17,7 @@ vi.mock("@/lib/env", () => ({
   env: { HUB_API_KEY: "test-key", HUB_API_URL: "https://hub.test" },
 }));
 
-const globalForHub = globalThis as unknown as { formbricksHubHeyApiClient: unknown };
+const globalForHub = globalThis as unknown as { formbricksHubContextBoundedClient: unknown };
 
 const record = { tenant_id: "t1", submission_id: "s1", field_id: "q1" } as FeedbackRecordCreateParams;
 
@@ -56,7 +56,7 @@ const create = async () =>
 describe("Hub client retries, through the SDK's real request path", () => {
   beforeEach(() => {
     vi.resetModules();
-    globalForHub.formbricksHubHeyApiClient = undefined;
+    globalForHub.formbricksHubContextBoundedClient = undefined;
   });
 
   afterEach(() => {
