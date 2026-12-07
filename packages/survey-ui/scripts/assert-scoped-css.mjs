@@ -72,10 +72,22 @@ const requiredUtilities = [
     reason: "smiley rating line-art ink on its own fill in dark mode (ENG-3937)",
     declaredIn: "src/lib/smiley-colors.ts",
   },
+  {
+    className: "max-sm:[font-size:max(16px,var(--fb-input-font-size))]",
+    reason: "phones never go below 16px in a text field, so iOS Safari does not zoom on focus (ENG-7424)",
+    declaredIn: "src/components/general/input.tsx and textarea.tsx",
+  },
+  {
+    className: "max-sm:text-[16px]",
+    reason:
+      "the dropdown search field stays at 16px on phones, so iOS Safari does not zoom on focus (ENG-7424)",
+    declaredIn: "src/components/general/dropdown-search.tsx",
+  },
 ];
 
-// Tailwind escapes the `:` when it writes the class into a selector.
-const escapeClass = (className) => className.replaceAll(":", String.raw`\:`);
+// Tailwind backslash-escapes every character outside [A-Za-z0-9_-] (`:`, `[`, `(`, `,`, ...) when it
+// writes the class into a selector.
+const escapeClass = (className) => className.replaceAll(/[^\w-]/g, (char) => `\\${char}`);
 
 const jsPath = resolve(import.meta.dirname, "../dist");
 const js = readdirSync(jsPath, { recursive: true })
