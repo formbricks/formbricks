@@ -412,14 +412,12 @@ const getNestedSegmentFilters = async (
       where: { id: workspaceId },
       select: { contactDirectoryId: true },
     });
+    // As in `getSegmentInWorkspace`: a segment belongs to a workspace through a directory, so a
+    // directoryless workspace reads no nested segment.
     const directoryId = workspace?.contactDirectoryId ?? null;
+    if (!directoryId) return null;
     const segment = await client.segment.findFirst({
-      where: {
-        id: segmentId,
-        ...(directoryId
-          ? whereSegmentsOfWorkspace(workspaceId, directoryId)
-          : { workspaceId, directoryId: null }),
-      },
+      where: { id: segmentId, ...whereSegmentsOfWorkspace(workspaceId, directoryId) },
       select: { filters: true },
     });
     return segment ? (segment.filters as TBaseFilters) : null;
