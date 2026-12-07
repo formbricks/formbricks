@@ -7,7 +7,7 @@ import { getSurveyBrandKit, getWorkspaceDefaultBrandKit, setWorkspaceDefaultBran
 
 /**
  * ENG-7663 against real PostgreSQL: changing the Workspace default kit decides the kit of the workspace's
- * new surveys only. Existing surveys keep the kit they are saved with (ADR-0065).
+ * new surveys only. Existing surveys keep the kit they are saved with (ADR-0067).
  */
 const kitIdOf = async (surveyId: string) =>
   (await prisma.survey.findUniqueOrThrow({ where: { id: surveyId }, select: { brandKitId: true } }))

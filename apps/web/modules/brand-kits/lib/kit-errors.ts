@@ -62,7 +62,7 @@ export type TBrandKitImageField = "logo" | "faviconUrl" | "linkPreviewImageUrl" 
 /**
  * A save sets a new stored image outside the kit's own folder (`/storage/{brandKitId}/public/…`) and
  * outside every existing workspace of the kit's organization: another organization's file, a private
- * one, or one of a workspace deleted while the save waited (ADR-0065). An image the kit already shows,
+ * one, or one of a workspace deleted while the save waited (ADR-0067). An image the kit already shows,
  * such as an upgraded kit's logo kept after its workspace was deleted, stays valid (422).
  */
 export class BrandKitImageLocationError extends Error {
@@ -128,7 +128,7 @@ export class BrandKitWorkspaceNotFoundError extends Error {
 }
 
 /**
- * A kit the caller can't use in the workspace (ADR-0066): unknown or of another organization
+ * A kit the caller can't use in the workspace (ADR-0068): unknown or of another organization
  * (`not_found`), or not available there or not usable by the caller (`not_available`). An
  * `AuthorizationError`, so callers that answer those with 403 keep doing so; v3 answers `not_found` 404.
  */

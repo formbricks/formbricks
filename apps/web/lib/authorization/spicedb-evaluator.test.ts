@@ -69,7 +69,7 @@ describe("spicedbEvaluator", () => {
           if (
             action === "survey.change_visibility" ||
             (action === "dashboard.manage_access" && actorType === "apiKey") ||
-            // `brand_kit#manage` admits users only (ADR-0066).
+            // `brand_kit#manage` admits users only (ADR-0068).
             (action === "brandKit.manage" && actorType === "apiKey")
           ) {
             await expect(
@@ -106,7 +106,7 @@ describe("spicedbEvaluator", () => {
             resource: isDerived
               ? { objectId: "workspace-1", objectType: "workspace" }
               : resourceType === "brandKit"
-                ? // ADR-0066: decided on the kit's organization node.
+                ? // ADR-0068: decided on the kit's organization node.
                   { objectId: "org-1", objectType: "organization" }
                 : {
                     objectId: resourceType === "feedbackDirectoryAssignment" ? "assignment-1" : "resource-1",

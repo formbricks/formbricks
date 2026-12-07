@@ -49,7 +49,7 @@ export const ZJsWorkspaceStateSurvey = ZSurveyBase.pick({
     // editable source. Absent when the survey has none, when it is withheld, or while the survey's
     // style overrides are off.
     customCss: ZCustomCssCompiled.optional(),
-    // Compiled CSS of the survey's brand kit (ADR-0065), sent only when that kit is not the Workspace
+    // Compiled CSS of the survey's brand kit (ADR-0067), sent only when that kit is not the Workspace
     // default kit, whose CSS is `workspace.customCss`; `null` when the kit has none to deliver. The SDK
     // renders it instead of the workspace CSS. Absent from older servers too: the SDK then uses that.
     brandKitCustomCss: ZCustomCssCompiled.nullable().optional(),

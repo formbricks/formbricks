@@ -68,7 +68,7 @@ export const ZWorkspace = z.object({
   }),
   organizationId: z.string(),
   /**
-   * The Workspace default kit's theme (ADR-0065), read from the kit: new surveys start with that kit. A
+   * The Workspace default kit's theme (ADR-0067), read from the kit: new surveys start with that kit. A
    * survey renders with its own kit, which `resolveSurveyLook` takes. Until the Appearance page becomes a
    * kit picker (ENG-7663), its editors write this to the default kit.
    */

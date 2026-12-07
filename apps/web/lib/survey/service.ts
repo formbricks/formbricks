@@ -531,14 +531,14 @@ export type TUpdateSurveyOptions = {
    */
   targetingActor?: TSurveyActorContext;
   /**
-   * ADR-0066: who is saving, for the checks that need the actor itself. A save that changes the survey's
+   * ADR-0068: who is saving, for the checks that need the actor itself. A save that changes the survey's
    * brand kit is refused without it.
    */
   actor?: TAuthorizationActor;
 };
 
 /**
- * ADR-0066: the kit a save moves the survey to, or `null` when it keeps its kit (no `brandKitId` in the
+ * ADR-0068: the kit a save moves the survey to, or `null` when it keeps its kit (no `brandKitId` in the
  * payload, or the stored one). A move is checked here, before anything is written: the kit must be usable
  * by the saving actor in the survey's stored workspace (`workspace.write` and available there).
  */
@@ -1298,7 +1298,7 @@ export const updateSurveyInternal = async (
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
         }
 
-        // ADR-0066: the new kit must still be available in the workspace when the write lands; this also
+        // ADR-0068: the new kit must still be available in the workspace when the write lands; this also
         // serializes with a save that narrows the kit (`lockBrandKitForUse`).
         if (brandKitId) {
           await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
@@ -2031,7 +2031,7 @@ export const createSurvey = async (
     // the segment (seeded with any caller-supplied filters), and the segment connection must all land
     // or none, so a mid-write failure can't leave a survey with missing or partial targeting.
     const writeSurvey = async (tx: Prisma.TransactionClient) => {
-      // ADR-0066: a named kit must still be available in the workspace when the write lands
+      // ADR-0068: a named kit must still be available in the workspace when the write lands
       // (`lockBrandKitForUse`); the caller checked who may use it.
       if (brandKitId) {
         await lockBrandKitForUse(tx, { brandKitId, workspaceId: parsedWorkspaceId });

@@ -28,7 +28,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   AttachmentExport: "parent_derived_or_data_integrity",
   AuthzedProjectionOutbox: "authentication_or_application",
   AuthzedProjectionScopeState: "authentication_or_application",
-  // Projected into SpiceDB as `brand_kit` (ADR-0066): managed by the organisation's owners and managers,
+  // Projected into SpiceDB as `brand_kit` (ADR-0068): managed by the organisation's owners and managers,
   // used in the workspaces it is available in. `BrandKitWorkspace` sources its `workspace` edges.
   BrandKit: "direct_authorization_resource",
   // Files a kit keeps after their workspace is deleted; read only through the kit (ENG-7667).
@@ -145,7 +145,7 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
 export const AUDIT_TARGET_AUTHORIZATION_RESOURCE_INVENTORY = {
   actionClass: "workspace_inherited_resource",
   apiKey: "relationship_or_grant_source",
-  // Audits writes to a brand kit, projected into SpiceDB like its Prisma model above (ADR-0066).
+  // Audits writes to a brand kit, projected into SpiceDB like its Prisma model above (ADR-0068).
   brandKit: "direct_authorization_resource",
   chart: "workspace_inherited_resource",
   contact: "workspace_inherited_resource",

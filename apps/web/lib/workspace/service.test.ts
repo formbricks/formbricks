@@ -39,7 +39,7 @@ vi.mock("@/lib/authorization/resource-list", () => ({
 }));
 
 /**
- * The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0065),
+ * The database row of a workspace fixture: its theme and logo live on its Workspace default kit (ADR-0067),
  * its branding on its organization.
  */
 const asRow = ({

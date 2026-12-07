@@ -162,7 +162,7 @@ const appSurveySelect = {
   workspaceOverwrites: true,
   // Stored survey custom CSS — see the workspace field below. Replaced by compiled output.
   customCss: true,
-  // The survey's brand kit (ADR-0065): its theme is what `resolvedStyling` starts from, its lock
+  // The survey's brand kit (ADR-0067): its theme is what `resolvedStyling` starts from, its lock
   // decides whether the survey's own styling and CSS apply, and its CSS is the one the survey renders.
   // Never sent as is: the stored CSS carries the editable source.
   brandKit: { select: { id: true, styling: true, customCss: true } },
@@ -217,7 +217,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
         placement: true,
         // Branding is the organization's (Organization settings › General); the SDK reads it as before.
         organization: { select: { inAppSurveyBranding: true } },
-        // The Workspace default kit (ADR-0065): its theme and CSS are the workspace-level ones the SDK
+        // The Workspace default kit (ADR-0067): its theme and CSS are the workspace-level ones the SDK
         // receives. Its stored custom CSS (ENG-3552) is read here only to derive the compiled output below;
         // the stored value carries the editable source and never reaches the response.
         defaultBrandKitId: true,
@@ -358,7 +358,7 @@ export const getWorkspaceStateData = async (workspaceId: string): Promise<Worksp
 
     // Compiled custom CSS (ENG-3552): the Workspace default kit's once, in `workspaceSettings`; each
     // survey's own in the survey, only while its style overrides apply (ENG-3723); and, for a survey on
-    // another brand kit, that kit's in the survey (`brandKitCustomCss`, ADR-0065).
+    // another brand kit, that kit's in the survey (`brandKitCustomCss`, ADR-0067).
     const isOnDefaultKit = (survey: (typeof appSurveys)[number]) =>
       survey.brandKit.id === workspaceData.defaultBrandKitId;
     const otherKits = new Map(

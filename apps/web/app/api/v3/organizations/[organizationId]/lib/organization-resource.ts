@@ -103,7 +103,7 @@ export async function patchV3Organization({
         ],
       });
     }
-    // The kit's own manage decision (ADR-0066), as the kit pages ask it.
+    // The kit's own manage decision (ADR-0068), as the kit pages ask it.
     const kitAccess = await requireV3BrandKitAccess({
       ...context,
       brandKitId: body.defaultBrandKitId,

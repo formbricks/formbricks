@@ -268,7 +268,7 @@ const writeSnapshot = async (
         { resourceId: workspaceId, resourceType: "workspace" },
         surveyRelationshipsOnWorkspaceFilter(workspaceId),
         dashboardRelationshipsOnWorkspaceFilter(workspaceId),
-        // ADR-0066: the brand kits selected for the workspace.
+        // ADR-0068: the brand kits selected for the workspace.
         brandKitRelationshipsOnWorkspaceFilter(workspaceId)
       );
     }

@@ -3,7 +3,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { BrandKitNotUsableError } from "./kit-errors";
 
 /**
- * The database half of "the kit is usable in this workspace" (ADR-0066), for a write that stores the kit
+ * The database half of "the kit is usable in this workspace" (ADR-0068), for a write that stores the kit
  * on a survey or as a Workspace default kit. Call it inside that write's transaction, before the write.
  * The SpiceDB check (`assertCanUseBrandKit`) runs before the transaction and stays the authorization; this
  * closes the window between it and the commit.

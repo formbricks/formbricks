@@ -551,10 +551,10 @@ model Survey {
   workspaceOverwrites Json?
 
   /// [SurveyStyling] Survey-level styling (GLOSSARY): applies only while the survey's brand kit allows it
-  /// (ADR-0065). A locked kit ignores it without deleting it.
+  /// (ADR-0067). A locked kit ignores it without deleting it.
   styling Json?
 
-  /// The survey's brand kit (ADR-0065), required. An insert that leaves it out gets the workspace's
+  /// The survey's brand kit (ADR-0067), required. An insert that leaves it out gets the workspace's
   /// default kit from the `brand_kit_survey_default` trigger, so the default is DB-generated here.
   brandKit   BrandKit @relation(fields: [brandKitId], references: [id], onDelete: NoAction)
   brandKitId String   @default(dbgenerated())
@@ -2452,7 +2452,7 @@ model OnlineUpgradeState {
   updatedAt            DateTime  @default(now()) @updatedAt
 }
 
-/// A brand kit (GLOSSARY "Brand kit", ADR-0065): an organization-level look that surveys use. Every
+/// A brand kit (GLOSSARY "Brand kit", ADR-0067): an organization-level look that surveys use. Every
 /// survey stores its kit; a workspace stores its Workspace default kit; an organization may store an
 /// Organization default kit.
 model BrandKit {

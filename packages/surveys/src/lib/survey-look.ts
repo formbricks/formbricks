@@ -4,7 +4,7 @@ type TSurveyLookProps = Pick<SurveyContainerProps, "survey" | "styling" | "custo
 
 /**
  * The theme and kit CSS a survey renders with, preferring what the server resolved for the survey's own
- * brand kit (ADR-0065) over what the host passed.
+ * brand kit (ADR-0067) over what the host passed.
  *
  * A host picks the Workspace default kit's look from the workspace settings; a survey on another kit
  * would then render with the wrong theme. The server therefore sends the survey's `resolvedStyling` and,

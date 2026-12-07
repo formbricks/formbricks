@@ -72,7 +72,7 @@ export const ZOrganization = z.object({
   whitelabel: ZOrganizationWhiteLabel,
   isAISmartToolsEnabled: z.boolean().default(false),
   displayTimeZone: z.string().nullable(),
-  /** The Organization default kit (ADR-0065); null when there is none. */
+  /** The Organization default kit (ADR-0067); null when there is none. */
   defaultBrandKitId: z.string().nullable(),
   /** Whether link and in-app surveys show the "Powered by Formbricks" badge. */
   linkSurveyBranding: z.boolean().default(true),

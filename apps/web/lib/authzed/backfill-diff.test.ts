@@ -690,7 +690,7 @@ describe("dashboards, pages and team dashboard limits (ADR-0060)", () => {
   });
 });
 
-describe("brand kits (ADR-0066)", () => {
+describe("brand kits (ADR-0068)", () => {
   test.each([
     tuple("brand_kit", "kit-1", "organization", "organization", "org-1"),
     tuple("brand_kit", "kit-1", "workspace", "workspace", "ws-1"),

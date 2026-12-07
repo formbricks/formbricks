@@ -45,7 +45,7 @@ describe("deleting a workspace", () => {
     const austria = await createWorkspace(organizationId, { name: "Austria" }, { workspaceLimit: null });
     const germanyFresh = germany.defaultBrandKitId!;
     const onlyGermany = await kitOnlyIn("Only Germany", germany.id);
-    // A copy into Austria kept its kit, which is not available there (ADR-0065).
+    // A copy into Austria kept its kit, which is not available there (ADR-0067).
     const usedInAustria = await kitOnlyIn("Used in Austria", germany.id);
     await prisma.survey.create({
       data: { name: "Copied", workspaceId: austria.id, brandKitId: usedInAustria.id },

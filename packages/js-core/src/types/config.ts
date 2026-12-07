@@ -132,7 +132,7 @@ export interface TWorkspaceStateSurvey {
   // survey has none or the server withholds it.
   customCss?: TCustomCssCompiled;
   /**
-   * Compiled CSS of the survey's brand kit (ADR-0065), rendered instead of the workspace CSS. Sent only
+   * Compiled CSS of the survey's brand kit (ADR-0067), rendered instead of the workspace CSS. Sent only
    * when the kit is not the Workspace default kit; `null` when that kit has none. Absent from older
    * servers and for surveys on the default kit: the workspace CSS (`settings.customCss`) applies.
    */

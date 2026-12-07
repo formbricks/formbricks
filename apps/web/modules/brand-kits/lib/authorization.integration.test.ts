@@ -19,7 +19,7 @@ import {
 } from "./authorization";
 
 /**
- * ADR-0066 against a real PostgreSQL and SpiceDB: kit and availability writes (and the brand kit triggers
+ * ADR-0068 against a real PostgreSQL and SpiceDB: kit and availability writes (and the brand kit triggers
  * that give a new workspace its kit) → outbox → projector → graph → the server checks later tickets call.
  */
 
@@ -55,7 +55,7 @@ const user = (id: string): TAuthorizationActor => ({ type: "user", id });
 
 const seed = async () => {
   const organization = await prisma.organization.create({ data: { name: "Brand Kit Org" } });
-  // The brand kit triggers give each new workspace a fresh kit, available only there (ADR-0065).
+  // The brand kit triggers give each new workspace a fresh kit, available only there (ADR-0067).
   const workspace = async (name: string) =>
     prisma.workspace.create({
       data: { name, organizationId: organization.id },
@@ -123,7 +123,7 @@ beforeEach(async () => {
   await synchronizeAuthzedIntegrationFixture();
 });
 
-describe("brand kits checked in SpiceDB (ADR-0066)", () => {
+describe("brand kits checked in SpiceDB (ADR-0068)", () => {
   test("kits are projected with their organization, and the selected workspaces or the all-workspaces marker", async () => {
     const { everywhere, main, mainKit, organizationId } = await seed();
 

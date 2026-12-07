@@ -1,4 +1,4 @@
--- ENG-7661 (ADR-0066): project brand kits into SpiceDB through the existing outbox, and queue every
+-- ENG-7661 (ADR-0068): project brand kits into SpiceDB through the existing outbox, and queue every
 -- existing kit so the normal outbox delivery copies it into SpiceDB.
 --
 -- This file must sort AFTER the brand kit upgrade (20261201130000_add_brand_kits through
@@ -96,7 +96,7 @@ BEGIN
     -- guard.
     WHEN TG_OP = 'DELETE' THEN CASE
       WHEN TG_TABLE_NAME IN ('Survey', 'Dashboard', 'DashboardPage', 'BrandKit') THEN false
-      -- ADR-0066: removing a workspace from a kit takes the kit from that workspace while the kit is
+      -- ADR-0068: removing a workspace from a kit takes the kit from that workspace while the kit is
       -- still limited to selected workspaces. Once the kit is gone (deleted with its rows) or available
       -- in all workspaces, the removed edge grants nothing more than what remains.
       WHEN TG_TABLE_NAME = 'BrandKitWorkspace' THEN

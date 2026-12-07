@@ -430,7 +430,7 @@ describe("readOrganizationSource", () => {
   });
 });
 
-describe("brand kit sources (ADR-0066)", () => {
+describe("brand kit sources (ADR-0068)", () => {
   test("an organization's expected graph holds its kits, their selected workspaces and the all-workspaces marker", async () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
       { availability: "all", id: "kit-all", organizationId: ORGANIZATION_ID, workspaces: [] },
@@ -603,7 +603,7 @@ describe("dashboard sources (ADR-0060)", () => {
     ]);
   });
 
-  // ADR-0066: a kit's organization edge names the organization that owns it, or it is reported.
+  // ADR-0068: a kit's organization edge names the organization that owns it, or it is reported.
   test("reports a brand kit attached to an organization that does not own it", async () => {
     vi.mocked(prisma.brandKit.findMany).mockResolvedValue([
       { id: "kit-1", organizationId: ORGANIZATION_ID },

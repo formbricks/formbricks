@@ -26,7 +26,7 @@ const survey = (overwriteThemeStyling: boolean | null | undefined) => ({
 });
 
 describe("resolveSurveyLook", () => {
-  test("uses the kit look when the survey's brand kit is locked (ADR-0065)", () => {
+  test("uses the kit look when the survey's brand kit is locked (ADR-0067)", () => {
     const input = { kit: kit(false), survey: survey(true) };
     const look = resolveSurveyLook(input);
 

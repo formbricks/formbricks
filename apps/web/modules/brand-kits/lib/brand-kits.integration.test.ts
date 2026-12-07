@@ -8,7 +8,7 @@ import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/work
 import { createWorkspace, updateWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 
 /**
- * Brand kits (ENG-7660, ADR-0065) against real PostgreSQL: which kit a new workspace and a new survey get,
+ * Brand kits (ENG-7660, ADR-0067) against real PostgreSQL: which kit a new workspace and a new survey get,
  * and that the Appearance page's theme and logo editors edit the Workspace default kit. The upgrade from
  * workspace themes has its own test next to the migration.
  */
@@ -100,7 +100,7 @@ describe("brand kits", () => {
     expect(brandKitId).toBe(workspace.defaultBrandKitId);
   });
 
-  // A workspace manager must not change a kit other workspaces may share (review fix, ADR-0065).
+  // A workspace manager must not change a kit other workspaces may share (review fix, ADR-0067).
   test("a workspace update leaves the theme and logo of its Workspace default kit alone", async () => {
     const workspace = await createWorkspace(organizationId, { name: "Germany" }, { workspaceLimit: null });
     const before = await prisma.brandKit.findUniqueOrThrow({

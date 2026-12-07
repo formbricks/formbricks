@@ -27,7 +27,7 @@ import { readAllRelationships } from "./relationship-reads";
 export { expectedBrandKitRelationships, type TBrandKitProjectionRow } from "./brand-kit-relationships";
 
 /**
- * Brand kits, projected from PostgreSQL into SpiceDB (ADR-0066).
+ * Brand kits, projected from PostgreSQL into SpiceDB (ADR-0068).
  *
  * PostgreSQL is the durable source: `BrandKit.organizationId`, `BrandKit.availability` and the kit's
  * `BrandKitWorkspace` rows (narrowed to workspaces of its organization). The graph never holds a fact on

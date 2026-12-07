@@ -12,7 +12,7 @@ const edge = (relation: string, subjectType: string, subjectId: string, kitId = 
   subject: { objectId: subjectId, objectType: subjectType },
 });
 
-describe("expectedBrandKitRelationships (ADR-0066)", () => {
+describe("expectedBrandKitRelationships (ADR-0068)", () => {
   test("a kit available in all workspaces carries its organization and the self-marker, no workspace edge", () => {
     expect(
       expectedBrandKitRelationships({

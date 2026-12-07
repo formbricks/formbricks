@@ -16,7 +16,7 @@ import {
 // ENG-2949: custom CSS is left out — this workspace reaches client props on the survey list, templates
 // and editor pages, and the stored CSS with its previous revision can be ~400 KB. The CSS editor reads
 // it through `getWorkspaceCustomCssRecord`. `styling` and `logo` are the Workspace default kit's
-// (ADR-0065); the branding is the organization's.
+// (ADR-0067); the branding is the organization's.
 type WorkspaceWithTeam = Workspace &
   TOrganizationBranding & {
     styling: TWorkspaceStyling;

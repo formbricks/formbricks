@@ -14,7 +14,7 @@ import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
 
 /**
  * The workspace as a link survey shows it. `styling` and `logo` are the look of the survey's brand kit
- * (ADR-0065), which `resolveSurveyLook` takes as the kit; the workspace keeps its scripts, and carries its
+ * (ADR-0067), which `resolveSurveyLook` takes as the kit; the workspace keeps its scripts, and carries its
  * organization's branding.
  */
 type TWorkspaceForLinkSurvey = Pick<Workspace, "id" | "name" | "customHeadScripts"> & {
@@ -48,7 +48,7 @@ export interface TWorkspaceContextForLinkSurvey {
  * minimize database round trips.
  *
  * @param workspaceId - The workspace identifier
- * @param brandKitId - The survey's brand kit (ADR-0065)
+ * @param brandKitId - The survey's brand kit (ADR-0067)
  * @returns Object containing the kit's look, organization ID, and billing information
  * @throws ResourceNotFoundError if workspace, organization or kit not found
  * @throws DatabaseError if database query fails
@@ -138,7 +138,7 @@ export const getWorkspaceContextForLinkSurvey = reactCache(
   }
 );
 
-/** The workspace with its Workspace default kit's look (ADR-0065), for pages shown without a survey. */
+/** The workspace with its Workspace default kit's look (ADR-0067), for pages shown without a survey. */
 export const getWorkspaceById = reactCache(
   async (
     workspaceId: string

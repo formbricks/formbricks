@@ -188,7 +188,7 @@ describe("AuthZed projection outbox processor", () => {
     expect(deliveredIds()).toEqual(sorted(events.map(({ id }) => id)));
   });
 
-  // ADR-0066: a kit row is reconciled as a whole, its organization, workspaces and all-workspaces marker.
+  // ADR-0068: a kit row is reconciled as a whole, its organization, workspaces and all-workspaces marker.
   test("reconciles the brand kits its events name", async () => {
     const events = [event("brand_kit", "kit-1"), event("brand_kit", "kit-2")];
     vi.mocked(claimAuthzedOutboxEvents).mockResolvedValue(events);

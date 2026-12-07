@@ -165,7 +165,7 @@ const resolveResourceScope = async (resource: TAuthorizationResource): Promise<T
         : null;
     }
     case "brandKit": {
-      // ADR-0066: decided on the kit's organization node (`organization#manage`), which is exactly what
+      // ADR-0068: decided on the kit's organization node (`organization#manage`), which is exactly what
       // `brand_kit#manage` resolves to, so a kit created a moment ago is manageable before its projection
       // lands. The kit's own node answers the lookups (`lookupManageableBrandKitIds`).
       const organizationId = await getBrandKitOrganizationId(resource.id);

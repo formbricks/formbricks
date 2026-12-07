@@ -252,7 +252,7 @@ describe("PATCH /api/internal/workspaces/{workspaceId}", () => {
     ["only the baseline", { expectedUpdatedAt: "2026-10-01T10:00:00.000Z" }],
     ["a blank name", { name: "   " }],
     ["a name over 255 characters", { name: "x".repeat(256) }],
-    // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share.
+    // ADR-0067: the theme and logo belong to the Workspace default kit, which other workspaces may share.
     // The kit editor writes them, behind `brandKit.manage`; a workspace manager can't through here.
     [
       "a logo, which belongs to the Workspace default kit",

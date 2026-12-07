@@ -372,7 +372,7 @@ describe("updateWorkspaceCustomCss", () => {
   };
   /**
    * What the save reads before processing, and what it finds once the row is locked: the CSS of the
-   * workspace's default kit (ADR-0065).
+   * workspace's default kit (ADR-0067).
    */
   const givenStored = (value: TCustomCssStored | null, ...lockedReads: (TCustomCssStored | null)[]) => {
     vi.mocked(prisma.workspace.findUnique).mockResolvedValue({

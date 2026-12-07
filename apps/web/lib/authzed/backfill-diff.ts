@@ -273,7 +273,7 @@ const toDashboardPageSourceRef: TSourceRefResolver = ({ relation, resource, subj
 };
 
 /**
- * A brand kit's edges (ADR-0066): its organization, its selected workspaces, and the all-workspaces
+ * A brand kit's edges (ADR-0068): its organization, its selected workspaces, and the all-workspaces
  * self-marker, all sourced by the kit's row, which the projector reconciles as a whole. A marker naming
  * another kit is outside the vocabulary: it would make that kit's organization this kit's.
  */

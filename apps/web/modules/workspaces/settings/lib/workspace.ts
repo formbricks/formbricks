@@ -89,7 +89,7 @@ export const updateWorkspace = async (
   // the plan and the processor. `ZWorkspaceUpdateInput` has no such keys, but validation above does not
   // replace the input, so a caller passing them would otherwise reach the write untouched.
   //
-  // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share, so
+  // ADR-0067: the theme and logo belong to the Workspace default kit, which other workspaces may share, so
   // a workspace manager can't change them here: the kit editor writes them, behind `brandKit.manage`.
   // `expectedUpdatedAt` guarded the logo write and goes with it.
   const {
@@ -225,7 +225,7 @@ export const createWorkspace = async (
   // expectedUpdatedAt shares ZWorkspaceUpdateInput with the update path but is a concurrency
   // baseline, not a column; leaving it in would hand Prisma an unknown field on create.
   // ENG-2949: a new workspace starts without custom CSS; see `updateWorkspace` for why it is stripped.
-  // ADR-0065: a new workspace's look is its Workspace default kit, which the database picks (the
+  // ADR-0067: a new workspace's look is its Workspace default kit, which the database picks (the
   // `brand_kit_workspace_default` trigger): the Organization default kit, or a fresh kit with Formbricks'
   // default styling. A theme or logo in the input would edit a kit other workspaces may share, so neither
   // is taken here.
@@ -341,7 +341,7 @@ export const createWorkspace = async (
       workspaceTeamGrants: (teamIds ?? []).map((teamId) => ({ teamId, workspaceId: workspace.id })),
     })
   );
-  // ADR-0066: the database triggers gave the workspace its default kit (a fresh one, or the Organization
+  // ADR-0068: the database triggers gave the workspace its default kit (a fresh one, or the Organization
   // default kit with this workspace added) and queued its projection; projecting it now lets the
   // workspace's first survey use it without waiting for the outbox.
   const { defaultBrandKitId } = workspace;
@@ -404,7 +404,7 @@ const deleteWorkspaceRecord = async (db: TWorkspaceDeletionDbClient, workspaceId
  * used by nothing: no selected workspace left, no survey, not a Workspace default kit, not the
  * Organization default kit. Nobody could pick them again, and they would count toward the plan's kits.
  * Kits available in all workspaces, and kits something still uses (a copied survey keeps its kit,
- * ADR-0065), stay. Returns the deleted kits, whose images go after the commit.
+ * ADR-0067), stay. Returns the deleted kits, whose images go after the commit.
  */
 const deleteOrphanedBrandKits = async (
   db: TWorkspaceDeletionDbClient,

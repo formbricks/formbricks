@@ -85,7 +85,7 @@ export const StylingView = ({
 }: StylingViewProps) => {
   const { t } = useTranslation();
   const brandKitHeadingId = useId();
-  // A locked kit renders its own styling whatever the survey stores (ADR-0065): the switch and the panels
+  // A locked kit renders its own styling whatever the survey stores (ADR-0067): the switch and the panels
   // give way to one line saying so.
   const isKitLocked = isBrandKitLocked(selectedBrandKit.styling);
 

@@ -569,7 +569,7 @@ export async function executeV3SurveyPatch(params: {
   // — which is what makes the unconditional transaction necessary: a same-statement fast path can
   // no longer be correct. Under a caller's transaction (ENG-6845) that transaction is this one.
   const writeSurvey = async (tx: Prisma.TransactionClient) => {
-    // ADR-0066: the new kit must still be available in the workspace when the write lands; this also
+    // ADR-0068: the new kit must still be available in the workspace when the write lands; this also
     // serializes with a save that narrows the kit (`lockBrandKitForUse`).
     if (brandKitId) {
       await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
@@ -789,7 +789,7 @@ export interface TPatchV3SurveyOptions {
   /** Who processing an added or edited `customCss` is charged to (`getV3CustomCssPrincipal`). */
   customCssPrincipal?: string | null;
   /**
-   * ENG-7670: who is patching, for the brand kit check (ADR-0066). Without one, a patch that changes
+   * ENG-7670: who is patching, for the brand kit check (ADR-0068). Without one, a patch that changes
    * `brandKitId` is refused; one that leaves it as stored needs none.
    */
   actor?: TAuthorizationActor;

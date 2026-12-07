@@ -11,7 +11,7 @@ import type { TV3BrandKitResource } from "./serializers";
 
 /**
  * ENG-7674 against a real PostgreSQL and SpiceDB: what an MCP grant limited to selected workspaces lets its
- * client read of brand kits (ADR-0066). It reads the kits available in its workspaces — those selected for
+ * client read of brand kits (ADR-0068). It reads the kits available in its workspaces — those selected for
  * one of them and those available in all workspaces — and of each only what its workspaces reach. It
  * changes no kit: a kit applies across workspaces, so a write needs the grant to reach the organization.
  */

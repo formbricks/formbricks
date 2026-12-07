@@ -433,7 +433,7 @@ export const updateBrandKit = async ({
     throw error;
   }
 
-  // ADR-0066: the database triggers queued the availability edges; projecting them now makes the change
+  // ADR-0068: the database triggers queued the availability edges; projecting them now makes the change
   // usable in the pickers at once.
   if (availability) await projectBrandKitsAfterCommit([brandKitId]);
   await invalidateBrandKitCaches(brandKitId);
@@ -596,7 +596,7 @@ export const deleteBrandKit = async (
     throw error;
   }
   if (result.replacement) {
-    // ADR-0066: the triggers queued the new availability edges; projecting now makes the moved surveys'
+    // ADR-0068: the triggers queued the new availability edges; projecting now makes the moved surveys'
     // kit usable at once. The moved surveys now resolve through the replacement, so its caches go.
     if (availabilityExtended) await projectBrandKitsAfterCommit([result.replacement.brandKitId]);
     await invalidateBrandKitCaches(result.replacement.brandKitId);

@@ -1472,7 +1472,7 @@ A survey's kit is set with `patch_survey` (`data.brandKitId`), checked as a use 
 workspace. The tools declare no `outputSchema`: the v3 kit resource has no Zod schema to build one from.
 
 - **Who.** Organization owners and managers, or an API key with Access Control access to the kit's
-  organization (ADR-0066).
+  organization (ADR-0068).
 - **Workspace-limited grants.** A grant limited to selected workspaces reads the kits available in them, an
   all-workspaces kit included, and of each only those workspaces and their surveys. It changes no kit: a kit
   applies across workspaces, so a kit write needs a grant that reaches the organization, and answers not

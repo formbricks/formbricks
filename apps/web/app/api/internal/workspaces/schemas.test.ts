@@ -46,7 +46,7 @@ describe("ZWorkspacePatchBody", () => {
     expect(parse({ name: "  " }).success).toBe(false);
   });
 
-  // ADR-0065: the theme and logo belong to the Workspace default kit; the kit PATCH bounds them.
+  // ADR-0067: the theme and logo belong to the Workspace default kit; the kit PATCH bounds them.
   test.each([
     ["styling", { styling: STYLE_DEFAULTS }],
     [

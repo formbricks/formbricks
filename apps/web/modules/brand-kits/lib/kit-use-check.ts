@@ -5,7 +5,7 @@ import { assertCanUseBrandKit } from "./authorization";
 import { BrandKitNotUsableError } from "./kit-errors";
 
 /**
- * `assertCanUseBrandKit` for a write that names a kit (ADR-0066): throws `BrandKitNotUsableError`
+ * `assertCanUseBrandKit` for a write that names a kit (ADR-0068): throws `BrandKitNotUsableError`
  * (`not_found` for an unknown kit or one of another organization, else `not_available`) instead of the
  * generic errors, so each API answers it the same way. Without an actor nothing is usable. Any other
  * failure (SpiceDB unreachable) propagates.

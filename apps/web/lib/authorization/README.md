@@ -81,7 +81,7 @@ read/write/manage through `FeedbackDirectoryWorkspace` and their existing permis
 workspace. The `feedbackDirectoryAssignment` resource therefore requires both the directory ID and a
 `workspaceId`; directory-wide gateway operations use the aggregate `feedbackDirectory` resource.
 
-Brand kits (ADR-0066) use `brandKit` as their application resource, projected as `brand_kit`.
+Brand kits (ADR-0068) use `brandKit` as their application resource, projected as `brand_kit`.
 `brandKit.manage` (create, edit, set availability, delete) belongs to organization owners and managers
 and is decided on the kit's organization. `brandKit.manage` admits users only: an API key reaches its
 organization's kits through organization access instead, `organization.read_access` (Access Control read)

@@ -12,13 +12,13 @@ import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { MCP_REACH_PERMISSION } from "@/lib/authzed/relationship-map";
 
 /**
- * Who may manage a brand kit, and in which workspaces it can be used (ADR-0066). Every decision is
+ * Who may manage a brand kit, and in which workspaces it can be used (ADR-0068). Every decision is
  * SpiceDB's (ADR-0018); PostgreSQL only resolves the tenant first, so a kit of another organization, or
  * one that doesn't exist, is not found rather than forbidden.
  *
  * - Manage (create, edit, set availability, delete, set the Organization default kit): `brandKit.manage`,
  *   the organization's owners and managers. Never an API key: the v3 API admits keys through their
- *   organization access instead (`app/api/v3/brand-kits/lib/access.ts`, ADR-0066).
+ *   organization access instead (`app/api/v3/brand-kits/lib/access.ts`, ADR-0068).
  * - Use in a workspace (a survey's kit, a picker): `workspace.write` on that workspace, and the kit's
  *   `available_in` for that workspace, or its organization for a kit available in all workspaces.
  * - Set a Workspace default kit: use, plus `workspace.manage`.
@@ -186,7 +186,7 @@ export const projectBrandKitsAfterCommit = (brandKitIds: ReadonlyArray<string>):
 
 /**
  * What an MCP grant limited to selected workspaces lets its client read of an organization's kits
- * (ENG-7674, ADR-0066): the organization's workspaces it reaches, and the kits available in one of them —
+ * (ENG-7674, ADR-0068): the organization's workspaces it reaches, and the kits available in one of them —
  * selected for it, or available in all workspaces. `canManage` is the user's own role
  * (`organization#manage`: owners and managers), asked without the grant; the grant's part is the reach.
  */

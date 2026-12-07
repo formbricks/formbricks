@@ -323,7 +323,7 @@ export const SurveyEditor = ({
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
 
-  // ENG-7663: the survey renders with its own brand kit (ADR-0065). The picker in the Styling tab moves the
+  // ENG-7663: the survey renders with its own brand kit (ADR-0067). The picker in the Styling tab moves the
   // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
   // and the preview read the picked kit's look through a workspace-shaped object.
   const brandKitsQuery = useWorkspaceBrandKits({ workspaceId: workspace.id });

@@ -8,7 +8,7 @@ import {
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { ZBrandKitUpdateBody } from "./schemas";
 
-// The theme and logo moved from the workspace PATCH to the kit PATCH (ADR-0065): the same bounds apply.
+// The theme and logo moved from the workspace PATCH to the kit PATCH (ADR-0067): the same bounds apply.
 const parse = (body: unknown) => ZBrandKitUpdateBody.safeParse(body);
 const text = (length: number) => "a".repeat(length);
 const styling = (overrides: Record<string, unknown>) => ({ styling: { ...STYLE_DEFAULTS, ...overrides } });

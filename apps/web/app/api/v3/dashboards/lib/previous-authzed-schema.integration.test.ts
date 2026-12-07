@@ -88,7 +88,7 @@ beforeAll(async () => {
   ).id;
 
   // The 6.1 schema has no `brand_kit` definition, and SpiceDB refuses to drop a definition that still
-  // holds relationships. Every organization has a brand kit (ADR-0065), so its projection goes first;
+  // holds relationships. Every organization has a brand kit (ADR-0067), so its projection goes first;
   // the next suite's reconciliation projects it again.
   const kits = await prisma.brandKit.findMany({ select: { id: true } });
   await Promise.all(

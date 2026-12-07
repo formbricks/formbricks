@@ -7,7 +7,7 @@ import type { TBrandKitLogoPlacement } from "@/modules/brand-kits/types";
  * How a survey looks (ENG-7659): the one place that decides it, for every surface that shows a survey
  * (link page and its metadata, PIN check, SDK environment state, editor and theme previews, embed email).
  *
- * The look comes from the survey's brand kit (ADR-0065): the kit's theme, logo and Custom CSS, unless the
+ * The look comes from the survey's brand kit (ADR-0067): the kit's theme, logo and Custom CSS, unless the
  * kit allows survey-level styling ("Allow survey-level styling") and the survey turned its own on ("Use
  * custom styling for this survey"). A locked kit ignores the survey's styling, logo and CSS without
  * deleting them. The survey's own Custom CSS follows the same rule; the kit's CSS applies either way.

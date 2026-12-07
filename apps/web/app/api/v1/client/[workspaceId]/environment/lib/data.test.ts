@@ -76,7 +76,7 @@ const workspaceId = "cjld2cjxh0000qzrmn831i7rn";
 
 /**
  * The fixtures below keep the theme and CSS on the workspace, as they read best. The database row has
- * them on the Workspace default kit, and each survey on its own kit (ADR-0065): here every survey uses
+ * them on the Workspace default kit, and each survey on its own kit (ADR-0067): here every survey uses
  * the workspace's default kit unless the fixture gives it a `brandKit`.
  */
 const asDatabaseRow = (fixture: unknown) => {

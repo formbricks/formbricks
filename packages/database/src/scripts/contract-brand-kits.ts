@@ -2,7 +2,7 @@ import type { PrismaClient } from "../prisma";
 
 type TBrandKitClient = Pick<PrismaClient, "brandKit" | "workspace">;
 
-/** The workspace's Workspace default kit: its look and CSS are the workspace's (ADR-0065). */
+/** The workspace's Workspace default kit: its look and CSS are the workspace's (ADR-0067). */
 export const getWorkspaceDefaultBrandKitId = async (
   prisma: TBrandKitClient,
   workspaceId: string

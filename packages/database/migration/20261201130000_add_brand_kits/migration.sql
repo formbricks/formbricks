@@ -1,4 +1,4 @@
--- ENG-7660: brand kits, schema step (ADR-0065). An organization has brand kits; every survey stores its
+-- ENG-7660: brand kits, schema step (ADR-0067). An organization has brand kits; every survey stores its
 -- kit, every workspace its Workspace default kit, and an organization may store an Organization default
 -- kit. This file only adds the shape: `20261201130001_create_brand_kits` turns each workspace's theme,
 -- logo and CSS into a kit, `20261201130002_backfill_survey_brand_kits` gives every survey its workspace's

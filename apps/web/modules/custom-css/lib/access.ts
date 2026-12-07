@@ -17,7 +17,7 @@ export const getCustomCssPlanAllowed = async (organizationId: string): Promise<b
   getCustomCssPermission(organizationId);
 
 /**
- * Workspace CSS is the Workspace default kit's CSS (ADR-0065), which other workspaces may share, so writing
+ * Workspace CSS is the Workspace default kit's CSS (ADR-0067), which other workspaces may share, so writing
  * it takes what managing a kit takes (ENG-7670): organization owners and managers for a signed-in user
  * (session or OAuth), and Access Control write on the organization for an API key — a workspace grant,
  * even `manage`, is not enough.

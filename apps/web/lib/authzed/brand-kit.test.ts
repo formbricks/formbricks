@@ -63,7 +63,7 @@ beforeEach(() => {
   );
 });
 
-describe("reconcileBrandKitRelationships (ADR-0066)", () => {
+describe("reconcileBrandKitRelationships (ADR-0068)", () => {
   test("swaps 500 selected workspaces for 500 others in one write, leaving the organization edge alone", async () => {
     const before = workspaceIds("old", 500);
     const after = workspaceIds("new", 500);

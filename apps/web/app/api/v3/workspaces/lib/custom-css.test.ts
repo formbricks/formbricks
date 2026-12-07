@@ -197,7 +197,7 @@ describe("patchV3WorkspaceCustomCss", () => {
   test.each([
     ["a member, or a team's workspace manage grant", member],
     ["an API key with a read & write grant", writeKey],
-    // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0065).
+    // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0067).
     ["an API key with manage on this workspace only", manageKey],
   ])("%s is refused before anything is processed", async (_label, authentication) => {
     const response = await patch(authentication, { customCss: { light: "b{}", dark: null } });

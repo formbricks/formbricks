@@ -1,4 +1,4 @@
--- ADR-0065/ADR-0066: two database guards for brand kits, after the brand kit upgrade
+-- ADR-0067/ADR-0068: two database guards for brand kits, after the brand kit upgrade
 -- (20261201130000_add_brand_kits through 20261201140000_brand_kit_projection). Both only re-declare a
 -- trigger function or add a trigger; no table or row changes.
 --

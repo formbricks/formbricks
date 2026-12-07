@@ -82,7 +82,7 @@ export async function getV3Workspace(context: TContext): Promise<Response> {
 /**
  * Make a kit the Workspace default kit. The caller needs Manage access to the workspace (403 otherwise),
  * and the kit must be usable there — one of the organization's kits, available in this workspace
- * (ADR-0066): an unknown kit or one of another organization is a 404, one not available here a 403, as
+ * (ADR-0068): an unknown kit or one of another organization is a 404, one not available here a 403, as
  * for the kit itself. Existing surveys keep their kit.
  */
 export async function patchV3Workspace({

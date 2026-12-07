@@ -6,7 +6,7 @@ import { getSurveyBrandKitLook } from "@/modules/brand-kits/lib/service";
 
 /**
  * `GET /api/internal/surveys/{surveyId}/brand-kit`: the look (theme and logo) of the brand kit the survey
- * uses (ADR-0065), for a caller who can read the survey. The creative editor reads it for the Destination
+ * uses (ADR-0067), for a caller who can read the survey. The creative editor reads it for the Destination
  * survey a creative opens, whose kit gives the creative its style defaults (ENG-7665). A read with no side
  * effects; the kit's CSS stays on the server.
  */

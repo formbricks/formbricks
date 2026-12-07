@@ -6,7 +6,7 @@ import { createWorkspace } from "@/modules/workspaces/settings/lib/workspace";
 import { setWorkspaceDefaultBrandKit } from "./service";
 
 /**
- * ADR-0066 against real PostgreSQL: a write that stores a kit (a survey's, a Workspace default kit)
+ * ADR-0068 against real PostgreSQL: a write that stores a kit (a survey's, a Workspace default kit)
  * re-checks inside its transaction that the kit is available in the workspace, and serializes with a save
  * that narrows the kit, so a narrowing that commits while the write waits is not slipped past.
  */

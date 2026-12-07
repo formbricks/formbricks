@@ -34,7 +34,7 @@ export const getSurveyWithMetadata = reactCache(async (surveyId: string): Promis
         createdBy: true,
         status: true,
         archivedAt: true,
-        // The survey's brand kit (ADR-0065), whose look the page renders with.
+        // The survey's brand kit (ADR-0067), whose look the page renders with.
         brandKitId: true,
         // The renderer reads `publishOn !== null` to tell a scheduled survey from a paused one (ENG-3935);
         // the return below reads it straight off this row, so dropping it here fails to compile.

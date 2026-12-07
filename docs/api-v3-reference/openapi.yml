@@ -20338,7 +20338,7 @@ components:
         updatedAt: '2026-12-01T10:00:00.000Z'
     WorkspaceCustomCssResource:
       type: object
-      description: 'The Custom CSS of the workspace''s Workspace default kit (ENG-3641, ADR-0065): editable source for authorized readers, never compiled output. It applies to every survey that uses that kit, in this workspace or another one, beneath each survey''s own CSS. A survey of this workspace that uses another kit gets that kit''s CSS instead.'
+      description: 'The Custom CSS of the workspace''s Workspace default kit (ENG-3641, ADR-0067): editable source for authorized readers, never compiled output. It applies to every survey that uses that kit, in this workspace or another one, beneath each survey''s own CSS. A survey of this workspace that uses another kit gets that kit''s CSS instead.'
       required:
         - workspaceId
         - customCss

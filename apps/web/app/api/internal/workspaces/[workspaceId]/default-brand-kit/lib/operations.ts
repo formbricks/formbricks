@@ -13,9 +13,9 @@ type TRequestContext = TWorkspaceRequestContext & { body: TWorkspaceDefaultBrand
 
 /**
  * `PUT /api/internal/workspaces/{workspaceId}/default-brand-kit`: make a kit the workspace's Workspace
- * default kit (ENG-7663), the kit its new surveys start with. Existing surveys keep their kit (ADR-0065).
+ * default kit (ENG-7663), the kit its new surveys start with. Existing surveys keep their kit (ADR-0067).
  * The caller needs Manage access to the workspace and must be able to use the kit there
- * (`assertCanSetWorkspaceDefaultBrandKit`, ADR-0066). An unknown kit, a kit of another organization and a
+ * (`assertCanSetWorkspaceDefaultBrandKit`, ADR-0068). An unknown kit, a kit of another organization and a
  * kit not available in the workspace all answer the same 403.
  */
 export async function setWorkspaceDefaultBrandKitOperation({

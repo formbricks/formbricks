@@ -67,13 +67,13 @@ export const resolveRespondentCustomCss = async ({
   surveys,
   kits = [],
 }: {
-  /** The brand kit CSS delivered once for every survey (ADR-0065). */
+  /** The brand kit CSS delivered once for every survey (ADR-0067). */
   workspaceCustomCss: TStoredCustomCss;
   /** That kit's "Allow survey-level styling", for a survey whose own kit's lock is not given. */
   allowStyleOverwrite: boolean | null | undefined;
   surveys: ReadonlyArray<TRespondentSurvey>;
   /**
-   * Other brand kits whose CSS some surveys render instead of `workspaceCustomCss` (ADR-0065): app
+   * Other brand kits whose CSS some surveys render instead of `workspaceCustomCss` (ADR-0067): app
    * surveys on a kit that is not the Workspace default kit. Delivered like the workspace CSS.
    */
   kits?: ReadonlyArray<{ id: string; customCss: TStoredCustomCss }>;

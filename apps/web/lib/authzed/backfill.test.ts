@@ -1412,7 +1412,7 @@ describe("survey scope (ENG-3282)", () => {
   });
 });
 
-describe("brand kits (ADR-0066)", () => {
+describe("brand kits (ADR-0068)", () => {
   test("reconciles and observes the organization's kits", async () => {
     vi.mocked(source.readOrganizationSource).mockResolvedValue({ ...emptySource, brandKitIds: ["kit-1"] });
 

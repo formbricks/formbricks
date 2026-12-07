@@ -51,7 +51,7 @@ export const nameBrandKits = (
 };
 
 /**
- * ENG-7660 (ADR-0065): turns each workspace's theme, logo and custom CSS into a brand kit named after the
+ * ENG-7660 (ADR-0067): turns each workspace's theme, logo and custom CSS into a brand kit named after the
  * workspace (`nameBrandKits`), available only in that workspace and set as its Workspace default kit.
  *
  * - The styling is copied unchanged, so the kit's lock (`allowStyleOverwrite`) is the workspace's old

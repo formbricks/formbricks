@@ -5,7 +5,7 @@ const BATCH_SIZE = 5_000;
 const PROGRESS_EVERY_BATCHES = 50;
 
 /**
- * ENG-7660 (ADR-0065): every survey gets its workspace's kit, the Workspace default kit the previous
+ * ENG-7660 (ADR-0067): every survey gets its workspace's kit, the Workspace default kit the previous
  * migration made from the workspace's theme. Outside the runner's transaction, in batches of 5,000 surveys
  * by id that commit on their own, so no batch holds its row locks long and the run stays far inside the
  * timeout on large instances.

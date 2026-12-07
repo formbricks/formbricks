@@ -84,7 +84,7 @@ export const DASHBOARD_PAGE_RELATIONS = {
 } as const;
 
 /**
- * `BrandKit` facts → `brand_kit#<relation>` (ADR-0066). Which of these a kit carries is decided by
+ * `BrandKit` facts → `brand_kit#<relation>` (ADR-0068). Which of these a kit carries is decided by
  * `expectedBrandKitRelationships` in `./brand-kit-relationships`. `allWorkspaces` is the self-marker
  * `brand_kit:K#all_workspaces@brand_kit:K`, written while the kit is available in all workspaces.
  */

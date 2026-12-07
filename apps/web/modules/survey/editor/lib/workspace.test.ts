@@ -55,7 +55,7 @@ describe("getWorkspace", () => {
       mockWorkspace as unknown as Awaited<ReturnType<typeof prisma.workspace.findUnique>>
     );
     const workspace = await getWorkspace("testWorkspaceId");
-    // The Workspace default kit's look (ADR-0065) and the organization's branding, where the workspace
+    // The Workspace default kit's look (ADR-0067) and the organization's branding, where the workspace
     // kept them.
     const { defaultBrandKit: _defaultBrandKit, organization: _organization, ...workspaceRow } = mockWorkspace;
     expect(workspace).toEqual({

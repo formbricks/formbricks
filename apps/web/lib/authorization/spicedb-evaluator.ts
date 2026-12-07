@@ -104,7 +104,7 @@ const assertActionMatchesResource = (
 /**
  * Actions that admit users only, so an API key is denied without a check: `dashboard#manage_access` (an
  * API key never changes who opens a page) and `brand_kit#manage` (API keys never manage brand kits,
- * ADR-0066).
+ * ADR-0068).
  */
 const USER_ONLY_ACTIONS: ReadonlySet<TAuthorizationAction> = new Set([
   "dashboard.manage_access",

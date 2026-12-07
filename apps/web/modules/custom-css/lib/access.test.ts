@@ -37,7 +37,7 @@ describe("canWriteWorkspaceCustomCss", () => {
     await expect(canWriteWorkspaceCustomCss({ type: "user", id: "member" }, workspace)).resolves.toBe(false);
   });
 
-  // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0065): a key needs the
+  // The CSS is the Workspace default kit's, which other workspaces may share (ADR-0067): a key needs the
   // rule that manages kits (ENG-7670), Access Control write on the organization, not a workspace grant.
   test("an API key needs Access Control write on the organization; workspace manage is not enough", async () => {
     vi.mocked(can).mockImplementation(async (_actor, action) => action === "organization.manage_access");

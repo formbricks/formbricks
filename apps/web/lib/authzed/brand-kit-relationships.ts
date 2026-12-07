@@ -4,7 +4,7 @@ import { dashboardRelationshipKey } from "./dashboard-relationships";
 import { BRAND_KIT_RELATIONS } from "./relationship-map";
 
 /**
- * The relationship set a brand kit implies (ADR-0066). Pure, and free of the client and PostgreSQL, so
+ * The relationship set a brand kit implies (ADR-0068). Pure, and free of the client and PostgreSQL, so
  * the projector (`./brand-kit`) and the read-only backfill audit derive the expected set from one place.
  */
 

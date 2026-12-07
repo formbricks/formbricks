@@ -395,7 +395,7 @@ async function seedCustomCss(readSurveyId: string): Promise<void> {
     where: { id: readSurveyId },
     data: { customCss: CONTRACT_CUSTOM_CSS, updatedAt: CONTRACT_FIXTURE_UPDATED_AT },
   });
-  // The workspace CSS is its Workspace default kit's (ADR-0065).
+  // The workspace CSS is its Workspace default kit's (ADR-0067).
   await prisma.brandKit.update({
     where: { id: await getWorkspaceDefaultBrandKitId(prisma, SEED_IDS.WORKSPACE) },
     data: {

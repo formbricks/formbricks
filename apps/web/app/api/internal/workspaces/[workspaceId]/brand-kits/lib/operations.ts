@@ -6,7 +6,7 @@ import { listUsableBrandKitLooks } from "@/modules/brand-kits/lib/service";
 
 /**
  * `GET /api/internal/workspaces/{workspaceId}/brand-kits`: the brand kits the caller may use in the
- * workspace (ADR-0066), by name, each with the look its picker card and the previews show, and which one is
+ * workspace (ADR-0068), by name, each with the look its picker card and the previews show, and which one is
  * the Workspace default kit. The survey editor's Styling tab and the Appearance page read it (ENG-7663).
  * A reader of the workspace gets an empty list: only `workspace.write` may pick a kit. The kits' CSS stays
  * on the server.

@@ -22,7 +22,7 @@ export const requireBrandKitsOrgAccess = (
   requireOrgActionAccess({ ...params, action: "organization.manage" });
 
 /**
- * The same people for one kit, asked as the kit's own `brandKit.manage` (ADR-0066). A kit of another
+ * The same people for one kit, asked as the kit's own `brandKit.manage` (ADR-0068). A kit of another
  * organization, or an unknown kit, answers the same 403 as one the caller can't manage, so kit ids can't be
  * probed through the organization in the path.
  */

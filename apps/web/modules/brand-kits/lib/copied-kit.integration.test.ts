@@ -10,7 +10,7 @@ import { copySurveyToOtherWorkspace } from "@/modules/survey/list/lib/survey";
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: async () => (key: string) => key }));
 
 /**
- * ENG-7664 (ADR-0065) against a real PostgreSQL and SpiceDB: a survey copied to another workspace keeps
+ * ENG-7664 (ADR-0067) against a real PostgreSQL and SpiceDB: a survey copied to another workspace keeps
  * its kit where the kit is available, and otherwise gets the target's Workspace default kit.
  */
 
@@ -68,7 +68,7 @@ beforeEach(async () => {
   await synchronizeAuthzedIntegrationFixture();
 });
 
-describe("copied surveys keep a brand kit they can use (ADR-0065)", () => {
+describe("copied surveys keep a brand kit they can use (ADR-0067)", () => {
   test("a survey whose kit isn't available in the target gets the target's default kit, and says so", async () => {
     const s = await seed();
     const source = await s.survey(s.aeg);

@@ -59,7 +59,7 @@ describe("getWorkspaceById", () => {
 
     const result = await getWorkspaceById(workspaceId);
 
-    // The Workspace default kit's look (ADR-0065) and the organization's branding.
+    // The Workspace default kit's look (ADR-0067) and the organization's branding.
     expect(result).toEqual({
       linkSurveyBranding: true,
       name: "Test Workspace",

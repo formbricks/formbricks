@@ -358,7 +358,7 @@ export async function executeV3SurveyCreate(params: {
     );
   }
   await assertWorkspaceSurveyLimit(input.workspaceId);
-  // ENG-7670: a named kit must be usable in the workspace (ADR-0066): `BrandKitNotUsableError` (404/403)
+  // ENG-7670: a named kit must be usable in the workspace (ADR-0068): `BrandKitNotUsableError` (404/403)
   // otherwise. Without one, the survey takes the Workspace default kit.
   if (input.brandKitId) {
     await assertBrandKitUsable({ actor, brandKitId: input.brandKitId, workspaceId: input.workspaceId });

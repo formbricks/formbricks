@@ -109,7 +109,7 @@ export type TWorkspaceCreateBody = z.infer<typeof ZWorkspaceCreateBody>;
  * `organizationId` is the workspace's tenant anchor and never writable (ENG-1919), and team assignment is
  * not a workspace column, so both are refused rather than silently dropped. Survey branding is not a
  * workspace setting: it belongs to the organization, written by `PATCH /api/internal/organizations/{id}/branding`. So are
- * the theme and logo (ADR-0065): they belong to the Workspace default kit, which other workspaces may
+ * the theme and logo (ADR-0067): they belong to the Workspace default kit, which other workspaces may
  * share, and the kit editor writes them behind `brandKit.manage`. The nested `config` rejects unknown keys like the top level does: the shared schema
  * strips them, which would answer a typo with a confident 200.
  *

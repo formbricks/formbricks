@@ -4,7 +4,7 @@ import type { TCustomCssStored } from "@formbricks/types/custom-css";
 import { getWorkspaceState } from "./environmentState";
 
 /**
- * Each app survey renders its own brand kit's Custom CSS (ADR-0065, ENG-7663), not the Workspace default
+ * Each app survey renders its own brand kit's Custom CSS (ADR-0067, ENG-7663), not the Workspace default
  * kit's. The real environment-state assembly runs; only the database, cache and delivery are stubbed.
  */
 

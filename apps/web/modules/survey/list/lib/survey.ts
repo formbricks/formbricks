@@ -613,7 +613,7 @@ export const copySurveyToOtherWorkspace = async (
       destinationOrganizationId: targetOrganizationId,
       principal: userId,
     });
-    // ENG-7664 (ADR-0065): the copy keeps its source's kit where the copier may use it in the target,
+    // ENG-7664 (ADR-0067): the copy keeps its source's kit where the copier may use it in the target,
     // otherwise it gets the target's Workspace default kit and says so. Survey-level styling is copied as-is.
     const copiedBrandKit = await resolveCopiedBrandKit({
       actor: { type: "user", id: userId },
@@ -711,7 +711,7 @@ export const copySurveyToOtherWorkspace = async (
 
     const newSurvey = await prisma.$transaction(
       async (tx) => {
-        // ADR-0066: the kit must still be available in the target when the copy lands; this serializes
+        // ADR-0068: the kit must still be available in the target when the copy lands; this serializes
         // with a save that narrows it, which commits either before (and is refused here) or after.
         await lockBrandKitForUse(tx, {
           brandKitId: copiedBrandKit.brandKitId,

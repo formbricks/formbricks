@@ -16,7 +16,7 @@ import { DefaultBrandKitOwnerChangedError } from "./kit-errors";
 import { type TBrandKitLook, type TBrandKitOption, brandKitLookSelect } from "./kit-look";
 import { lockBrandKitForUse } from "./kit-use";
 
-/** The look of a survey's brand kit (ADR-0065). Throws `ResourceNotFoundError` for an unknown survey. */
+/** The look of a survey's brand kit (ADR-0067). Throws `ResourceNotFoundError` for an unknown survey. */
 export const getSurveyBrandKitLook = reactCache(async (surveyId: string): Promise<TBrandKitLook> => {
   const survey = await prisma.survey.findUnique({
     where: { id: surveyId },
@@ -111,7 +111,7 @@ export const getBrandKitDeliveredCss = async (
 
 /**
  * Make `brandKitId` the workspace's Workspace default kit (ENG-7663): its new surveys start with it; its
- * existing surveys keep their kit (ADR-0065). The caller checks `assertCanSetWorkspaceDefaultBrandKit`
+ * existing surveys keep their kit (ADR-0067). The caller checks `assertCanSetWorkspaceDefaultBrandKit`
  * first. Returns the workspace's organization and the kit it replaced. Throws `ResourceNotFoundError` for
  * an unknown workspace. With `expectedUpdatedAt` (the workspace's `updatedAt` from the caller's read), a
  * workspace changed since throws `DefaultBrandKitOwnerChangedError` and nothing is written; the update is a

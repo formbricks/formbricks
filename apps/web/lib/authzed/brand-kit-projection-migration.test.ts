@@ -16,7 +16,7 @@ const brandKitMigration = readFileSync(
  * their classification with this migration's re-declared enqueue function applied last
  * (`outbox-trigger.integration.test.ts`). Only the ordering a fresh run depends on is checked here.
  */
-describe("brand kit projection trigger migration (ADR-0066)", () => {
+describe("brand kit projection trigger migration (ADR-0068)", () => {
   // The kits the upgrade created are queued by the migration, so the drain in `upgrade prepare` projects
   // them; queued after the triggers exist, so a kit written meanwhile is queued by one or the other.
   test("queues every existing kit for delivery, after the triggers exist", () => {

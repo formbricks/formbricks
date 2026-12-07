@@ -141,7 +141,7 @@ describe("environment state payload at the custom CSS limits", () => {
       overlayOpacity: null,
       placement: "bottomRight",
       organization: { inAppSurveyBranding: true },
-      // The Workspace default kit, which every survey here uses (ADR-0065).
+      // The Workspace default kit, which every survey here uses (ADR-0067).
       defaultBrandKit: { styling: { allowStyleOverwrite: true }, customCss: workspaceCss },
       actionClasses: [],
       surveys: Array.from({ length: SURVEY_COUNT }, (_, index) => survey(index)),

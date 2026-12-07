@@ -181,7 +181,7 @@ describe("resolveAuthorizationScope", () => {
     ).resolves.toBeNull();
   });
 
-  // ADR-0066: a kit is decided on its organization's node, so a kit created a moment ago is manageable.
+  // ADR-0068: a kit is decided on its organization's node, so a kit created a moment ago is manageable.
   test("resolves a brand kit to its organization's node, and denies an unknown kit", async () => {
     vi.mocked(getBrandKitOrganizationId).mockResolvedValueOnce("org-1");
     await expect(

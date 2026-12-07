@@ -50,7 +50,7 @@ const mockWorkspacePrisma = {
   config: { channel: "app", industry: "eCommerce" },
 } as unknown as Workspace;
 
-// The Workspace default kit's theme and logo, where the workspace kept them (ADR-0065), and the
+// The Workspace default kit's theme and logo, where the workspace kept them (ADR-0067), and the
 // organization's branding, where the workspace kept it.
 const {
   workspaceTeams: _workspaceTeams,

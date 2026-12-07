@@ -243,7 +243,7 @@ export const getWorkspaceWithRelations = reactCache(async (workspaceId: string, 
         overlayColor: true,
         overlayOpacity: true,
         appSetupCompleted: true,
-        // The Workspace default kit's theme and logo (ADR-0065), where `TWorkspace` keeps them.
+        // The Workspace default kit's theme and logo (ADR-0067), where `TWorkspace` keeps them.
         ...workspaceDefaultKitSelect,
         customHeadScripts: true,
         organization: {

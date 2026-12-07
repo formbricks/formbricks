@@ -284,7 +284,7 @@ export const getSurveyWorkspaceId = reactCache(async (surveyId: string): Promise
   }
 });
 
-/** The organization a brand kit belongs to (`BrandKit.organizationId`, ADR-0066). */
+/** The organization a brand kit belongs to (`BrandKit.organizationId`, ADR-0068). */
 export const getBrandKitOrganizationId = reactCache(async (brandKitId: string): Promise<string | null> => {
   try {
     const brandKit = await prisma.brandKit.findUnique({

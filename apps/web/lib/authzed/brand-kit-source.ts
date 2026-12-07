@@ -4,7 +4,7 @@ import type { Prisma } from "@formbricks/database/prisma";
 import { type TBrandKitProjectionRow, toBrandKitProjectionRow } from "./brand-kit-relationships";
 
 /**
- * PostgreSQL reads behind the brand kit projection (ADR-0066), shared by the projector (`./brand-kit`)
+ * PostgreSQL reads behind the brand kit projection (ADR-0068), shared by the projector (`./brand-kit`)
  * and the backfill source so both derive the expected relationships from the same rows.
  *
  * Errors propagate: absence is what removes a relationship, so a failed read must never be mistaken for

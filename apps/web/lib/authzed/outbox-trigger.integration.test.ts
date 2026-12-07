@@ -36,7 +36,7 @@ const dashboardMigration = readMigration("20261123120001_dashboard_access_contro
 // P-ENG-110: the page `teamLimited` trigger, and the function re-declared once more. Replayed after the
 // dashboard migration, or the replay would roll the function back to the classifier without it.
 const pageTeamLimitedMigration = readMigration("20261126120000_add_dashboard_page_team_limited");
-// ADR-0066: the three brand kit triggers, and the function re-declared once more (kit deletes, and
+// ADR-0068: the three brand kit triggers, and the function re-declared once more (kit deletes, and
 // removing a selected workspace). Replayed last for the same reason.
 const brandKitMigration = readMigration("20261201140000_brand_kit_projection");
 

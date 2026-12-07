@@ -29,7 +29,7 @@ export const getWorkspace = reactCache(async (workspaceId: string): Promise<TEdi
       },
     });
 
-    // The Workspace default kit's look (ADR-0065). The editor shows every survey with it until a survey
+    // The Workspace default kit's look (ADR-0067). The editor shows every survey with it until a survey
     // can pick another kit (ENG-7663). The badge follows the organization's branding.
     return workspacePrisma ? withOrganizationBranding(withDefaultKitLook(workspacePrisma)) : null;
   } catch (error) {

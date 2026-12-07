@@ -11,7 +11,7 @@ import { getBrandKitOrganizationId } from "@/modules/brand-kits/lib/kits";
 /**
  * Who reaches brand kits through v3 (ENG-7670). The same people as the kit pages for signed-in users:
  * organization owners and managers (`organization.manage`, and the kit's own `brandKit.manage`,
- * ADR-0066), for reads as well as writes.
+ * ADR-0068), for reads as well as writes.
  *
  * `brand_kit#manage` admits users only, so an API key of the organization reaches kits through its
  * organization access instead: Access Control read lists and reads them (`organization.read_access`),
@@ -21,7 +21,7 @@ import { getBrandKitOrganizationId } from "@/modules/brand-kits/lib/kits";
  * Answers: 401 unauthenticated; 403 for an organization the caller can't manage kits in; for a kit by
  * id, 404 when it is unknown or of an organization the caller is not in, else 403.
  *
- * An MCP grant limited to selected workspaces (ENG-7674, ADR-0066) reads the kits available in its
+ * An MCP grant limited to selected workspaces (ENG-7674, ADR-0068) reads the kits available in its
  * workspaces, and of each only what those workspaces reach (`mcpReach`, which the operations apply); it
  * changes no kit, since a kit applies across workspaces (see `withinMcpGrant`). Every other caller is
  * decided by `can()`.

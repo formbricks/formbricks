@@ -49,7 +49,7 @@ const baseWorkspace = {
 } satisfies TWorkspace & { contactDirectoryId: null };
 
 /**
- * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0065), its
+ * The database row of a workspace: its theme and logo live on its Workspace default kit (ADR-0067), its
  * branding on its organization, and the services put them back where `TWorkspace` keeps them.
  */
 const toRow = <T extends Partial<TWorkspace>>({
@@ -260,7 +260,7 @@ describe("workspace lib", () => {
       expect(result).toEqual({ ...baseWorkspace, id: 123 });
     });
 
-    // ADR-0065: the theme and logo belong to the Workspace default kit, which other workspaces may share; a
+    // ADR-0067: the theme and logo belong to the Workspace default kit, which other workspaces may share; a
     // workspace manager must not change them through a workspace update.
     test("never writes a theme or logo, to the workspace or its default kit", async () => {
       vi.mocked(prisma.workspace.update).mockResolvedValueOnce(toRow(baseWorkspace));
@@ -311,14 +311,14 @@ describe("workspace lib", () => {
         workspaceIds: ["p2"],
         workspaceTeamGrants: [{ teamId: "t1", workspaceId: "p2" }],
       });
-      // ADR-0066: the default kit the triggers gave the workspace is projected right after the commit.
+      // ADR-0068: the default kit the triggers gave the workspace is projected right after the commit.
       expect(reconcileBrandKitRelationships).toHaveBeenCalledWith({
         brandKitIds: [baseWorkspace.defaultBrandKitId],
       });
       expectNoFrdSideEffects();
     });
 
-    // ADR-0065: the database gives a new workspace its kit (the Organization default kit, or a fresh one
+    // ADR-0067: the database gives a new workspace its kit (the Organization default kit, or a fresh one
     // with Page font on, ENG-3864). A theme or logo in the input would edit a kit others may share.
     test("takes no theme or logo from the input and returns its default kit's look", async () => {
       vi.mocked(prisma.workspace.create).mockResolvedValue(toRow(baseWorkspace));
@@ -554,7 +554,7 @@ describe("workspace lib", () => {
     });
   });
 
-  // ADR-0065: without an Organization default kit, the database gives a new workspace a fresh kit.
+  // ADR-0067: without an Organization default kit, the database gives a new workspace a fresh kit.
   describe("createWorkspace fresh brand kit", () => {
     beforeEach(() => {
       vi.mocked(prisma.$queryRaw).mockResolvedValue([{ id: "org1", defaultBrandKitId: null }]);

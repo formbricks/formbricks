@@ -14,7 +14,7 @@ export type TSurveyCopyBrandKitNotice = Readonly<{
 export type TCopiedBrandKit = Readonly<{ brandKitId: string; notice?: TSurveyCopyBrandKitNotice }>;
 
 /**
- * The kit a survey copied into `targetWorkspaceId` gets (ADR-0065): the source's kit when the copier may
+ * The kit a survey copied into `targetWorkspaceId` gets (ADR-0067): the source's kit when the copier may
  * use it there, otherwise the target's Workspace default kit, with a notice saying so. A copy never fails
  * for lack of a usable kit; a failed availability check (SpiceDB unreachable) still fails it.
  */

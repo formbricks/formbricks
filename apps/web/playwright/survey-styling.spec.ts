@@ -22,7 +22,7 @@ test.describe("Survey Styling", async () => {
 
   // Organization settings › Brand kits, then the editor of the kit its link names (ENG-7662): the
   // full-page editor that replaced the Appearance page's theme and CSS editors. A kit opens once SpiceDB
-  // holds it (ADR-0066), and a seeded one waits for the outbox worker, so the visit is retried until the
+  // holds it (ADR-0068), and a seeded one waits for the outbox worker, so the visit is retried until the
   // editor shows.
   const openBrandKitEditor = async (page: Page, organizationId: string, linkName: RegExp | string) => {
     await expect(async () => {

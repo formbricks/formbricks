@@ -3,7 +3,7 @@ import type { TLogo, TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TBrandKitLogoPlacement } from "../types";
 
 /**
- * The look a brand kit gives the surveys that use it (ADR-0065): its theme, whose `allowStyleOverwrite`
+ * The look a brand kit gives the surveys that use it (ADR-0067): its theme, whose `allowStyleOverwrite`
  * is the kit's "Allow survey-level styling" lock, and its logo. What `resolveSurveyLook` takes as `kit`,
  * besides the stored CSS, which only server code reads.
  */
@@ -30,7 +30,7 @@ export type TBrandKitLookWithCss = TBrandKitLook & { customCss: TCustomCssStored
  */
 export type TBrandKitOption = TBrandKitLook & { name: string; isWorkspaceDefault: boolean };
 
-/** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0065). */
+/** Whether a kit lets its surveys use Survey-level styling ("Allow survey-level styling", ADR-0067). */
 export const isBrandKitLocked = (styling: Pick<TWorkspaceStyling, "allowStyleOverwrite">): boolean =>
   styling.allowStyleOverwrite !== true;
 

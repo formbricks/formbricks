@@ -35,7 +35,7 @@ import { runMcpMutation } from "./run-mcp-mutation";
  * Brand kit tools (ENG-7674): thin adapters over the v3 Brand Kits operations, all on the Survey styling
  * permission (read for list and get, write for the rest). The operations own access: organization owners
  * and managers (or an API key with Access Control access), plus the MCP grant's reach — a grant limited to
- * selected workspaces reads the kits available in them and changes none (ADR-0066).
+ * selected workspaces reads the kits available in them and changes none (ADR-0068).
  *
  * No `outputSchema`: the v3 kit resource is a hand-written type with no Zod schema to build one from.
  */

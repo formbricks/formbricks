@@ -77,7 +77,7 @@ export type TAuthzedFeedbackDirectoryAssignmentTarget = Readonly<{
 export type TAuthzedOrganizationSource = Readonly<{
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
-  /** The organization's brand kits (ADR-0066), observed and reconciled with it. */
+  /** The organization's brand kits (ADR-0068), observed and reconciled with it. */
   brandKitIds: ReadonlyArray<string>;
   /** The dashboards of the organization's workspaces (ADR-0060), observed and reconciled with it. */
   dashboardIds: ReadonlyArray<string>;
@@ -868,7 +868,7 @@ const byKind = <TKind extends TAuthzedSourceRef["kind"]>(
 
 const pairKey = (first: string, second: string): string => `${first.length}:${first}${second}`;
 
-/** Of the kits the refs name, those PostgreSQL holds (ADR-0066). */
+/** Of the kits the refs name, those PostgreSQL holds (ADR-0068). */
 const readExistingBrandKitIds = async (
   refs: ReadonlyArray<Extract<TAuthzedSourceRef, { kind: "brandKit" }>>
 ): Promise<ReadonlySet<string>> => {

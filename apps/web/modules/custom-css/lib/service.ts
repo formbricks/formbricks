@@ -326,7 +326,7 @@ export type TWorkspaceCustomCssRecord = {
 };
 
 /**
- * Current and previous workspace CSS: the CSS of the Workspace default kit (ADR-0065), which the
+ * Current and previous workspace CSS: the CSS of the Workspace default kit (ADR-0067), which the
  * Appearance page, `/api/v3/workspaces/{id}/custom-css` and the MCP custom CSS tools keep editing until the
  * kit editor takes over. Throws `ResourceNotFoundError` for an unknown workspace.
  */
