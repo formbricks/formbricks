@@ -90,8 +90,10 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) =>
       if (!directory) throw new actual.ContactDirectoryMissingError();
       return directory;
     },
-    // A copy is inserted under the workspace's lock; here on the mocked client, with the directory
+    // A copy is inserted under the workspace's lock; here in the mocked transaction, with the directory
     // `getWorkspaceContactDirectory` answers, refused like the real one when it isn't the expected one.
+    // The transaction is the real boundary: a unique clash rejects out of it, so a retry has to open a
+    // new one (`segments.test.ts` "retries a private upsert once").
     withWorkspaceDirectory: async (
       id: string,
       write: (tx: unknown, directory: unknown) => Promise<unknown>,
@@ -101,7 +103,8 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", async (importOriginal) =>
       if (!directory || (options?.expectedDirectoryId && directory.id !== options.expectedDirectoryId)) {
         throw new actual.ContactDirectoryMissingError();
       }
-      return write((await import("@formbricks/database")).prisma, directory);
+      const { prisma } = await import("@formbricks/database");
+      return prisma.$transaction((tx) => write(tx, directory));
     },
   };
 });
@@ -633,7 +636,7 @@ describe("Segment Service Tests", () => {
 
     // ENG-7756: the guard checked the filters against the directory the workspace was on. A workspace that
     // joined another one since would be written into a directory no guard counted, so the write is refused.
-    test("refuses a shared segment when the workspace joined another directory since the guard", async () => {
+    test("refuses a shared segment handed a directory the workspace is not on", async () => {
       vi.mocked(getWorkspaceContactDirectory).mockResolvedValueOnce({
         id: "another-directory-id",
         matchingKey: "email",
@@ -645,7 +648,7 @@ describe("Segment Service Tests", () => {
       expect(prisma.segment.create).not.toHaveBeenCalled();
     });
 
-    test("refuses a private segment when the workspace joined another directory since the guard", async () => {
+    test("refuses a private segment handed a directory the workspace is not on", async () => {
       vi.mocked(getWorkspaceContactDirectory).mockResolvedValueOnce({
         id: "another-directory-id",
         matchingKey: "email",
@@ -744,7 +747,7 @@ describe("Segment Service Tests", () => {
       );
     });
 
-    test("should retry a private upsert once when a concurrent first save created the segment", async () => {
+    test("should retry a private upsert once, in a fresh transaction, when a concurrent first save created the segment", async () => {
       const clash = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
         code: "P2002",
         clientVersion: "test",
@@ -760,6 +763,9 @@ describe("Segment Service Tests", () => {
 
       expect(segment.id).toBe(segmentId);
       expect(prisma.segment.upsert).toHaveBeenCalledTimes(2);
+      // A clash aborts the transaction it happened in, so the retry runs in a new one: a retry inside the
+      // same transaction would leave the second statement to fail on a real database.
+      expect(prisma.$transaction).toHaveBeenCalledTimes(2);
     });
 
     test("should refuse a private upsert whose title a shared segment holds (the clash persists)", async () => {

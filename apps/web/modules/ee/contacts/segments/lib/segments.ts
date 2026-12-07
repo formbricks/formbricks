@@ -532,7 +532,8 @@ export const createSegment = async (
       // Pinned to the directory the guard checked: a workspace that joined another one since the check is
       // refused, and the caller retries with the guard run against the new directory. Checked while the
       // workspace had none, the guard counted every directory of its organization
-      // (`hasReachablePrivateSegment`), so the write may follow the workspace into one.
+      // (`hasReachablePrivateSegment`), so reading the directory again here may only land somewhere the
+      // check already covered.
       const write = async () =>
         expectedDirectoryId
           ? withWorkspaceDirectory(

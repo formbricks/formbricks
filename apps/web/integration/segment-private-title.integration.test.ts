@@ -199,7 +199,7 @@ describe("shared segment titles (ENG-6956)", () => {
     expect(fromSurvey).toMatchObject({ title: "Loyal users", isPrivate: false, surveys: [attackerSurveyId] });
   });
 
-  test("writes nothing when the workspace left the directory the guard checked (ENG-7756)", async () => {
+  test("writes nothing when the guard's directory is not the workspace's (ENG-7756)", async () => {
     // Another directory of the same organization, so every id below is a real directory of a real
     // workspace: the refusal comes from the lock, not from a malformed id.
     const { directoryId: otherDirectoryId } = await createWorkspaceWithContactDirectory(

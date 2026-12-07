@@ -711,9 +711,11 @@ const assertAppTargetingFiltersAllowed = async (
     // recursion must be refused before `saveAppSurveySegment` writes the tree it takes on.
     await checkReferencedSegmentsForRecursion(referenced, segment.id, currentSurvey.workspaceId);
     if (isDeepStrictEqual(filters, currentSurvey.segment.filters ?? [])) return;
-    // ENG-7756: the segment keeps the directory it is stored in (this write only replaces its filters).
-    // While the workspace is on that directory this is it; if the workspace moved to another one since, the
-    // write's own `workspaceId` filter matches no row, so the guard against the workspace's is enough.
+    // ENG-7756: the segment keeps the directory it is stored in (this write only replaces its filters), so
+    // the workspace's directory is the one the guard counts while the two coincide. A workspace that joined
+    // another one since first had its rows in this directory released (`releaseOtherDirectoryRows` clears
+    // their `workspaceId`), so the write's own `workspaceId` filter matches no row: it answers 409 instead
+    // of storing a tree the guard never checked.
     await assertNoAddedPrivateSegmentReferences(
       filters,
       currentSurvey.segment.filters ?? [],

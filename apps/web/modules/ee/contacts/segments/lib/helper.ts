@@ -110,10 +110,15 @@ export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string):
  * one that can fail the schema. One query for every added reference.
  *
  * `directoryId` is the directory the write lands in (`null`: the segment stays in a workspace with no
- * directory), so the guard and the write can't read different directories: every caller passes the one its
- * write uses, and every create writes that directory rather than reading it again. Read before the write,
- * not in its transaction, and no race lets a reference through: a segment's directory never changes except
- * by the adopting write the guard counts, a shared segment is never made private
+ * directory), so the guard and the write can't read different ones: every caller passes the directory its
+ * write uses. The edit passes the segment's own, which an update can't change, and the copy the source's,
+ * which it writes under; the survey create and copy pass the one they write their segment into; the survey
+ * save passes the workspace's, and a workspace that left that directory first had its segments there
+ * released (`releaseOtherDirectoryRows` clears their `workspaceId`), so the save's own `where` matches no
+ * row and it can't store what the guard missed.
+ *
+ * Read before the write, not in its transaction, and no race lets a reference through: a segment's directory
+ * never changes except by the adopting write the guard counts, a shared segment is never made private
  * (`assertPrivateSegmentKeepsOwnSurvey`), a private segment is only ever made with a fresh id, and the
  * segment service takes the workspace's directory lock with the directory the guard checked expected, so a
  * workspace that joined another one since is refused rather than written unchecked. So an id that passed
