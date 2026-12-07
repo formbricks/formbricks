@@ -84,6 +84,17 @@ export const DASHBOARD_PAGE_RELATIONS = {
 } as const;
 
 /**
+ * `BrandKit` facts → `brand_kit#<relation>` (ADR-0068). Which of these a kit carries is decided by
+ * `expectedBrandKitRelationships` in `./brand-kit-relationships`. `allWorkspaces` is the self-marker
+ * `brand_kit:K#all_workspaces@brand_kit:K`, written while the kit is available in all workspaces.
+ */
+export const BRAND_KIT_RELATIONS = {
+  allWorkspaces: "all_workspaces",
+  organization: "organization",
+  workspace: "workspace",
+} as const;
+
+/**
  * The team self-marker `team:T#dashboard_limited@team:T` (ADR-0060), written by the team reconciler
  * while the team has a dashboard limit (`TeamDashboard` rows). Never names another team: the schema
  * subtracts the marked team's members, so a marker naming another team would strip that team's

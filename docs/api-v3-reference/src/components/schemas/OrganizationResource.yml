@@ -1,0 +1,33 @@
+type: object
+description: An organization, with its Organization default kit.
+additionalProperties: false
+required:
+  - id
+  - name
+  - defaultBrandKitId
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+  defaultBrandKitId:
+    type:
+      - string
+      - "null"
+    format: cuid2
+    description: >-
+      The Organization default kit: the kit new workspaces start with. `null` while none is set; a new
+      workspace then gets a fresh kit of its own.
+  updatedAt:
+    type: string
+    format: date-time
+    description: >-
+      When the organization last changed. Send it back as `expectedUpdatedAt` on PATCH to set the kit only if
+      nothing changed since.
+example:
+  id: clorg000000000000000000001
+  name: Electrolux
+  defaultBrandKitId: clkit000000000000000000001
+  updatedAt: "2026-12-01T10:00:00.000Z"

@@ -23,8 +23,8 @@ type TV3SurveyResource = ReturnType<typeof serializeV3SurveyResource>;
 
 /**
  * What the v3 GET resource has and a file leaves out: what a create body refuses (ids, timestamps and
- * the caller's view of it), `metadata`, the link survey's share settings, and `customCss`, the
- * styling. Neither is content, and the import drops `customCss` anyway (`fitFormbricksFileSurvey`).
+ * the caller's view of it), `metadata`, the link survey's share settings, and `customCss` and
+ * `brandKitId`, the styling. Neither is content, and the import drops `customCss` anyway (`fitFormbricksFileSurvey`).
  */
 type TServerOwnedSurveyField =
   | "id"
@@ -36,7 +36,8 @@ type TServerOwnedSurveyField =
   | "owner"
   | "access"
   | "metadata"
-  | "customCss";
+  | "customCss"
+  | "brandKitId";
 
 /**
  * The survey as a Formbricks file carries it: the v3 create body without `workspaceId`. Its targeting is
@@ -82,6 +83,7 @@ const toFileSurvey = (resource: TV3SurveyResource, survey: TSurvey): TFormbricks
     access: _access,
     metadata: _metadata,
     customCss: _customCss,
+    brandKitId: _brandKitId,
     languages,
     targeting,
     ...document

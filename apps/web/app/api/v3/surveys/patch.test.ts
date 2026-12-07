@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
 import type { TCustomCssInput } from "@formbricks/types/custom-css";
-import { DatabaseError, ResourceNotFoundError, TooManyRequestsError } from "@formbricks/types/errors";
+import {
+  AuthorizationError,
+  DatabaseError,
+  ResourceNotFoundError,
+  TooManyRequestsError,
+} from "@formbricks/types/errors";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   type TV3SurveyWriteReport,
@@ -13,6 +18,8 @@ import { getActionClasses } from "@/lib/actionClass/service";
 import { cache } from "@/lib/cache";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { assertCanUseBrandKit } from "@/modules/brand-kits/lib/authorization";
+import { BrandKitNotUsableError } from "@/modules/brand-kits/lib/kit-errors";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
@@ -31,7 +38,11 @@ import {
   reconcileDueSurveySchedules,
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
 import { executeV3SurveyPatch, patchV3Survey } from "./patch";
-import { V3SurveyArchivedError, V3SurveyStaleError } from "./patch-write-outcomes";
+import {
+  V3SurveyArchivedError,
+  V3SurveyBrandKitChangedError,
+  V3SurveyStaleError,
+} from "./patch-write-outcomes";
 import { V3SurveyReferenceValidationError } from "./reference-validation";
 import {
   assertV3SurveySegmentTarget,
@@ -69,6 +80,9 @@ vi.mock("@/modules/custom-css/lib/access", () => ({
   getCustomCssPlanAllowed: vi.fn(),
 }));
 vi.mock("@/lib/cache", () => ({ cache: { del: vi.fn() } }));
+vi.mock("@/modules/brand-kits/lib/authorization", () => ({ assertCanUseBrandKit: vi.fn() }));
+// The in-transaction availability check runs against real PostgreSQL in kit-use.integration.test.ts.
+vi.mock("@/modules/brand-kits/lib/kit-use", () => ({ lockBrandKitForUse: vi.fn() }));
 vi.mock("@/modules/core/rate-limit/helpers", () => ({ applyRateLimit: vi.fn() }));
 
 vi.mock("@formbricks/database", () => {
@@ -425,6 +439,96 @@ describe("patchV3Survey", () => {
         }),
       })
     );
+  });
+
+  describe("brand kit (ENG-7670)", () => {
+    const actor = { type: "apiKey", id: "clkey00000000000000000001" } as const;
+    const storedKitId = "clkit00000000000000000001";
+    const aegKitId = "clkit00000000000000000002";
+    const surveyOnKit = { ...currentSurvey, brandKitId: storedKitId } as TSurvey;
+
+    test("moves the survey to a kit usable in its workspace and drops the workspace's cached state", async () => {
+      vi.mocked(cache.del).mockResolvedValue({ ok: true, data: undefined });
+
+      await patchV3Survey(surveyOnKit, { brandKitId: aegKitId }, { organizationId: "org_1", actor });
+
+      expect(assertCanUseBrandKit).toHaveBeenCalledWith({ actor, brandKitId: aegKitId, workspaceId });
+      expect(prisma.survey.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ brandKit: { connect: { id: aegKitId } } }),
+        })
+      );
+      expect(cache.del).toHaveBeenCalledWith([`fb:env:${workspaceId}:state`]);
+    });
+
+    // ENG-7661: a kit answers 403/404 as other resources do, not 422.
+    test.each([
+      ["not available in the survey's workspace", new AuthorizationError("not available"), "not_available"],
+      ["unknown or of another organization", new ResourceNotFoundError("BrandKit", aegKitId), "not_found"],
+    ])("a kit %s is refused as not usable, and nothing is written", async (_case, error, reason) => {
+      vi.mocked(assertCanUseBrandKit).mockRejectedValue(error);
+
+      const patch = patchV3Survey(surveyOnKit, { brandKitId: aegKitId }, { organizationId: "org_1", actor });
+
+      await expect(patch).rejects.toBeInstanceOf(BrandKitNotUsableError);
+      await expect(patch).rejects.toMatchObject({ reason, brandKitId: aegKitId });
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("without an actor a kit change is refused", async () => {
+      await expect(
+        patchV3Survey(surveyOnKit, { brandKitId: aegKitId }, { organizationId: "org_1" })
+      ).rejects.toBeInstanceOf(BrandKitNotUsableError);
+      expect(prisma.survey.update).not.toHaveBeenCalled();
+    });
+
+    test("sending the stored kit back is no change and needs no check", async () => {
+      await patchV3Survey(
+        surveyOnKit,
+        { brandKitId: storedKitId, name: "Renamed" },
+        { organizationId: "org_1", actor }
+      );
+
+      expect(assertCanUseBrandKit).not.toHaveBeenCalled();
+      const data = vi.mocked(prisma.survey.update).mock.calls[0]?.[0].data;
+      expect(data).not.toHaveProperty("brandKit");
+      expect(data).toMatchObject({ name: "Renamed" });
+      // The kept kit is the one the write lands on: another save that moved the survey makes it miss.
+      expect(vi.mocked(prisma.survey.update).mock.calls[0]?.[0].where).toMatchObject({
+        brandKitId: storedKitId,
+      });
+    });
+
+    test("a patch that sends no kit doesn't hold the write to one", async () => {
+      await patchV3Survey(surveyOnKit, { name: "Renamed" }, { organizationId: "org_1", actor });
+
+      expect(vi.mocked(prisma.survey.update).mock.calls[0]?.[0].where).not.toHaveProperty("brandKitId");
+    });
+
+    test("answers a survey moved to another kit after the read with a conflict, not the other kit", async () => {
+      vi.mocked(prisma.survey.update).mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError("no rows", { code: "P2025", clientVersion: "7" })
+      );
+      vi.mocked(prisma.survey.findFirst).mockResolvedValue({
+        updatedAt: surveyOnKit.updatedAt,
+        archivedAt: null,
+        segmentId: null,
+        brandKitId: aegKitId,
+      } as never);
+
+      await expect(
+        patchV3Survey(surveyOnKit, { brandKitId: storedKitId }, { organizationId: "org_1", actor })
+      ).rejects.toBeInstanceOf(V3SurveyBrandKitChangedError);
+    });
+
+    test("a malformed kit id is refused before anything else", async () => {
+      await expect(
+        patchV3Survey(surveyOnKit, { brandKitId: "not-a-kit" }, { organizationId: "org_1", actor })
+      ).rejects.toMatchObject({
+        invalidParams: [expect.objectContaining({ name: "brandKitId" })],
+      });
+      expect(assertCanUseBrandKit).not.toHaveBeenCalled();
+    });
   });
 
   test("writes a patched language setting and keeps the omitted one as stored", async () => {

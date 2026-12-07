@@ -1,0 +1,134 @@
+import "server-only";
+import { createId } from "@paralleldrive/cuid2";
+import { Readable } from "node:stream";
+import type { ReadableStream as NodeReadableStream } from "node:stream/web";
+import { prisma } from "@formbricks/database";
+import { Prisma } from "@formbricks/database/prisma";
+import { deleteFilesByPrefix, getFileStream, uploadFileStream } from "@formbricks/storage";
+import { isUniqueConstraintError } from "@/lib/utils/prisma-error";
+import { copyNamePrefix, nextCopyName } from "@/modules/ee/analysis/lib/copy-name";
+import { BRAND_KIT_NAME_MAX_LENGTH, BRAND_KIT_ORGANIZATION_LIMIT } from "../types";
+import { projectBrandKitsAfterCommit } from "./authorization";
+import {
+  BrandKitLimitReachedError,
+  BrandKitNameTakenError,
+  BrandKitNotFoundError,
+  BrandKitsPlanRequiredError,
+} from "./kit-errors";
+import { brandKitImageKeys } from "./kit-storage";
+
+/**
+ * Duplicate a kit: a new kit named "Name (copy)" with the source's styling, logo, logo placement, images,
+ * custom CSS and availability. The copy is nobody's default and no survey uses it.
+ *
+ * A kit's images are filed under the kit (`{brandKitId}/public/…`) and deleted with it, so the copy can't
+ * point at the source's files: they are copied under the new kit's id first, and the copy's URLs are
+ * rewritten to them. Images filed elsewhere (an upgraded kit's logo under its workspace) stay shared; their
+ * delete already keeps a file another kit still shows. Same plan and limit rules as `createBrandKit`.
+ */
+export const duplicateBrandKit = async ({
+  organizationId,
+  brandKitId,
+  isMultipleKitsAllowed,
+}: {
+  organizationId: string;
+  brandKitId: string;
+  isMultipleKitsAllowed: boolean;
+}): Promise<{ id: string }> => {
+  const source = await prisma.brandKit.findFirst({
+    where: { id: brandKitId, organizationId },
+    select: {
+      name: true,
+      styling: true,
+      logo: true,
+      customCss: true,
+      faviconUrl: true,
+      linkPreviewImageUrl: true,
+      logoPlacement: true,
+      availability: true,
+      workspaces: { select: { workspaceId: true } },
+    },
+  });
+  if (!source) throw new BrandKitNotFoundError();
+
+  const newId = createId();
+  const ownKeys = [...brandKitImageKeys(source)].filter((key) => key.startsWith(`${brandKitId}/`));
+  await copyKitFiles(ownKeys, brandKitId, newId);
+
+  const sourcePath = `/storage/${brandKitId}/public/`;
+  const copyPath = `/storage/${newId}/public/`;
+  const rewrite = <T>(value: T): T =>
+    value === null || value === undefined
+      ? value
+      : (JSON.parse(JSON.stringify(value).replaceAll(sourcePath, copyPath)) as T);
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const [organization] = await tx.$queryRaw<{ id: string }[]>`
+        SELECT "id" FROM "Organization" WHERE "id" = ${organizationId} FOR NO KEY UPDATE
+      `;
+      if (!organization) throw new BrandKitNotFoundError();
+      const count = await tx.brandKit.count({ where: { organizationId } });
+      if (!isMultipleKitsAllowed && count > 0) throw new BrandKitsPlanRequiredError();
+      if (count >= BRAND_KIT_ORGANIZATION_LIMIT) {
+        throw new BrandKitLimitReachedError(count, BRAND_KIT_ORGANIZATION_LIMIT);
+      }
+      const taken = await tx.brandKit.findMany({
+        where: {
+          organizationId,
+          name: { startsWith: copyNamePrefix(source.name, BRAND_KIT_NAME_MAX_LENGTH) },
+        },
+        select: { name: true },
+      });
+      await tx.brandKit.create({
+        data: {
+          id: newId,
+          organizationId,
+          name: nextCopyName(
+            source.name,
+            taken.map(({ name }) => name),
+            BRAND_KIT_NAME_MAX_LENGTH
+          ),
+          styling: rewrite(source.styling) ?? Prisma.DbNull,
+          logo: rewrite(source.logo) ?? Prisma.DbNull,
+          customCss: source.customCss ?? Prisma.DbNull,
+          faviconUrl: rewrite(source.faviconUrl),
+          linkPreviewImageUrl: rewrite(source.linkPreviewImageUrl),
+          logoPlacement: source.logoPlacement,
+          availability: source.availability,
+          workspaces: {
+            create: source.workspaces.map(({ workspaceId }) => ({ workspaceId })),
+          },
+        },
+        select: { id: true },
+      });
+    });
+  } catch (error) {
+    // The copied files belong to no kit now.
+    if (ownKeys.length > 0) await deleteFilesByPrefix(`${newId}/`).catch(() => undefined);
+    if (isUniqueConstraintError(error)) throw new BrandKitNameTakenError();
+    throw error;
+  }
+
+  await projectBrandKitsAfterCommit([newId]);
+  return { id: newId };
+};
+
+/** Copy each `{sourceId}/public/{file}` to `{targetId}/public/{file}`; a failed copy fails the duplicate. */
+const copyKitFiles = async (keys: ReadonlyArray<string>, sourceId: string, targetId: string) => {
+  try {
+    for (const key of keys) {
+      const file = await getFileStream(key);
+      if (!file.ok) throw new Error(`Could not read brand kit image ${key}: ${file.error.code}`);
+      const uploaded = await uploadFileStream(
+        `${targetId}${key.slice(sourceId.length)}`,
+        Readable.fromWeb(file.data.body as NodeReadableStream<Uint8Array>),
+        { contentType: file.data.contentType }
+      );
+      if (!uploaded.ok) throw new Error(`Could not copy brand kit image ${key}: ${uploaded.error.code}`);
+    }
+  } catch (error) {
+    if (keys.length > 0) await deleteFilesByPrefix(`${targetId}/`).catch(() => undefined);
+    throw error;
+  }
+};

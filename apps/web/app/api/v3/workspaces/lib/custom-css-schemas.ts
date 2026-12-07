@@ -30,7 +30,7 @@ export const ZV3WorkspaceCustomCssResource = z
     status: z.enum(["ok", "stale", "withheld"]),
     /** Present only when `status` is `withheld`: why the stored source no longer passes. */
     errors: z.array(ZCustomCssError).optional(),
-    /** Whether this caller may PATCH it: owner/manager for users, `manage` on the workspace for API keys. */
+    /** Whether this caller may PATCH it: owner/manager for users, Access Control write for API keys. */
     canEdit: z.boolean(),
     /** Whether the organization's plan allows additions and edits. Removal is always allowed. */
     planAllowed: z.boolean(),

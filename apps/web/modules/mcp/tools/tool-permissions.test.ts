@@ -236,6 +236,14 @@ const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
   unlink_workspace_from_contact_directory: ["organization:write", "surveys:write"],
   get_team_dashboard_limits: ["organization:read"],
   get_dashboard_viewer_access: ["organization:read"],
+  // ENG-7674: new tools on the existing Survey styling permission (surveys family).
+  list_brand_kits: ["surveys:read"],
+  get_brand_kit: ["surveys:read"],
+  create_brand_kit: ["surveys:write"],
+  patch_brand_kit: ["surveys:write"],
+  delete_brand_kit: ["surveys:write"],
+  set_workspace_default_brand_kit: ["surveys:write"],
+  set_organization_default_brand_kit: ["surveys:write"],
 };
 
 /**
@@ -428,6 +436,13 @@ const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
   unlink_workspace_from_contact_directory: ["contactDirectories:write", "surveys:write"],
   get_team_dashboard_limits: ["accessSettings:read"],
   get_dashboard_viewer_access: ["accessSettings:read"],
+  list_brand_kits: ["surveyStyling:read"],
+  get_brand_kit: ["surveyStyling:read"],
+  create_brand_kit: ["surveyStyling:write"],
+  patch_brand_kit: ["surveyStyling:write"],
+  delete_brand_kit: ["surveyStyling:write"],
+  set_workspace_default_brand_kit: ["surveyStyling:write"],
+  set_organization_default_brand_kit: ["surveyStyling:write"],
 };
 
 const VIEWER = { extra: { dashboardViewerOnly: true } } as unknown as AuthInfo;
@@ -498,6 +513,7 @@ const loadRegistrations = async () => {
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./contact-directories")).registerContactDirectoryTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;
 };
 

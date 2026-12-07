@@ -25,6 +25,7 @@ import { SelectedRowSettings } from "@/modules/ui/components/data-table/componen
 import { ListTable } from "@/modules/ui/components/table-toolbar";
 import { useColumnSizing } from "@/modules/ui/components/table-toolbar/hooks/use-table-column-state";
 import { buildColumnSettings } from "@/modules/ui/components/table-toolbar/lib/column-settings";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 import { reconcileColumnOrder, seedReservedColumnVisibility } from "../lib/column-state";
 
 /** Pinned to the left while the table scrolls sideways, in this order. */
@@ -94,10 +95,20 @@ export const ResponseTable = ({
   const [columnOrder, setColumnOrder] = useState<string[]>([]);
 
   const showQuotasColumn = isQuotasAllowed && quotas.length > 0;
+  const timeZone = useViewerTimeZone();
   // Generate columns
   const columns = useMemo(
-    () => generateResponseTableColumns(survey, isExpanded ?? false, isReadOnly, locale, t, showQuotasColumn),
-    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn]
+    () =>
+      generateResponseTableColumns(
+        survey,
+        isExpanded ?? false,
+        isReadOnly,
+        locale,
+        t,
+        showQuotasColumn,
+        timeZone
+      ),
+    [survey, isExpanded, isReadOnly, locale, t, showQuotasColumn, timeZone]
   );
 
   // Save settings to localStorage when they change

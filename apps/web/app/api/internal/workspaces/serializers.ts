@@ -9,16 +9,7 @@ import type { TPostWorkspaceDeletionDestination } from "@/modules/workspaces/set
  */
 export type TWorkspaceSettingsResource = Pick<
   TWorkspace,
-  | "id"
-  | "name"
-  | "recontactDays"
-  | "inAppSurveyBranding"
-  | "linkSurveyBranding"
-  | "config"
-  | "placement"
-  | "clickOutsideClose"
-  | "overlay"
-  | "styling"
+  "id" | "name" | "recontactDays" | "config" | "placement" | "clickOutsideClose" | "overlay" | "styling"
 > & {
   updatedAt: string;
   overlayColor: TWorkspace["overlayColor"] | null;
@@ -32,8 +23,6 @@ export const serializeWorkspaceSettings = (workspace: TWorkspace): TWorkspaceSet
   updatedAt: workspace.updatedAt.toISOString(),
   name: workspace.name,
   recontactDays: workspace.recontactDays,
-  inAppSurveyBranding: workspace.inAppSurveyBranding,
-  linkSurveyBranding: workspace.linkSurveyBranding,
   config: workspace.config,
   placement: workspace.placement,
   clickOutsideClose: workspace.clickOutsideClose,
@@ -50,6 +39,14 @@ export type TWorkspaceDeletionResource = { destination: TPostWorkspaceDeletionDe
 
 /** A workspace as a switcher or a picker lists it, and as creating one answers it: its id and name. */
 export type TWorkspaceOptionResource = { id: string; name: string };
+
+/**
+ * What creating a workspace answers: its id and name, and the fresh brand kit it got because its
+ * organization has no Organization default kit (ENG-7666), so the dialog can tell its creator; else `null`.
+ */
+export type TCreatedWorkspaceResource = TWorkspaceOptionResource & {
+  freshBrandKit: { id: string; name: string } | null;
+};
 
 export const serializeWorkspaceOption = (workspace: {
   id: string;
@@ -87,4 +84,5 @@ export const serializeEditorWorkspace = (workspace: TEditorWorkspace): TEditorWo
   appSetupCompleted: workspace.appSetupCompleted,
   customHeadScripts: workspace.customHeadScripts,
   contactDirectoryId: workspace.contactDirectoryId,
+  defaultBrandKitId: workspace.defaultBrandKitId,
 });

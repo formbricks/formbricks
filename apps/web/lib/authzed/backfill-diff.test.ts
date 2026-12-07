@@ -224,6 +224,7 @@ describe("resource type classification", () => {
   test("exposes the managed types for a resource-type sweep", () => {
     expect([...getManagedResourceTypes()].sort()).toEqual([
       "api_key",
+      "brand_kit",
       "dashboard",
       "dashboard_page",
       "feedback_directory",
@@ -688,5 +689,24 @@ describe("dashboards, pages and team dashboard limits (ADR-0060)", () => {
         source: { kind: "team", teamId: "team-1" },
       },
     ]);
+  });
+});
+
+describe("brand kits (ADR-0068)", () => {
+  test.each([
+    tuple("brand_kit", "kit-1", "organization", "organization", "org-1"),
+    tuple("brand_kit", "kit-1", "workspace", "workspace", "ws-1"),
+    tuple("brand_kit", "kit-1", "all_workspaces", "brand_kit", "kit-1"),
+  ])("names the kit as the source record of %o", (relationship) => {
+    expect(toSourceRef(relationship)).toEqual({ brandKitId: "kit-1", kind: "brandKit" });
+  });
+
+  test.each([
+    // A marker naming another kit would make that kit's organization this kit's.
+    tuple("brand_kit", "kit-1", "all_workspaces", "brand_kit", "kit-2"),
+    tuple("brand_kit", "kit-1", "organization", "workspace", "ws-1"),
+    tuple("brand_kit", "kit-1", "workspace", "organization", "org-1"),
+  ])("leaves %o outside the vocabulary", (relationship) => {
+    expect(toSourceRef(relationship)).toBeNull();
   });
 });

@@ -11,6 +11,7 @@ import {
   PASSWORD_RESET_TOKEN_LIFETIME_MINUTES,
 } from "@/lib/constants";
 import { hashSecret, verifySecret } from "@/lib/crypto";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { EMAIL_VERIFICATION_TTL_SECONDS } from "./auth-cookies";
 import { runAfterEmailVerificationHooks } from "./better-auth-email-verification";
 import { isPasswordSignInRequest } from "./better-auth-request-context";
@@ -45,11 +46,12 @@ const deliverVerificationEmail = async (user: { id: string; email: string }, url
       return;
     }
     // Domain only — never the address, the token, or the verify URL (all three are sensitive and
-    // the URL grants account access).
-    // `err`, not `error`: pino serializes an Error's message and stack only under `err`, and after
-    // the sign-up response this line is the only record of a failed send.
+    // the URL grants account access). The error goes in by name and stack frames, not its message: a
+    // message can carry user data (a Prisma or render error, or a mailer that stops wrapping SMTP
+    // errors). `sendEmail` logs an SMTP failure itself, with its code; after the sign-up response this
+    // line is the only other record of a failed send.
     logger.error(
-      { err: error, userId: user.id, emailDomain: user.email.split("@")[1] },
+      { ...loggableError(error), userId: user.id, emailDomain: user.email.split("@")[1] },
       "Failed to send verification email"
     );
     throw error;

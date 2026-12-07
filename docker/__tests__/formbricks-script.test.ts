@@ -4,70 +4,34 @@ import {
   chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
-import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, test } from "vitest";
+import {
+  type RenderedDockerComposeConfig,
+  createTempDir,
+  dockerComposeTemplatePath,
+  dockerComposeTest,
+  formbricksScriptPath,
+  getDockerComposeProcessEnv,
+  getRenderedServiceEnvironment,
+  getServiceBlock,
+  removeTempDirs,
+  runDockerCompose,
+  updateFormbricksWithoutIpv6,
+  withRequiredComposeEnv,
+} from "./formbricks-script-helpers";
 
-const formbricksScriptPath = fileURLToPath(new URL("../formbricks.sh", import.meta.url));
-const dockerComposeTemplatePath = fileURLToPath(new URL("../docker-compose.yml", import.meta.url));
 const legacyValkeyImage =
   "valkey/valkey@sha256:12ba4f45a7c3e1d0f076acd616cb230834e75a77e8516dde382720af32832d6d";
 const multiArchValkeyImage =
   "valkey/valkey@sha256:169567d6288e5f08aa141847c0c3e0864a32e727682ca6f052a20567c7103ef8";
-
-const tempDirs: string[] = [];
-const dockerComposeOverrideKeys = [
-  "POSTGRES_PASSWORD",
-  "POSTGRES_PASSWORD_URL_ENCODED",
-  "HUB_DATABASE_URL",
-  "HUB_IMAGE_REF",
-  "TAXONOMY_SERVICE_URL",
-  "TAXONOMY_SERVICE_TOKEN",
-  "HUB_INTERNAL_API_TOKEN",
-  "CUBEJS_DB_PASS",
-  "AUTHZED_TOKEN",
-  "AUTHZED_DATABASE_PASSWORD",
-  "AUTHZED_ENDPOINT",
-  "AUTHZED_SYSTEM_KEY",
-  "FORMBRICKS_UNSET_PASSWORD_SENTINEL",
-];
-const dockerComposeTestTimeout = 30_000;
-// Runs update_formbricks as on a host without IPv6, so its commands do not depend on the machine running the test.
-// The IPv6 network step has its own tests (ENG-3897).
-const updateFormbricksWithoutIpv6 = 'source "$1"; host_has_ipv6() { return 1; }; update_formbricks';
-
-const dockerComposeTest = (name: string, testFunction: () => void): void => {
-  test(name, testFunction, dockerComposeTestTimeout);
-};
-
-type RenderedDockerComposeConfig = {
-  services: Record<
-    string,
-    {
-      depends_on?: Record<string, { condition?: string }>;
-      entrypoint?: string[];
-      environment?: Record<string, string>;
-      healthcheck?: { disable?: boolean };
-      image?: string;
-      ports?: unknown[];
-      restart?: string;
-    }
-  >;
-};
-
-const createTempDir = (): string => {
-  const tempDir = mkdtempSync(join(tmpdir(), "formbricks-script-"));
-  tempDirs.push(tempDir);
-  return tempDir;
-};
 
 const parseEnvFile = (contents: string): Map<string, string> =>
   new Map(
@@ -109,46 +73,6 @@ const writeDockerComposeTemplate = (): string => {
   return composePath;
 };
 
-const getDockerComposeProcessEnv = (overrides: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv => {
-  const environment = { ...process.env };
-
-  for (const key of dockerComposeOverrideKeys) {
-    delete environment[key];
-  }
-
-  return { ...environment, ...overrides };
-};
-
-const runDockerCompose = (args: string[], environment: NodeJS.ProcessEnv = {}): string => {
-  const result = spawnSync("docker", ["compose", ...args], {
-    encoding: "utf8",
-    env: getDockerComposeProcessEnv(environment),
-    timeout: 20_000,
-  });
-
-  if (result.error) {
-    throw result.error;
-  }
-  if (result.status !== 0) {
-    throw new Error(result.stderr.trim() || `Docker Compose exited with status ${result.status}`);
-  }
-
-  return result.stdout;
-};
-
-const withRequiredComposeEnv = (envContents: string): string => {
-  const requiredValues = [
-    ["AUTHZED_TOKEN", "test-authzed-token"],
-    ["AUTHZED_DATABASE_PASSWORD", "test-authzed-database-password"],
-  ];
-  const missingValues = requiredValues
-    .filter(([key]) => !new RegExp(`^${key}=`, "m").test(envContents))
-    .map(([key, value]) => `${key}=${value}`)
-    .join("\n");
-
-  return [envContents.trimEnd(), missingValues].filter(Boolean).join("\n") + "\n";
-};
-
 const writeDockerComposeFixture = (envContents: string): { composePath: string; envPath: string } => {
   const composePath = writeDockerComposeTemplate();
   const envPath = join(dirname(composePath), ".env");
@@ -182,16 +106,6 @@ const renderDockerCompose = (
       processEnvironment
     )
   ) as RenderedDockerComposeConfig;
-};
-
-const getRenderedServiceEnvironment = (
-  config: RenderedDockerComposeConfig,
-  serviceName: string
-): Record<string, string> => {
-  const environment = config.services[serviceName]?.environment;
-
-  expect(environment).toBeDefined();
-  return environment ?? {};
 };
 
 const getRenderedDockerComposeEnvironment = (
@@ -353,22 +267,7 @@ const getPublishedPorts = (composeContents: string, serviceName: string): string
   (load(composeContents) as { services: Record<string, { ports?: string[] }> }).services[serviceName]
     ?.ports ?? [];
 
-const getServiceBlock = (composeContents: string, serviceName: string): string => {
-  const lines = composeContents.split("\n");
-  const startIndex = lines.findIndex((line) => line === `  ${serviceName}:`);
-
-  expect(startIndex).toBeGreaterThanOrEqual(0);
-
-  const endIndex = lines.findIndex((line, index) => index > startIndex && /^ {2}[A-Za-z0-9_-]+:/.test(line));
-
-  return lines.slice(startIndex, endIndex === -1 ? undefined : endIndex).join("\n");
-};
-
-afterEach(() => {
-  for (const tempDir of tempDirs.splice(0)) {
-    rmSync(tempDir, { recursive: true, force: true });
-  }
-});
+afterEach(removeTempDirs);
 
 describe("docker/docker-compose.yml Cube configuration", () => {
   test("disables external pre-aggregations by default while allowing an operator override", () => {
@@ -486,6 +385,43 @@ describe("Docker self-hosting credentials", () => {
     expect(getRenderedServiceEnvironment(config, "hub-worker").DATABASE_URL).toBe(hubDatabaseUrl);
     expect(getRenderedServiceEnvironment(config, "cube").CUBEJS_DB_PASS).toBe(password);
   });
+
+  // Upgrade preparation runs the app's migrations in authzed-ops, and the 6.3 copy of legacy two-factor
+  // setups reads these keys: a placeholder there stops the preparation of every install with one to copy.
+  dockerComposeTest(
+    "gives authzed-ops the app's encryption key and auth secrets, from .env and the shell",
+    () => {
+      const fromEnvFile = renderDockerCompose(
+        "POSTGRES_PASSWORD=password\nENCRYPTION_KEY=env-encryption-key\nBETTER_AUTH_SECRET=env-auth-secret\nNEXTAUTH_SECRET=env-legacy-secret\n"
+      );
+      const shellKeys = {
+        ENCRYPTION_KEY: "shell-encryption-key",
+        BETTER_AUTH_SECRET: "shell-auth-secret",
+        NEXTAUTH_SECRET: "shell-legacy-secret",
+      };
+      const fromShell = renderDockerCompose("POSTGRES_PASSWORD=password\n", shellKeys);
+      const cases = [
+        {
+          config: fromEnvFile,
+          keys: {
+            ENCRYPTION_KEY: "env-encryption-key",
+            BETTER_AUTH_SECRET: "env-auth-secret",
+            NEXTAUTH_SECRET: "env-legacy-secret",
+          },
+        },
+        { config: fromShell, keys: shellKeys },
+      ];
+
+      for (const { config, keys } of cases) {
+        for (const serviceName of ["formbricks", "authzed-ops"]) {
+          expect(getRenderedServiceEnvironment(config, serviceName)).toMatchObject(keys);
+        }
+        const ops = getRenderedServiceEnvironment(config, "authzed-ops");
+        expect(ops.CUBEJS_API_SECRET).toBe("authzed-ops-unused");
+        expect(ops.REDIS_URL).toBe("redis://localhost");
+      }
+    }
+  );
 
   dockerComposeTest("renders encoded connection URLs while retaining the raw PostgreSQL password", () => {
     const rawPassword = "legacy:p@ss/word?#";
@@ -1490,6 +1426,7 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles = {},
     envExtra = "",
     failRestore = false,
+    editDuringValidation = false,
   }: {
     failPortValidation?: boolean;
     failUpgradeCheck?: boolean;
@@ -1500,6 +1437,8 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
     extraFiles?: Record<string, string>;
     envExtra?: string;
     failRestore?: boolean;
+    /** The operator saves docker-compose.yml while the update renders the narrowed project. */
+    editDuringValidation?: boolean;
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -1539,7 +1478,9 @@ describe("docker/formbricks.sh loopback-only app port (ENG-3983)", () => {
 printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
-  "docker compose config") [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
+  "docker compose config")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_PORT_VALIDATION" = "1" ] && exit 1 ;;
   *"upgrade check") [ "$FAIL_UPGRADE_CHECK" = "1" ] && exit 1 ;;
   *"docker version"*) [ -n "$ENGINE_VERSION" ] && printf "%s\\n" "$ENGINE_VERSION" ;;
   *"--format json formbricks") cat "$RENDERED_JSON" ;;
@@ -1556,6 +1497,7 @@ exit 0
         ...process.env,
         COMMAND_LOG: commandLog,
         FAIL_PORT_VALIDATION: failPortValidation ? "1" : "0",
+        EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
         FAIL_UPGRADE_CHECK: failUpgradeCheck ? "1" : "0",
         ENGINE_VERSION: engineVersion,
         RENDERED_JSON: join(tempDir, "rendered.json"),
@@ -1649,6 +1591,31 @@ exit 0
     expect(readFileSync(composePath, "utf8")).toBe(composeContents);
     expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
     expect(commands).toContain("docker compose up -d");
+  });
+
+  // Only the file saved during the check stays as saved; the override, untouched since, goes back.
+  test("the updater stops before touching the stack when a file is saved while it validates the port", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failPortValidation: true,
+      editDuringValidation: true,
+      withOverride: true,
+      overrideContents: bareOverride,
+    });
+    const overridePath = composePath.replace("docker-compose.yml", "docker-compose.override.yml");
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(existsSync(`${composePath}.before-loopback-port`)).toBe(true);
+    expect(readFileSync(`${composePath}.before-loopback-port`, "utf8")).toBe(composeContents);
+    expect(readFileSync(overridePath, "utf8")).toBe(bareOverride);
+    expect(result.stdout).toContain(
+      "❌ docker-compose.yml changed while the update checked it, so the update left it as you saved it."
+    );
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
+    expect(commands).not.toContain("docker compose up -d");
   });
 
   const runBindWithRealCompose = (files: Record<string, string>) => {
@@ -2906,6 +2873,7 @@ volumes:
     networkInUse = false,
     postgresFailsOnce = false,
     networkAfterFailedUp = false,
+    editDuringValidation = false,
   } = {}) => {
     const tempDir = createTempDir();
     const installationDir = join(tempDir, "formbricks");
@@ -2932,7 +2900,9 @@ printf "%s\\n" "$*" >> "$COMMAND_LOG"
 case "$*" in
   *"config --services") printf "authzed-ops\\nspicedb\\nhub-worker\\nformbricks\\n" ;;
   *"docker version"*) printf "%s\\n" "$ENGINE_VERSION" ;;
-  *"config --format json") [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
+  *"config --format json")
+    [ "$EDIT_DURING_VALIDATION" = "1" ] && printf "# saved during the check\\n" >> docker-compose.yml
+    [ "$FAIL_VALIDATION" = "1" ] || printf '{"networks":{"default":{"name":"formbricks_default","ipam":{},"enable_ipv6":true}}}' ;;
   *"up -d --wait postgres")
     if [ "$POSTGRES_FAILS_ONCE" = "1" ] && [ ! -f "$STATE_DIR/postgres-failed" ]; then
       touch "$STATE_DIR/postgres-failed"
@@ -2964,6 +2934,7 @@ exit 0
           COMMAND_LOG: commandLog,
           ENGINE_VERSION: engineVersion,
           FAIL_VALIDATION: failValidation ? "1" : "0",
+          EDIT_DURING_VALIDATION: editDuringValidation ? "1" : "0",
           HOST_HAS_IPV6: hostHasIpv6 ? "1" : "0",
           NETWORK_IN_USE: networkInUse ? "1" : "0",
           POSTGRES_FAILS_ONCE: postgresFailsOnce ? "1" : "0",
@@ -2986,6 +2957,21 @@ exit 0
     expect(validation).toBeGreaterThan(commands.indexOf("upgrade check"));
     expect(validation).toBeLessThan(commands.indexOf("docker compose down"));
     expect(commands).toContain("docker compose up -d");
+  });
+
+  test("the updater stops before touching the stack when the file is saved while it validates IPv6", () => {
+    const { result, composePath, composeContents, commands } = runUpdate({
+      failValidation: true,
+      editDuringValidation: true,
+    });
+
+    expect(result.status).toBe(1);
+    expect(readFileSync(composePath, "utf8")).toContain("# saved during the check");
+    expect(readFileSync(`${composePath}.before-ipv6-network`, "utf8")).toBe(composeContents);
+    expect(result.stdout).toContain(
+      "❌ Stopped the update before touching the running stack. Once the files above are the versions you want, rerun it."
+    );
+    expect(commands).not.toContain("docker compose down");
   });
 
   test("the updater puts the file back when `down` leaves the network attached to an outside container", () => {

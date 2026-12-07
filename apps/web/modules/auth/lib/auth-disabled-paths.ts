@@ -39,10 +39,11 @@
 // The account-security routes (ENG-7268). Each has a stricter in-app counterpart that calls
 // `auth.api.*` in-process, and a raw POST with a stolen or borrowed session cookie skipped it:
 //
-//  - `/two-factor/disable` removed 2FA with the password alone, where `disableTwoFactorAuthAction`
-//    also asks for a TOTP or backup code; `/two-factor/generate-backup-codes` minted fresh codes the
-//    same way. `/two-factor/enable`, `/get-totp-uri`, `/send-otp` and `/verify-otp` likewise have no
-//    caller (the login form needs only `/two-factor/verify-totp` and `/verify-backup-code`, which stay).
+//  - `/two-factor/disable` removed 2FA with the password alone, where the in-app removal route
+//    (`POST /api/internal/users/me/two-factor/removal`) also asks for a TOTP or backup code;
+//    `/two-factor/generate-backup-codes` minted fresh codes the same way. `/two-factor/enable`,
+//    `/get-totp-uri`, `/send-otp` and `/verify-otp` likewise have no caller (the login form needs only
+//    `/two-factor/verify-totp` and `/verify-backup-code`, which stay).
 //  - `/verify-password` answered valid or invalid at Better Auth's default ~100 per 10 s, around the
 //    5-per-hour limit on account deletion that exists so a stolen session cannot brute-force the password.
 //  - `/change-password` skipped the HIBP check and `ZUserPassword` (ENG-4042); `/change-email` skipped

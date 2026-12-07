@@ -2,6 +2,7 @@ import "server-only";
 import { prisma } from "@formbricks/database";
 import { logger } from "@formbricks/logger";
 import { reconcileApiKeyRelationships } from "./api-key";
+import { reconcileBrandKitRelationships } from "./brand-kit";
 import { isAuthzedEnabled } from "./config";
 import { AUTHZED_MAX_PARALLEL_RELATIONSHIP_DELETES } from "./constants";
 import { reconcileDashboardRelationships } from "./dashboard";
@@ -288,6 +289,13 @@ const buildDeliveryGroups = (grouped: TGroupedEvents): ReadonlyArray<TDeliveryGr
         runChunkedProjection(reconcileDashboardRelationships, {
           dashboardIds: byType(events, "dashboard").map(({ primaryId }) => primaryId),
           pageIds: byType(events, "dashboard_page").map(({ primaryId }) => primaryId),
+        }),
+    },
+    {
+      events: collect("brand_kit"),
+      run: (events) =>
+        runChunkedProjection(reconcileBrandKitRelationships, {
+          brandKitIds: events.map(({ primaryId }) => primaryId),
         }),
     },
   ];

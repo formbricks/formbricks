@@ -13,6 +13,7 @@ import { FORMBRICKS_LOGGED_IN_WITH_LS, readLocalStorage, writeLocalStorage } fro
 import { buildAttributionQuerySuffix } from "@/modules/auth/lib/attribution";
 import { authClient } from "@/modules/auth/lib/auth-client";
 import { getOAuthErrorVariant } from "@/modules/auth/lib/oauth-error";
+import { getTwoFactorSignInErrorMessage } from "@/modules/auth/login/lib/two-factor-error-message";
 import { SSOOptions } from "@/modules/ee/sso/components/sso-options";
 import { formatSsoSignInRequiredProviders } from "@/modules/ee/sso/lib/sso-sign-in-required";
 import { TwoFactor } from "@/modules/ee/two-factor-auth/components/two-factor";
@@ -161,7 +162,7 @@ export const LoginForm = ({
           : await authClient.twoFactor.verifyTotp({ code: data.totpCode ?? "" });
 
         if (error) {
-          toast.error(error.message ?? t("common.something_went_wrong"));
+          toast.error(getTwoFactorSignInErrorMessage(error, t));
           return;
         }
 

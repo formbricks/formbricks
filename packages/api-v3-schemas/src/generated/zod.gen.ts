@@ -100,6 +100,15 @@ export const zProblem = z.object({
       "ai_smart_tools_disabled",
       "bad_gateway",
       "bad_request",
+      "brand_kit_availability_in_use",
+      "brand_kit_changed",
+      "brand_kit_image_location",
+      "brand_kit_images_plan_required",
+      "brand_kit_in_use",
+      "brand_kit_limit_reached",
+      "brand_kit_name_required",
+      "brand_kit_name_taken",
+      "brand_kits_plan_required",
       "chart_in_use",
       "conflict",
       "contact_attribute_key_in_use",
@@ -1198,7 +1207,7 @@ export const zCreativeColor = z.strictObject({
 export type CreativeColorZodType = z.infer<typeof zCreativeColor>;
 
 /**
- * Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+ * Font size in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
  */
 export const zCreativeFontSize = z.strictObject({
   desktop: z.int().gte(8).lte(72).nullable(),
@@ -1208,7 +1217,7 @@ export const zCreativeFontSize = z.strictObject({
 export type CreativeFontSizeZodType = z.infer<typeof zCreativeFontSize>;
 
 /**
- * Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the workspace Look & Feel.
+ * Padding in px, per device. `phone` applies below 768 px viewport width; `null` there uses the `desktop` value, and `null` on `desktop` uses the creative's brand kit (see its theme).
  */
 export const zCreativePadding = z.strictObject({
   desktop: z.int().gte(0).lte(64).nullable(),
@@ -1218,7 +1227,7 @@ export const zCreativePadding = z.strictObject({
 export type CreativePaddingZodType = z.infer<typeof zCreativePadding>;
 
 /**
- * The feedback button's custom styles. With `customStyles` off the button follows the workspace Look & Feel (the survey button) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
+ * The feedback button's custom styles. With `customStyles` off the button follows its brand kit (the survey button): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances.
  *
  */
 export const zFeedbackButtonTheme = z.strictObject({
@@ -1364,7 +1373,7 @@ export const zBannerPlacement = z.discriminatedUnion("placement", [
 export type BannerPlacementZodType = z.infer<typeof zBannerPlacement>;
 
 /**
- * The banner's custom styles. With `customStyles` off the banner follows the workspace Look & Feel (the survey card, with the survey button inside) and the values below are kept but not applied. With it on, each value overrides the workspace one; `null` keeps the workspace value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the workspace follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the survey button.
+ * The banner's custom styles. With `customStyles` off the banner follows its brand kit (the survey card, with the survey button inside): the kit of the survey it opens, or the Workspace default kit when it opens a link or has no destination. The values below are then kept but not applied. With it on, each value overrides the kit's; `null` keeps the kit's value. A colour has a `light` value and an optional `dark` one for the visitor's dark appearance. Without a `dark` value: when the background or the text colour is set, both keep their light values in dark appearance so their contrast holds, a background set without a text colour gets readable text (`#0f172a` or `#ffffff`) in each appearance, and a border keeps its light value. Colours left to the kit follow its dark palette when the visitor's appearance is dark. Sizes and the position apply in both appearances. The banner's button always looks like the kit's survey button.
  *
  */
 export const zBannerTheme = z.strictObject({

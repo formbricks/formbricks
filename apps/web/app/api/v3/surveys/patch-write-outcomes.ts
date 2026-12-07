@@ -51,6 +51,18 @@ export class V3SurveyArchivedError extends Error {
 }
 
 /**
+ * ENG-7670: the patch sent back the kit the survey had when it was read, but another save moved the survey
+ * to another kit before this write. The request was fine, so the v3 layer answers 409 and the caller
+ * re-reads and retries: answering 200 would report the kit it asked for as kept while the other one stays.
+ */
+export class V3SurveyBrandKitChangedError extends Error {
+  constructor() {
+    super("The survey's brand kit changed since it was read. Re-read the survey and retry.");
+    this.name = "V3SurveyBrandKitChangedError";
+  }
+}
+
+/**
  * Throw when the caller's precondition no longer matches the stored survey.
  *
  * Exported because the no-write paths need it too. RFC 9110 evaluates a precondition *before* the
@@ -78,7 +90,8 @@ export async function resolveUpdateMiss(
   currentSurvey: TSurvey,
   precondition: TV3SurveyWritePrecondition | undefined,
   cause: Error,
-  expectedSegmentId?: string | null
+  expectedSegmentId?: string | null,
+  expectedBrandKitId?: string | null
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
@@ -99,6 +112,10 @@ export async function resolveUpdateMiss(
   // the targeting it reports is not what the survey has.
   if (expectedSegmentId !== undefined) {
     return new V3SurveyTargetingChangedError();
+  }
+  // ENG-7670: the survey kept its kit only while it still had the one the patch sent back.
+  if (expectedBrandKitId !== undefined) {
+    return new V3SurveyBrandKitChangedError();
   }
 
   // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.

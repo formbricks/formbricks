@@ -4,24 +4,27 @@ import { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { timeSince } from "@/lib/time";
+import { summarizeWebhookSurveys } from "@/modules/integrations/webhooks/lib/survey-options";
 import type { TWebhookListItem } from "@/modules/integrations/webhooks/types/webhooks";
 import { RestrictedSurveyHint } from "@/modules/survey/visibility/components/restricted-survey-hint";
 import { hasRestrictedAttachedSurvey } from "@/modules/survey/visibility/lib/outbound";
 import { Badge } from "@/modules/ui/components/badge";
 
-const renderSelectedSurveysText = (webhook: TWebhookListItem, allSurveys: TSurvey[]) => {
-  let surveyNames: string[];
-
-  if (webhook.surveyIds.length === 0) {
-    surveyNames = allSurveys.map((survey) => survey.name);
-  } else {
-    surveyNames = webhook.surveyIds
-      .map((surveyId) => {
-        const survey = allSurveys.find((s) => s.id === surveyId);
-        return survey ? survey.name : "";
-      })
-      .filter(Boolean);
+const renderSelectedSurveysText = (
+  webhook: TWebhookListItem,
+  allSurveys: TSurvey[],
+  surveyVisibilityEnabled: boolean,
+  t: TFunction
+) => {
+  const summary = summarizeWebhookSurveys(webhook.surveyIds, allSurveys, surveyVisibilityEnabled);
+  if (summary.kind === "all") {
+    return (
+      <p className="truncate text-slate-400">
+        {t("workspace.integrations.webhooks.all_current_and_new_surveys")}
+      </p>
+    );
   }
+  const surveyNames = summary.names;
 
   if (surveyNames.length === 0) {
     return <p className="text-slate-400">-</p>;
@@ -96,7 +99,7 @@ export const WebhookRowData = ({
         <Badge type="gray" size="tiny" text={webhook.source || t("common.user")} className="capitalize" />
       </div>
       <div className="col-span-4 my-auto flex min-w-0 items-center justify-center gap-x-2 text-sm text-slate-800">
-        {renderSelectedSurveysText(webhook, surveys)}
+        {renderSelectedSurveysText(webhook, surveys, surveyVisibilityEnabled, t)}
         {hasRestrictedAttachedSurvey(surveyVisibilityEnabled, webhook.surveyIds, surveys) && (
           <RestrictedSurveyHint kind="paused" />
         )}

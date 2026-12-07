@@ -76,6 +76,12 @@ Changes on `main` that need an action when you upgrade are listed here until the
   `formbricks-authzed upgrade check`. The migrations must run before `upgrade prepare`: they queue the dashboards
   and pages it writes to SpiceDB. See
   [Unreleased: Dashboard access control](/self-hosting/upgrade/versions/dashboard-access-control).
+- <span id="brand-kits" />**Brand kits need a maintenance window.** Workspace themes become organization brand kits,
+  every survey gets one, and the permission schema changes, so there is no rolling upgrade. Stop every writer, run
+  the database migrations, run `formbricks-authzed upgrade prepare` with `--expected-current-digest`, then start the
+  new version and run `formbricks-authzed upgrade check`. The migrations must run before `upgrade prepare`: they
+  create the brand kits and queue them for SpiceDB. The organization favicon moves into each brand kit. See
+  [Unreleased: Brand kits](/self-hosting/upgrade/versions/brand-kits).
 
 ## Older releases
 

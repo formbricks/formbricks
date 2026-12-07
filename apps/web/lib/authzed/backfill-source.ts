@@ -1,6 +1,8 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { TAuthzedParentEdge, TAuthzedSourceRef } from "./backfill-diff";
+import { expectedBrandKitRelationships } from "./brand-kit-relationships";
+import { readBrandKitProjectionRows } from "./brand-kit-source";
 import type { TAuthzedRelationship } from "./client";
 import {
   AUTHZED_BACKFILL_ORGANIZATION_PAGE_SIZE,
@@ -75,6 +77,8 @@ export type TAuthzedFeedbackDirectoryAssignmentTarget = Readonly<{
 export type TAuthzedOrganizationSource = Readonly<{
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
+  /** The organization's brand kits (ADR-0068), observed and reconciled with it. */
+  brandKitIds: ReadonlyArray<string>;
   /** The dashboards of the organization's workspaces (ADR-0060), observed and reconciled with it. */
   dashboardIds: ReadonlyArray<string>;
   /** The pages of those dashboards. */
@@ -553,6 +557,7 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     mcpGrantWorkspaceSelections,
     dashboards,
     dashboardPages,
+    brandKits,
   ] = await Promise.all([
     prisma.membership.findMany({
       where: { organizationId, user: AUTHZED_PROJECTED_USER },
@@ -624,6 +629,7 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     readMcpGrantWorkspaceSelections({ workspace: { organizationId } }),
     readDashboardProjectionRows({ workspace: { organizationId } }),
     readDashboardPageProjectionRows({ dashboard: { workspace: { organizationId } } }),
+    readBrandKitProjectionRows({ organizationId }),
   ]);
   const dashboardLimitedTeamIds = await readDashboardLimitedTeamIds(teams.map(({ id }) => id));
 
@@ -692,11 +698,13 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     ...mcpGrantSelections.map(toMcpGrantSelectionRelationship),
     ...dashboards.flatMap(expectedDashboardRelationships),
     ...dashboardPages.flatMap(expectedDashboardPageRelationships),
+    ...brandKits.flatMap(expectedBrandKitRelationships),
   ];
 
   return {
     apiKeyIds: apiKeys.map(({ id }) => id),
     apiKeyWorkspaceGrants: keyGrants.valid.map(toApiKeyWorkspaceTarget),
+    brandKitIds: brandKits.map(({ id }) => id),
     dashboardIds: dashboards.map(({ id }) => id),
     dashboardPageIds: dashboardPages.map(({ id }) => id),
     expectedRelationships,
@@ -762,8 +770,9 @@ export const findMismatchedParentEdges = async (
   const surveyIds = idsFor("survey");
   const dashboardIds = idsFor("dashboard");
   const dashboardPageIds = idsFor("dashboard_page");
+  const brandKitIds = idsFor("brand_kit");
 
-  const [teams, workspaces, apiKeys, feedbackDirectories, surveys, dashboards, dashboardPages] =
+  const [teams, workspaces, apiKeys, feedbackDirectories, surveys, dashboards, dashboardPages, brandKits] =
     await Promise.all([
       teamIds.length === 0
         ? []
@@ -807,6 +816,12 @@ export const findMismatchedParentEdges = async (
             where: { id: { in: [...dashboardPageIds] } },
             select: { dashboardId: true, id: true },
           }),
+      brandKitIds.length === 0
+        ? []
+        : prisma.brandKit.findMany({
+            where: { id: { in: [...brandKitIds] } },
+            select: { id: true, organizationId: true },
+          }),
     ]);
 
   const trueParents = new Map<string, string>([
@@ -820,6 +835,7 @@ export const findMismatchedParentEdges = async (
     ...surveys.map(({ id, workspaceId }): [string, string] => [`survey:${id}`, workspaceId]),
     ...dashboards.map(({ id, workspaceId }): [string, string] => [`dashboard:${id}`, workspaceId]),
     ...dashboardPages.map(({ dashboardId, id }): [string, string] => [`dashboard_page:${id}`, dashboardId]),
+    ...brandKits.map(({ id, organizationId }): [string, string] => [`brand_kit:${id}`, organizationId]),
   ]);
 
   // A resource with no row at all is not reported here — that is an orphan, handled by the existence
@@ -851,6 +867,18 @@ const byKind = <TKind extends TAuthzedSourceRef["kind"]>(
 
 const pairKey = (first: string, second: string): string => `${first.length}:${first}${second}`;
 
+/** Of the kits the refs name, those PostgreSQL holds (ADR-0068). */
+const readExistingBrandKitIds = async (
+  refs: ReadonlyArray<Extract<TAuthzedSourceRef, { kind: "brandKit" }>>
+): Promise<ReadonlySet<string>> => {
+  if (refs.length === 0) return new Set();
+  const kits = await prisma.brandKit.findMany({
+    where: { id: { in: refs.map(({ brandKitId }) => brandKitId) } },
+    select: { id: true },
+  });
+  return new Set(kits.map(({ id }) => id));
+};
+
 /**
  * Of the supplied source records, report those PostgreSQL does not hold.
  *
@@ -881,6 +909,7 @@ export const findMissingSourceRefs = async (
   const surveyRefs = byKind(refs, "survey");
   const dashboardRefs = byKind(refs, "dashboard");
   const dashboardPageRefs = byKind(refs, "dashboardPage");
+  const brandKitRefs = byKind(refs, "brandKit");
   const mcpGrantSelectionRefs = byKind(refs, "mcpGrantSelection");
   const mcpGrantOrganizationRefs = mcpGrantSelectionRefs.filter(
     ({ resourceType }) => resourceType === "organization"
@@ -904,6 +933,7 @@ export const findMissingSourceRefs = async (
     mcpGrantWorkspaces,
     dashboards,
     dashboardPages,
+    brandKits,
   ] = await Promise.all([
     apiKeyRefs.length === 0
       ? []
@@ -1019,6 +1049,7 @@ export const findMissingSourceRefs = async (
           where: { id: { in: dashboardPageRefs.map(({ pageId }) => pageId) } },
           select: { id: true },
         }),
+    readExistingBrandKitIds(brandKitRefs),
   ]);
 
   const existingApiKeyIds = new Set(apiKeys.map(({ id }) => id));
@@ -1040,6 +1071,7 @@ export const findMissingSourceRefs = async (
   const existingSurveyIds = new Set(surveys.map(({ id }) => id));
   const existingDashboardIds = new Set(dashboards.map(({ id }) => id));
   const existingDashboardPageIds = new Set(dashboardPages.map(({ id }) => id));
+  const existingBrandKitIds = brandKits;
   const existingMcpGrantSelections = new Set([
     ...mcpGrantOrganizations.map(({ grantId, organizationId }) =>
       pairKey(grantId, `organization:${organizationId}`)
@@ -1058,6 +1090,8 @@ export const findMissingSourceRefs = async (
         return existingApiKeyIds.has(ref.apiKeyId);
       case "apiKeyWorkspaceGrant":
         return existingApiKeyWorkspaces.has(pairKey(ref.apiKeyId, ref.workspaceId));
+      case "brandKit":
+        return existingBrandKitIds.has(ref.brandKitId);
       case "dashboard":
         return existingDashboardIds.has(ref.dashboardId);
       case "dashboardPage":
