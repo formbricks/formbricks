@@ -46,6 +46,8 @@ obsolete formats, impossible calendar dates and unrepresentable dates are ignore
 shorter hints do not shorten local backoff. Retry timing belongs to the
 failed desired configuration: an old in-flight failure does not delay a newer revision, and a new
 source revision clears the previous revision's cooldown. Delivery retries continue until acknowledged.
+Numeric hints must also produce a UTC year from 1 through 9999 so that the persisted time reads back
+as a valid Prisma date; extended-year delays fall back to local backoff.
 
 Failures log dataset/organization and dispatched/desired/applied graph identities and revisions,
 correlation ID, failure category, attempt count and next retry time. Answer text, graph content,

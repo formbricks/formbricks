@@ -28,7 +28,11 @@ const readRetryAfterDate = (response: Response | undefined): Date | null => {
   if (!delaySeconds && !HTTP_RETRY_DATE.test(header)) return null;
   const timestamp = delaySeconds ? Date.now() + Number(header) * 1000 : Date.parse(header);
   const retryAfter = new Date(timestamp);
-  return Number.isNaN(retryAfter.getTime()) || (!delaySeconds && retryAfter.toUTCString() !== header)
+  // Prisma's timestamp decoder requires a four-digit year, even where JS and PostgreSQL accept more.
+  return Number.isNaN(retryAfter.getTime()) ||
+    retryAfter.getUTCFullYear() < 1 ||
+    retryAfter.getUTCFullYear() > 9999 ||
+    (!delaySeconds && retryAfter.toUTCString() !== header)
     ? null
     : retryAfter;
 };
