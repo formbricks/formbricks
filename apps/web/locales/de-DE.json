@@ -6440,6 +6440,8 @@
       "number_value": "Zahlenwert",
       "or_drag_and_drop": "oder per Drag & Drop",
       "original_text": "Original",
+      "question_scope_all": "Alle unterstützten Fragen sind ausgewählt. Daher werden Fragen, die später zu dieser Umfrage hinzugefügt werden, automatisch erfasst.",
+      "question_scope_specific": "Nur die ausgewählten Fragen werden erfasst. Fragen, die später zu dieser Umfrage hinzugefügt werden, werden nicht automatisch in die Erfassung aufgenommen.",
       "question_type_not_supported": "Dieser Fragetyp wird nicht unterstützt",
       "refresh_feedback_records": "Feedback-Einträge aktualisieren",
       "refreshing_feedback_records": "Feedback-Einträge werden aktualisiert...",

@@ -6188,6 +6188,8 @@ checksums:
     workspace/unify/number_value: 9113aa166eeb0a59aaf0db9c87223ac2
     workspace/unify/or_drag_and_drop: 6c7d6b05d39dcbfc710d35fcab25cb8c
     workspace/unify/original_text: 7e55782bdf7cb49f5616b326c003c278
+    workspace/unify/question_scope_all: ab4bd67efdc02ade5b3d050ce0eedc8f
+    workspace/unify/question_scope_specific: 57bf7670550bc2098b87a6e0de5b8f7c
     workspace/unify/question_type_not_supported: 8d9f7554e3b509dfd5307d8d1fef08d7
     workspace/unify/refresh_feedback_records: c111751e02a7dee57390ed7fb79cfcc6
     workspace/unify/refreshing_feedback_records: 9425c17edeedec600ea9313aa191a6b0

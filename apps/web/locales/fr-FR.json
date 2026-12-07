@@ -6440,6 +6440,8 @@
       "number_value": "Valeur numérique",
       "or_drag_and_drop": "ou glisser-déposer",
       "original_text": "Original",
+      "question_scope_all": "Toutes les questions prises en charge sont sélectionnées. Les questions ajoutées à ce sondage par la suite seront donc suivies automatiquement.",
+      "question_scope_specific": "Seules les questions sélectionnées sont suivies. Les questions ajoutées à ce sondage par la suite ne seront pas ajoutées automatiquement à la sélection.",
       "question_type_not_supported": "Ce type de question n'est pas pris en charge",
       "refresh_feedback_records": "Actualiser les enregistrements de retours",
       "refreshing_feedback_records": "Actualisation des enregistrements de feedback...",

@@ -6440,6 +6440,8 @@
       "number_value": "Számérték",
       "or_drag_and_drop": "vagy fogja meg, és ejtse ide",
       "original_text": "Eredeti",
+      "question_scope_all": "Valamennyi támogatott kérdés ki van jelölve, így a rendszer a kérdőívhez a későbbiekben hozzáadott kérdéseket is automatikusan nyomon követi.",
+      "question_scope_specific": "A rendszer kizárólag a kijelölt kérdéseket követi nyomon. A kérdőívhez a későbbiekben hozzáadott kérdések nem kerülnek be automatikusan a nyomon követett kérdések közé.",
       "question_type_not_supported": "Ez a kéréstípus nem támogatott",
       "refresh_feedback_records": "Visszajelzési rekordok frissítése",
       "refreshing_feedback_records": "Visszajelzési rekordok frissítése…",

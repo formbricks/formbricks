@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { HydrationBoundary, QueryClientProvider, dehydrate } from "@tanstack/react-query";
 import { renderHook } from "@testing-library/react";
 import type { TFunction } from "i18next";

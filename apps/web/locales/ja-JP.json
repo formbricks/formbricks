@@ -6440,6 +6440,8 @@
       "number_value": "数値",
       "or_drag_and_drop": "またはドラッグ&ドロップ",
       "original_text": "原文",
+      "question_scope_all": "対応しているすべての質問が選択されているため、今後このアンケートに追加される質問も自動的に追跡されます。",
+      "question_scope_specific": "選択した質問のみが追跡されます。今後このアンケートに追加される質問は、自動では追跡対象に追加されません。",
       "question_type_not_supported": "この質問タイプはサポートされていません",
       "refresh_feedback_records": "フィードバック記録を更新",
       "refreshing_feedback_records": "フィードバックレコードを更新中...",

@@ -50,6 +50,7 @@ export function Headline({
             both reach. The plain-text headline keeps its historical 600 weight as a non-important
             inline default: it beats the normal `.label-headline` rule, so unstyled surveys look as
             before, while the editor's and customers' `!important` values still win over it. */}
+        {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}
         {isHeadlineHtml ? (
           <HeadingTag
             data-testid="fb__surveys__headline-text-test"

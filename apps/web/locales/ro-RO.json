@@ -6440,6 +6440,8 @@
       "number_value": "Valoare numerică",
       "or_drag_and_drop": "sau trage și lasă aici",
       "original_text": "Original",
+      "question_scope_all": "Toate întrebările acceptate sunt selectate, așa că întrebările adăugate ulterior la acest sondaj vor fi urmărite automat.",
+      "question_scope_specific": "Sunt urmărite doar întrebările selectate. Întrebările adăugate ulterior la acest sondaj nu vor fi adăugate automat.",
       "question_type_not_supported": "Acest tip de întrebare nu este suportat",
       "refresh_feedback_records": "Reîmprospătează înregistrările de feedback",
       "refreshing_feedback_records": "Se actualizează înregistrările de feedback...",

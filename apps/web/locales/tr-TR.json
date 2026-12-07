@@ -6440,6 +6440,8 @@
       "number_value": "Sayısal değer",
       "or_drag_and_drop": "veya sürükle bırak",
       "original_text": "Orijinal",
+      "question_scope_all": "Desteklenen tüm sorular seçili olduğundan bu ankete daha sonra eklenen sorular otomatik olarak takip edilecek.",
+      "question_scope_specific": "Yalnızca seçilen sorular takip edilir. Bu ankete daha sonra eklenen sorular takibe otomatik olarak eklenmez.",
       "question_type_not_supported": "Bu soru türü desteklenmiyor",
       "refresh_feedback_records": "Geri bildirim kayıtlarını yenile",
       "refreshing_feedback_records": "Geri bildirim kayıtları yenileniyor...",
