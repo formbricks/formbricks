@@ -168,9 +168,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
+      - check-latest-release
       - docker-build-community
       - helm-chart-release
-    if: ${{ !github.event.release.prerelease }}
+    # Only the release marked latest moves the chart default on main. A patch on an older line (5.4.x
+    # shipped alongside 6.2.x) would otherwise open a PR that rolls appVersion back, and the nightly
+    # container-security scan reads its image tag from that appVersion.
+    if: ${{ !github.event.release.prerelease && needs.check-latest-release.outputs.is_latest == 'true' }}
     permissions:
       contents: read
     steps:
