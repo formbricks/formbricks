@@ -402,9 +402,14 @@ const checkErrorState = (
   return "continue";
 };
 
-/** The scheme, host and port of an app URL, without `URL` (not in the runtime baseline). */
+/**
+ * The scheme, host and port of an app URL, without `URL` (not in the runtime baseline). A default port is
+ * dropped, as `URL` would: `https://x:443` is `https://x`.
+ */
 const originOf = (appUrl: string): string =>
-  (/^[^:/?#]+:\/\/[^/?#]*/.exec(appUrl)?.[0] ?? appUrl).toLowerCase();
+  (/^[^:/?#]+:\/\/[^/?#]*/.exec(appUrl)?.[0] ?? appUrl)
+    .toLowerCase()
+    .replace(/^(https:.*):443$|^(http:.*):80$/, "$1$2");
 
 /** The origin of the first setup this SDK Core ran, set up or not. A new run starts a new SDK Core. */
 let firstOrigin: string | null = null;

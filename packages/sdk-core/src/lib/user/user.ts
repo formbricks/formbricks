@@ -1,4 +1,4 @@
-import { Config } from "@/lib/common/config";
+import { Config, forgetSavedUserFields } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { tearDown } from "@/lib/common/setup";
 import { EmbeddedDataStore } from "@/lib/survey/embedded-data";
@@ -54,6 +54,8 @@ export const logout = (): Result<void> => {
     const logger = Logger.getInstance();
 
     logger.debug("Logging out and cleaning user state");
+    // An anonymous user logging out keeps the same (null) `userId`, so the save itself can't tell.
+    forgetSavedUserFields();
     tearDown();
     // Same identity-switch rule as setUserId above: logout must not let the previous user's
     // ambient context leak onto whoever uses the page next.

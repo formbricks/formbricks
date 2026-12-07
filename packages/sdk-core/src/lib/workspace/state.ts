@@ -125,10 +125,12 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
 
       logger.debug("Workspace state has expired. Starting sync.");
 
-      const workspace = await fetchWorkspaceState({
-        appUrl: appConfig.get().appUrl,
-        workspaceId: appConfig.get().workspaceId,
-      });
+      const { appUrl, workspaceId } = appConfig.get();
+      const workspace = await fetchWorkspaceState({ appUrl, workspaceId });
+
+      // A forced setup can move to another workspace while the request is out: this answer is not its.
+      const current = appConfig.peek();
+      if (current?.workspaceId !== workspaceId || current.appUrl !== appUrl) return;
 
       if (workspace.ok) {
         const { data: state } = workspace;

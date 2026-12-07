@@ -584,6 +584,14 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
   const OTHER_SERVER = "https://eu.formbricks.test";
   const APP_URL_CHANGED = "The app URL changed. Restart the app to use the new server.";
 
+  test("another port on the same host is another server", async () => {
+    const harness = await setUpIdentified([]);
+
+    expect(await harness.run("setup", { ...SETUP, appUrl: `${APP_URL}:8443`, force: true })).toMatchObject({
+      error: { code: "invalid_input", message: APP_URL_CHANGED },
+    });
+  });
+
   test.each([
     ["a forced setup", { force: true }],
     ["a setup that would be ignored", {}],
@@ -617,10 +625,15 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
     expect(harness.requests().filter((request) => request.url.startsWith(OTHER_SERVER))).toEqual([]);
   });
 
-  test("the same origin with another path or a trailing slash is the same server", async () => {
+  test("the same origin with another path, a trailing slash or the default port is the same server", async () => {
     const harness = await setUpIdentified([]);
 
-    for (const appUrl of [`${APP_URL}/`, `${APP_URL}/formbricks`, "HTTPS://App.Formbricks.test"]) {
+    for (const appUrl of [
+      `${APP_URL}/`,
+      `${APP_URL}/formbricks`,
+      "HTTPS://App.Formbricks.test",
+      `${APP_URL}:443`,
+    ]) {
       expect(await harness.run("setup", { ...SETUP, appUrl, force: true }), appUrl).toMatchObject({
         ok: true,
       });

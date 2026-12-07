@@ -33,11 +33,11 @@ const startWith = async (saved: string): Promise<THarness> => {
 };
 
 /** Saved data as a newer SDK Core might write it: one unknown field on every level SDK Core keeps. */
-const savedByNewerCopy = (): string => {
+const savedByNewerCopy = (userId: string | null = "user-1"): string => {
   const saved = JSON.parse(
     makeSavedData({
       workspace: makeWorkspaceState({ expiresAt: inMinutes(-1) }),
-      user: makeUserState({ userId: "user-1", language: "de" }, inMinutes(-1)),
+      user: makeUserState({ userId, language: "de" }, inMinutes(-1)),
     })
   ) as {
     workspace: Record<string, unknown>;
@@ -84,6 +84,23 @@ describe("saved data only gains fields", () => {
       workspace: { newerWorkspaceField: 1 },
       user: { data: { userId: null } },
     });
+    expect(saved.user).not.toHaveProperty("newerUserField");
+    expect(saved.user.data).not.toHaveProperty("newerUserDataField");
+  });
+
+  test("an anonymous user keeps its unknown fields until logout, which drops them too", async () => {
+    const harness = await startWith(savedByNewerCopy(null));
+    await harness.run("setup", SETUP);
+    expect(harness.lastSaved()).toMatchObject({
+      user: { newerUserField: "a", data: { userId: null, newerUserDataField: ["b"] } },
+    });
+
+    await harness.run("logout");
+
+    const saved = harness.lastSaved() as {
+      user: { data: Record<string, unknown> } & Record<string, unknown>;
+    };
+    expect(saved).toMatchObject({ newerTopLevel: { kept: true }, user: { data: { userId: null } } });
     expect(saved.user).not.toHaveProperty("newerUserField");
     expect(saved.user.data).not.toHaveProperty("newerUserDataField");
   });

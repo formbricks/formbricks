@@ -13,6 +13,11 @@ let lastSaved: unknown = null;
 export const hasSavedErrorState = (): boolean =>
   (lastSaved as Partial<TConfig> | null)?.status?.value === "error";
 
+/** Logout and a user switch: the next save keeps none of the user's unknown fields, anonymous or not. */
+export const forgetSavedUserFields = (): void => {
+  if (typeof lastSaved === "object" && lastSaved !== null) lastSaved = { ...lastSaved, user: null };
+};
+
 /**
  * The saved data. The shell owns the storage key and hands its value over once, as `start.saved`; after
  * that every change goes out as `storage.save` / `storage.remove`, in order (ENG-7623 #4). The old JS Core

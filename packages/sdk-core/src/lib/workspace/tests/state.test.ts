@@ -154,6 +154,29 @@ describe("the 60 s workspace check", () => {
     expect(harness.lastSaved()).toMatchObject({ workspace: fresh, filteredSurveys: [] });
   });
 
+  test("a refresh that comes back after a forced setup moved to another workspace is dropped", async () => {
+    const harness = await setUpExpiringIn(0.5);
+    const newer = makeWorkspaceState({ surveys: [makeSurvey({ id: "workspace-2-survey" })] });
+    harness.route(isEnvironmentRequest, (request) =>
+      request.url.includes("/workspace-2/") ? { status: 200, body: environmentBody(newer) } : "hang"
+    );
+    await harness.advance(60_000);
+    const refresh = harness.requests(isEnvironmentRequest).at(-1);
+
+    expect(await harness.run("setup", { ...SETUP, workspaceId: "workspace-2", force: true })).toMatchObject({
+      ok: true,
+    });
+    const stale = makeWorkspaceState({ surveys: [makeSurvey({ id: "workspace-1-survey" })] });
+    harness.respond(refresh?.id ?? "", { status: 200, body: environmentBody(stale) });
+    await harness.settle();
+
+    expect(harness.lastSaved()).toMatchObject({
+      workspaceId: "workspace-2",
+      workspace: newer,
+      filteredSurveys: [{ id: "workspace-2-survey" }],
+    });
+  });
+
   test("doesn't fetch while the state is still valid", async () => {
     const harness = await setUpExpiringIn(30);
 
