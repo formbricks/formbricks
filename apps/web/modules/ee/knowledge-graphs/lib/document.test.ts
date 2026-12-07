@@ -14,6 +14,20 @@ const document = () => ({
 });
 
 describe("Knowledge Graph content JSON", () => {
+  test("rejects names made only of whitespace recognized by Hub, including Unicode NEL", () => {
+    for (const name of ["\u0085", "\t \u0085\u00a0\u2028"]) {
+      expect(ZKnowledgeGraphName.safeParse(name).success).toBe(false);
+      const section = document();
+      section.sections[0].name = name;
+      expect(ZKnowledgeGraphDocument.safeParse(section).success).toBe(false);
+      const item = document();
+      item.sections[0].items[0].name = name;
+      expect(ZKnowledgeGraphDocument.safeParse(item).success).toBe(false);
+    }
+    const valid = document();
+    valid.sections[0].items[0].name = "Customer\u0085Success";
+    expect(ZKnowledgeGraphDocument.safeParse(valid).success).toBe(true);
+  });
   test("round trips context content without identity or access fields", () => {
     expect(ZKnowledgeGraphDocument.parse(JSON.parse(JSON.stringify(document())))).toEqual(document());
     expect(ZKnowledgeGraphDocument.parse({ schemaVersion: 1, sections: [] }).sections).toEqual([]);
