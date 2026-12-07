@@ -83,11 +83,11 @@ const createSurveyLoader = (workspaceId: string): TSurveyLoader => {
     });
     for (const surveyId of missing) cache.set(surveyId, null);
     for (const survey of surveys) {
-      const elements = getElementsFromBlocks(survey.blocks ?? []);
+      const elements = getElementsFromBlocks(survey.blocks);
       cache.set(survey.id, {
         id: survey.id,
         name: survey.name,
-        endings: survey.endings ?? [],
+        endings: survey.endings,
         elementsById: new Map(elements.map((element) => [element.id, element])),
       });
     }
@@ -162,8 +162,12 @@ const resolveMappingsByFieldLabel = async (
   mappings: TMappingRef[],
   loadSurveys: TSurveyLoader
 ): Promise<TMappingRef[]> => {
+  // Load, alongside the headlines it compares against, the surveys of the mappings whose custom label
+  // already matches: the label maps read them next, and loading them now keeps the resolve at one query.
   const surveys = await loadSurveys(
-    mappings.filter((mapping) => !hasCustomFieldLabel(mapping)).map((mapping) => mapping.surveyId)
+    mappings
+      .filter((mapping) => !hasCustomFieldLabel(mapping) || mapping.customFieldLabel === fieldLabelFilter)
+      .map((mapping) => mapping.surveyId)
   );
   return mappings.filter((mapping) => getMappingEffectiveLabel(mapping, surveys) === fieldLabelFilter);
 };

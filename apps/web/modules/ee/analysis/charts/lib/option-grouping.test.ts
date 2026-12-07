@@ -680,6 +680,67 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
     expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
   });
 
+  test("a fieldLabel filter that matches a custom label still reads its survey in the same query", async () => {
+    givenWorkspace([
+      ...manySurveys.slice(0, 3),
+      {
+        mapping: { elementId: "el-custom", surveyId: "survey-custom", customFieldLabel: "Country" },
+        survey: surveyWith(
+          "survey-custom",
+          singleSelect("el-custom", "Where are you from?", [{ id: "c-custom", label: "Custom" }])
+        ),
+      },
+      {
+        mapping: { elementId: "el-renamed", surveyId: "survey-renamed", customFieldLabel: "Something else" },
+        survey: surveyWith(
+          "survey-renamed",
+          singleSelect("el-renamed", "Country", [{ id: "c-x", label: "X" }])
+        ),
+      },
+    ]);
+
+    const result = await resolveOptionGrouping(
+      groupByValueId([fieldLabelFilter("Country")]) as never,
+      "workspace-1",
+      "dir-1"
+    );
+
+    expect(Object.keys(result.optionLabels ?? {})).toEqual(["c-0", "c-1", "c-2", "c-custom"]);
+    expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
+    expect(mocks.surveyFindMany.mock.calls[0][0].where.id.in).not.toContain("survey-renamed");
+  });
+
+  test.each([1, 10, 100])(
+    "the survey query count stays at one as surveys and mappings grow (%i surveys, two mappings each)",
+    async (surveyCount) => {
+      const entries = Array.from({ length: surveyCount }, (_, i) => {
+        const survey = {
+          id: `grow-${i}`,
+          blocks: [
+            {
+              id: `block-${i}`,
+              elements: [
+                singleSelect(`a-${i}`, "First", [{ id: `ca-${i}`, label: `A ${i}` }]),
+                singleSelect(`b-${i}`, "Second", [{ id: `cb-${i}`, label: `B ${i}` }]),
+              ],
+            },
+          ],
+        };
+        return [
+          { mapping: { elementId: `a-${i}`, surveyId: survey.id, customFieldLabel: null }, survey },
+          { mapping: { elementId: `b-${i}`, surveyId: survey.id, customFieldLabel: null }, survey },
+        ];
+      }).flat();
+      givenWorkspace(entries);
+
+      const result = await resolveOptionGrouping(groupByValueId() as never, "workspace-1", "dir-1");
+
+      expect(Object.keys(result.optionLabels ?? {})).toHaveLength(surveyCount * 2);
+      expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
+      expect(mocks.surveyFindMany.mock.calls[0][0].where.id.in).toHaveLength(surveyCount);
+    }
+  );
+
   test("a fieldId filter reads only the pinned mapping's survey", async () => {
     await resolveOptionGrouping(groupByValueId([fieldIdFilter("el-3")]) as never, "workspace-1", "dir-1");
 
@@ -715,5 +776,7 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
     const result = await resolveOptionGrouping(groupByValueId() as never, "workspace-1", "dir-1");
 
     expect(result.optionLabels).toEqual({ "c-0": "Country 0" });
+    // The mock filters on whatever workspace the query names, so pin the clause itself too.
+    expect(mocks.surveyFindMany.mock.calls[0][0].where.workspaceId).toBe("workspace-1");
   });
 });
