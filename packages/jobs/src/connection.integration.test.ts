@@ -12,8 +12,18 @@ describe.skipIf(!redisUrl)("BullMQ producer connection against an idle timeout",
   let cleanup: (() => Promise<void>)[] = [];
 
   afterEach(async () => {
-    for (const step of cleanup.reverse()) await step();
+    // Run every step even when one rejects, so a failed obliterate still closes the connection and proxy.
+    const steps = cleanup.reverse();
     cleanup = [];
+    const failures: unknown[] = [];
+    for (const step of steps) {
+      try {
+        await step();
+      } catch (error) {
+        failures.push(error);
+      }
+    }
+    if (failures.length > 0) throw new AggregateError(failures, "Idle-timeout test cleanup failed");
   });
 
   test("stays connected through idle periods and enqueues without a reconnect", async () => {
@@ -30,8 +40,11 @@ describe.skipIf(!redisUrl)("BullMQ producer connection against an idle timeout",
       prefix: `formbricks-jobs-idle-test-${process.pid}`,
     });
     cleanup.push(async () => {
-      await queue.obliterate({ force: true });
-      await queue.close();
+      try {
+        await queue.obliterate({ force: true });
+      } finally {
+        await queue.close();
+      }
     });
     await queue.waitUntilReady();
 
