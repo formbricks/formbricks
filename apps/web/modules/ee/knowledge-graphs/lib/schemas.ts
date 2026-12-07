@@ -31,7 +31,10 @@ export class KnowledgeGraphLimitError extends Error {
 }
 
 /** Only schema-authored diagnostics leave this boundary; document values are never logged. */
-export const knowledgeGraphInputError = (error: z.ZodError): Error => {
+export const knowledgeGraphInputError = (
+  error: z.ZodError,
+  invalidMessage = "Invalid Knowledge Graph name, content format or update token"
+): Error => {
   const limit = error.issues.find(
     (issue) =>
       issue.code === "too_big" ||
@@ -44,5 +47,5 @@ export const knowledgeGraphInputError = (error: z.ZodError): Error => {
     );
   }
   if (limit) return new KnowledgeGraphLimitError(limit.message);
-  return new InvalidInputError("Invalid Knowledge Graph name, content format or update token");
+  return new InvalidInputError(invalidMessage);
 };

@@ -22,6 +22,8 @@ export interface DataMigrationContext {
 // Context for a migration that opted out of the runner's transaction: only the autocommit client.
 export interface AutocommitDataMigrationContext {
   prisma: PrismaClient;
+  /** The runner's resolved migration connection, for online DDL on a dedicated session. */
+  databaseUrl?: string;
   // Aborts when the runner loses its lock, because another runner may then take the migration over.
   // Check it between chunks and stop.
   signal: AbortSignal;
@@ -413,7 +415,7 @@ const executeAutocommitDataMigration = async (
   lock: AdvisoryLockSession
 ): Promise<void> => {
   try {
-    await migration.run({ prisma, signal: lock.signal });
+    await migration.run({ prisma, signal: lock.signal, databaseUrl: requireMigrationDatabaseUrl() });
     // A runner that lost its lock may already have been replaced, so only the lock holder records the result.
     await lock.assertLock();
 

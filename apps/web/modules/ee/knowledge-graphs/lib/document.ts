@@ -9,6 +9,10 @@ export const KNOWLEDGE_GRAPH_LIMITS = {
   documentBytes: 262144,
   graphsPerOrganization: 100,
   assignmentGroupMembers: 10000,
+  credentialSelections: 100,
+  credentialsPerGraph: 10000,
+  credentialReadPage: 250,
+  credentialCursorCharacters: 512,
 } as const;
 
 // The content format intentionally has no graph, workspace or credential identity.

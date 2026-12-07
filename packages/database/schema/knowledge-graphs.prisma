@@ -1,20 +1,21 @@
 /// Organization-owned business context. A revision is a complete snapshot, never a partial import.
 model KnowledgeGraph {
-  id             String                   @id @default(cuid())
-  createdAt      DateTime                 @default(now()) @map(name: "created_at")
-  updatedAt      DateTime                 @updatedAt @map(name: "updated_at")
+  id             String                      @id @default(cuid())
+  createdAt      DateTime                    @default(now()) @map(name: "created_at")
+  updatedAt      DateTime                    @updatedAt @map(name: "updated_at")
   organizationId String
-  organization   Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization                @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   name           String
-  revision       Int                      @default(1)
-  document       Json                     @default("{\"schemaVersion\":1,\"sections\":[]}")
-  isDefault      Boolean                  @default(false)
+  revision       Int                         @default(1)
+  document       Json                        @default("{\"schemaVersion\":1,\"sections\":[]}")
+  isDefault      Boolean                     @default(false)
   creationKey    String?
   creationHash   String?
   archivedAt     DateTime?
   revisions      KnowledgeGraphRevision[]
   workspaces     Workspace[]
   datasets       FeedbackDirectory[]
+  apiKeyGrants   ApiKeyKnowledgeGraphGrant[]
   // One default per organization uses a partial unique index in the migration.
 
   @@unique([id, organizationId])
@@ -32,4 +33,34 @@ model KnowledgeGraphRevision {
   document  Json
 
   @@id([graphId, revision])
+}
+
+/// Explicit machine authority. A workspace grant or accessControl flag never creates one.
+model ApiKeyKnowledgeGraphAccess {
+  apiKeyId       String                      @id
+  organizationId String
+  apiKey         ApiKey                      @relation(fields: [apiKeyId, organizationId], references: [id, organizationId], onDelete: Cascade)
+  updatedAt      DateTime                    @updatedAt
+  canCreate      Boolean                     @default(false)
+  grants         ApiKeyKnowledgeGraphGrant[]
+
+  @@unique([apiKeyId, organizationId])
+}
+
+enum KnowledgeGraphGrantPermission {
+  read
+  manage
+}
+
+/// Named graph access, scoped to the same organization as the key and graph.
+model ApiKeyKnowledgeGraphGrant {
+  apiKeyId       String
+  organizationId String
+  graphId        String
+  permission     KnowledgeGraphGrantPermission
+  access         ApiKeyKnowledgeGraphAccess    @relation(fields: [apiKeyId, organizationId], references: [apiKeyId, organizationId], onDelete: Cascade)
+  graph          KnowledgeGraph                @relation(fields: [graphId, organizationId], references: [id, organizationId], onDelete: Cascade)
+
+  @@id([apiKeyId, graphId])
+  @@index([graphId, organizationId])
 }
