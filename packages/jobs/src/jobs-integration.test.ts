@@ -2,7 +2,7 @@ import { type Queue, QueueEvents } from "bullmq";
 import IORedis from "ioredis";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
-import { startRedisProxy } from "../test/redis-proxy";
+import { startRedisProxy } from "../test/__fixtures__/redis-proxy";
 import {
   AUTHZED_PROJECTION_QUEUE_NAME,
   AUTHZED_RECONCILIATION_QUEUE_NAME,

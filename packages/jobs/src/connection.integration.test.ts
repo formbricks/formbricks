@@ -1,7 +1,7 @@
 import { Queue } from "bullmq";
 import type IORedis from "ioredis";
 import { afterEach, describe, expect, test } from "vitest";
-import { startRedisProxy } from "../test/redis-proxy";
+import { startRedisProxy } from "../test/__fixtures__/redis-proxy";
 import { closeRedisConnection, createProducerConnection } from "./connection";
 
 const redisUrl = process.env.REDIS_URL;
