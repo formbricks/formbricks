@@ -4,6 +4,7 @@ import { prisma } from "@formbricks/database";
 import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
+import { getTextContent } from "@formbricks/types/surveys/validation";
 import { surveys } from "@/playwright/utils/mock";
 import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
@@ -30,8 +31,7 @@ const requireWorkspaceId = (user: { workspaceId?: string | null }): string => {
 };
 
 /** A stored rich-text value without its markup, as the respondent reads it. */
-const plain = (value: unknown): string =>
-  typeof value === "string" ? value.replaceAll(/<[^>]*>/g, "").trim() : "";
+const plain = (value: unknown): string => (typeof value === "string" ? getTextContent(value) : "");
 
 type TStoredI18n = Record<string, string>;
 type TStoredElement = Record<string, unknown> & { id: string; type: string; headline: TStoredI18n };
