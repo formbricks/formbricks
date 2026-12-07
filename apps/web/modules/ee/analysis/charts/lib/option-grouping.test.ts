@@ -1,3 +1,4 @@
+import { prisma } from "@/lib/__mocks__/database";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import {
   pruneChartLabels,
@@ -8,7 +9,6 @@ import {
 
 const mocks = vi.hoisted(() => ({
   getFeedbackSourcesWithMappings: vi.fn(),
-  surveyFindMany: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -17,11 +17,12 @@ vi.mock("@/lib/feedback-source/service", () => ({
   getFeedbackSourcesWithMappings: mocks.getFeedbackSourcesWithMappings,
 }));
 
-vi.mock("@formbricks/database", () => ({
-  prisma: { survey: { findMany: mocks.surveyFindMany } },
-}));
-
 type TStoredSurvey = { id: string; workspaceId?: string };
+type TSurveyQuery = { where: { id: { in: string[] }; workspaceId: string } };
+
+const surveyFindMany = prisma.survey.findMany;
+/** The `where` of the `index`-th survey query. */
+const surveyQuery = (index: number) => (surveyFindMany.mock.calls[index][0] as TSurveyQuery).where;
 
 /**
  * Serve `surveys` the way `prisma.survey.findMany` would for the label query: only the ids asked for,
@@ -29,13 +30,11 @@ type TStoredSurvey = { id: string; workspaceId?: string };
  * workspace asks.
  */
 const serveSurveys = (surveys: TStoredSurvey[]) => {
-  mocks.surveyFindMany.mockImplementation(
-    async ({ where }: { where: { id: { in: string[] }; workspaceId: string } }) =>
-      surveys.filter(
-        (survey) =>
-          where.id.in.includes(survey.id) && (survey.workspaceId ?? where.workspaceId) === where.workspaceId
-      )
-  );
+  surveyFindMany.mockImplementation((async ({ where }: TSurveyQuery) =>
+    surveys.filter(
+      (survey) =>
+        where.id.in.includes(survey.id) && (survey.workspaceId ?? where.workspaceId) === where.workspaceId
+    )) as never);
 };
 
 /** A survey carrying a single element, shaped the way getElementsFromBlocks reads it. */
@@ -353,7 +352,7 @@ describe("resolveOptionGrouping", () => {
     );
 
     expect(result.optionLabels).toBeUndefined();
-    expect(mocks.surveyFindMany).not.toHaveBeenCalled();
+    expect(surveyFindMany).not.toHaveBeenCalled();
   });
 
   test("omits optionLabels when the pinned element carries no option ids", async () => {
@@ -589,7 +588,6 @@ describe("resolveDatasetValueLabels", () => {
 
   beforeEach(() => {
     mocks.getFeedbackSourcesWithMappings.mockReset();
-    mocks.surveyFindMany.mockReset();
     mocks.getFeedbackSourcesWithMappings.mockResolvedValue([
       { feedbackDirectoryId: "dir-1", formbricksMappings: [{ elementId: "q1", surveyId: "survey-1" }] },
       { feedbackDirectoryId: "dir-2", formbricksMappings: [{ elementId: "q2", surveyId: "survey-2" }] },
@@ -627,8 +625,8 @@ describe("resolveDatasetValueLabels", () => {
     expect(all).not.toHaveProperty("secret");
     expect(all).not.toHaveProperty("survey-2");
     expect(all).not.toHaveProperty("end-9");
-    for (const [{ where }] of mocks.surveyFindMany.mock.calls) {
-      expect(where.id.in).not.toContain("survey-2");
+    for (const index of surveyFindMany.mock.calls.keys()) {
+      expect(surveyQuery(index).id.in).not.toContain("survey-2");
     }
   });
 
@@ -662,8 +660,8 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
     const result = await resolveOptionGrouping(groupByValueId() as never, "workspace-1", "dir-1");
 
     expect(Object.keys(result.optionLabels ?? {})).toHaveLength(SURVEY_COUNT);
-    expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
-    const [{ where }] = mocks.surveyFindMany.mock.calls[0];
+    expect(surveyFindMany).toHaveBeenCalledTimes(1);
+    const where = surveyQuery(0);
     expect(where.workspaceId).toBe("workspace-1");
     expect([...where.id.in].sort()).toEqual(manySurveys.map((e) => e.survey.id).sort());
   });
@@ -677,7 +675,7 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
 
     expect(Object.keys(result.optionLabels ?? {})).toHaveLength(SURVEY_COUNT);
     expect(result.pinned).toBe(true);
-    expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
+    expect(surveyFindMany).toHaveBeenCalledTimes(1);
   });
 
   test("a fieldLabel filter that matches a custom label still reads its survey in the same query", async () => {
@@ -706,8 +704,8 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
     );
 
     expect(Object.keys(result.optionLabels ?? {})).toEqual(["c-0", "c-1", "c-2", "c-custom"]);
-    expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
-    expect(mocks.surveyFindMany.mock.calls[0][0].where.id.in).not.toContain("survey-renamed");
+    expect(surveyFindMany).toHaveBeenCalledTimes(1);
+    expect(surveyQuery(0).id.in).not.toContain("survey-renamed");
   });
 
   test.each([1, 10, 100])(
@@ -736,16 +734,16 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
       const result = await resolveOptionGrouping(groupByValueId() as never, "workspace-1", "dir-1");
 
       expect(Object.keys(result.optionLabels ?? {})).toHaveLength(surveyCount * 2);
-      expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
-      expect(mocks.surveyFindMany.mock.calls[0][0].where.id.in).toHaveLength(surveyCount);
+      expect(surveyFindMany).toHaveBeenCalledTimes(1);
+      expect(surveyQuery(0).id.in).toHaveLength(surveyCount);
     }
   );
 
   test("a fieldId filter reads only the pinned mapping's survey", async () => {
     await resolveOptionGrouping(groupByValueId([fieldIdFilter("el-3")]) as never, "workspace-1", "dir-1");
 
-    expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
-    expect(mocks.surveyFindMany.mock.calls[0][0].where.id.in).toEqual(["survey-3"]);
+    expect(surveyFindMany).toHaveBeenCalledTimes(1);
+    expect(surveyQuery(0).id.in).toEqual(["survey-3"]);
   });
 
   test.each(["FeedbackRecords.valueId", "FeedbackRecords.sourceId", "FeedbackRecords.metadataEndingId"])(
@@ -754,7 +752,7 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
       const labels = await resolveDatasetValueLabels(field, "workspace-1", "dir-1");
 
       expect(Object.keys(labels)).toHaveLength(SURVEY_COUNT);
-      expect(mocks.surveyFindMany).toHaveBeenCalledTimes(1);
+      expect(surveyFindMany).toHaveBeenCalledTimes(1);
     }
   );
 
@@ -777,6 +775,6 @@ describe("survey loads behind the label maps (ENG-3758)", () => {
 
     expect(result.optionLabels).toEqual({ "c-0": "Country 0" });
     // The mock filters on whatever workspace the query names, so pin the clause itself too.
-    expect(mocks.surveyFindMany.mock.calls[0][0].where.workspaceId).toBe("workspace-1");
+    expect(surveyQuery(0).workspaceId).toBe("workspace-1");
   });
 });
