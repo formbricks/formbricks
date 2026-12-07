@@ -130,3 +130,28 @@ export function problemDashboardAccessPlanRequired(requestId: string, instance?:
     { code: "dashboard_access_plan_required", instance }
   );
 }
+
+/**
+ * ENG-7662: a second brand kit needs Scale on Formbricks Cloud or an Enterprise licence self-hosted. Only
+ * answered after the caller's own access to the organization, and independent of any one kit.
+ */
+export function problemBrandKitsPlanRequired(requestId: string, instance?: string): Response {
+  return problemResponse(
+    403,
+    "Forbidden",
+    "Every plan has one brand kit. More brand kits need the Scale plan on Formbricks Cloud or an Enterprise licence.",
+    requestId,
+    { code: "brand_kits_plan_required", instance }
+  );
+}
+
+export function problemBrandKitImagesPlanRequired(
+  requestId: string,
+  detail: string,
+  instance?: string
+): Response {
+  return problemResponse(403, "Forbidden", detail, requestId, {
+    code: "brand_kit_images_plan_required",
+    instance,
+  });
+}

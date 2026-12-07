@@ -193,7 +193,7 @@ describe("a deleted response takes its invite", () => {
 
     await deleteV1Response(responseId);
 
-    // An unknown token is what shows "link invalid" (ADR 0068).
+    // An unknown token is what shows "link invalid" (ADR 0091).
     expect(await prisma.surveyInvite.findUnique({ where: { tokenHash } })).toBeNull();
     const again = await makeInvite({ externalReference: "order-1001" });
     expect(again.created).toBe(true);

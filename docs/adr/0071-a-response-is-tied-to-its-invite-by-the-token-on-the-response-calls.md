@@ -1,6 +1,6 @@
 # A response is tied to its invite by the token on the response calls
 
-A respondent's browser saves answers with two public calls: one creates the response when the first page is submitted, the other updates it on every later page. On an invite link the browser sends the invite's token in the body of both, as the optional field `inviteToken`, beside the pass a PIN-protected survey already sends there. The server finds the invite by the token's hash (ADR 0068) and takes everything else from the invite. Invites get no response route of their own.
+A respondent's browser saves answers with two public calls: one creates the response when the first page is submitted, the other updates it on every later page. On an invite link the browser sends the invite's token in the body of both, as the optional field `inviteToken`, beside the pass a PIN-protected survey already sends there. The server finds the invite by the token's hash (ADR 0091) and takes everything else from the invite. Invites get no response route of their own.
 
 On create, the server works inside the transaction that already evaluates quotas. It sets the response's `inviteId`, takes the contact from the invite, and writes the invite's Embedded Data onto the response over whatever the browser sent for those fields (ADR 0072 says which values apply), so quotas see the invite's values. The invite's timestamps are written in the same transaction (ADR 0069). With a valid token, the gate that checks the survey skips the PIN, email verification and the single-use link; survey status, answer validation, quotas and spam protection apply as on any survey link. A create that carries a token together with a `contactId`, a `userId` or a single-use ID is refused with 400: the invite page never sends them, so only a hand-made request does.
 
@@ -23,7 +23,7 @@ The contact comes from the invite, but the respondent never pays for the state o
 ## Consequences
 
 - The client API's create and update inputs gain an optional field that only invite links use, and the survey runtime gains one optional prop. Both are additions, which is all the runtime may take until 7.0.
-- The token is in a request body on every write. The response routes never log bodies and name the invite by its ID (ADR 0068).
+- The token is in a request body on every write. The response routes never log bodies and name the invite by its ID (ADR 0091).
 - Every update of an invite's response reads the invite: for the token, the revoke check and the fields to protect.
 - When two tabs answer the same question, the last write wins.
 - A response can belong to an invite that has a contact and have no contact itself. Finding the person then goes through the invite.

@@ -195,7 +195,7 @@ describe("favicons carry no wildcard CORS header (cross-domain misconfiguration,
 });
 
 describe("survey link routes are never redirected", () => {
-  // ADR 0068: `/i/` (invite links), `/s/` and `/c/` are pages of their own, and none redirects to another.
+  // ADR 0091: `/i/` (invite links), `/s/` and `/c/` are pages of their own, and none redirects to another.
   // A redirect from Formbricks 1.2 sent every `/i/` path to `/`, which hid the invite page entirely.
   test.each(["/i/AbCdEfGhIjKlMnOpQrStUv", "/s/survey1", "/c/token"])("%s", async (pathname) => {
     const rules = (await nextConfig.redirects?.()) ?? [];

@@ -51,6 +51,8 @@ export const ZAuditTarget = z.enum([
   // A survey invite (ENG-7789): one entry to a link survey, made through the Invites API or its MCP
   // tools. Not the same as the invite target above, which is an invitation to join an organization.
   "surveyInvite",
+  // An organization's brand kit (ENG-7662): created, edited and deleted in organization settings.
+  "brandKit",
 ]);
 export const ZAuditAction = z.enum([
   "created",

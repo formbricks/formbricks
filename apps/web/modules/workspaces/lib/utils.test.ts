@@ -319,6 +319,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     beforeEach(() => {
       mocks.workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
         organization: { ...organizationRelation, memberships: [{ userId: layoutUserId, role: "member" }] },
       });
@@ -360,6 +361,7 @@ describe("layout navigation gates (ENG-1737)", () => {
         vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
         mocks.workspaceFindUnique.mockResolvedValue({
           id: layoutWorkspaceId,
+          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
           organizationId: layoutOrganizationId,
           organization: {
             ...organizationRelation,
@@ -380,6 +382,7 @@ describe("layout navigation gates (ENG-1737)", () => {
         vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
         mocks.workspaceFindUnique.mockResolvedValue({
           id: layoutWorkspaceId,
+          defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
           organizationId: layoutOrganizationId,
           organization: {
             ...organizationRelation,
@@ -410,6 +413,7 @@ describe("layout navigation gates (ENG-1737)", () => {
     const mockOrganizationBilling = (billing: Record<string, unknown>) =>
       mocks.workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
         organization: {
           ...organizationRelation,
@@ -473,6 +477,7 @@ describe("layout navigation gates (ENG-1737)", () => {
       vi.mocked(canUserNavigateWorkspace).mockResolvedValue(false);
       mocks.workspaceFindUnique.mockResolvedValue({
         id: layoutWorkspaceId,
+        defaultBrandKit: { styling: { allowStyleOverwrite: true }, logo: null },
         organizationId: layoutOrganizationId,
         organization: {
           ...organizationRelation,

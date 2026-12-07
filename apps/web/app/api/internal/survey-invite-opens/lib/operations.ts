@@ -39,7 +39,7 @@ export async function openSurveyInviteOperation({
   const opened = await recordSurveyInviteOpen(invite.id);
   if (!opened) return problemNotFound(requestId, "Survey invite", null, instance);
 
-  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+  const workspaceContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
   const customCss = await getLinkSurveyCustomCss({
     workspaceCustomCss: workspaceContext.customCss,
     allowStyleOverwrite: workspaceContext.workspace.styling?.allowStyleOverwrite,

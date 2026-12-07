@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { DatabaseError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { generateSurveySingleUseLinkParams } from "@/lib/utils/single-use-surveys";
+import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/utils";
 import { getResponseBySingleUseId, getSurveyWithMetadata } from "@/modules/survey/link/lib/data";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
 import { getBasicSurveyMetadata, getSurveyOpenGraphMetadata } from "./lib/metadata-utils";
@@ -15,6 +16,10 @@ import {
 vi.mock("@/modules/survey/link/lib/data", () => ({
   getResponseBySingleUseId: vi.fn(),
   getSurveyWithMetadata: vi.fn(),
+}));
+
+vi.mock("@/modules/ee/license-check/lib/utils", () => ({
+  getRemoveBrandingPermission: vi.fn(),
 }));
 
 vi.mock("@/modules/survey/link/lib/workspace", () => ({
@@ -88,6 +93,7 @@ describe("link-survey metadata", () => {
         name: "Test Workspace",
         styling: { allowStyleOverwrite: true },
         logo: null,
+        logoPlacement: "topLeft",
         linkSurveyBranding: true,
         customHeadScripts: null,
       },
@@ -98,8 +104,9 @@ describe("link-survey metadata", () => {
         stripeCustomerId: null,
         limits: { workspaces: 3, monthly: { responses: 1500 } },
       },
-      organizationWhitelabel: null,
+      brandKitImages: { faviconUrl: null, linkPreviewImageUrl: null },
     });
+    vi.mocked(getRemoveBrandingPermission).mockResolvedValue(false);
   });
 
   test("returns correct metadata for a valid link survey", async () => {
@@ -148,7 +155,7 @@ describe("link-survey metadata", () => {
       type: "link",
       status: "published",
     } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
-    const context = await getWorkspaceContextForLinkSurvey("workspace-123");
+    const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
     vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
       ...context,
       workspace: { ...context.workspace, linkSurveyBranding: false },
@@ -180,6 +187,91 @@ describe("link-survey metadata", () => {
 
     expect(result.openGraph?.images).toEqual(mockOgImageUrl);
     expect(result.twitter?.images).toEqual(mockOgImageUrl);
+  });
+
+  // Pins how the link page's metadata takes the survey's look (ENG-7659).
+  test.each([
+    { allowStyleOverwrite: false, overwriteThemeStyling: true, brandColor: "#111111" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: false, brandColor: "#111111" },
+    { allowStyleOverwrite: true, overwriteThemeStyling: true, brandColor: "#222222" },
+  ])(
+    "takes the brand color $brandColor with survey-level styling allowed=$allowStyleOverwrite, used=$overwriteThemeStyling",
+    async ({ allowStyleOverwrite, overwriteThemeStyling, brandColor }) => {
+      const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
+      vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
+        ...context,
+        workspace: {
+          ...context.workspace,
+          styling: { allowStyleOverwrite, brandColor: { light: "#111111" } },
+        },
+      });
+      vi.mocked(getSurveyWithMetadata).mockResolvedValue({
+        id: mockSurveyId,
+        name: mockSurveyName,
+        type: "link",
+        status: "published",
+        styling: { overwriteThemeStyling, brandColor: { light: "#222222" } },
+      } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
+
+      await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+      expect(getSurveyOpenGraphMetadata).toHaveBeenCalledWith(mockSurveyId, mockOgTitle, brandColor);
+    }
+  );
+
+  describe("the survey's brand kit images (ENG-7667)", () => {
+    const kitFavicon = "https://example.com/aeg.ico";
+    const kitPreviewImage = "https://example.com/aeg-preview.png";
+
+    beforeEach(async () => {
+      const context = await getWorkspaceContextForLinkSurvey("workspace-123", "kit-123");
+      vi.mocked(getWorkspaceContextForLinkSurvey).mockResolvedValue({
+        ...context,
+        brandKitImages: { faviconUrl: kitFavicon, linkPreviewImageUrl: kitPreviewImage },
+      });
+      vi.mocked(getSurveyWithMetadata).mockResolvedValue({
+        id: mockSurveyId,
+        name: mockSurveyName,
+        type: "link",
+        status: "published",
+        workspaceId: "workspace-123",
+        brandKitId: "kit-123",
+      } as unknown as Awaited<ReturnType<typeof getSurveyWithMetadata>>);
+    });
+
+    test("shows the kit's favicon and link preview image on a plan that can remove branding", async () => {
+      vi.mocked(getRemoveBrandingPermission).mockResolvedValue(true);
+
+      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+      expect(getWorkspaceContextForLinkSurvey).toHaveBeenCalledWith("workspace-123", "kit-123");
+      expect(getRemoveBrandingPermission).toHaveBeenCalledWith("org-123");
+      expect(result.icons).toBe(kitFavicon);
+      expect(result.openGraph?.images).toBe(kitPreviewImage);
+      expect(result.twitter?.images).toBe(kitPreviewImage);
+    });
+
+    test("keeps the survey's own preview image over the kit's", async () => {
+      vi.mocked(getRemoveBrandingPermission).mockResolvedValue(true);
+      vi.mocked(getBasicSurveyMetadata).mockResolvedValue({
+        title: mockSurveyName,
+        ogTitle: mockOgTitle,
+        description: mockDescription,
+        survey: null,
+        ogImage: mockOgImageUrl,
+      });
+
+      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+      expect(result.openGraph?.images).toBe(mockOgImageUrl);
+    });
+
+    test("ignores the stored images without remove-branding: Formbricks' favicon and the generated card", async () => {
+      const result = await getMetadataForLinkSurvey({ surveyId: mockSurveyId });
+
+      expect(result.icons).toBeUndefined();
+      expect(result.openGraph?.images).toEqual(["/api/v1/client/og?brandColor=%2364748b&name=Test%20Survey"]);
+    });
   });
 
   test("calls notFound when survey type is not link", async () => {

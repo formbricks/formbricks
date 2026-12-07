@@ -37,7 +37,7 @@ Invite links ignore `?offlineSupport=true`. That store keeps one progress entry 
 - Whoever holds the link of an unfinished invite reads the answers given so far and can change them, until the response is completed or the link stops opening. The documentation says so on the page about invite links, where the API reference describes `link`, and on the Create invite step's page.
 - A link now reads as well as writes. That is one more reason it is returned only to callers who can write (ADR 0077) and never stored by a run (ADR 0081).
 - A mail scanner that runs the page like a browser receives the earlier answers with the survey, as it receives the invite's Embedded Data (ADR 0070).
-- An unfinished response keeps its link in `meta.url` (ADR 0068), so its exports and webhook payloads carry a link that shows the answers they already hold.
+- An unfinished response keeps its link in `meta.url` (ADR 0091), so its exports and webhook payloads carry a link that shows the answers they already hold.
 - A link survey still sets no cookie, and the invite gains no column for continuing.
 - The survey runtime gains one optional prop that only invite links pass. It is an addition, which is all the runtime may take until 7.0, and its shape is then fixed until 7.0 too.
 - Continuing uses the same function as the Next button, so a change to block flow applies to both without further work.

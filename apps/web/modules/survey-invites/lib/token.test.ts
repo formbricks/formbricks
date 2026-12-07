@@ -4,7 +4,7 @@ import { isSurveyInviteTokenShape, issueSurveyInviteToken } from "./token";
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/constants", () => ({ ENCRYPTION_KEY: "a".repeat(64) }));
 
-describe("survey invite tokens (ADR 0068)", () => {
+describe("survey invite tokens (ADR 0091)", () => {
   test("a token is 22 letters and digits, with no `-` or `_` a mail app could cut off", () => {
     for (let i = 0; i < 200; i += 1) {
       expect(issueSurveyInviteToken().token).toMatch(/^[0-9A-Za-z]{22}$/);

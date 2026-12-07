@@ -58,7 +58,7 @@ export const InviteSurveyPage = async (props: InviteSurveyPageProps) => {
 
   // A live invite, or a paused, scheduled or closed survey, whose screens the renderer shows as on /s/.
   const [workspaceContext, locale, acceptedLanguages] = await Promise.all([
-    getWorkspaceContextForLinkSurvey(survey.workspaceId),
+    getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
     findMatchingLocale(),
     getAcceptedLanguages(),
   ]);

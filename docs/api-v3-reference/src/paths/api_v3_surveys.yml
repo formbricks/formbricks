@@ -496,7 +496,8 @@ post:
         Contacts entitlement for app-survey targeting, or workspace does not
         exist (404 not used; avoids existence leak). Survey custom CSS on an
         organization without the Scale plan (Formbricks Cloud) is refused with
-        `code: custom_css_plan_required`. A create asking for
+        `code: custom_css_plan_required`. A `brandKitId` not available in the workspace is a 403.
+        A create asking for
         `visibility: restricted` while survey visibility is not enabled for the
         organization (or the deployment's readiness marker is unset) is refused
         with `code: visibility_not_enabled`; nothing is written, and the survey
@@ -505,6 +506,8 @@ post:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
     "422":
       description: >-
         Unprocessable Content — the document passed schema validation but failed a cross-reference

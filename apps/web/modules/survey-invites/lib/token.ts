@@ -5,7 +5,7 @@ import { hashSha256, symmetricDecrypt, symmetricEncrypt } from "@/lib/crypto";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 
 /**
- * Survey invite tokens and links (ADR 0068), stored the way the Webhook Secret URL stores its token
+ * Survey invite tokens and links (ADR 0091), stored the way the Webhook Secret URL stores its token
  * (ADR 0057, `modules/ee/workflows/lib/webhook/token.ts`): a SHA-256 hash to find the invite and a copy
  * encrypted with `ENCRYPTION_KEY` to return the same link again. A 131-bit random value needs no slow hash.
  *

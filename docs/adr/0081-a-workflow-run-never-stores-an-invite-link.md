@@ -1,6 +1,6 @@
 # A workflow run never stores an invite link
 
-A run saves each step's input and output for 90 days (ADR 0044). Everyone who can read the workspace reads them: in run detail, through the v3 runs API with a read-only key, and over MCP. Nothing in run data is hidden per viewer. An invite link is good for one response, and whoever holds it can answer in the invitee's place. The API returns it only to callers who can write (ADR 0077), and the invite keeps its token as a hash and an encrypted copy so that the database holds no working link (ADR 0068). A Create invite step's output saved like any other would undo both.
+A run saves each step's input and output for 90 days (ADR 0044). Everyone who can read the workspace reads them: in run detail, through the v3 runs API with a read-only key, and over MCP. Nothing in run data is hidden per viewer. An invite link is good for one response, and whoever holds it can answer in the invitee's place. The API returns it only to callers who can write (ADR 0077), and the invite keeps its token as a hash and an encrypted copy so that the database holds no working link (ADR 0091). A Create invite step's output saved like any other would undo both.
 
 So the link is a Variable that exists only while the run executes:
 

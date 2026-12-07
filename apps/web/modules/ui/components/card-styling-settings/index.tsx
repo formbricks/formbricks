@@ -10,13 +10,13 @@ import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { cn } from "@/lib/cn";
 import { STYLE_DEFAULTS } from "@/lib/styling/constants";
 import { getDarkDisplayColor } from "@/lib/styling/dark-mode";
+import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { CardArrangementTabs } from "@/modules/ui/components/card-arrangement-tabs";
 import { CardWidthTabs } from "@/modules/ui/components/card-width-tabs";
 import { ColorPicker } from "@/modules/ui/components/color-picker";
-import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
+import { FormControl, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { useStylingAppearance } from "@/modules/ui/components/styling-appearance";
 import { ColorField, DimensionInput } from "@/modules/ui/components/styling-fields";
-import { Switch } from "@/modules/ui/components/switch";
 
 type CardStylingSettingsProps = {
   readonly open: boolean;
@@ -25,6 +25,8 @@ type CardStylingSettingsProps = {
   readonly surveyType?: TSurveyType;
   readonly disabled?: boolean;
   readonly form: UseFormReturn<TWorkspaceStyling | TSurveyStyling>;
+  /** Only the settings, open and without this card's header: a folding panel of its own holds them. */
+  readonly embedded?: boolean;
 };
 
 export const CardStylingSettings = ({
@@ -34,6 +36,7 @@ export const CardStylingSettings = ({
   open,
   setOpen,
   form,
+  embedded = false,
 }: CardStylingSettingsProps) => {
   const { t } = useTranslation();
   const appearance = useStylingAppearance();
@@ -44,17 +47,23 @@ export const CardStylingSettings = ({
   const appCardArrangement = form.watch("cardArrangement.appSurveys") ?? "straight";
   const linkSurveyCardWidth = form.watch("linkSurveyCardWidth") ?? "default";
   const hideProgressBar = form.watch("hideProgressBar");
+  // A cardless link survey draws no card: its background, border and highlight border have nothing to style.
+  const isCardless = !isAppSurvey && linkCardArrangement === "cardless";
 
   return (
     <Collapsible.Root
-      open={open}
+      open={embedded || open}
       onOpenChange={(openState) => {
         if (disabled) return;
         setOpen(openState);
       }}
-      className="w-full rounded-lg border border-slate-300 bg-white">
+      className={cn(
+        "w-full rounded-lg border border-slate-300 bg-white",
+        embedded && "border-none bg-transparent [&>div>div]:px-0"
+      )}>
       <Collapsible.CollapsibleTrigger
         asChild
+        hidden={embedded}
         disabled={disabled}
         className={cn(
           "w-full cursor-pointer rounded-lg hover:bg-slate-50",
@@ -82,40 +91,14 @@ export const CardStylingSettings = ({
       </Collapsible.CollapsibleTrigger>
 
       <Collapsible.CollapsibleContent className="flex flex-col overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
-        <hr className="py-1 text-slate-600" />
+        <hr className={cn("py-1 text-slate-600", embedded && "hidden")} />
 
-        <div className="grid grid-cols-2 gap-4 p-6 pt-2">
-          {/* Roundness */}
-          <DimensionInput
-            form={form}
-            name="roundness"
-            label={t("workspace.surveys.edit.roundness")}
-            description={t("workspace.surveys.edit.roundness_description")}
-          />
-
-          <ColorField
-            form={form}
-            name="cardBackgroundColor.light"
-            label={t("workspace.surveys.edit.card_background_color")}
-            description={t("workspace.surveys.edit.card_background_color_description")}
-            fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light || "#ffffff"}
-            containerClass="max-w-xs"
-          />
-
-          <ColorField
-            form={form}
-            name="cardBorderColor.light"
-            label={t("workspace.surveys.edit.card_border_color")}
-            description={t("workspace.surveys.edit.card_border_color_description")}
-            fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light || "#f8fafc"}
-            containerClass="max-w-xs"
-          />
-
+        <div className={cn("grid gap-4 p-6 pt-2", embedded ? "grid-cols-3" : "grid-cols-2")}>
           <FormField
             control={form.control}
             name={"cardArrangement"}
             render={() => (
-              <FormItem className="col-span-2">
+              <FormItem className="col-span-full">
                 <div>
                   <FormLabel>
                     {t("workspace.surveys.edit.card_arrangement_for_survey_type_derived", {
@@ -144,12 +127,42 @@ export const CardStylingSettings = ({
             )}
           />
 
+          {/* Roundness */}
+          <DimensionInput
+            form={form}
+            name="roundness"
+            label={t("workspace.surveys.edit.roundness")}
+            description={t("workspace.surveys.edit.roundness_description")}
+          />
+
+          {!isCardless && (
+            <ColorField
+              form={form}
+              name="cardBackgroundColor.light"
+              label={t("workspace.surveys.edit.card_background_color")}
+              description={t("workspace.surveys.edit.card_background_color_description")}
+              fallbackColor={STYLE_DEFAULTS.cardBackgroundColor?.light || "#ffffff"}
+              containerClass={embedded ? undefined : "max-w-xs"}
+            />
+          )}
+
+          {!isCardless && (
+            <ColorField
+              form={form}
+              name="cardBorderColor.light"
+              label={t("workspace.surveys.edit.card_border_color")}
+              description={t("workspace.surveys.edit.card_border_color_description")}
+              fallbackColor={STYLE_DEFAULTS.cardBorderColor?.light || "#f8fafc"}
+              containerClass={embedded ? undefined : "max-w-xs"}
+            />
+          )}
+
           {!isAppSurvey && (
             <FormField
               control={form.control}
               name="linkSurveyCardWidth"
               render={() => (
-                <FormItem className="col-span-2">
+                <FormItem className="col-span-full">
                   <div>
                     <FormLabel>{t("workspace.surveys.edit.card_width_for_link_surveys")}</FormLabel>
                   </div>
@@ -167,80 +180,73 @@ export const CardStylingSettings = ({
           )}
         </div>
 
-        {/* Highlight Border Section */}
-        <div className="flex flex-col gap-4 p-6 pt-0">
-          <hr className="text-slate-600" />
-          <div className="my-2">
-            <FormField
-              control={form.control}
-              name="highlightBorderColor"
-              render={({ field }) => (
-                <FormItem className="flex w-full flex-col gap-4 gap-y-0">
-                  <div className="flex items-center gap-2">
-                    <FormControl>
-                      <Switch
-                        id="highlightBorderColor"
-                        checked={!!field.value}
-                        onCheckedChange={(checked) => {
-                          if (!checked) {
-                            field.onChange(null);
-                            return;
-                          }
-                          field.onChange({
-                            light: STYLE_DEFAULTS.highlightBorderColor?.light,
-                          });
-                        }}
-                      />
-                    </FormControl>
-                    <div>
-                      <FormLabel className="text-sm font-normal">
-                        {t("workspace.surveys.edit.add_highlight_border")}
-                      </FormLabel>
-                      <FormDescription className="text-xs">
-                        {t("workspace.surveys.edit.add_highlight_border_description")}
-                      </FormDescription>
-                    </div>
-                  </div>
+        {/* Highlight Border Section: the border is drawn around the card, so a cardless survey has none. */}
+        {!isCardless && (
+          <div className="flex flex-col gap-4 p-6 pt-0">
+            <hr className="text-slate-600" />
+            <div className="my-2">
+              <FormField
+                control={form.control}
+                name="highlightBorderColor"
+                render={({ field }) => (
+                  <FormItem className="flex w-full flex-col gap-4 gap-y-0">
+                    <AdvancedOptionToggle
+                      htmlId="highlightBorderColor"
+                      isChecked={!!field.value}
+                      onToggle={(checked) => {
+                        if (!checked) {
+                          field.onChange(null);
+                          return;
+                        }
+                        field.onChange({
+                          light: STYLE_DEFAULTS.highlightBorderColor?.light,
+                        });
+                      }}
+                      title={t("workspace.surveys.edit.add_highlight_border")}
+                      description={t("workspace.surveys.edit.add_highlight_border_description")}
+                      customContainerClass="p-0"
+                    />
 
-                  {!!field.value && (
-                    <FormControl>
-                      <ColorPicker
-                        color={
-                          appearance === "dark"
-                            ? (field.value?.dark ??
-                              getDarkDisplayColor(form.watch(), "highlightBorderColor.light") ??
-                              "")
-                            : (field.value?.light ?? STYLE_DEFAULTS.highlightBorderColor?.light)
-                        }
-                        onChange={(color: string) =>
-                          field.onChange({
-                            ...field.value,
-                            [appearance]: color,
-                          })
-                        }
-                        containerClass="w-1/2"
-                      />
-                    </FormControl>
-                  )}
-                  {!!field.value && appearance === "dark" && (
-                    <div className="text-xs text-slate-500">
-                      {field.value.dark ? (
-                        <button
-                          type="button"
-                          className="underline underline-offset-2 hover:text-slate-700"
-                          onClick={() => field.onChange({ ...field.value, dark: null })}>
-                          {t("workspace.look.appearance_use_automatic")}
-                        </button>
-                      ) : (
-                        <span>{t("workspace.look.appearance_automatic")}</span>
-                      )}
-                    </div>
-                  )}
-                </FormItem>
-              )}
-            />
+                    {!!field.value && (
+                      <FormControl>
+                        <ColorPicker
+                          color={
+                            appearance === "dark"
+                              ? (field.value?.dark ??
+                                getDarkDisplayColor(form.watch(), "highlightBorderColor.light") ??
+                                "")
+                              : (field.value?.light ?? STYLE_DEFAULTS.highlightBorderColor?.light)
+                          }
+                          onChange={(color: string) =>
+                            field.onChange({
+                              ...field.value,
+                              [appearance]: color,
+                            })
+                          }
+                          containerClass="w-1/2"
+                        />
+                      </FormControl>
+                    )}
+                    {!!field.value && appearance === "dark" && (
+                      <div className="text-xs text-slate-500">
+                        {field.value.dark ? (
+                          <button
+                            type="button"
+                            className="underline underline-offset-2 hover:text-slate-700"
+                            onClick={() => field.onChange({ ...field.value, dark: null })}>
+                            {t("workspace.look.appearance_use_automatic")}
+                          </button>
+                        ) : (
+                          <span>{t("workspace.look.appearance_automatic")}</span>
+                        )}
+                      </div>
+                    )}
+                  </FormItem>
+                )}
+              />
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Progress Bar Section */}
         <div className="flex flex-col gap-6 p-6 pt-0">
@@ -251,29 +257,19 @@ export const CardStylingSettings = ({
                 control={form.control}
                 name="hideProgressBar"
                 render={({ field }) => (
-                  <FormItem className="flex w-full items-center gap-2 gap-y-0">
-                    <FormControl>
-                      <Switch
-                        id="hideProgressBar"
-                        checked={!!field.value}
-                        onCheckedChange={(checked) => field.onChange(checked)}
-                      />
-                    </FormControl>
-
-                    <div>
-                      <FormLabel className="text-sm font-normal">
-                        {t("workspace.surveys.edit.hide_progress_bar")}
-                      </FormLabel>
-                      <FormDescription className="text-xs">
-                        {t("workspace.surveys.edit.disable_the_visibility_of_survey_progress")}
-                      </FormDescription>
-                    </div>
-                  </FormItem>
+                  <AdvancedOptionToggle
+                    htmlId="hideProgressBar"
+                    isChecked={!!field.value}
+                    onToggle={(checked) => field.onChange(checked)}
+                    title={t("workspace.surveys.edit.hide_progress_bar")}
+                    description={t("workspace.surveys.edit.disable_the_visibility_of_survey_progress")}
+                    customContainerClass="p-0"
+                  />
                 )}
               />
             </div>
             {!hideProgressBar && (
-              <div className="grid grid-cols-2 gap-4">
+              <div className={cn("grid gap-4", embedded ? "grid-cols-3" : "grid-cols-2")}>
                 <ColorField
                   form={form}
                   name="progressTrackBgColor.light"

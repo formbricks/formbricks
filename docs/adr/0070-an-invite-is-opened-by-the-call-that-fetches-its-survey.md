@@ -6,7 +6,7 @@ So the values leave the server in the request that locks them, and a plain fetch
 
 The checks run in this order, and the first that applies decides what the link shows:
 
-1. The token is unknown or malformed: the generic "link invalid" screen with HTTP 404 (ADR 0068). A deleted survey takes its invites with it, so its links end here.
+1. The token is unknown or malformed: the generic "link invalid" screen with HTTP 404 (ADR 0091). A deleted survey takes its invites with it, so its links end here.
 2. The survey is a draft, archived or not a link survey: the same 404 as on `/s/`.
 3. The invite is revoked, completed or expired: its own screen (ADR 0069 has the order).
 4. The survey is paused, scheduled or closed: the screens `/s/` shows, including the survey's own closed message.
@@ -14,7 +14,7 @@ The checks run in this order, and the first that applies decides what the link s
 
 The three invite screens are generic: none shows the survey's name, the contact or an answer, so a stranger holding a forwarded link learns only that it was real and why it is dead. Completed and expired reuse the "already answered" and "link expired" screens of personal links, and revoked gets a new one. They keep the branding and the HTTP 200 of today's screens, and have no custom text. A completed invite never shows the survey's ending card, which can repeat answers and Embedded Data.
 
-The first response of a live invite still carries the title and link preview that `/s/` shows for its survey: the custom link title, else the welcome card's headline, else the survey's name, with the preview image. They are the same for every invite of the survey and say nothing about the invite, its contact or its Embedded Data, and reading them neither opens nor locks the invite. The preview carries no address of the survey, because the survey ID stays out of invite links (ADR 0068). An unknown, revoked, completed or expired invite gets the generic title, as its screen is generic.
+The first response of a live invite still carries the title and link preview that `/s/` shows for its survey: the custom link title, else the welcome card's headline, else the survey's name, with the preview image. They are the same for every invite of the survey and say nothing about the invite, its contact or its Embedded Data, and reading them neither opens nor locks the invite. The preview carries no address of the survey, because the survey ID stays out of invite links (ADR 0091). An unknown, revoked, completed or expired invite gets the generic title, as its screen is generic.
 
 A submit refused halfway, because the invite was revoked or because the first answer arrived after the expiry, shows the survey's existing "could not be submitted" error. Reloading then shows the revoked or expired screen.
 

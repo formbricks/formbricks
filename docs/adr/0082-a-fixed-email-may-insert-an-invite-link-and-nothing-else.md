@@ -2,7 +2,7 @@
 
 When a Send email step takes its recipient from a Variable, the email must be fixed: its subject and body insert no Variable and no survey answer, and no response data is attached (ADR 0057). Whoever calls a Webhook Secret URL picks the recipient. If they also picked the text, a leaked URL would send any message, links included, from the customer's sender address, or have data the workflow fetched mailed to them. The Survey link chip was the one exception, and it is gone (ADR 0080). Without a new exception, the main use of invites in a workflow can't be built: a webhook arrives, and the customer it names gets an email with their invite link.
 
-So a fixed email's body may insert exactly one kind of Variable: the link of a Create invite step that runs before it, `steps.<stepId>.link`. The subject stays fixed, and so does everything else. An invite link carries a token and nothing more (ADR 0068), so it shows the recipient nothing about the run.
+So a fixed email's body may insert exactly one kind of Variable: the link of a Create invite step that runs before it, `steps.<stepId>.link`. The subject stays fixed, and so does everything else. An invite link carries a token and nothing more (ADR 0091), so it shows the recipient nothing about the run.
 
 Two rules for the Create invite step whose link goes into a fixed email:
 

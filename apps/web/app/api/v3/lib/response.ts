@@ -40,6 +40,8 @@ export {
 } from "./problem-response";
 export {
   problemAIUnavailable,
+  problemBrandKitImagesPlanRequired,
+  problemBrandKitsPlanRequired,
   problemContactsNotEntitled,
   problemCreativesNotEntitled,
   problemCustomCssPlanRequired,

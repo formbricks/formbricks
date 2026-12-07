@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQuery } from "@tanstack/react-query";
+import { useQueries, useQuery } from "@tanstack/react-query";
 import { AlertCircleIcon, Loader2, MousePointerClickIcon } from "lucide-react";
 import { type ReactNode, useEffect } from "react";
 import { Controller, useForm } from "react-hook-form";
@@ -11,8 +11,15 @@ import { z } from "zod";
 import { logger } from "@formbricks/logger";
 import { QUERY_RETRY } from "@/modules/api/lib/query-client";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { fetchSurveyBrandKit, fetchWorkspaceBrandKits } from "@/modules/brand-kits/lib/api-client";
+import { brandKitKeys } from "@/modules/brand-kits/lib/query";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import {
+  getBrandKitCopyNotice,
+  getCopyTargetBrandKitNotices,
+} from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
+import { Alert, AlertDescription } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -69,6 +76,34 @@ export const CopySurveyModal = ({
     if (open) form.reset({ workspaceIds: [] });
   }, [open, form]);
 
+  // ENG-7664: say before the copy where the survey's kit can't be used, and which kit the copy gets
+  // there instead. A failed read just shows no notice; the copy still decides, and its toast says so.
+  const selectedWorkspaceIds = form.watch("workspaceIds");
+  const sourceKitQuery = useQuery({
+    queryKey: brandKitKeys.survey(surveyId),
+    queryFn: ({ signal }) => fetchSurveyBrandKit({ surveyId, signal }),
+    enabled: open,
+    ...QUERY_RETRY,
+  });
+  const targetKitQueries = useQueries({
+    queries: selectedWorkspaceIds.map((workspaceId) => ({
+      queryKey: brandKitKeys.workspaceList(workspaceId),
+      queryFn: ({ signal }: { signal: AbortSignal }) => fetchWorkspaceBrandKits({ workspaceId, signal }),
+      enabled: open,
+      ...QUERY_RETRY,
+    })),
+  });
+  const brandKitNotices = getCopyTargetBrandKitNotices(
+    {
+      sourceKitId: sourceKitQuery.data?.id,
+      targets: selectedWorkspaceIds.map((workspaceId, index) => ({
+        workspaceName: workspaces.find((w) => w.id === workspaceId)?.name ?? workspaceId,
+        kits: targetKitQueries[index]?.data,
+      })),
+    },
+    t
+  );
+
   useEffect(() => {
     if (!workspacesQuery.error) return;
     logger.error(workspacesQuery.error);
@@ -123,6 +158,15 @@ export const CopySurveyModal = ({
       toast.error(`[${workspaceName}] - ${customCssNotice}`, { duration: 8000 });
     });
 
+    // A copy whose source's brand kit isn't available in the target uses the target's default kit
+    // (ENG-7664). The dialog said so before the copy; the toast confirms what the copy did. The notice
+    // names the workspace itself.
+    settled.forEach((outcome) => {
+      if (outcome.status !== "fulfilled") return;
+      const brandKitNotice = getBrandKitCopyNotice(outcome.value, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
+    });
+
     errorsIndexes.forEach((index, idx) => {
       const targetWorkspaceId = data.workspaceIds[index];
       const workspaceName = workspaces.find((w) => w.id === targetWorkspaceId)?.name ?? targetWorkspaceId;
@@ -171,6 +215,15 @@ export const CopySurveyModal = ({
               />
             )}
           />
+          {brandKitNotices.length > 0 && (
+            <Alert variant="info" size="small">
+              <AlertDescription>
+                {brandKitNotices.map((notice) => (
+                  <p key={notice}>{notice}</p>
+                ))}
+              </AlertDescription>
+            </Alert>
+          )}
         </div>
         <div className="sticky bottom-0 flex justify-end space-x-2 bg-white pt-4">
           <Button

@@ -13,6 +13,7 @@ import {
 import { CREATIVE_TEXTS, type TCreativeTextSpec } from "@/modules/ee/creatives/lib/creative-texts";
 import { SURVEY_INVITES_EXTERNAL_REFERENCE_FILTER_MAX } from "@/modules/survey-invites/lib/limits";
 import * as audienceSchemas from "./audience-schemas";
+import * as brandKitSchemas from "./brand-kit-schemas";
 import * as creativeSchemas from "./creative-schemas";
 import * as inviteSchemas from "./invite-schemas";
 import * as memberAttributeSchemas from "./member-attribute-schemas";
@@ -140,6 +141,7 @@ const allExports: [string, unknown][] = Object.entries({
   ...audienceSchemas,
   ...memberAttributeSchemas,
   ...inviteSchemas,
+  ...brandKitSchemas,
 });
 
 const allSchemas = allExports.filter((entry): entry is [string, z.ZodType] => entry[1] instanceof z.ZodType);

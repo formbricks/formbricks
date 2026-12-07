@@ -13,7 +13,7 @@ Only the survey is required.
 - **Contact**: one of contact ID, email or user ID, with a value that is a Variable or text, and a switch, "Create the invite even when the contact isn't found", off by default.
 - **External reference**: text with Variables.
 - **Expires**: never, which is the default; after 1 to 3,650 days, counted from the moment the step runs; or on a date. A date is picked in the editor, shown in the organization's display time zone and stored as an exact moment, or it is a Variable that holds a full time with an offset, the form the API takes.
-- **Extra link parameters**: up to 30 rows, each key once, from a fixed list: `lang`, `startAt`, `skipPrefilled`, `source`, the five `utm_` keys, `country`, and the prefill of one question of the step's survey. Saving refuses any other key, and it refuses an Embedded Data field's name, whose value belongs in the Embedded Data setting where it stays private. A value is text with Variables, up to 2 KB, URL-encoded; one that fills in empty leaves its parameter off. The step appends them to the bare link itself (ADR 0068), and the finished link may be 2 KB at most.
+- **Extra link parameters**: up to 30 rows, each key once, from a fixed list: `lang`, `startAt`, `skipPrefilled`, `source`, the five `utm_` keys, `country`, and the prefill of one question of the step's survey. Saving refuses any other key, and it refuses an Embedded Data field's name, whose value belongs in the Embedded Data setting where it stays private. A value is text with Variables, up to 2 KB, URL-encoded; one that fills in empty leaves its parameter off. The step appends them to the bare link itself (ADR 0091), and the finished link may be 2 KB at most.
 
 ## Outputs
 

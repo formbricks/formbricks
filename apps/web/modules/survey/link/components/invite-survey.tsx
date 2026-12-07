@@ -2,11 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import type { TSurveyStyling } from "@formbricks/types/surveys/types";
 import type { TWorkspaceStyling } from "@formbricks/types/workspace";
 import type { TSurveyInviteOpenResource } from "@/app/api/internal/survey-invite-opens/serializers";
-import { SurveyClientWrapper } from "@/modules/survey/link/components/survey-client-wrapper";
+import {
+  SurveyClientWrapper,
+  type SurveyClientWrapperProps,
+} from "@/modules/survey/link/components/survey-client-wrapper";
 import { openSurveyInvite } from "@/modules/survey/link/lib/api-client";
 import { getSurveyInviteHiddenFields } from "@/modules/survey/link/lib/hidden-fields";
 import {
@@ -17,7 +19,7 @@ import {
 interface InviteSurveyProps {
   /** The token of the page's invite link. */
   inviteToken: string;
-  workspace: Pick<Workspace, "styling" | "logo" | "linkSurveyBranding" | "customHeadScripts">;
+  workspace: SurveyClientWrapperProps["workspace"];
   styling: TWorkspaceStyling | TSurveyStyling;
   publicDomain: string;
   languageCode: string;

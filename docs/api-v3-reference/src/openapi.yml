@@ -15,9 +15,21 @@ info:
     **DELETE /api/v3/surveys/{surveyId}**.
 
 
+    **Brand kits**: an organization's kits (**GET**, **POST /api/v3/brand-kits**; **GET**, **PATCH**,
+    **DELETE /api/v3/brand-kits/{brandKitId}**) — theme with its lock, logo and its placement, custom CSS,
+    favicon, link preview image, and the workspaces a kit can be picked in. A survey stores its kit
+    (`brandKitId` on **POST /api/v3/surveys** and **GET** / **PATCH /api/v3/surveys/{surveyId}**, which
+    must be available in the survey's workspace). A workspace's default kit is `defaultBrandKitId` on
+    **GET** / **PATCH /api/v3/workspaces/{workspaceId}**; the organization's on **GET** / **PATCH
+    /api/v3/organizations/{organizationId}**. Organization owners and managers, or an API key with Access
+    Control read (reads) or write (writes); a workspace's default needs Manage access to the workspace. A
+    kit in use is never deleted or narrowed away from where it is used (**409** with what uses it).
+
+
     **Custom CSS**: survey CSS through `customCss` on **POST /api/v3/surveys**, **GET** and **PATCH
-    /api/v3/surveys/{surveyId}**, workspace CSS through **GET** and **PATCH
-    /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on
+    /api/v3/surveys/{surveyId}**, a brand kit's CSS through `customCss` on **PATCH
+    /api/v3/brand-kits/{brandKitId}**, the workspace default kit's CSS through the deprecated **GET**
+    and **PATCH /api/v3/workspaces/{workspaceId}/custom-css**, and previews through `operation: customCss` on
     **POST /api/v3/surveys/validate**. Writes take and reads return source only; the server compiles
     it, returns removed constructs as top-level `warnings`, and never accepts compiled output.
 
@@ -568,8 +580,16 @@ paths:
     $ref: paths/api_v3_tags_{tagId}.yml
   /api/v3/tags/{tagId}/merge:
     $ref: paths/api_v3_tags_{tagId}_merge.yml
+  /api/v3/workspaces/{workspaceId}:
+    $ref: paths/api_v3_workspaces_{workspaceId}.yml
   /api/v3/workspaces/{workspaceId}/custom-css:
     $ref: paths/api_v3_workspaces_{workspaceId}_custom-css.yml
+  /api/v3/organizations/{organizationId}:
+    $ref: paths/api_v3_organizations_{organizationId}.yml
+  /api/v3/brand-kits:
+    $ref: paths/api_v3_brand-kits.yml
+  /api/v3/brand-kits/{brandKitId}:
+    $ref: paths/api_v3_brand-kits_{brandKitId}.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys:
     $ref: paths/api_v3_organizations_{organizationId}_member-attribute-keys.yml
   /api/v3/organizations/{organizationId}/member-attribute-keys/{keyId}:
