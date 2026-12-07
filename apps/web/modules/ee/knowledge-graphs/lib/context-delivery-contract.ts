@@ -19,12 +19,18 @@ export class ContextDeliveryFailure extends Error {
   }
 }
 
+// Match the configured Hub SDK's accepted grammar; native tests exercise both interpretations.
+const HTTP_RETRY_DATE = /^[A-Z][a-z]{2}, \d{2} [A-Z][a-z]{2} \d{4} \d{2}:\d{2}:\d{2} GMT$/;
 const readRetryAfterDate = (response: Response | undefined): Date | null => {
   const header = response?.headers.get("retry-after")?.trim();
   if (!header) return null;
-  const timestamp = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
+  const delaySeconds = /^\d+$/.test(header);
+  if (!delaySeconds && !HTTP_RETRY_DATE.test(header)) return null;
+  const timestamp = delaySeconds ? Date.now() + Number(header) * 1000 : Date.parse(header);
   const retryAfter = new Date(timestamp);
-  return Number.isNaN(retryAfter.getTime()) ? null : retryAfter;
+  return Number.isNaN(retryAfter.getTime()) || (!delaySeconds && retryAfter.toUTCString() !== header)
+    ? null
+    : retryAfter;
 };
 
 // Explicit order matches Hub's versioned canonical contract, independently of JSONB key ordering.

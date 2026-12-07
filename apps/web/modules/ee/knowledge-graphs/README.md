@@ -40,8 +40,10 @@ stale receipts without scanning every dataset on each tick. Claiming always rech
 source under its parent locks, so an old inventory page cannot overwrite a newer configuration.
 The pending-work index is partial and belongs to SQL; Prisma cannot represent its predicate.
 
-Both delay-seconds and HTTP-date `Retry-After` values survive the SDK request lifetime in the durable
-retry time. Invalid, past or shorter hints do not shorten local backoff. Retry timing belongs to the
+Both delay-seconds and IMF-fixdate `Retry-After` values survive the SDK request lifetime in the durable
+retry time. The accepted date grammar and exact UTC round trip match the SDK: ISO timestamps,
+obsolete formats, impossible calendar dates and unrepresentable dates are ignored. Invalid, past or
+shorter hints do not shorten local backoff. Retry timing belongs to the
 failed desired configuration: an old in-flight failure does not delay a newer revision, and a new
 source revision clears the previous revision's cooldown. Delivery retries continue until acknowledged.
 
