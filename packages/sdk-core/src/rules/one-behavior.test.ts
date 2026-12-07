@@ -622,7 +622,7 @@ describe("ENG-7620 #15 (shared bug: a changed appUrl or workspaceId is ignored)"
     expect(await harness.run("setup", { ...SETUP, appUrl: OTHER_SERVER, force: true })).toMatchObject({
       error: { code: "invalid_input", message: APP_URL_CHANGED },
     });
-    expect(harness.requests().filter((request) => request.url.startsWith(OTHER_SERVER))).toEqual([]);
+    expect(harness.requests().filter((request) => new URL(request.url).origin === OTHER_SERVER)).toEqual([]);
   });
 
   test("the same origin with another path, a trailing slash or the default port is the same server", async () => {
