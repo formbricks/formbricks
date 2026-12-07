@@ -55,6 +55,12 @@ security, input limits, performance, testing levels, caching, dates, Prisma, qua
 section before changing database access, its "Testing Guidelines" before adding or changing a test, its
 "GitHub Actions" section before changing a workflow or shared action, and the whole file when reviewing.
 
+## Security backports
+
+Backport only High or Critical vulnerability fixes that are in the shipped runtime image — not every
+Dependabot update belongs on a `release/*` line. Read `docs/agents/security-backports.md` before
+choosing what goes into a patch release or clearing an ECR image finding.
+
 ## Commit & Pull Request Guidelines
 
 Open, update or ready a PR with the `pr` skill; for a change to how a UI surface looks, load it before
