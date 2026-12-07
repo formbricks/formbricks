@@ -1,0 +1,75 @@
+---
+title: "Power BI"
+description: "Build Power BI reports on Formbricks responses: load them with the Management API, or stream them into a warehouse for near real-time dashboards."
+icon: "chart-column"
+---
+
+<Note>
+  There is no native Power BI connector yet. Load responses with the Formbricks
+  [Management API](/api-reference/management-api--response/get-survey-responses), or stream them with
+  [webhooks](/platform/features/integrations/webhooks) into a warehouse that Power BI reads.
+</Note>
+
+## Why report on Formbricks in Power BI
+
+- **Real time when you need it.** Formbricks sends a webhook when a response is created, updated and finished. Land those in a warehouse and a Power BI report can show answers moments after people give them.
+- **Readable columns.** Each response carries its answers by [question code](/surveys/general-features/recoding) in `dataByQuestionCode`, such as `visit_reason` or `nps`. Codes are locked once a survey is published, so your measures don't break when someone edits a question's wording.
+- **Your data stays yours.** With a [self-hosted](/self-hosting/overview) Formbricks, responses go from your servers to your own reports.
+
+## Choose a method
+
+| | Management API | Webhooks into a warehouse |
+|---|---|---|
+| **Freshness** | Each scheduled refresh | Moments after each response |
+| **Setup** | A query in Power BI | An endpoint and a warehouse |
+| **Best for** | Most reports | Live operational dashboards |
+
+## Method 1: Load responses with the Management API
+
+<Steps>
+  <Step title="Create an API key">
+    Create a Formbricks [API key](/api-reference/generate-key) with read access to the workspace.
+  </Step>
+  <Step title="Add a blank query">
+    In Power BI Desktop, choose **Get data** → **Blank query**, open the **Advanced Editor** and paste this query. It pages through all responses of one survey, 250 at a time:
+
+    ```m
+    let
+        BaseUrl = "https://app.formbricks.com", // or your self-hosted URL
+        SurveyId = "<survey-id>",
+        ApiKey = "<api-key>",
+        GetPage = (skip as number) =>
+            Json.Document(Web.Contents(BaseUrl, [
+                RelativePath = "api/v1/management/responses",
+                Query = [surveyId = SurveyId, limit = "250", skip = Text.From(skip)],
+                Headers = [#"x-api-key" = ApiKey]
+            ]))[data],
+        Pages = List.Generate(
+            () => [skip = 0, rows = GetPage(0)],
+            each List.Count([rows]) > 0,
+            each [skip = [skip] + 250, rows = GetPage([skip] + 250)],
+            each [rows]
+        ),
+        Responses = Table.FromRecords(List.Combine(Pages)),
+        Answers = Table.ExpandRecordColumn(Responses, "dataByQuestionCode",
+            Record.FieldNames(Responses{0}[dataByQuestionCode]))
+    in
+        Answers
+    ```
+
+    `Answers` turns each question code into a column. When Power BI asks how to connect, choose **Anonymous**: the API key travels in the header.
+  </Step>
+  <Step title="Schedule a refresh">
+    Publish the report and set a [scheduled refresh](https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-scheduled-refresh) in the Power BI service. Keep the report private, or move the key into a [parameter](https://learn.microsoft.com/en-us/power-query/power-query-query-parameters), because the query holds it.
+  </Step>
+</Steps>
+
+## Method 2: Near real-time dashboards
+
+Power BI doesn't receive webhooks itself. Stream responses into a warehouse it reads, then connect with **DirectQuery** so visuals query fresh data:
+
+- Into **Snowflake**: see [Snowflake](/platform/features/integrations/snowflake).
+- Into **Databricks**: see [Databricks](/platform/features/integrations/databricks).
+- Into any SQL database: the same pattern, an endpoint that [verifies the webhook](/platform/features/integrations/webhooks#webhook-security-with-standard-webhooks) and upserts the response by its ID.
+
+Turn on [automatic page refresh](https://learn.microsoft.com/en-us/power-bi/create-reports/desktop-automatic-page-refresh) for DirectQuery reports to update the visuals on their own.
