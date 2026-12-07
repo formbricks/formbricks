@@ -31,6 +31,13 @@ describe("describeDeletionWarning", () => {
     });
   });
 
+  test("a question whose Other text another question shows says so in the title (ENG-7427)", () => {
+    expect(describeDeletionWarning("otherText", t)).toEqual({
+      title: "“Other” text used by another question",
+      body: "Another question fills its “Other” option with the text typed into this one. Are you sure you want to delete it?",
+    });
+  });
+
   test("without a known use it falls back to the logic warning", () => {
     expect(describeDeletionWarning(undefined, t).title).toBe("Logic Inconsistency");
   });

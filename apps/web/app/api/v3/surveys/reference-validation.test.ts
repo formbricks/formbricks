@@ -1115,6 +1115,79 @@ describe("ordering rules (ENG-3069)", () => {
       ]);
     });
   });
+  describe("piped Other text (ENG-7427)", () => {
+    const choices = [
+      { id: "a", label: { default: "A" } },
+      { id: "other", label: { default: "Other" } },
+    ];
+    // Block 0: first_q, then `brands` (multi select with Other). Block 1: second_q, then `fav`
+    // (single select with Other).
+    const withPiping = (patch: (elements: Record<string, unknown>[]) => void) => {
+      const survey = twoBlockSurvey();
+      survey.blocks[0].elements.push({
+        id: "brands",
+        type: "multipleChoiceMulti",
+        headline: { default: "Brands" },
+        required: false,
+        choices,
+      } as never);
+      survey.blocks[1].elements.push({
+        id: "fav",
+        type: "multipleChoiceSingle",
+        headline: { default: "Favourite" },
+        required: false,
+        choices,
+      } as never);
+      patch(survey.blocks.flatMap((block) => block.elements));
+      return survey;
+    };
+    // Flat order: first_q, brands, second_q, fav.
+    const BRANDS = 1;
+    const FAV = 3;
+
+    test("an earlier source with an Other option is accepted", () => {
+      const survey = withPiping((elements) => (elements[FAV].otherTextFrom = "brands"));
+
+      expect(validateV3SurveyReferences(refInput(survey)).invalidParams).toEqual([]);
+      expect(getV3SurveyPrecedenceInvalidParams(refInput(survey))).toEqual([]);
+    });
+
+    test("a missing source is dangling; a source without Other or of another type is invalid", () => {
+      const missing = withPiping((elements) => (elements[FAV].otherTextFrom = "gone_q"));
+      expect(validateV3SurveyReferences(refInput(missing)).invalidParams).toEqual([
+        expect.objectContaining({
+          name: "blocks.1.elements.1.otherTextFrom",
+          code: "dangling_reference",
+          missingId: "gone_q",
+        }),
+      ]);
+
+      const wrong = withPiping((elements) => {
+        elements[FAV].otherTextFrom = "second_q";
+      });
+      const noOther = withPiping((elements) => {
+        elements[BRANDS].choices = [{ id: "a", label: { default: "A" } }];
+        elements[FAV].otherTextFrom = "brands";
+      });
+      for (const survey of [wrong, noOther]) {
+        expect(validateV3SurveyReferences(refInput(survey)).invalidParams).toEqual([
+          expect.objectContaining({ name: "blocks.1.elements.1.otherTextFrom", code: "invalid_reference" }),
+        ]);
+      }
+    });
+
+    test("a source below the question is misordered", () => {
+      const survey = withPiping((elements) => (elements[BRANDS].otherTextFrom = "fav"));
+
+      expect(getV3SurveyPrecedenceInvalidParams(refInput(survey))).toEqual([
+        expect.objectContaining({
+          name: "blocks.0.elements.1.otherTextFrom",
+          code: "misordered_reference",
+          identifier: "fav",
+        }),
+      ]);
+    });
+  });
 });
 
 describe("Set value expressions (ENG-6935)", () => {

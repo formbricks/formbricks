@@ -55,6 +55,8 @@ programming or UI concepts, and no implementation details.
 
 **Copied options** — The options of a question copied from an earlier question, keeping their ids and answer codes, each shown only if it was picked in the source. _Avoid_: carry-forward list, piped options.
 
+**Piped Other text** — The text a respondent typed into an earlier question's "Other – please specify", shown by a later question's "Other" option as an option ready to pick. Only the text moves, not the options; picking it stores the text as typing it would, so results read it as Other plus that text. _Avoid_: carried-forward Other, recalled option.
+
 **Start logic** — The rules that run before the respondent sees the first block: they can screen out to an ending, jump, set a value, mark the response Low quality or pre-select an answer. The editor labels it "Before the first question". _Avoid_: pre-qualification logic, pre-Q1 logic.
 
 **Embedded Data** — Values stored on a response that the respondent didn't type: set by rules, links or the SDK.

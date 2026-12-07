@@ -81,6 +81,7 @@ import {
 } from "./logic";
 import { type TFindMatrix, findUnknownMatrixIds, isMatrixRowCondition } from "./matrix-conditions";
 import { OPTION_LIST_NAMES } from "./not-shown";
+import { getOtherTextPipingIssues } from "./other-text-piping";
 import { getPreselectAnswerValueIssue } from "./preselect-answer";
 import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
@@ -1710,6 +1711,11 @@ const validateBlocks = (survey: TSurveyInput, ctx: z.RefinementCtx): void => {
 
   // Copied options (ENG-6938): the source exists, comes earlier and has options of the same kind.
   getCopiedOptionsIssues(blocks).forEach(({ path, message }) => {
+    ctx.addIssue({ code: "custom", message, path });
+  });
+
+  // ENG-7427: the question `otherTextFrom` names must come earlier and have an "Other" option.
+  getOtherTextPipingIssues(blocks).forEach(({ path, message }) => {
     ctx.addIssue({ code: "custom", message, path });
   });
 

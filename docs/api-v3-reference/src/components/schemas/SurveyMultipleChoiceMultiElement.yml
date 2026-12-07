@@ -21,6 +21,8 @@ allOf:
         $ref: ./SurveyShuffleOption.yml
       otherOptionPlaceholder:
         $ref: ./TranslatableText.yml
+      otherTextFrom:
+        $ref: ./SurveyOtherTextFrom.yml
       validation:
         $ref: ./SurveyValidation.yml
       displayType:

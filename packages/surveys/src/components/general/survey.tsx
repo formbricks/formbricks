@@ -26,6 +26,7 @@ import { getLinkSurveyCardMaxWidth } from "@formbricks/types/styling";
 import { TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
+import { getPipedOtherText, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import { dropAnswers, withOptionsShown } from "@formbricks/types/surveys/show-if";
 import { BlockConditional } from "@/components/general/block-conditional";
 import { EndingCard } from "@/components/general/ending-card";
@@ -1729,8 +1730,8 @@ export function Survey({
             surveyId={localSurvey.id}
             block={{
               ...block,
-              elements: block.elements.map((element) =>
-                withOptionsShown(
+              elements: block.elements.map((element) => {
+                const shown = withOptionsShown(
                   parseRecallInformation(
                     element,
                     selectedLanguage,
@@ -1739,8 +1740,14 @@ export function Survey({
                     dayFirstLocale
                   ),
                   optionsNotShown[element.id]
-                )
-              ),
+                );
+                // ENG-7427: "Other" shows the text typed into an earlier question's "Other", ready to pick.
+                if (!("choices" in shown)) return shown;
+                return withPipedOtherOption(
+                  shown,
+                  getPipedOtherText(localSurvey.blocks, shown, pageVisibility.data, selectedLanguage)
+                );
+              }),
             }}
             value={getPageAnswers(responseData, pageVisibility)}
             onChange={onChange}

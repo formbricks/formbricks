@@ -8,8 +8,8 @@ export interface TDeletionWarning {
 
 /**
  * The confirmation shown before deleting a question or block that something else uses. Title and text
- * both name the kind of use: a rule, a show-if, or another question's copied options. Literal `t()`
- * calls, so the translation scanner sees every key.
+ * both name the kind of use: a rule, a show-if, another question's copied options, or the text another
+ * question's "Other" shows. Literal `t()` calls, so the translation scanner sees every key.
  */
 export const describeDeletionWarning = (useKind: TUseKind | undefined, t: TFunction): TDeletionWarning => {
   switch (useKind) {
@@ -22,6 +22,11 @@ export const describeDeletionWarning = (useKind: TUseKind | undefined, t: TFunct
       return {
         title: t("workspace.surveys.edit.question_options_copied_warning_title"),
         body: t("workspace.surveys.edit.question_options_copied_warning_text"),
+      };
+    case "otherText":
+      return {
+        title: t("workspace.surveys.edit.question_other_text_piped_warning_title"),
+        body: t("workspace.surveys.edit.question_other_text_piped_warning_text"),
       };
     default:
       return {

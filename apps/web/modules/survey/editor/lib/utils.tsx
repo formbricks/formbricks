@@ -33,6 +33,7 @@ import {
   resolveMatrixColumnValue,
   resolveMatrixRowIndex,
 } from "@formbricks/types/surveys/matrix-conditions";
+import { getOtherTextFrom } from "@formbricks/types/surveys/other-text-piping";
 import { isPreselectableElement } from "@formbricks/types/surveys/preselect-answer";
 import { getOptionLists } from "@formbricks/types/surveys/show-if";
 import {
@@ -1331,11 +1332,12 @@ const findElementIndexByShowIf = (
   });
 
 /**
- * Where something a removal would break is used: in a rule (`logic`), in a show-if (`showIf`), or as
- * the source of another question's copied options (`copiedOptions`), with the first element that uses
+ * Where something a removal would break is used: in a rule (`logic`), in a show-if (`showIf`), as
+ * the source of another question's copied options (`copiedOptions`) or of the text its "Other" option
+ * shows (`otherText`, ENG-7427), with the first element that uses
  * it. The guards name the right place in their message (show-if uses read "shown only if", not logic).
  */
-export type TUseKind = "logic" | "startLogic" | "showIf" | "copiedOptions";
+export type TUseKind = "logic" | "startLogic" | "showIf" | "copiedOptions" | "otherText";
 export interface TUse {
   kind: TUseKind;
   /**
@@ -1458,12 +1460,20 @@ export const findElementUse = (survey: TSurvey, elementId: string): TUse | null 
         )
     ),
     () =>
-      usageAt(
-        "showIf",
-        findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), elementId)
+      firstUse(
+        usageAt(
+          "showIf",
+          findElementIndexByShowIf(survey, (group) => isUsedInCondition(group), elementId)
+        ),
+        // ENG-7427: a question whose "Other" shows the text typed into this one's "Other".
+        () => usageAt("otherText", findElementPipingOtherText(elements, elementId))
       )
   );
 };
+
+/** The index of the first element whose "Other" shows `sourceId`'s Other text (ENG-7427), or -1. */
+export const findElementPipingOtherText = (elements: readonly TSurveyElement[], sourceId: string): number =>
+  elements.findIndex((element) => element.id !== sourceId && getOtherTextFrom(element) === sourceId);
 
 export const findBlockUsedInLogic = (survey: TSurvey, blockId: string): number => {
   const targetBlock = survey.blocks.find((b) => b.id === blockId);

@@ -10190,6 +10190,10 @@ components:
         - exceptLast
         - reverseOrderOccasionally
         - reverseOrderExceptLast
+    SurveyOtherTextFrom:
+      type: string
+      minLength: 1
+      description: 'Piped "Other" text: the id of an earlier single select, multi select or ranking whose "Other – please specify" text this element''s `other` option shows. When the respondent typed an Other text there, this element shows that text as an ordinary option with no text box, ready to pick; otherwise it shows its own "Other" with a text box. Picking it stores the text, exactly as typing it into "Other" would, so results, export and logic read it as "Other" plus that text. Only the text moves, not the source''s options. This element needs an `other` option, and the source must exist (`dangling_reference`), sit in an earlier block or above this element on its block (`misordered_reference`), and be a single select, multi select or ranking with an `other` option (`invalid_reference`).'
     SurveyMultipleChoiceDisplayType:
       type: string
       enum:
@@ -10220,6 +10224,8 @@ components:
               $ref: '#/components/schemas/SurveyShuffleOption'
             otherOptionPlaceholder:
               $ref: '#/components/schemas/TranslatableText'
+            otherTextFrom:
+              $ref: '#/components/schemas/SurveyOtherTextFrom'
             displayType:
               $ref: '#/components/schemas/SurveyMultipleChoiceDisplayType'
       unevaluatedProperties: false
@@ -10247,6 +10253,8 @@ components:
               $ref: '#/components/schemas/SurveyShuffleOption'
             otherOptionPlaceholder:
               $ref: '#/components/schemas/TranslatableText'
+            otherTextFrom:
+              $ref: '#/components/schemas/SurveyOtherTextFrom'
             validation:
               $ref: '#/components/schemas/SurveyValidation'
             displayType:
@@ -10552,6 +10560,8 @@ components:
                 $ref: '#/components/schemas/SurveyChoice'
             otherOptionPlaceholder:
               $ref: '#/components/schemas/TranslatableText'
+            otherTextFrom:
+              $ref: '#/components/schemas/SurveyOtherTextFrom'
             shuffleOption:
               $ref: '#/components/schemas/SurveyShuffleOption'
             validation:

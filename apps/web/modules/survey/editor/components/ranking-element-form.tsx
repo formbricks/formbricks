@@ -6,6 +6,7 @@ import { useAutoAnimate } from "@formkit/auto-animate/react";
 import { createId } from "@paralleldrive/cuid2";
 import { PlusIcon } from "lucide-react";
 import { type JSX, useEffect, useRef, useState } from "react";
+import toast from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import type {
   TSurveyElement,
@@ -18,12 +19,15 @@ import { createI18nString, extractLanguageCodes } from "@/lib/i18n/utils";
 import { ElementFormInput } from "@/modules/survey/components/element-form-input";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { OtherTextSourceSelect } from "@/modules/survey/editor/components/other-text-source-select";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
   getShuffleOptionAfterAddingSpecialChoice,
   getShuffleOptionAfterRemovingSpecialChoice,
 } from "@/modules/survey/editor/lib/special-choices";
+import { findElementPipingOtherText } from "@/modules/survey/editor/lib/utils";
+import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 
@@ -128,8 +132,23 @@ export const RankingElementForm = ({
     });
   };
 
+  /**
+   * ENG-7427: deleting "Other" here would leave a later question with no text to show; deleting it on
+   * a question that shows piped text drops that setting with it.
+   */
+  const canDeleteOtherChoice = (): boolean => {
+    const pipingIdx = findElementPipingOtherText(getElementsFromBlocks(localSurvey.blocks), element.id);
+    if (pipingIdx === -1) return true;
+    toast.error(
+      t("workspace.surveys.edit.other_used_for_piped_text_error", { questionIndex: pipingIdx + 1 })
+    );
+    return false;
+  };
+
   const deleteChoice = (choiceIdx: number) => {
-    if (lock.isOptionLocked("choices", element.choices[choiceIdx].id)) return;
+    const choiceToDelete = element.choices[choiceIdx].id;
+    if (lock.isOptionLocked("choices", choiceToDelete)) return;
+    if (choiceToDelete === "other" && !canDeleteOtherChoice()) return;
     const newChoices = element.choices.filter((_, idx) => idx !== choiceIdx);
     const choiceValue = element.choices[choiceIdx].label[selectedLanguageCode];
 
@@ -142,6 +161,7 @@ export const RankingElementForm = ({
     updateElement(elementIdx, {
       choices: newChoices,
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
+      ...(choiceToDelete === "other" && { otherTextFrom: undefined }),
     });
   };
 
@@ -280,6 +300,12 @@ export const RankingElementForm = ({
           </div>
         </div>
       </div>
+      <OtherTextSourceSelect
+        localSurvey={localSurvey}
+        element={element}
+        elementIdx={elementIdx}
+        updateElement={updateElement}
+      />
     </form>
   );
 };

@@ -22,6 +22,7 @@ import { ElementFormInput } from "@/modules/survey/components/element-form-input
 import { BulkEditOptionsModal } from "@/modules/survey/editor/components/bulk-edit-options-modal";
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
+import { OtherTextSourceSelect } from "@/modules/survey/editor/components/other-text-source-select";
 import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
@@ -32,7 +33,8 @@ import {
   getShuffleOptionAfterAddingSpecialChoice,
   getShuffleOptionAfterRemovingSpecialChoice,
 } from "@/modules/survey/editor/lib/special-choices";
-import { findOptionUse } from "@/modules/survey/editor/lib/utils";
+import { findElementPipingOtherText, findOptionUse } from "@/modules/survey/editor/lib/utils";
+import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
 import { Button } from "@/modules/ui/components/button";
 import { Label } from "@/modules/ui/components/label";
 import { TooltipRenderer } from "@/modules/ui/components/tooltip";
@@ -155,9 +157,23 @@ export const MultipleChoiceElementForm = ({
     });
   };
 
+  /**
+   * ENG-7427: deleting "Other" here would leave a later question with no text to show; deleting it on
+   * a question that shows piped text drops that setting with it.
+   */
+  const canDeleteOtherChoice = (): boolean => {
+    const pipingIdx = findElementPipingOtherText(getElementsFromBlocks(localSurvey.blocks), element.id);
+    if (pipingIdx === -1) return true;
+    toast.error(
+      t("workspace.surveys.edit.other_used_for_piped_text_error", { questionIndex: pipingIdx + 1 })
+    );
+    return false;
+  };
+
   const deleteChoice = (choiceIdx: number) => {
     const choiceToDelete = element.choices[choiceIdx].id;
     if (lock.isOptionLocked("choices", choiceToDelete)) return;
+    if (choiceToDelete === "other" && !canDeleteOtherChoice()) return;
 
     if (choiceToDelete !== "other" && choiceToDelete !== "none") {
       const use = findOptionUse(localSurvey, element.id, choiceToDelete);
@@ -183,6 +199,7 @@ export const MultipleChoiceElementForm = ({
     updateElement(elementIdx, {
       choices: newChoices,
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
+      ...(choiceToDelete === "other" && { otherTextFrom: undefined }),
     });
   };
 
@@ -387,6 +404,13 @@ export const MultipleChoiceElementForm = ({
           </div>
         </div>
       </div>
+
+      <OtherTextSourceSelect
+        localSurvey={localSurvey}
+        element={element}
+        elementIdx={elementIdx}
+        updateElement={updateElement}
+      />
 
       <BulkEditOptionsModal
         isOpen={isBulkEditOpen}

@@ -938,6 +938,28 @@ describe("removal guards also see show-if (ENG-6931)", () => {
       elementIndex: flatIndexOf(survey, "recommend"),
     });
   });
+
+  test("a question whose Other text another question shows is reported as that use (ENG-7427)", () => {
+    const survey = withoutLogic();
+    // Without the fixture's show-ifs, nothing else uses "brand_rank".
+    survey.blocks.forEach((block) => {
+      delete block.showIf;
+      block.elements.forEach((element) => {
+        delete element.showIf;
+        const choices = (element as { choices?: { showIf?: unknown }[] }).choices ?? [];
+        choices.forEach((choice) => delete choice.showIf);
+      });
+    });
+    delete (survey.blocks[5].elements[12] as { optionsCopiedFrom?: string }).optionsCopiedFrom;
+    expect(findElementUse(survey, "brand_rank")).toBeNull();
+
+    (survey.blocks[5].elements[12] as { otherTextFrom?: string }).otherTextFrom = "brand_rank";
+
+    expect(findElementUse(survey, "brand_rank")).toEqual({
+      kind: "otherText",
+      elementIndex: flatIndexOf(survey, "recommend"),
+    });
+  });
 });
 
 describe("getActionObjectiveOptions", () => {
