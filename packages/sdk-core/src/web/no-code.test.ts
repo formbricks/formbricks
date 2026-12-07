@@ -177,6 +177,28 @@ describe("time on page", () => {
     expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
   });
 
+  test("leaving the page after its survey showed keeps the one-survey guard", async () => {
+    const harness = await setUpWeb({
+      workspace: makeWorkspaceState({
+        surveys: [
+          makeSurvey({ id: "survey-1", triggers: [{ actionClass: DWELL }] }),
+          makeSurvey({ id: "survey-2", triggers: [{ actionClass: CLICK }] }),
+        ],
+        actionClasses: [DWELL, CLICK],
+      }),
+    });
+
+    await harness.run("checkPageUrl", { url: PAGE.url });
+    await harness.advance(10_100);
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+
+    // ENG-2849: the survey is on screen, so leaving the page must not free the guard under it.
+    await harness.run("checkPageUrl", { url: "https://shop.example.com/" });
+    await harness.run("noCodeAction", { kind: "click", actionNames: ["Clicked buy"] });
+
+    expect(harness.shownSurveyIds()).toEqual(["survey-1"]);
+  });
+
   test("stop cancels the timer", async () => {
     const harness = await setUpWith(DWELL);
 
