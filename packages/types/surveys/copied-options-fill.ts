@@ -77,8 +77,12 @@ export const createServerFillBudget = (): TServerFillBudget => ({
   remainingChars: MAX_SERVER_FILLED_CHARS,
 });
 
-/** Bytes of one filled item beyond its copied content: the "picked in the source" show-if it carries. */
-export const FILLED_ITEM_OVERHEAD_BYTES = 256;
+/**
+ * Characters of one filled item beyond the text it repeats: the "picked in the source" show-if it
+ * carries. Sized for the larger of the two literals (a matrix row show-if, about 270 with empty ids), so
+ * the character budget stays an upper bound on what the build writes.
+ */
+export const FILLED_ITEM_OVERHEAD_CHARS = 320;
 
 /** The character limit as the error messages say it: whole millions. */
 export const formatFilledCharsLimit = (): string => `${String(MAX_SERVER_FILLED_CHARS / 1_000_000)} million`;
@@ -202,7 +206,7 @@ const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetR
   // show-if), so a long or escape-heavy id or label is amplified once per copy.
   const size = sizeOf(state, state.byId.get(sourceId));
   state.budget.remainingChars -=
-    size + count * (JSON.stringify(sourceId).length + FILLED_ITEM_OVERHEAD_BYTES);
+    size + count * (JSON.stringify(sourceId).length + FILLED_ITEM_OVERHEAD_CHARS);
   if (state.budget.remainingChars < 0) {
     return refuse(
       `${lead}, but one write may have the server fill in at most ${formatFilledCharsLimit()} characters of copied options; write these options yourself or split the change`

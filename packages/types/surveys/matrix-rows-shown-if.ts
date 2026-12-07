@@ -1,6 +1,6 @@
 import { type TPositioned, collectElements, positionedElementKey } from "./copied-options";
 import {
-  FILLED_ITEM_OVERHEAD_BYTES,
+  FILLED_ITEM_OVERHEAD_CHARS,
   MAX_SERVER_FILLED_OPTIONS,
   type TServerFillBudget,
   formatFilledCharsLimit,
@@ -310,13 +310,15 @@ export const planMatrixRowsShownIf = (
         ],
       };
     }
-    // Every row's show-if repeats the source matrix's id and the column id, so a long or escape-heavy
-    // id is amplified once per row (ENG-7264 security review).
+    // Every row's show-if repeats the source matrix's id, the column id and the row's own id, so a
+    // long or escape-heavy id is amplified once per row (ENG-7264 security review).
+    const rowIdChars = idsOf(target.element.rows).reduce((total, id) => total + JSON.stringify(id).length, 0);
     budget.remainingChars -=
       rowCount *
-      (JSON.stringify(planned.plan.sourceId).length +
-        JSON.stringify(planned.plan.columnId).length +
-        FILLED_ITEM_OVERHEAD_BYTES);
+        (JSON.stringify(planned.plan.sourceId).length +
+          JSON.stringify(planned.plan.columnId).length +
+          FILLED_ITEM_OVERHEAD_CHARS) +
+      rowIdChars;
     if (budget.remainingChars < 0) {
       return {
         ok: false,

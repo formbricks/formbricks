@@ -12,8 +12,9 @@ export const V3_INVALID_PARAMS_MAX = 50;
 /**
  * Longest `name`, `reason`, `identifier` and `missingId` a reply echoes. Each can carry caller text — an
  * unknown field, a locale key, an id a request named — and a 1.5 MB key used to come back twice in the
- * 400 and again in the warn log. Far above any real path, message or id: ids are at most 128 characters,
- * and the longest fixed reason (an element's allowed fields) is under 1,000.
+ * 400 and again in the warn log. Far above any real path, message or index-built id; element and option
+ * ids have no declared maximum, so an id past the limit is truncated in the echo rather than returned
+ * whole. The longest fixed reason (an element's allowed fields) is under 1,000.
  */
 export const V3_INVALID_PARAM_NAME_MAX_CHARS = 1024;
 export const V3_INVALID_PARAM_REASON_MAX_CHARS = 2048;
