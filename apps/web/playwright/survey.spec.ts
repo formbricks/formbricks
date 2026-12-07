@@ -452,11 +452,19 @@ test.describe("Answering a survey", () => {
     await test.step("the summary counts the response and shows its answers", async () => {
       await user.login();
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
+      // `.first()`: the NPS header also heads a second, per-score card.
       const summaryOf = (type: string) =>
-        page.getByTestId(`element-summary-header-${idOf(type)}`).locator("..");
-      await expect(page.getByText("Open text answer")).toBeVisible();
+        page.getByTestId(`element-summary-header-${idOf(type)}`).first().locator("..");
+      const answeredTypes = questions.map((question) => question.type as string).filter((type) => type !== "cta");
+      for (const type of answeredTypes) {
+        await expect(summaryOf(type), type).toContainText("1 response");
+      }
+      await expect(summaryOf("openText")).toContainText("Open text answer");
       await expect(summaryOf("multipleChoiceSingle")).toContainText("Pro");
-      await expect(summaryOf("nps")).toContainText("8");
+      await expect(summaryOf("multipleChoiceMulti")).toContainText("Integrations");
+      await expect(summaryOf("ranking")).toContainText("Price");
+      await expect(summaryOf("address")).toContainText("Main Street 1");
+      await expect(summaryOf("contactInfo")).toContainText("Jane");
     });
   });
 
@@ -472,7 +480,12 @@ test.describe("Answering a survey", () => {
       await expect(welcome.getByText(german.welcomeDescription)).toBeVisible();
       await welcome.getByRole("button", { name: german.next, exact: true }).click();
 
-      const card = page.locator("#questionCard-0");
+      const firstCard = page.locator("#questionCard-0");
+      await expect(firstCard.getByText(german.firstQuestion, { exact: true })).toBeVisible();
+      await firstCard.getByPlaceholder(german.placeholder).fill("Jana");
+      await firstCard.getByRole("button", { name: german.next, exact: true }).click();
+
+      const card = page.locator("#questionCard-1");
       await expect(card.getByText(german.headline, { exact: true })).toBeVisible();
       await expect(card.getByText(german.subheader, { exact: true })).toBeVisible();
       for (const option of german.options) {
@@ -499,6 +512,8 @@ const TWO_LANGUAGE_SURVEY = {
     headline: "Which plan are you on?",
     subheader: "Pick the one you pay for.",
     options: ["Free", "Pro"],
+    firstQuestion: "What is your name?",
+    placeholder: "Your name",
     next: "Next",
     back: "Back",
   },
@@ -509,19 +524,40 @@ const TWO_LANGUAGE_SURVEY = {
     headline: "Welchen Tarif nutzen Sie?",
     subheader: "Wählen Sie den, für den Sie bezahlen.",
     options: ["Kostenlos", "Profi"],
+    firstQuestion: "Wie heißen Sie?",
+    placeholder: "Ihr Name",
     next: surveys.germanCreate.next,
     back: surveys.germanCreate.back,
   },
 };
 
-/** A survey with a welcome card and one question, in English (default) and German. */
+/**
+ * A survey with a welcome card and two questions, in English (default) and German. The second is the
+ * one the spec reads in full: as a later card it has every part, a back button included.
+ */
 const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
   const { english, german } = TWO_LANGUAGE_SURVEY;
   const both = (key: Exclude<keyof typeof english, "code" | "options">) => ({
     default: english[key],
     [german.code]: german[key],
   });
-  const block: TSurveyBlock = {
+  const nameBlock: TSurveyBlock = {
+    id: createId(),
+    name: "Name",
+    buttonLabel: both("next"),
+    elements: [
+      {
+        id: createId(),
+        type: TSurveyElementTypeEnum.OpenText,
+        headline: both("firstQuestion"),
+        placeholder: both("placeholder"),
+        required: false,
+        inputType: "text",
+        charLimit: { enabled: false },
+      },
+    ],
+  };
+  const planBlock: TSurveyBlock = {
     id: createId(),
     name: "Plan",
     buttonLabel: both("next"),
@@ -547,7 +583,7 @@ const seedTwoLanguageSurvey = async (workspaceId: string, userId: string) => {
     name: "Two languages",
     elements: "none",
     data: {
-      blocks: [block] as unknown as Prisma.InputJsonValue[],
+      blocks: [nameBlock, planBlock] as unknown as Prisma.InputJsonValue[],
       endings: [
         { id: createId(), type: "endScreen", headline: { default: "Thanks!", [german.code]: "Danke!" } },
       ] as unknown as Prisma.InputJsonValue[],

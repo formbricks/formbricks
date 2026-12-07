@@ -397,7 +397,6 @@ test.describe("App survey widget does not block the host page", () => {
     await page.waitForFunction(() => Boolean(window.formbricks), null, { timeout: 120000 });
 
     await page.locator("#host-input").fill("BEFORE");
-    await beforeOpen();
     await page.evaluate(trackAction, seeded.actionKey);
 
     const dialog = page.locator("#fbjs [role='dialog']");

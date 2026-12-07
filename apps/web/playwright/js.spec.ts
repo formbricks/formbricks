@@ -7,6 +7,7 @@ import { PUBLIC_API_SURVEY_NAME_PLACEHOLDER } from "@formbricks/types/js-constan
 import { test } from "./lib/fixtures";
 import { gotoSurveyTemplates } from "./lib/utils";
 import { seedAppSurvey } from "./utils/app-survey";
+import { clickUntilVisible } from "./utils/click-until";
 import { useSelectedTemplate } from "./utils/helper";
 import { i18nValue } from "./utils/kitchen-sink";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
@@ -283,10 +284,11 @@ test.describe("JS Package Test", async () => {
     await gotoSurveyTemplates(page, user.workspaceId);
 
     const surveyId = await test.step("create a survey from the PMF template", async () => {
-      const template = page.getByRole("heading", { name: "Product Market Fit (Superhuman)" });
-      await expect(template).toBeVisible();
-      await template.click();
-      await expect(page.getByRole("button", { name: "Use this template" })).toBeVisible();
+      // The template list paints before it hydrates, and a click that lands first is dropped.
+      await clickUntilVisible(
+        page.getByRole("heading", { name: "Product Market Fit (Superhuman)" }),
+        page.getByRole("button", { name: "Use this template" })
+      );
       return useSelectedTemplate(page);
     });
 

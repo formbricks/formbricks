@@ -370,10 +370,16 @@ test.describe("Survey flow", () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/responses`);
       const notShown = page.getByTestId("response-card-not-shown");
       // A click on the row before the table hydrates opens nothing, so it is retried until the card opens.
+      // Only the click is retried: once the card's dialog is open it covers the row, so a retry would
+      // click the overlay instead, and the card may need more than a retry's slice to render its body.
+      const responseDialog = page.getByRole("dialog");
       await expect(async () => {
-        await page.getByRole("row").filter({ hasText: LOW_QUALITY_EMAIL }).click();
-        await expect(notShown).toBeVisible({ timeout: 2000 });
+        if (!(await responseDialog.isVisible())) {
+          await page.getByRole("row").filter({ hasText: LOW_QUALITY_EMAIL }).click();
+        }
+        await expect(responseDialog).toBeVisible({ timeout: 2000 });
       }).toPass({ timeout: 30000 });
+      await expect(notShown).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId("response-card-not-shown-group")).toContainText(APPLE_REASON);
       // A Low quality response offers to be restored as complete.
       await expect(page.getByRole("button", { name: "Restore as complete" })).toBeVisible();
