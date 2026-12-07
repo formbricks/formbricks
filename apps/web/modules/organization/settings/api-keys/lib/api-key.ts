@@ -181,7 +181,7 @@ export const createApiKey = async (
     // permissions. Reject any workspace that does not belong to the authorized organization,
     // otherwise a caller could mint a key scoped to another tenant's workspace (cross-tenant
     // BOLA). Validate before generating/hashing the secret so illegitimate input does no work.
-    const { workspacePermissions, organizationAccess, ...apiKeyDataWithoutPermissions } = apiKeyData;
+    const { workspacePermissions, organizationAccess, label } = apiKeyData;
     if (workspacePermissions && workspacePermissions.length > 0) {
       const orgWorkspaceIds = new Set(
         (await getWorkspacesByOrganizationId(organizationId)).map((workspace) => workspace.id)
@@ -208,7 +208,7 @@ export const createApiKey = async (
     // Create the API key
     const result = await prisma.apiKey.create({
       data: {
-        ...apiKeyDataWithoutPermissions,
+        label,
         hashedKey,
         lookupHash,
         createdBy: userId,
