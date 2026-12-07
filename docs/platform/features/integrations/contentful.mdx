@@ -143,7 +143,7 @@ const form = items[0]?.fields.form?.fields.form; // the page's Form reference â†
 const surveyId = typeof form === "string" ? form : form?.surveyId; // Short text variant, or the picker's JSON
 
 const formHtml = surveyId
-  ? `<iframe src="${FORMBRICKS_URL}/s/${surveyId}?embed=true" title="Contact form"
+  ? `<iframe src="${FORMBRICKS_URL}/s/${encodeURIComponent(surveyId)}?embed=true" title="Contact form"
        style="width: 100%; height: 1000px; border: 0"></iframe>`
   : "";
 ```
