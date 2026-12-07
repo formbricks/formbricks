@@ -19,6 +19,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { type TAuthorizationMcpGrant, withAuthorizationSurface } from "@/lib/authorization/context";
 import { parseApiKeyV2 } from "@/lib/crypto";
 import { hasOnlyDashboardViewerRoles } from "@/lib/membership/dashboard-viewer";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { authenticateApiKeyFromHeaders, getBearerTokenFromHeaders } from "@/modules/api/lib/api-key-auth";
 import { auth } from "@/modules/auth/lib/auth";
 import { trimScopesForDashboardViewer } from "@/modules/auth/lib/dashboard-viewer-oauth-scopes";
@@ -452,7 +453,7 @@ async function rateLimitUnauthenticatedMcpRequest(
     await applyIPRateLimit(rateLimitConfigs.api.mcpAuth);
     return null;
   } catch (error) {
-    log.warn({ error, statusCode: 429 }, "MCP unauthenticated rate limit exceeded");
+    log.warn({ error: loggableError(error), statusCode: 429 }, "MCP unauthenticated rate limit exceeded");
     return problemTooManyRequests(
       requestId,
       error instanceof Error ? error.message : "Rate limit exceeded",
@@ -515,7 +516,10 @@ async function authenticateMcpApiKey(
   try {
     await applyRateLimit(rateLimitConfigs.api.v3, authentication.apiKeyId);
   } catch (error) {
-    log.warn({ error, statusCode: 429, apiKeyId: authentication.apiKeyId }, "MCP API rate limit exceeded");
+    log.warn(
+      { error: loggableError(error), statusCode: 429, apiKeyId: authentication.apiKeyId },
+      "MCP API rate limit exceeded"
+    );
     return {
       ok: false,
       requestId,
@@ -698,7 +702,10 @@ async function authenticateMcpOAuthBearer(
     // authorises N clients N times the budget (ENG-7314).
     await applyRateLimit(rateLimitConfigs.api.v3, `oauth:${sessionAuthentication.user.id}`);
   } catch (error) {
-    log.warn({ error, statusCode: 429, clientId: authInfo.clientId }, "MCP OAuth rate limit exceeded");
+    log.warn(
+      { error: loggableError(error), statusCode: 429, clientId: authInfo.clientId },
+      "MCP OAuth rate limit exceeded"
+    );
     return {
       ok: false,
       requestId,
@@ -857,7 +864,7 @@ export async function authenticateMcpRequest(request: NextRequest): Promise<TMcp
 
     return await authenticateMcpOAuthBearer(bearerToken, requestId, instance, log);
   } catch (error) {
-    log.error({ error, statusCode: 500 }, "MCP API authentication unexpected error");
+    log.error({ error: loggableError(error), statusCode: 500 }, "MCP API authentication unexpected error");
     return {
       ok: false,
       requestId,
