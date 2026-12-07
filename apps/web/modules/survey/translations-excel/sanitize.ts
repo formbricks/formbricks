@@ -1,5 +1,6 @@
 import DOMPurify from "isomorphic-dompurify";
 import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyHtml } from "@formbricks/survey-ui/sanitize";
+import { getTextContent, isValidHTML } from "@formbricks/types/surveys/validation";
 import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
@@ -112,6 +113,10 @@ const sanitizeRichTextCell = (
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));
   }
+  // The renderer shows a value with no element as plain text, so an entity-encoded value would show the
+  // entities: a translator's `5 < 10` would read back as `5 &lt; 10`. With nothing removed, the words are
+  // exactly what was typed, and plain text is what the renderer needs.
+  if (issues.length === 0 && !isValidHTML(value)) value = getTextContent(`<p>${value}</p>`);
   return { value, issues };
 };
 

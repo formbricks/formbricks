@@ -50,6 +50,9 @@ const isLocatorHeader = (cell: string): boolean =>
 
 const parseSheets = (book: XLSX.WorkBook): TParsedSheet[] =>
   book.SheetNames.flatMap((name) => {
+    // The Info sheet is validation only, and `readInfo` ignores one past the reader's limits; reading it
+    // here too would let such a sheet abort the whole preview through `readSheetText`.
+    if (name.toLowerCase() === TRANSLATIONS_INFO_SHEET.toLowerCase()) return [];
     const sheet = book.Sheets[name];
     if (!sheet) return [];
     const { origin, rows } = readSheetText(sheet);
@@ -418,11 +421,13 @@ const findTranslationsSheet = (
     // A sheet the Info sheet names but the read could not find is a renamed or moved sheet, not a
     // workbook that is no translations file. A sheet that only carries the name gets the precise
     // error when it still looks like a translations file; another tool's tab of that name is not one.
+    // Info saying `translations` is itself a positive marker, so that refusal stays ours even when the
+    // sheet lost its Locator column.
     if (named && namedSheetLooksTranslations(book)) {
       throw new TranslationsFileError(
         "missing_locator",
         "The translations sheet has no Locator column",
-        false
+        fromInfo
       );
     }
     if (fromInfo) {

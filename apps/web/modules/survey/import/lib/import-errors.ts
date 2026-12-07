@@ -177,6 +177,8 @@ const getUnprocessableFileCode = (error: V3ApiError): string => {
   if (hasParam("qsf_not_recognized")) return "qsf_not_recognized";
   // An Excel export whose rows are none of the survey its meta sheet names (ENG-6809).
   if (hasParam("excel_export_other_survey")) return "excel_export_other_survey";
+  // A translations workbook (ENG-4009) belongs in the editor's Languages card, not in this import.
+  if (error.code === "translations_workbook_elsewhere") return "file_translations_workbook";
   // Any other 422 may come from any lane, so it gets the sentence that fits every file.
   return "file_unreadable";
 };

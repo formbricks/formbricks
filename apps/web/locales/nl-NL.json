@@ -6380,6 +6380,7 @@
           "notes_title": "Ongewijzigd gebleven",
           "nothing_applied": "Er is niets toegepast.",
           "reading": "Vertaalbestand lezen…",
+          "skipped_missing_text": "{count, plural, one {# wijziging is overgeslagen} other {# wijzigingen zijn overgeslagen}} omdat die tekst niet meer in de enquête staat.",
           "source_apply": "Ook de brontekst bijwerken ({count, plural, one {# rij} other {# rijen}})",
           "source_apply_hint": "Standaard uitgeschakeld. Anders worden alleen de vertaalkolommen toegepast.",
           "source_title": "Wijzigingen in de brontekst",

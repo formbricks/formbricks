@@ -6380,6 +6380,7 @@
           "notes_title": "維持不變",
           "nothing_applied": "未套用任何變更。",
           "reading": "正在讀取翻譯檔案…",
+          "skipped_missing_text": "{count, plural, other {已略過 # 項變更，因為問卷中已沒有對應的文字。}}",
           "source_apply": "同時更新原文（{count, plural, other {# 列}}）",
           "source_apply_hint": "預設為關閉。未開啟時，只會套用翻譯欄位的內容。",
           "source_title": "原文變更",

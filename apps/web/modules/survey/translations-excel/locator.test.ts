@@ -52,15 +52,41 @@ describe("translations locator", () => {
     expect(canonicalLocator("survey > elements[single] > headline")).toBe(
       "survey > elements[single] > headline"
     );
-    expect(canonicalLocator("survey > elements[%5D] > headline")).toBeNull();
+    expect(canonicalLocator("survey > elements[single] > choices[no] > label > extra")).toBeNull();
   });
 
-  test("indexes every walked text once, keeping the first when ids collide", () => {
+  test("round-trips an option id that holds a segment character", () => {
+    const text = textOf("element.single.choice.no.label");
+    const bracketed = {
+      ...text,
+      field: { kind: "choice" as const, choiceId: "]", index: 0, property: "label" as const },
+    };
+    const locator = locatorOf(bracketed);
+
+    expect(locator).toBe("survey > elements[single] > choices[%5D] > label");
+    expect(canonicalLocator(locator)).toBe(locator);
+    expect(canonicalLocator("survey > elements[%5D] > headline")).toBe("survey > elements[%5D] > headline");
+  });
+
+  test("indexes every walked text once, and leaves an ambiguous locator out", () => {
     const index = indexSurveyTextsByLocator(SURVEY);
 
     expect(index.byLocator.size).toBe(walkSurveyTexts(SURVEY).length);
     expect(index.duplicates).toEqual([]);
     expect(index.byLocator.get("survey > elements[open] > headline")?.key).toBe("element.open.headline");
+  });
+
+  test("keeps a locator two texts share out of the index", () => {
+    const survey = structuredClone(SURVEY);
+    const firstBlock = survey.blocks[0];
+    const open = firstBlock?.elements.find((element) => element.id === "open");
+    if (!firstBlock || !open) throw new Error("fixture element missing");
+    firstBlock.elements.push(structuredClone(open));
+
+    const index = indexSurveyTextsByLocator(survey);
+
+    expect(index.byLocator.has("survey > elements[open] > headline")).toBe(false);
+    expect(index.duplicates).toContain("survey > elements[open] > headline");
   });
 
   test("knows which locators name stored rich text", () => {

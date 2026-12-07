@@ -6380,6 +6380,7 @@
           "notes_title": "Változatlanul hagyva",
           "nothing_applied": "Nem került sor módosítás alkalmazására.",
           "reading": "A fordítási fájl beolvasása…",
+          "skipped_missing_text": "{count, plural, one {# módosítás figyelmen kívül maradt, mivel a kérdőív már nem tartalmazza az érintett szöveget.} other {# módosítás figyelmen kívül maradt, mivel a kérdőív már nem tartalmazza az érintett szöveget.}}",
           "source_apply": "A forrásszöveg frissítése is ({count, plural, one {# sor} other {# sor}})",
           "source_apply_hint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolás hiányában kizárólag a fordítási oszlopok kerülnek alkalmazásra.",
           "source_title": "A forrásszöveg módosításai",

@@ -2,48 +2,50 @@ import type { Language } from "@formbricks/database/prisma-browser";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
 import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
+import { indexSurveyTextsByLocator } from "./locator";
 import type { TTranslationsIssue, TTranslationsPreview, TTranslationsPreviewChange } from "./types";
 
 /**
- * Applying a reviewed translations preview to the editor's `localSurvey` (ENG-4009). Building the preview
- * lives in `preview.ts`; this module only adds the preview's languages, writes the changes it approved, and
- * reports what could not be created. Nothing is persisted: the caller puts the returned survey in the editor.
+ * Applying a reviewed translations preview to the editor's `localSurvey` (ENG-4009). Creating the
+ * workspace languages the preview needs is a request of its own; building the preview lives in
+ * `preview.ts`; this module writes the approved changes into the survey the editor holds when Apply is
+ * pressed, and reports what it skipped. Nothing is persisted: the caller puts the returned survey in
+ * the editor, which saves it later.
  */
 
 export interface TTranslationsApplyResult {
   survey: TSurvey;
-  applied: { translations: number; source: number; languagesAdded: number };
+  applied: { translations: number; source: number; languagesAdded: number; skipped: number };
+  issues: TTranslationsIssue[];
+}
+
+export interface TTranslationsCreatedLanguages {
+  /** The languages created, by the canonical code the preview asked for. */
+  created: Map<string, Language>;
+  /** Canonical codes whose creation failed; the cells of those columns are skipped. */
+  failedCodes: Set<string>;
+  /** The failures, as the preview's report words them. */
   issues: TTranslationsIssue[];
 }
 
 /**
- * Add the preview's new languages to the clone, creating a missing workspace language through the
- * callback. A failed creation skips that language's changes and reports it.
+ * Create the workspace languages the preview needs, before the survey is touched. A failed creation is
+ * reported and its column skipped; the rest of the workbook still applies.
  */
-const addPreviewLanguages = async ({
-  survey,
+export const createPreviewLanguages = async ({
   preview,
   createWorkspaceLanguage,
-  issues,
 }: {
-  survey: TSurvey;
   preview: TTranslationsPreview;
   createWorkspaceLanguage: (code: string) => Promise<Language>;
-  issues: TTranslationsIssue[];
-}): Promise<{ addedCodes: string[]; failedCodes: Set<string> }> => {
-  const addedCodes: string[] = [];
+}): Promise<TTranslationsCreatedLanguages> => {
+  const created = new Map<string, Language>();
   const failedCodes = new Set<string>();
+  const issues: TTranslationsIssue[] = [];
   for (const language of preview.languages) {
-    if (language.status === "add-to-survey" && language.workspaceLanguage) {
-      survey.languages.push({ enabled: true, default: false, language: language.workspaceLanguage });
-      addedCodes.push(language.workspaceLanguage.code);
-      continue;
-    }
     if (language.status !== "create-in-workspace") continue;
     try {
-      const created = await createWorkspaceLanguage(language.canonicalCode);
-      survey.languages.push({ enabled: true, default: false, language: created });
-      addedCodes.push(created.code);
+      created.set(language.canonicalCode, await createWorkspaceLanguage(language.canonicalCode));
     } catch {
       failedCodes.add(language.canonicalCode);
       issues.push({
@@ -54,48 +56,87 @@ const addPreviewLanguages = async ({
       });
     }
   }
-  return { addedCodes, failedCodes };
+  return { created, failedCodes, issues };
+};
+
+/**
+ * Add the preview's new languages to the survey, in the preview's order. A language the survey gained
+ * while the preview was open is not added twice.
+ */
+const addPreviewLanguages = ({
+  survey,
+  preview,
+  createdLanguages,
+}: {
+  survey: TSurvey;
+  preview: TTranslationsPreview;
+  createdLanguages: TTranslationsCreatedLanguages;
+}): string[] => {
+  const addedCodes: string[] = [];
+  const held = new Set(survey.languages.map(({ language }) => language.code));
+  for (const language of preview.languages) {
+    let workspaceLanguage: Language | undefined;
+    if (language.status === "add-to-survey") workspaceLanguage = language.workspaceLanguage;
+    else if (language.status === "create-in-workspace") {
+      workspaceLanguage = createdLanguages.created.get(language.canonicalCode);
+    }
+    if (!workspaceLanguage || held.has(workspaceLanguage.code)) continue;
+    survey.languages.push({ enabled: true, default: false, language: workspaceLanguage });
+    held.add(workspaceLanguage.code);
+    addedCodes.push(workspaceLanguage.code);
+  }
+  return addedCodes;
 };
 
 const applyChanges = (
   survey: TSurvey,
   changes: TTranslationsPreviewChange[],
   failedCodes: ReadonlySet<string>
-): { translations: number; source: number } => {
-  const applied = { translations: 0, source: 0 };
+): { translations: number; source: number; skipped: number } => {
+  const applied = { translations: 0, source: 0, skipped: 0 };
+  // A change names its text by locator, never by the index path the preview saw: the editor's survey may
+  // have moved since the file was chosen, or a save in flight may land first, and a stale index path
+  // would write the cell into another text. A text the survey no longer has is skipped and counted.
+  const index = indexSurveyTextsByLocator(survey);
   for (const change of changes) {
     if (failedCodes.has(change.textKey)) continue;
-    setTranslationAtPathMutable(survey, change.path, change.textKey, change.next, change.defaultValue);
+    const text = index.byLocator.get(change.locator);
+    if (!text) {
+      applied.skipped += 1;
+      continue;
+    }
+    setTranslationAtPathMutable(survey, text.path, change.textKey, change.next, change.defaultValue);
     if (change.isSource) applied.source += 1;
     else applied.translations += 1;
   }
   return applied;
 };
 
+const NO_CREATED_LANGUAGES: TTranslationsCreatedLanguages = {
+  created: new Map(),
+  failedCodes: new Set(),
+  issues: [],
+};
+
 /**
- * Apply a reviewed preview to `localSurvey`. New workspace languages are created here, before the survey
- * is touched; a failed creation skips that language's changes and reports it. Nothing is persisted: the
- * caller puts the returned survey into the editor, which saves it later.
+ * Apply a reviewed preview to the editor's current `localSurvey`. Workspace languages are created
+ * beforehand (`createPreviewLanguages`), so this is synchronous and writes onto the survey the caller
+ * holds now. A change whose text the survey no longer has is skipped and counted; nothing is persisted.
  */
-export const applyTranslationsPreview = async ({
+export const applyTranslationsPreview = ({
   localSurvey,
   preview,
   includeSource,
-  createWorkspaceLanguage,
+  createdLanguages = NO_CREATED_LANGUAGES,
 }: {
   localSurvey: TSurvey;
   preview: TTranslationsPreview;
   includeSource: boolean;
-  createWorkspaceLanguage: (code: string) => Promise<Language>;
-}): Promise<TTranslationsApplyResult> => {
+  createdLanguages?: TTranslationsCreatedLanguages;
+}): TTranslationsApplyResult => {
   const survey = structuredClone(localSurvey);
-  const issues: TTranslationsIssue[] = [...preview.issues];
-  const { addedCodes, failedCodes } = await addPreviewLanguages({
-    survey,
-    preview,
-    createWorkspaceLanguage,
-    issues,
-  });
+  const issues: TTranslationsIssue[] = [...preview.issues, ...createdLanguages.issues];
+  const addedCodes = addPreviewLanguages({ survey, preview, createdLanguages });
 
   if (addedCodes.length > 0) {
     addMultiLanguageLabels(survey, extractLanguageCodes(survey.languages));
@@ -104,7 +145,7 @@ export const applyTranslationsPreview = async ({
   const applied = applyChanges(
     survey,
     [...(includeSource ? preview.sourceChanges : []), ...preview.translationChanges],
-    failedCodes
+    createdLanguages.failedCodes
   );
 
   return { survey, applied: { ...applied, languagesAdded: addedCodes.length }, issues };

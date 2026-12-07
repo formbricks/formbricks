@@ -27,6 +27,20 @@ describe("sanitizeTranslationCell", () => {
     expect(rich("Set style = bold")).toEqual({ value: "Set style = bold", issues: [] });
   });
 
+  test("keeps tagless rich text as the words the respondent should read", () => {
+    // The renderer shows a value with no element as plain text, so storing `5 &lt; 10` would show the entity.
+    expect(rich("5 < 10")).toEqual({ value: "5 < 10", issues: [] });
+    expect(rich("5 < 10 & more")).toEqual({ value: "5 < 10 & more", issues: [] });
+  });
+
+  test("keeps the words around markup it removed", () => {
+    const result = rich("Before <img src=x onerror=alert(1)> after");
+
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    expect(result.value).toBe("Before  after");
+    expect(result.issues).toContainEqual(expect.objectContaining({ code: "formatting_stripped" }));
+  });
+
   test("reports a leading script the parser would otherwise move into the head", () => {
     const result = rich("<script>alert(1)</script><p>Hi</p>");
 

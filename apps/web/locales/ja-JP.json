@@ -6380,6 +6380,7 @@
           "notes_title": "変更せずに残した項目",
           "nothing_applied": "何も適用されませんでした。",
           "reading": "翻訳ファイルを読み込み中…",
+          "skipped_missing_text": "アンケートに該当するテキストがなくなったため、{count, plural, other {# 件の変更がスキップされました}}。",
           "source_apply": "原文も更新する（{count, plural, other {#行}}）",
           "source_apply_hint": "初期設定ではオフです。オンにしない場合、翻訳列のみが適用されます。",
           "source_title": "原文の変更",

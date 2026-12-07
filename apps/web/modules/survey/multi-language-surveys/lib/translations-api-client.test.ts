@@ -34,6 +34,8 @@ describe("uploadTranslationsFile", () => {
       "/api/internal/surveys/clsurvey0000000000000001/translations/preview",
       expect.objectContaining({ method: "POST", body: expect.any(FormData) })
     );
+    // The browser frames the multipart body and sets Content-Type with its boundary; our own would break it.
+    expect(fetchMock.mock.calls[0]?.[1]).not.toHaveProperty("headers");
   });
 
   test("throws the API's problem as a V3ApiError", async () => {

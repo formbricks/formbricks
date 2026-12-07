@@ -330,6 +330,22 @@ describe("an Excel export whose rows are another survey's (ENG-6809)", () => {
   });
 });
 
+describe("a translations workbook uploaded through the survey import (ENG-4009)", () => {
+  test("is pointed at the editor's Languages card instead of being called unreadable", () => {
+    const error = new V3ApiError({
+      status: 422,
+      detail: "This is a translations file. Use the Languages card in the survey editor to apply it.",
+      code: "translations_workbook_elsewhere",
+    });
+
+    const errorCode = getSurveyImportRequestErrorCode(error);
+    expect(errorCode).toBe("file_translations_workbook");
+    expect(getSurveyImportErrorMessage(errorCode, t)).toBe(
+      "workspace.surveys.import.errors.translations_workbook"
+    );
+  });
+});
+
 describe("getSurveyImportFieldProblemHeadline for the published lock", () => {
   test.each([
     "immutable_question_code",

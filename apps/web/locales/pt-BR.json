@@ -6380,6 +6380,7 @@
           "notes_title": "Mantido sem alterações",
           "nothing_applied": "Nada foi aplicado.",
           "reading": "Lendo o arquivo de traduções…",
+          "skipped_missing_text": "{count, plural, one {# alteração foi ignorada} many {# alterações foram ignoradas} other {# alterações foram ignoradas}} porque a pesquisa não tem mais esse texto.",
           "source_apply": "Atualizar também o texto de origem ({count, plural, one {# linha} many {# linhas} other {# linhas}})",
           "source_apply_hint": "Desativado por padrão. Caso contrário, apenas as colunas de tradução serão aplicadas.",
           "source_title": "Alterações no texto de origem",

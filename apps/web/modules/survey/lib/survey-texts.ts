@@ -123,6 +123,13 @@ export const hasDefaultText = (text: TSurveyText): boolean => {
   return (text.isRichText ? getTextContent(defaultText) : defaultText).trim() !== "";
 };
 
+/**
+ * Whether a text is an "Other" choice's placeholder. Its default is the editor's fallback rather than a
+ * stored source text: the survey renderer shows it when the survey never stored one.
+ */
+export const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
+  text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
+
 class SurveyTextCollector {
   readonly texts: TSurveyText[] = [];
 

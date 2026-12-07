@@ -6380,6 +6380,7 @@
           "notes_title": "Lăsate neschimbate",
           "nothing_applied": "Nu s-a aplicat nimic.",
           "reading": "Se citește fișierul de traduceri…",
+          "skipped_missing_text": "{count, plural, one {# modificare a fost omisă} few {# modificări au fost omise} other {# de modificări au fost omise}} deoarece sondajul nu mai conține textul respectiv.",
           "source_apply": "Actualizează și textul sursă ({count, plural, one {# rând} few {# rânduri} other {# de rânduri}})",
           "source_apply_hint": "Opțiunea este dezactivată implicit. Dacă rămâne dezactivată, se aplică doar coloanele cu traduceri.",
           "source_title": "Modificări ale textului sursă",

@@ -6,7 +6,7 @@ import { findLanguageCodesForDuplicateLabels } from "@formbricks/types/surveys/v
 import { addMultiLanguageLabels, extractLanguageCodes } from "@/lib/i18n/utils";
 import { createRecallTokenPattern, extractCompleteRecallIds } from "@/lib/utils/recall";
 import { isCutToFitCell, toCellText } from "@/modules/survey/excel-export/cell-text";
-import type { TSurveyText } from "@/modules/survey/lib/survey-texts";
+import { type TSurveyText, isOtherOptionPlaceholder } from "@/modules/survey/lib/survey-texts";
 import { isTranslationPathLocked } from "@/modules/survey/multi-language-surveys/lib/published-translation-lock";
 import { setTranslationAtPathMutable } from "@/modules/survey/multi-language-surveys/lib/utils";
 import { buildLanguageMappings, languageKeyOf } from "./languages";
@@ -110,6 +110,15 @@ const pushIssue = (
   issues.push({ severity: "warning", ...issue });
 };
 
+/**
+ * Whether a default cell is the editor's fallback rather than a stored source text: an "Other" placeholder
+ * the survey never stored, which the export writes with the editor's fallback so a translator sees the
+ * words. Coming back untouched it is not a source edit; a real replacement differs from the fallback.
+ */
+const isEchoedSource = (text: TSurveyText, cell: { raw: string }, fallbackDefault: string): boolean =>
+  !text.value ||
+  (isOtherOptionPlaceholder(text) && !text.value.default?.trim() && cell.raw === fallbackDefault.trim());
+
 /** One cell as a change, or `null` when it changes nothing. Pushes the reason when it is skipped. */
 const buildCellChange = ({
   row,
@@ -137,7 +146,7 @@ const buildCellChange = ({
   if (cell.raw === toCellText(current, read.truncatedSuffix).trim()) return null;
   // The "Other" placeholder's default is the editor's fallback, not a stored source text; the file
   // carries it so the translator sees the words, but it must not become a source edit.
-  if (mapping.isDefault && !text.value) return null;
+  if (mapping.isDefault && isEchoedSource(text, cell, context.fallbackDefault)) return null;
   if (isCutToFitCell(current)) {
     pushIssue(issues, {
       code: "cell_truncated",
@@ -209,7 +218,7 @@ const buildChanges = (
         code: "locator_skipped",
         row: row.row,
         locator: row.locator,
-        params: { reason: "unknown" },
+        params: { reason: index.duplicates.includes(row.locator) ? "duplicate" : "unknown" },
       });
       continue;
     }

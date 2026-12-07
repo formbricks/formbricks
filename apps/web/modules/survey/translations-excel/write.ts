@@ -3,7 +3,7 @@ import * as XLSX from "xlsx";
 import { getLanguageLabel } from "@formbricks/i18n-utils/utils";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { toTextSheet } from "@/modules/survey/excel-export/sheet";
-import { type TSurveyText, hasDefaultText, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
+import { hasDefaultText, isOtherOptionPlaceholder, walkSurveyTexts } from "@/modules/survey/lib/survey-texts";
 import {
   TRANSLATIONS_FORMAT,
   TRANSLATIONS_INFO_SHEET,
@@ -56,9 +56,6 @@ const getLanguageColumns = (
     defaultCode: columns.find((column) => column.isDefault)?.code ?? columns[0]?.code ?? "default",
   };
 };
-
-const isOtherOptionPlaceholder = (text: TSurveyText): boolean =>
-  text.field.kind === "property" && text.field.property === "otherOptionPlaceholder";
 
 /** The rows the file lists: the same texts Manage translations shows, with the "Other" fallback. */
 const getTextRows = (survey: TSurvey, t: TFunction, columns: TTranslationsColumn[]): string[][] =>

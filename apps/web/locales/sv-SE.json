@@ -6380,6 +6380,7 @@
           "notes_title": "Lämnat oförändrat",
           "nothing_applied": "Inga ändringar tillämpades.",
           "reading": "Läser översättningsfilen…",
+          "skipped_missing_text": "{count, plural, one {# ändring hoppades över} other {# ändringar hoppades över}} eftersom texten inte längre finns i enkäten.",
           "source_apply": "Uppdatera även källtexten ({count, plural, one {# rad} other {# rader}})",
           "source_apply_hint": "Av som standard. Annars tillämpas bara översättningskolumnerna.",
           "source_title": "Ändringar i källtexten",

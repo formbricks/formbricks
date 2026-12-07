@@ -320,6 +320,44 @@ describe("translationsFromBook", () => {
     });
   });
 
+  test("keeps the workbook recognizable when Info says translations and the sheet lost its Locator", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([["Language", "German (de) — default"]]),
+      "Translations"
+    );
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["kind", "translations"],
+        ["format", "1"],
+      ]),
+      "Info"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(readTranslationsBook(readBack(bytes))).toEqual({
+      status: "invalid",
+      reason: "missing_locator",
+      recognized: true,
+    });
+  });
+
+  test("ignores an Info sheet past the reader's limits instead of refusing the file", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, () => [
+      ["format", "1", ...Array.from({ length: 100 }, (_, index) => `note-${index}`)],
+    ]);
+
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.rows.length).toBeGreaterThan(0);
+    expect(read.info).toBeNull();
+  });
+
   test("refuses a file with no language column besides the default", () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(

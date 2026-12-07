@@ -6380,6 +6380,7 @@
           "notes_title": "保持不变",
           "nothing_applied": "未应用任何更改。",
           "reading": "正在读取翻译文件…",
+          "skipped_missing_text": "{count, plural, other {已跳过 # 项更改，因为问卷中已不再包含对应的文本。}}",
           "source_apply": "同时更新源文本（{count, plural, other {# 行}}）",
           "source_apply_hint": "默认关闭。关闭时，仅应用翻译列中的内容。",
           "source_title": "源文本更改",

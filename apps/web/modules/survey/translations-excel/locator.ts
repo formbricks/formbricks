@@ -91,7 +91,9 @@ const parseSegment = (raw: string): TLocatorSegment | null => {
   if (!name) return null;
   if (encodedId === undefined) return { name, id: null };
   const id = decodeId(encodedId);
-  if (!id?.trim() || id.includes("]")) return null;
+  // The encoded id cannot end the segment early: `[^\]]+` already stops at the first literal `]`, so an
+  // id that holds one round-trips as `%5D` and needs no refusal of its own.
+  if (!id?.trim()) return null;
   return { name, id: encodeId(id) };
 };
 
@@ -140,20 +142,25 @@ export const canonicalLocator = (locator: string): string | null => {
 
 export interface TTranslationsLocatorIndex {
   byLocator: Map<string, TSurveyText>;
-  /** Locators more than one walked text produced: ids collide, so the first is the one kept. */
+  /** Locators more than one walked text produced: an id collides, so no row can say which text it means. */
   duplicates: string[];
 }
 
-/** Every text the survey can show, indexed by its locator. First occurrence wins. */
+/**
+ * Every text the survey can show, indexed by its locator. A locator two texts share is left out of the
+ * index: a row naming it would otherwise write to whichever text the walk happened to reach first.
+ */
 export const indexSurveyTextsByLocator = (survey: TSurvey): TTranslationsLocatorIndex => {
   const byLocator = new Map<string, TSurveyText>();
   const duplicates: string[] = [];
   for (const text of walkSurveyTexts(survey)) {
     const locator = locatorOf(text);
     if (byLocator.has(locator)) {
+      byLocator.delete(locator);
       if (!duplicates.includes(locator)) duplicates.push(locator);
       continue;
     }
+    if (duplicates.includes(locator)) continue;
     byLocator.set(locator, text);
   }
   return { byLocator, duplicates };

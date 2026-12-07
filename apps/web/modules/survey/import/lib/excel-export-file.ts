@@ -88,8 +88,8 @@ const itemText = (item: Element): string =>
 const rowOfReference = (reference: string): number => {
   let digitStart = reference.length;
   while (digitStart > 0) {
-    const code = reference.charCodeAt(digitStart - 1);
-    if (code < 48 || code > 57) break;
+    const code = reference.codePointAt(digitStart - 1);
+    if (code === undefined || code < 48 || code > 57) break;
     digitStart -= 1;
   }
   return digitStart === reference.length ? Number.POSITIVE_INFINITY : Number(reference.slice(digitStart)) - 1;

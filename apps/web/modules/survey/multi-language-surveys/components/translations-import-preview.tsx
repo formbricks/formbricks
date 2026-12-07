@@ -8,7 +8,7 @@ import type { Language } from "@formbricks/database/prisma-browser";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
-import { applyTranslationsPreview } from "@/modules/survey/translations-excel/apply";
+import { applyTranslationsPreview, createPreviewLanguages } from "@/modules/survey/translations-excel/apply";
 import { clipEcho } from "@/modules/survey/translations-excel/format";
 import {
   type TTranslationsPreview,
@@ -275,6 +275,9 @@ export const TranslationsImportLoader = ({
   const [includeSource, setIncludeSource] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
   const isMounted = useRef(true);
+  // The survey the editor holds now: `contextAtUpload` is the copy the preview was built from, and Apply
+  // must write onto whatever the editor holds when it runs.
+  const latestSurvey = useRef(localSurvey);
   // The preview is built once, from the editor state the file was chosen in. Creating a workspace
   // language at Apply changes `workspaceLanguages`, which must not trigger a second upload.
   const contextAtUpload = useRef({
@@ -284,6 +287,10 @@ export const TranslationsImportLoader = ({
     canManageWorkspace,
     fallbackDefault: t("workspace.surveys.edit.please_specify"),
   });
+
+  useEffect(() => {
+    latestSurvey.current = localSurvey;
+  }, [localSurvey]);
 
   useEffect(() => {
     // StrictMode mounts, unmounts and mounts again in development; setting it here restores the flag.
@@ -338,16 +345,12 @@ export const TranslationsImportLoader = ({
 
   const handleApply = async () => {
     if (state.status !== "ready") return;
-    // Apply against the survey the preview was built from: `change.path` is an index path, and the
-    // editor may have delivered a changed survey while the modal was open.
     const context = contextAtUpload.current;
     setIsApplying(true);
     onApplyingChange?.(true);
     try {
-      const result = await applyTranslationsPreview({
-        localSurvey: context.localSurvey,
+      const createdLanguages = await createPreviewLanguages({
         preview: state.preview,
-        includeSource,
         createWorkspaceLanguage: async (code) => {
           const created = await createLanguage(context.localSurvey.workspaceId, { code, alias: null });
           const language: Language = {
@@ -359,6 +362,12 @@ export const TranslationsImportLoader = ({
         },
       });
       if (!isMounted.current) return;
+      const result = applyTranslationsPreview({
+        localSurvey: latestSurvey.current,
+        preview: state.preview,
+        includeSource,
+        createdLanguages,
+      });
       onApply(result.survey);
       setOpen(false);
 
@@ -367,6 +376,12 @@ export const TranslationsImportLoader = ({
       );
       if (failedLanguage) {
         toast.error(t("workspace.surveys.translations.import.create_failed"));
+      } else if (result.applied.skipped > 0) {
+        toast.error(
+          t("workspace.surveys.translations.import.skipped_missing_text", {
+            count: result.applied.skipped,
+          })
+        );
       } else if (
         result.applied.translations === 0 &&
         result.applied.source === 0 &&

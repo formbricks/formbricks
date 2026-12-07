@@ -1,4 +1,4 @@
-import { describe, expect, test, vi } from "vitest";
+import { describe, expect, test } from "vitest";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import {
   SURVEY,
@@ -53,7 +53,7 @@ describe("buildTranslationsPreview", () => {
     expect(preview.sourceChanges).toEqual([]);
   });
 
-  test("keeps a source edit out of the applied changes until it is requested", async () => {
+  test("keeps a source edit out of the applied changes until it is requested", () => {
     const read = readOf([
       row("survey > elements[open] > headline", {
         en: { raw: "What should we build?" },
@@ -66,20 +66,18 @@ describe("buildTranslationsPreview", () => {
     expect(preview.translationChanges).toEqual([]);
     expect(preview.hasChanges).toBe(true);
 
-    const withoutSource = await applyTranslationsPreview({
+    const withoutSource = applyTranslationsPreview({
       localSurvey: SURVEY,
       preview,
       includeSource: false,
-      createWorkspaceLanguage: vi.fn(),
     });
     expect(headlineOf(withoutSource.survey).default).toBe("What should we improve?");
     expect(withoutSource.applied.source).toBe(0);
 
-    const withSource = await applyTranslationsPreview({
+    const withSource = applyTranslationsPreview({
       localSurvey: SURVEY,
       preview,
       includeSource: true,
-      createWorkspaceLanguage: vi.fn(),
     });
     expect(withSource.applied.source).toBe(1);
     expect(headlineOf(withSource.survey).default).toBe("What should we build?");
@@ -274,6 +272,51 @@ describe("buildTranslationsPreview", () => {
         code: "locator_skipped",
         params: expect.objectContaining({ reason: "unknown" }),
       })
+    );
+  });
+
+  test("skips a row whose locator names more than one text", () => {
+    const survey = structuredClone(SURVEY);
+    const block = survey.blocks[0];
+    const open = block?.elements.find((element) => element.id === "open");
+    if (!block || !open) throw new Error("fixture element missing");
+    block.elements.push(structuredClone(open));
+    const preview = previewOf(
+      readOf([
+        row("survey > welcomeCard > headline", { de: { raw: "Hallo" } }),
+        row("survey > elements[open] > headline", {
+          en: { raw: "What should we improve?" },
+          de: { raw: "Was sollen wir verbessern?" },
+        }),
+      ]),
+      { localSurvey: survey }
+    );
+
+    expect(preview.translationChanges).toHaveLength(1);
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "locator_skipped",
+        params: expect.objectContaining({ reason: "duplicate" }),
+      })
+    );
+  });
+
+  test("does not treat the exported Other fallback as a source edit", () => {
+    const survey = structuredClone(SURVEY);
+    const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
+      otherOptionPlaceholder?: Record<string, string>;
+    };
+    single.otherOptionPlaceholder = { default: "", de: "Erzähl mehr" };
+    const locator = "survey > elements[single] > otherOptionPlaceholder";
+    const previewWithDefault = (raw: string) =>
+      previewOf(readOf([row(locator, { en: { raw }, de: { raw: "Erzähl mehr" } })]), {
+        localSurvey: survey,
+        fallbackDefault: "Please specify",
+      });
+
+    expect(previewWithDefault("Please specify").sourceChanges).toEqual([]);
+    expect(previewWithDefault("Bitte angeben").sourceChanges).toContainEqual(
+      expect.objectContaining({ language: "default", next: "Bitte angeben" })
     );
   });
 

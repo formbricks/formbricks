@@ -6380,6 +6380,7 @@
           "notes_title": "Sin cambios",
           "nothing_applied": "No se ha aplicado ningún cambio.",
           "reading": "Leyendo el archivo de traducciones…",
+          "skipped_missing_text": "{count, plural, one {Se ha omitido # cambio} many {Se han omitido # cambios} other {Se han omitido # cambios}} porque la encuesta ya no contiene ese texto.",
           "source_apply": "Actualizar también el texto de origen ({count, plural, one {# fila} many {# filas} other {# filas}})",
           "source_apply_hint": "Desactivado por defecto. Si no lo activas, solo se aplicarán las columnas de traducción.",
           "source_title": "Cambios en el texto de origen",

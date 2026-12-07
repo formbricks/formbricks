@@ -6380,6 +6380,7 @@
           "notes_title": "Unverändert gelassen",
           "nothing_applied": "Es wurde nichts übernommen.",
           "reading": "Übersetzungsdatei wird gelesen…",
+          "skipped_missing_text": "{count, plural, one {# Änderung wurde übersprungen, weil der zugehörige Text in der Umfrage nicht mehr vorhanden ist.} other {# Änderungen wurden übersprungen, weil der zugehörige Text in der Umfrage nicht mehr vorhanden ist.}}",
           "source_apply": "Auch den Ausgangstext aktualisieren ({count, plural, one {# Zeile} other {# Zeilen}})",
           "source_apply_hint": "Standardmäßig deaktiviert. Andernfalls werden nur die Übersetzungsspalten übernommen.",
           "source_title": "Änderungen am Ausgangstext",

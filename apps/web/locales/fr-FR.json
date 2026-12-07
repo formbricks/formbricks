@@ -6380,6 +6380,7 @@
           "notes_title": "Éléments inchangés",
           "nothing_applied": "Aucune modification n’a été appliquée.",
           "reading": "Lecture du fichier de traductions…",
+          "skipped_missing_text": "{count, plural, one {# modification a été ignorée} many {# modifications ont été ignorées} other {# modifications ont été ignorées}}, car le texte correspondant ne figure plus dans le sondage.",
           "source_apply": "Mettre aussi à jour le texte source ({count, plural, one {# ligne} many {# lignes} other {# lignes}})",
           "source_apply_hint": "Désactivé par défaut. Sinon, seules les colonnes de traduction sont prises en compte.",
           "source_title": "Modifications du texte source",

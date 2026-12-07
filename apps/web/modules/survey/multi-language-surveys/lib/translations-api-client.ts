@@ -1,17 +1,19 @@
-import { parseV3ApiError } from "@/modules/api/lib/v3-client";
-import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
+import { sendApiRequest } from "@/modules/api/lib/internal-api-client";
+import { SURVEY_IMPORT_DEADLINE_MS, SURVEY_IMPORT_READ_TIME_MS } from "@/modules/survey/import/limits";
 import type { TTranslationsPreviewRead } from "@/modules/survey/translations-excel/types";
 
 /**
- * The preview route starts its own 120 s deadline only after the file read and worker parse, so the
- * client waits past that deadline before aborting; otherwise a within-limits file is aborted while the
- * server is still inside its budget. The shared import deadline is the one source of the number.
+ * The preview route bounds its own work: the upload's worker read (`SURVEY_IMPORT_READ_TIME_MS`), then
+ * the sanitization deadline (`SURVEY_IMPORT_DEADLINE_MS`), and neither starts until the body has
+ * arrived. The client budget is both plus room for the transfer and the response, so a within-limits
+ * file on a slow link is not aborted while the server is still inside its budget.
  */
-const UPLOAD_TIMEOUT_MS = SURVEY_IMPORT_DEADLINE_MS + 30_000;
+const UPLOAD_TIMEOUT_MS = SURVEY_IMPORT_READ_TIME_MS + SURVEY_IMPORT_DEADLINE_MS + 60_000;
 
 /**
- * The translations preview call (ENG-4009). `sendApiRequest` JSON-encodes its body, so this one uses
- * `fetch` with `FormData` directly; both surfaces answer with the same RFC 9457 problem shape.
+ * The translations preview call (ENG-4009), through the shared client so the timeout, cancellation, the
+ * `{ data }` envelope and the problem response are handled like every other write's. The file is a
+ * `FormData` body; the client sends it multipart and leaves `Content-Type` to the browser.
  */
 export const uploadTranslationsFile = async ({
   surveyId,
@@ -25,14 +27,8 @@ export const uploadTranslationsFile = async ({
   const body = new FormData();
   body.append("file", file);
 
-  const response = await fetch(`/api/internal/surveys/${encodeURIComponent(surveyId)}/translations/preview`, {
-    method: "POST",
-    body,
-    cache: "no-store",
-    signal: signal
-      ? AbortSignal.any([signal, AbortSignal.timeout(UPLOAD_TIMEOUT_MS)])
-      : AbortSignal.timeout(UPLOAD_TIMEOUT_MS),
-  });
-  if (!response.ok) throw await parseV3ApiError(response);
-  return ((await response.json()) as { data: TTranslationsPreviewRead }).data;
+  return sendApiRequest<TTranslationsPreviewRead>(
+    `/api/internal/surveys/${encodeURIComponent(surveyId)}/translations/preview`,
+    { method: "POST", body, timeoutMs: UPLOAD_TIMEOUT_MS, signal }
+  );
 };

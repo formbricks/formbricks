@@ -6126,6 +6126,7 @@ checksums:
     workspace/surveys/translations/import/notes_title: 6dfba8931a6b13bc0d2d7aa1036251bb
     workspace/surveys/translations/import/nothing_applied: ff6dfcd73684820ba1640b6d63e1e684
     workspace/surveys/translations/import/reading: cf07d20e32132cc69feb0f05d4e0b872
+    workspace/surveys/translations/import/skipped_missing_text: 10f7bb44cdad87ec6f8f24e23dfa329a
     workspace/surveys/translations/import/source_apply: 6ff2026024233509c049f619c921e52e
     workspace/surveys/translations/import/source_apply_hint: 2625f728da24d9296dbe74cc6857bae3
     workspace/surveys/translations/import/source_title: 28c7d17da977ce91464a442397e3dffc

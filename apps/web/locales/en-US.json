@@ -6380,6 +6380,7 @@
           "notes_title": "Left unchanged",
           "nothing_applied": "Nothing was applied.",
           "reading": "Reading the translations file…",
+          "skipped_missing_text": "{count, plural, one {# change was} other {# changes were}} skipped because the survey no longer has that text.",
           "source_apply": "Also update the source text ({count, plural, one {# row} other {# rows}})",
           "source_apply_hint": "Off by default. Only the translation columns are applied otherwise.",
           "source_title": "Source text changes",

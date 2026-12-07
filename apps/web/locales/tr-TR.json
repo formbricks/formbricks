@@ -6380,6 +6380,7 @@
           "notes_title": "Değiştirilmeden bırakılanlar",
           "nothing_applied": "Hiçbir değişiklik uygulanmadı.",
           "reading": "Çeviri dosyası okunuyor…",
+          "skipped_missing_text": "{count, plural, one {# değişiklik, ilgili metin artık ankette bulunmadığı için atlandı.} other {# değişiklik, ilgili metin artık ankette bulunmadığı için atlandı.}}",
           "source_apply": "Kaynak metni de güncelle ({count, plural, one {# satır} other {# satır}})",
           "source_apply_hint": "Varsayılan olarak kapalıdır. Bu seçenek kapalıyken yalnızca çeviri sütunları uygulanır.",
           "source_title": "Kaynak metin değişiklikleri",
