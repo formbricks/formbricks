@@ -1,5 +1,6 @@
 import type { TI18nString } from "../i18n";
 import { OTHER_OPTION_ID } from "./codes";
+import { collectElementPositions, indexPositionsById } from "./element-positions";
 import { findByLocalizedLabel } from "./localized-label";
 
 /**
@@ -74,9 +75,7 @@ export const getOtherTextOfAnswer = (
 
 /** The elements of every block, in survey order. */
 const flatten = (blocks: readonly unknown[]): TRecord[] =>
-  blocks.flatMap((block) =>
-    isRecord(block) && Array.isArray(block.elements) ? block.elements.filter(isRecord) : []
-  );
+  collectElementPositions(blocks).map(({ element }) => element);
 
 /**
  * The text `element`'s Other option shows right now: the Other text of the answer to its
@@ -155,19 +154,6 @@ export type TOtherTextPipingIssue = {
   message: string;
 };
 
-type TPositioned = { blockIndex: number; elementIndex: number; flatIndex: number; element: TRecord };
-
-const collectElements = (blocks: readonly unknown[]): TPositioned[] => {
-  const elements: TPositioned[] = [];
-  blocks.forEach((block, blockIndex) => {
-    if (!isRecord(block) || !Array.isArray(block.elements)) return;
-    block.elements.forEach((element: unknown, elementIndex: number) => {
-      if (isRecord(element)) elements.push({ blockIndex, elementIndex, flatIndex: elements.length, element });
-    });
-  });
-  return elements;
-};
-
 /**
  * Every problem with the `otherTextFrom` links of a survey, in document order: the question needs an
  * "Other" option, and its source must exist, sit in an earlier block or above it on its page, be a
@@ -175,12 +161,8 @@ const collectElements = (blocks: readonly unknown[]): TPositioned[] => {
  * pipe Other text is not checked (the schema strips the key there).
  */
 export const getOtherTextPipingIssues = (blocks: readonly unknown[]): TOtherTextPipingIssue[] => {
-  const elements = collectElements(blocks);
-  const byId = new Map<string, TPositioned>();
-  for (const entry of elements) {
-    const id = entry.element.id;
-    if (typeof id === "string" && !byId.has(id)) byId.set(id, entry);
-  }
+  const elements = collectElementPositions(blocks);
+  const byId = indexPositionsById(elements);
 
   const issues: TOtherTextPipingIssue[] = [];
   for (const { blockIndex, elementIndex, flatIndex, element } of elements) {
@@ -221,11 +203,16 @@ export const getOtherTextPipingIssues = (blocks: readonly unknown[]): TOtherText
  * The questions `elementId` can fill its "Other" option from, in survey order: single selects, multi
  * selects and rankings with an "Other" option, in earlier blocks or above it on its page.
  */
-export const getOtherTextSources = (blocks: readonly unknown[], elementId: string): TRecord[] => {
-  const elements = flatten(blocks);
-  const index = elements.findIndex((element) => element.id === elementId);
+export const getOtherTextSources = <TElement extends object>(
+  blocks: readonly { elements: readonly TElement[] }[],
+  elementId: string
+): TElement[] => {
+  const elements = blocks.flatMap((block) => block.elements);
+  const index = elements.findIndex((element) => "id" in element && element.id === elementId);
   if (index === -1) return [];
   return elements
     .slice(0, index)
-    .filter((element) => canPipeOtherText(String(element.type)) && hasOtherOption(element));
+    .filter(
+      (element) => "type" in element && canPipeOtherText(String(element.type)) && hasOtherOption(element)
+    );
 };

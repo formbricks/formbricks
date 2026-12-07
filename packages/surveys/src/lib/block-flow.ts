@@ -1,6 +1,7 @@
 import { buildEmbeddedLookup } from "@formbricks/types/embedded-data-resolver";
 import { type TJsWorkspaceStateSurvey } from "@formbricks/types/js";
 import { type TResponseData, type TResponseVariables } from "@formbricks/types/responses";
+import { OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
 import { getPipedOtherText, withPipedOtherAnswer } from "@formbricks/types/surveys/other-text-piping";
 import type { TPreselections } from "@formbricks/types/surveys/preselect-answer";
 import {
@@ -135,7 +136,7 @@ const withPipedOtherAnswers = (
   for (const element of block.elements) {
     const value = data[element.id];
     if (value === undefined || !visibility.visibleElementIds.includes(element.id)) continue;
-    if (visibility.optionsNotShown[element.id]?.choices?.includes("other")) continue;
+    if (visibility.optionsNotShown[element.id]?.choices?.includes(OTHER_OPTION_ID)) continue;
     if (!("choices" in element)) continue;
     const pipedText = getPipedOtherText(survey.blocks, element, data, selectedLanguage);
     const next = withPipedOtherAnswer(element, value, pipedText, selectedLanguage);

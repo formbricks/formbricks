@@ -42,7 +42,7 @@ export const OtherTextSourceSelect = ({
 }: OtherTextSourceSelectProps) => {
   const { t } = useTranslation();
   const current = getOtherTextFrom(element);
-  const sources = getOtherTextSources(localSurvey.blocks, element.id) as unknown as TSurveyElement[];
+  const sources = getOtherTextSources(localSurvey.blocks, element.id);
   const hasOther = element.choices.some((choice) => choice.id === OTHER_OPTION_ID);
 
   if (!hasOther || (sources.length === 0 && current === undefined)) return null;

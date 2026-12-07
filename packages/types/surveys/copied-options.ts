@@ -1,4 +1,5 @@
 import { NONE_OPTION_ID, OTHER_OPTION_ID } from "./codes";
+import { collectElementPositions, indexPositionsById } from "./element-positions";
 import type { TConditionGroup } from "./logic";
 import { getOptionListKeys } from "./show-if";
 
@@ -201,19 +202,6 @@ export type TCopiedOptionsIssue = {
   message: string;
 };
 
-type TPositioned = { blockIndex: number; elementIndex: number; flatIndex: number; element: TRecord };
-
-const collectElements = (blocks: readonly unknown[]): TPositioned[] => {
-  const elements: TPositioned[] = [];
-  blocks.forEach((block, blockIndex) => {
-    if (!isRecord(block) || !Array.isArray(block.elements)) return;
-    block.elements.forEach((element: unknown, elementIndex: number) => {
-      if (isRecord(element)) elements.push({ blockIndex, elementIndex, flatIndex: elements.length, element });
-    });
-  });
-  return elements;
-};
-
 const INCOMPATIBLE_REASON = {
   choices: "choices can only be copied from a single select, multi select or ranking",
   pictures: "pictures can only be copied from a picture selection",
@@ -225,12 +213,8 @@ const INCOMPATIBLE_REASON = {
  * kind. A question whose type cannot copy options is not checked (the schema strips the key there).
  */
 export const getCopiedOptionsIssues = (blocks: readonly unknown[]): TCopiedOptionsIssue[] => {
-  const elements = collectElements(blocks);
-  const byId = new Map<string, TPositioned>();
-  for (const entry of elements) {
-    const id = entry.element.id;
-    if (typeof id === "string" && !byId.has(id)) byId.set(id, entry);
-  }
+  const elements = collectElementPositions(blocks);
+  const byId = indexPositionsById(elements);
 
   const issues: TCopiedOptionsIssue[] = [];
   for (const { blockIndex, elementIndex, flatIndex, element } of elements) {
@@ -281,7 +265,7 @@ export const getCopyGroups = (blocks: readonly unknown[]): Map<string, string> =
     while (parent.has(root) && parent.get(root) !== root) root = parent.get(root) as string;
     return root;
   };
-  const elements = collectElements(blocks);
+  const elements = collectElementPositions(blocks);
   const ids = new Set(elements.map(({ element }) => element.id).filter((id) => typeof id === "string"));
 
   for (const { element } of elements) {
