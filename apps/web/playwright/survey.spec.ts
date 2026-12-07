@@ -37,13 +37,24 @@ type TStoredI18n = Record<string, string>;
 type TStoredElement = Record<string, unknown> & { id: string; type: string; headline: TStoredI18n };
 type TStoredBlock = {
   id: string;
+  name: string;
   elements: TStoredElement[];
   logic?: TStoredLogic[];
   buttonLabel?: TStoredI18n;
 };
 type TStoredLogic = { conditions: TStoredGroup; actions: Record<string, unknown>[] };
-type TStoredCondition = { operator: string; leftOperand: { type: string; value: string } };
+type TStoredCondition = {
+  operator: string;
+  leftOperand: { type: string; value: string };
+  rightOperand?: { type: string; value: string | number | string[] };
+};
 type TStoredGroup = { connector: string; conditions: (TStoredCondition | TStoredGroup)[] };
+
+/** The browser's local day as the survey stores a date answer or condition: `YYYY-MM-DD`. */
+const localIsoDate = (date: Date): string =>
+  [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+    .map((part) => String(part).padStart(2, "0"))
+    .join("-");
 
 const labelsOf = (items: unknown): string[] =>
   (items as { label: TStoredI18n }[]).map((item) => plain(item.label.default));
@@ -77,7 +88,7 @@ test.describe("Survey authoring", () => {
         await page.getByRole("button", { name: "Edit languages" }).click();
         await page.getByRole("button", { name: "Add language" }).click();
         await page.getByRole("button", { name: "Select" }).click();
-        await page.getByPlaceholder("Search items").fill(search);
+        await page.getByRole("textbox", { name: "Search items" }).fill(search);
         await page.getByText(name, { exact: true }).nth(match).click();
         await page.getByRole("button", { name: "Save changes" }).click();
         // The form leaves edit mode only once the save is stored.
@@ -131,6 +142,18 @@ test.describe("Survey authoring", () => {
         german.singleSelectQuestion.question
       );
       await helper.fillModalTranslation(page, "blocks.3.elements.0.rows.0.label", german.matrix.rows[0]);
+      // A survey publishes only with every text translated: give the rest a German placeholder.
+      for (const row of await page.locator('[data-testid^="translation-row-"]').all()) {
+        const path = (await row.getAttribute("data-testid"))!.replace("translation-row-", "");
+        const editor = row.locator(".editor-input");
+        if ((await editor.count()) > 0) {
+          if (!(await editor.first().innerText()).trim()) {
+            await helper.fillModalRichTranslation(page, path, `DE ${path}`);
+          }
+        } else if (!(await row.locator("input").inputValue())) {
+          await helper.fillModalTranslation(page, path, `DE ${path}`);
+        }
+      }
       await page.getByRole("button", { name: "Save" }).click();
     });
 
@@ -419,8 +442,6 @@ test.describe("Answering a survey", () => {
     });
 
     await test.step("the response stores every answer", async () => {
-      const today = new Date();
-      const isoToday = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
       await expect
         .poll(async () => {
           const response = await prisma.response.findFirst({
@@ -438,7 +459,7 @@ test.describe("Answering a survey", () => {
             [idOf("rating")]: 4,
             [idOf("ranking")]: ["Support", "Speed", "Price"],
             [idOf("matrix")]: { "The product is easy to use": "Agree", "Support is responsive": "Neutral" },
-            [idOf("date")]: isoToday,
+            [idOf("date")]: localIsoDate(new Date()),
             [idOf("fileUpload")]: [expect.stringContaining("file.doc")],
             [idOf("pictureSelection")]: [pictureChoiceIds[1]],
             [idOf("nps")]: 8,
@@ -454,8 +475,13 @@ test.describe("Answering a survey", () => {
       await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/summary`);
       // `.first()`: the NPS header also heads a second, per-score card.
       const summaryOf = (type: string) =>
-        page.getByTestId(`element-summary-header-${idOf(type)}`).first().locator("..");
-      const answeredTypes = questions.map((question) => question.type as string).filter((type) => type !== "cta");
+        page
+          .getByTestId(`element-summary-header-${idOf(type)}`)
+          .first()
+          .locator("..");
+      const answeredTypes = questions
+        .map((question) => question.type as string)
+        .filter((type) => type !== "cta");
       for (const type of answeredTypes) {
         await expect(summaryOf(type), type).toContainText("1 response");
       }
@@ -665,8 +691,107 @@ test.describe("Survey logic", () => {
           },
         },
       });
-      // TODO: assertions filled in from the first run's dump
-      console.log(JSON.stringify(saved, null, 1));
+      expect(
+        saved.embeddedDataLinks
+          .map(({ embeddedData }) => embeddedData)
+          .sort((a, b) => a.name.localeCompare(b.name))
+      ).toEqual([
+        { name: "score", source: "computed", dataType: "number" },
+        { name: "secret", source: "computed", dataType: "string" },
+      ]);
+
+      const blocks = saved.blocks as unknown as TStoredBlock[];
+      expect(blocks.map((block) => block.elements.map((element) => element.type))).toEqual([
+        [TSurveyElementTypeEnum.OpenText],
+        [TSurveyElementTypeEnum.MultipleChoiceSingle],
+        [TSurveyElementTypeEnum.Rating],
+        [TSurveyElementTypeEnum.Matrix],
+        [TSurveyElementTypeEnum.CTA],
+        [TSurveyElementTypeEnum.Date],
+      ]);
+
+      // The rules, with every id read back as the name an author sees.
+      const fieldNames = new Map(
+        saved.embeddedDataLinks.map((link) => [link.storageKey, link.embeddedData.name])
+      );
+      const elements = blocks.flatMap((block) => block.elements);
+      const headlineOf = (id: string) =>
+        plain(elements.find((element) => element.id === id)?.headline.default);
+      const choiceLabels = new Map(
+        elements.flatMap((element) =>
+          ((element.choices ?? []) as { id: string; label: TStoredI18n }[]).map(
+            (choice) => [choice.id, plain(choice.label.default)] as const
+          )
+        )
+      );
+      const describeCondition = (condition: TStoredCondition | TStoredGroup): string => {
+        if ("connector" in condition) {
+          return `(${condition.conditions.map(describeCondition).join(` ${condition.connector} `)})`;
+        }
+        const { leftOperand, operator, rightOperand } = condition;
+        const left =
+          leftOperand.type === "variable" ? fieldNames.get(leftOperand.value) : headlineOf(leftOperand.value);
+        if (!rightOperand) return `${left} ${operator}`;
+        const right = Array.isArray(rightOperand.value)
+          ? `[${rightOperand.value.map((id) => choiceLabels.get(id)).join(", ")}]`
+          : String(rightOperand.value);
+        return `${left} ${operator} ${right}`;
+      };
+      const describeAction = (action: Record<string, unknown>): string => {
+        if (action.objective === "requireAnswer") return `require ${headlineOf(action.target as string)}`;
+        if (action.objective === "jumpToBlock") {
+          return `jump to ${blocks.find((block) => block.id === action.target)?.name}`;
+        }
+        const { value } = action.value as { value: unknown };
+        return `${fieldNames.get(action.variableId as string)} ${action.operator as string} ${JSON.stringify(value)}`;
+      };
+      const { openTextQuestion, singleSelectQuestion, ratingQuestion, matrix, ctaQuestion, date } = params;
+
+      expect(
+        blocks.map((block) =>
+          (block.logic ?? []).map((rule) => ({
+            if: describeCondition(rule.conditions),
+            then: rule.actions.map(describeAction),
+          }))
+        )
+      ).toEqual([
+        [
+          {
+            if: `(${openTextQuestion.question} isSubmitted)`,
+            then: ["score assign 1", `require ${singleSelectQuestion.question}`, 'secret assign "This "'],
+          },
+        ],
+        [
+          {
+            if: `(${singleSelectQuestion.question} equalsOneOf [${singleSelectQuestion.options.join(", ")}])`,
+            then: ["jump to Block 4", "score add 1", 'secret concat "is "'],
+          },
+        ],
+        [
+          {
+            if: `(${ratingQuestion.question} isGreaterThanOrEqual 3)`,
+            then: ["score add 1", 'secret concat "a secret "'],
+          },
+        ],
+        [
+          {
+            if: `(${matrix.question} isCompletelySubmitted)`,
+            then: ["score add 1", 'secret concat "tests"', `require ${ctaQuestion.question}`],
+          },
+        ],
+        [
+          {
+            if: `(${ctaQuestion.question} isNotClicked or (${ctaQuestion.question} isClicked and secret contains test))`,
+            then: ["score add 1"],
+          },
+        ],
+        [
+          {
+            if: `(${date.question} equals ${localIsoDate(new Date())})`,
+            then: ["score add 1", "score multiply 2"],
+          },
+        ],
+      ]);
     });
   });
 

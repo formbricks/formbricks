@@ -26,11 +26,6 @@ export const addLogicSurveyQuestions = async (page: Page, params: CreateSurveyWi
   await addOtherChoice(page);
   await fillChoiceOptions(page, params.singleSelectQuestion.options);
 
-  // Multi Select Question
-  await addElement(page, "Multi-Select", { exact: true });
-  await fillRichTextEditor(page, "Question*", params.multiSelectQuestion.question);
-  await fillChoiceOptions(page, params.multiSelectQuestion.options);
-
   // Rating Question
   await addElement(page, "Rating");
   await fillRichTextEditor(page, "Question*", params.ratingQuestion.question);

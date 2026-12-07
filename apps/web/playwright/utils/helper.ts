@@ -15,7 +15,6 @@ export {
 } from "@/playwright/utils/embedded-fields";
 export {
   PLAYWRIGHT_PICTURE_SELECTION_FILES,
-  isWorkspaceStorageConfigured,
   mockStorageUploads,
   uploadFileForFileUploadQuestion,
   uploadImageChoicesForPictureSelection,
