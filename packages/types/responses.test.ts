@@ -486,7 +486,10 @@ describe("normalizeCoordinates", () => {
   });
 
   test("parses numeric strings, the shape a CDN header or a URL parameter arrives in", () => {
-    expect(normalizeCoordinates("52.52437", " 13.41053 ")).toEqual({ latitude: 52.52437, longitude: 13.41053 });
+    expect(normalizeCoordinates("52.52437", " 13.41053 ")).toEqual({
+      latitude: 52.52437,
+      longitude: 13.41053,
+    });
   });
 
   test("refuses a pair with either half missing, so no response mixes two sources", () => {
@@ -513,7 +516,10 @@ describe("normalizeCoordinates", () => {
 
 describe("ZResponseMeta latitude/longitude", () => {
   test("keeps numbers and drops anything else rather than refusing the response", () => {
-    expect(ZResponseMeta.parse({ latitude: 38.9, longitude: -77.04 })).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(ZResponseMeta.parse({ latitude: 38.9, longitude: -77.04 })).toEqual({
+      latitude: 38.9,
+      longitude: -77.04,
+    });
     expect(ZResponseMeta.parse({ latitude: "38.9", longitude: {} })).toEqual({});
   });
 });

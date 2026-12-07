@@ -47,7 +47,10 @@ describe("resolveResponseLocation", () => {
   });
 
   test("works without any CDN when the client set one", () => {
-    expect(resolveResponseLocation("38.9", "-77.04", new Headers())).toEqual({ latitude: 38.9, longitude: -77.04 });
+    expect(resolveResponseLocation("38.9", "-77.04", new Headers())).toEqual({
+      latitude: 38.9,
+      longitude: -77.04,
+    });
   });
 
   test("is unset with neither", () => {
