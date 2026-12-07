@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
 import { seedAppSurvey } from "./utils/app-survey";
 import { clickUntilVisible } from "./utils/click-until";
+import { readCreativeCounters } from "./utils/creative-counters";
 import { hasCreativesLicense } from "./utils/license";
 import { SAME_ORIGIN_HEADERS } from "./utils/same-origin";
 import {
@@ -17,11 +18,12 @@ import {
  * The Creatives journey (ENG-4007): the only place the server's delivery payload, the SDK's creative
  * renderer, the survey renderer it opens, attribution and counting meet. A feedback button published
  * through API v3 shows on the JS SDK host page, opens its survey, the response records the creative,
- * and the summary counts the Impression and the Click.
+ * and the Impression and the Click are counted.
  *
- * Counts reach the summary through the real `creative-stats.flush` job, which the app's own BullMQ worker
- * runs every minute (in CI too: the production build inlines NODE_ENV, so `NODE_ENV=test pnpm start`
- * still starts the worker). That wait, up to a minute, is most of this journey's runtime.
+ * Counting is asserted on the raw Redis counters the events endpoint writes, not on the summary: counts
+ * reach the summary only through the minutely `creative-stats.flush` job, and waiting up to a minute for
+ * it was most of this journey's runtime. The flush from these counters to the stats is covered by
+ * `modules/ee/creatives/lib/stats-flush.integration.test.ts`.
  *
  * The instance's Enterprise license must include Creatives (ENG-6602); the journey checks that first,
  * instead of failing on a button that never renders.
@@ -134,6 +136,7 @@ test.describe("Creatives", () => {
     });
 
     const cspConsoleMessages = await collectCspViolations(page);
+    const countedFrom = new Date();
     await test.step("the host page shows the button, which opens its survey", async () => {
       await page.goto(hostPage.url);
       await page.getByRole("button", { name: BUTTON_LABEL }).click();
@@ -171,29 +174,17 @@ test.describe("Creatives", () => {
       expect(display.creativeId).toBe(creativeId);
     });
 
-    await test.step("the summary counts the Impression and the Click", async () => {
-      // Counts reach the stats with the next minutely flush; poll the operation the summary reads.
+    await test.step("the Impression and the Click are counted for the host page", async () => {
+      // The SDK sends a page view's events 2 s after the first of them; the events endpoint adds them to
+      // the day's raw counters, which the minutely flush later copies to the stats the summary reads.
+      // The raw counters are asserted here, so the journey does not wait for that flush.
+      const countedPage = `${new URL(hostPage.url).host}/`;
       await expect
-        .poll(
-          async () => {
-            const response = await page.request.get(`/api/v3/creatives/${creativeId}/stats`);
-            const { data } = (await response.json()) as {
-              data?: { totals: { impressions: number; clicks: number } };
-            };
-            return data?.totals;
-          },
-          {
-            message: "the Impression and the Click never reached the stats",
-            intervals: [2_000],
-            timeout: 90_000,
-          }
-        )
-        .toMatchObject({ impressions: 1, clicks: 1 });
-
-      await page.goto(`/workspaces/${workspaceId}/creatives/${creativeId}/summary`);
-      await expect(page.getByRole("button", { name: "Impressions" })).toHaveText(/^Impressions\s*1$/);
-      await expect(page.getByRole("button", { name: "Clicks" })).toHaveText(/^Clicks\s*1$/);
-      await expect(page.getByRole("button", { name: "Click rate" })).toHaveText(/^Click rate\s*100(\.0)?%$/);
+        .poll(() => readCreativeCounters(creativeId, countedPage, [countedFrom, new Date()]), {
+          message: "the Impression and the Click were never counted",
+          timeout: 15_000,
+        })
+        .toEqual({ devices: { impressions: 1, clicks: 1 }, page: { impressions: 1, clicks: 1 } });
     });
   });
 });

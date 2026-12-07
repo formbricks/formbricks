@@ -3,17 +3,15 @@ import { test } from "./lib/fixtures";
 import { gotoSurveyList } from "./lib/utils";
 import { activateSurvey, createSurveyFromScratch, pickCalendarDay } from "./utils/helper";
 
-const getDateToggleContainer = (page: Page, title: string) =>
-  page.locator("h3", { hasText: title }).locator("xpath=ancestor::div[contains(@class,'px-4 py-2')][1]");
-
+/** The toggle's switch, named by its label: the title followed by its description. */
 const getDateToggleSwitch = (page: Page, toggleTitle: string) =>
-  getDateToggleContainer(page, toggleTitle).getByRole("switch");
+  page.getByRole("switch", { name: new RegExp(`^${toggleTitle}`) });
 
-const getDatePickerTrigger = (page: Page, toggleTitle: string) =>
-  getDateToggleContainer(page, toggleTitle)
-    .locator("xpath=.//div[contains(@class,'mt-4') and contains(@class,'bg-slate-50')]")
-    .getByRole("button")
-    .first();
+/**
+ * The date picker an enabled toggle reveals. Dates are picked one toggle at a time, so the only picker
+ * still showing its placeholder is the one just enabled; strict mode fails if there are more.
+ */
+const getDatePickerTrigger = (page: Page) => page.getByRole("button", { name: "Pick a date", exact: true });
 
 const ensureDateToggleEnabled = async (page: Page, toggleTitle: string) => {
   const toggleSwitch = getDateToggleSwitch(page, toggleTitle);
@@ -45,7 +43,7 @@ const pickDateForToggle = async (page: Page, toggleTitle: string, dayOffset: num
   const targetDate = new Date();
   targetDate.setDate(targetDate.getDate() + dayOffset);
   await ensureDateToggleEnabled(page, toggleTitle);
-  const datePickerTrigger = getDatePickerTrigger(page, toggleTitle);
+  const datePickerTrigger = getDatePickerTrigger(page);
   await expect(datePickerTrigger).toBeVisible();
   await datePickerTrigger.click();
   await pickCalendarDay(page, targetDate);

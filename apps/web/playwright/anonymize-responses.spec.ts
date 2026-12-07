@@ -1,9 +1,9 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
-import { gotoSurveyList } from "./lib/utils";
 import { clickUntilVisible } from "./utils/click-until";
-import { activateSurvey, createSurveyFromScratch } from "./utils/helper";
+import { OPEN_TEXT_PRESET_HEADLINE, SEEDED_ENDING_HEADLINE, seedPublishedSurvey } from "./utils/seed";
+import { openSeededSurveyInEditor } from "./utils/seeded-editor";
 
 /**
  * The "Anonymize responses" survey toggle (ENG-1842), end to end.
@@ -14,34 +14,29 @@ import { activateSurvey, createSurveyFromScratch } from "./utils/helper";
  *
  * The survey link is opened with `?token=secret` on purpose — that is the shape the feature exists to
  * defend against, an identifier riding in the query string of the page URL.
+ *
+ * The published link survey is seeded; the toggle is switched in the editor, which is part of the subject.
  */
 
-const QUESTION_HEADLINE = "What would you like to know?";
 const ANSWER = "Anonymized answer";
 
 test.describe("Anonymize responses @slow", () => {
-  // Publishing plus a real link-survey submission is slow.
-  test.setTimeout(1000 * 60 * 5);
-
   test("suppresses url query, country and device on newly captured responses", async ({ page, users }) => {
-    const user = await users.create();
+    const user = await users.create({ skipSurveySeed: true });
+    const { workspaceId } = user;
+    if (!workspaceId) throw new Error("users.create() did not return a workspaceId");
+    // A published link survey, so the response can be submitted from a plain URL.
+    const { id: surveyId } = await seedPublishedSurvey({ workspaceId, userId: user.id });
     await user.login();
-    await gotoSurveyList(page, user.workspaceId);
-
-    const surveyId = await createSurveyFromScratch(page);
+    await openSeededSurveyInEditor(page, { workspaceId, surveyId });
 
     await test.step("turn the Anonymize responses toggle on", async () => {
       await page.getByRole("button", { name: "Settings", exact: true }).click();
 
-      // Make it a link survey so the response can be submitted from a plain URL.
-      await page.locator("#howToSendCardTrigger").click();
-      await expect(page.locator("#howToSendCardOption-link")).toBeVisible();
-      await page.locator("#howToSendCardOption-link").click();
-
       const anonymizeToggle = page.locator("#anonymizeResponses");
 
       // The Response Options card is a collapsible whose initial open state is derived from the
-      // survey type at mount, and a survey created from scratch is already a link survey, so the
+      // survey type at mount, and the seeded survey is a link survey, so the
       // card starts expanded — clicking its header blindly would COLLAPSE it and unmount the
       // toggle. Open it only when the toggle is not on screen, the same idempotent
       // "click until the content is there" shape the other editor specs use.
@@ -65,7 +60,7 @@ test.describe("Anonymize responses @slow", () => {
       await expect(captureIpToggle).toBeDisabled();
       await expect(page.getByText("Turned off by “Anonymize responses”", { exact: false })).toBeVisible();
 
-      await page.getByRole("button", { name: "Save as draft", exact: true }).click();
+      await page.getByRole("button", { name: "Save", exact: true }).click();
       await expect(page.getByText("Changes saved.")).toBeVisible();
     });
 
@@ -78,35 +73,14 @@ test.describe("Anonymize responses @slow", () => {
       expect(survey?.isAnonymizeResponsesEnabled).toBe(true);
     });
 
-    let surveyUrl: string | null = null;
-    let summaryUrl = "";
-
-    await test.step("publish and copy the link", async () => {
-      await Promise.all([
-        page.waitForURL(/\/workspaces\/[^/]+\/surveys\/[^/]+\/summary(\?.*)?$/, { timeout: 120000 }),
-        activateSurvey(page),
-      ]);
-
-      // Remembered here because the steps below navigate away to the public survey page: by the
-      // time the response card is asserted on, `page.url()` is no longer the summary URL.
-      summaryUrl = page.url();
-
-      await page.getByLabel("Copy survey link to clipboard").click();
-      surveyUrl = (await page.evaluate("navigator.clipboard.readText()")) as string;
-      expect(surveyUrl).toBeTruthy();
-    });
-
     await test.step("submit a response from a link carrying a secret in the query string", async () => {
-      await page.goto(`${surveyUrl}?token=secret`);
+      await page.goto(`/s/${surveyId}?token=secret`);
 
-      await expect(page.getByText(QUESTION_HEADLINE)).toBeVisible();
+      await expect(page.getByText(OPEN_TEXT_PRESET_HEADLINE)).toBeVisible();
       await page.getByRole("textbox").first().fill(ANSWER);
-      // The submit label is the block's own `buttonLabel` when it has one, and only falls back to
-      // "Finish"/"Next" when it does not — a survey created from scratch ships "Next" on its single
-      // block, so match either rather than assuming the fallback.
-      await page.getByRole("button", { name: /^(Next|Finish)$/ }).click();
+      await page.getByRole("button", { name: "Finish", exact: true }).click();
 
-      await expect(page.getByText("Thank you!")).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(SEEDED_ENDING_HEADLINE)).toBeVisible({ timeout: 30000 });
     });
 
     await test.step("the stored response carries no query string, country or device", async () => {
@@ -131,7 +105,7 @@ test.describe("Anonymize responses @slow", () => {
     });
 
     await test.step("the response card shows no country and no device", async () => {
-      await page.goto(summaryUrl.replace(/\/summary(\?.*)?$/, "/responses"));
+      await page.goto(`/workspaces/${workspaceId}/surveys/${surveyId}/responses`);
 
       await expect(page.getByText(ANSWER).first()).toBeVisible({ timeout: 30000 });
 

@@ -1,6 +1,8 @@
 import Papa from "papaparse";
 import { describe, expect, test } from "vitest";
 import { MEMBER_ATTRIBUTE_MAX_BULK_ROWS } from "@/modules/ee/member-attributes/lib/limits";
+import { ZInvitees } from "@/modules/organization/settings/teams/types/invites";
+import { parseRoleCell } from "./bulk-invite-roles";
 import {
   buildMemberCsvExport,
   buildMemberCsvTemplate,
@@ -103,6 +105,49 @@ describe("planMemberCsvImport", () => {
     });
     expect(capped.tooManyRows).toBe(true);
     expect(capped.entries).toHaveLength(MEMBER_ATTRIBUTE_MAX_BULK_ROWS);
+  });
+
+  test("invites a full-size file of Dashboard viewers into a team, and refuses one row more", () => {
+    const dashboardViewerRows = (count: number) =>
+      Array.from({ length: count }, (_, i) => ({
+        "Full Name": `Rep ${i}`,
+        "Email Address": `rep-${i}@example.com`,
+        "Organization Role": "Dashboard viewer",
+        Teams: "Field force",
+      }));
+    const memberHeaders = ["Full Name", "Email Address", "Organization Role", "Teams"];
+
+    const plan = planMemberCsvImport({
+      headers: memberHeaders,
+      rows: dashboardViewerRows(MEMBER_ATTRIBUTE_MAX_BULK_ROWS),
+      attributeKeys,
+      existingEmails: [],
+    });
+    expect(plan.tooManyRows).toBe(false);
+    expect(plan.summary).toEqual({
+      rows: MEMBER_ATTRIBUTE_MAX_BULK_ROWS,
+      invites: MEMBER_ATTRIBUTE_MAX_BULK_ROWS,
+      updates: 0,
+      invalid: 0,
+    });
+    // What the bulk invite tab turns into invitees: the role and team cells of every row.
+    const invitees = plan.entries.map((entry) => ({
+      name: entry.name,
+      email: entry.email,
+      role: parseRoleCell(entry.roleCell, true),
+      teamIds: entry.teamsCell === "Field force" ? ["team-field-force"] : [],
+    }));
+    expect(new Set(invitees.map((invitee) => invitee.role))).toEqual(new Set(["dashboard_viewer"]));
+    expect(invitees.every((invitee) => invitee.teamIds.length === 1)).toBe(true);
+    expect(ZInvitees.safeParse(invitees).success).toBe(true);
+
+    const overCap = planMemberCsvImport({
+      headers: memberHeaders,
+      rows: dashboardViewerRows(MEMBER_ATTRIBUTE_MAX_BULK_ROWS + 1),
+      attributeKeys,
+      existingEmails: [],
+    });
+    expect(overCap.tooManyRows).toBe(true);
   });
 
   test("sends no attribute rows for a file without attribute columns", () => {
