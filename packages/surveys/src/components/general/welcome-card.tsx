@@ -39,9 +39,9 @@ interface WelcomeCardProps {
   isPreviewMode?: boolean;
 }
 
-// Plain Enter only: Cmd/Ctrl+Enter is the submit shortcut `SubmitButton` already handles, and handling it
-// here as well would start the survey twice.
-const isPlainEnter = (e: KeyboardEvent) => e.key === "Enter" && !e.metaKey && !e.ctrlKey;
+// Enter without Cmd/Ctrl: Cmd/Ctrl+Enter is the submit shortcut `SubmitButton` already handles, and handling
+// it here as well would start the survey twice.
+const isEnterWithoutShortcut = (e: KeyboardEvent) => e.key === "Enter" && !e.metaKey && !e.ctrlKey;
 
 function TimerIcon() {
   return (
@@ -144,17 +144,14 @@ export function WelcomeCard({
 
   useEffect(() => {
     const handleEnter = (e: KeyboardEvent) => {
-      if (isPlainEnter(e)) {
+      // A held key's repeats would start the survey again.
+      if (isEnterWithoutShortcut(e) && !e.repeat) {
         handleSubmit();
       }
     };
 
-    if (startsOnDocumentEnter) {
-      document.addEventListener("keydown", handleEnter);
-    } else {
-      document.removeEventListener("keydown", handleEnter);
-    }
-
+    if (!startsOnDocumentEnter) return;
+    document.addEventListener("keydown", handleEnter);
     return () => {
       document.removeEventListener("keydown", handleEnter);
     };
@@ -205,11 +202,12 @@ export function WelcomeCard({
             onClick={handleSubmit}
             type="button"
             onKeyDown={(e) => {
-              if (!isPlainEnter(e)) return;
+              if (!isEnterWithoutShortcut(e)) return;
               // Handle Enter here instead of letting the browser click the button, so the survey starts
-              // once: on a live link survey the document listener above already handles this keydown.
+              // once: on a live link survey the document listener above already handles this keydown, and a
+              // held key's repeats start nothing.
               e.preventDefault();
-              if (!startsOnDocumentEnter) handleSubmit();
+              if (!e.repeat && !startsOnDocumentEnter) handleSubmit();
             }}
           />
         </div>
