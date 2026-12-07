@@ -19,8 +19,8 @@ export const hungFetch = () =>
  * call site whose deadline stops at the headers hangs its test.
  */
 export const stalledBodyFetch = (bodyStart: string) =>
-  vi.fn(
-    async (_input: string | URL | Request, init?: RequestInit) =>
+  vi.fn((_input: string | URL | Request, init?: RequestInit) =>
+    Promise.resolve(
       new Response(
         new ReadableStream({
           start(controller) {
@@ -30,6 +30,7 @@ export const stalledBodyFetch = (bodyStart: string) =>
         }),
         { status: 200 }
       )
+    )
   );
 
 /**
