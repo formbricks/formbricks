@@ -2,7 +2,7 @@ import { CREATIVE_SHARE_STORAGE_KEY, type TCreativeView } from "@formbricks/crea
 
 /**
  * The messages only the web shell and SDK Core's web build exchange, next to the bridge contract. Both
- * ship in the same file (`/js/sdk/web.umd.cjs`), so these may change in any PR (ADR 0065); a mobile shell
+ * ship in the same file (`/js/sdk/web.umd.cjs`), so these may change in any PR (ADR 0069); a mobile shell
  * never sends or gets them. The browser parts stay in the web shell and the rules about them here
  * (spec section 6).
  */

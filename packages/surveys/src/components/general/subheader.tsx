@@ -21,6 +21,7 @@ export function Subheader({ subheader }: SubheaderProps) {
   // are `!important` inside a cascade layer, and its formatted children inherit from this element, so
   // they would override the description values the children have always shown.
   // `.htmlbody.label-description` sets those values instead.
+  // nosemgrep: javascript.react.dangerouslysetinnerhtml
   return isHtml ? (
     <div
       className={`${className} htmlbody`}

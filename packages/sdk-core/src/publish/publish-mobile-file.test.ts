@@ -6,7 +6,7 @@ import { loadConfigFromFile } from "vite";
 import { PACKAGE_ROOT } from "@/tests/build";
 import { publishMobileFile } from "./publish-mobile-file";
 
-// What mobile shells trust (spec section 5, ADR 0066): the manifest at /js/sdk/mobile.json names the
+// What mobile shells trust (spec section 5, ADR 0070): the manifest at /js/sdk/mobile.json names the
 // mobile file by its SHA-256, and the file it points to must be exactly those bytes.
 
 // A known input and its SHA-256, worked out independently (`printf 'sdk core' | shasum -a 256`).

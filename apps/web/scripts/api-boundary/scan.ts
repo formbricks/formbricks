@@ -1,6 +1,8 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
+import ts from "typescript";
+import { isFixtureDir } from "@formbricks/config-oxlint/fixture-dirs";
 
 /**
  * Static scans behind the API boundary guard (`api-boundary.test.ts`) and the internal route inventory
@@ -16,13 +18,19 @@ const OPENAPI_BUNDLE = join(REPO_ROOT, "docs/api-v3-reference/openapi.yml");
 
 const SOURCE_EXTENSIONS = [".ts", ".tsx"];
 const SKIPPED_DIRECTORIES = new Set(["node_modules", ".next", "playwright", "coverage", "dist"]);
+/**
+ * Lint regression tests write throwaway `oxlint-fixtures-*` directories into apps/web and delete them while
+ * this scan may be running: walking into one reads paths that vanish mid-scan, and its snippets are not app
+ * code anyway (ENG-7802).
+ */
+const isSkippedDirectory = (name: string) => SKIPPED_DIRECTORIES.has(name) || isFixtureDir(name);
 
 const toPosix = (path: string) => path.split(sep).join("/");
 
 const walk = (directory: string, files: string[] = []): string[] => {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (!SKIPPED_DIRECTORIES.has(entry.name)) walk(join(directory, entry.name), files);
+      if (!isSkippedDirectory(entry.name)) walk(join(directory, entry.name), files);
     } else if (SOURCE_EXTENSIONS.some((extension) => entry.name.endsWith(extension))) {
       files.push(join(directory, entry.name));
     }
@@ -82,94 +90,102 @@ const toUrlPath = (file: string): string =>
     )
     .join("/");
 
-/** The names an `export { … }` list makes public: `GET`, and `handler as GET` → `GET`. */
-const readReexportedNames = (source: string): Set<string> => {
-  const names = new Set<string>();
-  for (const match of source.matchAll(/^export\s*\{([^}]*)\}/gm)) {
-    for (const entry of match[1].split(",")) {
-      // The exported name is the last word: `GET` itself, or the alias in `handler as GET`.
-      const name = entry.trim().split(/\s+/).pop();
-      if (name) names.add(name);
-    }
+/**
+ * The source parsed as TypeScript: as TSX unless the file is `.ts`, so JSX text is text. The parser, not a
+ * hand-written tokenizer, tells a regular expression from a division, a directive from a string and code
+ * from a comment, so nothing quoted, commented out or written as a regex is read as code.
+ */
+const parse = (source: string, fileName: string): ts.SourceFile =>
+  ts.createSourceFile(
+    fileName,
+    source,
+    ts.ScriptTarget.Latest,
+    false,
+    fileName.endsWith(".ts") ? ts.ScriptKind.TS : ts.ScriptKind.TSX
+  );
+
+const hasModifier = (node: ts.Node, kind: ts.SyntaxKind): boolean =>
+  ts.canHaveModifiers(node) && (ts.getModifiers(node) ?? []).some((modifier) => modifier.kind === kind);
+
+const isExported = (statement: ts.Statement): boolean => hasModifier(statement, ts.SyntaxKind.ExportKeyword);
+
+/** The directives a module or a function body opens with: its leading string-literal statements. */
+const directivesOf = (statements: ts.NodeArray<ts.Statement>): ts.StringLiteral[] => {
+  const directives: ts.StringLiteral[] = [];
+  for (const statement of statements) {
+    if (!ts.isExpressionStatement(statement) || !ts.isStringLiteral(statement.expression)) break;
+    directives.push(statement.expression);
   }
-  return names;
+  return directives;
 };
 
-/** Where the comment or literal opening at `i` ends (exclusive), or `null` when none opens there. */
-const tokenEnd = (source: string, i: number): number | null => {
-  const char = source[i];
-  const pair = source.slice(i, i + 2);
-  if (pair === "//") {
-    const newline = source.indexOf("\n", i);
-    return newline === -1 ? source.length : newline;
-  }
-  if (pair === "/*") {
-    const close = source.indexOf("*/", i + 2);
-    return close === -1 ? source.length : close + 2;
-  }
-  if (char !== '"' && char !== "'" && char !== "`") return null;
-  let j = i + 1;
-  while (j < source.length && source[j] !== char) j += source[j] === "\\" ? 2 : 1;
-  return Math.min(j + 1, source.length);
+const hasDirective = (statements: ts.NodeArray<ts.Statement>, directive: string): boolean =>
+  directivesOf(statements).some((literal) => literal.text === directive);
+
+/** The names `export { a, b as c }` makes public, by the name each is exported under. */
+const listedExportNames = (statement: ts.ExportDeclaration): string[] => {
+  const clause = statement.exportClause;
+  if (!clause || !ts.isNamedExports(clause)) return [];
+  return clause.elements.map((element) => element.name.text);
 };
 
-/** A comment's stand-in: a space, plus its line breaks so line numbers still match the source. */
-const blankComment = (comment: string): string => " " + "\n".repeat(comment.split("\n").length - 1);
+const isHttpMethod = (name: string): name is THttpMethod =>
+  (HTTP_METHODS as readonly string[]).includes(name);
+
+/** A literal property name's text: `auth`, `"auth"` and `'auth'` alike. */
+const propertyNameText = (name: ts.PropertyName): string | undefined =>
+  ts.isIdentifier(name) || ts.isStringLiteralLike(name) || ts.isNumericLiteral(name) ? name.text : undefined;
 
 /**
- * The source with its comments blanked out, so a commented-out handler or an `auth:` in a doc comment
- * counts for nothing. A linear scan rather than a regex: string and template literals are skipped intact,
- * so a `//` inside a URL string is not mistaken for a comment.
+ * The auth mode of `withV3ApiWrapper({ … })` called directly: its `auth` string, or the wrapper's default,
+ * "both", when it names none. `unknown` when the options or the mode aren't written out literally, so the
+ * internal-route check fails rather than guesses. `null` when the value isn't that call.
  */
-export const stripComments = (source: string): string => {
-  let out = "";
-  let i = 0;
-  while (i < source.length) {
-    const end = tokenEnd(source, i);
-    if (end === null) {
-      out += source[i];
-      i++;
-      continue;
-    }
-    const token = source.slice(i, end);
-    out += source[i] === "/" ? blankComment(token) : token;
-    i = end;
+const wrapperAuthMode = (initializer: ts.Expression | undefined): string | null => {
+  if (!initializer || !ts.isCallExpression(initializer)) return null;
+  const callee = initializer.expression;
+  if (!ts.isIdentifier(callee) || callee.text !== "withV3ApiWrapper") return null;
+  const [options] = initializer.arguments;
+  if (!options || !ts.isObjectLiteralExpression(options)) return "unknown";
+  // A spread or a computed key could set `auth` without naming it.
+  if (
+    options.properties.some(
+      (property) => property.name === undefined || ts.isComputedPropertyName(property.name)
+    )
+  ) {
+    return "unknown";
   }
-  return out;
-};
-
-/** Each top-level `export` statement, from its keyword to the next one. */
-const splitExports = (source: string): string[] => {
-  const starts = [...source.matchAll(/^export\b/gm)].map((match) => match.index);
-  return starts.map((start, index) => source.slice(start, starts[index + 1] ?? source.length));
-};
-
-const declaredMethod = (statement: string): THttpMethod | undefined => {
-  const name = /^export\s+(?:const|async\s+function|function)\s+(\w+)/.exec(statement)?.[1];
-  return HTTP_METHODS.find((method) => method === name);
-};
-
-const describeHandler = (method: THttpMethod, statement: string): TRouteHandler => {
-  const usesWrapper = new RegExp(String.raw`^export\s+const\s+${method}\s*=\s*withV3ApiWrapper\(`).test(
-    statement
+  const auth = options.properties.find(
+    (property) => property.name && propertyNameText(property.name) === "auth"
   );
-  if (!usesWrapper) return { method, usesWrapper, authMode: "custom" };
-  const declared = /\bauth:\s*"([a-zA-Z]+)"/.exec(statement)?.[1];
-  // The wrapper's default, when a route names no mode, is "both".
-  return { method, usesWrapper, authMode: declared ?? "both" };
+  if (!auth) return "both";
+  return ts.isPropertyAssignment(auth) && ts.isStringLiteralLike(auth.initializer)
+    ? auth.initializer.text
+    : "unknown";
 };
 
-/** A route's method handlers. A re-exported one (`export { GET }`) is opaque to this scan: `custom`. */
-export const readHandlers = (source: string): TRouteHandler[] => {
-  const code = stripComments(source);
+const CUSTOM = { usesWrapper: false, authMode: "custom" } as const;
+
+/** The handlers one top-level statement exports, by name. A re-export (`export { GET }`) is opaque: custom. */
+const handlersOf = (statement: ts.Statement): [string, Omit<TRouteHandler, "method">][] => {
+  if (ts.isExportDeclaration(statement)) return listedExportNames(statement).map((name) => [name, CUSTOM]);
+  if (!isExported(statement)) return [];
+  if (ts.isFunctionDeclaration(statement) && statement.name) return [[statement.name.text, CUSTOM]];
+  if (!ts.isVariableStatement(statement)) return [];
+  return statement.declarationList.declarations.flatMap((declaration) => {
+    if (!ts.isIdentifier(declaration.name)) return [];
+    const authMode = wrapperAuthMode(declaration.initializer);
+    return [[declaration.name.text, authMode === null ? CUSTOM : { usesWrapper: true, authMode }]];
+  });
+};
+
+/** A route's method handlers, in `HTTP_METHODS` order. */
+export const readHandlers = (source: string, fileName = "route.ts"): TRouteHandler[] => {
   const handlers = new Map<THttpMethod, TRouteHandler>();
-  for (const statement of splitExports(code)) {
-    const method = declaredMethod(statement);
-    if (method) handlers.set(method, describeHandler(method, statement));
-  }
-  for (const name of readReexportedNames(code)) {
-    const method = HTTP_METHODS.find((candidate) => candidate === name);
-    if (method) handlers.set(method, { method, usesWrapper: false, authMode: "custom" });
+  for (const statement of parse(source, fileName).statements) {
+    for (const [name, handler] of handlersOf(statement)) {
+      if (isHttpMethod(name)) handlers.set(name, { method: name, ...handler });
+    }
   }
   return HTTP_METHODS.flatMap((method) => handlers.get(method) ?? []);
 };
@@ -184,7 +200,7 @@ export const listRouteFiles = (): TRouteFile[] =>
   listSourceFiles()
     .filter((file) => /\/route\.tsx?$/.test(file) && toUrlPath(file).startsWith("/api/"))
     .map((file) => {
-      const handlers = readHandlers(read(file));
+      const handlers = readHandlers(read(file), file);
       return {
         file,
         path: toUrlPath(file),
@@ -218,47 +234,104 @@ export const normalizePathParams = (path: string) =>
 
 // --- Server actions ------------------------------------------------------------------------------------
 
-const ACTION_EXPORT = /^export const (\w+)\s*=\s*(?:authenticatedActionClient|actionClient)\b/gm;
-const USE_SERVER = /^\s*["']use server["'];?/;
-/** A `"use server"` directive opening a function body rather than a module: an inline server action. */
-const INLINE_USE_SERVER = /^[ \t]+["']use server["'];?[ \t]*$/gm;
-const USE_CLIENT = /^\s*["']use client["'];?/;
-
 export type TServerActionCensus = {
   /** `file → action names`, for every module that defines one; an inline action is named by its line. */
   actionsByFile: Map<string, string[]>;
   total: number;
 };
 
-const lineOf = (source: string, index: number) => source.slice(0, index).split("\n").length;
+const bindingNames = (name: ts.BindingName): string[] =>
+  ts.isIdentifier(name)
+    ? [name.text]
+    : name.elements.flatMap((element) => (ts.isOmittedExpression(element) ? [] : bindingNames(element.name)));
 
-/** The server actions a module defines: exported ones in a `"use server"` module, inline ones anywhere. */
-const readServerActions = (source: string): string[] => {
-  if (USE_SERVER.test(source)) {
-    return [
-      ...[...source.matchAll(ACTION_EXPORT)].map((match) => match[1]),
-      ...[...source.matchAll(/^export\s+async\s+function\s+(\w+)/gm)].map((match) => match[1]),
-    ];
+/** What a top-level statement of a `"use server"` module exports at runtime: each is a server action. */
+const exportedValueNames = (statement: ts.Statement): string[] => {
+  if (ts.isExportAssignment(statement)) return ["default"];
+  if (ts.isExportDeclaration(statement)) {
+    if (statement.isTypeOnly) return [];
+    if (!statement.exportClause) return ["*"];
+    if (ts.isNamespaceExport(statement.exportClause)) return [statement.exportClause.name.text];
+    return statement.exportClause.elements
+      .filter((element) => !element.isTypeOnly)
+      .map((element) => element.name.text);
   }
-  const code = stripComments(source);
-  return [...code.matchAll(INLINE_USE_SERVER)].map(
-    (match) => `inline action at line ${lineOf(code, match.index)}`
-  );
+  if (!isExported(statement)) return [];
+  if (ts.isFunctionDeclaration(statement) || ts.isClassDeclaration(statement)) {
+    return [statement.name?.text ?? "default"];
+  }
+  if (ts.isVariableStatement(statement)) {
+    return statement.declarationList.declarations.flatMap((declaration) => bindingNames(declaration.name));
+  }
+  return [];
+};
+
+/** The body of a function that has one as a block: where an inline `"use server"` directive can sit. */
+const blockBodyOf = (node: ts.Node): ts.Block | undefined => {
+  if (
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isArrowFunction(node) ||
+    ts.isMethodDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node) ||
+    ts.isConstructorDeclaration(node)
+  ) {
+    return node.body && ts.isBlock(node.body) ? node.body : undefined;
+  }
+  return undefined;
+};
+
+/** Functions marked `"use server"` in their own body, anywhere in the module, named by the directive's line. */
+const inlineActions = (sourceFile: ts.SourceFile): string[] => {
+  const actions: string[] = [];
+  const visit = (node: ts.Node): void => {
+    const body = blockBodyOf(node);
+    const directive = body && directivesOf(body.statements).find((literal) => literal.text === "use server");
+    if (directive) {
+      const { line } = sourceFile.getLineAndCharacterOfPosition(directive.getStart(sourceFile));
+      actions.push(`inline action at line ${line + 1}`);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  return actions;
+};
+
+/** The server actions a module defines: every export of a `"use server"` module, inline ones anywhere. */
+export const readServerActions = (source: string, fileName = "module.tsx"): string[] => {
+  const sourceFile = parse(source, fileName);
+  if (hasDirective(sourceFile.statements, "use server")) {
+    return sourceFile.statements.flatMap(exportedValueNames);
+  }
+  return inlineActions(sourceFile);
 };
 
 /**
- * Every server action: `next-safe-action` clients and plain exported functions in `"use server"` modules,
- * and functions marked `"use server"` inline (in a server component, say).
+ * Every server action: the exports of `"use server"` modules, and functions marked `"use server"` inline
+ * (in a server component, say). Only files that contain the text are parsed.
  */
 export const countServerActions = (): TServerActionCensus => {
   const actionsByFile = new Map<string, string[]>();
   for (const file of listSourceFiles()) {
-    const names = readServerActions(read(file));
+    const source = read(file);
+    if (!source.includes("use server")) continue;
+    const names = readServerActions(source, file);
     if (names.length > 0) actionsByFile.set(file, names);
   }
   const total = [...actionsByFile.values()].reduce((sum, names) => sum + names.length, 0);
   return { actionsByFile, total };
 };
+
+/** The modules a file imports or re-exports from, by specifier. */
+const moduleSpecifiers = (sourceFile: ts.SourceFile): string[] =>
+  sourceFile.statements.flatMap((statement) =>
+    (ts.isImportDeclaration(statement) || ts.isExportDeclaration(statement)) &&
+    statement.moduleSpecifier &&
+    ts.isStringLiteral(statement.moduleSpecifier)
+      ? [statement.moduleSpecifier.text]
+      : []
+  );
 
 /**
  * Client modules (`"use client"`) that import a server action module. A client module is the frontend; an
@@ -266,12 +339,16 @@ export const countServerActions = (): TServerActionCensus => {
  */
 export const listClientActionImporters = (): string[] => {
   const actionModules = new Set(countServerActions().actionsByFile.keys());
+  if (actionModules.size === 0) return [];
   const importers: string[] = [];
   for (const file of listSourceFiles()) {
     const source = read(file);
-    if (!USE_CLIENT.test(source)) continue;
-    const specifiers = [...source.matchAll(/\bfrom\s+["']([^"']+)["']/g)].map((match) => match[1]);
-    if (specifiers.some((specifier) => resolvesToActionModule(file, specifier, actionModules))) {
+    if (!source.includes("use client")) continue;
+    const sourceFile = parse(source, file);
+    if (!hasDirective(sourceFile.statements, "use client")) continue;
+    if (
+      moduleSpecifiers(sourceFile).some((specifier) => resolvesToActionModule(file, specifier, actionModules))
+    ) {
       importers.push(file);
     }
   }

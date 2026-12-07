@@ -41,7 +41,7 @@ export const getIsStopped = (): boolean => isStopped;
 
 /**
  * Whether the shell understands this message: every protocol-1 shell understands the protocol-1 set, and
- * an optional message goes only to a shell that listed its feature in `start.features` (ADR 0065).
+ * an optional message goes only to a shell that listed its feature in `start.features` (ADR 0069).
  */
 const isUnderstood = (type: string): boolean => {
   if (PROTOCOL_1_MESSAGES.has(type)) return true;

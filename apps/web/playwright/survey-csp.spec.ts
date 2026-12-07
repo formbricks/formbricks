@@ -367,7 +367,7 @@ test.describe("SDK setup under a host CSP", () => {
 
   // Both branches carry a distinct risk: strict hosts must opt out without losing surveys, while
   // hosts permitting prefetch must keep the default load path. Nonced styles apply in both cases. Both
-  // web SDK scripts run them until 7.0 (ADR 0067).
+  // web SDK scripts run them until 7.0 (ADR 0071).
   for (const [strict, sdkScript] of [true, false].flatMap((isStrict) =>
     SDK_SCRIPTS.map((script) => [isStrict, script] as const)
   )) {

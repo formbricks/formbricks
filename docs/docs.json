@@ -456,7 +456,8 @@
                       "self-hosting/upgrade/versions/session-cookie-writes",
                       "self-hosting/upgrade/versions/mcp-access",
                       "self-hosting/upgrade/versions/contact-directories",
-                      "self-hosting/upgrade/versions/dashboard-access-control"
+                      "self-hosting/upgrade/versions/dashboard-access-control",
+                      "self-hosting/upgrade/versions/brand-kits"
                     ]
                   }
                 ]

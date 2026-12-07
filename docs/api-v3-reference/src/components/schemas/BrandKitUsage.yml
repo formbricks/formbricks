@@ -1,0 +1,51 @@
+type: object
+description: >-
+  What still uses a kit, in the `details` of a **409** `brand_kit_in_use` or
+  `brand_kit_availability_in_use`: up to 20 of its surveys and how many there are, the workspaces whose
+  Workspace default kit it is, and whether it is the Organization default kit. For a narrowing, only what
+  the removed workspaces use.
+additionalProperties: false
+required:
+  - surveys
+  - surveyCount
+  - workspaces
+  - isOrganizationDefault
+properties:
+  surveys:
+    type: array
+    maxItems: 20
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - workspaceId
+        - workspaceName
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        workspaceId:
+          type: string
+        workspaceName:
+          type: string
+  surveyCount:
+    type: integer
+    minimum: 0
+  workspaces:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+  isOrganizationDefault:
+    type: boolean

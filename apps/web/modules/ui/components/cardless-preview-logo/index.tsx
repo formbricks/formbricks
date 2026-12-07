@@ -2,28 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import { TLogo } from "@formbricks/types/styling";
+import { type TLogoAlign, getLogoRowClassName } from "@/modules/brand-kits/lib/logo-placement";
 import { ClientLogo } from "@/modules/ui/components/client-logo";
 
 const CARDLESS_PREVIEW_LOGO_SLOT_ID = "formbricks-cardless-preview-logo-slot";
 
 interface CardlessPreviewLogoProps {
-  workspaceLogo: Workspace["logo"];
-  workspaceId: string;
+  workspaceLogo: TLogo | null | undefined;
   surveyLogo?: TLogo | null;
   mountKey?: string | number;
-  onLogoClick?: () => void;
   previewSurvey?: boolean;
+  /** The brand kit's logo placement along the row (ENG-7668). */
+  align?: TLogoAlign;
 }
 
 export const CardlessPreviewLogo = ({
   workspaceLogo,
-  workspaceId,
   surveyLogo,
   mountKey,
-  onLogoClick,
   previewSurvey = true,
+  align = "start",
 }: Readonly<CardlessPreviewLogoProps>) => {
   const [mountNode, setMountNode] = useState<HTMLElement | null>(null);
 
@@ -48,29 +47,16 @@ export const CardlessPreviewLogo = ({
     return null;
   }
 
-  // When the logo is clickable, render it inside a button with a non-linked logo variant to avoid
-  // nesting interactive elements and to keep the action keyboard-accessible.
-  const content = onLogoClick ? (
-    <button type="button" onClick={onLogoClick} className="cursor-pointer text-left">
-      <ClientLogo
-        workspaceLogo={workspaceLogo}
-        workspaceId={workspaceId}
-        surveyLogo={surveyLogo}
-        previewSurvey={previewSurvey}
-        position="inline"
-        disableLinks
-      />
-    </button>
-  ) : (
+  const content = (
     <ClientLogo
       workspaceLogo={workspaceLogo}
-      workspaceId={workspaceId}
       surveyLogo={surveyLogo}
       previewSurvey={previewSurvey}
       position="inline"
-      disableLinks={!previewSurvey}
     />
   );
 
-  return createPortal(content, mountNode);
+  // Every placement sits in the row, top left included: unwrapped, the logo's backdrop stretched across
+  // the whole page as a white bar.
+  return createPortal(<div className={getLogoRowClassName(align)}>{content}</div>, mountNode);
 };

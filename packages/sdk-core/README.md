@@ -26,7 +26,7 @@ the web shell and the web build exchange (page facts, the visit, creatives, the 
 ## The bridge
 
 A shell talks to SDK Core only through JSON strings. The types are in `src/bridge/types.ts`; the rules are
-ADR 0065 (add-only, gated by features).
+ADR 0069 (add-only, gated by features).
 
 ```js
 const core = formbricksSdkCore.createSdkCore({ send: (json) => shell.handle(JSON.parse(json)) });

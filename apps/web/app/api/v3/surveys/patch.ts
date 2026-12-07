@@ -15,6 +15,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { type TV3SurveyWriteReport, toV3CustomCssError } from "@/app/api/v3/lib/custom-css";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 import { getActionClasses, getActionClassesInTransaction } from "@/lib/actionClass/service";
+import type { TAuthorizationActor } from "@/lib/authorization";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
@@ -27,6 +28,8 @@ import {
   SURVEY_WRITE_TRANSACTION_OPTIONS,
   type TSurveyWriteTransaction,
 } from "@/lib/survey/write-transaction";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
+import { assertBrandKitUsable } from "@/modules/brand-kits/lib/kit-use-check";
 import { invalidateCustomCssCaches, resolveCustomCssWrite } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { isAppSurveyBlockedFromPublishing } from "@/modules/ee/creatives/lib/survey-publish";
@@ -294,6 +297,18 @@ export class V3SurveyStaleError extends Error {
   }
 }
 
+/**
+ * ENG-7670: the patch sent back the kit the survey had when it was read, but another save moved the survey
+ * to another kit before this write. The request was fine, so the v3 layer answers 409 and the caller
+ * re-reads and retries: answering 200 would report the kit it asked for as kept while the other one stays.
+ */
+export class V3SurveyBrandKitChangedError extends Error {
+  constructor() {
+    super("The survey's brand kit changed since it was read. Re-read the survey and retry.");
+    this.name = "V3SurveyBrandKitChangedError";
+  }
+}
+
 /** The survey was archived between the authorized read and the write. Same 422 as the pre-write guard. */
 export class V3SurveyArchivedError extends Error {
   constructor() {
@@ -329,11 +344,12 @@ async function resolveUpdateMiss(
   currentSurvey: TSurvey,
   precondition: TV3SurveyWritePrecondition | undefined,
   cause: Error,
-  expectedSegmentId?: string
+  expectedSegmentId?: string,
+  expectedBrandKitId?: string
 ): Promise<Error> {
   const row = await prisma.survey.findFirst({
     where: { id: currentSurvey.id, workspaceId: currentSurvey.workspaceId },
-    select: { updatedAt: true, archivedAt: true, segmentId: true },
+    select: { updatedAt: true, archivedAt: true, segmentId: true, brandKitId: true },
   });
 
   if (!row) {
@@ -348,10 +364,21 @@ async function resolveUpdateMiss(
   if (expectedSegmentId && row.segmentId !== expectedSegmentId) {
     return new V3SurveyTargetingChangedError();
   }
+  if (expectedBrandKitId && row.brandKitId !== expectedBrandKitId) {
+    return new V3SurveyBrandKitChangedError();
+  }
 
   // Live, unarchived, unconditional — and the UPDATE still missed it. Not a state this code can explain.
   return new DatabaseError(cause.message);
 }
+
+/** ENG-7670: the survey's new kit as a relation write; nothing when the patch keeps its kit. */
+const connectBrandKit = (brandKitId: string | undefined): Pick<Prisma.SurveyUpdateInput, "brandKit"> =>
+  brandKitId ? { brandKit: { connect: { id: brandKitId } } } : {};
+
+/** Whether a patch changed what the workspace's cached environment state carries: CSS or the survey's kit. */
+const changesWorkspaceState = (customCss: unknown, brandKitId: string | undefined): boolean =>
+  customCss !== undefined || brandKitId !== undefined;
 
 export async function executeV3SurveyPatch(params: {
   currentSurvey: TSurvey;
@@ -366,6 +393,13 @@ export async function executeV3SurveyPatch(params: {
    * when the CSS actually changed; absent leaves the column untouched.
    */
   customCss?: { stored: TCustomCssStored | null };
+  /** ENG-7670: the brand kit to move the survey to, already checked usable in its workspace. */
+  brandKitId?: string;
+  /**
+   * ENG-7670: the kit the patch sent back unchanged. The write lands only while the survey still has it,
+   * so a save that moved the survey meanwhile answers 409 instead of keeping the other kit.
+   */
+  keptBrandKitId?: string;
   /** Whether the request sent `distribution`, which replaces the stored one whole. */
   replacesDistribution?: boolean;
   /** The survey's organization, when the caller already has it; else it is read from the workspace. */
@@ -388,6 +422,8 @@ export async function executeV3SurveyPatch(params: {
     precondition,
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
     customCss,
+    brandKitId,
+    keptBrandKitId,
     replacesDistribution = false,
     organizationId,
     embeddedFields,
@@ -476,6 +512,7 @@ export async function executeV3SurveyPatch(params: {
     publishOn: normalizedScheduling.publishOn,
     languages: buildSurveyLanguageUpdate(currentSurvey, languages),
     ...(customCss ? { customCss: customCss.stored ?? Prisma.DbNull } : {}),
+    ...connectBrandKit(brandKitId),
   };
 
   // App-only runtime/distribution settings (display scalars, triggers); also yields the segment
@@ -513,6 +550,7 @@ export async function executeV3SurveyPatch(params: {
         // still be on it, or another save moved it after that write and the PATCH would report targeting
         // it no longer has; the miss rolls the segment write back.
         ...(segmentFilterWrite ? { segmentId: segmentFilterWrite.segmentId } : {}),
+        ...(keptBrandKitId ? { brandKitId: keptBrandKitId } : {}),
       },
       data,
       // Narrow: the survey this returns would describe the Embedded Data rows before the reconcile
@@ -531,6 +569,11 @@ export async function executeV3SurveyPatch(params: {
   // — which is what makes the unconditional transaction necessary: a same-statement fast path can
   // no longer be correct. Under a caller's transaction (ENG-6845) that transaction is this one.
   const writeSurvey = async (tx: Prisma.TransactionClient) => {
+    // ADR-0068: the new kit must still be available in the workspace when the write lands; this also
+    // serializes with a save that narrows the kit (`lockBrandKitForUse`).
+    if (brandKitId) {
+      await lockBrandKitForUse(tx, { brandKitId, workspaceId: currentSurvey.workspaceId });
+    }
     if (segmentFilterWrite) {
       await setV3SurveySegmentFilters(
         {
@@ -611,7 +654,8 @@ export async function executeV3SurveyPatch(params: {
         persistedSurvey.blocks
       );
 
-      if (customCss) {
+      // The environment state carries each survey's CSS and its kit's look, so either change drops it.
+      if (changesWorkspaceState(customCss, brandKitId)) {
         await invalidateCustomCssCaches(currentSurvey.workspaceId);
       }
 
@@ -633,7 +677,13 @@ export async function executeV3SurveyPatch(params: {
       // reconcile and trigger writes are `*Many`/`create`, and the re-read runs inside the
       // transaction that just updated the row, so it cannot miss.
       if (error.code === "P2025") {
-        throw await resolveUpdateMiss(currentSurvey, precondition, error, segmentFilterWrite?.segmentId);
+        throw await resolveUpdateMiss(
+          currentSurvey,
+          precondition,
+          error,
+          segmentFilterWrite?.segmentId,
+          keptBrandKitId
+        );
       }
       throw new DatabaseError(error.message);
     }
@@ -711,6 +761,21 @@ function toV3SurveyPreparationError(
   return new V3SurveyReferenceValidationError(invalidParams);
 }
 
+/**
+ * ENG-7670: the kit a patch moves the survey to, or `undefined` when it keeps its kit (none sent, or the
+ * stored one sent back). The new kit must be usable in the survey's workspace (write access there, and the
+ * kit available in it); otherwise `BrandKitNotUsableError`, which answers 404 or 403 like the kit itself.
+ */
+async function resolveV3SurveyBrandKitChange(
+  currentSurvey: TSurvey,
+  requested: string | undefined,
+  actor: TAuthorizationActor | undefined
+): Promise<string | undefined> {
+  if (requested === undefined || requested === currentSurvey.brandKitId) return undefined;
+  await assertBrandKitUsable({ actor, brandKitId: requested, workspaceId: currentSurvey.workspaceId });
+  return requested;
+}
+
 export interface TPatchV3SurveyOptions {
   requestId?: string;
   organizationId?: string;
@@ -723,6 +788,11 @@ export interface TPatchV3SurveyOptions {
   report?: TV3SurveyWriteReport;
   /** Who processing an added or edited `customCss` is charged to (`getV3CustomCssPrincipal`). */
   customCssPrincipal?: string | null;
+  /**
+   * ENG-7670: who is patching, for the brand kit check (ADR-0068). Without one, a patch that changes
+   * `brandKitId` is refused; one that leaves it as stored needs none.
+   */
+  actor?: TAuthorizationActor;
   /**
    * A transaction the caller opened, so the patch lands with the caller's own writes or not at all
    * (ENG-6851: an Update from a Formbricks file writes the survey's references in it). See
@@ -749,6 +819,7 @@ export async function patchV3Survey(
     visibleSurveyWhere = NO_VISIBLE_SURVEYS,
     report,
     customCssPrincipal,
+    actor,
     transaction,
     embeddedFields,
   }: TPatchV3SurveyOptions = {}
@@ -794,6 +865,7 @@ export async function patchV3Survey(
   );
 
   await assertV3SurveyTargetingWritePermission(currentSurvey, preparation.document, organizationId);
+  const brandKitId = await resolveV3SurveyBrandKitChange(currentSurvey, preparation.brandKitId, actor);
   const customCss = await resolveV3SurveyPatchCustomCss(
     currentSurvey,
     preparation.document,
@@ -809,6 +881,10 @@ export async function patchV3Survey(
     precondition: effectivePrecondition,
     visibleSurveyWhere,
     ...(customCss.changed ? { customCss: { stored: customCss.stored } } : {}),
+    ...(brandKitId ? { brandKitId } : {}),
+    ...(preparation.brandKitId !== undefined && preparation.brandKitId === currentSurvey.brandKitId
+      ? { keptBrandKitId: preparation.brandKitId }
+      : {}),
     replacesDistribution: typeof input === "object" && input !== null && "distribution" in input,
     organizationId,
     embeddedFields,

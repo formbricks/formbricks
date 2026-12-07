@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { z } from "zod";
 import { type TApiResponse } from "./api-client.ts";
 
-// What mobile shells download (ADR 0066): the manifest at /js/sdk/mobile.json names each SDK Core copy
+// What mobile shells download (ADR 0070): the manifest at /js/sdk/mobile.json names each SDK Core copy
 // by its SHA-256, and a shell runs a copy only when its bytes match.
 
 // SDK Core's publish step writes this shape (packages/sdk-core/src/publish/publish-mobile-file.ts); a test

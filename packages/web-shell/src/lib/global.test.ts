@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { claimFormbricksGlobal } from "@/lib/global";
 
-// Who owns `window.formbricks` when two Formbricks scripts load on one page (ADR 0067). The whole-file
+// Who owns `window.formbricks` when two Formbricks scripts load on one page (ADR 0071). The whole-file
 // version with the real old JS Core is `src/both-scripts.test.ts`.
 
 const shellApi = { setup: () => Promise.resolve() };

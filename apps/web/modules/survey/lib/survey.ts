@@ -15,6 +15,8 @@ export const selectSurvey = {
   name: true,
   type: true,
   workspaceId: true,
+  // ENG-7663: the editor's Styling tab picks the survey's kit, and its save sends it back.
+  brandKitId: true,
   createdBy: true,
   // ENG-3282: part of TSurvey, so the editor's client-side ZSurvey check needs them on the row.
   visibility: true,

@@ -14,7 +14,7 @@ import {
 
 /*
  * The real files, on real (jsdom) pages: `/js/sdk/web.umd.cjs` as this package builds it, and the old JS
- * Core's `/js/formbricks.umd.cjs` from its sources. ADR 0067: both scripts share `formbricks-js` until 7.0,
+ * Core's `/js/formbricks.umd.cjs` from its sources. ADR 0071: both scripts share `formbricks-js` until 7.0,
  * and when both load on one page, the web shell wins when it can and two copies never run together.
  */
 
@@ -198,7 +198,7 @@ describe("formbricks-js goes both ways between the old JS Core and the web shell
 /*
  * The web shell saves the workspace as SDK Core got it, without the Old SDK rule's filter. The old JS Core
  * reuses a saved workspace that hasn't expired and fails on a value it doesn't know, so the web shell
- * saves `workspace.expiresAt` as long past and keeps the real expiry where only it looks (ADR 0067).
+ * saves `workspace.expiresAt` as long past and keeps the real expiry where only it looks (ADR 0071).
  */
 describe("a workspace the web shell saved is never reused by the old JS Core", () => {
   type TSavedWorkspace = { workspace: { expiresAt: string; data: { surveys: { id: string }[] } } };

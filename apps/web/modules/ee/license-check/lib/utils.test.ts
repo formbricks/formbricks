@@ -27,6 +27,7 @@ import {
   getIsSsoEnabled,
   getIsTwoFactorAuthEnabled,
   getIsWorkflowsEnabled,
+  getMultipleBrandKitsPermission,
   getOrganizationWorkspacesLimit,
   getRemoveBrandingPermission,
   getWhiteLabelPermission,
@@ -225,6 +226,37 @@ describe("License Utils", () => {
       vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(false);
 
       await expect(getCustomCssPermission("org_1")).resolves.toBe(false);
+    });
+  });
+
+  describe("getMultipleBrandKitsPermission", () => {
+    test("needs an active Enterprise licence on self-hosted", async () => {
+      vi.mocked(constants).IS_FORMBRICKS_CLOUD = false;
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValueOnce({
+        ...defaultEntitlementsContext,
+        source: "self_hosted_license",
+        licenseActive: true,
+        licenseStatus: "active",
+      });
+      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
+
+      vi.mocked(getOrganizationEntitlementsContext).mockResolvedValueOnce({
+        ...defaultEntitlementsContext,
+        source: "self_hosted_license",
+        licenseActive: false,
+        licenseStatus: "no-license",
+      });
+      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
+    });
+
+    test("needs the Scale plan on cloud, read from its custom-css entitlement", async () => {
+      vi.mocked(constants).IS_FORMBRICKS_CLOUD = true;
+      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(true);
+      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(true);
+      expect(hasOrganizationEntitlementWithLicenseGuard).toHaveBeenCalledWith("org_1", "custom-css");
+
+      vi.mocked(hasOrganizationEntitlementWithLicenseGuard).mockResolvedValueOnce(false);
+      await expect(getMultipleBrandKitsPermission("org_1")).resolves.toBe(false);
     });
   });
 

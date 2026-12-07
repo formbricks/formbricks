@@ -317,6 +317,10 @@ export function serializeV3SurveyResource(
     // ENG-3641: editable source for authorized readers. Compiled output and the processor version are
     // internal and go only to respondents, through the delivery path.
     customCss: toCustomCssSource(survey.customCss),
+    // ENG-7670: the survey's brand kit, its look. Writable through POST and PATCH. Every stored survey
+    // has one (NOT NULL); a survey object built without it leaves the key out rather than send `null`,
+    // which a PATCH round trip would refuse.
+    ...(survey.brandKitId ? { brandKitId: survey.brandKitId } : {}),
   };
 }
 

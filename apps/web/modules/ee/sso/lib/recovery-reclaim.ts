@@ -6,7 +6,7 @@ import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { finishRevokedMcpGrants, revokeAllUserOAuthGrants } from "@/modules/auth/lib/mcp-grant-revocation";
 import { revokeUserSessionsExcept } from "@/modules/auth/lib/session-revocation";
-import { sendSsoRecoveryFactorsRemovedEmail } from "@/modules/email";
+import { sendSsoRecoveryFactorsRemovedEmail } from "@/modules/email/lib/account-security-emails";
 import type { TMcpGrantAuditRecord } from "@/modules/mcp/grant-audit";
 import { TSsoLookupUser } from "./account-linking";
 
@@ -17,7 +17,7 @@ export type TReclaimOutcome = {
   twoFactorRowsRemoved: number;
   /**
    * Whether THIS transaction flipped the legacy `User.twoFactorEnabled` latch. 2FA lives in two stores and the
-   * strip clears both, but a user who enrolled before the backfill shim landed has only the legacy
+   * strip clears both, but a user who enrolled before the ENG-1824 bridge landed has only the legacy
    * columns — no `TwoFactor` row for `twoFactorRowsRemoved` to count. Reporting the row count alone
    * would tell that user, and the audit trail, that their second factor was left alone.
    */
@@ -51,9 +51,9 @@ export type TReclaimOutcome = {
  * A mitigation that reads as present and does nothing is worse than none; write BOTH stores.
  *
  * The legacy `User` nulls are therefore kept deliberately, not left as dead code:
- * `better-auth-two-factor-backfill.ts` re-materialises a `TwoFactor` row from
- * `twoFactorEnabled && twoFactorSecret` on every successful credential sign-in, so dropping them would let
- * a later sign-in re-arm the attacker's factor. Both halves together disarm it twice.
+ * the verify hooks' fallback (`legacy-two-factor-copy.ts`, and the 6.3 data migration before it)
+ * inserts a `TwoFactor` row from `twoFactorEnabled && twoFactorSecret` when the row is missing, so dropping
+ * them would let a later sign-in re-arm the attacker's factor. Both halves together disarm it twice.
  *
  * Two deliberate shapes worth not "simplifying":
  *
@@ -116,7 +116,7 @@ export const reclaimUnverifiedLocalAuthIfNeeded = async ({
   //
   // For them a first-time SSO sign-in runs recovery and permanently removes their second factor: the
   // `TwoFactor` row goes, and the legacy `twoFactorEnabled`/`twoFactorSecret` nulls below (kept
-  // deliberately, so the backfill shim cannot re-arm an attacker's factor) are exactly what stop it
+  // deliberately, so the legacy 2FA copy cannot re-arm an attacker's factor) are exactly what stop it
   // being re-armed for a legitimate owner either. They can recover the password via
   // the password-reset request, and then hold a one-factor account where two were enrolled, without being
   // told. Correct for a squatter, a silent downgrade for the owner.
@@ -132,15 +132,17 @@ export const reclaimUnverifiedLocalAuthIfNeeded = async ({
   // Sequential, not `Promise.all`: an interactive transaction is bound to a single connection, so
   // parallel writes on `tx` buy nothing here and only risk interleaving.
   //
-  // The legacy columns: the 2FA pair is load-bearing (see the backfill note above); `password` is a no-op
+  // The legacy columns: the 2FA pair is load-bearing (see the legacy-copy note above); `password` is a no-op
   // for post-cutover users and kept only so a pre-cutover row cannot survive here.
   // The latch is flipped by its own filtered write so the count reflects what THIS transaction
-  // changed. `user` was read before the transaction opened, and recoveries are deliberately not
-  // locked against each other, so deriving the flag from that stale read lets two concurrent
-  // recoveries both report they disarmed a factor only one of them touched — a duplicate mail and a
-  // false audit record. The unconditional nulls below still run for everyone: a secret left at rest
-  // on an account that changed hands is the thing the strip exists to prevent, and filtering those
-  // on the latch would skip an account whose `twoFactorEnabled` was already false.
+  // changed. Only `emailVerified` comes from the user row `completeSsoRecovery` locks FOR UPDATE; the
+  // rest of `user` was read before the transaction opened. A second recovery waits on that lock and finds
+  // the address verified, so it never gets here, but anything else that clears the latch in between (the
+  // owner turning 2FA off) leaves the stale read saying it is up, and deriving the flag from it would
+  // report — and mail about — a factor this recovery did not remove. The unconditional nulls below still
+  // run for everyone: a secret left at rest on an account that changed hands is the thing the strip
+  // exists to prevent, and filtering those on the latch would skip an account whose `twoFactorEnabled`
+  // was already false.
   const legacyTwoFactorRows = await tx.user.updateMany({
     where: { id: user.id, twoFactorEnabled: true },
     data: { twoFactorEnabled: false },
@@ -234,10 +236,14 @@ export const settleReclaimedCredentials = async (
   return sessionsRevoked;
 };
 
+/**
+ * Mail the account holder what the recovery removed, if it removed anything. Returns whether that mail
+ * was due, sent or not, so the caller sends the plain "sign-in added" notice only when it wasn't (ENG-7420).
+ */
 export const notifyRemovedFactors = async (
   user: Pick<TSsoLookupUser, "id" | "email" | "locale">,
   reclaimed: TReclaimOutcome
-): Promise<void> => {
+): Promise<boolean> => {
   // The strip is correct for a squatter and a silent security downgrade for the owner — and on a
   // default self-hosted install, where verification blocks nothing, the owner is the likelier of the
   // two. Nothing here can distinguish them, so the answer is to say what happened rather than to
@@ -255,7 +261,8 @@ export const notifyRemovedFactors = async (
   // For a legitimate owner this is the line with a blast radius: integrations they built stop working,
   // so the mail has to say so even when neither sign-in factor was set (ENG-2634).
   const apiKeysRemoved = Boolean(reclaimed && reclaimed.apiKeysRevoked > 0);
-  if (passwordRemoved || twoFactorRemoved || apiKeysRemoved) {
+  const due = passwordRemoved || twoFactorRemoved || apiKeysRemoved;
+  if (due) {
     try {
       const sent = await sendSsoRecoveryFactorsRemovedEmail({
         email: user.email,
@@ -280,6 +287,7 @@ export const notifyRemovedFactors = async (
       );
     }
   }
+  return due;
 };
 
 /**

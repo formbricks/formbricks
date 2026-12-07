@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { fromStoredValue, toStoredValue } from "@/lib/storage";
 
-// The expiry swap behind `formbricks-js` (ADR 0067); the whole-file version with the real old JS Core is
+// The expiry swap behind `formbricks-js` (ADR 0071); the whole-file version with the real old JS Core is
 // `src/both-scripts.test.ts`.
 
 const REAL_EXPIRY = "2030-01-01T00:00:00.000Z";

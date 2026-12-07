@@ -499,9 +499,9 @@ describe("storage service", () => {
 
       expect(result).toEqual(mockSuccessResult);
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(3);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-789");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-789", { keep: undefined });
     });
 
     test("should return error if any prefix deletion fails", async () => {
@@ -538,9 +538,19 @@ describe("storage service", () => {
       await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: "env-123" });
 
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(2);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep: undefined });
       expect(logger.error).not.toHaveBeenCalled();
+    });
+
+    test("keeps the files a surviving brand kit still shows, under both prefixes", async () => {
+      vi.mocked(deleteFilesByPrefix).mockResolvedValue(mockSuccessResult);
+      const keep = new Set(["ws-456/public/logo.png", "env-123/public/old.png"]);
+
+      await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: "env-123" }, keep);
+
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep });
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("env-123", { keep });
     });
 
     test.each([
@@ -552,7 +562,7 @@ describe("storage service", () => {
       await deleteWorkspaceFilesBestEffort({ id: "ws-456", legacyEnvironmentId: legacyId });
 
       expect(deleteFilesByPrefix).toHaveBeenCalledTimes(1);
-      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456");
+      expect(deleteFilesByPrefix).toHaveBeenCalledWith("ws-456", { keep: undefined });
     });
 
     test("should log and report failure when the storage call returns an error", async () => {

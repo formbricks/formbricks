@@ -1,0 +1,16 @@
+description: >-
+  Not Found — no such brand kit, or a kit of an organization the caller is not in (an API key reaches
+  only its own organization). Both answer the same, so kit ids can't be probed.
+headers:
+  X-Request-Id:
+    schema:
+      type: string
+    description: Request correlation ID
+  Cache-Control:
+    schema:
+      type: string
+    example: private, no-store
+content:
+  application/problem+json:
+    schema:
+      $ref: ../schemas/Problem.yml

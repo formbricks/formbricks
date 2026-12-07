@@ -508,7 +508,18 @@ paths:
     get:
       operationId: getResponses
       summary: Get responses
-      description: Gets responses from the database.
+      description: >-
+        Gets responses from the database, ordered by `sortBy` and then by `id`
+        in the same direction, so pages never overlap when timestamps tie.
+
+
+        By default `meta.total` counts the responses the filter matches below
+        10,000 exactly (`meta.totalRelation` is `eq`). At 10,000 or more it
+        reports 10,000 and `meta.totalRelation` is `gte`. Pass
+        `precision=exact` with `surveyId` or `contactId` to count every match;
+        that always reports `eq`.
+        To read every page, keep increasing `skip` until a page returns fewer
+        than `limit` responses rather than stopping at `meta.total`.
       tags:
         - Management API - Responses
       parameters:
@@ -578,6 +589,20 @@ paths:
           name: contactId
           schema:
             type: string
+        - in: query
+          name: precision
+          description: How `meta.total` is counted. `capped` stops at 10,000 and sets
+            `meta.totalRelation` to `gte` when it gets there. `exact` always
+            counts every match and requires `surveyId` or `contactId`.
+          schema:
+            type: string
+            enum:
+              - capped
+              - exact
+            default: capped
+            description: How `meta.total` is counted. `capped` stops at 10,000 and sets
+              `meta.totalRelation` to `gte` when it gets there. `exact` always
+              counts every match and requires `surveyId` or `contactId`.
       responses:
         "200":
           description: Responses retrieved successfully.
@@ -724,10 +749,23 @@ paths:
                     properties:
                       total:
                         type: number
+                        description: Responses matching the filter. With `precision=capped`
+                          (the default), counted up to 10,000 and a lower bound when
+                          `totalRelation` is `gte`; with `precision=exact`, every match.
                       limit:
                         type: number
                       offset:
                         type: number
+                      totalRelation:
+                        type: string
+                        enum:
+                          - eq
+                          - gte
+                        description: "`eq` when `total` is exact, `gte` when the count
+                          stopped at 10,000."
+                    required:
+                      - total
+                      - totalRelation
     post:
       operationId: createResponse
       summary: Create a response
@@ -5637,11 +5675,15 @@ components:
                 - string
                 - "null"
               pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+              deprecated: true
+              description: Deprecated. No survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.
             highlightBorderColor:
               type:
                 - string
                 - "null"
               pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+              deprecated: true
+              description: Deprecated. No survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.
             placement:
               type:
                 - string
@@ -5685,6 +5727,8 @@ components:
                     - string
                     - "null"
                   pattern: ^#(?:[A-Fa-f0-9]{6}|[A-Fa-f0-9]{3})$
+                  deprecated: true
+                  description: Deprecated. No survey reads the dark variant of the brand color. Still accepted and stored; a later release removes it.
               required:
                 - light
             inputBorderColor:
@@ -5751,6 +5795,8 @@ components:
               type:
                 - boolean
                 - "null"
+              deprecated: true
+              description: Deprecated. Dark mode follows the host page's appearance (`formbricks.setAppearance`). Still accepted and stored; a later release removes it.
             roundness:
               type:
                 - number

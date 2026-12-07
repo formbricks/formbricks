@@ -5,6 +5,8 @@ import { BOOT_WATCHDOG_SCRIPT } from "@/modules/survey/link/lib/boot-recovery";
  * it listens before Next's chunks can run. It does nothing outside `/s/`. The page's CSP runs it only with
  * the request's nonce.
  */
+// Build-time constant script, run only with the request's nonce.
+// nosemgrep: javascript.react.dangerouslysetinnerhtml
 export const LinkSurveyBootWatchdogScript = ({ nonce }: { readonly nonce: string | undefined }) => (
   <script nonce={nonce} dangerouslySetInnerHTML={{ __html: BOOT_WATCHDOG_SCRIPT }} />
 );

@@ -1,7 +1,7 @@
 # Conformance script
 
 A fake SDK Core that every mobile shell runs in its real engine, to prove it follows the bridge contract
-(spec section 3, ADR 0065). It speaks the real bridge (`receive` / `send`) but, instead of targeting
+(spec section 3, ADR 0069). It speaks the real bridge (`receive` / `send`) but, instead of targeting
 surveys, it runs scripted checks against the shell and reports one pass or fail per check. A shell bug
 then shows up as a failing check, not as different surveys.
 

@@ -16,9 +16,12 @@ import { getTranslate } from "@/lingodotdev/server";
 import {
   getIsAISmartToolsEnabled,
   getIsMultiOrgEnabled,
+  getRemoveBrandingPermission,
   getWhiteLabelPermission,
 } from "@/modules/ee/license-check/lib/utils";
 import { EmailCustomizationSettings } from "@/modules/ee/whitelabel/email-customization/components/email-customization-settings";
+import { BrandingSettingsCard } from "@/modules/ee/whitelabel/remove-branding/components/branding-settings-card";
+import { getOrganizationBranding } from "@/modules/ee/whitelabel/remove-branding/lib/organization";
 import { getOrganizationAuth } from "@/modules/organization/lib/utils";
 import { getSettingsLayoutData } from "@/modules/settings/lib/navigation-data";
 import { redirectBillingRoleFromRestrictedOrgSettings } from "@/modules/settings/lib/redirect-billing-role";
@@ -40,10 +43,19 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
 
   const user = session?.user?.id ? await getUser(session.user.id) : null;
 
-  const [isMultiOrgEnabled, hasWhiteLabelPermission, hasAIPermission, layoutData] = await Promise.all([
+  const [
+    isMultiOrgEnabled,
+    hasWhiteLabelPermission,
+    hasAIPermission,
+    canRemoveBranding,
+    branding,
+    layoutData,
+  ] = await Promise.all([
     getIsMultiOrgEnabled(),
     getWhiteLabelPermission(organization.id),
     getIsAISmartToolsEnabled(organization.id),
+    getRemoveBrandingPermission(organization.id),
+    getOrganizationBranding(organization.id),
     getSettingsLayoutData(session.user.id, organization.id),
   ]);
 
@@ -90,6 +102,14 @@ const Page = async (props: Readonly<{ params: Promise<{ organizationId: string }
         isStorageConfigured={IS_STORAGE_CONFIGURED}
         enterpriseLicenseRequestFormUrl={ENTERPRISE_LICENSE_REQUEST_FORM_URL}
       />
+      {branding && (
+        <BrandingSettingsCard
+          canRemoveBranding={canRemoveBranding}
+          organizationId={organization.id}
+          branding={branding}
+          isReadOnly={!isOwnerOrManager}
+        />
+      )}
       {isMultiOrgEnabled && (
         <>
           <SettingsCard

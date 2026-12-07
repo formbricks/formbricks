@@ -147,6 +147,8 @@ export function BlockConditional({
   // Ref to collect TTC values synchronously (state updates are async)
   const ttcCollectorRef = useRef<TResponseTtc>({});
   const autoProgressingInFlightRef = useRef(false);
+  // Mirrors the ref for rendering: Next stays hidden while a pick is submitting.
+  const [isAutoProgressing, setIsAutoProgressing] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
   // A follow-up an answer on this page just revealed is scrolled into view (ENG-6931), above the
@@ -241,7 +243,8 @@ export function BlockConditional({
   const shouldHideSubmitButton = shouldHideSubmitButtonForAutoProgress(
     block.elements,
     isAutoProgressingEnabled,
-    value
+    value,
+    isAutoProgressing
   );
 
   // Handle change for an individual element
@@ -281,6 +284,7 @@ export function BlockConditional({
       })
     ) {
       autoProgressingInFlightRef.current = true;
+      setIsAutoProgressing(true);
       // The selection is committed and the card is about to leave: drop focus now so
       // the focus ring doesn't linger on the answered option during the submit delay
       // (it read as a flashing ring). The next card focuses its first control on mount.
@@ -293,6 +297,7 @@ export function BlockConditional({
           onSubmit(blockResponses, blockTtc);
         } finally {
           autoProgressingInFlightRef.current = false;
+          setIsAutoProgressing(false);
         }
       }, AUTO_PROGRESS_SUBMIT_DELAY_MS);
     }

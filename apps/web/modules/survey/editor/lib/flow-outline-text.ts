@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import { RESERVED_FIELD_CATALOG, getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
-import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TExpression } from "@formbricks/types/surveys/expressions";
@@ -16,13 +15,13 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { isConditionGroup } from "@/lib/surveyLogic/utils";
 import { formatStoredDateValue } from "@/lib/utils/datetime";
-import { recallToHeadline } from "@/lib/utils/recall";
 import { getBlockDisplayName } from "@/modules/survey/editor/lib/blocks";
 import {
   formatFormula,
   getFormulaReferences,
   segmentFormulaText,
 } from "@/modules/survey/editor/lib/expression-formula";
+import { getFlowElementName, getHeadlineText } from "@/modules/survey/editor/lib/flow-element-name";
 import { CALCULATE_SYMBOLS } from "@/modules/survey/editor/lib/operator-symbols";
 import {
   type TFlowTextPart,
@@ -31,7 +30,6 @@ import {
 } from "@/modules/survey/editor/lib/reference-chips";
 import { getConditionOperatorOptions } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
-import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 
 /**
  * The one-line summaries the Flow tab shows on a collapsed rule row ("If “services” is empty →
@@ -84,10 +82,10 @@ const fieldChip = (survey: TSurvey, storageKey: string, plainPrefix = ""): TFlow
   };
 };
 
-/** A question as a chip with its type icon and code; plain, its code in quotes. */
+/** A question as a chip with its type icon and code (a CTA's headline); plain, that name in quotes. */
 const questionChip = (survey: TSurvey, elementId: string): TFlowTextPart => {
   const element = findElement(survey, elementId);
-  const label = element ? getElementBadgeText(element) : elementId;
+  const label = element ? getFlowElementName(element, survey) : elementId;
   return {
     kind: "reference",
     chip: { kind: "question", label, ...(element ? { elementType: element.type } : { missing: true }) },
@@ -245,10 +243,6 @@ export const describeConditionGroup = (
   format: TFlowTextFormat = {}
 ): string => toPlainText(describeConditionGroupParts(group, survey, t, format));
 
-/** A question's or ending's text as plain words, with recalled answers shown by name. */
-export const getHeadlineText = (headline: TI18nString | undefined, survey: TSurvey): string =>
-  headline ? getTextContent(recallToHeadline(headline, survey, false, "default").default ?? "") : "";
-
 export const getEndingLabel = (ending: TSurveyEnding, survey: TSurvey, t: TFunction): string => {
   if (ending.type === "redirectToUrl") {
     return ending.label || ending.url || t("workspace.surveys.edit.redirect_thank_you_card");
@@ -263,6 +257,8 @@ export type TFlowActionText =
   | { kind: "calculate"; label: string }
   /** ENG-6933: names nothing, so the row reads "Mark as low quality". */
   | { kind: "markLowQuality"; label: string }
+  /** ENG-7437: `label` is the question, `answer` what it opens with. */
+  | { kind: "preselectAnswer"; label: string; answer: string }
   | { kind: "unknown"; label: string };
 
 /** A formula in the formula box's text form, its references as chips (ENG-6950). */
@@ -325,6 +321,25 @@ const describeCalculateParts = (
 };
 
 /**
+ * What a Pre-select answer action puts in its question (ENG-7437), as the creator wrote it: the
+ * options' labels in the survey's default language, or the value. "…" while nothing is picked.
+ */
+const describePreselectedAnswer = (
+  action: Extract<TSurveyBlockLogicAction, { objective: "preselectAnswer" }>,
+  survey: TSurvey
+): string => {
+  if (action.value.type === "static") return action.value.value === "" ? "…" : quote(action.value.value);
+  const element = findElement(survey, action.target);
+  const choices = element && "choices" in element ? (element.choices ?? []) : [];
+  const labels = action.value.choiceIds.map((choiceId) => {
+    const choice = choices.find((item) => item.id === choiceId);
+    const label = choice && "label" in choice ? getLocalizedValue(choice.label, "default") : "";
+    return quote(getTextContent(label) || choiceId);
+  });
+  return labels.length > 0 ? labels.join(", ") : "…";
+};
+
+/**
  * Splits a sentence around the placeholders its translation holds, for chips in their place: `SLOT`
  * for `fill`, and `VALUE_SLOT` for `valueFill` when the sentence has a second one.
  */
@@ -370,6 +385,12 @@ export const describeFirstStepParts = (
       ]);
     case "calculate":
       return describeCalculateParts(action, survey, t, format);
+    case "preselectAnswer":
+      return fillSentence(
+        t("workspace.surveys.edit.flow.preselect_answer_in", { answer: VALUE_SLOT, question: SLOT }),
+        [questionChip(survey, action.target)],
+        [text(describePreselectedAnswer(action, survey))]
+      );
     default:
       return [text(getActionPlainText(describeAction(action, survey, t, format), t))];
   }
@@ -407,6 +428,12 @@ export const describeAction = (
       return { kind: "calculate", label: toPlainText(describeCalculateParts(action, survey, t, format)) };
     case "markLowQuality":
       return { kind: "markLowQuality", label: "" };
+    case "preselectAnswer":
+      return {
+        kind: "preselectAnswer",
+        label: toPlainText([questionChip(survey, action.target)]),
+        answer: describePreselectedAnswer(action, survey),
+      };
     default: {
       // An objective this editor doesn't know yet, from a newer survey: named as it is stored.
       const { objective } = action as { objective?: unknown };
@@ -456,6 +483,11 @@ export const getActionPlainText = (action: TFlowActionText, t: TFunction): strin
       return t("workspace.surveys.edit.flow.require_answer_to", { question: action.label });
     case "markLowQuality":
       return t("workspace.surveys.edit.mark_as_low_quality");
+    case "preselectAnswer":
+      return t("workspace.surveys.edit.flow.preselect_answer_in", {
+        answer: action.answer,
+        question: action.label,
+      });
     default:
       return action.label;
   }

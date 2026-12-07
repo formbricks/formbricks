@@ -98,6 +98,7 @@ const loadRegistrations = async (): Promise<TRegistration[]> => {
   (await import("./audience")).registerAudienceTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./brand-kits")).registerBrandKitTools(server);
   return registrations;
 };
 

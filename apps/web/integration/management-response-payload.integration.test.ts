@@ -4,6 +4,7 @@ import { ZResponse } from "@formbricks/database/zod/responses";
 import { ZResponse as ZV1Response } from "@formbricks/types/responses";
 import { resetDb } from "@/integration/reset-db";
 import { getResponse as getV1Response } from "@/lib/response/service";
+import { API_KEY_SURVEY_ACTOR } from "@/lib/survey/visibility/api-key";
 import {
   getResponse,
   getResponseForPipeline,
@@ -114,7 +115,7 @@ describe("what the management APIs serve for a response", () => {
   test("v2 list serves exactly the keys the v2 OpenAPI schema documents", async () => {
     const { workspaceId } = await seedResponse();
 
-    const result = await getResponses([workspaceId], ZGetResponsesFilter.parse({}));
+    const result = await getResponses([workspaceId], ZGetResponsesFilter.parse({}), API_KEY_SURVEY_ACTOR);
 
     expect(result.ok).toBe(true);
     if (!result.ok) return;

@@ -9,7 +9,7 @@ const PROXY_HINT =
   "the image was built without SDK Core, or the proxy blocks /js/*; on split domains forward /js/* on PUBLIC_URL";
 
 // Mobile SDKs read the manifest, download the file it names and run it only if the bytes match its
-// SHA-256. Without both, every mobile app keeps running its bundled copy (ADR 0066).
+// SHA-256. Without both, every mobile app keeps running its bundled copy (ADR 0070).
 test("SDK Core manifest and mobile file are served", async ({ api, config }) => {
   const manifestUrl = `${config.publicUrl}${MANIFEST_PATH}`;
   const manifest = readMobileManifest(

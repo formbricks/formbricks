@@ -226,7 +226,7 @@ export const checkHttp = async (session: TSession, appUrl: string): Promise<TChe
 };
 
 // ---------------------------------------------------------------------------------------------------
-// Add-only rules (ADR 0065): unknown messages and fields are ignored.
+// Add-only rules (ADR 0069): unknown messages and fields are ignored.
 // ---------------------------------------------------------------------------------------------------
 
 export const checkUnknownMessages = async (session: TSession, appUrl: string): Promise<TCheckResult> => {

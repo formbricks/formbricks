@@ -132,7 +132,7 @@ const buildHostPage = (appUrl: string, scriptPath: string): string => `<!doctype
   </body>
 </html>`;
 
-// Both web SDK scripts until 7.0 (ADR 0067): the old JS Core and the web shell.
+// Both web SDK scripts until 7.0 (ADR 0071): the old JS Core and the web shell.
 for (const sdkScript of SDK_SCRIPTS) {
   test.describe(`App survey widget does not block the host page (${sdkScript.name})`, () => {
     let server: http.Server;

@@ -10,6 +10,7 @@ import "server-only";
  */
 export const AUTHORIZATION_PERMISSION_MAP = {
   apiKey: ["read", "manage"],
+  brandKit: ["manage"],
   organization: [
     "read",
     "write",

@@ -26,9 +26,11 @@ import { ZAllowedFileExtension } from "../storage";
 import { ZBaseStyling } from "../styling";
 import { ZLanguage } from "../workspace";
 import {
+  type TActionPreselectAnswer,
   type TSurveyBlock,
   type TSurveyBlockLogicAction,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
   ZSurveyBlockLogic,
   ZSurveyBlocks,
 } from "./blocks";
@@ -79,6 +81,7 @@ import {
 } from "./logic";
 import { type TFindMatrix, findUnknownMatrixIds, isMatrixRowCondition } from "./matrix-conditions";
 import { OPTION_LIST_NAMES } from "./not-shown";
+import { getPreselectAnswerValueIssue } from "./preselect-answer";
 import { getOptionLists } from "./show-if";
 import { validateStartLogic } from "./start-logic-validation";
 import {
@@ -301,9 +304,16 @@ export const ZSurveySlug = z
 
 export type TSurveySlug = z.infer<typeof ZSurveySlug>;
 
+/** Read nowhere since per-survey styling replaced them (ENG-7488); a later release removes them. */
+const deprecatedWorkspaceOverwrite = {
+  deprecated: true,
+  description:
+    "Deprecated: no survey reads it; use the survey's styling or its brand kit. Still accepted and stored; a later release removes it.",
+};
+
 export const ZSurveyWorkspaceOverwrites = z.object({
-  brandColor: ZColor.nullish(),
-  highlightBorderColor: ZColor.nullish(),
+  brandColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
+  highlightBorderColor: ZColor.nullish().meta(deprecatedWorkspaceOverwrite),
   placement: ZPlacement.nullish(),
   clickOutsideClose: z.boolean().nullish(),
   overlay: ZOverlay.nullish(),
@@ -355,6 +365,7 @@ export const ZSurveyRecaptcha = z
 
 export type TSurveyRecaptcha = z.infer<typeof ZSurveyRecaptcha>;
 
+// oxlint-disable-next-line formbricks/no-loose-schema -- extra keys stay inside the `metadata` JSON value, never write data.
 export const ZSurveyMetadata = z
   .object({
     title: ZI18nString.optional(),
@@ -462,12 +473,14 @@ const ZActionJumpToQuestion = ZActionBase.extend({
  */
 export type TActionJumpToQuestion = z.infer<typeof ZActionJumpToQuestion>;
 
-// `markLowQuality` (ENG-6933) is carried as it is, so the v1 questions view round-trips a block rule using it.
+// `markLowQuality` (ENG-6933) and `preselectAnswer` (ENG-7437) are carried as they are, so the v1
+// questions view round-trips a block rule using them.
 export const ZSurveyLogicAction = z.union([
   ZActionCalculate,
   ZActionRequireAnswer,
   ZActionJumpToQuestion,
   ZActionMarkLowQuality,
+  ZActionPreselectAnswer,
 ]);
 
 export type TSurveyLogicAction = z.infer<typeof ZSurveyLogicAction>;
@@ -1003,6 +1016,10 @@ export const ZSurveyBase = z.object({
   visibilityProjectedVersion: z.number().int(),
   visibilityChangedAt: z.date().nullable(),
   visibilityChangedById: z.string().nullable(),
+  // ADR-0067: the survey's brand kit. Optional because surveys built in memory (templates, previews) have
+  // none yet; the database gives every stored survey one. A save that changes it checks the kit can be
+  // used in the survey's workspace (ADR-0068); a create never sets it (the workspace default applies).
+  brandKitId: z.cuid2().optional(),
   status: ZSurveyStatus,
   displayOption: ZSurveyDisplayOption,
   autoClose: z.number().nullable(),
@@ -4219,6 +4236,44 @@ const validateBlockRequireAnswerAction = (
   return undefined;
 };
 
+/**
+ * Pre-select answer (ENG-7437) must target a question in a later block, as Require answer does: the
+ * rule runs when its block is submitted, so a question on this page or an earlier one has had its
+ * chance. The value must fit the question (`getPreselectAnswerValueIssue`).
+ */
+const validateBlockPreselectAnswerAction = (
+  ctx: TBlockActionContext,
+  action: TActionPreselectAnswer,
+  actionIndex: number
+): z.core.$ZodIssue | undefined => {
+  const { blockIndex, logicIndex, allElements } = ctx;
+  const path = ["blocks", blockIndex, "logic", logicIndex, "actions", actionIndex];
+  const rule = `rule ${String(logicIndex + 1)} of block ${String(blockIndex + 1)}`;
+  const targetElementInfo = allElements.get(action.target);
+
+  if (!targetElementInfo) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Element ID ${action.target} does not exist for the pre-select answer action in ${rule}`,
+      path: [...path, "target"],
+    };
+  }
+
+  if (targetElementInfo.block <= blockIndex) {
+    return {
+      code: "custom",
+      message: `Conditional Logic: Pre-select answer in ${rule} must target a question in a later block; ${action.target} is in block ${String(targetElementInfo.block + 1)}.`,
+      path: [...path, "target"],
+    };
+  }
+
+  const valueIssue = getPreselectAnswerValueIssue(targetElementInfo.data, action.value);
+  if (valueIssue) {
+    return { code: "custom", message: `Conditional Logic: ${valueIssue}`, path: [...path, "value"] };
+  }
+  return undefined;
+};
+
 /** A jump must go to a block or an ending that exists, and not to its own block. */
 const validateBlockJumpAction = (
   ctx: TBlockActionContext,
@@ -4268,6 +4323,8 @@ const validateBlockActions = (
         return validateBlockRequireAnswerAction(ctx, action.target);
       case "jumpToBlock":
         return validateBlockJumpAction(ctx, action.target);
+      case "preselectAnswer":
+        return validateBlockPreselectAnswerAction(ctx, action, actionIndex);
       default:
         // `markLowQuality` (ENG-6933) has nothing to check: it takes no target.
         return undefined;
@@ -4472,6 +4529,8 @@ export const ZSurveyCreateInput = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
@@ -4533,6 +4592,8 @@ export const ZSurveyCreateInputWithWorkspaceId = makeSchemaOptional(ZSurveyBase)
     // ENG-2949: custom CSS is stripped from generic create payloads. Only callers that ran the shared
     // custom CSS save service may set it, through `createSurvey`'s options.
     customCss: true,
+    // ADR-0068: a new survey takes its workspace's default kit; choosing another is a checked save.
+    brandKitId: true,
   })
   .extend({
     name: z.string(), // Keep name required
