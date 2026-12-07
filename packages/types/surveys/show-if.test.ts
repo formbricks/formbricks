@@ -241,6 +241,14 @@ describe("option lists by element type (one table for every reader)", () => {
     expect(getOptionListKeys("openText")).toEqual([]);
   });
 
+  test("a type that names a property of Object.prototype has no option lists", () => {
+    // It runs on raw request input before the schema: a plain lookup returned `Object`'s own members
+    // and threw where a list was expected (ENG-7264 security review).
+    for (const type of ["constructor", "__proto__", "toString", "hasOwnProperty"]) {
+      expect(getOptionListKeys(type)).toEqual([]);
+    }
+  });
+
   test("getOptionList reads a list only where the type has it", () => {
     const choices = [{ id: "a" }];
     const ranking: { type: string } = { type: "ranking", choices } as { type: string };

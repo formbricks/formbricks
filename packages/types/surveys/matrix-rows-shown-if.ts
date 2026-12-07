@@ -1,4 +1,9 @@
-import { MAX_SERVER_FILLED_OPTIONS, type TServerFillBudget } from "./copied-options-fill";
+import {
+  FILLED_ITEM_OVERHEAD_BYTES,
+  MAX_SERVER_FILLED_OPTIONS,
+  type TServerFillBudget,
+  formatFilledBytesLimit,
+} from "./copied-options-fill";
 import type { TConditionGroup } from "./logic";
 
 /**
@@ -313,6 +318,23 @@ export const planMatrixRowsShownIf = (
             path: ["blocks", target.blockIndex, "elements", target.elementIndex, "rowsShownIf"],
             sourceId: planned.plan.sourceId,
             message: `One write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options and row show-ifs; write these row show-ifs yourself or split the change`,
+          },
+        ],
+      };
+    }
+    // Every row's show-if repeats the source matrix's id and the column id, so a long id is amplified
+    // once per row (ENG-7264 security review).
+    budget.remainingBytes -=
+      rowCount * (planned.plan.sourceId.length + planned.plan.columnId.length + FILLED_ITEM_OVERHEAD_BYTES);
+    if (budget.remainingBytes < 0) {
+      return {
+        ok: false,
+        issues: [
+          {
+            kind: "fill_limit",
+            path: ["blocks", target.blockIndex, "elements", target.elementIndex, "rowsShownIf"],
+            sourceId: planned.plan.sourceId,
+            message: `One write may have the server fill in at most ${formatFilledBytesLimit()} of row show-ifs; write these row show-ifs yourself or split the change`,
           },
         ],
       };

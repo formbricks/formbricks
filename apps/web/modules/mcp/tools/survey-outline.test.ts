@@ -129,6 +129,22 @@ describe("surveyOutline (ENG-7264)", () => {
 
     expect(outline).toMatchObject({ blocks: [{ elements: [{ headline: "Hallo" }] }] });
   });
+
+  test("counts conditions nested past the request's older depth limits", () => {
+    // A valid tree can nest hundreds of groups (the request depth cap is 256). Group 34, with one
+    // condition, used to read as an empty group: the outline reported no conditions at all.
+    let group: Record<string, unknown> = { id: "deep", connector: "and", conditions: [condition] };
+    for (let depth = 0; depth < 40; depth += 1) {
+      group = { id: `g${String(depth)}`, connector: "and", conditions: [group] };
+    }
+
+    const outline = surveyOutline({
+      ...survey,
+      blocks: [{ id: "b1", name: "B", showIf: group, elements: [] }],
+    });
+
+    expect(outline.blocks).toMatchObject([{ showIfConditionCount: 1 }]);
+  });
 });
 
 describe("outline headlines (ENG-7264)", () => {

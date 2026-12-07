@@ -20,13 +20,22 @@ const records = (value: unknown): TRecord[] => (Array.isArray(value) ? value.fil
 
 const lengthOf = (value: unknown): number | undefined => (Array.isArray(value) ? value.length : undefined);
 
-/** Single conditions in a condition group, however deeply nested; a group has `conditions`, a condition not. */
-const countConditions = (group: unknown, depth = 0): number => {
-  if (!isRecord(group) || !Array.isArray(group.conditions) || depth > 32) return 0;
-  return records(group.conditions).reduce(
-    (count, item) => count + (Array.isArray(item.conditions) ? countConditions(item, depth + 1) : 1),
-    0
-  );
+/**
+ * Single conditions in a condition group, however deeply nested; a group has `conditions`, a condition
+ * not. Iterative: a caller can nest a valid tree hundreds of levels deep (the request's depth cap), and
+ * the outline must count every condition, not stop reporting at some depth (ENG-7264).
+ */
+const countConditions = (group: unknown): number => {
+  if (!isRecord(group) || !Array.isArray(group.conditions)) return 0;
+  let count = 0;
+  const open: unknown[] = [...group.conditions];
+  while (open.length > 0) {
+    const item = open.pop();
+    if (!isRecord(item)) continue;
+    if (Array.isArray(item.conditions)) open.push(...item.conditions);
+    else count += 1;
+  }
+  return count;
 };
 
 const truncate = (text: string): string =>

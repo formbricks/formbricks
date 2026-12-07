@@ -10,12 +10,14 @@ import {
   applyMatrixRowsShownIfPlan,
   planMatrixRowsShownIf,
 } from "@formbricks/types/surveys/matrix-rows-shown-if";
+import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 
 /**
  * What a v3 survey write fills in for the caller from a shorthand (ENG-7264): the copies a new question
  * asks for with `optionsCopiedFrom`, and the row show-ifs a matrix asks for with `rowsShownIf`. One
- * budget per write, shared by both and checked before anything is built.
+ * budget per write, shared by both and checked before anything is built: 10,000 filled items and 8 MiB
+ * of filled text, both bounded before the workspace is authorized.
  *
  * Runs on the body as sent, before the schema: a requested fill that cannot happen is reported at the
  * shorthand that asked for it, instead of as the missing options the schema would otherwise blame.
@@ -75,7 +77,11 @@ export function fillV3SurveyBlocks(
   const budget = createServerFillBudget();
   // Both plans against the one budget before either builds, so a write that is over budget is refused
   // before any option or row show-if is written, not after the first fill has already built.
-  const copiedPlan = planRequestedCopiedOptions(blocks, { isNew, budget });
+  const copiedPlan = planRequestedCopiedOptions(blocks, {
+    isNew,
+    budget,
+    maxChoicesPerElement: V3_REQUEST_ARRAY_MAX_ITEMS,
+  });
   if (!copiedPlan.ok) return { ok: false, invalidParams: copiedPlan.issues.map(toInvalidParam) };
   const rowsPlan = planMatrixRowsShownIf(blocks, { budget });
   if (!rowsPlan.ok) return { ok: false, invalidParams: rowsPlan.issues.map(toInvalidParam) };

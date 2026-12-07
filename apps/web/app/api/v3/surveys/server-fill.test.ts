@@ -1,5 +1,4 @@
 import { describe, expect, test } from "vitest";
-import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options-fill";
 import { fillV3SurveyBlocks } from "./server-fill";
 
 /**
@@ -54,19 +53,28 @@ const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements
 
 describe("fillV3SurveyBlocks (ENG-7264)", () => {
   test("refuses a write over the shared budget at the shorthand that asked last, before building either fill", () => {
-    const copies = copyPair(MAX_SERVER_FILLED_OPTIONS);
+    // Ten questions copying 1,000 options each use the whole 10,000-item budget; the row show-if is the
+    // one past it. The 1,000 options per question are also the request's own per-array cap.
+    const copies = copyPair(1000);
+    const targets = Array.from({ length: 9 }, (_, index) => ({
+      ...copies.target,
+      id: `target${String(index + 1)}`,
+    }));
     const rows = rowsPair(["brand0"]);
     let minted = 0;
-    const result = fillV3SurveyBlocks([blockOf(copies.source, copies.target, rows.source, rows.target)], {
-      createId: () => {
-        minted += 1;
-        return `id${String(minted)}`;
-      },
-    });
+    const result = fillV3SurveyBlocks(
+      [blockOf(copies.source, copies.target, ...targets, rows.source, rows.target)],
+      {
+        createId: () => {
+          minted += 1;
+          return `id${String(minted)}`;
+        },
+      }
+    );
 
     expect(result.ok).toBe(false);
     expect(!result.ok && result.invalidParams[0]).toMatchObject({
-      name: "blocks.0.elements.3.rowsShownIf",
+      name: "blocks.0.elements.12.rowsShownIf",
       code: "limit_exceeded",
     });
     // The copies fit on their own, but the rows push the write over: nothing is built for either.

@@ -1,6 +1,7 @@
 import {
   RESERVED_OPTION_IDS,
   type TCopiedOptionsIssue,
+  type TPositioned,
   canHaveCopiedOptions,
   collectElements,
   copyOptionsFrom,
@@ -48,14 +49,37 @@ const asksForCopies = (element: TRecord): boolean => {
  * show-ifs `rowsShownIf` expands to (`matrix-rows-shown-if.ts`), from one shared budget. The fill runs
  * while the body is parsed, before the workspace is authorized, so it is bounded whoever sends it.
  * 10,000 is far past a real questionnaire (a 500-brand list copied into 20 follow-up questions) and
- * keeps the fill to milliseconds and a few megabytes.
+ * keeps the fill to milliseconds.
  */
 export const MAX_SERVER_FILLED_OPTIONS = 10_000;
 
-/** What is left of {@link MAX_SERVER_FILLED_OPTIONS} in one write; the fills of one write share it. */
-export type TServerFillBudget = { remaining: number };
+/**
+ * Most copied option text and row show-if text one write may have the server fill in, counted as the
+ * serialized JSON length of what gets repeated. The count alone does not bound memory: each copy
+ * repeats its source option's label, and each row show-if repeats the source matrix's element id and
+ * the column id. A 2 MiB body can carry one very long label or id and then ask for 10,000 repeats of
+ * it, which without this bound is gigabytes; 8 MiB is still far past a real questionnaire (a 500-option
+ * list copied into 20 questions is under 1 MB) and runs while the body is parsed, before authorization
+ * (ENG-7264).
+ */
+export const MAX_SERVER_FILLED_BYTES = 8 * 1024 * 1024;
 
-export const createServerFillBudget = (): TServerFillBudget => ({ remaining: MAX_SERVER_FILLED_OPTIONS });
+/**
+ * What is left of {@link MAX_SERVER_FILLED_OPTIONS} and {@link MAX_SERVER_FILLED_BYTES} in one write;
+ * the fills of one write share both.
+ */
+export type TServerFillBudget = { remaining: number; remainingBytes: number };
+
+export const createServerFillBudget = (): TServerFillBudget => ({
+  remaining: MAX_SERVER_FILLED_OPTIONS,
+  remainingBytes: MAX_SERVER_FILLED_BYTES,
+});
+
+/** Bytes of one filled item beyond its copied content: the "picked in the source" show-if it carries. */
+export const FILLED_ITEM_OVERHEAD_BYTES = 256;
+
+/** A byte count as the error messages say it: whole MiB for the configured bound. */
+export const formatFilledBytesLimit = (): string => `${String(MAX_SERVER_FILLED_BYTES / (1024 * 1024))} MiB`;
 
 export interface TFillCopiedOptionsSettings {
   /**
@@ -64,6 +88,12 @@ export interface TFillCopiedOptionsSettings {
    */
   isNew?: (elementId: string) => boolean;
   budget?: TServerFillBudget;
+  /**
+   * Most options one question may end up with, copies and its own fixed options together: the v3
+   * request's per-array cap (`V3_REQUEST_ARRAY_MAX_ITEMS` in `apps/web/app/api/v3/lib/array-budget.ts`),
+   * so a filled question can still be sent back in a later PATCH that echoes it.
+   */
+  maxChoicesPerElement: number;
 }
 
 /**
@@ -80,6 +110,108 @@ export type TPlanCopiedOptionsResult =
 const elementKey = (blockIndex: number, elementIndex: number) =>
   `${String(blockIndex)}.${String(elementIndex)}`;
 
+/** What planning reads and charges: the write's budget, and the counts and sizes settled so far. */
+type TPlanningState = {
+  byId: ReadonlyMap<string, TRecord>;
+  counts: Map<string, number>;
+  sizes: Map<string, number>;
+  budget: TServerFillBudget;
+  maxChoicesPerElement: number;
+};
+
+/**
+ * How many options a question will have, filled ones included, counted once per question: a source is
+ * scanned one time however many questions copy from it.
+ */
+const countOf = (state: TPlanningState, element: TRecord | undefined): number => {
+  if (!element) return 0;
+  const known = typeof element.id === "string" ? state.counts.get(element.id) : undefined;
+  if (known !== undefined) return known;
+  const count = getCopyableOptions(element).length;
+  if (typeof element.id === "string") state.counts.set(element.id, count);
+  return count;
+};
+
+/** The serialized size of a question's copyable options, the text each copy repeats; cached the same way. */
+const sizeOf = (state: TPlanningState, element: TRecord | undefined): number => {
+  if (!element) return 0;
+  const known = typeof element.id === "string" ? state.sizes.get(element.id) : undefined;
+  if (known !== undefined) return known;
+  const size = getCopyableOptions(element).reduce(
+    (total, option) => total + JSON.stringify(option).length,
+    0
+  );
+  if (typeof element.id === "string") state.sizes.set(element.id, size);
+  return size;
+};
+
+/**
+ * Records what a filled question now holds. A duplicate id is refused later; here the build resolves it
+ * to the first element with that id (`applyCopiedOptionsPlan` keeps the first in `seen`), so only that
+ * element's fill may say what the id holds (ENG-7264 security review).
+ */
+const settle = (state: TPlanningState, element: TRecord, count: number, size: number): void => {
+  const id = element.id as string;
+  if (state.byId.get(id) !== element) return;
+  state.counts.set(id, count);
+  state.sizes.set(id, size);
+};
+
+type TPlanTargetResult = { ok: true; filled?: TRecord } | { ok: false; issue: TCopiedOptionsIssue };
+
+/** Check one question's requested copies and charge them; nothing is written here. */
+const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetResult => {
+  const { blockIndex, elementIndex, element } = target;
+  const sourceId = getOptionsCopiedFrom(element) as string;
+  const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
+  const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
+  const refuse = (message: string): TPlanTargetResult => ({
+    ok: false,
+    issue: { kind: "fill_limit", path, sourceId, message },
+  });
+
+  const count = countOf(state, state.byId.get(sourceId));
+  if (count === 0) {
+    // A question that sends its own (reserved) options is stored as sent, as before copies were filled:
+    // there is nothing to add. One that sends none has no options at all.
+    if (!Array.isArray(element.choices)) {
+      return {
+        ok: false,
+        issue: { kind: "no_options", path, sourceId, message: `${lead}, which has no options to copy yet` },
+      };
+    }
+    settle(state, element, 0, 0);
+    return { ok: true };
+  }
+  // The copies and the question's own (reserved) options together are what a later PATCH echoing this
+  // question sends back: past the request's per-array cap, it could not (ENG-7264).
+  const fixedCount = Array.isArray(element.choices) ? element.choices.length : 0;
+  if (count + fixedCount > state.maxChoicesPerElement) {
+    return refuse(
+      `${lead}, but that would give it ${String(count + fixedCount)} options and one question may have at most ${String(state.maxChoicesPerElement)}; write some of these options yourself or split the question`
+    );
+  }
+  state.budget.remaining -= count;
+  if (state.budget.remaining < 0) {
+    return refuse(
+      `${lead}, but one write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options and row show-ifs; write these options yourself or split the change`
+    );
+  }
+  // Each copy repeats the source's option text and the source's id (in its "picked in the source"
+  // show-if), so a long id or label is amplified once per copy.
+  const size = sizeOf(state, state.byId.get(sourceId));
+  state.budget.remainingBytes -= size + count * (sourceId.length + FILLED_ITEM_OVERHEAD_BYTES);
+  if (state.budget.remainingBytes < 0) {
+    return refuse(
+      `${lead}, but one write may have the server fill in at most ${formatFilledBytesLimit()} of copied options; write these options yourself or split the change`
+    );
+  }
+  // The filled question's options are the source's content (a copy carries it, not the source's own
+  // show-if), so a question copying from it costs the same content again.
+  settle(state, element, count, size);
+  return { ok: true, filled: element };
+};
+
 /**
  * Whether each new question that asks for copies can have them, and what that costs. Checks every
  * requested link (the `getCopiedOptionsIssues` problems, and a source with nothing to copy) and charges
@@ -90,7 +222,7 @@ const elementKey = (blockIndex: number, elementIndex: number) =>
  */
 export const planRequestedCopiedOptions = (
   blocks: readonly unknown[],
-  { isNew = () => true, budget = createServerFillBudget() }: TFillCopiedOptionsSettings = {}
+  { isNew = () => true, budget = createServerFillBudget(), maxChoicesPerElement }: TFillCopiedOptionsSettings
 ): TPlanCopiedOptionsResult => {
   const elements = collectElements(blocks);
   const requested = elements.filter(
@@ -114,53 +246,18 @@ export const planRequestedCopiedOptions = (
   for (const { element } of elements) {
     if (typeof element.id === "string" && !byId.has(element.id)) byId.set(element.id, element);
   }
-  // How many options each question will have, filled ones included, counted once per question: a
-  // source's options are scanned one time however many questions copy from it.
-  const counts = new Map<string, number>();
-  const countOf = (element: TRecord | undefined): number => {
-    if (!element) return 0;
-    const known = typeof element.id === "string" ? counts.get(element.id) : undefined;
-    if (known !== undefined) return known;
-    const count = getCopyableOptions(element).length;
-    if (typeof element.id === "string") counts.set(element.id, count);
-    return count;
+  const state: TPlanningState = {
+    byId,
+    counts: new Map(),
+    sizes: new Map(),
+    budget,
+    maxChoicesPerElement,
   };
   const targets = new Set<TRecord>();
-  for (const { blockIndex, elementIndex, element } of requested) {
-    const sourceId = getOptionsCopiedFrom(element) as string;
-    const count = countOf(byId.get(sourceId));
-    const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
-    const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
-    if (count === 0) {
-      // A question that sends its own (reserved) options is stored as sent, as before copies were
-      // filled: there is nothing to add. One that sends none has no options at all.
-      if (Array.isArray(element.choices)) {
-        counts.set(element.id as string, 0);
-        continue;
-      }
-      return {
-        ok: false,
-        issues: [
-          { kind: "no_options", path, sourceId, message: `${lead}, which has no options to copy yet` },
-        ],
-      };
-    }
-    budget.remaining -= count;
-    if (budget.remaining < 0) {
-      return {
-        ok: false,
-        issues: [
-          {
-            kind: "fill_limit",
-            path,
-            sourceId,
-            message: `${lead}, but one write may have the server fill in at most ${String(MAX_SERVER_FILLED_OPTIONS)} options and row show-ifs; write these options yourself or split the change`,
-          },
-        ],
-      };
-    }
-    counts.set(element.id as string, count);
-    targets.add(element);
+  for (const target of requested) {
+    const planned = planOneTarget(target, state);
+    if (!planned.ok) return { ok: false, issues: [planned.issue] };
+    if (planned.filled) targets.add(planned.filled);
   }
 
   return { ok: true, plan: { targets } };

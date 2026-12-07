@@ -1,7 +1,9 @@
 import { describe, expect, test } from "vitest";
 import { getCopiedOptionIds } from "./copied-options";
 import {
+  MAX_SERVER_FILLED_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
+  type TFillCopiedOptionsSettings,
   applyCopiedOptionsPlan,
   planRequestedCopiedOptions,
 } from "./copied-options-fill";
@@ -25,6 +27,8 @@ import type { TSurvey } from "./types";
  */
 
 describe("filling requested copies (ENG-7264)", () => {
+  /** The v3 request's own per-array cap (`V3_REQUEST_ARRAY_MAX_ITEMS`); `server-fill.ts` passes it. */
+  const MAX_OPTIONS_PER_QUESTION = 1000;
   const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });
   const target = (extra: Record<string, unknown> = {}) => ({
     id: "fav_brand",
@@ -34,9 +38,12 @@ describe("filling requested copies (ENG-7264)", () => {
   });
   const fill = (
     blocks: unknown[],
-    settings: { isNew?: (elementId: string) => boolean; budget?: { remaining: number } } = {}
+    settings: Omit<Partial<TFillCopiedOptionsSettings>, "maxChoicesPerElement"> = {}
   ) => {
-    const planned = planRequestedCopiedOptions(blocks, settings);
+    const planned = planRequestedCopiedOptions(blocks, {
+      maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
+      ...settings,
+    });
     return planned.ok
       ? { ok: true as const, blocks: applyCopiedOptionsPlan(blocks, planned.plan, nextId) }
       : planned;
@@ -148,7 +155,9 @@ describe("filling requested copies (ENG-7264)", () => {
     const source = { ...sourceMulti, choices: manyOptions };
     const targets = Array.from({ length: 1000 }, (_, index) => target({ id: `t${String(index)}` }));
 
-    const planned = planRequestedCopiedOptions([blockOf(source, ...targets)]);
+    const planned = planRequestedCopiedOptions([blockOf(source, ...targets)], {
+      maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
+    });
 
     expect(planned.ok).toBe(false);
     // 10 targets × 1000 options use the whole budget; the 11th is the first over it.
@@ -159,13 +168,91 @@ describe("filling requested copies (ENG-7264)", () => {
   });
 
   test("shares one budget across fills of the same write", () => {
-    const budget = { remaining: 3 };
+    const budget = { remaining: 3, remainingBytes: MAX_SERVER_FILLED_BYTES };
     const blocks = [blockOf(sourceMulti, target(), target({ id: "again" }))];
 
     const result = fill(blocks, { budget });
 
     expect(!result.ok && result.issues).toEqual([
       expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 2) }),
+    ]);
+  });
+
+  test("refuses a question whose copies would take it past the request's per-array cap", () => {
+    const longSource = {
+      ...sourceMulti,
+      choices: Array.from({ length: 999 }, (_, index) => ({
+        id: `opt${String(index)}`,
+        label: { default: "Brand" },
+      })),
+    };
+    const reserved = [
+      { id: "other", label: { default: "Other" } },
+      { id: "none", label: { default: "None" } },
+    ];
+
+    // 999 copies + 2 reserved = 1001: stored fine, but a later PATCH echoing it would exceed the cap.
+    const over = fill([blockOf(longSource, target({ choices: reserved }))]);
+    expect(!over.ok && over.issues).toEqual([
+      expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 1) }),
+    ]);
+    expect(!over.ok && over.issues[0].message).toContain(String(MAX_OPTIONS_PER_QUESTION));
+
+    // 998 copies + 2 reserved = 1000 exactly: allowed.
+    const atCap = fill([
+      blockOf({ ...longSource, choices: longSource.choices.slice(0, 998) }, target({ choices: reserved })),
+    ]);
+    expect(atCap.ok).toBe(true);
+    expect(!atCap.ok || choicesOf(atCap.blocks, 0, 1)?.length).toBe(1000);
+  });
+
+  test("refuses copies whose text passes the byte budget, however few options they are", () => {
+    const huge = {
+      ...sourceMulti,
+      choices: [{ id: "acme", label: { default: "x".repeat(5000) } }],
+    };
+    const budget = { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 4000 };
+
+    const result = fill([blockOf(huge, target())], { budget });
+
+    expect(!result.ok && result.issues).toEqual([
+      expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 1) }),
+    ]);
+    expect(!result.ok && result.issues[0].message).toContain("MiB");
+  });
+
+  test("counts a duplicated question id once, as the build does, so it cannot undercount the budget", () => {
+    // The first `a` holds six options; a second element with id `a` copies one. The build resolves `a`
+    // to the first, so the two followers copy six each, not one (ENG-7264 security review).
+    const wide = {
+      id: "a",
+      type: "multipleChoiceMulti",
+      choices: Array.from({ length: 6 }, (_, index) => ({
+        id: `a${String(index)}`,
+        label: { default: "A" },
+      })),
+    };
+    const narrow = {
+      id: "b",
+      type: "multipleChoiceSingle",
+      choices: [{ id: "b1", label: { default: "B" } }],
+    };
+    const duplicate = { ...target({ id: "a", optionsCopiedFrom: "b" }) };
+    const follower = (id: string) => target({ id, optionsCopiedFrom: "a" });
+    const budget = { remaining: 8, remainingBytes: MAX_SERVER_FILLED_BYTES };
+
+    const planned = planRequestedCopiedOptions(
+      [blockOf(wide, narrow, duplicate, follower("c"), follower("d"))],
+      {
+        maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
+        budget,
+      }
+    );
+
+    // 6 (a) + 1 (duplicate) + 6 (c) + 6 (d) = 19: the third fill is the one past a budget of 8.
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues).toEqual([
+      expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 4) }),
     ]);
   });
 
