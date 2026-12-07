@@ -203,6 +203,23 @@ describe("translationsFromBook", () => {
     expect(refusalOf(surveyExport)).toBe("survey_export");
   });
 
+  test("warns about an Info kind that is not translations instead of refusing the file", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
+      const row = rows.find(([label]) => label === "kind");
+      if (row) row[1] = "survey";
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.rows.length).toBeGreaterThan(0);
+    expect(read.issues).toContainEqual(
+      expect.objectContaining({
+        code: "info_mismatch",
+        params: expect.objectContaining({ field: "kind", info: "survey" }),
+      })
+    );
+  });
+
   test("reports an Info default that differs from the visible header, keeping the header", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
       const row = rows.find(([label]) => label === "default");

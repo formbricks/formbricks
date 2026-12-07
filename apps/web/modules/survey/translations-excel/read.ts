@@ -95,11 +95,15 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
 
   const first = (label: string): string => values.get(label)?.[0] ?? "";
   const kind = first("kind");
+  const issues: TTranslationsIssue[] = [];
+  // The Info sheet is validation only; the visible Locator and language headers are the file. A wrong
+  // kind is worth a warning, not a refusal, or a one-cell edit would hide a valid translations workbook.
   if (kind && kind !== TRANSLATIONS_KIND) {
-    throw new TranslationsFileError(
-      "not_translations",
-      `The Info sheet says this is a "${kind}" file, not a translations file`
-    );
+    issues.push({
+      code: "info_mismatch",
+      severity: "warning",
+      params: { field: "kind", info: kind },
+    });
   }
 
   const formatText = first("format");
@@ -121,7 +125,7 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
       downloadedAt: toIsoInstantOrEmpty(first("downloadedAt")),
       locale: first("locale"),
     },
-    issues: [],
+    issues,
   };
 };
 
