@@ -6,70 +6,23 @@ import {
   planRequestedCopiedOptions,
 } from "./copied-options-fill";
 import { fillMissingCodes } from "./fill-missing-codes";
-import { surveyFlowFixture } from "./test-fixtures/survey-flow-fixture";
-import { type TSurvey, ZSurvey } from "./types";
+import {
+  COPIED_FROM,
+  type TElementRecord,
+  element,
+  issuesOf,
+  nextId,
+  pickedIn,
+  sourceMulti,
+  withSurvey,
+} from "./test-fixtures/copied-options-fixtures";
+import type { TSurvey } from "./types";
 
 /**
  * The copies a write asks the server to write for the caller (ENG-7264), as a plan and a build. The
  * copying itself is covered by `copied-options.test.ts`; this file covers the fill: which questions it
  * fills, what it refuses, and the budget the write shares with `rowsShownIf`.
  */
-
-type TElementRecord = Record<string, unknown>;
-
-const withSurvey = (patch: (survey: TSurvey) => void): TSurvey => {
-  const survey = structuredClone(surveyFlowFixture);
-  patch(survey);
-  return survey;
-};
-
-const element = (survey: TSurvey, blockIdx: number, elementIdx: number) =>
-  survey.blocks[blockIdx].elements[elementIdx] as unknown as TElementRecord;
-
-const issuesOf = (survey: TSurvey) =>
-  (ZSurvey.safeParse(survey).error?.issues ?? []).map((issue) => ({
-    path: issue.path,
-    message: issue.message,
-  }));
-
-const COPIED_FROM = (blockIdx: number, elementIdx: number) => [
-  "blocks",
-  blockIdx,
-  "elements",
-  elementIdx,
-  "optionsCopiedFrom",
-];
-
-let sequence = 0;
-const nextId = () => {
-  sequence += 1;
-  return `copiedid${String(sequence).padStart(16, "0")}`;
-};
-
-const sourceMulti = {
-  id: "brands",
-  type: "multipleChoiceMulti",
-  choices: [
-    { id: "acme", label: { default: "Acme", de: "Acme DE" }, code: "1" },
-    { id: "globex", label: { default: "Globex", de: "Globex DE" }, code: "2", hidden: true },
-    { id: "other", label: { default: "Other" }, code: "3" },
-    { id: "none", label: { default: "None" }, code: "4" },
-  ],
-};
-
-const anyId: unknown = expect.any(String);
-const pickedIn = (operator: string, value: string | string[]) => ({
-  id: anyId,
-  connector: "and",
-  conditions: [
-    {
-      id: anyId,
-      leftOperand: { type: "element", value: "brands" },
-      operator,
-      rightOperand: { type: "static", value },
-    },
-  ],
-});
 
 describe("filling requested copies (ENG-7264)", () => {
   const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });

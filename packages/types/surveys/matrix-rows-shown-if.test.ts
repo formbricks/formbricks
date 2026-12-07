@@ -144,7 +144,7 @@ describe("rowsShownIf (ENG-7264)", () => {
     });
   });
 
-  test("counts every expanded row against the shared budget, before building any", () => {
+  test("counts every expanded row against the shared budget as it plans", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], { budget: { remaining: 1 } });
 
     expect(planned.ok).toBe(false);
@@ -182,6 +182,29 @@ describe("rowsShownIf (ENG-7264)", () => {
     const result = expand([blockOf(source), blockOf(...targets)]);
     expect(result.ok).toBe(true);
     expect(rowReads).toBe(1);
+  });
+
+  test("refuses a rows that is not an array", () => {
+    const result = expand([blockOf(usage), blockOf({ ...rating(), rows: "acme" })]);
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.issues[0]).toMatchObject({
+      kind: "invalid_shape",
+      path: ["blocks", 1, "elements", 0, "rowsShownIf"],
+    });
+  });
+
+  test("refuses a row without an id, and says what it needs instead of 'undefined'", () => {
+    const result = expand([blockOf(usage), blockOf({ ...rating(), rows: [{ label: label("Acme") }] })]);
+
+    expect(result.ok).toBe(false);
+    const issue = !result.ok ? result.issues[0] : undefined;
+    expect(issue).toMatchObject({
+      kind: "invalid_reference",
+      path: ["blocks", 1, "elements", 0, "rows", 0, "id"],
+    });
+    expect(issue?.message).toContain("row id");
+    expect(issue?.message).not.toContain("undefined");
   });
 
   test("refuses a matrix with no rows, which has nothing to show by the source's rows", () => {

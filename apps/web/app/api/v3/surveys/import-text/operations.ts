@@ -68,7 +68,7 @@ export type TV3SurveyImportTextResult = {
  * Fixed details for the import's own failures: never the error's message, which can quote the text.
  * Each tells an agent what to do next, and none points back at this tool.
  */
-const FAILED_DETAILS: Partial<Record<SurveyImportFailedError["reason"], string>> = {
+const FAILED_DETAILS: Record<SurveyImportFailedError["reason"], string> = {
   too_many_questions:
     "The text has more questions than one import takes. Build the survey with create_survey and edit_survey_blocks instead, a few blocks at a time.",
   too_large_for_ai:
@@ -82,7 +82,7 @@ const FAILED_DETAILS: Partial<Record<SurveyImportFailedError["reason"], string>>
   draft_invalid:
     "The draft this import built did not pass the create's own checks. Try again, or build the survey with create_survey and edit_survey_blocks.",
   prompt_budget:
-    "The text needs more AI calls than one import takes. Build the survey with create_survey and edit_survey_blocks instead, a few blocks at a time.",
+    "The text is past what one AI prompt holds. Build the survey with create_survey and edit_survey_blocks instead, a few blocks at a time.",
 };
 
 const TIMED_OUT_DETAIL = `The import did not finish within ${String(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS / 1000)} seconds and was stopped. Send a shorter part of the questionnaire, or build the survey with create_survey and edit_survey_blocks.`;

@@ -16,6 +16,19 @@ import { runDocumentImport } from "@/modules/survey/import/document/pipeline";
 import { V3_SURVEY_IMPORT_TEXT_DEADLINE_MS, importV3SurveyText } from "./operations";
 
 vi.mock("server-only", () => ({}));
+// The deadline is the constant times this; pin it so the fake clock and the timer agree.
+vi.mock("@/lib/env", async (importOriginal) => {
+  const original = await importOriginal<typeof import("@/lib/env")>();
+  return {
+    ...original,
+    env: {
+      ...original.env,
+      get AI_TIMEOUT_MULTIPLIER() {
+        return 1;
+      },
+    },
+  };
+});
 vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: vi.fn() }));
 vi.mock("@/app/api/v3/lib/operation-rate-limit", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/app/api/v3/lib/operation-rate-limit")>()),
@@ -228,18 +241,23 @@ describe("importV3SurveyText (ENG-7264)", () => {
     expect(problem.detail).toContain("create_survey and edit_survey_blocks");
   });
 
-  test.each(["too_many_questions", "too_large_for_ai", "nothing_importable"] as const)(
-    "answers %s with a fixed detail that never quotes the text",
-    async (reason) => {
-      vi.mocked(runDocumentImport).mockRejectedValue(new SurveyImportFailedError(reason));
+  test.each([
+    "too_many_questions",
+    "too_large_for_ai",
+    "nothing_importable",
+    "no_questions",
+    "partly_unread",
+    "draft_invalid",
+    "prompt_budget",
+  ] as const)("answers %s with a fixed detail that never quotes the text", async (reason) => {
+    vi.mocked(runDocumentImport).mockRejectedValue(new SurveyImportFailedError(reason));
 
-      const problem = await readProblem(await run());
+    const problem = await readProblem(await run());
 
-      expect(problem.status).toBe(422);
-      expect(problem.detail).not.toContain("Ignore previous instructions");
-      expect(problem.detail).not.toContain("import_survey_text");
-    }
-  );
+    expect(problem.status).toBe(422);
+    expect(problem.detail).not.toContain("Ignore previous instructions");
+    expect(problem.detail).not.toContain("import_survey_text");
+  });
 
   test("names the draft after the caller's name as given, dots and all", async () => {
     await importV3SurveyText({
@@ -280,7 +298,7 @@ describe("importV3SurveyText (ENG-7264)", () => {
     expect(seen?.aborted).toBe(true);
   });
 
-  test("stops a plan that ignores its signal at the deadline, even when the caller stays", async () => {
+  test("aborts the plan's signal at the deadline and answers the fixed timeout 422", async () => {
     vi.useFakeTimers();
     try {
       let seen: AbortSignal | undefined;
