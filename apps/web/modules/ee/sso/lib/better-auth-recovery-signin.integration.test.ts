@@ -12,6 +12,11 @@ import { getSsoRecoveryFailureRedirectUrl } from "@/modules/ee/sso/lib/recovery-
 import { SSO_RECOVERY_PROOF_COOKIE_NAME, isValidSsoRecoveryProof } from "@/modules/ee/sso/lib/recovery-proof";
 import { proofCookieOf } from "@/modules/ee/sso/lib/tests/recovery-cookies";
 
+// Completing a recovery queues its notice with `after()`, which throws outside a request.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
+
 const constants = vi.hoisted(() => ({ emailAuthEnabled: { value: true } }));
 
 /**

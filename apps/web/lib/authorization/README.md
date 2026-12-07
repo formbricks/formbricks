@@ -195,7 +195,7 @@ short-circuited to the legacy evaluator and scheduled no comparison — those
 decisions were correct and invisible at the same time. The surface is opened at
 the choke points routes already funnel through (`getWorkspaceAuth`,
 `workspaceIdLayoutChecks`, `getWorkspaceLayoutData`) rather than at one boundary,
-because Next gives no RSC equivalent of the action-client wrapper.
+because Next gives no RSC equivalent of the API wrapper.
 
 ENG-2444 then fixed how long that surface lasts. `AsyncLocalStorage` closes when
 the awaited callback returns, so the surface used to end with the choke-point
@@ -279,8 +279,9 @@ These read a role but do not decide access, so they stay as they are:
   workspace discovery therefore performs one `LookupResources(workspace, read)` operation per list call,
   regardless of list size. Generic Phase 2 list authorization remains ENG-1713.
 
-New authorization-sensitive code must use `can` or `assertCan`; it must not add
-callers to the deprecated action-client adapter or reintroduce a role-name gate.
+New authorization-sensitive code must use `can` or `assertCan`; it must not
+reintroduce a role-name gate. (The action-client adapter went with the last
+server actions, ENG-1825.)
 
 ## Resource coverage inventory
 

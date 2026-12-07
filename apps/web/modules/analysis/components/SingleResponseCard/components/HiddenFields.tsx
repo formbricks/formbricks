@@ -7,6 +7,7 @@ import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resol
 import { TResponseData } from "@formbricks/types/responses";
 import { displayEmbeddedFieldValue } from "@/modules/embedded-data/lib/value-display";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 
 interface HiddenFieldsProps {
   /** The survey's ingested Embedded Data fields, resolved through `getSurveyEmbeddedFields`. */
@@ -17,6 +18,7 @@ interface HiddenFieldsProps {
 export const HiddenFields = ({ hiddenFields, responseData }: Readonly<HiddenFieldsProps>) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
+  const timeZone = useViewerTimeZone();
 
   // ENG-3233: labelled over the survey's whole field list, *before* the empty-value filter below.
   // Allocating over the filtered list instead would make a label depend on which fields this one
@@ -27,7 +29,7 @@ export const HiddenFields = ({ hiddenFields, responseData }: Readonly<HiddenFiel
 
   labelEmbeddedFields(hiddenFields).forEach(({ field, link, label }) => {
     // A date field reads in the app's date format (P65), with the stored value as its tooltip.
-    const shown = displayEmbeddedFieldValue(responseData[link.storageKey], field.dataType, locale);
+    const shown = displayEmbeddedFieldValue(responseData[link.storageKey], field.dataType, locale, timeZone);
     if (shown?.text) {
       hiddenFieldsData.push({
         storageKey: link.storageKey,

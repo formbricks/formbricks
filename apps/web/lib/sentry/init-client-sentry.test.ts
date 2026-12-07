@@ -170,48 +170,6 @@ describe("initClientSentryFromRuntimeConfig", () => {
     expect(beforeSend(event, {})).toBe(event);
   });
 
-  test("drops stale server action errors, which the reload prompt already handles", async () => {
-    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
-
-    (await importInit())();
-
-    const { beforeSend } = mockInit.mock.calls[0][0];
-    const event = { message: "boom" };
-    const staleAction = Object.assign(
-      new Error(
-        'Server Action "7f8e93d" was not found on the server. \nRead more: https://nextjs.org/docs/messages/failed-to-find-server-action'
-      ),
-      {
-        name: "UnrecognizedActionError",
-      }
-    );
-
-    expect(beforeSend(event, { originalException: staleAction })).toBeNull();
-
-    // An application error that only borrows the name is still reported: dropping it would hide a
-    // real error behind a reload prompt that has no business being up.
-    const impostor = Object.assign(new Error("boom"), { name: "UnrecognizedActionError" });
-    expect(beforeSend(event, { originalException: impostor })).toBe(event);
-  });
-
-  test("keeps reporting server actions that got an unexpected response", async () => {
-    window[SENTRY_CLIENT_RUNTIME_CONFIG_KEY] = CONFIG;
-
-    (await importInit())();
-
-    const { beforeSend } = mockInit.mock.calls[0][0];
-    const event = { message: "boom" };
-    const unexpectedResponse = Object.assign(
-      new Error("An unexpected response was received from the server."),
-      { __NEXT_ERROR_CODE: "E394" }
-    );
-
-    // Unlike a stale action, this is a real failure in front of the app (ENG-2899). The notice tells
-    // the user, but Sentry is the only signal we get that it is happening, so it must not be filtered
-    // out as framework noise.
-    expect(beforeSend(event, { originalException: unexpectedResponse })).toBe(event);
-  });
-
   test("does nothing on the server where there is no window", async () => {
     vi.stubGlobal("window", undefined);
 

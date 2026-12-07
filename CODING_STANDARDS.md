@@ -83,7 +83,7 @@ These remain review checks until their enforcement handles the repository's exis
   files, locale files and lockfiles are exempt, and an existing file already over the limit is not a
   reason to refactor it unless the change touches it.
 - Context providers should guard against missing provider usage and use cleanup patterns that snapshot refs inside `useEffect` to avoid React hooks warnings.
-- A control's enabled state comes from the permission the server action checks, passed down from the server,
+- A control's enabled state comes from the permission the route checks, passed down from the server,
   not recomputed on the client. A control that looks editable and then fails on save is a finding.
 - A change that replaces a mechanism (a tool, a library, a data-fetching path, a refactor) keeps every
   behaviour the old one carried, implicit ones included, or lists what it drops under Open gaps: config
