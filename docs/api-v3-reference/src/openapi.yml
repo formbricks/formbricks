@@ -573,6 +573,12 @@ paths:
     $ref: paths/api_v3_feedbackRecords_{id}.yml
   /api/v3/feedbackRecords/{id}/similar:
     $ref: paths/api_v3_feedbackRecords_{id}_similar.yml
+  /api/v3/knowledge-graphs:
+    $ref: paths/api_v3_knowledge-graphs.yml
+  /api/v3/knowledge-graphs/{knowledgeGraphId}:
+    $ref: paths/api_v3_knowledge-graphs_{knowledgeGraphId}.yml
+  /api/v3/knowledge-graphs/{knowledgeGraphId}/archive:
+    $ref: paths/api_v3_knowledge-graphs_{knowledgeGraphId}_archive.yml
 components:
   securitySchemes:
     sessionAuth:

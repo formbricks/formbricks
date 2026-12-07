@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { z } from "zod";
+import { zKnowledgeGraphArchiveRequest } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
@@ -11,12 +11,7 @@ import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
 
-export const ZArchiveKnowledgeGraph = z
-  .object({
-    expectedImpactHash: z.string().regex(/^[a-f0-9]{64}$/),
-    replacementKnowledgeGraphId: ZId.optional(),
-  })
-  .strict();
+export const ZArchiveKnowledgeGraph = zKnowledgeGraphArchiveRequest;
 
 const archiveImpact = async (tx: Prisma.TransactionClient, organizationId: string, graphId: string) => {
   const graph = await tx.knowledgeGraph.findFirst({

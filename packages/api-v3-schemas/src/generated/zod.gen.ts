@@ -1,6 +1,6 @@
 // GENERATED FILE — do not edit. Source of truth: docs/api-v3-reference/src/ (bundled to openapi.yml).
 // Regenerate with `pnpm api:v3:schemas`; CI verifies freshness with `pnpm api:v3:schemas:check`.
-// Scope: V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
+// Scope: V3 Knowledge Graphs, V3 Creatives, V3 Responses — see packages/api-v3-schemas/scripts/adopted.ts.
 import * as z from "zod";
 
 /**
@@ -1661,6 +1661,94 @@ export const zCreativeStats = z.strictObject({
 
 export type CreativeStatsZodType = z.infer<typeof zCreativeStats>;
 
+export const zKnowledgeGraphSummary = z.strictObject({
+  id: z.cuid2(),
+  name: z.string().min(1).max(200),
+  revision: z.int().gte(1),
+  updatedAt: z.iso.datetime({ offset: true }),
+  isDefault: z.boolean(),
+});
+
+export type KnowledgeGraphSummaryZodType = z.infer<typeof zKnowledgeGraphSummary>;
+
+/**
+ * Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters are rejected.
+ */
+export const zKnowledgeGraphDocument = z.strictObject({
+  schemaVersion: z.literal(1),
+  sections: z
+    .array(
+      z.strictObject({
+        id: z.string().min(1).max(100),
+        name: z.string().min(1).max(200),
+        description: z.string().min(0).max(8000),
+        items: z
+          .array(
+            z.strictObject({
+              id: z.string().min(1).max(100),
+              name: z.string().min(1).max(200),
+              description: z.string().min(0).max(8000),
+            })
+          )
+          .max(100),
+      })
+    )
+    .max(100),
+});
+
+export type KnowledgeGraphDocumentZodType = z.infer<typeof zKnowledgeGraphDocument>;
+
+export const zKnowledgeGraphCreateRequest = z.strictObject({
+  name: z.string().min(1).max(200),
+  document: zKnowledgeGraphDocument.optional(),
+  idempotencyKey: z.uuid(),
+});
+
+export type KnowledgeGraphCreateRequestZodType = z.infer<typeof zKnowledgeGraphCreateRequest>;
+
+export const zKnowledgeGraphResource = z.strictObject({
+  id: z.cuid2(),
+  name: z.string().min(1).max(200),
+  revision: z.int().gte(1),
+  updatedAt: z.iso.datetime({ offset: true }),
+  isDefault: z.boolean(),
+  document: zKnowledgeGraphDocument,
+});
+
+export type KnowledgeGraphResourceZodType = z.infer<typeof zKnowledgeGraphResource>;
+
+export const zKnowledgeGraphUpdateRequest = z.strictObject({
+  expectedUpdatedAt: z.iso.datetime({ offset: true }),
+  name: z.string().min(1).max(200).optional(),
+  document: zKnowledgeGraphDocument.optional(),
+});
+
+export type KnowledgeGraphUpdateRequestZodType = z.infer<typeof zKnowledgeGraphUpdateRequest>;
+
+export const zKnowledgeGraphArchiveImpact = z.strictObject({
+  graphId: z.cuid2(),
+  isDefault: z.boolean(),
+  workspaceIds: z.array(z.cuid2()).max(10000),
+  datasetIds: z.array(z.cuid2()).max(10000),
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphArchiveImpactZodType = z.infer<typeof zKnowledgeGraphArchiveImpact>;
+
+export const zKnowledgeGraphArchiveRequest = z.strictObject({
+  expectedImpactHash: z.string().regex(/^[a-f0-9]{64}$/),
+  replacementKnowledgeGraphId: z.cuid2().optional(),
+});
+
+export type KnowledgeGraphArchiveRequestZodType = z.infer<typeof zKnowledgeGraphArchiveRequest>;
+
+export const zKnowledgeGraphArchiveResult = z.strictObject({
+  id: z.cuid2(),
+  archivedAt: z.iso.datetime({ offset: true }),
+});
+
+export type KnowledgeGraphArchiveResultZodType = z.infer<typeof zKnowledgeGraphArchiveResult>;
+
 /**
  * Workspace identifier. This is the canonical container ID for v3 APIs.
  */
@@ -1883,3 +1971,53 @@ export const zGetCreativeStatsV3Query = z.object({
 });
 
 export type GetCreativeStatsV3QueryZodType = z.infer<typeof zGetCreativeStatsV3Query>;
+
+export const zListKnowledgeGraphsV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type ListKnowledgeGraphsV3QueryZodType = z.infer<typeof zListKnowledgeGraphsV3Query>;
+
+export const zCreateKnowledgeGraphV3Body = zKnowledgeGraphCreateRequest;
+
+export type CreateKnowledgeGraphV3BodyZodType = z.infer<typeof zCreateKnowledgeGraphV3Body>;
+
+export const zCreateKnowledgeGraphV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type CreateKnowledgeGraphV3QueryZodType = z.infer<typeof zCreateKnowledgeGraphV3Query>;
+
+export const zGetKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type GetKnowledgeGraphV3PathZodType = z.infer<typeof zGetKnowledgeGraphV3Path>;
+
+export const zUpdateKnowledgeGraphV3Body = zKnowledgeGraphUpdateRequest;
+
+export type UpdateKnowledgeGraphV3BodyZodType = z.infer<typeof zUpdateKnowledgeGraphV3Body>;
+
+export const zUpdateKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type UpdateKnowledgeGraphV3PathZodType = z.infer<typeof zUpdateKnowledgeGraphV3Path>;
+
+export const zGetKnowledgeGraphArchiveImpactV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type GetKnowledgeGraphArchiveImpactV3PathZodType = z.infer<
+  typeof zGetKnowledgeGraphArchiveImpactV3Path
+>;
+
+export const zArchiveKnowledgeGraphV3Body = zKnowledgeGraphArchiveRequest;
+
+export type ArchiveKnowledgeGraphV3BodyZodType = z.infer<typeof zArchiveKnowledgeGraphV3Body>;
+
+export const zArchiveKnowledgeGraphV3Path = z.object({
+  knowledgeGraphId: z.cuid2(),
+});
+
+export type ArchiveKnowledgeGraphV3PathZodType = z.infer<typeof zArchiveKnowledgeGraphV3Path>;

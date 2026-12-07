@@ -1,0 +1,16 @@
+type: object
+additionalProperties: false
+required:
+  - name
+  - idempotencyKey
+properties:
+  name:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: Nonempty after trimming; NUL characters are rejected.
+  document:
+    $ref: KnowledgeGraphDocument.yml
+  idempotencyKey:
+    type: string
+    format: uuid

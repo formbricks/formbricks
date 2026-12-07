@@ -51,13 +51,21 @@ function getRateLimitIdentifier(authentication: TV3Authentication): string | nul
   return null;
 }
 
-async function authenticateV3Request(req: NextRequest, authMode: TV3AuthMode): Promise<TV3Authentication> {
+async function authenticateV3Request(
+  req: NextRequest,
+  authMode: TV3AuthMode,
+  allowKnowledgeGraphOnlyApiKey: boolean
+): Promise<TV3Authentication> {
+  const authenticateApiKey = () =>
+    allowKnowledgeGraphOnlyApiKey
+      ? authenticateRequest(req, { allowKnowledgeGraphOnlyApiKey: true })
+      : authenticateRequest(req);
   if (authMode === "none") {
     return null;
   }
 
   if (authMode === "both" && getApiKeyFromHeaders(req.headers)) {
-    return await authenticateRequest(req);
+    return await authenticateApiKey();
   }
 
   if (authMode === "session" || authMode === "both") {
@@ -72,7 +80,7 @@ async function authenticateV3Request(req: NextRequest, authMode: TV3AuthMode): P
   }
 
   if (authMode === "apiKey" || authMode === "both") {
-    return await authenticateRequest(req);
+    return await authenticateApiKey();
   }
 
   return null;
@@ -134,11 +142,12 @@ export async function authenticateV3RequestOrRespond(
   req: NextRequest,
   authMode: TV3AuthMode,
   requestId: string,
-  instance: string
+  instance: string,
+  allowKnowledgeGraphOnlyApiKey: boolean
 ): Promise<
   { authentication: TV3Authentication; response: null } | { authentication: null; response: Response }
 > {
-  const authentication = await authenticateV3Request(req, authMode);
+  const authentication = await authenticateV3Request(req, authMode, allowKnowledgeGraphOnlyApiKey);
 
   if (!authentication && authMode !== "none") {
     const unauthorized = problemUnauthorized(requestId, getUnauthenticatedDetail(authMode), instance);

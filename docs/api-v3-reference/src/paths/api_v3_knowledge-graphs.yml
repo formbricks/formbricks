@@ -1,0 +1,148 @@
+get:
+  operationId: listKnowledgeGraphsV3
+  summary: List Knowledge Graphs
+  description: >-
+    Returns active graphs this credential can read, ordered by stable ID. The organization has a
+    lifetime limit of 100 graphs, so this bounded collection needs no cursor. Requires Feedback
+    Datasets and the Topic labeling add-on. Organization owners/managers may act through their
+    session. API/MCP credentials require an explicit named graph grant; workspace management and
+    generic write scope confer no graph authority. Missing or inaccessible resources answer the same
+    403. Start over draft actions are app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: query
+      name: organizationId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Organization that owns the Knowledge Graphs.
+  responses:
+    '200':
+      description: List Knowledge Graphs succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                type: array
+                maxItems: 100
+                items:
+                  $ref: ../components/schemas/KnowledgeGraphSummary.yml
+          example:
+            data:
+              - id: clgraph000000000000000001
+                name: Customer context
+                revision: 1
+                updatedAt: '2026-12-07T00:00:00.000Z'
+                isDefault: false
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+post:
+  operationId: createKnowledgeGraphV3
+  summary: Create a Knowledge Graph
+  description: >-
+    Requires an explicit organization graph-creation grant. Reusing the same idempotency key returns
+    the same graph; conflicting content answers 409. Requires Feedback Datasets and the Topic
+    labeling add-on. Organization owners/managers may act through their session. API/MCP credentials
+    require an explicit named graph grant; workspace management and generic write scope confer no
+    graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions
+    are app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: query
+      name: organizationId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Organization that owns the Knowledge Graphs.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/KnowledgeGraphCreateRequest.yml
+        example:
+          name: Customer context
+          document:
+            schemaVersion: 1
+            sections: []
+          idempotencyKey: 11111111-1111-4111-8111-111111111111
+  responses:
+    '201':
+      description: Create a Knowledge Graph succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphResource.yml
+          example:
+            data:
+              id: clgraph000000000000000001
+              name: Customer context
+              revision: 1
+              updatedAt: '2026-12-07T00:00:00.000Z'
+              isDefault: false
+              document:
+                schemaVersion: 1
+                sections: []
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '409':
+      $ref: ../components/responses/V3KnowledgeGraphConflict.yml
+    '413':
+      $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

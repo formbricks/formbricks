@@ -98,6 +98,7 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
 ): ((req: NextRequest, props: TProps) => Promise<Response>) => {
   const {
     auth = "both",
+    allowKnowledgeGraphOnlyApiKey = false,
     schemas,
     rateLimit = true,
     customRateLimitConfig,
@@ -131,6 +132,10 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     );
   }
 
+  if (allowKnowledgeGraphOnlyApiKey && auth !== "apiKey" && auth !== "both") {
+    throw new Error("withV3ApiWrapper: graph-only keys require apiKey or both authentication");
+  }
+
   if (schemas?.body && schemas.formData) {
     throw new Error("withV3ApiWrapper: declare either a body or a formData schema, not both");
   }
@@ -162,7 +167,13 @@ export const withV3ApiWrapper = <S extends TV3Schemas | undefined, TProps = unkn
     let releaseSlot: TReleaseSlot | undefined;
 
     try {
-      const authResult = await authenticateV3RequestOrRespond(req, auth, requestId, instance);
+      const authResult = await authenticateV3RequestOrRespond(
+        req,
+        auth,
+        requestId,
+        instance,
+        allowKnowledgeGraphOnlyApiKey
+      );
       if (authResult.response) {
         log.warn(
           { statusCode: authResult.response.status, detail: getUnauthenticatedDetail(auth) },

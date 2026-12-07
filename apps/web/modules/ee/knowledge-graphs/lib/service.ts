@@ -56,6 +56,17 @@ export const getKnowledgeGraphs = async (organizationId: string) => {
   return graphs.map(graphResult);
 };
 
+/** Bounded metadata inventory; list reads never buffer every graph's context document. */
+export const getKnowledgeGraphSummaries = async (organizationId: string) => {
+  validateInputs([organizationId, ZId]);
+  return prisma.knowledgeGraph.findMany({
+    where: { organizationId, archivedAt: null },
+    select: { id: true, name: true, revision: true, updatedAt: true, isDefault: true },
+    orderBy: { id: "asc" },
+    take: KNOWLEDGE_GRAPH_LIMITS.graphsPerOrganization,
+  });
+};
+
 export const getKnowledgeGraph = async (organizationId: string, graphId: string) => {
   validateInputs([organizationId, ZId], [graphId, ZId]);
   const graph = await prisma.knowledgeGraph.findFirst({

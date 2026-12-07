@@ -1,0 +1,28 @@
+type: object
+additionalProperties: false
+required:
+  - id
+  - name
+  - revision
+  - updatedAt
+  - isDefault
+  - document
+properties:
+  id:
+    type: string
+    format: cuid2
+  name:
+    type: string
+    minLength: 1
+    maxLength: 200
+    description: Nonempty after trimming; NUL characters are rejected.
+  revision:
+    type: integer
+    minimum: 1
+  updatedAt:
+    type: string
+    format: date-time
+  isDefault:
+    type: boolean
+  document:
+    $ref: KnowledgeGraphDocument.yml

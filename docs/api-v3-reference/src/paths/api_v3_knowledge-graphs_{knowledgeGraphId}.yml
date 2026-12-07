@@ -1,0 +1,145 @@
+get:
+  operationId: getKnowledgeGraphV3
+  summary: Read a Knowledge Graph
+  description: >-
+    Returns its current complete document and revision. Requires Feedback Datasets and the Topic
+    labeling add-on. Organization owners/managers may act through their session. API/MCP credentials
+    require an explicit named graph grant; workspace management and generic write scope confer no
+    graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions
+    are app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: path
+      name: knowledgeGraphId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Stable Knowledge Graph identity.
+  responses:
+    '200':
+      description: Read a Knowledge Graph succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphResource.yml
+          example:
+            data:
+              id: clgraph000000000000000001
+              name: Customer context
+              revision: 1
+              updatedAt: '2026-12-07T00:00:00.000Z'
+              isDefault: false
+              document:
+                schemaVersion: 1
+                sections: []
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []
+patch:
+  operationId: updateKnowledgeGraphV3
+  summary: Update a Knowledge Graph
+  description: >-
+    Replaces the complete document or renames the graph atomically. Supply at least one of
+    name/document. expectedUpdatedAt protects concurrent edits; an exact retry is a no-op. Existing
+    topic labels and assignments are retained. Requires Feedback Datasets and the Topic labeling
+    add-on. Organization owners/managers may act through their session. API/MCP credentials require
+    an explicit named graph grant; workspace management and generic write scope confer no graph
+    authority. Missing or inaccessible resources answer the same 403. Start over draft actions are
+    app-only.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: path
+      name: knowledgeGraphId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Stable Knowledge Graph identity.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/KnowledgeGraphUpdateRequest.yml
+        example:
+          expectedUpdatedAt: '2026-12-07T00:00:00.000Z'
+          name: Updated context
+  responses:
+    '200':
+      description: Update a Knowledge Graph succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphResource.yml
+          example:
+            data:
+              id: clgraph000000000000000001
+              name: Customer context
+              revision: 1
+              updatedAt: '2026-12-07T00:00:00.000Z'
+              isDefault: false
+              document:
+                schemaVersion: 1
+                sections: []
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '409':
+      $ref: ../components/responses/V3KnowledgeGraphConflict.yml
+    '413':
+      $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

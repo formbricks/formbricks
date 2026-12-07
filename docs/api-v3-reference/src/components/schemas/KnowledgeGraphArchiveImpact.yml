@@ -1,0 +1,29 @@
+type: object
+additionalProperties: false
+required:
+  - graphId
+  - isDefault
+  - workspaceIds
+  - datasetIds
+  - hash
+properties:
+  graphId:
+    type: string
+    format: cuid2
+  isDefault:
+    type: boolean
+  workspaceIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  datasetIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  hash:
+    type: string
+    pattern: ^[a-f0-9]{64}$

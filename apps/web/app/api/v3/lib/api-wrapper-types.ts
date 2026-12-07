@@ -47,6 +47,8 @@ export type TV3HandlerParams<TParsedInput = Record<string, never>, TProps = unkn
 
 export type TWithV3ApiWrapperParams<S extends TV3Schemas | undefined, TProps = unknown> = {
   auth?: TV3AuthMode;
+  /** Only graph operations opt in; named-resource authorization still applies to every operation. */
+  allowKnowledgeGraphOnlyApiKey?: boolean;
   schemas?: S;
   rateLimit?: boolean;
   customRateLimitConfig?: TRateLimitConfig;

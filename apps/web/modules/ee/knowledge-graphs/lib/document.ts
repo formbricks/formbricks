@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { zKnowledgeGraphDocument } from "@formbricks/api-v3-schemas";
 
 export const KNOWLEDGE_GRAPH_LIMITS = {
   sections: 100,
@@ -25,27 +26,14 @@ export const ZStoredKnowledgeGraphDocument = z
     sections: z.array(storedItem.extend({ items: z.array(storedItem) })),
   })
   .strict();
-const text = (characters: number) =>
-  z
-    .string()
-    .max(characters)
-    .refine((value) => !value.includes("\u0000"), "NUL text is not supported");
-export const ZKnowledgeGraphName = text(KNOWLEDGE_GRAPH_LIMITS.nameCharacters).trim().min(1);
-const item = storedItem
-  .extend({
-    id: text(100).min(1),
-    name: ZKnowledgeGraphName,
-    description: text(KNOWLEDGE_GRAPH_LIMITS.descriptionCharacters),
-  })
-  .strict();
-export const ZKnowledgeGraphDocument = z
-  .object({
-    schemaVersion: z.literal(1),
-    sections: z
-      .array(item.extend({ items: z.array(item).max(KNOWLEDGE_GRAPH_LIMITS.itemsPerSection) }))
-      .max(KNOWLEDGE_GRAPH_LIMITS.sections),
-  })
-  .strict()
+const generatedSection = zKnowledgeGraphDocument.shape.sections.element;
+export const ZKnowledgeGraphName = generatedSection.shape.name
+  .trim()
+  .min(1)
+  .refine((value) => !value.includes("\u0000"), "NUL text is not supported");
+// Generated shapes own structural bounds. These refinements enforce document-wide invariants
+// and normalization that OpenAPI cannot express.
+export const ZKnowledgeGraphDocument = zKnowledgeGraphDocument
   .superRefine((document, context) => {
     if (
       document.sections.reduce((count, section) => count + section.items.length, 0) >
@@ -60,6 +48,10 @@ export const ZKnowledgeGraphDocument = z
     const ids = new Set<string>();
     for (const section of document.sections) {
       for (const entry of [section, ...section.items]) {
+        if (!entry.name.trim())
+          context.addIssue({ code: "custom", message: "Content names must not be empty" });
+        if ([entry.id, entry.name, entry.description].some((value) => value.includes("\u0000")))
+          context.addIssue({ code: "custom", message: "NUL text is not supported" });
         if (ids.has(entry.id)) context.addIssue({ code: "custom", message: "Content IDs must be unique" });
         ids.add(entry.id);
       }
@@ -72,7 +64,15 @@ export const ZKnowledgeGraphDocument = z
         message: `Knowledge Graph content must not exceed ${KNOWLEDGE_GRAPH_LIMITS.documentBytes} bytes`,
       });
     }
-  });
+  })
+  .transform((document) => ({
+    ...document,
+    sections: document.sections.map((section) => ({
+      ...section,
+      name: section.name.trim(),
+      items: section.items.map((item) => ({ ...item, name: item.name.trim() })),
+    })),
+  }));
 
 export type TKnowledgeGraphDocument = z.infer<typeof ZKnowledgeGraphDocument>;
 export const EMPTY_KNOWLEDGE_GRAPH_DOCUMENT: TKnowledgeGraphDocument = { schemaVersion: 1, sections: [] };

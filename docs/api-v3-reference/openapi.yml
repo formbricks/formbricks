@@ -9596,6 +9596,401 @@ paths:
           $ref: '#/components/responses/FeedbackRecordsServiceUnavailable'
       security:
         - apiKeyAuth: []
+  /api/v3/knowledge-graphs:
+    get:
+      operationId: listKnowledgeGraphsV3
+      summary: List Knowledge Graphs
+      description: Returns active graphs this credential can read, ordered by stable ID. The organization has a lifetime limit of 100 graphs, so this bounded collection needs no cursor. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      responses:
+        '200':
+          description: List Knowledge Graphs succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: '#/components/schemas/KnowledgeGraphSummary'
+              example:
+                data:
+                  - id: clgraph000000000000000001
+                    name: Customer context
+                    revision: 1
+                    updatedAt: '2026-12-07T00:00:00.000Z'
+                    isDefault: false
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: createKnowledgeGraphV3
+      summary: Create a Knowledge Graph
+      description: Requires an explicit organization graph-creation grant. Reusing the same idempotency key returns the same graph; conflicting content answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphCreateRequest'
+            example:
+              name: Customer context
+              document:
+                schemaVersion: 1
+                sections: []
+              idempotencyKey: 11111111-1111-4111-8111-111111111111
+      responses:
+        '201':
+          description: Create a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/{knowledgeGraphId}:
+    get:
+      operationId: getKnowledgeGraphV3
+      summary: Read a Knowledge Graph
+      description: Returns its current complete document and revision. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      responses:
+        '200':
+          description: Read a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    patch:
+      operationId: updateKnowledgeGraphV3
+      summary: Update a Knowledge Graph
+      description: Replaces the complete document or renames the graph atomically. Supply at least one of name/document. expectedUpdatedAt protects concurrent edits; an exact retry is a no-op. Existing topic labels and assignments are retained. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphUpdateRequest'
+            example:
+              expectedUpdatedAt: '2026-12-07T00:00:00.000Z'
+              name: Updated context
+      responses:
+        '200':
+          description: Update a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphResource'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  name: Customer context
+                  revision: 1
+                  updatedAt: '2026-12-07T00:00:00.000Z'
+                  isDefault: false
+                  document:
+                    schemaVersion: 1
+                    sections: []
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/{knowledgeGraphId}/archive:
+    get:
+      operationId: getKnowledgeGraphArchiveImpactV3
+      summary: Preview Knowledge Graph archive
+      description: Requires management access. Review every affected workspace and retained dataset before archiving. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      responses:
+        '200':
+          description: Preview Knowledge Graph archive succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphArchiveImpact'
+              example:
+                data:
+                  graphId: clgraph000000000000000001
+                  isDefault: false
+                  workspaceIds: []
+                  datasetIds: []
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+    post:
+      operationId: archiveKnowledgeGraphV3
+      summary: Archive a Knowledge Graph
+      description: Uses the reviewed impact hash. A referenced/default graph needs an active replacement, also explicitly manageable by the credential. Replacement of every reference is atomic. A concurrent graph or reference change answers 409. Requires Feedback Datasets and the Topic labeling add-on. Organization owners/managers may act through their session. API/MCP credentials require an explicit named graph grant; workspace management and generic write scope confer no graph authority. Missing or inaccessible resources answer the same 403. Start over draft actions are app-only.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: path
+          name: knowledgeGraphId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Stable Knowledge Graph identity.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphArchiveRequest'
+            example:
+              expectedImpactHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      responses:
+        '200':
+          description: Archive a Knowledge Graph succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphArchiveResult'
+              example:
+                data:
+                  id: clgraph000000000000000001
+                  archivedAt: '2026-12-07T00:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
 components:
   securitySchemes:
     sessionAuth:
@@ -20788,6 +21183,210 @@ components:
             - 'null'
           additionalProperties: {}
           description: '**Replaces** the stored metadata wholesale — it is not merged, so send every key you want to keep. Same value rules and **400** rejections as on create.'
+    KnowledgeGraphSummary:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - revision
+        - updatedAt
+        - isDefault
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        revision:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        isDefault:
+          type: boolean
+    KnowledgeGraphDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - sections
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        sections:
+          type: array
+          maxItems: 100
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - description
+              - items
+            properties:
+              id:
+                type: string
+                minLength: 1
+                maxLength: 100
+              name:
+                type: string
+                minLength: 1
+                maxLength: 200
+                description: Nonempty after trimming; NUL characters are rejected.
+              description:
+                type: string
+                minLength: 0
+                maxLength: 8000
+              items:
+                type: array
+                maxItems: 100
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - name
+                    - description
+                  properties:
+                    id:
+                      type: string
+                      minLength: 1
+                      maxLength: 100
+                    name:
+                      type: string
+                      minLength: 1
+                      maxLength: 200
+                      description: Nonempty after trimming; NUL characters are rejected.
+                    description:
+                      type: string
+                      minLength: 0
+                      maxLength: 8000
+      description: Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters are rejected.
+    KnowledgeGraphCreateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - name
+        - idempotencyKey
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphDocument'
+        idempotencyKey:
+          type: string
+          format: uuid
+    KnowledgeGraphResource:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - revision
+        - updatedAt
+        - isDefault
+        - document
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        revision:
+          type: integer
+          minimum: 1
+        updatedAt:
+          type: string
+          format: date-time
+        isDefault:
+          type: boolean
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphDocument'
+    KnowledgeGraphUpdateRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedUpdatedAt
+      properties:
+        expectedUpdatedAt:
+          type: string
+          format: date-time
+        name:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: Nonempty after trimming; NUL characters are rejected.
+        document:
+          $ref: '#/components/schemas/KnowledgeGraphDocument'
+    KnowledgeGraphArchiveImpact:
+      type: object
+      additionalProperties: false
+      required:
+        - graphId
+        - isDefault
+        - workspaceIds
+        - datasetIds
+        - hash
+      properties:
+        graphId:
+          type: string
+          format: cuid2
+        isDefault:
+          type: boolean
+        workspaceIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        datasetIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    KnowledgeGraphArchiveRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - expectedImpactHash
+      properties:
+        expectedImpactHash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+        replacementKnowledgeGraphId:
+          type: string
+          format: cuid2
+    KnowledgeGraphArchiveResult:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - archivedAt
+      properties:
+        id:
+          type: string
+          format: cuid2
+        archivedAt:
+          type: string
+          format: date-time
   responses:
     V3BadRequest:
       description: Bad Request — malformed JSON, invalid query/body/params, duplicate name, or unsupported field.
@@ -21367,6 +21966,36 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/HubProblem'
+    V3KnowledgeGraphConflict:
+      description: The graph, affected references or idempotent request changed. Reload and review before retrying.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+    V3KnowledgeGraphPayloadTooLarge:
+      description: The graph content or operation exceeds its documented processing limits.
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
   parameters:
     WorkspaceIdQuery:
       in: query

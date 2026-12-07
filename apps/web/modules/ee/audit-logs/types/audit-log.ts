@@ -44,6 +44,7 @@ export const ZAuditTarget = z.enum([
   "mcpGrant",
   // An organization's contact directory (ENG-7497): created and updated in organization settings.
   "contactDirectory",
+  "knowledgeGraph",
   // Dashboard Access Control (ENG-7473): an organization's Member attribute keys, and members' and
   // invites' values for them (one bulk write is one event).
   "memberAttributeKey",

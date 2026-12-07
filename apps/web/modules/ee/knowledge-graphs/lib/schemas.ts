@@ -1,22 +1,18 @@
 import { z } from "zod";
+import { zKnowledgeGraphCreateRequest, zKnowledgeGraphUpdateRequest } from "@formbricks/api-v3-schemas";
 import { InvalidInputError } from "@formbricks/types/errors";
 import { EMPTY_KNOWLEDGE_GRAPH_DOCUMENT, ZKnowledgeGraphDocument, ZKnowledgeGraphName } from "./document";
 
-export const ZCreateKnowledgeGraphInput = z
-  .object({
-    name: ZKnowledgeGraphName,
-    document: ZKnowledgeGraphDocument.default(EMPTY_KNOWLEDGE_GRAPH_DOCUMENT),
-    idempotencyKey: z.uuid(),
-  })
-  .strict();
+export const ZCreateKnowledgeGraphInput = zKnowledgeGraphCreateRequest.extend({
+  name: ZKnowledgeGraphName,
+  document: ZKnowledgeGraphDocument.default(EMPTY_KNOWLEDGE_GRAPH_DOCUMENT),
+});
 
-export const ZUpdateKnowledgeGraphInput = z
-  .object({
-    expectedUpdatedAt: z.string().datetime({ offset: true }),
+export const ZUpdateKnowledgeGraphInput = zKnowledgeGraphUpdateRequest
+  .extend({
     name: ZKnowledgeGraphName.optional(),
     document: ZKnowledgeGraphDocument.optional(),
   })
-  .strict()
   .refine(
     (input) => input.name !== undefined || input.document !== undefined,
     "Provide a name or context document"
