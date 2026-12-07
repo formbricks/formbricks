@@ -4,12 +4,11 @@ import { describe, expect, test } from "vitest";
 import { createFeedbackCSVDataSchema } from "./types";
 
 // ENG-1799: a header-only CSV (zero data rows) must surface the friendly CSV_AT_LEAST_ONE_ROW error,
-// NOT crash with a raw "Cannot convert undefined to object". The crash was inside the schema itself:
-// `createFeedbackCSVDataSchema`'s `.superRefine` dereferenced `Object.keys(rows[0])`, and zod runs the
-// refinement even when the preceding `.min(1)` fails — so an empty array threw a raw TypeError out of
-// `safeParse` (which is why callers saw it as a thrown error, not a validation failure). This drives the
-// real schema + csv-parse through the exact parse+validate chain both consumers use
-// (csv-feedback-source-ui.tsx, csv-import-modal.tsx) to prove empty input now fails validation cleanly.
+// NOT crash with a raw "Cannot convert undefined to object". The crash was inside the schema itself: its
+// refinement dereferenced `Object.keys(rows[0])` even for an empty array, so a raw TypeError escaped
+// `safeParse`. The rules now live in `validateCsvRows` (ENG-1803), which checks the row count first. This
+// drives the real schema + csv-parse through the exact parse+validate chain both consumers use
+// (csv-feedback-source-ui.tsx, csv-import-modal.tsx) to prove empty input fails validation cleanly.
 
 const t = ((key: string) => key) as unknown as TFunction;
 
