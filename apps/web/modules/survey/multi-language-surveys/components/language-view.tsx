@@ -22,6 +22,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
+import { InfoTooltipRenderer } from "@/modules/ui/components/info-tooltip";
 import { Label } from "@/modules/ui/components/label";
 import {
   Select,
@@ -31,7 +32,6 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
-import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { applyAutoSelectLanguageRule } from "../lib/auto-select-language";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import {
@@ -310,15 +310,15 @@ export const LanguageView = ({
   const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
 
   const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
-    <TooltipRenderer
+    <InfoTooltipRenderer
       shouldRender={isDefaultChangeLocked}
       delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
       triggerClass="block"
-      tooltipContent={<p className="max-w-xs">{t("workspace.surveys.edit.change_default_locked")}</p>}>
+      tooltipContent={t("workspace.surveys.edit.change_default_locked")}>
       <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
         {label}
       </DropdownMenuItem>
-    </TooltipRenderer>
+    </InfoTooltipRenderer>
   );
 
   const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
