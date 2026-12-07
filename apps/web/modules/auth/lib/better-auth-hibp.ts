@@ -4,6 +4,7 @@ import { createHash } from "node:crypto";
 import { logger } from "@formbricks/logger";
 import { PASSWORD_COMPROMISED_ERROR_CODE } from "@formbricks/types/errors";
 import { PASSWORD_HIBP_CHECK_DISABLED } from "@/lib/constants";
+import { type TProxiedRequestInit, proxyDispatcher } from "@/lib/proxy-dispatcher";
 import type { AuthHookContext } from "@/modules/ee/sso/lib/better-auth-hooks";
 
 /**
@@ -55,13 +56,16 @@ const isPasswordCompromised = async (password: string): Promise<boolean> => {
 
   try {
     const res = await fetch(`${HIBP_RANGE_URL}/${prefix}`, {
+      // Node's fetch ignores HTTP(S)_PROXY; without this a proxy-only instance never reaches the
+      // corpus and every check silently fails open (ENG-2496).
+      dispatcher: proxyDispatcher,
       // "Add-Padding" pads the response with decoy hashes so the row count can't hint at the prefix.
       headers: { "Add-Padding": "true", "User-Agent": "Formbricks Password Checker" },
       signal: AbortSignal.timeout(HIBP_FETCH_TIMEOUT_MS),
       // Next.js instruments global fetch with its Data Cache — force every check to hit the live corpus
       // so a breach verdict is never served from a cached/stale response.
       cache: "no-store",
-    });
+    } as TProxiedRequestInit);
 
     if (!res.ok) {
       logger.warn({ status: res.status }, "HIBP breach check unreachable; allowing password (fail open)");
