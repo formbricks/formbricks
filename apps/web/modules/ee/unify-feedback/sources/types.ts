@@ -237,6 +237,16 @@ sub-002,2026-01-15T10:05:30Z,nps_comment,text,"Pricing page is confusing, please
 sub-003,2026-01-15T10:10:30Z,nps_comment,text,"Documentation could be clearer",carla@example.com,es
 `;
 
+/**
+ * How every feedback-source CSV is parsed, in the upload preview and on the server import, so both
+ * validate the same rows (ENG-1803).
+ */
+export const FEEDBACK_CSV_PARSE_OPTIONS = {
+  columns: true,
+  relax_column_count: true,
+  skip_empty_lines: true,
+} as const;
+
 export const MAX_CSV_VALUES = {
   FILE_SIZE: 15 * 1024 * 1024, // 15MB
   RECORDS: 10_000, // 10,000 records

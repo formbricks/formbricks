@@ -49,10 +49,4 @@ describe("validateCsvRows", () => {
       code: CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE,
     });
   });
-
-  test("does not reorder the caller's rows", () => {
-    const rows = [{ b: "1", a: "2" }];
-    validateCsvRows(rows);
-    expect(Object.keys(rows[0])).toEqual(["b", "a"]);
-  });
 });

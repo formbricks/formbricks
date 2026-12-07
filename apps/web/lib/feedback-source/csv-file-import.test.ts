@@ -8,6 +8,7 @@ import {
   CSV_FILE_TOO_LARGE_ERROR_CODE,
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
+  FEEDBACK_CSV_PARSE_OPTIONS,
   MAX_CSV_VALUES,
   createFeedbackCSVDataSchema,
   getTranslatedFeedbackSourceError,
@@ -107,34 +108,42 @@ describe("parseCsvImportFile and the preview schema agree", () => {
   const t = ((key: string, values?: Record<string, string>) =>
     values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
 
-  const parseLikeThePreview = (csv: string): Record<string, string>[] =>
-    parse(csv, { columns: true, relax_column_count: true, skip_empty_lines: true });
+  const getPreviewMessage = (csv: string): string | undefined =>
+    createFeedbackCSVDataSchema(t).safeParse(parse(csv, FEEDBACK_CSV_PARSE_OPTIONS)).error?.issues[0].message;
+
+  const getServerMessage = async (csv: string): Promise<string | undefined> =>
+    parseCsvImportFile(createFile("data.csv", csv)).then(
+      () => undefined,
+      (error: CsvImportValidationError) =>
+        getTranslatedFeedbackSourceError(error.code, t, { row: error.row, max: error.max })
+    );
+
+  const overTheCap = [
+    "submission_id,field_id",
+    ...Array.from({ length: MAX_CSV_VALUES.RECORDS + 1 }, (_, i) => `sub-${i.toString()},q1`),
+  ].join("\n");
 
   test.each([
-    ["valid", "submission_id,field_id\nsub-1,q1\nsub-2,q2"],
-    ["header only", "submission_id,field_id\n"],
+    ["valid", "submission_id,field_id\nsub-1,q1\nsub-2,q2", undefined],
+    ["header only", "submission_id,field_id\n", "workspace.unify.csv_at_least_one_row"],
     [
       "over the record cap",
-      [
-        "submission_id,field_id",
-        ...Array.from({ length: MAX_CSV_VALUES.RECORDS + 1 }, (_, i) => `sub-${i.toString()},q1`),
-      ].join("\n"),
+      overTheCap,
+      `workspace.unify.csv_max_records:${JSON.stringify({ max: MAX_CSV_VALUES.RECORDS.toLocaleString() })}`,
     ],
-    ["empty header", "submission_id,\nsub-1,q1"],
-    ["inconsistent columns", "submission_id,field_id\nsub-1,q1\nsub-2"],
-    ["empty header and inconsistent columns", "submission_id,,field_id\nsub-1,x,q1\nsub-2,y"],
-  ])("%s", async (_label, csv) => {
-    const preview = createFeedbackCSVDataSchema(t).safeParse(parseLikeThePreview(csv));
-    const previewMessage = preview.success ? null : preview.error.issues[0].message;
-
-    let serverMessage: string | null = null;
-    try {
-      await parseCsvImportFile(createFile("data.csv", csv));
-    } catch (error) {
-      if (!(error instanceof CsvImportValidationError)) throw error;
-      serverMessage = getTranslatedFeedbackSourceError(error.code, t, { row: error.row, max: error.max });
-    }
-
-    expect(previewMessage).toBe(serverMessage);
+    ["empty header", "submission_id,\nsub-1,q1", "workspace.unify.csv_empty_column_headers"],
+    [
+      "inconsistent columns",
+      "submission_id,field_id\nsub-1,q1\nsub-2",
+      'workspace.unify.csv_inconsistent_columns:{"row":"2"}',
+    ],
+    [
+      "empty header and inconsistent columns",
+      "submission_id,,field_id\nsub-1,x,q1\nsub-2,y",
+      "workspace.unify.csv_empty_column_headers",
+    ],
+  ])("%s", async (_label, csv, expectedMessage) => {
+    expect(getPreviewMessage(csv)).toBe(expectedMessage);
+    expect(await getServerMessage(csv)).toBe(expectedMessage);
   });
 });

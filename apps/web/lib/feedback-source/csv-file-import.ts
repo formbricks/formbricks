@@ -9,6 +9,7 @@ import {
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
   CSV_PARSE_ERROR_CODE,
+  FEEDBACK_CSV_PARSE_OPTIONS,
   MAX_CSV_VALUES,
   validateCsvRows,
 } from "@/modules/ee/unify-feedback/sources/types";
@@ -67,7 +68,7 @@ export const parseCsvImportFile = async (file: File): Promise<Record<string, str
 
   let rows: Record<string, string>[];
   try {
-    rows = parse(await file.text(), { columns: true, relax_column_count: true, skip_empty_lines: true });
+    rows = parse(await file.text(), FEEDBACK_CSV_PARSE_OPTIONS);
   } catch {
     throw new CsvImportValidationError(CSV_PARSE_ERROR_CODE);
   }
