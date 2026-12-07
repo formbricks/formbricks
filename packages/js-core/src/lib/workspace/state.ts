@@ -4,7 +4,7 @@ import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys, getIsDebug } from "@/lib/common/utils";
 import { reconcileCreatives } from "@/lib/creatives/creatives";
-import { prefetchSurveysScriptIfEligible } from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import type { TWorkspaceState } from "@/types/config";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 

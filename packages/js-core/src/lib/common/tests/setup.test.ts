@@ -9,11 +9,8 @@ import { setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
 import type * as Utils from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
-import {
-  addLiveRegionContainer,
-  prefetchSurveysScriptIfEligible,
-  setSurveysScriptPrefetchAllowed,
-} from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
+import { addLiveRegionContainer } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
@@ -96,9 +93,12 @@ vi.mock("@/lib/creatives/creatives", () => ({
 // 9) Mock survey widget
 vi.mock("@/lib/survey/widget", () => ({
   closeSurvey: vi.fn(),
+  addLiveRegionContainer: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/prefetch", () => ({
   prefetchSurveysScriptIfEligible: vi.fn(),
   setSurveysScriptPrefetchAllowed: vi.fn(),
-  addLiveRegionContainer: vi.fn(),
 }));
 
 interface StatefulConfigMock {
@@ -305,9 +305,6 @@ describe("setup.ts", () => {
         // ENG-3776: setup records the host's option, then prefetches only if a survey can show.
         expect(setSurveysScriptPrefetchAllowed).toHaveBeenCalledExactlyOnceWith(allowed);
         expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
-        expect(vi.mocked(setSurveysScriptPrefetchAllowed).mock.invocationCallOrder[0]).toBeLessThan(
-          vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
-        );
       }
     });
 
@@ -1118,6 +1115,12 @@ describe("setup.ts", () => {
         })
       );
       expect(filterSurveys).toHaveBeenCalled();
+      // ENG-3776: the anonymous visitor can be eligible for surveys the identified user was not, so
+      // logout re-checks the prefetch against the config it just wrote.
+      expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+      expect(mockConfig.update.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+      );
     });
   });
 

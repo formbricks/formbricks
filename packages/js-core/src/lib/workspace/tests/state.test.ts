@@ -4,7 +4,7 @@ import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys } from "@/lib/common/utils";
-import { prefetchSurveysScriptIfEligible } from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import {
   addWorkspaceStateExpiryCheckListener,
   clearWorkspaceStateExpiryCheckListener,
@@ -37,7 +37,7 @@ vi.mock("@/lib/common/utils", () => ({
   getIsDebug: vi.fn(),
 }));
 
-vi.mock("@/lib/survey/widget", () => ({
+vi.mock("@/lib/survey/prefetch", () => ({
   prefetchSurveysScriptIfEligible: vi.fn(),
 }));
 
@@ -239,8 +239,12 @@ describe("environment/state.ts", () => {
 
       // Verify the update was called
       expect(mockConfig.update).toHaveBeenCalled();
-      // ENG-3776: a survey published since the last sync gets its bundle prefetched.
+      // ENG-3776: a survey published since the last sync gets its bundle prefetched, read from the
+      // config the refresh just wrote.
       expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+      expect(mockConfig.update.mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+      );
     });
 
     test("extends expiry on error", async () => {

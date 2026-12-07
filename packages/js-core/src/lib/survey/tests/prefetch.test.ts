@@ -1,7 +1,7 @@
 import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { Config } from "@/lib/common/config";
+import type * as Prefetch from "@/lib/survey/prefetch";
 import { mockSurvey } from "@/lib/survey/tests/__mocks__/widget.mock";
-import type * as Widget from "@/lib/survey/widget";
 import { type TWorkspaceStateSurvey } from "@/types/config";
 
 vi.mock("@/lib/common/config", () => ({
@@ -40,28 +40,29 @@ const prefetchLinks = (): { rel: string; href: string }[] =>
 
 // ENG-3776: the surveys bundle is prefetched only when a survey can show to this visitor.
 describe("prefetchSurveysScriptIfEligible", () => {
-  let widget: typeof Widget;
+  let prefetch: typeof Prefetch;
 
   beforeEach(async () => {
+    Object.assign(window, { formbricksSurveys: undefined });
     // vitest.setup.ts resets modules before each test, so each test gets a fresh "already prefetched" flag.
-    widget = await import("@/lib/survey/widget");
+    prefetch = await import("@/lib/survey/prefetch");
   });
 
   test("does not prefetch when no survey can show to the visitor", () => {
     mockConfigWith([]);
-    widget.setSurveysScriptPrefetchAllowed(true);
+    prefetch.setSurveysScriptPrefetchAllowed(true);
 
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
 
     expect(prefetchLinks()).toHaveLength(0);
   });
 
   test("prefetches the renderer once when a survey can show", () => {
     mockConfigWith([mockSurvey]);
-    widget.setSurveysScriptPrefetchAllowed(true);
+    prefetch.setSurveysScriptPrefetchAllowed(true);
 
-    widget.prefetchSurveysScriptIfEligible();
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
 
     const links = prefetchLinks();
     expect(links).toHaveLength(1);
@@ -70,22 +71,22 @@ describe("prefetchSurveysScriptIfEligible", () => {
   });
 
   test("prefetches once a survey becomes eligible later, e.g. after identify", () => {
-    widget.setSurveysScriptPrefetchAllowed(true);
+    prefetch.setSurveysScriptPrefetchAllowed(true);
     mockConfigWith([]);
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
     expect(prefetchLinks()).toHaveLength(0);
 
     mockConfigWith([mockSurvey]);
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
 
     expect(prefetchLinks()).toHaveLength(1);
   });
 
   test("does not prefetch when the host turned prefetch off", () => {
     mockConfigWith([mockSurvey]);
-    widget.setSurveysScriptPrefetchAllowed(false);
+    prefetch.setSurveysScriptPrefetchAllowed(false);
 
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
 
     expect(prefetchLinks()).toHaveLength(0);
   });
@@ -93,9 +94,29 @@ describe("prefetchSurveysScriptIfEligible", () => {
   test("does not prefetch before setup has read the host's prefetch option", () => {
     mockConfigWith([mockSurvey]);
 
-    widget.prefetchSurveysScriptIfEligible();
+    prefetch.prefetchSurveysScriptIfEligible();
 
     expect(prefetchLinks()).toHaveLength(0);
     expect(Config.getInstance).not.toHaveBeenCalled();
+  });
+});
+
+describe("prefetchSurveysScript", () => {
+  test("prefetches when the renderer is incomplete and deduplicates subsequent calls", async () => {
+    const { prefetchSurveysScript } = await import("@/lib/survey/prefetch");
+
+    Object.assign(window, { formbricksSurveys: { renderSurvey: vi.fn() } });
+    prefetchSurveysScript(APP_URL);
+    expect(prefetchLinks()).toHaveLength(0);
+
+    // The UMD wrapper publishes an empty global before the renderer is ready.
+    Object.assign(window, { formbricksSurveys: {} });
+    prefetchSurveysScript(APP_URL);
+    prefetchSurveysScript(APP_URL);
+
+    const links = prefetchLinks();
+    expect(links).toHaveLength(1);
+    expect(links[0]).not.toHaveProperty("as");
+    expect(links[0].href).toBe(BUNDLE_URL);
   });
 });

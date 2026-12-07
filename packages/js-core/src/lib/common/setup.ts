@@ -7,12 +7,8 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired, wrapThrows } from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
-import {
-  addLiveRegionContainer,
-  closeSurvey,
-  prefetchSurveysScriptIfEligible,
-  setSurveysScriptPrefetchAllowed,
-} from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible, setSurveysScriptPrefetchAllowed } from "@/lib/survey/prefetch";
+import { addLiveRegionContainer, closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
@@ -464,6 +460,8 @@ export const tearDown = (): void => {
     user: DEFAULT_USER_STATE_NO_USER_ID,
     filteredSurveys,
   });
+  // The anonymous visitor can be eligible for surveys the identified user was not.
+  prefetchSurveysScriptIfEligible();
 
   closeSurvey();
 };

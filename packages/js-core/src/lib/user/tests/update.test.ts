@@ -2,7 +2,7 @@ import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
-import { prefetchSurveysScriptIfEligible } from "@/lib/survey/widget";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/prefetch";
 import {
   mockAppUrl,
   mockAttributes,
@@ -34,7 +34,7 @@ vi.mock("@/lib/common/utils", () => ({
   getIsDebug: vi.fn(),
 }));
 
-vi.mock("@/lib/survey/widget", () => ({
+vi.mock("@/lib/survey/prefetch", () => ({
   prefetchSurveysScriptIfEligible: vi.fn(),
 }));
 
@@ -175,7 +175,13 @@ describe("sendUpdates", () => {
       expect(result.data.hasWarnings).toBe(false);
     }
     // ENG-3776: a survey that identify made eligible gets its bundle prefetched before its trigger.
+    // The prefetch reads `filteredSurveys` from the config, so it has to run after the config update.
+    const configInstance = vi.mocked(Config.getInstance).mock.results[0].value as { update: Mock };
+    const configUpdate = configInstance.update;
     expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
+    expect(configUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(prefetchSurveysScriptIfEligible).mock.invocationCallOrder[0]
+    );
   });
 
   test("handles backend errors", async () => {
