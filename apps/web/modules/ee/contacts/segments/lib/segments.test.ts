@@ -371,17 +371,26 @@ describe("Segment Service Tests", () => {
 
       await expect(getPrivateSegmentFilters(workspaceId, directoryId, surveyId)).resolves.toEqual(stored);
       expect(prisma.segment.findUnique).toHaveBeenCalledWith({
-        where: { directoryId_title: { directoryId, title: surveyId } },
+        where: {
+          directoryId_title: { directoryId, title: surveyId },
+          isPrivate: true,
+          surveys: { every: { id: surveyId } },
+        },
         select: { filters: true },
       });
     });
 
-    test("answers none when the survey has no private segment yet", async () => {
+    test("answers none when there is no row this survey may rewrite", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(null);
 
-      await expect(getPrivateSegmentFilters(workspaceId, directoryId, surveyId)).resolves.toEqual([]);
+      await expect(getPrivateSegmentFilters(workspaceId, directoryId, surveyId)).resolves.toBeUndefined();
+      // The upsert's own ownership conditions: a shared segment holding the title is not this survey's.
       expect(prisma.segment.findUnique).toHaveBeenCalledWith({
-        where: { directoryId_title: { directoryId, title: surveyId } },
+        where: {
+          directoryId_title: { directoryId, title: surveyId },
+          isPrivate: true,
+          surveys: { every: { id: surveyId } },
+        },
         select: { filters: true },
       });
     });
@@ -810,6 +819,29 @@ describe("Segment Service Tests", () => {
       );
     });
 
+    test("conditions a first save on the empty tree it was checked against", async () => {
+      vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
+
+      await createSegment(
+        { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+        { expectedDirectoryId: directoryId, expectedFilters: [] }
+      );
+
+      expect(prisma.segment.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({ where: expect.objectContaining({ filters: { equals: [] } }) })
+      );
+    });
+
+    test("refuses a baseline without the directory it was read from", async () => {
+      await expect(
+        createSegment(
+          { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+          { expectedDirectoryId: null, expectedFilters: [] }
+        )
+      ).rejects.toThrow("expectedFilters needs the directory the stored tree was read from");
+      expect(prisma.segment.upsert).not.toHaveBeenCalled();
+    });
+
     test("answers a conflict, without retrying, when that tree changed meanwhile", async () => {
       const clash = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
         code: "P2002",
@@ -821,7 +853,10 @@ describe("Segment Service Tests", () => {
       await expect(
         createSegment(
           { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
-          { expectedDirectoryId: directoryId, expectedFilters: [{ id: "checked" }] }
+          {
+            expectedDirectoryId: directoryId,
+            expectedFilters: [{ id: "checked", connector: null, resource: [] }],
+          }
         )
       ).rejects.toBeInstanceOf(SegmentSurveysChangedError);
 

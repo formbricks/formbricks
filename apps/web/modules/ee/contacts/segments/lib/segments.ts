@@ -457,8 +457,9 @@ export const getOtherWorkspaceSurveyIds = async (
  * A survey's private targeting segment: created on its first save, updated on later ones (auto-save may
  * already have made it). ENG-6956: keyed by the survey's id, chosen here (see ZSegmentCreateInput); the
  * caller authorizes `survey.write` on `surveyId`. The update reaches only a private segment no other
- * survey uses. `createSegment` retries the whole write once, in a fresh transaction, when a concurrent
- * first save wins the unique key: a clash aborts the transaction it happens in, so the retry can't be here.
+ * survey uses. `createSegment` retries the whole write once, in a fresh transaction, when no stored tree was
+ * given and a concurrent first save wins the unique key: a clash aborts the transaction it happens in, so
+ * the retry can't be here. With a stored tree, a clash is a conflict instead.
  *
  * ENG-7756: `directoryId` is the directory the caller's reference guard checked, rather than one read
  * again here, so the guard and the write can't land in different directories. `expectedFilters` is the
@@ -519,7 +520,9 @@ const upsertPrivateSegment = async (
 /**
  * ENG-7756: the filters a survey's private segment stores now, for the create that upserts it. Only the
  * references a write adds are checked (`assertNoAddedPrivateSegmentReferences`), so this is its baseline:
- * a tree that already nests a private segment stays saveable. `[]` when there is none yet, as for a new one.
+ * a tree that already nests a private segment stays saveable. `undefined` when there is no row this survey
+ * may rewrite — none yet, or a shared one holding the title (only possible through older bugs), which the
+ * create then clashes with, so the caller answers the title error rather than a changed segment.
  *
  * Takes a directory: the create that uses it is pinned to that directory (`expectedDirectoryId`), so the
  * row read is the row written. A workspace with none is checked as new instead — the create may follow it
@@ -529,12 +532,18 @@ export const getPrivateSegmentFilters = async (
   workspaceId: string,
   directoryId: string,
   surveyId: string
-): Promise<TBaseFilters> => {
+): Promise<TBaseFilters | undefined> => {
   const segment = await prisma.segment.findUnique({
-    where: privateSegmentKey(workspaceId, directoryId, surveyId),
+    // The row the upsert updates: a shared segment, or a private one another survey also uses, is not this
+    // survey's to rewrite.
+    where: {
+      ...privateSegmentKey(workspaceId, directoryId, surveyId),
+      isPrivate: true,
+      surveys: { every: { id: surveyId } },
+    },
     select: { filters: true },
   });
-  return (segment?.filters ?? []) as TBaseFilters;
+  return segment ? (segment.filters as TBaseFilters) : undefined;
 };
 
 /**
@@ -547,13 +556,54 @@ export type TSegmentCreateOptions = Readonly<{
   /**
    * ENG-7756: the private segment's stored filters the guard checked the new tree against. With it, the
    * upsert lands only while they are still stored (a concurrent write is a conflict, not an overwrite).
+   * Needs the directory they were read from (`expectedDirectoryId`): only then is the row written their row.
    */
   expectedFilters?: TBaseFilters;
 }>;
 
-export const createSegment = async (
+/**
+ * ENG-7756: a private create, which upserts the survey's segment (see `upsertPrivateSegment`). Pinned to
+ * the directory the guard checked: a workspace that joined another one since the check is refused, and the
+ * caller retries with the guard run against the new directory. Checked while the workspace had none, the
+ * guard counted every directory of its organization (`hasReachablePrivateSegment`), so reading the
+ * directory again here may only land somewhere the check already covered.
+ */
+const createPrivateSegment = async (
   segmentCreateInput: TSegmentCreateInput,
   { expectedDirectoryId, expectedFilters }: TSegmentCreateOptions
+): Promise<TSegment> => {
+  const { workspaceId } = segmentCreateInput;
+
+  // A baseline read from a workspace-keyed row could belong to a directory the write has left, and the
+  // write would not be conditional on the row it lands in: refuse the coupling rather than write it.
+  if (expectedFilters !== undefined && expectedDirectoryId === null) {
+    throw new Error("expectedFilters needs the directory the stored tree was read from");
+  }
+
+  const write = async () =>
+    expectedDirectoryId
+      ? withWorkspaceDirectory(
+          workspaceId,
+          (tx, directory) => upsertPrivateSegment(segmentCreateInput, directory.id, tx, expectedFilters),
+          { expectedDirectoryId }
+        )
+      : upsertPrivateSegment(segmentCreateInput, await getWorkspaceContactDirectoryId(workspaceId));
+
+  try {
+    return transformPrismaSegment(await write());
+  } catch (error) {
+    if (!isUniqueConstraintError(error)) throw error;
+    // Checked against a stored tree: the clash means that tree changed, and the retry would meet it again.
+    // Without one, this can be another first save winning the key: retry the whole write once, in a fresh
+    // transaction, since a clash aborts the transaction it happens in.
+    if (expectedFilters) throw new SegmentSurveysChangedError();
+    return transformPrismaSegment(await write());
+  }
+};
+
+export const createSegment = async (
+  segmentCreateInput: TSegmentCreateInput,
+  options: TSegmentCreateOptions
 ): Promise<TSegment> => {
   validateInputs([segmentCreateInput, ZSegmentCreateInput]);
 
@@ -562,32 +612,8 @@ export const createSegment = async (
   const surveyConnect = surveyId ? { surveys: { connect: { id: surveyId } } } : {};
 
   try {
-    if (isPrivate) {
-      // Pinned to the directory the guard checked: a workspace that joined another one since the check is
-      // refused, and the caller retries with the guard run against the new directory. Checked while the
-      // workspace had none, the guard counted every directory of its organization
-      // (`hasReachablePrivateSegment`), so reading the directory again here may only land somewhere the
-      // check already covered.
-      const write = async () =>
-        expectedDirectoryId
-          ? withWorkspaceDirectory(
-              workspaceId,
-              (tx, directory) => upsertPrivateSegment(segmentCreateInput, directory.id, tx, expectedFilters),
-              { expectedDirectoryId }
-            )
-          : upsertPrivateSegment(segmentCreateInput, await getWorkspaceContactDirectoryId(workspaceId));
-
-      try {
-        return transformPrismaSegment(await write());
-      } catch (error) {
-        if (!isUniqueConstraintError(error)) throw error;
-        // Checked against a stored tree: the clash means that tree changed, and the retry would meet it
-        // again. Without one, this can be another first save winning the key: retry the whole write once,
-        // in a fresh transaction, since a clash aborts the transaction it happens in.
-        if (expectedFilters) throw new SegmentSurveysChangedError();
-        return transformPrismaSegment(await write());
-      }
-    }
+    // Awaited: the refusals below (a title a stale write clashes on) are the catch's to map.
+    if (isPrivate) return await createPrivateSegment(segmentCreateInput, options);
 
     // A shared segment belongs to the directory, so a workspace with none cannot make one (decision 13).
     // Written under the workspace's directory lock, with the directory the guard checked expected: a
@@ -609,7 +635,7 @@ export const createSegment = async (
           select: selectSegment,
         });
       },
-      expectedDirectoryId === null ? undefined : { expectedDirectoryId }
+      options.expectedDirectoryId === null ? undefined : { expectedDirectoryId: options.expectedDirectoryId }
     );
 
     return transformPrismaSegment(segment);
