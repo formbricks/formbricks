@@ -7,7 +7,6 @@ import { SentryClientConfigScript } from "@/lib/sentry/SentryClientConfigScript"
 import { I18nProvider } from "@/lingodotdev/client";
 import { getLocale } from "@/lingodotdev/language";
 import { LinkSurveyBootWatchdogScript } from "@/modules/survey/link/components/link-survey-boot-watchdog-script";
-import { ServerActionNotices } from "@/modules/ui/components/server-action-notices";
 import "../modules/ui/globals.css";
 
 export const metadata: Metadata = {
@@ -30,11 +29,7 @@ const RootLayout = async ({ children }: { readonly children: React.ReactNode }) 
         <LinkSurveyBootWatchdogScript nonce={nonce} />
         <NoScriptWarning locale={locale} />
         <CspNonceProvider nonce={nonce}>
-          <I18nProvider language={locale}>
-            {children}
-            {/* After the page, so keyboard users reach the notices by tabbing on from its content. */}
-            <ServerActionNotices />
-          </I18nProvider>
+          <I18nProvider language={locale}>{children}</I18nProvider>
         </CspNonceProvider>
       </body>
     </html>

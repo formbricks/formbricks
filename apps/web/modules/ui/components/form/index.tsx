@@ -115,9 +115,13 @@ FormControl.displayName = "FormControl";
 
 const FormDescription = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLParagraphElement>>(
   ({ className, ...props }, ref) => {
-    const { formItemId } = useFormField();
+    const { formDescriptionId } = useFormField();
 
-    return <p ref={ref} id={formItemId} className={cn("text-xs text-slate-500", className)} {...props} />;
+    // Its own id, which FormControl's aria-describedby points at. It used to take the control's id, so a
+    // description above its control was what the label named, and the control had no description.
+    return (
+      <p ref={ref} id={formDescriptionId} className={cn("text-xs text-slate-500", className)} {...props} />
+    );
   }
 );
 FormDescription.displayName = "FormDescription";

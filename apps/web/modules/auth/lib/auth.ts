@@ -4,7 +4,7 @@ import { createId } from "@paralleldrive/cuid2";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
-import { genericOAuth, jwt, twoFactor } from "better-auth/plugins";
+import { genericOAuth, jwt } from "better-auth/plugins";
 import { prisma } from "@formbricks/database";
 import { AUTH_SECRET, AUTH_TRUSTED_ORIGINS, SESSION_MAX_AGE } from "@/lib/constants";
 import { BETTER_AUTH_IP_ADDRESS_CONFIG } from "@/lib/utils/client-ip";
@@ -19,6 +19,7 @@ import { createAuthRateLimitOptions } from "./auth-rate-limit";
 import { authAfterHook, authBeforeHook } from "./auth-request-hooks";
 import { lastActivePlugin } from "./better-auth-last-active";
 import { betterAuthLogger, signInAuditPlugin } from "./better-auth-observability";
+import { twoFactorPlugin } from "./better-auth-two-factor";
 import { getMcpOauthProviderOptions } from "./mcp-oauth-provider-options";
 import { recordOAuthConsentWrites } from "./oauth-consent-writes";
 import { getAuthBaseUrl, getAuthIssuerUrl, getMcpResourceUrl } from "./oauth-urls";
@@ -72,10 +73,9 @@ const OAUTH_STATE_COOKIE_MAX_AGE_SECONDS = 10 * 60;
  * `session.storeSessionInDatabase` is set (the forward-auth proxies need DB sessions); verification
  * stays Redis-only (ephemeral; no Verification Prisma model needed).
  *
- * Known deferral (not blocking): the 2FA-challenge failure audit (`/two-factor/verify-*`) — the user
- * identity lives in the two-factor cookie, not the request body, so it is tracked separately. The
- * credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
- * analytics / Sentry / logger wiring are all live in better-auth-observability.ts.
+ * The credential sign-in + sole-owner-deletion failure audits and the signedIn-success / lastLoginAt /
+ * analytics / Sentry / logger wiring are live in better-auth-observability.ts; the failed second-factor
+ * audit at sign-in is in better-auth-two-factor-verify.ts.
  */
 export const auth = betterAuth({
   appName: "Formbricks",
@@ -230,18 +230,8 @@ export const auth = betterAuth({
     // so it gets no such guarantee), and for a user with 2FA a correct password alone sets a session
     // that twoFactor()'s after hook then withdraws until the second factor arrives. Ahead of it,
     // oauthProvider() resumed a pending MCP authorization with that session and minted an authorization
-    // code for a password alone (ENG-3933).
-    // TOTP + backup codes, matched to the current otplib setup (6 digits / 30s) and 10 encrypted
-    // backup codes. Trusted-device is off and enforced server-side (`hooks.before`, SEC-17): Better Auth
-    // has no option to disable it, so 2FA is required every login — strict parity. Cutover work (Phase 7): migrate secrets/backup codes out of
-    // User.twoFactorSecret|backupCodes into the twoFactor table, and move the login-time TOTP/
-    // backup challenge out of the credentials authorize into Better Auth's flow.
-    twoFactor({
-      issuer: "Formbricks",
-      skipVerificationOnEnable: false, // require a valid TOTP before 2FA is enabled
-      totpOptions: { digits: 6, period: 30 },
-      backupCodeOptions: { amount: 10, length: 10, storeBackupCodes: "encrypted" },
-    }),
+    // code for a password alone (ENG-3933). Options in better-auth-two-factor.ts.
+    twoFactorPlugin,
     // Options extracted to mcp-oauth-provider-options.ts so the DCR/authorize scope semantics are
     // integration-testable against a throwaway Better Auth instance.
     oauthProvider(getMcpOauthProviderOptions()),

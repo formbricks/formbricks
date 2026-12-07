@@ -145,11 +145,12 @@ When adding new features, follow these guidelines:
    modules/
    └── your-feature/
        ├── components/    # React components
-       ├── lib/           # Business logic
-       ├── types/         # TypeScript types
-       ├── actions.ts     # Server actions
-       └── route.ts       # API routes
+       ├── hooks/         # TanStack Query hooks
+       ├── lib/           # Business logic and the API client
+       └── types/         # TypeScript types
    ```
+
+   Its HTTP routes go under `app/api/internal/<resource>` (dashboard only) or `app/api/v3` (external callers). Don't add server actions.
 
 3. **Component Organization**:
 
