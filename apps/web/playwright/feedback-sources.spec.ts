@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { requireLicensedFeature } from "./utils/helper";
 import { seedPublishedSurvey } from "./utils/seed";
 
@@ -50,10 +51,10 @@ test.describe("Feedback sources page", () => {
     await requireLicensedFeature(page, suggestion, "Unify Feedback");
 
     await test.step("add a source from the suggestion", async () => {
-      await suggestion.getByRole("button", { name: "Import responses" }).click();
+      // The page is server-rendered, so a click before hydration is dropped: click until the row shows.
+      await clickUntilVisible(suggestion.getByRole("button", { name: "Import responses" }), sourceRow());
 
       await expect.poll(storedSource).toMatchObject({ status: "active", formbricksMappings: [{ surveyId }] });
-      await expect(sourceRow()).toBeVisible();
     });
 
     await test.step("disable it", async () => {
