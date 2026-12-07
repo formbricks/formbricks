@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
-import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
+import { hungFetch, shortenFetchDeadlines, stalledBodyFetch } from "@/lib/utils/fetch-deadline-test-utils";
 import { SlackApiError } from "./errors";
 
 const mocks = vi.hoisted(() => ({ getIntegrationByType: vi.fn(), deleteIntegration: vi.fn() }));
@@ -100,21 +100,7 @@ describe("getSlackChannels", () => {
 
   test("rejects with a timeout SlackApiError when Slack's body stalls", { timeout: 2_000 }, async () => {
     shortenFetchDeadlines();
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async (_url: string, init?: RequestInit) =>
-          new Response(
-            new ReadableStream({
-              start(controller) {
-                controller.enqueue(new TextEncoder().encode('{"ok":true,'));
-                init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason));
-              },
-            }),
-            { status: 200 }
-          )
-      )
-    );
+    vi.stubGlobal("fetch", stalledBodyFetch('{"ok":true,'));
 
     await expect(getSlackChannels("ws1")).rejects.toMatchObject({ name: "SlackApiError", code: "timeout" });
   });

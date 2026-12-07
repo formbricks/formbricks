@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import type { TIntegrationNotionConfig } from "@formbricks/types/integration/notion";
-import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
+import { hungFetch, shortenFetchDeadlines, stalledBodyFetch } from "@/lib/utils/fetch-deadline-test-utils";
 import { NotionApiError } from "./errors";
 
 const mocks = vi.hoisted(() => ({ getIntegrationByType: vi.fn() }));
@@ -59,6 +59,20 @@ describe("Notion requests", () => {
       expect(AbortSignal.timeout).toHaveBeenCalledWith(NOTION_REQUEST_TIMEOUT_MS);
     });
   });
+
+  test(
+    "the database search rejects with a timeout NotionApiError when Notion's body stalls",
+    { timeout: 2_000 },
+    async () => {
+      shortenFetchDeadlines();
+      vi.stubGlobal("fetch", stalledBodyFetch('{"results":['));
+
+      await expect(getNotionDatabases("ws1")).rejects.toMatchObject({
+        name: "NotionApiError",
+        code: "timeout",
+      });
+    }
+  );
 
   test("passes a failure that isn't a timeout through unchanged", async () => {
     const failure = new TypeError("fetch failed");
