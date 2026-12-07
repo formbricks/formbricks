@@ -122,7 +122,9 @@ export const viaClient = authenticatedActionClient.action(async () => {});
 export const arrow = async () => {};
 export async function declared() {}
 export default async function fallback() {}
-export { listed, original as renamed };`;
+export { listed, original as renamed };
+export * from "./everything";
+export * as everything from "./everything";`;
     expect(readServerActions(source)).toEqual([
       "viaClient",
       "arrow",
@@ -130,6 +132,8 @@ export { listed, original as renamed };`;
       "fallback",
       "listed",
       "renamed",
+      "*",
+      "everything",
     ]);
   });
 
