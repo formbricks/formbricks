@@ -4,7 +4,6 @@ import { prisma } from "@formbricks/database";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
-import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import { setApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import { createKnowledgeGraph } from "@/modules/ee/knowledge-graphs/lib/service";
@@ -91,7 +90,6 @@ test.each(["owner", "manager"] as const)(
     expect((await createV3KnowledgeGraph({ ...request, body: { ...body, name: "Different" } })).status).toBe(
       409
     );
-    await drainAuthzedOutbox();
     const updated = await parseGraph(
       await updateV3KnowledgeGraph({
         ...f.context,
@@ -117,6 +115,21 @@ test.each(["owner", "manager"] as const)(
           body: {
             expectedUpdatedAt: updated.updatedAt,
             document: { schemaVersion: 1, sections: [], grants: [] },
+          },
+        })
+      ).status
+    ).toBe(400);
+    expect(
+      (
+        await updateV3KnowledgeGraph({
+          ...f.context,
+          knowledgeGraphId: graph.id,
+          body: {
+            expectedUpdatedAt: updated.updatedAt,
+            document: {
+              schemaVersion: 1,
+              sections: [{ id: "unicode", name: "Invalid \ud800", description: "", items: [] }],
+            },
           },
         })
       ).status

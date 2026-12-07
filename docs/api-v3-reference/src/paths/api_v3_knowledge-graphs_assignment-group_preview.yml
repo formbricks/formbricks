@@ -1,0 +1,76 @@
+post:
+  operationId: previewKnowledgeGraphAssignmentGroupV3
+  summary: Review a shared Knowledge Graph assignment group
+  description: >-
+    Requires a current organization owner/manager session or OAuth user; API keys cannot administer
+    workspace assignments. MCP also needs named management of the source and destination graphs. A
+    target resolves the complete connected workspace/dataset group within this organization, capped
+    at 10,000 total members. Preview every affected ID and use its hash to apply atomically.
+    Concurrent membership or context changes answer 409. Detached datasets retain their context.
+  tags:
+    - V3 Knowledge Graphs
+  parameters:
+    - in: query
+      name: organizationId
+      required: true
+      schema:
+        type: string
+        format: cuid2
+      description: Organization that owns the Knowledge Graphs.
+  requestBody:
+    required: true
+    content:
+      application/json:
+        schema:
+          $ref: ../components/schemas/KnowledgeGraphGroupPreviewRequest.yml
+        example:
+          target:
+            type: workspace
+            id: clworkspace0000000000001
+  responses:
+    '200':
+      description: Review a shared Knowledge Graph assignment group succeeded
+      headers:
+        X-Request-Id:
+          schema:
+            type: string
+          description: Request correlation ID
+        Cache-Control:
+          schema:
+            type: string
+          example: private, no-store
+      content:
+        application/json:
+          schema:
+            type: object
+            additionalProperties: false
+            required:
+              - data
+            properties:
+              data:
+                $ref: ../components/schemas/KnowledgeGraphGroup.yml
+          example:
+            data:
+              workspaceIds:
+                - clworkspace0000000000001
+              datasetIds: []
+              knowledgeGraphId: clgraph000000000000000001
+              hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+    '400':
+      $ref: ../components/responses/V3BadRequest.yml
+    '401':
+      $ref: ../components/responses/V3Unauthorized.yml
+    '403':
+      $ref: ../components/responses/V3Forbidden.yml
+    '409':
+      $ref: ../components/responses/V3KnowledgeGraphConflict.yml
+    '413':
+      $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
+    '429':
+      $ref: ../components/responses/V3TooManyRequests.yml
+    '500':
+      $ref: ../components/responses/V3InternalServerError.yml
+  security:
+    - sessionAuth: []
+    - apiKeyAuth: []
+    - bearerAuth: []

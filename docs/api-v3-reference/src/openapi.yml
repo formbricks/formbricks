@@ -205,6 +205,7 @@ info:
 
     **Request limits**
 
+    JSON bodies must use well-formed UTF-8; malformed byte sequences return **400**.
     A request body may be at most **2 MB**; a larger one is refused with **413** before it is read.
     Inside a body, **no array may hold more than 1 000 items, and all arrays together may hold at
     most 50 000 elements**, at any depth — a body that exceeds either bound is refused with **400**
@@ -579,6 +580,10 @@ paths:
     $ref: paths/api_v3_knowledge-graphs_{knowledgeGraphId}.yml
   /api/v3/knowledge-graphs/{knowledgeGraphId}/archive:
     $ref: paths/api_v3_knowledge-graphs_{knowledgeGraphId}_archive.yml
+  /api/v3/knowledge-graphs/assignment-group/preview:
+    $ref: paths/api_v3_knowledge-graphs_assignment-group_preview.yml
+  /api/v3/knowledge-graphs/assignment-group:
+    $ref: paths/api_v3_knowledge-graphs_assignment-group.yml
 components:
   securitySchemes:
     sessionAuth:

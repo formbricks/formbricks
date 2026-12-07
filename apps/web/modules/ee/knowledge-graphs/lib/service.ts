@@ -4,6 +4,8 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
+import { reconcileKnowledgeGraphRelationships } from "@/lib/authzed/knowledge-graph";
+import { runPostCommitProjection } from "@/lib/authzed/projection-boundary";
 import { validateInputs } from "@/lib/utils/validate";
 import { KNOWLEDGE_GRAPH_LIMITS, ZStoredKnowledgeGraphDocument } from "./document";
 import {
@@ -97,7 +99,7 @@ export const createKnowledgeGraph = async (organizationId: string, input: unknow
   const creationHash = createHash("sha256")
     .update(JSON.stringify({ name: request.name, document: request.document }))
     .digest("hex");
-  return prisma.$transaction(async (tx) => {
+  const graph = await prisma.$transaction(async (tx) => {
     await lockKnowledgeGraphOrganization(tx, organizationId);
     const existing = await tx.knowledgeGraph.findUnique({
       where: { organizationId_creationKey: { organizationId, creationKey: request.idempotencyKey } },
@@ -137,6 +139,12 @@ export const createKnowledgeGraph = async (organizationId: string, input: unknow
     });
     return graphResult(created);
   });
+  // Creation must be usable immediately when authorization is healthy. Durable source events
+  // still repair a failed best-effort projection; no transaction spans the external service.
+  await runPostCommitProjection("knowledge_graph_created", () =>
+    reconcileKnowledgeGraphRelationships({ graphIds: [graph.id], organizationIds: [organizationId] })
+  );
+  return graph;
 };
 
 export const updateKnowledgeGraph = async (organizationId: string, graphId: string, input: unknown) => {

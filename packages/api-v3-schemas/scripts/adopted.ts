@@ -12,6 +12,8 @@
  */
 export const ADOPTED_OPERATIONS: Readonly<Record<string, readonly string[]>> = {
   "V3 Knowledge Graphs": [
+    "previewKnowledgeGraphAssignmentGroupV3",
+    "reassignKnowledgeGraphAssignmentGroupV3",
     "listKnowledgeGraphsV3",
     "createKnowledgeGraphV3",
     "getKnowledgeGraphV3",

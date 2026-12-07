@@ -1,0 +1,15 @@
+type: object
+additionalProperties: false
+required:
+  - target
+  - knowledgeGraphId
+  - expectedGroupHash
+properties:
+  target:
+    $ref: KnowledgeGraphGroupTarget.yml
+  knowledgeGraphId:
+    type: string
+    format: cuid2
+  expectedGroupHash:
+    type: string
+    pattern: ^[a-f0-9]{64}$

@@ -1,6 +1,7 @@
 import "server-only";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { zKnowledgeGraphGroupReassignRequest, zKnowledgeGraphGroupTarget } from "@formbricks/api-v3-schemas";
 import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
@@ -10,18 +11,9 @@ import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
 
-export const ZKnowledgeGraphGroupTarget = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("workspace"), id: ZId }).strict(),
-  z.object({ type: z.literal("dataset"), id: ZId }).strict(),
-]);
+export const ZKnowledgeGraphGroupTarget = zKnowledgeGraphGroupTarget;
 export type TKnowledgeGraphGroupTarget = z.infer<typeof ZKnowledgeGraphGroupTarget>;
-export const ZReassignKnowledgeGraphGroup = z
-  .object({
-    target: ZKnowledgeGraphGroupTarget,
-    knowledgeGraphId: ZId,
-    expectedGroupHash: z.string().regex(/^[a-f0-9]{64}$/),
-  })
-  .strict();
+export const ZReassignKnowledgeGraphGroup = zKnowledgeGraphGroupReassignRequest;
 
 type AssignmentSet = { workspaceIds: string[]; datasetIds: string[] };
 

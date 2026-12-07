@@ -77,7 +77,7 @@ info:
     Unrecognized **headers** are tolerated, as gateways and proxies legitimately add them; strictness is about parameters and body fields, not transport metadata.
     This is the rule for the surveys, responses, tags and workspace reference-list operations. The workflows family does not enforce it today, so treat parameter strictness there as unspecified rather than guaranteed.
     **Request limits**
-    A request body may be at most **2 MB**; a larger one is refused with **413** before it is read. Inside a body, **no array may hold more than 1 000 items, and all arrays together may hold at most 50 000 elements**, at any depth — a body that exceeds either bound is refused with **400** and a single `invalid_params` entry naming the offending array, before any field is validated. The same holds for nesting: a body may nest at most **256** levels of objects and arrays, counted from the root, and a deeper one is refused the same way, naming where it went too deep. Fields with a tighter bound document it as `maxItems` on the field (a survey's `blocks`, `endings`, `variables`, `languages`, `hiddenFields.fieldIds` and `distribution.triggers` since 0.2.0). A 400 or 422 lists at most **50** `invalid_params` entries; when there are more, the last entry says how many were left out. Since 0.2.0.
+    JSON bodies must use well-formed UTF-8; malformed byte sequences return **400**. A request body may be at most **2 MB**; a larger one is refused with **413** before it is read. Inside a body, **no array may hold more than 1 000 items, and all arrays together may hold at most 50 000 elements**, at any depth — a body that exceeds either bound is refused with **400** and a single `invalid_params` entry naming the offending array, before any field is validated. The same holds for nesting: a body may nest at most **256** levels of objects and arrays, counted from the root, and a deeper one is refused the same way, naming where it went too deep. Fields with a tighter bound document it as `maxItems` on the field (a survey's `blocks`, `endings`, `variables`, `languages`, `hiddenFields.fieldIds` and `distribution.triggers` since 0.2.0). A 400 or 422 lists at most **50** `invalid_params` entries; when there are more, the last entry says how many were left out. Since 0.2.0.
     **Filtering**
     Filters use explicit operator-style query parameters under the **`filter[...]` family**. The survey list supports `filter[name][contains]`, `filter[status][in]`, and `filter[type][in]`. The workflow list supports `filter[name][contains]` and `filter[status][in]`; the workflow run list supports `filter[status][in]` and `filter[isDryRun][eq]`. Resource-scoping identifiers (`workspaceId`, `workflowId`, `responseId`) stay plain query parameters. Multi-value filters use repeated keys or comma-separated values (e.g. `filter[status][in]=draft&filter[status][in]=inProgress` or `filter[status][in]=draft,inProgress`). Sorting remains a flat `sortBy` query parameter.
 
@@ -9973,6 +9973,152 @@ paths:
                 data:
                   id: clgraph000000000000000001
                   archivedAt: '2026-12-07T00:00:00.000Z'
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/assignment-group/preview:
+    post:
+      operationId: previewKnowledgeGraphAssignmentGroupV3
+      summary: Review a shared Knowledge Graph assignment group
+      description: Requires a current organization owner/manager session or OAuth user; API keys cannot administer workspace assignments. MCP also needs named management of the source and destination graphs. A target resolves the complete connected workspace/dataset group within this organization, capped at 10,000 total members. Preview every affected ID and use its hash to apply atomically. Concurrent membership or context changes answer 409. Detached datasets retain their context.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphGroupPreviewRequest'
+            example:
+              target:
+                type: workspace
+                id: clworkspace0000000000001
+      responses:
+        '200':
+          description: Review a shared Knowledge Graph assignment group succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphGroup'
+              example:
+                data:
+                  workspaceIds:
+                    - clworkspace0000000000001
+                  datasetIds: []
+                  knowledgeGraphId: clgraph000000000000000001
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+        '400':
+          $ref: '#/components/responses/V3BadRequest'
+        '401':
+          $ref: '#/components/responses/V3Unauthorized'
+        '403':
+          $ref: '#/components/responses/V3Forbidden'
+        '409':
+          $ref: '#/components/responses/V3KnowledgeGraphConflict'
+        '413':
+          $ref: '#/components/responses/V3KnowledgeGraphPayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/V3TooManyRequests'
+        '500':
+          $ref: '#/components/responses/V3InternalServerError'
+      security:
+        - sessionAuth: []
+        - apiKeyAuth: []
+        - bearerAuth: []
+  /api/v3/knowledge-graphs/assignment-group:
+    patch:
+      operationId: reassignKnowledgeGraphAssignmentGroupV3
+      summary: Reassign a shared Knowledge Graph group
+      description: Requires a current organization owner/manager session or OAuth user; API keys cannot administer workspace assignments. MCP also needs named management of the source and destination graphs. A target resolves the complete connected workspace/dataset group within this organization, capped at 10,000 total members. Preview every affected ID and use its hash to apply atomically. Concurrent membership or context changes answer 409. Detached datasets retain their context.
+      tags:
+        - V3 Knowledge Graphs
+      parameters:
+        - in: query
+          name: organizationId
+          required: true
+          schema:
+            type: string
+            format: cuid2
+          description: Organization that owns the Knowledge Graphs.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/KnowledgeGraphGroupReassignRequest'
+            example:
+              target:
+                type: workspace
+                id: clworkspace0000000000001
+              knowledgeGraphId: clgraph000000000000000001
+              expectedGroupHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+      responses:
+        '200':
+          description: Reassign a shared Knowledge Graph group succeeded
+          headers:
+            X-Request-Id:
+              schema:
+                type: string
+              description: Request correlation ID
+            Cache-Control:
+              schema:
+                type: string
+              example: private, no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required:
+                  - data
+                properties:
+                  data:
+                    $ref: '#/components/schemas/KnowledgeGraphGroup'
+              example:
+                data:
+                  workspaceIds:
+                    - clworkspace0000000000001
+                  datasetIds: []
+                  knowledgeGraphId: clgraph000000000000000001
+                  hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         '400':
           $ref: '#/components/responses/V3BadRequest'
         '401':
@@ -21240,7 +21386,7 @@ components:
                 type: string
                 minLength: 1
                 maxLength: 200
-                description: Nonempty after trimming; NUL characters are rejected.
+                description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
               description:
                 type: string
                 minLength: 0
@@ -21264,12 +21410,12 @@ components:
                       type: string
                       minLength: 1
                       maxLength: 200
-                      description: Nonempty after trimming; NUL characters are rejected.
+                      description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
                     description:
                       type: string
                       minLength: 0
                       maxLength: 8000
-      description: Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters are rejected.
+      description: Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
     KnowledgeGraphCreateRequest:
       type: object
       additionalProperties: false
@@ -21387,6 +21533,72 @@ components:
         archivedAt:
           type: string
           format: date-time
+    KnowledgeGraphGroupTarget:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - id
+      properties:
+        type:
+          type: string
+          enum:
+            - workspace
+            - dataset
+        id:
+          type: string
+          format: cuid2
+    KnowledgeGraphGroupPreviewRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+      properties:
+        target:
+          $ref: '#/components/schemas/KnowledgeGraphGroupTarget'
+    KnowledgeGraphGroup:
+      type: object
+      additionalProperties: false
+      required:
+        - workspaceIds
+        - datasetIds
+        - knowledgeGraphId
+        - hash
+      properties:
+        workspaceIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        datasetIds:
+          type: array
+          maxItems: 10000
+          items:
+            type: string
+            format: cuid2
+        knowledgeGraphId:
+          type: string
+          format: cuid2
+        hash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
+    KnowledgeGraphGroupReassignRequest:
+      type: object
+      additionalProperties: false
+      required:
+        - target
+        - knowledgeGraphId
+        - expectedGroupHash
+      properties:
+        target:
+          $ref: '#/components/schemas/KnowledgeGraphGroupTarget'
+        knowledgeGraphId:
+          type: string
+          format: cuid2
+        expectedGroupHash:
+          type: string
+          pattern: ^[a-f0-9]{64}$
   responses:
     V3BadRequest:
       description: Bad Request — malformed JSON, invalid query/body/params, duplicate name, or unsupported field.

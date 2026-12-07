@@ -85,3 +85,18 @@ export const runKnowledgeGraphOperation = async (
     }
   }
 };
+
+/** Reassigning workspace context remains organization administration, also for a named graph manager. */
+export const authorizeKnowledgeGraphAssignmentAdministration = async (
+  params: TV3KnowledgeGraphRequest,
+  organizationId: string
+) => {
+  const actor = getV3AuthorizationActor(params.authentication);
+  if (!actor) return problemUnauthorized(params.requestId, "Not authenticated", params.instance);
+  if (
+    actor.type !== "user" ||
+    !(await can(actor, "organization.manage", { type: "organization", id: organizationId }))
+  )
+    return problemForbidden(params.requestId, undefined, params.instance);
+  return { actor, organizationId };
+};

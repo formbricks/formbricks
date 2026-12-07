@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { KNOWLEDGE_GRAPH_LIMITS, ZKnowledgeGraphDocument } from "./document";
+import { KNOWLEDGE_GRAPH_LIMITS, ZKnowledgeGraphDocument, ZKnowledgeGraphName } from "./document";
 
 const document = () => ({
   schemaVersion: 1,
@@ -71,5 +71,38 @@ describe("Knowledge Graph content JSON", () => {
     expect(result.success).toBe(false);
     if (!result.success)
       expect(result.error.issues.some((issue) => issue.message.includes("bytes"))).toBe(true);
+  });
+  test("normalizes names before measuring the complete canonical document budget", () => {
+    const content = {
+      schemaVersion: 1,
+      sections: Array.from({ length: 100 }, (_, section) => ({
+        id: `section-${section}`,
+        name: " ".repeat(199) + "X",
+        description: "",
+        items: Array.from({ length: 19 }, (_, item) => ({
+          id: `item-${section}-${item}`,
+          name: " ".repeat(199) + "Y",
+          description: "",
+        })),
+      })),
+    };
+    expect(new TextEncoder().encode(JSON.stringify(content)).byteLength).toBeGreaterThan(
+      KNOWLEDGE_GRAPH_LIMITS.documentBytes
+    );
+    const normalized = ZKnowledgeGraphDocument.parse(content);
+    expect(normalized.sections[0].name).toBe("X");
+    expect(normalized.sections[0].items[0].name).toBe("Y");
+    expect(new TextEncoder().encode(JSON.stringify(normalized)).byteLength).toBeLessThanOrEqual(
+      KNOWLEDGE_GRAPH_LIMITS.documentBytes
+    );
+  });
+  test("rejects lone surrogate code units before PostgreSQL or context delivery", () => {
+    expect(ZKnowledgeGraphName.safeParse("Invalid \ud800").success).toBe(false);
+    expect(ZKnowledgeGraphName.safeParse("Valid \ud83d\ude00").success).toBe(true);
+    for (const field of ["id", "name", "description"] as const) {
+      const content = document();
+      content.sections[0].items[0][field] = "Invalid \udc00";
+      expect(ZKnowledgeGraphDocument.safeParse(content).success, field).toBe(false);
+    }
   });
 });

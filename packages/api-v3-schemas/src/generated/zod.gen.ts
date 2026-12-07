@@ -1672,7 +1672,7 @@ export const zKnowledgeGraphSummary = z.strictObject({
 export type KnowledgeGraphSummaryZodType = z.infer<typeof zKnowledgeGraphSummary>;
 
 /**
- * Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters are rejected.
+ * Versioned context content only, without graph identity or access grants. At most 2,000 items in total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections and items. NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
  */
 export const zKnowledgeGraphDocument = z.strictObject({
   schemaVersion: z.literal(1),
@@ -1748,6 +1748,36 @@ export const zKnowledgeGraphArchiveResult = z.strictObject({
 });
 
 export type KnowledgeGraphArchiveResultZodType = z.infer<typeof zKnowledgeGraphArchiveResult>;
+
+export const zKnowledgeGraphGroupTarget = z.strictObject({
+  type: z.enum(["workspace", "dataset"]),
+  id: z.cuid2(),
+});
+
+export type KnowledgeGraphGroupTargetZodType = z.infer<typeof zKnowledgeGraphGroupTarget>;
+
+export const zKnowledgeGraphGroupPreviewRequest = z.strictObject({
+  target: zKnowledgeGraphGroupTarget,
+});
+
+export type KnowledgeGraphGroupPreviewRequestZodType = z.infer<typeof zKnowledgeGraphGroupPreviewRequest>;
+
+export const zKnowledgeGraphGroup = z.strictObject({
+  workspaceIds: z.array(z.cuid2()).max(10000),
+  datasetIds: z.array(z.cuid2()).max(10000),
+  knowledgeGraphId: z.cuid2(),
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphGroupZodType = z.infer<typeof zKnowledgeGraphGroup>;
+
+export const zKnowledgeGraphGroupReassignRequest = z.strictObject({
+  target: zKnowledgeGraphGroupTarget,
+  knowledgeGraphId: z.cuid2(),
+  expectedGroupHash: z.string().regex(/^[a-f0-9]{64}$/),
+});
+
+export type KnowledgeGraphGroupReassignRequestZodType = z.infer<typeof zKnowledgeGraphGroupReassignRequest>;
 
 /**
  * Workspace identifier. This is the canonical container ID for v3 APIs.
@@ -2021,3 +2051,31 @@ export const zArchiveKnowledgeGraphV3Path = z.object({
 });
 
 export type ArchiveKnowledgeGraphV3PathZodType = z.infer<typeof zArchiveKnowledgeGraphV3Path>;
+
+export const zPreviewKnowledgeGraphAssignmentGroupV3Body = zKnowledgeGraphGroupPreviewRequest;
+
+export type PreviewKnowledgeGraphAssignmentGroupV3BodyZodType = z.infer<
+  typeof zPreviewKnowledgeGraphAssignmentGroupV3Body
+>;
+
+export const zPreviewKnowledgeGraphAssignmentGroupV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type PreviewKnowledgeGraphAssignmentGroupV3QueryZodType = z.infer<
+  typeof zPreviewKnowledgeGraphAssignmentGroupV3Query
+>;
+
+export const zReassignKnowledgeGraphAssignmentGroupV3Body = zKnowledgeGraphGroupReassignRequest;
+
+export type ReassignKnowledgeGraphAssignmentGroupV3BodyZodType = z.infer<
+  typeof zReassignKnowledgeGraphAssignmentGroupV3Body
+>;
+
+export const zReassignKnowledgeGraphAssignmentGroupV3Query = z.object({
+  organizationId: z.cuid2(),
+});
+
+export type ReassignKnowledgeGraphAssignmentGroupV3QueryZodType = z.infer<
+  typeof zReassignKnowledgeGraphAssignmentGroupV3Query
+>;

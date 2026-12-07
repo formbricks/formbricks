@@ -26,14 +26,24 @@ export const ZStoredKnowledgeGraphDocument = z
     sections: z.array(storedItem.extend({ items: z.array(storedItem) })),
   })
   .strict();
+const unsupportedText = (value: string) => value.includes("\u0000") || /[\uD800-\uDFFF]/u.test(value);
+const unsupportedTextMessage = "Text must contain well-formed Unicode without NUL";
 const generatedSection = zKnowledgeGraphDocument.shape.sections.element;
 export const ZKnowledgeGraphName = generatedSection.shape.name
   .trim()
   .min(1)
-  .refine((value) => !value.includes("\u0000"), "NUL text is not supported");
+  .refine((value) => !unsupportedText(value), unsupportedTextMessage);
 // Generated shapes own structural bounds. These refinements enforce document-wide invariants
 // and normalization that OpenAPI cannot express.
 export const ZKnowledgeGraphDocument = zKnowledgeGraphDocument
+  .transform((document) => ({
+    ...document,
+    sections: document.sections.map((section) => ({
+      ...section,
+      name: section.name.trim(),
+      items: section.items.map((item) => ({ ...item, name: item.name.trim() })),
+    })),
+  }))
   .superRefine((document, context) => {
     if (
       document.sections.reduce((count, section) => count + section.items.length, 0) >
@@ -50,8 +60,8 @@ export const ZKnowledgeGraphDocument = zKnowledgeGraphDocument
       for (const entry of [section, ...section.items]) {
         if (!entry.name.trim())
           context.addIssue({ code: "custom", message: "Content names must not be empty" });
-        if ([entry.id, entry.name, entry.description].some((value) => value.includes("\u0000")))
-          context.addIssue({ code: "custom", message: "NUL text is not supported" });
+        if ([entry.id, entry.name, entry.description].some(unsupportedText))
+          context.addIssue({ code: "custom", message: unsupportedTextMessage });
         if (ids.has(entry.id)) context.addIssue({ code: "custom", message: "Content IDs must be unique" });
         ids.add(entry.id);
       }
@@ -64,15 +74,7 @@ export const ZKnowledgeGraphDocument = zKnowledgeGraphDocument
         message: `Knowledge Graph content must not exceed ${KNOWLEDGE_GRAPH_LIMITS.documentBytes} bytes`,
       });
     }
-  })
-  .transform((document) => ({
-    ...document,
-    sections: document.sections.map((section) => ({
-      ...section,
-      name: section.name.trim(),
-      items: section.items.map((item) => ({ ...item, name: item.name.trim() })),
-    })),
-  }));
+  });
 
 export type TKnowledgeGraphDocument = z.infer<typeof ZKnowledgeGraphDocument>;
 export const EMPTY_KNOWLEDGE_GRAPH_DOCUMENT: TKnowledgeGraphDocument = { schemaVersion: 1, sections: [] };

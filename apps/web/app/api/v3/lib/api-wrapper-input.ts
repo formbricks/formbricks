@@ -4,7 +4,7 @@ import {
   RequestBodyTooLargeError,
   discardRequestBody,
   parseFormDataWithLimit,
-  readRequestBodyWithLimit,
+  readRequestBytesWithLimit,
 } from "@/app/lib/api/request-body";
 import { type TV3ParsedInput, type TV3Schema, type TV3Schemas } from "./api-wrapper-types";
 import {
@@ -21,6 +21,8 @@ import {
   problemPayloadTooLarge,
   problemUnsupportedMediaType,
 } from "./response";
+
+const jsonTextDecoder = new TextDecoder("utf-8", { fatal: true });
 
 /** What the input-parsing steps need from the request beyond the request itself. */
 type TV3ParseContext = {
@@ -213,7 +215,7 @@ async function readV3JsonBody(
 ): Promise<TV3JsonBodyRead> {
   let text: string;
   try {
-    text = await readRequestBodyWithLimit(req, bodyLimitBytes);
+    text = jsonTextDecoder.decode(await readRequestBytesWithLimit(req, bodyLimitBytes));
   } catch (error) {
     return error instanceof RequestBodyTooLargeError
       ? { kind: "refused", failure: bodyTooLargeFailure(error, requestId, instance) }

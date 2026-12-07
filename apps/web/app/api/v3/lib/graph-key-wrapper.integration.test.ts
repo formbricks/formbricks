@@ -1,7 +1,10 @@
 import { NextRequest } from "next/server";
 import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
-import { GET as readGraph } from "@/app/api/v3/knowledge-graphs/[knowledgeGraphId]/route";
+import {
+  PATCH as patchGraph,
+  GET as readGraph,
+} from "@/app/api/v3/knowledge-graphs/[knowledgeGraphId]/route";
 import { GET as listGraphs } from "@/app/api/v3/knowledge-graphs/route";
 import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
@@ -90,6 +93,21 @@ test("only an opted-in graph route accepts a real key with named graph access an
   expect(await graphResponse.json()).toMatchObject({
     data: { id: graph.id, document: { schemaVersion: 1 } },
   });
+  const encoder = new TextEncoder();
+  const malformedJson = new Uint8Array([
+    ...encoder.encode(`{"expectedUpdatedAt":"${graph.updatedAt.toISOString()}","name":"bad`),
+    0xff,
+    ...encoder.encode('"}'),
+  ]);
+  const malformedResponse = await patchGraph(
+    new NextRequest(`http://localhost:18300/api/v3/knowledge-graphs/${graph.id}`, {
+      method: "PATCH",
+      headers: { "x-api-key": key.actualKey, "content-type": "application/json" },
+      body: malformedJson,
+    }),
+    { params: Promise.resolve({ knowledgeGraphId: graph.id }) }
+  );
+  expect(malformedResponse.status).toBe(400);
   const saved = await prisma.apiKeyKnowledgeGraphAccess.findUniqueOrThrow({ where: { apiKeyId: key.id } });
   await setApiKeyKnowledgeGraphAccess(organization.id, key.id, {
     expectedUpdatedAt: saved.updatedAt.toISOString(),

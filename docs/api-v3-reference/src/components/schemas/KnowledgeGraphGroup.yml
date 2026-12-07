@@ -1,0 +1,26 @@
+type: object
+additionalProperties: false
+required:
+  - workspaceIds
+  - datasetIds
+  - knowledgeGraphId
+  - hash
+properties:
+  workspaceIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  datasetIds:
+    type: array
+    maxItems: 10000
+    items:
+      type: string
+      format: cuid2
+  knowledgeGraphId:
+    type: string
+    format: cuid2
+  hash:
+    type: string
+    pattern: ^[a-f0-9]{64}$

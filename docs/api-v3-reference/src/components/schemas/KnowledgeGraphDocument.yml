@@ -28,7 +28,7 @@ properties:
           type: string
           minLength: 1
           maxLength: 200
-          description: Nonempty after trimming; NUL characters are rejected.
+          description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
         description:
           type: string
           minLength: 0
@@ -52,7 +52,7 @@ properties:
                 type: string
                 minLength: 1
                 maxLength: 200
-                description: Nonempty after trimming; NUL characters are rejected.
+                description: Nonempty after trimming; NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
               description:
                 type: string
                 minLength: 0
@@ -60,4 +60,4 @@ properties:
 description: >-
   Versioned context content only, without graph identity or access grants. At most 2,000 items in
   total and 262,144 UTF-8 bytes after JSON serialization. Content IDs must be unique across sections
-  and items. NUL characters are rejected.
+  and items. NUL characters and lone surrogate code units are rejected. Names are trimmed before measuring the canonical document byte limit.
