@@ -6345,7 +6345,7 @@
             "default_language_changed": "O idioma predefinido do ficheiro ({file}) não é o idioma predefinido atual do inquérito ({survey}), pelo que as alterações ao texto de origem não são aplicadas. As traduções continuam a ser aplicadas; descarrega o ficheiro novamente para atualizar o texto de origem.",
             "duplicate_labels": "Pergunta {element}: a tradução torna duas opções idênticas em {language}, pelo que não seria possível guardar.",
             "duplicate_labels_source": "Pergunta {element}: atualizar o texto de origem tornaria duas opções idênticas em {language}. Desmarca a atualização do texto de origem ou edita as opções.",
-            "format_unsupported": "Este ficheiro foi criado por uma versão mais recente do Formbricks (formato {format}); foi lido com base nos cabeçalhos visíveis. Atualiza o Formbricks se faltar alguma coluna.",
+            "format_unsupported": "Este ficheiro usa o formato de tradução {format}, que esta versão do Formbricks não consegue ler. O ficheiro foi lido com base nos cabeçalhos visíveis; atualiza o Formbricks se faltar alguma coluna.",
             "formatting_stripped": "Linha {row} ({language}): foi removida a formatação que o inquérito não consegue manter.",
             "info_mismatch": "A folha de informações diverge dos cabeçalhos visíveis quanto a {field}; foram utilizados os cabeçalhos.",
             "language_added_to_survey": "O idioma {code} será adicionado ao inquérito.",

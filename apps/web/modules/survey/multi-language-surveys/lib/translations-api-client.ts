@@ -1,11 +1,13 @@
 import { parseV3ApiError } from "@/modules/api/lib/v3-client";
+import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
 import type { TTranslationsPreviewRead } from "@/modules/survey/translations-excel/types";
 
 /**
- * The preview route parses and sanitizes a file up to its own 120 s deadline, so the client waits the
- * same span; the repo's 15 s mutation default would abort a within-limits workbook the server accepts.
+ * The preview route starts its own 120 s deadline only after the file read and worker parse, so the
+ * client waits past that deadline before aborting; otherwise a within-limits file is aborted while the
+ * server is still inside its budget. The shared import deadline is the one source of the number.
  */
-const UPLOAD_TIMEOUT_MS = 120_000;
+const UPLOAD_TIMEOUT_MS = SURVEY_IMPORT_DEADLINE_MS + 30_000;
 
 /**
  * The translations preview call (ENG-4009). `sendApiRequest` JSON-encodes its body, so this one uses

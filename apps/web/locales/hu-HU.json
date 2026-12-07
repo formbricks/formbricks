@@ -6345,7 +6345,7 @@
             "default_language_changed": "A fájl alapértelmezett nyelve ({file}) nem egyezik meg a kérdőív jelenlegi alapértelmezett nyelvével ({survey}), ezért a forrásszöveg módosításai nem kerülnek alkalmazásra. A fordítások ettől függetlenül alkalmazásra kerülnek; a forrásszöveg frissítéséhez kérjük, töltse le ismét a fájlt.",
             "duplicate_labels": "{element} kérdés: a fordítás két válaszlehetőséget azonossá tesz ezen a nyelven: {language}, ezért a mentés sikertelen lenne.",
             "duplicate_labels_source": "{element} kérdés: a forrásszöveg frissítése következtében két válaszlehetőség azonossá válna ezen a nyelven: {language}. Kérjük, törölje a forrásszöveg frissítésére vonatkozó jelölést, vagy módosítsa a válaszlehetőségeket.",
-            "format_unsupported": "Ez a fájl a Formbricks újabb verziójával készült (formátum: {format}); a beolvasás a látható fejlécek alapján történt. Amennyiben valamelyik oszlop hiányzik, kérjük, frissítse a Formbricks alkalmazást.",
+            "format_unsupported": "Ez a fájl a(z) {format} fordítási formátumot használja, amelyet a Formbricks ezen verziója nem képes beolvasni. A fájl beolvasása a látható oszlopfejlécek alapján történt; amennyiben valamelyik oszlop hiányzik, kérjük, frissítse a Formbricks alkalmazást.",
             "formatting_stripped": "{row}. sor ({language}): a kérdőívben nem megőrizhető formázás eltávolításra került.",
             "info_mismatch": "Az Információ munkalap és a látható fejlécek eltérő adatot tartalmaznak a(z) {field} mezőre vonatkozóan; a fejlécek adatai kerültek felhasználásra.",
             "language_added_to_survey": "A(z) {code} nyelv hozzáadásra kerül a kérdőívhez.",

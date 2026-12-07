@@ -6345,7 +6345,7 @@
             "default_language_changed": "Die Standardsprache der Datei ({file}) stimmt nicht mit der aktuellen Standardsprache der Umfrage ({survey}) überein. Daher werden Änderungen am Ausgangstext nicht übernommen. Die Übersetzungen werden trotzdem übernommen. Lade die Datei erneut herunter, um den Ausgangstext zu aktualisieren.",
             "duplicate_labels": "Frage {element}: Durch die Übersetzung sind zwei Optionen auf {language} identisch. Das Speichern würde deshalb fehlschlagen.",
             "duplicate_labels_source": "Frage {element}: Wenn du den Ausgangstext aktualisierst, wären zwei Optionen auf {language} identisch. Entferne das Häkchen für die Aktualisierung des Ausgangstextes oder bearbeite die Optionen.",
-            "format_unsupported": "Diese Datei wurde mit einer neueren Version von Formbricks erstellt (Format {format}) und anhand der sichtbaren Spaltenüberschriften eingelesen. Aktualisiere Formbricks, falls eine Spalte fehlt.",
+            "format_unsupported": "Diese Datei verwendet das Übersetzungsformat {format}, das diese Formbricks-Version nicht unterstützt. Die Datei wurde anhand der sichtbaren Spaltenüberschriften eingelesen. Aktualisiere Formbricks, falls eine Spalte fehlt.",
             "formatting_stripped": "Zeile {row} ({language}): Formatierungen, die in der Umfrage nicht beibehalten werden können, wurden entfernt.",
             "info_mismatch": "Die Angaben im Tabellenblatt „Info“ zu {field} stimmen nicht mit den sichtbaren Spaltenüberschriften überein. Die Spaltenüberschriften wurden verwendet.",
             "language_added_to_survey": "{code} wird zur Umfrage hinzugefügt.",

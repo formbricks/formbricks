@@ -6345,7 +6345,7 @@
             "default_language_changed": "ファイルのデフォルト言語（{file}）がアンケートの現在のデフォルト言語（{survey}）と異なるため、原文の変更は適用されません。翻訳は引き続き適用されます。原文を更新するには、ファイルをもう一度ダウンロードしてください。",
             "duplicate_labels": "質問{element}：{language}の翻訳で2つの選択肢が同じになっているため、保存できません。",
             "duplicate_labels_source": "質問 {element}：原文を更新すると、{language}で2つの選択肢が同じ内容になります。原文の更新のチェックを外すか、選択肢を編集してください。",
-            "format_unsupported": "このファイルは新しいバージョンのFormbricksで作成されています（形式：{format}）。表示されているヘッダーを使って読み取りました。列が不足している場合は、Formbricksを更新してください。",
+            "format_unsupported": "このファイルには、このバージョンのFormbricksでは読み込めない翻訳形式 {format} が使われています。表示されているヘッダーを使って読み込みました。列が不足している場合は、Formbricksを更新してください。",
             "formatting_stripped": "行{row}（{language}）：アンケートで保持できない書式を削除しました。",
             "info_mismatch": "{field}について情報シートと表示されているヘッダーの内容が一致しないため、ヘッダーの内容を使用しました。",
             "language_added_to_survey": "{code}がアンケートに追加されます。",

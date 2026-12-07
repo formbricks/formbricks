@@ -6345,7 +6345,7 @@
             "default_language_changed": "O idioma padrão do arquivo ({file}) não é o idioma padrão atual da pesquisa ({survey}), por isso as alterações no texto original não são aplicadas. As traduções continuam sendo aplicadas; baixe o arquivo novamente para atualizar o texto original.",
             "duplicate_labels": "Pergunta {element}: a tradução deixa duas opções idênticas em {language}, o que impediria o salvamento.",
             "duplicate_labels_source": "Pergunta {element}: atualizar o texto de origem deixaria duas opções idênticas em {language}. Desmarque a atualização do texto de origem ou edite as opções.",
-            "format_unsupported": "Este arquivo foi criado por uma versão mais recente do Formbricks (formato {format}) e foi lido com base nos cabeçalhos visíveis. Atualize o Formbricks se estiver faltando alguma coluna.",
+            "format_unsupported": "Este arquivo usa o formato de tradução {format}, que esta versão do Formbricks não consegue ler. Ele foi lido usando os cabeçalhos visíveis; atualize o Formbricks se alguma coluna estiver faltando.",
             "formatting_stripped": "Linha {row} ({language}): a formatação que a pesquisa não consegue manter foi removida.",
             "info_mismatch": "A aba Informações diverge dos cabeçalhos visíveis quanto a {field}; os cabeçalhos foram usados.",
             "language_added_to_survey": "{code} será adicionado à pesquisa.",

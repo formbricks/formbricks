@@ -6345,7 +6345,7 @@
             "default_language_changed": "Dosyanın varsayılan dili ({file}), anketin mevcut varsayılan diliyle ({survey}) aynı olmadığından kaynak metindeki değişiklikler uygulanmaz. Çeviriler yine de uygulanır; kaynak metni güncellemek için dosyayı yeniden indir.",
             "duplicate_labels": "Soru {element}: Çeviri, {language} dilinde iki seçeneği aynı hâle getirdiği için kaydetme işlemi başarısız olur.",
             "duplicate_labels_source": "Soru {element}: Kaynak metni güncellemek, {language} dilinde iki seçeneği aynı hale getirir. Kaynak metni güncelleme seçeneğinin işaretini kaldır veya seçenekleri düzenle.",
-            "format_unsupported": "Bu dosya daha yeni bir Formbricks sürümüyle oluşturulmuş (biçim: {format}); görünür başlıklar kullanılarak okundu. Bir sütun eksikse Formbricks'i güncelle.",
+            "format_unsupported": "Bu dosya, Formbricks'in bu sürümünün okuyamadığı {format} çeviri biçimini kullanıyor. Dosya, görünür sütun başlıkları kullanılarak okundu. Eksik bir sütun varsa Formbricks'i güncelle.",
             "formatting_stripped": "Satır {row} ({language}): Anketin koruyamadığı biçimlendirme kaldırıldı.",
             "info_mismatch": "Bilgi sayfası ile görünen başlıklar arasında {field} konusunda uyuşmazlık var; başlıklar kullanıldı.",
             "language_added_to_survey": "{code} ankete eklenecek.",

@@ -6345,7 +6345,7 @@
             "default_language_changed": "Limba implicită a fișierului ({file}) nu este aceeași cu limba implicită actuală a sondajului ({survey}), așa că modificările textului-sursă nu sunt aplicate. Traducerile se aplică în continuare; descarcă din nou fișierul pentru a actualiza textul-sursă.",
             "duplicate_labels": "Întrebarea {element}: traducerea face ca două opțiuni să fie identice în {language}, așa că salvarea ar eșua.",
             "duplicate_labels_source": "Întrebarea {element}: actualizarea textului-sursă ar face ca două opțiuni să fie identice în limba {language}. Debifează actualizarea textului-sursă sau editează opțiunile.",
-            "format_unsupported": "Acest fișier a fost creat cu o versiune mai nouă de Formbricks (format {format}); a fost citit folosind antetele vizibile. Actualizează Formbricks dacă lipsește o coloană.",
+            "format_unsupported": "Acest fișier folosește formatul de traducere {format}, pe care această versiune Formbricks nu îl poate citi. Fișierul a fost citit pe baza antetelor vizibile; actualizează Formbricks dacă lipsește vreo coloană.",
             "formatting_stripped": "Rândul {row} ({language}): formatarea pe care sondajul nu o poate păstra a fost eliminată.",
             "info_mismatch": "Foaia de informații și antetele vizibile conțin date diferite pentru {field}; au fost folosite antetele.",
             "language_added_to_survey": "Limba {code} va fi adăugată la sondaj.",

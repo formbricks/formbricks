@@ -6345,7 +6345,7 @@
             "default_language_changed": "Filens standardspråk ({file}) är inte samma som enkätens nuvarande standardspråk ({survey}), så ändringar i källtexten tillämpas inte. Översättningarna tillämpas ändå. Ladda ner filen igen för att uppdatera källtexten.",
             "duplicate_labels": "Fråga {element}: översättningen gör två alternativ identiska på {language}, så det skulle inte gå att spara.",
             "duplicate_labels_source": "Fråga {element}: om källtexten uppdateras blir två alternativ identiska på {language}. Avmarkera uppdateringen av källtexten eller redigera alternativen.",
-            "format_unsupported": "Den här filen skapades med en nyare version av Formbricks (format {format}) och lästes in med hjälp av de synliga rubrikerna. Uppdatera Formbricks om en kolumn saknas.",
+            "format_unsupported": "Den här filen använder översättningsformatet {format}, som den här versionen av Formbricks inte kan läsa. Filen lästes in med hjälp av de synliga kolumnrubrikerna. Uppdatera Formbricks om en kolumn saknas.",
             "formatting_stripped": "Rad {row} ({language}): formatering som enkäten inte kan behålla togs bort.",
             "info_mismatch": "Informationsbladet och de synliga rubrikerna har olika uppgifter om {field}. Rubrikerna användes.",
             "language_added_to_survey": "{code} kommer att läggas till i enkäten.",

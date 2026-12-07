@@ -6345,7 +6345,7 @@
             "default_language_changed": "The file's default language ({file}) is not the survey's current default ({survey}), so source-text changes are not applied. The translations still apply; download the file again to update the source.",
             "duplicate_labels": "Question {element}: the translation makes two options identical in {language}, so saving would fail.",
             "duplicate_labels_source": "Question {element}: updating the source text would make two options identical in {language}. Untick the source update or edit the options.",
-            "format_unsupported": "This file was made by a newer Formbricks (format {format}); it was read using the visible headers. Update Formbricks if a column is missing.",
+            "format_unsupported": "This file uses translations format {format}, which this Formbricks does not read. It was read using the visible headers; update Formbricks if a column is missing.",
             "formatting_stripped": "Row {row} ({language}): formatting the survey cannot keep was removed.",
             "info_mismatch": "The Info sheet disagrees with the visible headers about {field}; the headers were used.",
             "language_added_to_survey": "{code} will be added to the survey.",

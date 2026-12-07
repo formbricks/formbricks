@@ -6345,7 +6345,7 @@
             "default_language_changed": "檔案的預設語言（{file}）與問卷目前的預設語言（{survey}）不同，因此不會套用原文的變更。翻譯仍會套用；請重新下載檔案以更新原文。",
             "duplicate_labels": "問題 {element}：翻譯導致兩個選項在{language}中完全相同，因此將無法儲存。",
             "duplicate_labels_source": "問題 {element}：更新原文會讓 {language} 中的兩個選項內容相同。請取消勾選原文更新，或編輯選項。",
-            "format_unsupported": "這個檔案是由較新版本的 Formbricks 建立的（格式 {format}）；已根據可見的欄位標題讀取。如果有欄位遺漏，請更新 Formbricks。",
+            "format_unsupported": "這個檔案使用 {format} 翻譯格式，目前的 Formbricks 版本無法讀取。系統已根據可見的欄位標題讀取檔案；如果有缺少欄位，請更新 Formbricks。",
             "formatting_stripped": "第 {row} 列（{language}）：已移除問卷無法保留的格式。",
             "info_mismatch": "資訊工作表中關於 {field} 的內容與可見的欄位標題不一致；已採用欄位標題。",
             "language_added_to_survey": "將新增 {code} 至問卷。",
