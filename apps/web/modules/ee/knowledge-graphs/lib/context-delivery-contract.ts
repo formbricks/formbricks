@@ -3,14 +3,29 @@ import { z } from "zod";
 import type { Client } from "@formbricks/hub";
 import { HubContextResponseLimitError } from "@/modules/hub/context-response-limit";
 import { CONTEXT_DELIVERY_LIMITS, type TContextDeliveryClaim } from "./context-delivery-repository";
-import { type TKnowledgeGraphDocument, ZKnowledgeGraphDocument } from "./document";
+import {
+  type TKnowledgeGraphDocument,
+  ZKnowledgeGraphDocument,
+  ZStoredKnowledgeGraphDocument,
+} from "./document";
 
 export class ContextDeliveryFailure extends Error {
-  constructor(readonly category: string) {
+  constructor(
+    readonly category: string,
+    readonly retryAfter: Date | null = null
+  ) {
     super(category);
     this.name = "ContextDeliveryFailure";
   }
 }
+
+const readRetryAfterDate = (response: Response | undefined): Date | null => {
+  const header = response?.headers.get("retry-after")?.trim();
+  if (!header) return null;
+  const timestamp = /^\d+$/.test(header) ? Date.now() + Number(header) * 1000 : Date.parse(header);
+  const retryAfter = new Date(timestamp);
+  return Number.isNaN(retryAfter.getTime()) ? null : retryAfter;
+};
 
 // Explicit order matches Hub's versioned canonical contract, independently of JSONB key ordering.
 const canonicalDocument = (document: TKnowledgeGraphDocument) =>
@@ -29,7 +44,9 @@ const ZContextAcknowledgement = z
     configuration_revision: z.number().int().min(1).max(2147483647),
     graph_id: z.string().min(1).max(255),
     graph_revision: z.number().int().min(1).max(2147483647),
-    document: ZKnowledgeGraphDocument,
+    // ACK content must remain unchanged. Its exact equality with the validated dispatch
+    // below also enforces the source's semantic and size limits without normalizing it.
+    document: ZStoredKnowledgeGraphDocument,
     content_hash: z.string().regex(/^[a-f0-9]{64}$/),
     updated_at: z.iso.datetime({ offset: true }),
   })
@@ -91,9 +108,10 @@ export const deliverTaxonomyContext = async (client: Client | null, claim: TCont
     if (error instanceof HubContextResponseLimitError)
       throw new ContextDeliveryFailure("invalid_acknowledgement");
     const status = response?.status;
-    if (status === 401 || status === 403) throw new ContextDeliveryFailure("hub_unauthorized");
-    if (status === 409) throw new ContextDeliveryFailure("context_conflict");
-    throw new ContextDeliveryFailure(status ? "hub_unavailable" : "transport_failure");
+    const retryAfter = readRetryAfterDate(response);
+    if (status === 401 || status === 403) throw new ContextDeliveryFailure("hub_unauthorized", retryAfter);
+    if (status === 409) throw new ContextDeliveryFailure("context_conflict", retryAfter);
+    throw new ContextDeliveryFailure(status ? "hub_unavailable" : "transport_failure", retryAfter);
   }
   const result = ZContextAcknowledgement.safeParse(await readAcknowledgement(response));
   if (

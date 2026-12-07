@@ -32,13 +32,18 @@ The current processing limits are:
 | Complete HTTP deadline, including SDK retries | 15 seconds                                                  |
 | Budget for starting more work                 | 45 seconds                                                  |
 | Repair scan                                   | 100 metadata rows; up to 4 repair candidates                |
-| Failure delays                                | 1, 2, 4, then 5 minutes; retries continue                   |
+| Failure delays                                | 1, 2, 4, then 5 minutes; a later valid `Retry-After` wins   |
 | Acknowledgement byte limit                    | 2 MiB, allowing Hub to HTML-escape a valid 256 KiB document |
 
 The persisted repair cursor advances through dataset IDs and wraps at the end. It detects missing or
 stale receipts without scanning every dataset on each tick. Claiming always rechecks the current
 source under its parent locks, so an old inventory page cannot overwrite a newer configuration.
 The pending-work index is partial and belongs to SQL; Prisma cannot represent its predicate.
+
+Both delay-seconds and HTTP-date `Retry-After` values survive the SDK request lifetime in the durable
+retry time. Invalid, past or shorter hints do not shorten local backoff. Retry timing belongs to the
+failed desired configuration: an old in-flight failure does not delay a newer revision, and a new
+source revision clears the previous revision's cooldown. Delivery retries continue until acknowledged.
 
 Failures log dataset/organization and dispatched/desired/applied graph identities and revisions,
 correlation ID, failure category, attempt count and next retry time. Answer text, graph content,

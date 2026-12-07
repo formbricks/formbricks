@@ -31,7 +31,8 @@ export const drainTaxonomyContextDeliveries = async ({
           if (await acknowledgeTaxonomyContextDelivery(claim, hash)) delivered++;
         } catch (error) {
           const category = error instanceof ContextDeliveryFailure ? error.category : "delivery_failure";
-          const [state] = await failTaxonomyContextDelivery(claim, category);
+          const retryAfter = error instanceof ContextDeliveryFailure ? error.retryAfter : null;
+          const [state] = await failTaxonomyContextDelivery(claim, category, retryAfter);
           failed++;
           logger.warn(
             {

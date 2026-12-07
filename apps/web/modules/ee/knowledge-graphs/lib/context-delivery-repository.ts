@@ -145,7 +145,8 @@ export const acknowledgeTaxonomyContextDelivery = async (claim: TContextDelivery
 /** A failure of an old snapshot must not impose its cooldown on a newer desired configuration. */
 export const failTaxonomyContextDelivery = (
   claim: TContextDeliveryClaim,
-  category: string
+  category: string,
+  retryAfter: Date | null = null
 ) => prisma.$queryRaw<
   {
     desiredVersion: number;
@@ -159,8 +160,9 @@ export const failTaxonomyContextDelivery = (
   }[]
 >`UPDATE "TaxonomyContextDelivery" s SET
   "attempts"=CASE WHEN s."desiredVersion"=${claim.version} THEN LEAST(s."attempts"+1,30) ELSE s."attempts" END,
-  "nextAttemptAt"=CASE WHEN s."desiredVersion"=${claim.version} THEN clock_timestamp()+
-    (CASE s."attempts" WHEN 0 THEN 60 WHEN 1 THEN 120 WHEN 2 THEN 240 ELSE 300 END) * interval '1 second'
+  "nextAttemptAt"=CASE WHEN s."desiredVersion"=${claim.version} THEN GREATEST(clock_timestamp()+
+    (CASE s."attempts" WHEN 0 THEN 60 WHEN 1 THEN 120 WHEN 2 THEN 240 ELSE 300 END) * interval '1 second',
+    ${retryAfter}::timestamptz)
     ELSE clock_timestamp() END,
   "lastFailureCategory"=CASE WHEN s."desiredVersion"=${claim.version} THEN ${category} ELSE NULL END,
   "leaseToken"=NULL, "leaseExpiresAt"=NULL, "updatedAt"=clock_timestamp()
