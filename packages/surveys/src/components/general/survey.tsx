@@ -53,7 +53,7 @@ import { getCardStartsWithMedia } from "@/lib/card-header";
 import { continueResponse, getContinuedLanguage } from "@/lib/continue-response";
 import { type TFinishOnLoad, getFinishOnLoadToSend, prepareResponseCreate } from "@/lib/finish-on-load";
 import { getLocalizedValue } from "@/lib/i18n";
-import { getI18nLanguage } from "@/lib/i18n-utils";
+import { applySurveyLanguageToLabels, getI18nLanguage } from "@/lib/i18n-utils";
 import { INGEST_DROP_MESSAGES, logIngestResult } from "@/lib/ingest-logging";
 import {
   type TLowQualityFlag,
@@ -640,6 +640,15 @@ export function Survey({
     if (isSurveyFinished) clearSignatureDrafts(signatureDraftsRef.current);
   }, [isSurveyFinished]);
   const [selectedLanguage, setSelectedLanguage] = useState(startLanguage);
+  // A continued response opens in the language it was started in (ADR 0090), which can differ from the
+  // one the page passed, for instance a link with another `lang`. The labels follow it too, once, as if
+  // the respondent had picked it in the language switch, which owns the labels from then on.
+  const continuedLanguageAppliedRef = useRef(false);
+  useEffect(() => {
+    if (continuedLanguageAppliedRef.current || startLanguage === languageCode) return;
+    continuedLanguageAppliedRef.current = true;
+    void applySurveyLanguageToLabels(startLanguage, localSurvey.languages);
+  }, [startLanguage, languageCode, localSurvey.languages]);
   const [loadingCardVisit, setLoadingCardVisit] = useState<typeof cardVisit | null>(null);
   const loadingElement = loadingCardVisit === cardVisit;
   const [history, setHistory] = useState<string[]>(continued?.history ?? []);
