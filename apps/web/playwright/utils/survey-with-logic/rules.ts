@@ -37,9 +37,10 @@ const addConditionBelow = async (page: Page, conditionId: string) => {
   await page.getByRole("menuitem", { name: "Add condition below" }).click();
 };
 
+// Exact only for the one-character operators: "=" is part of ">=" and "<=".
 const setOperator = async (page: Page, conditionId: string, operator: string) => {
   await page.locator(`#${conditionId}-conditionOperator`).first().click();
-  await page.getByRole("option", { name: operator, exact: true }).click();
+  await page.getByRole("option", { name: operator, exact: operator.length === 1 }).click();
 };
 
 /**
@@ -104,7 +105,8 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   );
   await setOperator(page, "condition-0-1", "is submitted");
   await page.locator("#action-0-target").click();
-  await page.getByRole("option").filter({ hasText: params.matrix.question }).first().click();
+  // Jump targets are listed by block name; the matrix is the fifth block.
+  await page.getByRole("option", { name: "Block 5", exact: true }).click();
   await addActionBelow(page, 0);
   await setValue(page, 1, "score", "Add", "1");
   await addActionBelow(page, 1);

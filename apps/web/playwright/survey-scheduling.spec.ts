@@ -8,10 +8,20 @@ const getDateToggleSwitch = (page: Page, toggleTitle: string) =>
   page.getByRole("switch", { name: new RegExp(`^${toggleTitle}`) });
 
 /**
- * The date picker an enabled toggle reveals. Dates are picked one toggle at a time, so the only picker
- * still showing its placeholder is the one just enabled; strict mode fails if there are more.
+ * The date picker an enabled toggle reveals: the popover trigger inside the innermost element that holds
+ * both the toggle's switch and a picker. Enabling a toggle can prefill a date, so the trigger is found by
+ * its popover, not by its "Pick a date" placeholder.
  */
-const getDatePickerTrigger = (page: Page) => page.getByRole("button", { name: "Pick a date", exact: true });
+const getDatePickerTrigger = (page: Page, toggleTitle: string) => {
+  const datePickerTriggers = page.getByRole("button").and(page.locator('[aria-haspopup="dialog"]'));
+  return page
+    .locator("div")
+    .filter({ has: getDateToggleSwitch(page, toggleTitle) })
+    .filter({ has: datePickerTriggers })
+    .last()
+    .getByRole("button")
+    .and(page.locator('[aria-haspopup="dialog"]'));
+};
 
 const ensureDateToggleEnabled = async (page: Page, toggleTitle: string) => {
   const toggleSwitch = getDateToggleSwitch(page, toggleTitle);
@@ -43,7 +53,7 @@ const pickDateForToggle = async (page: Page, toggleTitle: string, dayOffset: num
   const targetDate = new Date();
   targetDate.setDate(targetDate.getDate() + dayOffset);
   await ensureDateToggleEnabled(page, toggleTitle);
-  const datePickerTrigger = getDatePickerTrigger(page);
+  const datePickerTrigger = getDatePickerTrigger(page, toggleTitle);
   await expect(datePickerTrigger).toBeVisible();
   await datePickerTrigger.click();
   await pickCalendarDay(page, targetDate);
