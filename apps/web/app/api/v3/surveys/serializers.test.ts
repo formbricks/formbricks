@@ -108,6 +108,15 @@ const createHindiSurvey = (overrides: Partial<TSurvey> = {}) =>
   }) as unknown as TSurvey;
 
 describe("serializeV3SurveyResource", () => {
+  test("reads the survey's brand kit (ENG-7670)", () => {
+    const resource = serializeV3SurveyResource(
+      { ...baseSurvey, brandKitId: "clkit00000000000000000001" },
+      TEST_VISIBILITY
+    );
+
+    expect(resource.brandKitId).toBe("clkit00000000000000000001");
+  });
+
   test("includes distribution and targeting for app surveys", () => {
     const appSurvey = {
       ...baseSurvey,

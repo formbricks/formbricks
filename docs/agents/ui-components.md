@@ -32,19 +32,20 @@ disagree, the code is right.
 
 ### Page structure and navigation
 
-| Need                                                             | Use                                                                          |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| Page shell: width and padding, title row with one call to action | `page-content-wrapper`, `page-header`                                        |
-| Tabs under the page title that switch routes                     | `secondary-navigation`                                                       |
-| Tabs that switch content in place                                | `tabs`, `tab-bar`, `tab-nav`                                                 |
-| Trail of parent pages, back link                                 | `breadcrumb`, `go-back-button`                                               |
-| App sidebar primitives                                           | `sidebar`                                                                    |
-| Auth and standalone page header                                  | `header`                                                                     |
-| Bordered surface, divider                                        | `card`, `separator`                                                          |
-| Selectable card for choosing one of a few options                | `option-card`                                                                |
-| Integration tile with connect and docs links                     | `integration-card`, `connect-integration`, `additional-integration-settings` |
-| Row of icon-only actions with tooltips                           | `iconbar`                                                                    |
-| Outline of steps and branches                                    | `flow-outline`                                                               |
+| Need                                                              | Use                                                                          |
+| ----------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Page shell: width and padding, title row with one call to action  | `page-content-wrapper`, `page-header`                                        |
+| Tabs under the page title that switch routes                      | `secondary-navigation`                                                       |
+| Tabs that switch content in place                                 | `tabs`, `tab-bar`, `tab-nav`                                                 |
+| Trail of parent pages, back link                                  | `breadcrumb`, `go-back-button`                                               |
+| App sidebar primitives                                            | `sidebar`                                                                    |
+| Auth and standalone page header                                   | `header`                                                                     |
+| Bordered surface, divider                                         | `card`, `separator`                                                          |
+| Selectable card for choosing one of a few options                 | `option-card`                                                                |
+| Integration tile with connect and docs links                      | `integration-card`, `connect-integration`, `additional-integration-settings` |
+| Row of icon-only actions with tooltips                            | `iconbar`                                                                    |
+| Outline of steps and branches                                     | `flow-outline`                                                               |
+| Editor top bar: back, name renamed in place, actions; editor tabs | `editor-menu-bar`, `editor-tab-bar`                                          |
 
 ### Lists and tables
 
@@ -96,20 +97,19 @@ disagree, the code is right.
 
 ### Overlays and feedback
 
-| Need                                                                    | Use                                                                                                                                 |
-| ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| Modal                                                                   | `dialog`; with tabs `modal-with-tabs`                                                                                               |
-| Confirm an action                                                       | `confirmation-modal`, `alert-dialog`                                                                                                |
-| Confirm a delete                                                        | `delete-dialog`                                                                                                                     |
-| Side panel                                                              | `sheet`                                                                                                                             |
-| Anchored panel, menu                                                    | `popover`, `dropdown-menu`                                                                                                          |
-| Hint on hover; info icon with help text; full text of a truncated label | `tooltip`, `info-tooltip`                                                                                                           |
-| Inline message: info, warning, error, success                           | `alert`                                                                                                                             |
-| Toast                                                                   | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                                                   |
-| Error page body                                                         | `error-component`                                                                                                                   |
-| Feature behind a plan                                                   | `upgrade-prompt`                                                                                                                    |
-| Banners for plan limits and deployment state                            | `limits-reached-banner`, `pending-downgrade-banner`, `stale-deployment-prompt`, `storage-not-configured-toast`, `no-mobile-overlay` |
-| Failed server action                                                    | `server-action-failure-notice`, `server-action-notices`                                                                             |
+| Need                                                                    | Use                                                                                                      |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
+| Modal                                                                   | `dialog`; with tabs `modal-with-tabs`                                                                    |
+| Confirm an action                                                       | `confirmation-modal`, `alert-dialog`                                                                     |
+| Confirm a delete                                                        | `delete-dialog`                                                                                          |
+| Side panel                                                              | `sheet`                                                                                                  |
+| Anchored panel, menu                                                    | `popover`, `dropdown-menu`                                                                               |
+| Hint on hover; info icon with help text; full text of a truncated label | `tooltip`, `info-tooltip`                                                                                |
+| Inline message: info, warning, error, success                           | `alert`                                                                                                  |
+| Toast                                                                   | `react-hot-toast` (`toast.success`, `toast.error`); the mount is `toaster-client`                        |
+| Error page body                                                         | `error-component`                                                                                        |
+| Feature behind a plan                                                   | `upgrade-prompt`                                                                                         |
+| Banners for plan limits and storage setup                               | `limits-reached-banner`, `pending-downgrade-banner`, `storage-not-configured-toast`, `no-mobile-overlay` |
 
 ### Text, code and brand
 

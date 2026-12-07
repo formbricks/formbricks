@@ -83,6 +83,18 @@ export interface SurveyBaseProps {
   shouldResetQuestionId?: boolean;
   fullSizeCards?: boolean;
   showCardlessPreviewLogoSlot?: boolean;
+  /**
+   * The brand kit logo to show at the top of every survey card, for a kit whose logo placement is
+   * "On the card" (ENG-7668). The host resolves it; `alt` comes localized. Ignored by cardless surveys.
+   */
+  cardLogo?: TSurveyCardLogo | null;
+}
+
+export interface TSurveyCardLogo {
+  url: string;
+  /** Painted behind the logo. Only a theme color is used; anything else is dropped. */
+  bgColor?: string | null;
+  alt: string;
 }
 
 export interface SurveyInlineProps extends SurveyBaseProps {

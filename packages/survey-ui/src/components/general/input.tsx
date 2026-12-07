@@ -29,6 +29,8 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(function Input(
           "bg-input-bg border-input-border rounded-input",
           "font-input font-input-weight",
           "text-input-text [font-size:var(--fb-input-font-size)]",
+          // iOS Safari zooms into a focused field under 16px: never go below it on phones (ENG-7424)
+          "max-sm:[font-size:max(16px,var(--fb-input-font-size))]",
           "px-input-x py-input-y",
           "shadow-input",
           // Placeholder styling

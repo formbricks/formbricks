@@ -191,7 +191,7 @@ export function DropdownSearchInput({
               e.stopPropagation();
             }
           }}
-          className="bg-input-bg text-input-text placeholder:text-input-placeholder font-input font-input-weight h-9 w-full rounded-sm pr-3 pl-8 text-sm outline-none"
+          className="bg-input-bg text-input-text placeholder:text-input-placeholder font-input font-input-weight h-9 w-full rounded-sm pr-3 pl-8 text-sm outline-none max-sm:text-[16px]"
           aria-label={placeholder}
           autoComplete="off"
         />

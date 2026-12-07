@@ -32,6 +32,7 @@ import {
   readSurveySource,
   readWorkspaceSource,
 } from "./backfill-source";
+import type { TBrandKitProjectionTargets } from "./brand-kit";
 import type { TAuthzedClient, TAuthzedRelationship } from "./client";
 import {
   AUTHZED_BACKFILL_ORGANIZATION_CONCURRENCY,
@@ -79,6 +80,7 @@ export type TAuthzedBackfillApply = Readonly<{
     assignmentIds: ReadonlyArray<string>
   ) => Promise<TAuthzedProjectionResult>;
   reconcileApiKeys: (targets: TApiKeyProjectionTargets) => Promise<TAuthzedProjectionResult>;
+  reconcileBrandKits: (targets: TBrandKitProjectionTargets) => Promise<TAuthzedProjectionResult>;
   reconcileDashboards: (targets: TDashboardProjectionTargets) => Promise<TAuthzedProjectionResult>;
   reconcileMemberships: (
     targets: TOrganizationMembershipProjectionTargets
@@ -272,6 +274,7 @@ const toErrorCode = (error: unknown): Readonly<{ attempts: number; code: string;
 type TReconcileTargets = Readonly<{
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
+  brandKitIds: ReadonlyArray<string>;
   dashboardIds: ReadonlyArray<string>;
   dashboardPageIds: ReadonlyArray<string>;
   feedbackDirectoryAssignmentObjectIds: ReadonlyArray<string>;
@@ -289,6 +292,7 @@ type TReconcileTargets = Readonly<{
 const NO_TARGETS: TReconcileTargets = {
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
+  brandKitIds: [],
   dashboardIds: [],
   dashboardPageIds: [],
   feedbackDirectoryAssignmentObjectIds: [],
@@ -314,6 +318,7 @@ const NO_TARGETS: TReconcileTargets = {
 const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTargets => {
   const apiKeyIds: string[] = [];
   const apiKeyWorkspaceGrants: TAuthzedApiKeyWorkspaceTarget[] = [];
+  const brandKitIds: string[] = [];
   const dashboardIds: string[] = [];
   const dashboardPageIds: string[] = [];
   const feedbackDirectoryAssignmentObjectIds: string[] = [];
@@ -334,6 +339,9 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
         break;
       case "apiKeyWorkspaceGrant":
         apiKeyWorkspaceGrants.push({ apiKeyId: ref.apiKeyId, workspaceId: ref.workspaceId });
+        break;
+      case "brandKit":
+        brandKitIds.push(ref.brandKitId);
         break;
       case "dashboard":
         dashboardIds.push(ref.dashboardId);
@@ -381,6 +389,7 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
   return {
     apiKeyIds,
     apiKeyWorkspaceGrants,
+    brandKitIds,
     dashboardIds,
     dashboardPageIds,
     feedbackDirectoryAssignmentObjectIds,
@@ -483,12 +492,14 @@ const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthze
     ),
     ...toMcpGrantSelectionRefs(source.mcpGrantSelections),
     ...toDashboardSourceRefs(source),
+    ...source.brandKitIds.map((brandKitId): TAuthzedSourceRef => ({ brandKitId, kind: "brandKit" })),
   ];
 };
 
 const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TReconcileTargets => ({
   apiKeyIds: [...left.apiKeyIds, ...right.apiKeyIds],
   apiKeyWorkspaceGrants: [...left.apiKeyWorkspaceGrants, ...right.apiKeyWorkspaceGrants],
+  brandKitIds: [...left.brandKitIds, ...right.brandKitIds],
   dashboardIds: [...left.dashboardIds, ...right.dashboardIds],
   dashboardPageIds: [...left.dashboardPageIds, ...right.dashboardPageIds],
   feedbackDirectoryAssignmentObjectIds: [
@@ -561,6 +572,7 @@ const reconcileTargets = async (
         dashboardIds: targets.dashboardIds,
         pageIds: targets.dashboardPageIds,
       }),
+    () => runChunked(apply.reconcileBrandKits, { brandKitIds: targets.brandKitIds }),
   ];
 
   for (const step of steps) {
@@ -643,6 +655,7 @@ const observeOrganizationResources = async (
       resourceType: "feedback_directory_assignment",
     })),
     ...dashboardObservationFilters(source),
+    ...source.brandKitIds.map((brandKitId) => ({ resourceId: brandKitId, resourceType: "brand_kit" })),
   ];
 
   return observeResources(client, filters);
@@ -925,6 +938,7 @@ const processOrganization = async (ctx: TRunContext, organizationId: string): Pr
       {
         apiKeyIds: source.apiKeyIds,
         apiKeyWorkspaceGrants: source.apiKeyWorkspaceGrants,
+        brandKitIds: source.brandKitIds,
         dashboardIds: source.dashboardIds,
         dashboardPageIds: source.dashboardPageIds,
         feedbackDirectoryAssignmentObjectIds: [],
@@ -1255,6 +1269,7 @@ const processWorkspace = async (ctx: TRunContext, workspaceId: string): Promise<
       {
         apiKeyIds: [],
         apiKeyWorkspaceGrants: source.apiKeyWorkspaceGrants,
+        brandKitIds: [],
         dashboardIds: source.dashboardIds,
         dashboardPageIds: source.dashboardPageIds,
         feedbackDirectoryAssignmentObjectIds: [],
