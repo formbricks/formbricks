@@ -22,8 +22,10 @@ import { build } from "vite";
  * Raised from 21 000 for landing-page attribution (ENG-7430; ~21.1 KB): the visit keeps the UTM
  * parameters it arrived with so a survey on a later page records them (~0.2 KB). The UTM parameter
  * table is the one the renderer reads, shared from `@formbricks/types/visit` rather than copied.
+ * Raised from 21 200 for brand kits (ENG-7663; ~21.2 KB): a survey renders its own kit's CSS rather
+ * than the Workspace default kit's (~20 B).
  */
-const JS_CORE_MAX_GZIP_BYTES = 21_200;
+const JS_CORE_MAX_GZIP_BYTES = 21_300;
 
 /**
  * The creatives renderer on its own: `resolve`, `render` and their helpers (about 6 KB gz).

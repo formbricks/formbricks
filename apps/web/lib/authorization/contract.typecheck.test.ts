@@ -19,6 +19,7 @@ type TExpect<TValue extends true> = TValue;
 type TExpectedAuthorizationAction =
   | "apiKey.read"
   | "apiKey.manage"
+  | "brandKit.manage"
   | "organization.read"
   | "organization.write"
   | "organization.manage"

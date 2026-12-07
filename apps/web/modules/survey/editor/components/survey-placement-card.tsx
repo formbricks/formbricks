@@ -2,74 +2,40 @@
 
 import * as Collapsible from "@radix-ui/react-collapsible";
 import { CheckIcon } from "lucide-react";
-import Link from "next/link";
 import { useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
 import { TPlacement } from "@formbricks/types/common";
-import { TSurvey, TSurveyWorkspaceOverwrites } from "@formbricks/types/surveys/types";
+import { TSurvey } from "@formbricks/types/surveys/types";
 import { useWorkspace } from "@/app/(app)/workspaces/[workspaceId]/context/workspace-context";
 import { Placement } from "@/modules/survey/editor/components/placement";
-import { Label } from "@/modules/ui/components/label";
+import {
+  type TSurveyPlacement,
+  getSurveyPlacement,
+  withSurveyPlacement,
+} from "@/modules/survey/editor/lib/survey-placement";
 import { TOverlaySettingsValue } from "@/modules/ui/components/overlay-settings/lib/utils";
-import { Switch } from "@/modules/ui/components/switch";
 
 interface SurveyPlacementCardProps {
   readonly localSurvey: TSurvey;
   readonly setLocalSurvey: (survey: TSurvey) => void;
 }
 
+/**
+ * Where this app survey shows. It starts from the workspace's placement (Bottom right for a new workspace)
+ * and every change is the survey's own: there is no workspace-wide placement to edit any more.
+ */
 export const SurveyPlacementCard = ({ localSurvey, setLocalSurvey }: SurveyPlacementCardProps) => {
   const { workspace } = useWorkspace();
-  const workspaceBasePath = `/workspaces/${workspace?.id}`;
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
 
-  const { workspaceOverwrites } = localSurvey ?? {};
-  const { placement, clickOutsideClose, overlay, overlayColor, overlayOpacity } = workspaceOverwrites ?? {};
+  const current = getSurveyPlacement(localSurvey.workspaceOverwrites, workspace);
 
-  const setWorkspaceOverwrites = (workspaceOverwrites: TSurveyWorkspaceOverwrites | null) => {
-    setLocalSurvey({ ...localSurvey, workspaceOverwrites: workspaceOverwrites });
-  };
-
-  const togglePlacement = () => {
-    if (setWorkspaceOverwrites) {
-      if (placement) {
-        setWorkspaceOverwrites(null);
-      } else {
-        setWorkspaceOverwrites({
-          placement: "bottomRight",
-          clickOutsideClose: false,
-          overlay: "none",
-        });
-      }
-    }
-  };
-
-  const handlePlacementChange = (placement: TPlacement) => {
-    if (setWorkspaceOverwrites) {
-      setWorkspaceOverwrites({
-        ...workspaceOverwrites,
-        placement,
-      });
-    }
-  };
-
-  const handleOverlay = (overlayValue: TOverlaySettingsValue) => {
-    if (setWorkspaceOverwrites) {
-      setWorkspaceOverwrites({
-        ...workspaceOverwrites,
-        ...overlayValue,
-      });
-    }
-  };
-
-  const handleClickOutsideClose = (clickOutsideClose: boolean) => {
-    if (setWorkspaceOverwrites) {
-      setWorkspaceOverwrites({
-        ...workspaceOverwrites,
-        clickOutsideClose,
-      });
-    }
+  const update = (change: Partial<TSurveyPlacement>) => {
+    setLocalSurvey({
+      ...localSurvey,
+      workspaceOverwrites: withSurveyPlacement(localSurvey.workspaceOverwrites, { ...current, ...change }),
+    });
   };
 
   return (
@@ -94,7 +60,7 @@ export const SurveyPlacementCard = ({ localSurvey, setLocalSurvey }: SurveyPlace
           <div>
             <p className="font-semibold text-slate-800">{t("workspace.surveys.edit.survey_placement")}</p>
             <p className="mt-1 text-sm text-slate-500">
-              {t("workspace.surveys.edit.overwrite_the_global_placement_of_the_survey")}
+              {t("workspace.surveys.edit.change_the_placement_of_this_survey")}
             </p>
           </div>
         </button>
@@ -102,57 +68,19 @@ export const SurveyPlacementCard = ({ localSurvey, setLocalSurvey }: SurveyPlace
       <Collapsible.CollapsibleContent
         className={`flex ${open && "pb-3"} overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down`}>
         <hr className="py-1 text-slate-600" />
-        <div className="p-6">
-          <div className="flex flex-col gap-4">
-            <div className="flex items-center gap-x-1">
-              <Switch id="surveyDeadline" checked={!!placement} onCheckedChange={togglePlacement} />
-              <Label htmlFor="surveyDeadline" className="cursor-pointer">
-                <div className="ml-2">
-                  <div className="flex items-center gap-2">
-                    <h3 className="text-sm font-semibold text-slate-700">
-                      {t("workspace.surveys.edit.overwrite_placement")}
-                    </h3>
-                  </div>
-                  <p className="text-xs font-normal text-slate-500">
-                    {t("workspace.surveys.edit.change_the_placement_of_this_survey")}
-                  </p>
-                </div>
-              </Label>
-            </div>
-            {placement && (
-              <div className="flex items-center gap-x-1 pb-4">
-                <div className="flex w-full cursor-pointer items-center rounded-lg border bg-slate-50 p-4">
-                  <div className="w-full items-center">
-                    <Placement
-                      currentPlacement={placement}
-                      setCurrentPlacement={handlePlacementChange}
-                      setOverlay={handleOverlay}
-                      overlay={overlay ?? "none"}
-                      overlayColor={overlayColor ?? null}
-                      overlayOpacity={overlayOpacity ?? null}
-                      setClickOutsideClose={handleClickOutsideClose}
-                      clickOutsideClose={!!clickOutsideClose}
-                    />
-                  </div>
-                </div>
-              </div>
-            )}
-
-            <div>
-              <p className="text-xs text-slate-500">
-                <Trans
-                  i18nKey="workspace.surveys.edit.set_global_placement_in_look_feel_settings_hint"
-                  components={{
-                    lookFeelLink: (
-                      <Link
-                        href={`${workspaceBasePath}/settings/workspace/look`}
-                        target="_blank"
-                        className="underline"
-                      />
-                    ),
-                  }}
-                />
-              </p>
+        <div className="w-full p-6">
+          <div className="flex w-full items-center rounded-lg border bg-slate-50 p-4">
+            <div className="w-full items-center">
+              <Placement
+                currentPlacement={current.placement}
+                setCurrentPlacement={(placement: TPlacement) => update({ placement })}
+                setOverlay={(overlay: TOverlaySettingsValue) => update(overlay)}
+                overlay={current.overlay}
+                overlayColor={current.overlayColor}
+                overlayOpacity={current.overlayOpacity}
+                setClickOutsideClose={(clickOutsideClose: boolean) => update({ clickOutsideClose })}
+                clickOutsideClose={current.clickOutsideClose}
+              />
             </div>
           </div>
         </div>

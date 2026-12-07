@@ -7,6 +7,23 @@ export const ZStylingColor = z.object({
 });
 export type TStylingColor = z.infer<typeof ZStylingColor>;
 
+/**
+ * Marks a theme field nothing sets or reads any more (ENG-7488). It is still accepted and stored, so API v1,
+ * v3 and MCP clients that send it keep getting 200, and a later major release removes it (ADR-0050).
+ */
+const deprecatedThemeField = (reason: string) => ({
+  deprecated: true,
+  description: `Deprecated: ${reason} Still accepted and stored; a later release removes it.`,
+});
+
+/**
+ * A color whose `dark` slot nothing reads: the brand color's dark variant is derived from `light`, and the
+ * link-survey footer always renders light.
+ */
+const ZStylingColorWithDeprecatedDark = ZStylingColor.extend({
+  dark: ZColor.nullish().meta(deprecatedThemeField("no survey reads the dark variant of this color.")),
+});
+
 // "cardless" is only supported for link surveys; app surveys keep the card-based arrangements.
 export const ZLinkSurveyCardArrangementOptions = z.enum(["casual", "straight", "simple", "cardless"]);
 export const ZAppSurveyCardArrangementOptions = z.enum(["casual", "straight", "simple"]);
@@ -58,15 +75,18 @@ export const ZSurveyStylingBackground = z
 export type TSurveyStylingBackground = z.infer<typeof ZSurveyStylingBackground>;
 
 export const ZBaseStyling = z.object({
-  brandColor: ZStylingColor.nullish(),
+  brandColor: ZStylingColorWithDeprecatedDark.nullish(),
   accentBgColor: ZStylingColor.nullish(),
   accentBgColorSelected: ZStylingColor.nullish(),
   // Color of the link-survey footer legal links (imprint/privacy/terms/report survey).
   // When unset, the color is auto-adjusted at render time for AA contrast with the background.
   // A cleared color picker is transformed to undefined at the form layer, so this stays a
   // strict ZColor like every other color field.
-  footerLinkColor: ZStylingColor.nullish(),
-  fontFamily: z.string().nullish(),
+  footerLinkColor: ZStylingColorWithDeprecatedDark.nullish(),
+  fontFamily: z
+    .string()
+    .nullish()
+    .meta(deprecatedThemeField("surveys render in the theme's own fonts; only the email preview reads it.")),
   /**
    * Page font (ENG-3864): app surveys and creatives render in the host page's font instead of the survey
    * font. Absent or `false` keeps the survey font, so workspaces from before it keep their look; new
@@ -124,7 +144,10 @@ export const ZBaseStyling = z.object({
   cardBackgroundColor: ZStylingColor.nullish(),
   cardBorderColor: ZStylingColor.nullish(),
   highlightBorderColor: ZStylingColor.nullish(),
-  isDarkModeEnabled: z.boolean().nullish(),
+  isDarkModeEnabled: z
+    .boolean()
+    .nullish()
+    .meta(deprecatedThemeField("dark mode follows the host page's appearance (`formbricks.setAppearance`).")),
   roundness: z.union([z.number(), z.string()]).nullish(),
   cardArrangement: ZCardArrangement.nullish(),
   linkSurveyCardWidth: ZLinkSurveyCardWidthOptions.nullish(),

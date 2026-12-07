@@ -2,14 +2,16 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { z } from "zod";
 import { ZWorkspace } from "@formbricks/types/workspace";
 import { WORKSPACE_NAME_MAX } from "@/app/api/internal/workspaces/schemas";
+import type { TCreatedWorkspaceResource } from "@/app/api/internal/workspaces/serializers";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { FreshBrandKitNotice } from "@/modules/brand-kits/components/fresh-brand-kit-notice";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -40,6 +42,8 @@ const ZCreateWorkspaceForm = z.object({
 
 type TCreateWorkspaceForm = z.infer<typeof ZCreateWorkspaceForm>;
 
+type TFreshKitNotice = { workspaceId: string; workspaceName: string; kit: { id: string; name: string } };
+
 interface CreateWorkspaceModalProps {
   readonly open: boolean;
   readonly setOpen: (open: boolean) => void;
@@ -65,6 +69,8 @@ export const CreateWorkspaceModal = ({
   const teamsQuery = useOrganizationTeams(organizationId, { enabled: open && isAccessControlAllowed });
   const createWorkspaceMutation = useCreateWorkspace(organizationId);
   const organizationTeams = teamsQuery.data ?? [];
+  // ENG-7666: a workspace created without an Organization default kit got a fresh kit; say so before leaving.
+  const [freshKit, setFreshKit] = useState<TFreshKitNotice | null>(null);
 
   const form = useForm<TCreateWorkspaceForm>({
     resolver: zodResolver(ZCreateWorkspaceForm),
@@ -88,7 +94,7 @@ export const CreateWorkspaceModal = ({
   }));
 
   const onSubmit = async (data: TCreateWorkspaceForm) => {
-    let workspace: { id: string };
+    let workspace: TCreatedWorkspaceResource;
     try {
       workspace = await createWorkspaceMutation.mutateAsync({ name: data.name, teamIds: data.teamIds ?? [] });
     } catch (error) {
@@ -97,8 +103,12 @@ export const CreateWorkspaceModal = ({
     }
 
     toast.success(t("common.workspace_created_successfully"));
-    setOpen(false);
     form.reset();
+    if (workspace.freshBrandKit) {
+      setFreshKit({ workspaceId: workspace.id, workspaceName: workspace.name, kit: workspace.freshBrandKit });
+      return;
+    }
+    setOpen(false);
     // Redirect to the new workspace's surveys page
     router.push(`/workspaces/${workspace.id}/surveys`);
   };
@@ -107,6 +117,27 @@ export const CreateWorkspaceModal = ({
     setOpen(false);
     form.reset();
   };
+
+  const continueToWorkspace = (workspaceId: string) => {
+    setFreshKit(null);
+    setOpen(false);
+    router.push(`/workspaces/${workspaceId}/surveys`);
+  };
+
+  if (freshKit) {
+    return (
+      <Dialog open={open} onOpenChange={(next) => !next && continueToWorkspace(freshKit.workspaceId)}>
+        <DialogContent>
+          <FreshBrandKitNotice
+            organizationId={organizationId}
+            workspaceName={freshKit.workspaceName}
+            kit={freshKit.kit}
+            onContinue={() => continueToWorkspace(freshKit.workspaceId)}
+          />
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -122,7 +153,7 @@ export const CreateWorkspaceModal = ({
         </DialogHeader>
 
         <FormProvider {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
             <DialogBody className="relative z-20 space-y-4 overflow-visible">
               <FormField
                 control={form.control}

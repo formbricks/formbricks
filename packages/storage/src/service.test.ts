@@ -1028,6 +1028,46 @@ describe("service.ts", () => {
       );
     });
 
+    test("keeps the files named in `keep` and deletes the rest of the prefix", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn().mockResolvedValue({}) };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = {
+        *[Symbol.asyncIterator]() {
+          yield { Contents: [{ Key: "ws/public/logo.png" }, { Key: "ws/public/other.png" }] };
+          yield { Contents: [{ Key: "ws/private/answer.pdf" }] };
+        },
+      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockDeleteObjectsCommand).toHaveBeenCalledWith({
+        Bucket: mockConstants.S3_BUCKET_NAME,
+        Delete: { Objects: [{ Key: "ws/public/other.png" }, { Key: "ws/private/answer.pdf" }] },
+      });
+    });
+
+    test("deletes nothing when every file under the prefix is kept", async () => {
+      vi.doMock("./constants", () => ({ ...mockConstants }));
+      const mockS3Client = { send: vi.fn() };
+      vi.doMock("./client", () => ({ createS3Client: vi.fn(() => mockS3Client) }));
+      const mockPaginator = {
+        *[Symbol.asyncIterator]() {
+          yield { Contents: [{ Key: "ws/public/logo.png" }] };
+        },
+      } as unknown as Paginator<ListObjectsV2CommandOutput>;
+      mockPaginateListObjectsV2.mockReturnValueOnce(mockPaginator);
+
+      const { deleteFilesByPrefix } = await import("./service");
+      const result = await deleteFilesByPrefix("ws/", { keep: new Set(["ws/public/logo.png"]) });
+
+      expect(result.ok).toBe(true);
+      expect(mockS3Client.send).not.toHaveBeenCalled();
+    });
+
     test("should delete multiple files with given prefix", async () => {
       vi.doMock("./constants", () => ({
         ...mockConstants,

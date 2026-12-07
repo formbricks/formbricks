@@ -24,6 +24,7 @@ describe("getSettingsDestination", () => {
     [["api-keys"], "/organizations/org-1/settings/api-keys"],
     [["feedback-directories"], "/organizations/org-1/settings/feedback-directories"],
     [["contact-directories"], "/organizations/org-1/settings/contact-directories"],
+    [["brand-kits"], "/organizations/org-1/settings/brand-kits"],
     [["billing"], "/organizations/org-1/settings/billing"],
     [["enterprise"], "/organizations/org-1/settings/billing"],
     [["profile"], "/account/settings/profile"],

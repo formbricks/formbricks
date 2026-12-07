@@ -101,6 +101,16 @@ const assertActionMatchesResource = (
   }
 };
 
+/**
+ * Actions that admit users only, so an API key is denied without a check: `dashboard#manage_access` (an
+ * API key never changes who opens a page) and `brand_kit#manage` (API keys never manage brand kits,
+ * ADR-0068).
+ */
+const USER_ONLY_ACTIONS: ReadonlySet<TAuthorizationAction> = new Set([
+  "dashboard.manage_access",
+  "brandKit.manage",
+]);
+
 const getPermission = (
   actor: TAuthorizationActor,
   action: TAuthorizationAction,
@@ -118,8 +128,7 @@ const getPermission = (
     }
   }
 
-  // `dashboard#manage_access` admits users only; an API key never changes who opens a page.
-  if (actor.type === "apiKey" && action === "dashboard.manage_access") return null;
+  if (actor.type === "apiKey" && USER_ONLY_ACTIONS.has(action)) return null;
 
   if (permissionResourceType === "workspace" && resourceType !== "workspace") {
     // No workspace permission stands in for `survey.change_visibility`, so it is denied here; the
