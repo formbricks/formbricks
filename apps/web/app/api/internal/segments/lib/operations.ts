@@ -276,9 +276,14 @@ export async function createSegmentOperation({
 
     // ENG-7756: a private create upserts the survey's existing private segment, so only the references it
     // adds are checked: a stored tree that already nests a private segment stays saveable, as on a save.
-    const storedFilters = body.isPrivate
-      ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
-      : [];
+    // Only with a directory, though: there the create is pinned to the directory this tree belongs to
+    // (`expectedDirectoryId`), so it is the row that gets written. Without one the create may follow the
+    // workspace into a directory, so the tree is checked as new against the guard's no-directory case,
+    // which counts every directory of the organization: a reference it adds can't slip through that way.
+    const storedFilters =
+      body.isPrivate && directoryId
+        ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
+        : [];
 
     await assertNoAddedPrivateSegmentReferences(body.filters, storedFilters, workspaceId, directoryId);
 

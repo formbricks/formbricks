@@ -218,25 +218,41 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
     expect(await prisma.segment.count({ where: { title: { startsWith: "Copy of" } } })).toBe(0);
   });
 
+  /** A private create: an upsert of the survey's own private segment, titled with the survey's id. */
+  const createPrivate = (filters: TBaseFilters) =>
+    createSegmentOperation({
+      body: ZSegmentCreateBody.parse({
+        workspaceId: ids.workspaceA,
+        title: ids.surveyA,
+        isPrivate: true,
+        surveyId: ids.surveyA,
+        filters,
+      }),
+      ...context(),
+    });
+
   test("a private create resending a tree that already nests B's private segment stays saveable", async () => {
     // The survey's own private segment as a save before the rule left it. A create titled with the survey's
     // id upserts it, so the stored tree is what its references are compared against.
     const stored = nesting(ids.privateB);
     await prisma.segment.update({ where: { id: ids.privateA }, data: { filters: stored } });
 
-    const response = await createSegmentOperation({
-      body: ZSegmentCreateBody.parse({
-        workspaceId: ids.workspaceA,
-        title: ids.surveyA,
-        isPrivate: true,
-        surveyId: ids.surveyA,
-        filters: stored,
-      }),
-      ...context(),
-    });
+    const response = await createPrivate(stored);
 
     expect(response.status).toBe(201);
-    expect(await storedFilters(ids.privateA)).toContain(ids.privateB);
+    // The upsert hit the stored row rather than creating one: that row is the baseline it was checked against.
+    expect(((await response.json()) as { data: { id: string } }).data.id).toBe(ids.privateA);
+  });
+
+  test("a private create with a stored baseline still refuses a private reference it adds", async () => {
+    // Non-empty baseline, with C (no directory yet, in the organization) reachable in D: only the added
+    // reference is checked, and it must still be refused.
+    const stored = nesting(ids.privateB);
+    await prisma.segment.update({ where: { id: ids.privateA }, data: { filters: stored } });
+
+    await expectRefusal(await createPrivate([...stored, ...nesting(ids.privateC)]));
+
+    expect(JSON.parse(await storedFilters(ids.privateA))).toEqual(stored);
   });
 
   test("a tree that already nests B's private segment stays saveable", async () => {

@@ -33,6 +33,7 @@ import {
   deleteSegment,
   getExistingWorkspaceSurveyIds,
   getOtherWorkspaceSurveyIds,
+  getPrivateSegmentFilters,
   getSegment,
   getSegmentInWorkspace,
   getSegments,
@@ -360,6 +361,29 @@ describe("Segment Service Tests", () => {
       );
 
       await expect(getSegmentsByIds(["segment-1"], workspaceId)).rejects.toThrow(DatabaseError);
+    });
+  });
+
+  describe("getPrivateSegmentFilters (ENG-7756)", () => {
+    test("answers the filters the survey's private segment stores, in the workspace's directory", async () => {
+      const stored = [{ id: "stored", connector: null, resource: [] }];
+      vi.mocked(prisma.segment.findUnique, { partial: true }).mockResolvedValue({ filters: stored });
+
+      await expect(getPrivateSegmentFilters(workspaceId, directoryId, surveyId)).resolves.toEqual(stored);
+      expect(prisma.segment.findUnique).toHaveBeenCalledWith({
+        where: { directoryId_title: { directoryId, title: surveyId } },
+        select: { filters: true },
+      });
+    });
+
+    test("answers none for a workspace with no directory, and when no segment exists yet", async () => {
+      vi.mocked(prisma.segment.findUnique).mockResolvedValue(null);
+
+      await expect(getPrivateSegmentFilters(workspaceId, null, surveyId)).resolves.toEqual([]);
+      expect(prisma.segment.findUnique).toHaveBeenCalledWith({
+        where: { workspaceId_title: { workspaceId, title: surveyId } },
+        select: { filters: true },
+      });
     });
   });
 
@@ -1207,7 +1231,8 @@ describe("Segment Service Tests", () => {
     });
 
     test("should throw DatabaseError on transaction error", async () => {
-      vi.mocked(prisma.$transaction).mockRejectedValue(new Error("DB transaction error"));
+      // Once: `vi.clearAllMocks` keeps implementations, and the passthrough must survive for later tests.
+      vi.mocked(prisma.$transaction).mockRejectedValueOnce(new Error("DB transaction error"));
       await expect(resetSegmentInSurvey(surveyId)).rejects.toThrow(Error);
     });
   });

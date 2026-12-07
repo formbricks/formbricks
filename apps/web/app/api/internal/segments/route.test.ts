@@ -456,6 +456,23 @@ describe("POST /api/internal/segments", () => {
     );
   });
 
+  // The baseline is only sound while the create is pinned to its directory. A workspace with none may be
+  // moved into one before the write, so its tree is checked as new against the guard's wider case instead.
+  test("checks a private create with no directory as new, whatever the stored tree holds", async () => {
+    mocks.getWorkspaceContactDirectory.mockResolvedValue(null);
+    mocks.getPrivateSegmentFilters.mockResolvedValue([{ id: "stored" }]);
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(201);
+    expect(mocks.getPrivateSegmentFilters).not.toHaveBeenCalled();
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(FILTERS, [], WORKSPACE_ID, null);
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }) },
+      { expectedDirectoryId: null }
+    );
+  });
+
   test("creates the segment, audits it and captures it in PostHog", async () => {
     const response = await create(createBody({ surveyId: SURVEY_ID }));
 
