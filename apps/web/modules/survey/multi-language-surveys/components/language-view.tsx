@@ -31,6 +31,7 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 import { Switch } from "@/modules/ui/components/switch";
+import { TooltipRenderer } from "@/modules/ui/components/tooltip";
 import { applyAutoSelectLanguageRule } from "../lib/auto-select-language";
 import { hasLockedTranslations } from "../lib/published-translation-lock";
 import {
@@ -44,6 +45,8 @@ import {
   swapDefaultLanguage,
 } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
+
+const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
 
 interface LanguageViewProps {
   readonly localSurvey: TSurvey;
@@ -302,6 +305,22 @@ export const LanguageView = ({
   // lock has recorded a language against the texts yet, so every text stays where a reader finds it.
   const canSwapDefault = persistedSurvey.status === "draft" && responseCount === 0;
 
+  // Without the swap, changing the default removes every translation, which the published lock refuses on
+  // save. Offering it would only end in an error, so the menu item is disabled and explains why.
+  const isDefaultChangeLocked = !canSwapDefault && hasLockedTranslations(persistedSurvey);
+
+  const renderDefaultChangeItem = (label: string, onSelect: () => void) => (
+    <TooltipRenderer
+      shouldRender={isDefaultChangeLocked}
+      delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
+      triggerClass="block"
+      tooltipContent={<p className="max-w-xs">{t("workspace.surveys.edit.lock_explanation_option_text")}</p>}>
+      <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
+        {label}
+      </DropdownMenuItem>
+    </TooltipRenderer>
+  );
+
   const openSwapDefaultConfirmation = (code: string, oldDefaultCode: string, swapped: TSurvey) => {
     setConfirmationModalInfo({
       open: true,
@@ -469,9 +488,10 @@ export const LanguageView = ({
                           </button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={handleChangeDefault}>
-                            {t("workspace.surveys.edit.change_default")}
-                          </DropdownMenuItem>
+                          {renderDefaultChangeItem(
+                            t("workspace.surveys.edit.change_default"),
+                            handleChangeDefault
+                          )}
                         </DropdownMenuContent>
                       </DropdownMenu>
                     </td>
@@ -534,9 +554,9 @@ export const LanguageView = ({
                               </button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
-                              <DropdownMenuItem onClick={() => handleMakeDefault(code)}>
-                                {t("workspace.surveys.edit.make_default")}
-                              </DropdownMenuItem>
+                              {renderDefaultChangeItem(t("workspace.surveys.edit.make_default"), () =>
+                                handleMakeDefault(code)
+                              )}
                               {inSurvey && (
                                 <>
                                   <DropdownMenuItem onClick={() => openTranslationModal(code)}>
