@@ -56,8 +56,7 @@ const isPasswordCompromised = async (password: string): Promise<boolean> => {
 
   try {
     const res = await fetch(`${HIBP_RANGE_URL}/${prefix}`, {
-      // Node's fetch ignores HTTP(S)_PROXY; without this a proxy-only instance never reaches the
-      // corpus and every check silently fails open (ENG-2496).
+      // Route through the egress proxy, or a proxy-only instance silently fails open on every check.
       dispatcher: proxyDispatcher,
       // "Add-Padding" pads the response with decoy hashes so the row count can't hint at the prefix.
       headers: { "Add-Padding": "true", "User-Agent": "Formbricks Password Checker" },
