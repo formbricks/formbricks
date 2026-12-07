@@ -4,6 +4,7 @@ import { createSetupCheckoutSession, getCardOnlyPaymentMethodParams } from "./cr
 const mocks = vi.hoisted(() => ({
   subscriptionsRetrieve: vi.fn(),
   checkoutSessionsCreate: vi.fn(),
+  stripeConstructor: vi.fn(),
   apiVersion: "2026-02-25.clover",
 }));
 
@@ -29,6 +30,10 @@ vi.mock("stripe", () => ({
         create: mocks.checkoutSessionsCreate,
       },
     };
+
+    constructor(key: string, config: unknown) {
+      mocks.stripeConstructor(key, config);
+    }
   },
 }));
 
@@ -38,6 +43,20 @@ describe("createSetupCheckoutSession", () => {
     mocks.apiVersion = "2026-02-25.clover";
     mocks.subscriptionsRetrieve.mockResolvedValue({ currency: "usd" });
     mocks.checkoutSessionsCreate.mockResolvedValue({ url: "https://checkout.stripe.test/setup" });
+  });
+
+  test("calls Stripe with a bounded request timeout and retry count", async () => {
+    await createSetupCheckoutSession(
+      "cus_1",
+      "sub_1",
+      "https://app.formbricks.com/workspaces/ws_1/settings/organization/billing",
+      "org_1"
+    );
+
+    expect(mocks.stripeConstructor).toHaveBeenCalledWith(
+      "sk_test_123",
+      expect.objectContaining({ apiVersion: "2026-02-25.clover", timeout: 15_000, maxNetworkRetries: 1 })
+    );
   });
 
   test("creates payment-only setup checkout without upgrade metadata", async () => {
