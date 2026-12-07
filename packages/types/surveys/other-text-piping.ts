@@ -25,6 +25,13 @@ type TElementLike = { id: string; type: string; choices?: readonly TChoiceLike[]
 /** The id the piped option is rendered with, so the renderer treats it as an ordinary option. */
 export const PIPED_OTHER_OPTION_ID = "other-piped";
 
+/** Marks the option `withPipedOtherOption` makes, so the renderer tells it from an authored option. */
+const PIPED_OTHER_MARK = "pipedOther";
+
+/** Whether `choice` is the option that shows piped Other text, not an authored option. */
+export const isPipedOtherOption = (choice: object): boolean =>
+  PIPED_OTHER_MARK in choice && choice[PIPED_OTHER_MARK] === true;
+
 const PIPING_TYPES: ReadonlySet<string> = new Set(["multipleChoiceSingle", "multipleChoiceMulti", "ranking"]);
 
 const isRecord = (value: unknown): value is TRecord =>
@@ -122,7 +129,7 @@ export const withPipedOtherOption = <TElement extends { choices?: readonly TChoi
       if (choice.id !== OTHER_OPTION_ID) return choice;
       const label: TI18nString = { default: pipedText };
       for (const language of Object.keys(choice.label ?? {})) label[language] = pipedText;
-      return { ...choice, id, label };
+      return { ...choice, id, label, [PIPED_OTHER_MARK]: true };
     }),
   };
 };

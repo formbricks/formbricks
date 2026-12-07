@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/constants";
-import { PIPED_OTHER_OPTION_ID } from "@formbricks/types/surveys/other-text-piping";
+import { PIPED_OTHER_OPTION_ID, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import type { TJsWorkspaceStateSurvey } from "../../../types/js";
 import { type TAllowedFileExtension, ZAllowedFileExtension, mimeTypes } from "../../../types/storage";
 import type { TSurveyLanguage } from "../../../types/surveys/types";
@@ -376,21 +376,27 @@ describe("getShuffledChoicesIds", () => {
   });
 
   test("keeps an Other that shows piped text last too (ENG-7427)", () => {
-    const withPipedOther = [...choicesBase, { id: PIPED_OTHER_OPTION_ID, label: { en: "XYZ brand" } }];
+    const { choices } = withPipedOtherOption(
+      { choices: [{ id: "other", label: { en: "Other" } }, ...choicesBase] },
+      "XYZ brand"
+    );
     for (let i = 0; i < 3; i++) setNextRandomNormalizedValue(0.1);
-    expect(getShuffledChoicesIds(withPipedOther, "all").at(-1)).toBe(PIPED_OTHER_OPTION_ID);
+    expect(getShuffledChoicesIds(choices, "all").at(-1)).toBe(PIPED_OTHER_OPTION_ID);
   });
 
-  test("keeps an authored choice whose id looks like the piped one, and Other, both last", () => {
-    const both = [
-      ...choicesBase,
+  test("leaves an authored choice whose id looks like the piped one where it is", () => {
+    const authored = [
       { id: PIPED_OTHER_OPTION_ID, label: { en: "A" } },
+      ...choicesBase,
       { id: "other", label: { en: "Other" } },
     ];
-    for (let i = 0; i < 3; i++) setNextRandomNormalizedValue(0.1);
-    const ids = getShuffledChoicesIds(both, "all");
-    expect(ids).toHaveLength(5);
-    expect(ids.slice(-2)).toEqual([PIPED_OTHER_OPTION_ID, "other"]);
+    expect(getShuffledChoicesIds(authored, "none")).toEqual([
+      PIPED_OTHER_OPTION_ID,
+      "c1",
+      "c2",
+      "c3",
+      "other",
+    ]);
   });
 
   test("should handle empty or single choice arrays", () => {

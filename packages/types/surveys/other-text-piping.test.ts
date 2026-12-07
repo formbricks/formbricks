@@ -5,6 +5,7 @@ import {
   getOtherTextPipingIssues,
   getOtherTextSources,
   getPipedOtherText,
+  isPipedOtherOption,
   withPipedOtherAnswer,
   withPipedOtherOption,
 } from "./other-text-piping";
@@ -126,6 +127,12 @@ describe("withPipedOtherOption", () => {
     );
     expect(piped?.id).not.toBe(PIPED_OTHER_OPTION_ID);
     expect(piped?.id.startsWith(PIPED_OTHER_OPTION_ID)).toBe(true);
+  });
+
+  test("marks the piped option, and only it, as piped", () => {
+    const clash = { ...c2, choices: [option(PIPED_OTHER_OPTION_ID, "A"), ...c2.choices] };
+    const marked = withPipedOtherOption(clash, "XYZ brand").choices.map(isPipedOtherOption);
+    expect(marked).toEqual([false, false, true, false]);
   });
 
   test("leaves the question as it is without a text", () => {
