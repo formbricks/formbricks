@@ -58,17 +58,23 @@ Without help, editors would have to copy survey IDs. A small app built with the 
 
 <Steps>
   <Step title="Add an endpoint that lists your forms">
-    Your backend calls the Formbricks [Management API](/api-reference/management-api--survey/get-all-surveys) with the API key and returns the survey list to the app. Protect this endpoint, for example with Contentful's [request verification](https://www.contentful.com/developers/docs/extensibility/app-framework/request-verification/), so only your Contentful apps can call it.
+    Your backend calls the Formbricks [Management API](/api-reference/management-api--survey/get-all-surveys) with the API key and returns the survey list to the app. Protect this endpoint with Contentful's [request verification](https://www.contentful.com/developers/docs/extensibility/app-framework/request-verification/): give the app a signing secret, and have the endpoint reject requests whose signature doesn't match. The field editor below signs its request.
 
     ```js Example endpoint (Node.js)
     const FORMBRICKS_URL = "https://app.formbricks.com"; // or your self-hosted URL
 
     app.get("/api/formbricks/surveys", async (req, res) => {
-      const response = await fetch(`${FORMBRICKS_URL}/api/v1/management/surveys`, {
-        headers: { "x-api-key": process.env.FORMBRICKS_API_KEY },
-      });
-      const { data } = await response.json();
-      const forms = data
+      // Verify the request signature here before going on (see request verification above).
+      const surveys = [];
+      for (let offset = 0; ; offset += 250) {
+        const response = await fetch(`${FORMBRICKS_URL}/api/v1/management/surveys?limit=250&offset=${offset}`, {
+          headers: { "x-api-key": process.env.FORMBRICKS_API_KEY },
+        });
+        const { data } = await response.json();
+        surveys.push(...data);
+        if (data.length < 250) break;
+      }
+      const forms = surveys
         .filter((survey) => survey.type === "link" && survey.status === "inProgress")
         .map(({ id, name }) => ({ id, name }));
       res.json(forms);
@@ -87,7 +93,12 @@ Without help, editors would have to copy survey IDs. A small app built with the 
 
       contentfulExtension.init(async (sdk) => {
         sdk.window.startAutoResizer();
-        const forms = await fetch("https://your-backend.example/api/formbricks/surveys").then((r) => r.json());
+        const url = "https://your-backend.example/api/formbricks/surveys";
+        const { additionalHeaders } = await sdk.cma.appSignedRequest.create(
+          { appDefinitionId: sdk.ids.app },
+          { method: "GET", path: new URL(url).pathname, headers: {} }
+        );
+        const forms = await fetch(url, { headers: additionalHeaders }).then((r) => r.json());
         const select = document.getElementById("form");
         const preview = document.getElementById("preview");
         const show = (id) => { preview.src = id ? `${FORMBRICKS_URL}/s/${id}?embed=true&preview=true` : ""; };
@@ -128,7 +139,8 @@ const FORMBRICKS_URL = "https://app.formbricks.com"; // or your self-hosted URL
 const client = createClient({ space: "<space-id>", accessToken: "<delivery-token>" });
 
 const { items } = await client.getEntries({ content_type: "page", "fields.slug": "contact", include: 1 });
-const surveyId = items[0]?.fields.form?.fields.survey?.surveyId;
+const form = items[0]?.fields.form?.fields.form; // the page's Form reference → the entry's Form field
+const surveyId = typeof form === "string" ? form : form?.surveyId; // Short text variant, or the picker's JSON
 
 const formHtml = surveyId
   ? `<iframe src="${FORMBRICKS_URL}/s/${surveyId}?embed=true" title="Contact form"

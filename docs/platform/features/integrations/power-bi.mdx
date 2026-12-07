@@ -51,16 +51,18 @@ icon: "chart-column"
             each [rows]
         ),
         Responses = Table.FromRecords(List.Combine(Pages)),
-        Answers = Table.ExpandRecordColumn(Responses, "dataByQuestionCode",
-            Record.FieldNames(Responses{0}[dataByQuestionCode]))
+        Codes = if Table.IsEmpty(Responses) then {} else Record.FieldNames(Responses{0}[dataByQuestionCode]),
+        Answers = if Table.IsEmpty(Responses) then Responses
+            else Table.ExpandRecordColumn(Responses, "dataByQuestionCode", Codes,
+                List.Transform(Codes, each "answer." & _))
     in
         Answers
     ```
 
-    `Answers` turns each question code into a column. When Power BI asks how to connect, choose **Anonymous**: the API key travels in the header.
+    `Answers` turns each question code into a column named `answer.<code>`, so a code such as `id` can't clash with the response's own columns. When Power BI asks how to connect, choose **Anonymous**: the API key travels in the header.
   </Step>
   <Step title="Schedule a refresh">
-    Publish the report and set a [scheduled refresh](https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-scheduled-refresh) in the Power BI service. Keep the report private, or move the key into a [parameter](https://learn.microsoft.com/en-us/power-query/power-query-query-parameters), because the query holds it.
+    Publish the report and set a [scheduled refresh](https://learn.microsoft.com/en-us/power-bi/connect-data/refresh-scheduled-refresh) in the Power BI service. The key is stored in the report, so anyone who can open the report file or edit its dataset can read it. Share the report only with people allowed to see all responses, and use a key with read access to this workspace only. Moving the key into a parameter doesn't hide it.
   </Step>
 </Steps>
 
