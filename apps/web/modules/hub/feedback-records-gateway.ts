@@ -320,17 +320,21 @@ const resolveTenantId = async (
 // Why the gateway refused an authenticated request. Logged on every denial so a cross-tenant probe
 // (`organization_mismatch`) can be alerted on separately from ordinary permission gaps (ENG-2248).
 type TFeedbackRecordsGatewayDenyReason =
+  // The directory itself: missing, archived, or its organization lacks the feedbackDirectories entitlement.
   | "directory_not_found"
   | "directory_archived"
   | "entitlement_missing"
+  // API keys only, from the legacy key safeguards that run before the central evaluator:
+  // organization_mismatch, shared_directory_mutation, insufficient_workspace_permission.
   | TApiKeyFeedbackDirectoryDenyReason
+  // The central evaluator (`can()`) refused, for a session user or an API key that passed the safeguards.
   | "insufficient_permission";
 
 type TFeedbackRecordsGatewayAuthorization =
   | { allowed: true }
   | { allowed: false; reason: TFeedbackRecordsGatewayDenyReason };
 
-const toAuthorization = (allowed: boolean): TFeedbackRecordsGatewayAuthorization =>
+const fromEvaluatorVerdict = (allowed: boolean): TFeedbackRecordsGatewayAuthorization =>
   allowed ? { allowed: true } : { allowed: false, reason: "insufficient_permission" };
 
 const authorizeFeedbackRecordsGatewayRequest = async (
@@ -370,7 +374,7 @@ const authorizeFeedbackRecordsGatewayRequest = async (
       getFeedbackDirectoryAuthorizationAction(requiredPermission),
       { type: "feedbackDirectory", id: feedbackDirectoryId }
     );
-    return toAuthorization(allowed);
+    return fromEvaluatorVerdict(allowed);
   }
 
   const allowed = isRecordMutation
@@ -384,7 +388,7 @@ const authorizeFeedbackRecordsGatewayRequest = async (
         { type: "feedbackDirectory", id: feedbackDirectoryId }
       );
 
-  return toAuthorization(allowed);
+  return fromEvaluatorVerdict(allowed);
 };
 
 export const feedbackRecordsGatewayAuthorizer: TGatewayRequestAuthorizer = {

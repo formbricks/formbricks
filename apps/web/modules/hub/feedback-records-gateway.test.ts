@@ -372,8 +372,7 @@ describe("feedbackRecordsGatewayAuthorizer", () => {
     expect(can).not.toHaveBeenCalled();
   });
 
-  // The directory-not-found half of the combined guard (!feedbackDirectory ||
-  // feedbackDirectory.isArchived) — only the isArchived half is exercised above.
+  // The directory-not-found guard — only the archived one is exercised above.
   test("denies everything when the directory cannot be resolved", async () => {
     vi.mocked(getFeedbackDirectoryAuthContext).mockResolvedValue(null);
 

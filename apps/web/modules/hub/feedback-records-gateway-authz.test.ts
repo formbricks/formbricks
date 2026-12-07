@@ -5,11 +5,6 @@ import {
   getApiKeyFeedbackDirectoryDenyReason,
 } from "./feedback-records-gateway-authz";
 
-// The allow/deny cases below predate the deny reasons (ENG-2248); a `null` reason is an allow.
-const hasApiKeyImplicitFeedbackDirectoryAccess = (
-  ...args: Parameters<typeof getApiKeyFeedbackDirectoryDenyReason>
-): boolean => getApiKeyFeedbackDirectoryDenyReason(...args) === null;
-
 const DIRECTORY_ORG_ID = "org_directory";
 const DIRECTORY_WORKSPACE_ID = "wsdirectory0000000000000";
 const OTHER_DIRECTORY_WORKSPACE_ID = "wsdirectory1111111111111";
@@ -23,7 +18,7 @@ const makeApiKeyAuth = (overrides: Partial<TAuthenticationApiKey> = {}): TAuthen
   ...overrides,
 });
 
-describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
+describe("getApiKeyFeedbackDirectoryDenyReason allows and denies", () => {
   describe("organization-level access control does not grant feedback-record access", () => {
     // organizationAccess.accessControl governs org management (members/teams), NOT workspace data.
     // Feedback records are workspace-scoped, so they must never be reachable via org-level access —
@@ -34,23 +29,23 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           ownerKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "read",
           false
         )
-      ).toBe(false);
+      ).toBe("insufficient_workspace_permission");
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           ownerKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "write",
           false
         )
-      ).toBe(false);
+      ).toBe("insufficient_workspace_permission");
     });
 
     test("denies a foreign-organization key regardless of org-level or workspace access (ENG-1980)", () => {
@@ -63,23 +58,23 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           foreignKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "read",
           false
         )
-      ).toBe(false);
+      ).toBe("organization_mismatch");
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           foreignKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "write",
           false
         )
-      ).toBe(false);
+      ).toBe("organization_mismatch");
     });
   });
 
@@ -94,14 +89,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           workspaceKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "write",
           false
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("grants a read op via a read workspace permission (equal weight)", () => {
@@ -112,14 +107,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           workspaceKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "read",
           false
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("grants a write op via a manage workspace permission (higher weight)", () => {
@@ -130,14 +125,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           workspaceKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "write",
           false
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("denies when the read-only workspace permission is below the required write weight", () => {
@@ -148,14 +143,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           workspaceKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "write",
           false
         )
-      ).toBe(false);
+      ).toBe("insufficient_workspace_permission");
     });
 
     test("denies when no workspace permission matches a directory workspace", () => {
@@ -166,14 +161,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           workspaceKey,
           DIRECTORY_ORG_ID,
           [DIRECTORY_WORKSPACE_ID],
           "read",
           false
         )
-      ).toBe(false);
+      ).toBe("insufficient_workspace_permission");
     });
   });
 
@@ -190,75 +185,75 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
 
     test("refuses a mutation in a shared directory even with write on one of its workspaces", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("write"),
           DIRECTORY_ORG_ID,
           sharedDirectory,
           "write",
           true
         )
-      ).toBe(false);
+      ).toBe("shared_directory_mutation");
     });
 
     test("refuses a mutation in a shared directory even at manage — weight cannot buy out of it", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("manage"),
           DIRECTORY_ORG_ID,
           sharedDirectory,
           "manage",
           true
         )
-      ).toBe(false);
+      ).toBe("shared_directory_mutation");
     });
 
     test("allows a mutation when the directory belongs to exactly one workspace", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("manage"),
           DIRECTORY_ORG_ID,
           soleDirectory,
           "manage",
           true
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("still applies the permission weight in a sole-workspace directory (ENG-2083)", () => {
       // `write` is no longer enough for a delete, which the gateway routes as `manage`.
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("write"),
           DIRECTORY_ORG_ID,
           soleDirectory,
           "manage",
           true
         )
-      ).toBe(false);
+      ).toBe("insufficient_workspace_permission");
     });
 
     test("leaves creates in a shared directory alone — adding records is ordinary workspace work", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("write"),
           DIRECTORY_ORG_ID,
           sharedDirectory,
           "write",
           false
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("leaves reads in a shared directory alone — seeing everything is the point of sharing", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(
+        getApiKeyFeedbackDirectoryDenyReason(
           keyWith("read"),
           DIRECTORY_ORG_ID,
           sharedDirectory,
           "read",
           false
         )
-      ).toBe(true);
+      ).toBeNull();
     });
 
     test("still refuses a foreign-organization key on a mutation (ENG-1980)", () => {
@@ -270,14 +265,14 @@ describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
       });
 
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(foreignKey, DIRECTORY_ORG_ID, soleDirectory, "manage", true)
-      ).toBe(false);
+        getApiKeyFeedbackDirectoryDenyReason(foreignKey, DIRECTORY_ORG_ID, soleDirectory, "manage", true)
+      ).toBe("organization_mismatch");
     });
 
     test("refuses a mutation in a directory assigned to no workspace at all", () => {
       expect(
-        hasApiKeyImplicitFeedbackDirectoryAccess(keyWith("manage"), DIRECTORY_ORG_ID, [], "manage", true)
-      ).toBe(false);
+        getApiKeyFeedbackDirectoryDenyReason(keyWith("manage"), DIRECTORY_ORG_ID, [], "manage", true)
+      ).toBe("shared_directory_mutation");
     });
   });
 });
