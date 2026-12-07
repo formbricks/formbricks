@@ -39,6 +39,10 @@ interface WelcomeCardProps {
   isPreviewMode?: boolean;
 }
 
+// Plain Enter only: Cmd/Ctrl+Enter is the submit shortcut `SubmitButton` already handles, and handling it
+// here as well would start the survey twice.
+const isPlainEnter = (e: KeyboardEvent) => e.key === "Enter" && !e.metaKey && !e.ctrlKey;
+
 function TimerIcon() {
   return (
     <div>
@@ -134,15 +138,18 @@ export function WelcomeCard({
     onSubmit({ welcomeCard: "clicked" }, {});
   };
 
+  // A live link survey starts on Enter anywhere on the page, so the respondent needn't focus the button.
+  // Everywhere else (the editor preview, app surveys) Enter starts it only from the focused button.
+  const startsOnDocumentEnter = isCurrent && survey.type === "link" && !isPreviewMode;
+
   useEffect(() => {
     const handleEnter = (e: KeyboardEvent) => {
-      if (e.key === "Enter") {
+      if (isPlainEnter(e)) {
         handleSubmit();
       }
     };
 
-    // Only attach listener when current, link type, and NOT in preview mode
-    if (isCurrent && survey.type === "link" && !isPreviewMode) {
+    if (startsOnDocumentEnter) {
       document.addEventListener("keydown", handleEnter);
     } else {
       document.removeEventListener("keydown", handleEnter);
@@ -152,8 +159,8 @@ export function WelcomeCard({
       document.removeEventListener("keydown", handleEnter);
     };
 
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only want to run this effect when isCurrent or isPreviewMode changes
-  }, [isCurrent, isPreviewMode]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- re-attach only when the listener should switch on or off
+  }, [startsOnDocumentEnter]);
 
   let media: ComponentChildren = null;
   if (fileUrl) {
@@ -198,9 +205,11 @@ export function WelcomeCard({
             onClick={handleSubmit}
             type="button"
             onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                e.preventDefault();
-              }
+              if (!isPlainEnter(e)) return;
+              // Handle Enter here instead of letting the browser click the button, so the survey starts
+              // once: on a live link survey the document listener above already handles this keydown.
+              e.preventDefault();
+              if (!startsOnDocumentEnter) handleSubmit();
             }}
           />
         </div>
