@@ -79,17 +79,24 @@ describe("getSlackChannels", () => {
     expect(error).toMatchObject({ code });
   });
 
-  test("rejects with a timeout SlackApiError when Slack never answers", { timeout: 2_000 }, async () => {
-    const timeoutSpy = shortenFetchDeadlines();
-    vi.stubGlobal("fetch", hungFetch());
+  // Each case fires one deadline and leaves the other at its real value, so it shows that this
+  // deadline alone reaches the request in flight.
+  test.each([
+    ["one page", SLACK_REQUEST_TIMEOUT_MS],
+    ["the whole channel list", SLACK_CHANNEL_LIST_TIMEOUT_MS],
+  ])(
+    "rejects with a timeout SlackApiError when the deadline for %s passes",
+    { timeout: 2_000 },
+    async (_label, deadlineMs) => {
+      shortenFetchDeadlines(deadlineMs);
+      vi.stubGlobal("fetch", hungFetch());
 
-    const error = await getSlackChannels("ws1").catch((caught: unknown) => caught);
+      const error = await getSlackChannels("ws1").catch((caught: unknown) => caught);
 
-    expect(error).toBeInstanceOf(SlackApiError);
-    expect(error).toMatchObject({ code: "timeout" });
-    expect(timeoutSpy).toHaveBeenCalledWith(SLACK_REQUEST_TIMEOUT_MS);
-    expect(timeoutSpy).toHaveBeenCalledWith(SLACK_CHANNEL_LIST_TIMEOUT_MS);
-  });
+      expect(error).toBeInstanceOf(SlackApiError);
+      expect(error).toMatchObject({ code: "timeout" });
+    }
+  );
 
   test("rejects with a timeout SlackApiError when Slack's body stalls", { timeout: 2_000 }, async () => {
     shortenFetchDeadlines();
