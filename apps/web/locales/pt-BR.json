@@ -4495,6 +4495,7 @@
         "change_background": "Mudar fundo",
         "change_default": "Alterar padrão",
         "change_default_incomplete": "Primeiro, traduza todos os textos para {language}. {count, plural, one {# texto ainda está vazio.} many {# textos ainda estão vazios.} other {# textos ainda estão vazios.}}",
+        "change_default_locked": "O idioma padrão não pode ser alterado depois que a pesquisa estiver ativa.",
         "change_default_swap_body": "{newDefault} passa a ser o idioma padrão e {oldDefault} passa a ser uma tradução. Nenhum texto é excluído.",
         "change_default_swap_description": "Você pode reverter essa alteração enquanto a pesquisa for um rascunho sem respostas.",
         "change_question_type": "Mudar tipo de pergunta",

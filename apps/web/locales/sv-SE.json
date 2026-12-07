@@ -4495,6 +4495,7 @@
         "change_background": "Ändra bakgrund",
         "change_default": "Ändra standard",
         "change_default_incomplete": "Översätt alla texter till {language} först. {count, plural, one {# text är fortfarande tom.} other {# texter är fortfarande tomma.}}",
+        "change_default_locked": "Standardspråket kan inte ändras när en enkät har aktiverats.",
         "change_default_swap_body": "{newDefault} blir standardspråk och {oldDefault} blir en översättning. Ingen text tas bort.",
         "change_default_swap_description": "Du kan ändra tillbaka så länge enkäten är ett utkast utan svar.",
         "change_question_type": "Ändra frågetyp",

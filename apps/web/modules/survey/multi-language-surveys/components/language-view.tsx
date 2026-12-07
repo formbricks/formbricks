@@ -314,7 +314,7 @@ export const LanguageView = ({
       shouldRender={isDefaultChangeLocked}
       delayDuration={DEFAULT_CHANGE_TOOLTIP_DELAY_MS}
       triggerClass="block"
-      tooltipContent={<p className="max-w-xs">{t("workspace.surveys.edit.lock_explanation_option_text")}</p>}>
+      tooltipContent={<p className="max-w-xs">{t("workspace.surveys.edit.change_default_locked")}</p>}>
       <DropdownMenuItem disabled={isDefaultChangeLocked} onClick={onSelect}>
         {label}
       </DropdownMenuItem>

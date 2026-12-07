@@ -4495,6 +4495,7 @@
         "change_background": "變更背景",
         "change_default": "變更預設",
         "change_default_incomplete": "請先將所有文字翻譯成{language}。還有 {count, plural, other {# 處文字尚未填寫}}。",
+        "change_default_locked": "問卷啟用後，就無法變更預設語言。",
         "change_default_swap_body": "{newDefault} 將成為預設語言，{oldDefault} 則會成為翻譯語言。不會刪除任何文字。",
         "change_default_swap_description": "只要問卷仍是草稿且尚未收到回覆，你隨時都能改回來。",
         "change_question_type": "變更問題類型",

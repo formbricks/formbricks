@@ -4495,6 +4495,7 @@
         "change_background": "Arka planı değiştir",
         "change_default": "Varsayılanı değiştir",
         "change_default_incomplete": "Önce tüm metinleri {language} diline çevir. {count, plural, one {# metin hâlâ boş.} other {# metin hâlâ boş.}}",
+        "change_default_locked": "Anket etkinleştirildikten sonra varsayılan dil değiştirilemez.",
         "change_default_swap_body": "{newDefault} varsayılan dil olur, {oldDefault} ise çeviri dili olur. Hiçbir metin silinmez.",
         "change_default_swap_description": "Anket henüz yanıt alınmamış bir taslak olduğu sürece bunu eski haline döndürebilirsin.",
         "change_question_type": "Soru türünü değiştir",

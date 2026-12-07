@@ -4495,6 +4495,7 @@
         "change_background": "Изменить фон",
         "change_default": "Изменить по умолчанию",
         "change_default_incomplete": "Сначала переведи все тексты на {language}. {count, plural, one {Ещё не заполнен # текст.} few {Ещё не заполнены # текста.} many {Ещё не заполнено # текстов.} other {Ещё не заполнено # текста.}}",
+        "change_default_locked": "После активации опроса изменить язык по умолчанию нельзя.",
         "change_default_swap_body": "{newDefault} станет языком по умолчанию, а {oldDefault} — языком перевода. Все тексты сохранятся.",
         "change_default_swap_description": "Ты можешь вернуть прежнее значение, пока опрос остаётся черновиком без ответов.",
         "change_question_type": "Изменить тип вопроса",

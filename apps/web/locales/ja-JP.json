@@ -4495,6 +4495,7 @@
         "change_background": "背景を変更",
         "change_default": "デフォルトを変更",
         "change_default_incomplete": "まずすべてのテキストを{language}に翻訳してください。{count, plural, other {まだ#件のテキストが空欄です。}}",
+        "change_default_locked": "アンケートが有効になると、デフォルトの言語は変更できません。",
         "change_default_swap_body": "{newDefault}がデフォルト言語になり、{oldDefault}は翻訳言語になります。テキストは削除されません。",
         "change_default_swap_description": "アンケートが下書きの状態で回答がなければ、元に戻せます。",
         "change_question_type": "質問の種類を変更",

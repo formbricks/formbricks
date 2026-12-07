@@ -4334,6 +4334,7 @@ checksums:
     workspace/surveys/edit/change_background: fa71a993869f7d3ac553c547c12c3e9b
     workspace/surveys/edit/change_default: 6236a6c8a28489ba7c4cad7426806859
     workspace/surveys/edit/change_default_incomplete: de4c42216dbd09958718384a4268d39c
+    workspace/surveys/edit/change_default_locked: a5663518445676e7d5dac4f431b58d5c
     workspace/surveys/edit/change_default_swap_body: 66dd66836eaa2c053a8426db030a9ced
     workspace/surveys/edit/change_default_swap_description: 3a7946192a7f7dfafd9ae9de4574a2e0
     workspace/surveys/edit/change_question_type: 2d555ae48df8dbedfc6a4e1ad492f4aa

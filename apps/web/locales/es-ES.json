@@ -4495,6 +4495,7 @@
         "change_background": "Cambiar fondo",
         "change_default": "Cambiar predeterminado",
         "change_default_incomplete": "Primero traduce todos los textos al {language}. {count, plural, one {Todavía queda # texto vacío.} many {Todavía quedan # textos vacíos.} other {Todavía quedan # textos vacíos.}}",
+        "change_default_locked": "No se puede cambiar el idioma predeterminado una vez que la encuesta está activa.",
         "change_default_swap_body": "{newDefault} pasa a ser el idioma predeterminado y {oldDefault} pasa a ser una traducción. No se elimina ningún texto.",
         "change_default_swap_description": "Puedes volver a cambiarlo siempre que la encuesta sea un borrador sin respuestas.",
         "change_question_type": "Cambiar tipo de pregunta",
