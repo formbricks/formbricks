@@ -79,6 +79,10 @@ const FAILED_DETAILS: Partial<Record<SurveyImportFailedError["reason"], string>>
     "The text has no question the import can bring over. Send the questionnaire itself: its questions, with their options.",
   no_questions:
     "The AI could not read any questions from the text. Try again, or build the survey with create_survey and edit_survey_blocks.",
+  draft_invalid:
+    "The draft this import built did not pass the create's own checks. Try again, or build the survey with create_survey and edit_survey_blocks.",
+  prompt_budget:
+    "The text needs more AI calls than one import takes. Build the survey with create_survey and edit_survey_blocks instead, a few blocks at a time.",
 };
 
 const TIMED_OUT_DETAIL = `The import did not finish within ${String(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS / 1000)} seconds and was stopped. Send a shorter part of the questionnaire, or build the survey with create_survey and edit_survey_blocks.`;

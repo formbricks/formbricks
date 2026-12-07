@@ -1,4 +1,4 @@
-import { MAX_SERVER_FILLED_OPTIONS, type TServerFillBudget } from "./copied-options";
+import { MAX_SERVER_FILLED_OPTIONS, type TServerFillBudget } from "./copied-options-fill";
 import type { TConditionGroup } from "./logic";
 
 /**
@@ -12,10 +12,11 @@ import type { TConditionGroup } from "./logic";
  * rowsShownIf: { element: "<earlier matrix id>", columnId: "<one of its column ids>" }
  * ```
  *
- * "The same row" is the row with the same id: give the follow-up matrix the source's row ids. A row the
- * source doesn't have, a row that sends its own `showIf`, or a source that isn't above the matrix is
- * refused at the exact path, never expanded halfway. Every row expanded counts against the write's
- * server-fill budget ({@link TServerFillBudget}), which copied options share.
+ * "The same row" is the row with the same id: give the follow-up matrix the source's row ids. A matrix
+ * with no rows, a key the shorthand doesn't take, a row the source doesn't have, a row that sends its own
+ * `showIf`, or a source that isn't above the matrix is refused at the exact path, never expanded halfway.
+ * Every row expanded counts against the write's server-fill budget ({@link TServerFillBudget}), which
+ * copied options share.
  */
 
 type TRecord = Record<string, unknown>;
@@ -105,11 +106,39 @@ const planOne = (
       },
     };
   }
-  if (
-    !isRecord(shorthand) ||
-    typeof shorthand.element !== "string" ||
-    typeof shorthand.columnId !== "string"
-  ) {
+  // A matrix with no rows has nothing to show by the source's rows, and the expansion would replace
+  // whatever `rows` held with an empty list, so a typo there would be stored as a valid survey.
+  if (!Array.isArray(element.rows) || element.rows.length === 0) {
+    return {
+      issue: {
+        kind: "invalid_shape",
+        path: base,
+        message: `rowsShownIf shows each row of ${where} by the same row of another matrix, so give it the source's row ids in \`rows\``,
+      },
+    };
+  }
+  if (!isRecord(shorthand)) {
+    return {
+      issue: {
+        kind: "invalid_shape",
+        path: base,
+        message: 'rowsShownIf is { "element": "<earlier matrix id>", "columnId": "<its column id>" }',
+      },
+    };
+  }
+  // Nothing downstream sees this key: it is removed before the schema, so an unknown one has to be
+  // refused here or a typo like `columId` would be dropped silently.
+  const unknownKey = Object.keys(shorthand).find((key) => key !== "element" && key !== "columnId");
+  if (unknownKey) {
+    return {
+      issue: {
+        kind: "invalid_shape",
+        path: [...base, unknownKey],
+        message: `rowsShownIf takes \`element\` and \`columnId\` only; \`${unknownKey}\` is not one of them`,
+      },
+    };
+  }
+  if (typeof shorthand.element !== "string" || typeof shorthand.columnId !== "string") {
     return {
       issue: {
         kind: "invalid_shape",
@@ -209,13 +238,23 @@ const expandRows = (
       };
     }
     const sourceRow = typeof row.id === "string" ? sourceRows.get(row.id) : undefined;
+    if (typeof row.id !== "string") {
+      return {
+        issue: {
+          kind: "invalid_reference",
+          path: [...path, "id"],
+          sourceId,
+          message: `rowsShownIf shows each row of this matrix by the same row of "${sourceId}", and that is the row's id: give every row the source's row id`,
+        },
+      };
+    }
     if (sourceRow === undefined) {
       return {
         issue: {
           kind: "invalid_reference",
           path: [...path, "id"],
           sourceId,
-          message: `rowsShownIf shows each row by the same row of "${sourceId}", which has no row "${String(row.id)}": give the rows the source's row ids`,
+          message: `rowsShownIf shows each row by the same row of "${sourceId}", which has no row "${row.id}": give the rows the source's row ids`,
         },
       };
     }
@@ -228,7 +267,7 @@ const expandRows = (
           leftOperand: {
             type: "element",
             value: sourceId,
-            meta: { row: String(sourceRow), rowId: row.id as string },
+            meta: { row: String(sourceRow), rowId: row.id },
           },
           operator: "equals",
           rightOperand: { type: "static", value: String(columnIndex), columnId },
@@ -238,20 +277,6 @@ const expandRows = (
     expanded.push({ ...row, showIf });
   }
   return { rows: expanded };
-};
-
-/**
- * The blocks with every `rowsShownIf` expanded and removed, or the issues that stop it. Plan then
- * build ({@link planMatrixRowsShownIf}, {@link applyMatrixRowsShownIfPlan}), so the budget is checked
- * before any row is built.
- */
-export const expandMatrixRowsShownIf = (
-  blocks: readonly unknown[],
-  { createId, budget }: { createId: () => string; budget: TServerFillBudget }
-): TExpandRowsShownIfResult => {
-  const planned = planMatrixRowsShownIf(blocks, { budget });
-  if (!planned.ok) return planned;
-  return applyMatrixRowsShownIfPlan(blocks, planned.plans, createId);
 };
 
 /**

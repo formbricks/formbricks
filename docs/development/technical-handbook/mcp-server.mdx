@@ -1016,12 +1016,27 @@ Input:
 ```json
 {
   "lang": ["en-US"],
-  "surveyId": "clsv1234567890123456789012"
+  "surveyId": "clsv1234567890123456789012",
+  "blockIds": ["clbk1234567890123456789012"],
+  "response_format": "outline"
 }
 ```
 
 `lang` is optional. When supplied, it filters translatable survey fields to the requested language
 codes or configured aliases.
+
+A large survey costs too much to read whole, so the tool takes two projections:
+
+- `response_format: "outline"` returns the structure instead of the resource: each block's id, name,
+  show-if condition count, logic rule and condition counts, and its elements (id, type, code, headline
+  cut to 80 characters, required, option counts, `optionsCopiedFrom`, show-if condition and validation
+  rule counts), plus the endings' ids and types and the start rule count. A stored headline is parsed
+  from its first 2,000 characters only.
+- `blockIds` returns only the named blocks, in survey order, and reports the survey's `blockCount` and
+  any `missing` ids in a `blockFilter` next to `data`.
+
+A filtered survey is not whole: change its blocks with `edit_survey_blocks`, never by sending them back
+as `patch_survey`'s `blocks`, which would delete the rest.
 
 ### create_survey
 

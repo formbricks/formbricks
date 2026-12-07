@@ -1,10 +1,10 @@
 import { createId } from "@paralleldrive/cuid2";
+import type { TCopiedOptionsIssue } from "@formbricks/types/surveys/copied-options";
 import {
-  type TCopiedOptionsIssue,
   applyCopiedOptionsPlan,
   createServerFillBudget,
   planRequestedCopiedOptions,
-} from "@formbricks/types/surveys/copied-options";
+} from "@formbricks/types/surveys/copied-options-fill";
 import {
   type TRowsShownIfIssue,
   applyMatrixRowsShownIfPlan,
@@ -69,7 +69,7 @@ export function fillV3SurveyBlocks(
   blocks: readonly unknown[],
   {
     isNew,
-    createId: newId = createId,
+    createId: mint = createId,
   }: { isNew?: (elementId: string) => boolean; createId?: () => string } = {}
 ): TV3SurveyServerFillResult {
   const budget = createServerFillBudget();
@@ -80,8 +80,8 @@ export function fillV3SurveyBlocks(
   const rowsPlan = planMatrixRowsShownIf(blocks, { budget });
   if (!rowsPlan.ok) return { ok: false, invalidParams: rowsPlan.issues.map(toInvalidParam) };
 
-  const withCopies = applyCopiedOptionsPlan(blocks, copiedPlan.plan, newId);
-  const applied = applyMatrixRowsShownIfPlan(withCopies, rowsPlan.plans, newId);
+  const withCopies = applyCopiedOptionsPlan(blocks, copiedPlan.plan, mint);
+  const applied = applyMatrixRowsShownIfPlan(withCopies, rowsPlan.plans, mint);
   if (!applied.ok) return { ok: false, invalidParams: applied.issues.map(toInvalidParam) };
   return { ok: true, blocks: applied.blocks };
 }

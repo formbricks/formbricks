@@ -144,10 +144,14 @@ describe("outline headlines (ENG-7264)", () => {
     expect(headlineOf("<p>Tom &amp; <b>Jerry</b></p>")).toBe("Tom & Jerry");
   });
 
-  test("stays fast on a body-sized headline of unclosed tags", () => {
-    const started = performance.now();
+  test("parses only the start of a body-sized headline", () => {
+    // The visible word sits past the 2,000 characters the outline parses, so it must not appear.
+    expect(headlineOf(`${"<b></b>".repeat(429)}VISIBLE`)).not.toContain("VISIBLE");
+  });
+
+  test("stays bounded on a body-sized headline of unclosed tags", () => {
     const headline = headlineOf("<".repeat(1_000_000));
-    expect(performance.now() - started).toBeLessThan(1000);
+
     expect(headline?.length).toBeLessThanOrEqual(MCP_SURVEY_OUTLINE_HEADLINE_MAX);
   });
 });

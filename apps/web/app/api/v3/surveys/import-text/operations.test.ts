@@ -13,7 +13,7 @@ import {
 } from "@/modules/survey/import/core/errors";
 import { openSurveyImportUpload, readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-thread";
 import { runDocumentImport } from "@/modules/survey/import/document/pipeline";
-import { importV3SurveyText } from "./operations";
+import { V3_SURVEY_IMPORT_TEXT_DEADLINE_MS, importV3SurveyText } from "./operations";
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/app/api/v3/lib/auth", () => ({ requireV3WorkspaceAccess: vi.fn() }));
@@ -278,5 +278,27 @@ describe("importV3SurveyText (ENG-7264)", () => {
     await run(controller.signal);
 
     expect(seen?.aborted).toBe(true);
+  });
+
+  test("stops a plan that ignores its signal at the deadline, even when the caller stays", async () => {
+    vi.useFakeTimers();
+    try {
+      let seen: AbortSignal | undefined;
+      vi.mocked(runDocumentImport).mockImplementationOnce(async (params) => {
+        seen = params.signal;
+        await new Promise<void>((resolve) => params.signal?.addEventListener("abort", () => resolve()));
+        throw new SurveyImportTimeoutError();
+      });
+
+      const pending = run();
+      await vi.advanceTimersByTimeAsync(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS);
+      const response = await pending;
+
+      expect(seen?.aborted).toBe(true);
+      expect(response.status).toBe(422);
+      expect(((await response.json()) as { detail: string }).detail).toContain("55 seconds");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

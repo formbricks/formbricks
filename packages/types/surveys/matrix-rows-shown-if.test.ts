@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { MAX_SERVER_FILLED_OPTIONS, createServerFillBudget } from "./copied-options";
-import { expandMatrixRowsShownIf } from "./matrix-rows-shown-if";
+import { MAX_SERVER_FILLED_OPTIONS, createServerFillBudget } from "./copied-options-fill";
+import { applyMatrixRowsShownIfPlan, planMatrixRowsShownIf } from "./matrix-rows-shown-if";
 
 let sequence = 0;
 const createId = () => {
@@ -29,8 +29,10 @@ const rating = (extra: Record<string, unknown> = {}) => ({
 });
 const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });
 
-const expand = (blocks: unknown[], budget = createServerFillBudget()) =>
-  expandMatrixRowsShownIf(blocks, { createId, budget });
+const expand = (blocks: unknown[], budget = createServerFillBudget()) => {
+  const planned = planMatrixRowsShownIf(blocks, { budget });
+  return planned.ok ? applyMatrixRowsShownIfPlan(blocks, planned.plans, createId) : planned;
+};
 
 const elementAt = (blocks: unknown[], blockIdx: number, elementIdx: number) =>
   (blocks[blockIdx] as { elements: Record<string, unknown>[] }).elements[elementIdx];
@@ -143,29 +145,21 @@ describe("rowsShownIf (ENG-7264)", () => {
   });
 
   test("counts every expanded row against the shared budget, before building any", () => {
-    let minted = 0;
-    const result = expandMatrixRowsShownIf([blockOf(usage, rating())], {
-      createId: () => {
-        minted += 1;
-        return createId();
-      },
-      budget: { remaining: 1 },
-    });
+    const planned = planMatrixRowsShownIf([blockOf(usage, rating())], { budget: { remaining: 1 } });
 
-    expect(result.ok).toBe(false);
-    expect(!result.ok && result.issues[0]).toMatchObject({
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({
       kind: "fill_limit",
       path: ["blocks", 0, "elements", 1, "rowsShownIf"],
     });
-    expect(!result.ok && result.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
-    expect(minted).toBe(0);
+    expect(!planned.ok && planned.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
   });
 
   /**
    * Planning reads a source's rows once per source, not once per matrix that names it (the security
-   * review of formbricks#10339): a target may send no rows of its own, so a per-target read made the
-   * plan cost `targets × source rows` — 20,000 targets against 1,000 rows took ~400 MB and 0.7 s
-   * synchronously, inside the request parse. `rows` is an accessor here so the reads are counted.
+   * review of formbricks#10339): a per-target read made the plan cost `targets × source rows` — 20,000
+   * targets against 1,000 rows took ~400 MB and 0.7 s synchronously, inside the request parse. `rows`
+   * is an accessor here so the reads are counted.
    */
   test("reads a source's rows once however many matrices name it", () => {
     let rowReads = 0;
@@ -182,11 +176,37 @@ describe("rowsShownIf (ENG-7264)", () => {
     const targets = Array.from({ length: 50 }, (_, index) => ({
       ...rating(),
       id: `rating${String(index)}`,
-      rows: [],
+      rows: axis("acme"),
     }));
 
     const result = expand([blockOf(source), blockOf(...targets)]);
     expect(result.ok).toBe(true);
     expect(rowReads).toBe(1);
+  });
+
+  test("refuses a matrix with no rows, which has nothing to show by the source's rows", () => {
+    const rows = rating();
+    const { rows: _rows, ...withoutRows } = rows;
+
+    const result = expand([blockOf(usage), blockOf(withoutRows)]);
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.issues[0]).toMatchObject({
+      kind: "invalid_shape",
+      path: ["blocks", 1, "elements", 0, "rowsShownIf"],
+    });
+  });
+
+  test("refuses an unknown key in the shorthand instead of dropping it", () => {
+    const result = expand([
+      blockOf(usage),
+      blockOf({ ...rating(), rowsShownIf: { element: "usage", columId: "use" } }),
+    ]);
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.issues[0]).toMatchObject({
+      kind: "invalid_shape",
+      path: ["blocks", 1, "elements", 0, "rowsShownIf", "columId"],
+    });
   });
 });

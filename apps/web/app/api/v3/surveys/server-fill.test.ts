@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options";
+import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options-fill";
 import { fillV3SurveyBlocks } from "./server-fill";
 
 /**
