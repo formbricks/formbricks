@@ -1,6 +1,7 @@
 import { expect } from "@playwright/test";
 import { prisma } from "@formbricks/database";
 import { test } from "./lib/fixtures";
+import { clickUntilVisible } from "./utils/click-until";
 import { seedPublishedSurvey } from "./utils/seed";
 import { clearAllFilters, setTableSort, tableRow, toggleQuickFilter } from "./utils/table-toolbar";
 
@@ -184,10 +185,12 @@ test.describe("Survey overview", () => {
       await route.continue();
     });
 
-    await page.locator("[data-testid='survey-dropdown-trigger']").click();
     // Duplicate stays visible for users who can manage surveys (works on drafts too —
     // it creates another draft through POST /api/internal/surveys/{id}/copies).
-    await expect(page.getByTestId("duplicate-survey")).toBeVisible();
+    await clickUntilVisible(
+      page.getByTestId("survey-dropdown-trigger"),
+      page.getByTestId("duplicate-survey")
+    );
     await expect(page.getByText("Copy...", { exact: true })).toHaveCount(0);
     await expect(page.getByText("Preview", { exact: true })).toHaveCount(0);
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
@@ -278,8 +281,10 @@ test.describe("Survey overview", () => {
     await user.login();
     await page.goto(`/workspaces/${workspaceId}/surveys`);
     const linkRow = tableRow(page, "survey-list-table", linkSurveyName);
-    await linkRow.locator("[data-testid='survey-dropdown-trigger']").click();
-    await expect(page.getByRole("button", { name: "Preview", exact: true })).toBeVisible();
+    await clickUntilVisible(
+      linkRow.getByTestId("survey-dropdown-trigger"),
+      page.getByRole("button", { name: "Preview", exact: true })
+    );
     await expect(page.getByTestId("copy-link")).toBeVisible();
 
     await page.keyboard.press("Escape");
@@ -287,8 +292,10 @@ test.describe("Survey overview", () => {
     // Anyone who can see a survey can export it, so a read-only member's app survey row now has a menu
     // holding only Export.
     const appRow = tableRow(page, "survey-list-table", appSurveyName);
-    await appRow.locator("[data-testid='survey-dropdown-trigger']").click();
-    await expect(page.getByTestId("survey-export-submenu")).toBeVisible();
+    await clickUntilVisible(
+      appRow.getByTestId("survey-dropdown-trigger"),
+      page.getByTestId("survey-export-submenu")
+    );
     await expect(page.getByTestId("copy-link")).toHaveCount(0);
   });
 });
