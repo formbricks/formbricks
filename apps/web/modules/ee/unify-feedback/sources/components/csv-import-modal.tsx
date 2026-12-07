@@ -24,7 +24,11 @@ import {
 } from "@/modules/ui/components/dialog";
 import { FileDropZone } from "@/modules/ui/components/file-drop-zone";
 import { importCsvFile } from "../csv-import-client";
-import { createFeedbackCSVDataSchema, getTranslatedFeedbackSourceError } from "../types";
+import {
+  FEEDBACK_CSV_PARSE_OPTIONS,
+  createFeedbackCSVDataSchema,
+  getTranslatedFeedbackSourceError,
+} from "../types";
 import { validateCsvFile } from "../utils";
 
 interface CsvImportModalProps {
@@ -67,7 +71,7 @@ export function CsvImportModal({
 
     try {
       const csv = await file.text();
-      const records = parse(csv, { columns: true, relax_column_count: true, skip_empty_lines: true });
+      const records = parse(csv, FEEDBACK_CSV_PARSE_OPTIONS);
       const result = createFeedbackCSVDataSchema(t).safeParse(records);
 
       if (!result.success) {
