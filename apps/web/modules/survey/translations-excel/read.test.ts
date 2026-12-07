@@ -1,0 +1,222 @@
+import { describe, expect, test } from "vitest";
+import * as XLSX from "xlsx";
+import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { createIcuTranslate } from "../excel-export/__fixtures__/translate";
+import { writeExcelExport } from "../excel-export/write";
+import { TRANSLATIONS_INFO_SHEET, TRANSLATIONS_SHEET } from "./format";
+import { translationsFromBook } from "./read";
+import { type TTranslationsFileReason, TranslationsFileError } from "./types";
+import { writeTranslationsWorkbook } from "./write";
+
+const t = createIcuTranslate("en-US");
+const SURVEY = EVERY_TEXT_SURVEY;
+
+const exportBytes = (survey = SURVEY) => writeTranslationsWorkbook({ survey, t, locale: "en-US" });
+const readBack = (bytes: Uint8Array) => XLSX.read(bytes, { type: "array", dense: true });
+
+const rowsOf = (bytes: Uint8Array, sheetName = TRANSLATIONS_SHEET): string[][] => {
+  const book = XLSX.read(bytes, { type: "array" });
+  const sheet = book.Sheets[sheetName];
+  if (!sheet) throw new Error(`No sheet ${sheetName}`);
+  return XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: "" }).map((row) => {
+    const trimmed = [...row];
+    while (trimmed.at(-1) === "") trimmed.pop();
+    return trimmed;
+  });
+};
+
+const editSheet = (
+  bytes: Uint8Array,
+  sheetName: string,
+  edit: (rows: string[][]) => string[][]
+): Uint8Array => {
+  const book = XLSX.read(bytes, { type: "array" });
+  const sheet = book.Sheets[sheetName];
+  if (!sheet) throw new Error(`No sheet ${sheetName}`);
+  const rows = XLSX.utils.sheet_to_json<string[]>(sheet, { header: 1, raw: false, defval: "" });
+  book.Sheets[sheetName] = XLSX.utils.aoa_to_sheet(edit(rows.map((row) => [...row])));
+  return new Uint8Array(
+    XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+  );
+};
+
+const refusalOf = (bytes: Uint8Array): TTranslationsFileReason | undefined => {
+  try {
+    translationsFromBook(readBack(bytes));
+  } catch (error) {
+    if (error instanceof TranslationsFileError) return error.reason;
+    throw error;
+  }
+  return undefined;
+};
+
+describe("writeTranslationsWorkbook", () => {
+  test("writes Locator, the default language first, then every other survey language", () => {
+    const bytes = exportBytes();
+    const [header] = rowsOf(bytes);
+
+    expect(header).toEqual(["Locator", "English (en) — default", "German (de)"]);
+    expect(rowsOf(bytes, TRANSLATIONS_INFO_SHEET)).toEqual(
+      expect.arrayContaining([
+        ["format", "1"],
+        ["kind", "translations"],
+        ["surveyId", SURVEY.id],
+        ["default", "en"],
+        ["languages", "en", "de"],
+        ["locale", "en-US"],
+      ])
+    );
+  });
+
+  test("writes one row per text with its locator and every language's stored text", () => {
+    const rows = rowsOf(exportBytes());
+    const byLocator = new Map(rows.map((row) => [row[0], row.slice(1)]));
+
+    expect(byLocator.get("survey > elements[open] > headline")).toEqual([
+      "What should we improve?",
+      "Was sollen wir verbessern?",
+    ]);
+    expect(byLocator.get("survey > elements[single] > choices[no] > label")).toEqual(["No", "Nein"]);
+    expect(byLocator.get("survey > elements[matrix] > rows[row-price] > label")).toEqual(["Price", "Preis"]);
+    expect(byLocator.get("survey > elements[single] > otherOptionPlaceholder")).toEqual([
+      "Say more",
+      "Erzähl mehr",
+    ]);
+  });
+
+  test("keeps rich text as HTML instead of flattening it to words", () => {
+    const rows = rowsOf(exportBytes());
+    const subheader = rows.find((row) => row[0] === "survey > welcomeCard > subheader");
+
+    expect(subheader).toEqual([
+      "survey > welcomeCard > subheader",
+      "<p>Glad you are <b>here</b></p>",
+      "<p>Schön, dass du <b>da</b> bist</p>",
+    ]);
+  });
+
+  test("writes the Other placeholder when the survey has no stored default for it", () => {
+    const survey = structuredClone(SURVEY);
+    const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
+      otherOptionPlaceholder?: Record<string, string>;
+    };
+    single.otherOptionPlaceholder = undefined;
+    const rows = rowsOf(exportBytes(survey));
+    const row = rows.find(
+      (candidate) => candidate[0] === "survey > elements[single] > otherOptionPlaceholder"
+    );
+
+    expect(row?.[1]).toBe(t("workspace.surveys.edit.please_specify"));
+    expect(row?.[2] ?? "").toBe("");
+  });
+});
+
+describe("translationsFromBook", () => {
+  test("reads the languages, rows, raw HTML and Info sheet back", () => {
+    const read = translationsFromBook(readBack(exportBytes()));
+
+    expect(read.languages).toEqual([
+      { code: "en", canonicalCode: "en-US", header: "English (en) — default", column: 1, isDefault: true },
+      { code: "de", canonicalCode: "de-DE", header: "German (de)", column: 2, isDefault: false },
+    ]);
+    expect(read.info).toMatchObject({
+      format: 1,
+      kind: "translations",
+      surveyId: SURVEY.id,
+      defaultCode: "en",
+      languages: ["en", "de"],
+      locale: "en-US",
+    });
+    expect(read.rows.find(({ locator }) => locator === "survey > elements[open] > headline")?.cells).toEqual(
+      new Map([
+        ["en", "What should we improve?"],
+        ["de", "Was sollen wir verbessern?"],
+      ])
+    );
+    expect(
+      read.rows.find(({ locator }) => locator === "survey > welcomeCard > subheader")?.cells.get("de")
+    ).toBe("<p>Schön, dass du <b>da</b> bist</p>");
+    expect(read.issues).toEqual([]);
+  });
+
+  test("keeps a renamed sheet and a header row below title rows, and ignores the info instructions", () => {
+    const edited = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => [
+      ["My translations"],
+      ["Notes"],
+      [],
+      ...rows,
+    ]);
+    const book = readBack(edited);
+    const sheet = book.Sheets[TRANSLATIONS_SHEET];
+    if (!sheet) throw new Error("No translations sheet");
+    book.SheetNames = book.SheetNames.map((name) => (name === TRANSLATIONS_SHEET ? "Translate me" : name));
+    book.Sheets["Translate me"] = sheet;
+    delete book.Sheets[TRANSLATIONS_SHEET];
+
+    const read = translationsFromBook(book);
+
+    expect(read.rows.length).toBeGreaterThan(0);
+    expect(read.languages.map(({ code }) => code)).toEqual(["en", "de"]);
+  });
+
+  test("skips a column whose header is not a language code and reports it", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      rows[0]?.push("Notes");
+      rows[1]?.push("Ignore me");
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.languages.map(({ code }) => code)).toEqual(["en", "de"]);
+    expect(read.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: "language_skipped",
+          params: expect.objectContaining({ header: "Notes", reason: "unknown_code" }),
+        }),
+      ])
+    );
+  });
+
+  test("refuses a file with no default marker", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      if (rows[0]?.[1]) rows[0][1] = "English (en)";
+      return rows;
+    });
+
+    expect(refusalOf(bytes)).toBe("missing_default");
+  });
+
+  test("refuses two columns for one language", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      rows[0]?.push("Deutsch (de-DE)");
+      rows[1]?.push("Nochmal");
+      return rows;
+    });
+
+    expect(refusalOf(bytes)).toBe("duplicate_language");
+  });
+
+  test("refuses a survey Excel export as another file type", () => {
+    const surveyExport = writeExcelExport({ survey: SURVEY, t, locale: "en-US" });
+
+    expect(refusalOf(surveyExport)).toBe("survey_export");
+  });
+
+  test("reports an Info default that differs from the visible header, keeping the header", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
+      const row = rows.find(([label]) => label === "default");
+      if (row) row[1] = "de";
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(read.languages.find(({ isDefault }) => isDefault)?.code).toBe("en");
+    expect(read.issues).toContainEqual(
+      expect.objectContaining({
+        code: "info_mismatch",
+        params: expect.objectContaining({ field: "default" }),
+      })
+    );
+  });
+});

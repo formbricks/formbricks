@@ -9,6 +9,7 @@ import { EXCEL_EXPORT_META_SHEET } from "@/modules/survey/excel-export/format";
 import { writeExcelExport } from "@/modules/survey/excel-export/write";
 import { openZipArchive } from "@/modules/survey/import/core/zip";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
 import { getExcelExportArchiveKind, getExcelExportFileKind } from "./excel-export-file";
 
 const t = createIcuTranslate("en-US");
@@ -117,6 +118,34 @@ describe("getExcelExportArchiveKind", () => {
       )
     ).toBe("other");
     expect(kindOf(workbookOf({ Sheet1: [["Question", "Type"]] }))).toBe("other");
+  });
+});
+
+describe("getExcelExportArchiveKind: the translations workbook", () => {
+  const translations = () => writeTranslationsWorkbook({ survey: EVERY_TEXT_SURVEY, t, locale: "en-US" });
+  const kindOf = (bytes: Uint8Array) => getExcelExportArchiveKind(openZipArchive(bytes));
+
+  test("tells a translations workbook by its Locator column and default marker", () => {
+    expect(kindOf(translations())).toBe("translations");
+  });
+
+  test("tells it by the Info sheet even when the Translations sheet was renamed", () => {
+    const book = XLSX.read(translations(), { type: "array" });
+    const sheet = book.Sheets.Translations;
+    if (!sheet) throw new Error("No Translations sheet");
+    book.Sheets["Translate me"] = sheet;
+    delete book.Sheets.Translations;
+    book.SheetNames = book.SheetNames.map((name) => (name === "Translations" ? "Translate me" : name));
+    const renamed = new Uint8Array(
+      XLSX.write(book, { type: "buffer", bookType: "xlsx", bookSST: true }) as Buffer
+    );
+
+    expect(kindOf(renamed)).toBe("translations");
+  });
+
+  test("does not call a survey export or a random Locator sheet a translations file", () => {
+    expect(kindOf(exported())).toBe("export");
+    expect(kindOf(workbookOf({ Sheet1: [["Locator"], ["Just a note"]] }))).toBe("other");
   });
 });
 

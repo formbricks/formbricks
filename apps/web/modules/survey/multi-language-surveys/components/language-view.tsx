@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowUpRight, EllipsisVerticalIcon } from "lucide-react";
+import { ArrowUpRight, DownloadIcon, EllipsisVerticalIcon, UploadIcon } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "react-hot-toast";
 import { useTranslation } from "react-i18next";
 import { Language } from "@formbricks/database/prisma-browser";
@@ -11,7 +11,12 @@ import { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { cn } from "@/lib/cn";
 import { addMultiLanguageLabels, extractLanguageCodes, getEnabledLanguages } from "@/lib/i18n/utils";
+import { saveBlobAsFile } from "@/lib/utils/file-download";
 import { useAITranslationAvailability } from "@/modules/ee/ai-translation/hooks/use-ai-translation-availability";
+import {
+  TRANSLATIONS_CONTENT_TYPE,
+  getTranslationsFileName,
+} from "@/modules/survey/translations-excel/format";
 import { AdvancedOptionToggle } from "@/modules/ui/components/advanced-option-toggle";
 import { Badge } from "@/modules/ui/components/badge";
 import { Button } from "@/modules/ui/components/button";
@@ -45,6 +50,7 @@ import {
   swapDefaultLanguage,
 } from "../lib/utils";
 import { ManageTranslationsModal } from "./manage-translations-modal";
+import { TranslationsImportDialog } from "./translations-import-dialog";
 
 const DEFAULT_CHANGE_TOOLTIP_DELAY_MS = 500;
 
@@ -56,6 +62,9 @@ interface LanguageViewProps {
   readonly responseCount: number;
   readonly setLocalSurvey: (survey: TSurvey) => void;
   readonly workspaceLanguages: Language[];
+  /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
+  readonly canManageWorkspace: boolean;
+  readonly onWorkspaceLanguageCreated: (language: Language) => void;
   readonly locale: TUserLocale;
   readonly setHasIncompleteTranslations: (has: boolean) => void;
 }
@@ -77,6 +86,8 @@ export const LanguageView = ({
   responseCount,
   setLocalSurvey,
   workspaceLanguages,
+  canManageWorkspace,
+  onWorkspaceLanguageCreated,
   locale,
   setHasIncompleteTranslations,
 }: LanguageViewProps) => {
@@ -94,11 +105,28 @@ export const LanguageView = ({
   });
   const [translationModalOpen, setTranslationModalOpen] = useState(false);
   const [activeLanguageCode, setActiveLanguageCode] = useState<string>("");
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const defaultLanguage = useMemo(
     () => localSurvey.languages.find((l) => l.default)?.language,
     [localSurvey.languages]
   );
+  const hasNonDefaultLanguage = localSurvey.languages.some(({ default: isDefault }) => !isDefault);
+
+  const handleDownloadTranslations = async () => {
+    try {
+      // Dynamic so the vendored xlsx bundle is fetched only when the user downloads, not with the editor.
+      const { writeTranslationsWorkbook } = await import("@/modules/survey/translations-excel/write");
+      const bytes = writeTranslationsWorkbook({ survey: localSurvey, t, locale });
+      saveBlobAsFile(
+        new Blob([bytes], { type: TRANSLATIONS_CONTENT_TYPE }),
+        getTranslationsFileName(localSurvey.name)
+      );
+    } catch {
+      toast.error(t("workspace.surveys.translations.import.download_failed"));
+    }
+  };
 
   const translatableStrings = useMemo(() => extractTranslatableStrings(localSurvey, t), [localSurvey, t]);
 
@@ -406,8 +434,40 @@ export const LanguageView = ({
 
       {isMultiLanguageActivated && (
         <div className="space-y-6 rounded-lg border border-slate-300 bg-white p-6">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between gap-2">
             <h3 className="text-base font-semibold text-slate-900">{t("common.survey_languages")}</h3>
+            {hasNonDefaultLanguage ? (
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => void handleDownloadTranslations()}
+                  data-testid="download-translations">
+                  <DownloadIcon className="mr-1 size-4" aria-hidden />
+                  {t("workspace.surveys.edit.download_translations")}
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => fileInputRef.current?.click()}
+                  data-testid="upload-translations">
+                  <UploadIcon className="mr-1 size-4" aria-hidden />
+                  {t("workspace.surveys.edit.upload_translations")}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx"
+                  className="hidden"
+                  data-testid="upload-translations-input"
+                  onChange={(event) => {
+                    const file = event.target.files?.[0];
+                    if (file) setUploadFile(file);
+                    event.target.value = "";
+                  }}
+                />
+              </div>
+            ) : null}
           </div>
 
           {/* Default language select — only show when no default is set yet */}
@@ -661,6 +721,21 @@ export const LanguageView = ({
         workspaceId={workspaceId}
         isAIAvailable={isAIAvailable}
         aiUnavailableReason={aiUnavailableReason}
+      />
+
+      {/* Translations workbook upload preview */}
+      <TranslationsImportDialog
+        open={uploadFile !== null}
+        file={uploadFile}
+        setOpen={(open) => {
+          if (!open) setUploadFile(null);
+        }}
+        localSurvey={localSurvey}
+        persistedSurvey={persistedSurvey}
+        workspaceLanguages={workspaceLanguages}
+        canManageWorkspace={canManageWorkspace}
+        onWorkspaceLanguageCreated={onWorkspaceLanguageCreated}
+        onApply={updateLocalSurvey}
       />
     </div>
   );

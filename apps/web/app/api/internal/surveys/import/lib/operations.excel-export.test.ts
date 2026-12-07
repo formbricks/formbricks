@@ -8,6 +8,7 @@ import { writeExcelExport } from "@/modules/survey/excel-export/write";
 import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import { SURVEY_IMPORT_SHEET_MAX_COLUMNS } from "@/modules/survey/import/limits";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
 import { streamSurveyImport } from "./operations";
 
 /**
@@ -236,6 +237,22 @@ describe("streamSurveyImport: an Excel export of a survey the user may update", 
       invalid_params: [expect.objectContaining({ code: "document_limit_exceeded", identifier: "text_size" })],
     });
     expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+  });
+});
+
+describe("streamSurveyImport: a translations workbook", () => {
+  test("is refused with a message pointing at the Languages card, before the AI gate", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+
+    const response = await importFile(sheetFile(bytes, "translations.xlsx"));
+
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toMatchObject({
+      code: "translations_workbook_elsewhere",
+      detail: "This is a translations file. Use the Languages card in the survey editor to apply it.",
+    });
+    expect(mocks.assertOrganizationAIConfigured).not.toHaveBeenCalled();
+    expect(mocks.findUpdatableSurvey).not.toHaveBeenCalled();
   });
 });
 

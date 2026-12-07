@@ -1,0 +1,196 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
+import { writeExcelExport } from "@/modules/survey/excel-export/write";
+import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
+import { TRANSLATIONS_INFO_SHEET, TRANSLATIONS_SHEET } from "@/modules/survey/translations-excel/format";
+import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
+import { previewTranslationsOperation } from "./operations";
+
+const mocks = vi.hoisted(() => ({
+  getAuthorizedV3Survey: vi.fn(),
+  getExternalUrlsPermission: vi.fn(),
+  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/app/api/v3/surveys/authorization", () => ({
+  getAuthorizedV3Survey: mocks.getAuthorizedV3Survey,
+}));
+vi.mock("@/modules/survey/lib/permission", () => ({
+  getExternalUrlsPermission: mocks.getExternalUrlsPermission,
+}));
+vi.mock("@/lingodotdev/server", async () => {
+  const { createIcuTranslate } = await import("@/modules/survey/excel-export/__fixtures__/translate");
+  return { getTranslate: async (locale: string) => createIcuTranslate(locale) };
+});
+vi.mock("@formbricks/logger", () => ({
+  logger: { withContext: vi.fn(() => mocks.log) },
+}));
+vi.mock("@/modules/survey/import/core/open-file-upload", async () => {
+  const { openSurveyImportUploadInProcess } =
+    await import("@/modules/survey/import/core/__fixtures__/in-process-upload");
+  return {
+    openSurveyFileUpload: async (file: File) =>
+      openSurveyImportUploadInProcess(new Uint8Array(await file.arrayBuffer())),
+  };
+});
+
+const t = createIcuTranslate("en-US");
+const SURVEY = EVERY_TEXT_SURVEY;
+const AUTH = { user: { id: "user_1" } } as never;
+const REQUEST = new Request("http://localhost/api/internal/surveys/survey/translations/preview", {
+  method: "POST",
+});
+
+const fileOf = (bytes: Uint8Array) => new File([new Uint8Array(bytes)], "translations.xlsx");
+
+const run = (file: File, surveyId = SURVEY.id) =>
+  previewTranslationsOperation({
+    req: REQUEST,
+    surveyId,
+    file,
+    authentication: AUTH,
+    requestId: "req_1",
+    instance: "/api/internal/surveys/[surveyId]/translations/preview",
+  });
+
+const jsonOf = async (response: Response) => (await response.json()) as Record<string, unknown>;
+const problemCode = async (response: Response) => (await jsonOf(response)).code;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  mocks.getAuthorizedV3Survey.mockResolvedValue({
+    survey: SURVEY,
+    authResult: { organizationId: "org_1", workspaceId: SURVEY.workspaceId },
+    response: null,
+    visibility: {},
+  });
+  mocks.getExternalUrlsPermission.mockResolvedValue(true);
+});
+
+describe("previewTranslationsOperation", () => {
+  test("parses and returns the workbook's languages, rows, Info and issues", async () => {
+    const response = await run(fileOf(writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" })));
+
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      languages: { code: string; isDefault: boolean }[];
+      rows: { locator: string; cells: Record<string, { raw: string; value?: string }> }[];
+      info: { surveyId: string; defaultCode: string };
+    };
+    expect(data.languages).toEqual([
+      { code: "en", canonicalCode: "en-US", header: "English (en) — default", column: 1, isDefault: true },
+      { code: "de", canonicalCode: "de-DE", header: "German (de)", column: 2, isDefault: false },
+    ]);
+    expect(data.info).toMatchObject({ surveyId: SURVEY.id, defaultCode: "en" });
+    expect(
+      data.rows.find((row) => row.locator === "survey > elements[open] > headline")?.cells
+    ).toMatchObject({
+      en: { raw: "What should we improve?" },
+      de: { raw: "Was sollen wir verbessern?" },
+    });
+  });
+
+  test("sanitizes a rich cell and returns both the file's raw text and the stored value", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > welcomeCard > subheader");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    rows[open][de] = "<p>Schön <script>alert(1)</script><b>da</b></p>";
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string; cells: Record<string, { raw: string; value?: string }> }[];
+      issues: { code: string; locator?: string }[];
+    };
+    const cell = data.rows.find((row) => row.locator === "survey > welcomeCard > subheader")?.cells.de;
+    expect(cell?.raw).toContain("<script>");
+    expect(cell?.value).not.toContain("<script>");
+    expect(data.issues).toContainEqual(
+      expect.objectContaining({ code: "script_stripped", locator: "survey > welcomeCard > subheader" })
+    );
+  });
+
+  test("refuses a survey Excel export with a specific message", async () => {
+    const response = await run(fileOf(writeExcelExport({ survey: SURVEY, t, locale: "en-US" })));
+
+    expect(response.status).toBe(422);
+    const body = await jsonOf(response);
+    expect(body.code).toBe("translations_file_not_recognized");
+    expect(body.detail).toBe("This is a survey Excel export, not a translations file.");
+  });
+
+  test("refuses a translations file that names another survey", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const infoRows = (await import("xlsx")).utils.sheet_to_json<string[]>(
+      book.Sheets[TRANSLATIONS_INFO_SHEET],
+      {
+        header: 1,
+        raw: false,
+        defval: "",
+      }
+    );
+    const row = infoRows.find(([label]) => label === "surveyId");
+    if (row) row[1] = "clothersurvey0000000000000";
+    book.Sheets[TRANSLATIONS_INFO_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(infoRows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+
+    expect(response.status).toBe(422);
+    expect(await problemCode(response)).toBe("translations_file_from_another_survey");
+  });
+
+  test("refuses a file with no default marker with a clean invalid-file error", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    if (rows[0]?.[1]) rows[0][1] = "English (en)";
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+
+    expect(response.status).toBe(422);
+    expect(await problemCode(response)).toBe("translations_file_invalid");
+  });
+
+  test("refuses a file that is not an xlsx with 415", async () => {
+    const response = await run(new File([new TextEncoder().encode("a,b,c\n1,2,3")], "notes.csv"));
+
+    expect(response.status).toBe(415);
+  });
+
+  test("returns the authorization response as it is", async () => {
+    mocks.getAuthorizedV3Survey.mockResolvedValue({
+      survey: null,
+      authResult: null,
+      response: new Response(null, { status: 403 }),
+    });
+
+    expect(
+      (await run(fileOf(writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" })))).status
+    ).toBe(403);
+  });
+});

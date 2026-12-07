@@ -1,0 +1,464 @@
+import type * as XLSX from "xlsx";
+import { normalizeImportLanguageCode } from "@/modules/survey/import/core/language-codes";
+import { readSheetText } from "@/modules/survey/import/document/read-sheet";
+import { EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS } from "../excel-export/limits";
+import {
+  TRANSLATIONS_DEFAULT_MARKER,
+  TRANSLATIONS_FORMAT,
+  TRANSLATIONS_INFO_SHEET,
+  TRANSLATIONS_KIND,
+  TRANSLATIONS_LOCATOR_HEADER,
+  TRANSLATIONS_SHEET,
+  hasDefaultMarker,
+  parseLanguageHeader,
+} from "./format";
+import { canonicalLocator } from "./locator";
+import {
+  type TTranslationsFileReason,
+  type TTranslationsInfo,
+  type TTranslationsIssue,
+  type TTranslationsLanguageColumn,
+  type TTranslationsRead,
+  type TTranslationsRow,
+  TranslationsFileError,
+} from "./types";
+
+/**
+ * Reading the translations workbook (ENG-4009). This runs in the upload's worker, on a workbook parsed
+ * through the same zip guard and XML limits as the survey import; it only turns the sheets into rows.
+ * Sanitization, matching and the published-lock checks happen after this, on the server and the client.
+ *
+ * The sheet is found by its `Locator` header, not by name or position, so a renamed or moved sheet still
+ * reads. The `Info` sheet is optional and only validates; the visible headers are the source of truth.
+ */
+
+type TParsedSheet = {
+  name: string;
+  origin: { row: number; column: number };
+  rows: string[][];
+  headerIndex: number;
+};
+
+const cellAt = (rows: string[][], row: number, column: number): string => rows[row]?.[column] ?? "";
+
+const isLocatorHeader = (cell: string): boolean =>
+  cell.trim().toLowerCase() === TRANSLATIONS_LOCATOR_HEADER.toLowerCase();
+
+const parseSheets = (book: XLSX.WorkBook): TParsedSheet[] =>
+  book.SheetNames.flatMap((name) => {
+    const sheet = book.Sheets[name];
+    if (!sheet) return [];
+    const { origin, rows } = readSheetText(sheet);
+    const headerIndex = rows.findIndex((row) => row.some(isLocatorHeader));
+    if (headerIndex < 0) return [];
+    return [{ name, origin, rows, headerIndex }];
+  });
+
+/** Whether a workbook with no Locator is the survey Excel export, whose `key` column names texts by id. */
+const looksLikeSurveyExport = (book: XLSX.WorkBook): boolean => {
+  if (book.SheetNames.some((name) => name.toLowerCase() === "formbricks")) return true;
+  const first = book.SheetNames[0];
+  const sheet = first === undefined ? undefined : book.Sheets[first];
+  if (!sheet) return false;
+  const { rows } = readSheetText(sheet);
+  const header = rows.find((row) => row.some((cell) => cell.trim() === "key")) ?? [];
+  return header.some((cell) => cell.trim().toLowerCase() === "question id");
+};
+
+const toIsoInstantOrEmpty = (text: string): string => {
+  const time = Date.parse(text);
+  return Number.isNaN(time) ? "" : new Date(time).toISOString();
+};
+
+type TInfoRead = { info: TTranslationsInfo | null; issues: TTranslationsIssue[] };
+
+const readInfo = (book: XLSX.WorkBook): TInfoRead => {
+  const name = book.SheetNames.find(
+    (candidate) => candidate.toLowerCase() === TRANSLATIONS_INFO_SHEET.toLowerCase()
+  );
+  const sheet = name === undefined ? undefined : book.Sheets[name];
+  if (!sheet) return { info: null, issues: [] };
+
+  const { rows } = readSheetText(sheet);
+  const values = new Map<string, string[]>();
+  for (const row of rows) {
+    const label = row[0]?.trim();
+    if (!label) continue;
+    values.set(
+      label,
+      row
+        .slice(1)
+        .map((cell) => cell.trim())
+        .filter((cell) => cell !== "")
+    );
+  }
+
+  const first = (label: string): string => values.get(label)?.[0] ?? "";
+  const kind = first("kind");
+  if (kind && kind !== TRANSLATIONS_KIND) {
+    throw new TranslationsFileError(
+      "not_translations",
+      `The Info sheet says this is a "${kind}" file, not a translations file`
+    );
+  }
+
+  const formatText = first("format");
+  const format = formatText === "" ? null : Number.parseInt(formatText, 10);
+  if (format !== null && (!Number.isFinite(format) || format < 1 || format > TRANSLATIONS_FORMAT)) {
+    throw new TranslationsFileError(
+      "unsupported_version",
+      `The translations file is format ${formatText}; this Formbricks reads format ${TRANSLATIONS_FORMAT}`
+    );
+  }
+
+  return {
+    info: {
+      format,
+      kind: kind || "",
+      surveyId: first("surveyId"),
+      defaultCode: first("default"),
+      languages: values.get("languages") ?? [],
+      downloadedAt: toIsoInstantOrEmpty(first("downloadedAt")),
+      locale: first("locale"),
+    },
+    issues: [],
+  };
+};
+
+const normalizeCode = (code: string): string | null => {
+  if (code.trim().toLowerCase() === "default") return "default";
+  return normalizeImportLanguageCode(code);
+};
+
+type TLanguageRead = {
+  languages: TTranslationsLanguageColumn[];
+  defaultCode: string;
+  issues: TTranslationsIssue[];
+};
+
+type TDefaultColumnState = { current: TTranslationsLanguageColumn | null };
+
+const readLanguageColumn = ({
+  text,
+  column,
+  seen,
+  defaultState,
+  issues,
+}: {
+  text: string;
+  column: number;
+  seen: Set<string>;
+  defaultState: TDefaultColumnState;
+  issues: TTranslationsIssue[];
+}): TTranslationsLanguageColumn | null => {
+  const parsed = parseLanguageHeader(text);
+  if (!parsed) {
+    issues.push({
+      code: "language_skipped",
+      severity: "warning",
+      params: { header: text, reason: "unknown_code" },
+    });
+    return null;
+  }
+
+  const code = normalizeCode(parsed.code);
+  if (!code) {
+    if (parsed.isDefault || hasDefaultMarker(text)) {
+      throw new TranslationsFileError(
+        "missing_default",
+        `The default language header "${text}" has no language code Formbricks knows`
+      );
+    }
+    issues.push({
+      code: "language_skipped",
+      severity: "warning",
+      params: { header: text, code: parsed.code, reason: "unknown_code" },
+    });
+    return null;
+  }
+
+  if (seen.has(code)) {
+    throw new TranslationsFileError(
+      "duplicate_language",
+      `The file has more than one column for the language ${parsed.code}`
+    );
+  }
+  seen.add(code);
+
+  if (parsed.isDefault && defaultState.current) {
+    throw new TranslationsFileError(
+      "missing_default",
+      "The file marks more than one language column as the default"
+    );
+  }
+
+  const language: TTranslationsLanguageColumn = {
+    code: parsed.code.trim(),
+    canonicalCode: code,
+    header: text,
+    column,
+    isDefault: parsed.isDefault,
+  };
+  if (parsed.isDefault) defaultState.current = language;
+  return language;
+};
+
+const readLanguageColumns = (header: string[], locatorColumn: number): TLanguageRead => {
+  const languages: TTranslationsLanguageColumn[] = [];
+  const issues: TTranslationsIssue[] = [];
+  const seen = new Set<string>();
+  const defaultState: TDefaultColumnState = { current: null };
+
+  for (const [column, raw] of header.entries()) {
+    if (column === locatorColumn) continue;
+    const text = raw.trim();
+    if (!text) continue;
+    const language = readLanguageColumn({ text, column, seen, defaultState, issues });
+    if (language) languages.push(language);
+  }
+
+  if (!defaultState.current) {
+    throw new TranslationsFileError(
+      "missing_default",
+      `The file has no default-language column; mark one language header with "${TRANSLATIONS_DEFAULT_MARKER}"`
+    );
+  }
+  return { languages, defaultCode: defaultState.current.code, issues };
+};
+
+type TRowRead = { row: TTranslationsRow | null; chars: number };
+
+const readRow = ({
+  sheet,
+  index,
+  languages,
+  locatorColumn,
+  seen,
+  issues,
+  chars,
+}: {
+  sheet: TParsedSheet;
+  index: number;
+  languages: TTranslationsLanguageColumn[];
+  locatorColumn: number;
+  seen: Set<string>;
+  issues: TTranslationsIssue[];
+  chars: number;
+}): TRowRead => {
+  const row = sheet.rows[index] ?? [];
+  if (!row.some((cell) => cell.trim() !== "")) return { row: null, chars };
+
+  const sheetRow = sheet.origin.row + index + 1;
+  const rawLocator = cellAt(sheet.rows, index, locatorColumn).trim();
+  if (!rawLocator) {
+    issues.push({
+      code: "locator_skipped",
+      severity: "warning",
+      row: sheetRow,
+      params: { reason: "missing" },
+    });
+    return { row: null, chars };
+  }
+
+  const locator = canonicalLocator(rawLocator);
+  if (!locator) {
+    issues.push({
+      code: "locator_skipped",
+      severity: "warning",
+      row: sheetRow,
+      locator: rawLocator,
+      params: { reason: "invalid" },
+    });
+    return { row: null, chars };
+  }
+  if (seen.has(locator)) {
+    issues.push({
+      code: "locator_skipped",
+      severity: "warning",
+      row: sheetRow,
+      locator,
+      params: { reason: "duplicate" },
+    });
+    return { row: null, chars };
+  }
+  seen.add(locator);
+
+  const cells = new Map<string, string>();
+  for (const { code, column } of languages) {
+    const cell = cellAt(sheet.rows, index, column).trim();
+    chars += cell.length;
+    if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) {
+      throw new TranslationsFileError(
+        "too_large",
+        `The sheet's cells must not hold more than ${EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS} characters together`
+      );
+    }
+    cells.set(code, cell);
+  }
+  if ([...cells.values()].every((cell) => cell === "")) return { row: null, chars };
+  return { row: { row: sheetRow, locator, cells }, chars };
+};
+
+const readRows = (
+  sheet: TParsedSheet,
+  languages: TTranslationsLanguageColumn[],
+  locatorColumn: number,
+  issues: TTranslationsIssue[]
+): TTranslationsRow[] => {
+  const rows: TTranslationsRow[] = [];
+  const seen = new Set<string>();
+  let chars = 0;
+  for (let index = sheet.headerIndex + 1; index < sheet.rows.length; index += 1) {
+    const read = readRow({ sheet, index, languages, locatorColumn, seen, issues, chars });
+    chars = read.chars;
+    if (read.row) rows.push(read.row);
+  }
+  return rows;
+};
+
+const notTranslationsError = (book: XLSX.WorkBook, detail: string): TranslationsFileError => {
+  const surveyExport = looksLikeSurveyExport(book);
+  return new TranslationsFileError(
+    surveyExport ? "survey_export" : "not_translations",
+    surveyExport ? "This is a survey Excel export, not a translations file" : detail
+  );
+};
+
+const isTranslationsSheetName = (sheet: TParsedSheet): boolean =>
+  sheet.name.toLowerCase() === TRANSLATIONS_SHEET.toLowerCase();
+
+const hasDefaultHeader = (sheet: TParsedSheet): boolean =>
+  (sheet.rows[sheet.headerIndex] ?? []).some((cell) => hasDefaultMarker(cell));
+
+/**
+ * A `Locator` cell alone is not enough: a survey question can be called "Locator". A translations sheet
+ * is named `Translations`, is named by an Info sheet whose kind is `translations`, or carries the default
+ * marker on one of its language headers. This keeps a survey export from being read as a broken file.
+ */
+const findTranslationsSheet = (
+  book: XLSX.WorkBook,
+  sheets: TParsedSheet[],
+  info: TTranslationsInfo | null
+): { sheet: TParsedSheet; named: boolean; fromInfo: boolean } => {
+  const named = book.SheetNames.some((name) => name.toLowerCase() === TRANSLATIONS_SHEET.toLowerCase());
+  const fromInfo = info?.kind === TRANSLATIONS_KIND;
+  const namedCandidates = sheets.filter(isTranslationsSheetName);
+  const candidates =
+    namedCandidates.length > 0
+      ? namedCandidates
+      : sheets.filter((sheet) => fromInfo || hasDefaultHeader(sheet));
+  if (candidates.length === 0) {
+    // A sheet that names itself a translations file but has no Locator header gets the precise error,
+    // not the generic "not a translations file".
+    if (named || fromInfo) {
+      throw new TranslationsFileError("missing_locator", "The translations sheet has no Locator column");
+    }
+    throw notTranslationsError(book, "The workbook is not a translations file");
+  }
+  if (candidates.length > 1) {
+    throw new TranslationsFileError(
+      "not_translations",
+      "The workbook has more than one sheet that looks like a translations file"
+    );
+  }
+  const sheet = candidates[0];
+  if (!sheet) throw notTranslationsError(book, "The workbook is not a translations file");
+  return { sheet, named, fromInfo };
+};
+
+const requireLocatorColumn = (header: string[], named: boolean, fromInfo: boolean): number => {
+  const locatorColumn = header.findIndex(isLocatorHeader);
+  if (locatorColumn >= 0) return locatorColumn;
+  throw new TranslationsFileError(
+    named || fromInfo ? "missing_locator" : "not_translations",
+    "The translations sheet has no Locator column"
+  );
+};
+
+const compareInfoWithHeaders = (
+  info: TTranslationsInfo,
+  languageRead: TLanguageRead,
+  issues: TTranslationsIssue[]
+): void => {
+  const defaultColumn = languageRead.languages.find(({ isDefault }) => isDefault);
+  if (info.defaultCode) {
+    const infoDefault = normalizeCode(info.defaultCode);
+    if (infoDefault && defaultColumn && infoDefault !== defaultColumn.canonicalCode) {
+      issues.push({
+        code: "info_mismatch",
+        severity: "warning",
+        params: { field: "default", file: defaultColumn.code, info: info.defaultCode },
+      });
+    }
+  }
+  if (info.languages.length === 0) return;
+
+  const headerCodes = new Set(languageRead.languages.map(({ canonicalCode }) => canonicalCode));
+  const infoCodes = [...new Set(info.languages.map((code) => normalizeCode(code) ?? code))].sort();
+  // A column the translator added is expected, not a disagreement: warn only about a language the Info
+  // sheet names whose column is gone, which is the one direction the visible headers cannot show.
+  const missingColumns = infoCodes.filter((code) => !headerCodes.has(code));
+  if (missingColumns.length > 0) {
+    issues.push({
+      code: "info_mismatch",
+      severity: "warning",
+      params: {
+        field: "languages",
+        file: [...headerCodes].join(", "),
+        info: missingColumns.join(", "),
+      },
+    });
+  }
+};
+
+/**
+ * A parsed workbook as the translations file. Throws `TranslationsFileError` for a workbook that is not
+ * this file, a missing/duplicated default, a duplicate language, an unsupported version, or no data.
+ */
+export const translationsFromBook = (book: XLSX.WorkBook): TTranslationsRead => {
+  const { info, issues: infoIssues } = readInfo(book);
+  const sheets = parseSheets(book);
+  const { sheet, named, fromInfo } = findTranslationsSheet(book, sheets, info);
+  const header = sheet.rows[sheet.headerIndex] ?? [];
+  const locatorColumn = requireLocatorColumn(header, named, fromInfo);
+  const languageRead = readLanguageColumns(header, locatorColumn);
+  const issues = [...infoIssues, ...languageRead.issues];
+
+  if (info) compareInfoWithHeaders(info, languageRead, issues);
+
+  const rows = readRows(sheet, languageRead.languages, locatorColumn, issues);
+  if (rows.length === 0) {
+    throw new TranslationsFileError("no_data", "The translations sheet has no translation rows");
+  }
+
+  return {
+    languages: languageRead.languages,
+    rows,
+    info,
+    issues,
+  };
+};
+
+/**
+ * The worker-safe reading of a parsed workbook: a discriminated result rather than a thrown class, so it
+ * survives the message port to the route thread. `SurveyImportInputError` from the sheet/zip limits is
+ * left to throw and becomes the import's refusal on the thread that picks the file up.
+ */
+export type TTranslationsBookResult =
+  | { status: "read"; read: TTranslationsRead }
+  | { status: "not_translations"; reason: "not_translations" | "survey_export" }
+  | { status: "invalid"; reason: Exclude<TTranslationsFileReason, "not_translations" | "survey_export"> };
+
+export const readTranslationsBook = (book: XLSX.WorkBook): TTranslationsBookResult => {
+  try {
+    return { status: "read", read: translationsFromBook(book) };
+  } catch (error) {
+    if (error instanceof TranslationsFileError) {
+      if (error.reason === "not_translations" || error.reason === "survey_export") {
+        return { status: "not_translations", reason: error.reason };
+      }
+      return { status: "invalid", reason: error.reason };
+    }
+    throw error;
+  }
+};

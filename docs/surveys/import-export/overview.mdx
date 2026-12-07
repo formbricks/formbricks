@@ -11,6 +11,7 @@ Any survey can leave Formbricks as a file, and come back in as one. Pick the pat
 | Move a survey to another workspace, organization or instance      | [Formbricks file](#export-a-survey) (`.json`)               | No       |
 | Edit a survey outside Formbricks, by hand or with an AI assistant | [Formbricks file](/surveys/import-export/formbricks-file)   | No       |
 | Send a survey to reviewers or translators, and bring their edits back | [Excel export](#what-the-excel-export-holds) (`.xlsx`), [imported back](#update-a-survey-from-its-excel-export) | No       |
+| Translate every text with a human translator                       | [Translations workbook](#download-and-upload-translations) (`.xlsx`) | No       |
 | Turn a questionnaire into a survey                                | [Document import](#import-a-document) (Word, Excel, CSV, Markdown) | Yes      |
 | Move a survey from Qualtrics                                      | [Qualtrics import](/surveys/import-export/qualtrics) (`.qsf`) | Yes      |
 
@@ -192,6 +193,24 @@ The report counts the texts the sheet changes and lists every row it added or le
 **Create a new survey** saves a copy of this survey with the sheet's changes, as a new draft.
 
 An Excel export from Formbricks 6.2 can't update its survey: it doesn't say which column holds which language. It imports as any spreadsheet does, as a new survey through Formbricks AI; without AI, the dialog says to export the survey again. Export the survey again to edit it in place.
+
+## Download and upload translations
+
+The survey editor's **Language** tab has **Download translations** and **Upload translations**, shown once the survey has a language besides its default. This is a translations workbook, separate from the survey Excel export: it changes texts only, never questions or options, and it is applied in the editor before anything is saved.
+
+**Download** writes one `.xlsx` with every text *Manage translations* lists. Its **Locator** column names each text by its ids, for example `survey > elements[open] > headline` or `survey > elements[single] > choices[no] > label`; the other columns are the survey's languages, the default marked `— default`. Rich-text cells hold the stored HTML, so bold, links and lists survive. Do not edit the Locator column: it is how Formbricks finds the text again. The visible **Info** sheet names the survey and its languages, and explains the file; the import still works if another tool removes it.
+
+To add a language, add a column whose header is the language name and code, for example `Arabic (ar-SA)`. Filling the column adds the language to the survey; a user with workspace manage rights also adds it to the workspace, and everyone else sees that column skipped with the reason. An empty column adds nothing.
+
+**Upload** shows a preview before anything changes:
+
+- **Translation changes** replace the current text in that language. An empty cell leaves the text alone; a row whose text no longer exists is skipped.
+- **Source text changes** are edits to the default-language column. They are listed but not applied until you tick **Also update the source text**, off by default, because the file may hold an older copy of the source.
+- **Skipped and flagged** lists every row left out and why, including option texts the published lock refuses on a survey that has left draft.
+
+Apply puts the changes into the editor. Save the survey to keep them; a draft's autosave can store them before you do. The translations upload does not run on an active-survey lock exception: locked option texts are skipped, never written.
+
+A translations workbook is not a questionnaire: **New survey** › **Import survey** refuses it and points at the Language tab. A survey Excel export is not a translations file: the upload refuses it too. The workbook is held to the import limits (15 MB, 5,000 rows, 100 columns, 32,767 characters a cell).
 
 ## Import a document
 

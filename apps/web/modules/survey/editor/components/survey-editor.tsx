@@ -145,6 +145,8 @@ interface SurveyEditorProps {
   surveySchedulingConfig: TSurveySchedulingConfig;
   locale: TUserLocale;
   workspacePermission: TTeamPermission | null;
+  /** The viewer may manage the workspace, which is what lets a translations upload create a language. */
+  canManageWorkspace: boolean;
   mailFrom: string;
   workspaceLanguages: Language[];
   isSurveyFollowUpsAllowed: boolean;
@@ -194,6 +196,7 @@ export const SurveyEditor = ({
   surveySchedulingConfig,
   locale,
   workspacePermission,
+  canManageWorkspace,
   mailFrom,
   isSurveyFollowUpsAllowed = false,
   isWorkflowsAllowed = false,
@@ -322,6 +325,15 @@ export const SurveyEditor = ({
   const surveyEditorRef = useRef(null);
   const [localWorkspace, setLocalWorkspace] = useState<TEditorWorkspace>(workspace);
   const [localWorkspaceLanguages, setLocalWorkspaceLanguages] = useState<Language[]>(workspaceLanguages);
+
+  /** A translations upload created a workspace language; put it in the picker without waiting for a tab switch. */
+  const handleWorkspaceLanguageCreated = (language: Language) => {
+    setLocalWorkspaceLanguages((current) =>
+      current.some(({ id }) => id === language.id)
+        ? current
+        : [...current, language].sort((a, b) => a.code.localeCompare(b.code))
+    );
+  };
 
   // ENG-7663: the survey renders with its own brand kit (ADR-0067). The picker in the Styling tab moves the
   // draft to another kit; the save sends `brandKitId`, which the server checks. The editor, the Styling tab
@@ -749,6 +761,8 @@ export const SurveyEditor = ({
               responseCount={responseCount}
               setLocalSurvey={setLocalSurveyNonNull}
               workspaceLanguages={localWorkspaceLanguages}
+              canManageWorkspace={canManageWorkspace}
+              onWorkspaceLanguageCreated={handleWorkspaceLanguageCreated}
               locale={locale}
               setHasIncompleteTranslations={setHasIncompleteTranslations}
             />

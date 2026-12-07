@@ -31,6 +31,7 @@ export type TSurveyImportFileError =
   | "file_wrong_extension"
   | "file_needs_ai"
   | "file_earlier_excel_export"
+  | "file_translations_workbook"
   | "file_empty"
   | "file_too_large";
 

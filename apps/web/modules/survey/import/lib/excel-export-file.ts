@@ -97,13 +97,44 @@ const readCells = (sheet: Document, sharedStrings: () => string[]): Map<string, 
 /**
  * What an `.xlsx` is to the import dialog: this version's Excel export, one an earlier version wrote
  * (6.2's, format 1: a meta sheet of `surveyId`, `updatedAt`, `format` that maps no column, so it can't
- * update its survey), or any other workbook.
+ * update its survey), a translations workbook (which belongs in the editor's Languages card), or any
+ * other workbook.
  */
-export type TExcelExportFileKind = "export" | "earlier_export" | "other";
+export type TExcelExportFileKind = "export" | "earlier_export" | "translations" | "other";
 
 /** 6.2's meta sheet, format 1: the survey id in A1, the format in A3. */
 const isEarlierExportMeta = (cellAt: (row: number, column: number) => string): boolean =>
   cellAt(0, 0) === EXCEL_EXPORT_META_SURVEY_ID && cellAt(2, 0) === EXCEL_EXPORT_META_FORMAT;
+
+type TCellsOfSheet = (sheet: Element) => Map<string, string> | null;
+
+/** Whether a workbook's Info sheet names this file's kind as translations. */
+const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
+  const info = sheets.find((sheet) => sheet.getAttribute("name")?.toLowerCase() === "info");
+  const cells = info ? cellsOfSheet(info) : null;
+  if (!cells) return false;
+  const values = [...cells.values()].map((value) => value.trim().toLowerCase());
+  return values.includes("kind") && values.includes("translations");
+};
+
+/** Whether a sheet carries the translations markers: a Locator header and a default-marked language. */
+const sheetHasTranslationsMarkers = (sheet: Element, cellsOfSheet: TCellsOfSheet): boolean => {
+  const cells = cellsOfSheet(sheet);
+  if (!cells) return false;
+  const values = [...cells.values()].map((value) => value.trim());
+  const hasLocator = values.some((value) => value.toLowerCase() === "locator");
+  const hasDefault = values.some((value) => /[—-]\s*default\s*$/i.test(value));
+  return hasLocator && hasDefault;
+};
+
+/**
+ * A translations workbook (ENG-4009) has no `formbricks` meta sheet; tell it by its visible markers. A
+ * survey export has the meta sheet and is never passed here, so a question called "Locator" cannot
+ * misclassify it.
+ */
+const isTranslationsArchive = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean =>
+  infoSaysTranslations(sheets, cellsOfSheet) ||
+  sheets.some((sheet) => sheetHasTranslationsMarkers(sheet, cellsOfSheet));
 
 /** What an opened archive is laid out as; see `TExcelExportFileKind`. */
 export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFileKind => {
@@ -112,14 +143,7 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
   if (!workbookPart || !workbook) return "other";
 
   const sheets = elements(workbook, "sheet");
-  const metaIndex = sheets.findIndex((sheet) => sheet.getAttribute("name") === EXCEL_EXPORT_META_SHEET);
-  // The texts sheet comes first; the meta sheet after it.
-  if (metaIndex < 1) return "other";
-  const relationshipId = sheets[metaIndex].getAttributeNS(RELATIONSHIPS_NS, "id");
   const relationships = readRelationships(archive, workbookPart);
-  const metaPart = relationshipId ? relationships.byId(relationshipId) : null;
-  const meta = metaPart ? parseXml(archive, metaPart) : null;
-  if (!meta) return "other";
 
   let sharedStrings: string[] | null = null;
   const sharedStringsOf = () => {
@@ -129,6 +153,25 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
     sharedStrings = document ? elements(document, "si").map(itemText) : [];
     return sharedStrings;
   };
+
+  const cellsOfSheet = (sheet: Element): Map<string, string> | null => {
+    const relationshipId = sheet.getAttributeNS(RELATIONSHIPS_NS, "id");
+    const part = relationshipId ? relationships.byId(relationshipId) : null;
+    const document = part ? parseXml(archive, part) : null;
+    return document ? readCells(document, sharedStringsOf) : null;
+  };
+
+  const hasMetaSheet = sheets.some((sheet) => sheet.getAttribute("name") === EXCEL_EXPORT_META_SHEET);
+  if (!hasMetaSheet && isTranslationsArchive(sheets, cellsOfSheet)) return "translations";
+
+  const metaIndex = sheets.findIndex((sheet) => sheet.getAttribute("name") === EXCEL_EXPORT_META_SHEET);
+  // The texts sheet comes first; the meta sheet after it.
+  if (metaIndex < 1) return "other";
+  const relationshipId = sheets[metaIndex].getAttributeNS(RELATIONSHIPS_NS, "id");
+  const metaPart = relationshipId ? relationships.byId(relationshipId) : null;
+  const meta = metaPart ? parseXml(archive, metaPart) : null;
+  if (!meta) return "other";
+
   const cells = readCells(meta, sharedStringsOf);
 
   const cellAt = (row: number, column: number) => cells.get(`${COLUMNS[column]}${row + 1}`) ?? "";
