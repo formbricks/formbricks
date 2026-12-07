@@ -1250,9 +1250,10 @@ they are.
 both. An entry is `{ storageKey, key, name, source, dataType, defaultValue, locked }`:
 
 - `source: "computed"` is set by logic. Logic operands of type `variable` and calculate actions name its
-  `storageKey` (letters, digits, `_` and `-`; the generated default is lowercase a–z and 0–9). Its
-  `dataType` is `string`, `number`, `date` or `boolean`. A `boolean` (true/false) one is set only by a
-  one-step `assign` of `true`, `false` or another `boolean` field, never by an expression.
+  `storageKey` (letters, digits, `_` and `-`; a computed `number` or `string` field's storageKey is also
+  its legacy variable id, so those must be lowercase a–z and 0–9 only, and the generated default is that
+  too). Its `dataType` is `string`, `number`, `date` or `boolean`. A `boolean` (true/false) one is set
+  only by a one-step `assign` of `true`, `false` or another `boolean` field, never by an expression.
 - `source: "ingested"` arrives by URL parameter or SDK. Operands of type `hiddenField` name its
   `storageKey`, which defaults to its name. Only ingested fields can be `locked`.
 - A workspace library field is linked by sending `{ "key": "plan_tier" }` alone: the server fills in the

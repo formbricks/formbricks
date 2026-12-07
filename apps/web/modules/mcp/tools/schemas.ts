@@ -434,7 +434,8 @@ const START_LOGIC_DESCRIPTION = [
 export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
   "Typed Embedded Data fields: `{ storageKey?, key?, name, source, dataType?, defaultValue?, locked? }`.",
   "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, letters,",
-  "digits, `_` and `-`, generated as lowercase a–z and 0–9 when omitted; dataType string, number, boolean or date — a date is set with a Set value",
+  "digits, `_` and `-` — but a `number` or `string` computed field's storageKey is also its legacy variable id, so",
+  "those must be lowercase a–z and 0–9 only; generated as lowercase a–z and 0–9 when omitted; dataType string, number, boolean or date — a date is set with a Set value",
   "expression, a boolean (true/false) only with a one-step assign of true, false or another boolean field,",
   "and both are left out of the legacy `variables`) or `ingested` (arrives by URL parameter or SDK:",
   "`hiddenField` operands name its storageKey, which defaults to its name; dataType string, number, boolean",

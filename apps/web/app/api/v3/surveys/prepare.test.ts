@@ -1743,6 +1743,23 @@ describe("typed Embedded Data on the v3 document (ENG-6930)", () => {
     expect(preparation.validation.invalidParams.map((param) => param.name)).toEqual(["embeddedFields.0"]);
   });
 
+  test("refuses a computed number field whose storage key is not a legacy variable id", () => {
+    // A computed number or string field's storageKey is also its legacy variable id, which must be
+    // lowercase a–z and 0–9: the schema admits `sales_score`, preparation refuses it (ENG-7264 docs).
+    const preparation = prepareV3SurveyCreate(
+      ZV3CreateSurveyBody.parse({
+        ...rawCreateBody,
+        embeddedFields: [
+          { name: "sales", source: "computed", dataType: "number", storageKey: "sales_score" },
+        ],
+      })
+    );
+
+    expect(preparation.ok).toBe(false);
+    if (preparation.ok) return;
+    expect(preparation.validation.invalidParams.map((param) => param.name)).toEqual(["embeddedFields.0"]);
+  });
+
   test("create derives the legacy format from embeddedFields, filling defaults and storage keys", () => {
     const preparation = prepareV3SurveyCreate(
       ZV3CreateSurveyBody.parse({
