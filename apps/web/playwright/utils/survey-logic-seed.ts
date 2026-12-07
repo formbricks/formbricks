@@ -3,6 +3,7 @@ import { prisma } from "@formbricks/database";
 import { type Prisma } from "@formbricks/database/prisma";
 import { type TSurveyBlock } from "@formbricks/types/surveys/blocks";
 import { type TConditionGroup } from "@formbricks/types/surveys/logic";
+import { i18nValue } from "@/playwright/utils/kitchen-sink";
 import { seedPublishedSurvey } from "@/playwright/utils/seed";
 
 /**
@@ -28,8 +29,6 @@ export const LOGIC_SURVEY = {
   ending: "Thanks for answering!",
   expected: { score: 6, secret: "This is a secret message" },
 } as const;
-
-const i18n = (value: string) => ({ default: value });
 
 const group = (connector: "and" | "or", conditions: TConditionGroup["conditions"]): TConditionGroup => ({
   id: createId(),
@@ -73,10 +72,10 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
     skipped: createId(),
     rating: createId(),
   };
-  const planChoices = LOGIC_SURVEY.plan.options.map((label) => ({ id: createId(), label: i18n(label) }));
+  const planChoices = LOGIC_SURVEY.plan.options.map((label) => ({ id: createId(), label: i18nValue(label) }));
   const featureChoices = LOGIC_SURVEY.features.options.map((label) => ({
     id: createId(),
-    label: i18n(label),
+    label: i18nValue(label),
   }));
   const blockIds = Object.fromEntries(Object.keys(ids).map((key) => [key, createId()])) as Record<
     keyof typeof ids,
@@ -99,7 +98,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
         {
           id: ids.name,
           type: "openText",
-          headline: i18n(LOGIC_SURVEY.name.headline),
+          headline: i18nValue(LOGIC_SURVEY.name.headline),
           required: false,
           inputType: "text",
           charLimit: { enabled: false },
@@ -126,7 +125,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
         {
           id: ids.plan,
           type: "multipleChoiceSingle",
-          headline: i18n(LOGIC_SURVEY.plan.headline),
+          headline: i18nValue(LOGIC_SURVEY.plan.headline),
           required: false,
           choices: planChoices,
         },
@@ -153,7 +152,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
         {
           id: ids.features,
           type: "multipleChoiceMulti",
-          headline: i18n(LOGIC_SURVEY.features.headline),
+          headline: i18nValue(LOGIC_SURVEY.features.headline),
           required: false,
           choices: featureChoices,
         },
@@ -185,7 +184,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
         {
           id: ids.skipped,
           type: "openText",
-          headline: i18n(LOGIC_SURVEY.skipped.headline),
+          headline: i18nValue(LOGIC_SURVEY.skipped.headline),
           required: false,
           inputType: "text",
           charLimit: { enabled: false },
@@ -208,7 +207,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
         {
           id: ids.rating,
           type: "rating",
-          headline: i18n(LOGIC_SURVEY.rating.headline),
+          headline: i18nValue(LOGIC_SURVEY.rating.headline),
           required: false,
           scale: "star",
           range: 5,
@@ -253,7 +252,7 @@ export const seedLogicSurvey = async (workspaceId: string, userId: string): Prom
     data: {
       blocks: blocks as unknown as Prisma.InputJsonValue[],
       endings: [
-        { id: createId(), type: "endScreen", headline: i18n(LOGIC_SURVEY.ending) },
+        { id: createId(), type: "endScreen", headline: i18nValue(LOGIC_SURVEY.ending) },
       ] as unknown as Prisma.InputJsonValue[],
     },
   });

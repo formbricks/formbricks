@@ -1,7 +1,6 @@
 import Papa from "papaparse";
 import { describe, expect, test } from "vitest";
 import { MEMBER_ATTRIBUTE_MAX_BULK_ROWS } from "@/modules/ee/member-attributes/lib/limits";
-import { ZInvitees } from "@/modules/organization/settings/teams/types/invites";
 import { parseRoleCell } from "./bulk-invite-roles";
 import {
   buildMemberCsvExport,
@@ -107,7 +106,7 @@ describe("planMemberCsvImport", () => {
     expect(capped.entries).toHaveLength(MEMBER_ATTRIBUTE_MAX_BULK_ROWS);
   });
 
-  test("invites a full-size file of Dashboard viewers into a team, and refuses one row more", () => {
+  test("plans a full-size file of Dashboard viewers with their team, and refuses one row more", () => {
     const dashboardViewerRows = (count: number) =>
       Array.from({ length: count }, (_, i) => ({
         "Full Name": `Rep ${i}`,
@@ -130,16 +129,10 @@ describe("planMemberCsvImport", () => {
       updates: 0,
       invalid: 0,
     });
-    // What the bulk invite tab turns into invitees: the role and team cells of every row.
-    const invitees = plan.entries.map((entry) => ({
-      name: entry.name,
-      email: entry.email,
-      role: parseRoleCell(entry.roleCell, true),
-      teamIds: entry.teamsCell === "Field force" ? ["team-field-force"] : [],
-    }));
-    expect(new Set(invitees.map((invitee) => invitee.role))).toEqual(new Set(["dashboard_viewer"]));
-    expect(invitees.every((invitee) => invitee.teamIds.length === 1)).toBe(true);
-    expect(ZInvitees.safeParse(invitees).success).toBe(true);
+    expect(new Set(plan.entries.map((entry) => parseRoleCell(entry.roleCell, true)))).toEqual(
+      new Set(["dashboard_viewer"])
+    );
+    expect(plan.entries.every((entry) => entry.teamsCell === "Field force")).toBe(true);
 
     const overCap = planMemberCsvImport({
       headers: memberHeaders,

@@ -54,7 +54,6 @@ test.describe("JS Package Test", async () => {
   let hostPage: SdkHostPage;
   let workspaceId: string;
 
-  test.setTimeout(3 * 60 * 1000);
   test.beforeAll(async () => {
     hostPage = await serveSdkHostPage({
       appUrl: configuredAppUrl(),
