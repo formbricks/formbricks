@@ -453,6 +453,21 @@ describe("registerSurveyTools", () => {
     ).toBe(false);
   });
 
+  test.each([
+    { field: "name", value: "n".repeat(200), accepted: true },
+    { field: "name", value: "n".repeat(201), accepted: false },
+    { field: "text", value: "x".repeat(240_000), accepted: true },
+    { field: "text", value: "x".repeat(240_001), accepted: false },
+  ])("import_survey_text's $field at its boundary is $accepted", ({ field, value, accepted }) => {
+    const { tools } = createToolServer();
+    const inputSchema = tools.get("import_survey_text")?.config.inputSchema as
+      | z.ZodObject<z.ZodRawShape>
+      | undefined;
+    const input = { workspaceId: "clxx1234567890123456789012", text: "1. Hi", [field]: value };
+
+    expect(inputSchema?.safeParse(input).success).toBe(accepted);
+  });
+
   test("import_survey_text calls the shared operation with the request's signal and returns the draft", async () => {
     const { tools } = createToolServer();
     const draft = {

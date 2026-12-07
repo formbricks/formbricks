@@ -1364,9 +1364,15 @@ that can do neither can ask the user to use Import in the survey editor.
 
 The input is `workspaceId`, `text` (up to 240,000 characters, the import's own ceiling on what it may send
 the AI) and an optional `name`. The text is read in the import's worker thread under the upload's limits,
-then planned within 55 seconds (stretched by `AI_TIMEOUT_MULTIPLIER`), so the answer arrives before an MCP
-client's usual 60-second tool timeout; the lane leaves what does not fit unplanned and says so in the
-report. A plan stopped at the deadline answers `422` with a detail pointing at the block tools.
+then planned within 55 seconds, less the read and five seconds kept back for assembling and checking the
+draft; the lane leaves what does not fit unplanned and says so in the report. A plan stopped at the
+deadline answers `422` with a detail pointing at the block tools.
+
+`AI_TIMEOUT_MULTIPLIER` stretches that window, and the checks before it — the rate limit, workspace
+access and the organization's AI gate — run before the timer starts. At the default multiplier the answer
+fits an MCP client's usual 60-second tool timeout; with a multiplier above 1, or a slow instance, it can
+run past it, and only the client abandoning the call stops it. Raise the MCP client's tool timeout for
+this tool when a long import must finish.
 
 It declares Surveys: Write, like `generate_survey`, and goes through `importV3SurveyText`
 (`apps/web/app/api/v3/surveys/import-text/operations.ts`), which runs `generate_survey`'s checks in its

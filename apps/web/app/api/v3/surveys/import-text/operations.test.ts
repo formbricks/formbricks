@@ -13,10 +13,15 @@ import {
 } from "@/modules/survey/import/core/errors";
 import { openSurveyImportUpload, readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-thread";
 import { runDocumentImport } from "@/modules/survey/import/document/pipeline";
-import { V3_SURVEY_IMPORT_TEXT_DEADLINE_MS, importV3SurveyText } from "./operations";
+import {
+  V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS,
+  V3_SURVEY_IMPORT_TEXT_DEADLINE_MS,
+  importV3SurveyText,
+} from "./operations";
 
 vi.mock("server-only", () => ({}));
 // The deadline is the constant times this; pin it so the fake clock and the timer agree.
+const envState = vi.hoisted(() => ({ aiTimeoutMultiplier: 1 }));
 vi.mock("@/lib/env", async (importOriginal) => {
   const original = await importOriginal<typeof import("@/lib/env")>();
   return {
@@ -24,7 +29,7 @@ vi.mock("@/lib/env", async (importOriginal) => {
     env: {
       ...original.env,
       get AI_TIMEOUT_MULTIPLIER() {
-        return 1;
+        return envState.aiTimeoutMultiplier;
       },
     },
   };
@@ -91,6 +96,7 @@ const readProblem = async (response: Response) =>
 
 beforeEach(() => {
   vi.clearAllMocks();
+  envState.aiTimeoutMultiplier = 1;
   vi.mocked(applyV3OperationRateLimit).mockResolvedValue(null);
   vi.mocked(requireV3WorkspaceAccess).mockResolvedValue({
     workspaceId: WORKSPACE_ID,
@@ -239,6 +245,29 @@ describe("importV3SurveyText (ENG-7264)", () => {
 
     expect(problem.status).toBe(422);
     expect(problem.detail).toContain("create_survey and edit_survey_blocks");
+  });
+
+  test("names the deadline it actually gave when AI_TIMEOUT_MULTIPLIER stretches it", async () => {
+    envState.aiTimeoutMultiplier = 2;
+    vi.mocked(runDocumentImport).mockRejectedValue(new SurveyImportTimeoutError());
+
+    const problem = await readProblem(await run());
+
+    expect(problem.status).toBe(422);
+    expect(problem.detail).toContain("110 seconds");
+  });
+
+  test("keeps the assembly margin back from the plan, so a partial draft is not lost to the outer abort", async () => {
+    await run();
+
+    const plannerDeadline = vi.mocked(runDocumentImport).mock.calls[0][0].deadlineMs;
+    expect(plannerDeadline).toBeLessThanOrEqual(
+      V3_SURVEY_IMPORT_TEXT_DEADLINE_MS - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS
+    );
+    // The read costs microseconds here: the margin, not the read, is what the planner loses.
+    expect(plannerDeadline).toBeGreaterThan(
+      V3_SURVEY_IMPORT_TEXT_DEADLINE_MS - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS - 1000
+    );
   });
 
   test.each([

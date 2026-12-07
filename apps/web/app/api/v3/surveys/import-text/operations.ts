@@ -43,6 +43,15 @@ import type { TV3SurveyImportTextBody } from "./schemas";
  */
 export const V3_SURVEY_IMPORT_TEXT_DEADLINE_MS = 55_000;
 
+/**
+ * Time kept back from the planner for assembling and checking its draft. The planner stops itself at
+ * its deadline and hands back what it planned (a partial draft, named in the report); if that deadline
+ * were the outer one, the outer abort would fire first and that partial draft would be lost to a
+ * timeout instead (ENG-7264). Five seconds is past a full-size questionnaire's assembly, and the
+ * remaining 50 of the 55 are still far past the planning a questionnaire inside the text limit needs.
+ */
+export const V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS = 5_000;
+
 /** The name the draft falls back to when the text declares no title and the caller gives none. */
 const FALLBACK_NAME = "Imported survey";
 
@@ -85,7 +94,9 @@ const FAILED_DETAILS: Record<SurveyImportFailedError["reason"], string> = {
     "The text is past what one AI prompt holds. Build the survey with create_survey and edit_survey_blocks instead, a few blocks at a time.",
 };
 
-const TIMED_OUT_DETAIL = `The import did not finish within ${String(V3_SURVEY_IMPORT_TEXT_DEADLINE_MS / 1000)} seconds and was stopped. Send a shorter part of the questionnaire, or build the survey with create_survey and edit_survey_blocks.`;
+/** The answer when the import stops at its deadline, naming the budget it was actually given. */
+const timedOutDetail = (deadlineMs: number): string =>
+  `The import did not finish within ${String(Math.round(deadlineMs / 1000))} seconds and was stopped. Send a shorter part of the questionnaire, or build the survey with create_survey and edit_survey_blocks.`;
 
 /** One signal for the plan: the caller leaving (`signal`) or the deadline, whichever comes first. */
 const planAbort = (signal: AbortSignal | undefined, deadlineMs: number) => {
@@ -164,7 +175,7 @@ const failureResponse = (
   }
   if (timedOut || error instanceof SurveyImportTimeoutError) {
     log.warn({ deadlineMs }, "Survey text import hit its deadline");
-    return problemUnprocessableContent(requestId, TIMED_OUT_DETAIL, { instance });
+    return problemUnprocessableContent(requestId, timedOutDetail(deadlineMs), { instance });
   }
   const failedDetail = error instanceof SurveyImportFailedError ? FAILED_DETAILS[error.reason] : undefined;
   if (failedDetail) {
@@ -261,13 +272,20 @@ export async function importV3SurveyText({
     const prepared = await readText(body, abort.signal);
     if (!prepared) return notTextResponse(requestId, instance);
 
+    // The planner's own deadline stops planning and returns what it planned; it has to end before the
+    // outer abort, or that partial draft is lost to a timeout. So it gets what the read left, less the
+    // time assembly needs (ENG-7264).
+    const planDeadlineMs =
+      deadlineMs - (performance.now() - startedAt) - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS;
+    if (planDeadlineMs <= 0) throw new SurveyImportTimeoutError();
+
     const result = await runDocumentImport({
       prepared,
       workspaceId,
       organizationId,
       userId: getSessionUserId(authentication),
       signal: abort.signal,
-      deadlineMs,
+      deadlineMs: planDeadlineMs,
       onProgress: () => undefined,
     });
     log.info(
