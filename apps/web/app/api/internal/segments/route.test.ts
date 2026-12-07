@@ -80,6 +80,8 @@ vi.mock("@/modules/ee/contacts/lib/contact-directory", () => ({
     }
   },
   getWorkspaceContactDirectory: mocks.getWorkspaceContactDirectory,
+  getWorkspaceContactDirectoryId: async (workspaceId: string) =>
+    ((await mocks.getWorkspaceContactDirectory(workspaceId)) as { id: string } | null)?.id ?? null,
 }));
 vi.mock("@/lib/organization/service", () => ({ getOrganization: mocks.getOrganization }));
 vi.mock("@/modules/ee/license-check/lib/utils", () => ({ getIsContactsEnabled: mocks.getIsContactsEnabled }));
@@ -174,6 +176,7 @@ const storedSegment = (overrides: Record<string, unknown> = {}) => ({
   isPrivate: false,
   filters: FILTERS,
   workspaceId: WORKSPACE_ID,
+  directoryId: DIRECTORY_ID,
   surveys: [SURVEY_ID],
   activeSurveys: [{ id: SURVEY_ID, name: "Restricted survey" }],
   inactiveSurveys: [],
@@ -181,7 +184,12 @@ const storedSegment = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const serialized = (overrides: Record<string, unknown> = {}) => {
-  const { activeSurveys: _active, inactiveSurveys: _inactive, ...segment } = storedSegment(overrides);
+  const {
+    activeSurveys: _active,
+    inactiveSurveys: _inactive,
+    directoryId: _directory,
+    ...segment
+  } = storedSegment(overrides);
   return { ...segment, createdAt: DATE.toISOString(), updatedAt: DATE.toISOString() };
 };
 
@@ -418,7 +426,12 @@ describe("POST /api/internal/segments", () => {
     const response = await create(createBody());
 
     expect(response.status).toBe(422);
-    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(FILTERS, [], WORKSPACE_ID);
+    expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
+      FILTERS,
+      [],
+      WORKSPACE_ID,
+      DIRECTORY_ID
+    );
     expect(mocks.createSegment).not.toHaveBeenCalled();
   });
 
@@ -428,7 +441,10 @@ describe("POST /api/internal/segments", () => {
     expect(response.status).toBe(201);
     // The connected surveys' names never reach the browser.
     expect((await response.json()).data).toEqual(serialized());
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...createBody(), surveyId: SURVEY_ID });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody(), surveyId: SURVEY_ID },
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
     expect(mocks.queueAuditEvent).toHaveBeenCalledWith(
       expect.objectContaining({
         action: "created",
@@ -450,12 +466,18 @@ describe("POST /api/internal/segments", () => {
   test("makes a segment private unless told otherwise, titled with its survey's id", async () => {
     const { isPrivate: _isPrivate, ...body } = createBody({ title: SURVEY_ID, surveyId: SURVEY_ID });
     expect((await create(body)).status).toBe(201);
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...body, isPrivate: true });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...body, isPrivate: true },
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
   });
 
   test("connects no survey to a shared segment made without one", async () => {
     await create(createBody());
-    expect(mocks.createSegment).toHaveBeenCalledWith({ ...createBody(), surveyId: "" });
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody(), surveyId: "" },
+      { expectedDirectoryId: DIRECTORY_ID }
+    );
   });
 
   test("refuses a survey from another workspace with 422, once the caller may write to both", async () => {
@@ -756,7 +778,8 @@ describe("PATCH /api/internal/segments/{segmentId}", () => {
     expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       expect.anything(),
       storedSegment().filters,
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
     expect(mocks.updateSegment).not.toHaveBeenCalled();
   });
@@ -1080,7 +1103,8 @@ describe("POST /api/internal/segments/{segmentId}/copies", () => {
     expect(mocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       storedSegment().filters,
       [],
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
     expect(mocks.cloneSegment).not.toHaveBeenCalled();
   });

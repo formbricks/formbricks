@@ -30,7 +30,6 @@ import {
   ContactDirectoryMissingError,
   getWorkspaceContactDirectory,
   getWorkspaceContactDirectoryId,
-  requireWorkspaceContactDirectory,
   withWorkspaceDirectory,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -176,14 +175,17 @@ export const getSegmentsByIds = async (
 
 /**
  * ENG-7756: whether any of `segmentIds` is a private segment that shares, or can come to share, a contact
- * directory with the workspace's segments, whichever workspace's survey it targets. A workspace joining a
- * directory brings its directoryless segments with their ids (`adoptDirectorylessRows`, as the one-time
- * directory backfill did), and nothing moves a segment from one directory to another, so that is:
- * - any private segment of the workspace's directory;
- * - any directoryless one of a workspace of its organization (either workspace may join the other's
+ * directory with the segment a write puts in `directoryId`, whichever workspace's survey it targets.
+ * `directoryId` is the directory the write lands in, the one the caller's guard is given (`null`: the
+ * segment stays in a workspace with no directory), so the answer covers exactly what that segment reaches
+ * once stored. A workspace joining a directory brings its directoryless segments with their ids
+ * (`adoptDirectorylessRows`, as the one-time directory backfill did), and nothing moves a segment from one
+ * directory to another, so that is:
+ * - a private segment of the write's directory;
+ * - a directoryless one of a workspace of the same organization (either workspace may join the other's
  *   directory, or both the same one);
- * - while the workspace has no directory, any private segment of its organization's directories (it may
- *   join one, bringing the nesting segment).
+ * - while the write keeps the segment in a workspace with no directory, a private segment of any of its
+ *   organization's directories (the workspace may join one, bringing the nesting segment).
  * A private segment of another directory, or of another organization, is accepted as any unknown id is:
  * survey copy carries such references across directories. Unlike `getSegmentsByIds`, not scoped to what
  * the workspace sees: another workspace's private segment is one survey's targeting all the same. One
@@ -192,6 +194,7 @@ export const getSegmentsByIds = async (
 export const hasReachablePrivateSegment = async (
   segmentIds: string[],
   workspaceId: string,
+  directoryId: string | null,
   client: Prisma.TransactionClient = prisma
 ): Promise<boolean> => {
   validateInputs([segmentIds, z.array(ZId)], [workspaceId, ZId]);
@@ -201,13 +204,10 @@ export const hasReachablePrivateSegment = async (
         id: { in: segmentIds },
         isPrivate: true,
         OR: [
-          { directory: { workspaces: { some: { id: workspaceId } } } },
+          directoryId
+            ? { directoryId }
+            : { directory: { organization: { workspaces: { some: { id: workspaceId } } } } },
           { directoryId: null, workspace: { organization: { workspaces: { some: { id: workspaceId } } } } },
-          {
-            directory: {
-              organization: { workspaces: { some: { id: workspaceId, contactDirectoryId: null } } },
-            },
-          },
         ],
       },
       select: { id: true },
@@ -457,61 +457,70 @@ export const getOtherWorkspaceSurveyIds = async (
  * A survey's private targeting segment: created on its first save, updated on later ones (auto-save may
  * already have made it). ENG-6956: keyed by the survey's id, chosen here (see ZSegmentCreateInput); the
  * caller authorizes `survey.write` on `surveyId`. The update reaches only a private segment no other
- * survey uses. Prisma runs this upsert as a read then a write, so two first saves can race; the one that
- * loses finds the row on its second try. A second clash means another segment holds the title.
+ * survey uses. `createSegment` retries the whole write once, in a fresh transaction, when a concurrent
+ * first save wins the unique key: a clash aborts the transaction it happens in, so the retry can't be here.
+ *
+ * ENG-7756: `directoryId` is the directory the caller's reference guard checked, rather than one read
+ * again here, so the guard and the write can't land in different directories. `client` is the transaction
+ * that holds it (`createSegment`).
  */
-const upsertPrivateSegment = async ({
-  workspaceId,
-  surveyId,
-  description,
-  filters,
-}: Pick<TSegmentCreateInput, "workspaceId" | "surveyId" | "description" | "filters">) => {
-  const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+const upsertPrivateSegment = async (
+  {
+    workspaceId,
+    surveyId,
+    description,
+    filters,
+  }: Pick<TSegmentCreateInput, "workspaceId" | "surveyId" | "description" | "filters">,
+  directoryId: string | null,
+  client: Prisma.TransactionClient = prisma
+) => {
   // ENG-7269: a private segment another segment already nests (data from before that was refused) keeps
   // its filters: changing them would change the audience of every survey on the nesting segment.
-  const existing = await prisma.segment.findUnique({
+  const existing = await client.segment.findUnique({
     where: privateSegmentKey(workspaceId, directoryId, surveyId),
     select: { id: true, isPrivate: true, filters: true },
   });
   if (
     existing?.isPrivate &&
     !isDeepStrictEqual(existing.filters, filters) &&
-    (await isNestedByAnotherSegment(existing.id))
+    (await isNestedByAnotherSegment(existing.id, client))
   ) {
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_ELSEWHERE_MESSAGE);
   }
 
-  const upsert = () =>
-    prisma.segment.upsert({
-      // A shared segment holding the title, or a private one other surveys also use (only possible
-      // through older bugs), is not this survey's to rewrite: the create clashes and the save is refused.
-      where: {
-        ...privateSegmentKey(workspaceId, directoryId, surveyId),
-        isPrivate: true,
-        surveys: { every: { id: surveyId } },
-      },
-      create: {
-        workspaceId,
-        directoryId,
-        title: surveyId,
-        description,
-        isPrivate: true,
-        filters,
-        surveys: { connect: { id: surveyId } },
-      },
-      update: { description, filters, surveys: { connect: { id: surveyId } } },
-      select: selectSegment,
-    });
-
-  try {
-    return await upsert();
-  } catch (error) {
-    if (!isUniqueConstraintError(error)) throw error;
-    return await upsert();
-  }
+  return client.segment.upsert({
+    // A shared segment holding the title, or a private one other surveys also use (only possible
+    // through older bugs), is not this survey's to rewrite: the create clashes and the save is refused.
+    where: {
+      ...privateSegmentKey(workspaceId, directoryId, surveyId),
+      isPrivate: true,
+      surveys: { every: { id: surveyId } },
+    },
+    create: {
+      workspaceId,
+      directoryId,
+      title: surveyId,
+      description,
+      isPrivate: true,
+      filters,
+      surveys: { connect: { id: surveyId } },
+    },
+    update: { description, filters, surveys: { connect: { id: surveyId } } },
+    select: selectSegment,
+  });
 };
 
-export const createSegment = async (segmentCreateInput: TSegmentCreateInput): Promise<TSegment> => {
+/**
+ * ENG-7756: the contact directory `assertNoAddedPrivateSegmentReferences` checked the new segment's filters
+ * against — the directory the segment must therefore land in, so the guard and the write can't read
+ * different ones. `null` while the workspace had none.
+ */
+export type TSegmentCreateOptions = Readonly<{ expectedDirectoryId: string | null }>;
+
+export const createSegment = async (
+  segmentCreateInput: TSegmentCreateInput,
+  { expectedDirectoryId }: TSegmentCreateOptions
+): Promise<TSegment> => {
   validateInputs([segmentCreateInput, ZSegmentCreateInput]);
 
   const { description, filters, isPrivate, surveyId, title, workspaceId } = segmentCreateInput;
@@ -520,25 +529,51 @@ export const createSegment = async (segmentCreateInput: TSegmentCreateInput): Pr
 
   try {
     if (isPrivate) {
-      return transformPrismaSegment(await upsertPrivateSegment(segmentCreateInput));
+      // Pinned to the directory the guard checked: a workspace that joined another one since the check is
+      // refused, and the caller retries with the guard run against the new directory. Checked while the
+      // workspace had none, the guard counted every directory of its organization
+      // (`hasReachablePrivateSegment`), so the write may follow the workspace into one.
+      const write = async () =>
+        expectedDirectoryId
+          ? withWorkspaceDirectory(
+              workspaceId,
+              (tx, directory) => upsertPrivateSegment(segmentCreateInput, directory.id, tx),
+              { expectedDirectoryId }
+            )
+          : upsertPrivateSegment(segmentCreateInput, await getWorkspaceContactDirectoryId(workspaceId));
+
+      // Two first saves of a survey can race the upsert's read then write; the one that loses finds the
+      // row on its second try, in a fresh transaction (a unique clash aborts the one it hit).
+      try {
+        return transformPrismaSegment(await write());
+      } catch (error) {
+        if (!isUniqueConstraintError(error)) throw error;
+        return transformPrismaSegment(await write());
+      }
     }
 
     // A shared segment belongs to the directory, so a workspace with none cannot make one (decision 13).
-    const directory = await requireWorkspaceContactDirectory(workspaceId);
-    await assertTitleIsNotSurveyId(directory.id, workspaceId, title);
-
-    const segment = await prisma.segment.create({
-      data: {
-        workspaceId,
-        directoryId: directory.id,
-        title,
-        description,
-        isPrivate,
-        filters,
-        ...surveyConnect,
+    // Written under the workspace's directory lock, with the directory the guard checked expected: a
+    // workspace that joined another one since is refused rather than written into unchecked.
+    const segment = await withWorkspaceDirectory(
+      workspaceId,
+      async (tx, directory) => {
+        await assertTitleIsNotSurveyId(directory.id, workspaceId, title, tx);
+        return tx.segment.create({
+          data: {
+            workspaceId,
+            directoryId: directory.id,
+            title,
+            description,
+            isPrivate,
+            filters,
+            ...surveyConnect,
+          },
+          select: selectSegment,
+        });
       },
-      select: selectSegment,
-    });
+      expectedDirectoryId === null ? undefined : { expectedDirectoryId }
+    );
 
     return transformPrismaSegment(segment);
   } catch (error) {

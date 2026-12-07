@@ -953,7 +953,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPrivateSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });
@@ -978,7 +979,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPublicSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).not.toHaveBeenCalled();
   });
@@ -1027,7 +1029,8 @@ describe("copySurveyToOtherWorkspace", () => {
     expect(targetingMocks.assertNoAddedPrivateSegmentReferences).toHaveBeenCalledWith(
       surveyWithPublicSegment.segment.filters,
       [],
-      targetWorkspaceId
+      targetWorkspaceId,
+      `dir_${targetWorkspaceId}`
     );
     expect(prisma.survey.create).toHaveBeenCalledWith(
       expect.objectContaining({

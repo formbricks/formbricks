@@ -103,22 +103,28 @@ export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string):
  * survey's own targeting, written by that survey's save with `survey.write` on that survey alone; nested in
  * another segment, that save would change the audience of every survey on the nesting segment.
  *
- * Any private segment that shares, or can come to share, a contact directory with the workspace's segments
+ * Any private segment that shares, or can come to share, a contact directory with the segment being written
  * counts, whichever workspace's survey it targets (`hasReachablePrivateSegment`, ENG-7756). Only references
  * the write adds are checked, against `storedFilters` (the tree being replaced, or none for a new one), so a
  * tree that already holds such a reference stays saveable. Takes a raw tree: the survey draft path checks
  * one that can fail the schema. One query for every added reference.
  *
- * Read before the write, not in its transaction, and no race lets a reference through: a shared segment is
- * never made private (`assertPrivateSegmentKeepsOwnSurvey`), a private segment is only ever made with a new
- * id, and the only way one enters a directory (a directoryless workspace joining it) is already counted.
- * So an id that passed can't name a private segment the nesting segment can reach by the time it lands.
+ * `directoryId` is the directory the write lands in (`null`: the segment stays in a workspace with no
+ * directory), so the guard and the write can't read different directories: every caller passes the one its
+ * write uses, and every create writes that directory rather than reading it again. Read before the write,
+ * not in its transaction, and no race lets a reference through: a segment's directory never changes except
+ * by the adopting write the guard counts, a shared segment is never made private
+ * (`assertPrivateSegmentKeepsOwnSurvey`), a private segment is only ever made with a fresh id, and the
+ * segment service takes the workspace's directory lock with the directory the guard checked expected, so a
+ * workspace that joined another one since is refused rather than written unchecked. So an id that passed
+ * can't name a private segment the nesting segment can reach by the time it lands.
  * @throws {InvalidInputError} When an added reference names a private segment
  */
 export const assertNoAddedPrivateSegmentReferences = async (
   filters: unknown,
   storedFilters: unknown,
   workspaceId: string,
+  directoryId: string | null,
   client?: Prisma.TransactionClient
 ): Promise<void> => {
   const stored = collectNestedSegmentIds(storedFilters);
@@ -130,7 +136,7 @@ export const assertNoAddedPrivateSegmentReferences = async (
 
   // ENG-7756: not only the private segments the workspace sees: another workspace's is its survey's
   // targeting all the same. The refusal doesn't say whose segment it is.
-  if (await hasReachablePrivateSegment(added, workspaceId, client)) {
+  if (await hasReachablePrivateSegment(added, workspaceId, directoryId, client)) {
     throw new InvalidInputError(PRIVATE_SEGMENT_NESTED_MESSAGE);
   }
 };

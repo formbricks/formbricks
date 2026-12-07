@@ -28,6 +28,7 @@ const attributeFilters = (value: string): TBaseFilters => [
 ];
 
 let workspaceId: string;
+let directoryId: string;
 let victimSurveyId: string;
 let attackerSurveyId: string;
 
@@ -44,6 +45,9 @@ const sharedInput = (title: string, surveyId: string, email: string): TSegmentCr
   isPrivate: false,
 });
 
+/** ENG-7756: a create writes into the directory its reference guard checked, so it is passed here. */
+const createFor = (input: TSegmentCreateInput) => createSegment(input, { expectedDirectoryId: directoryId });
+
 const segmentOf = (title: string) =>
   prisma.segment.findUniqueOrThrow({
     where: { workspaceId_title: { workspaceId, title } },
@@ -56,7 +60,10 @@ beforeEach(async () => {
   await resetDb();
   const organization = await prisma.organization.create({ data: { name: "ENG-6956 Org" } });
   // Segments belong to the workspace's contact directory (ENG-7496).
-  ({ workspaceId } = await createWorkspaceWithContactDirectory(organization.id, "ENG-6956 Workspace"));
+  ({ workspaceId, directoryId } = await createWorkspaceWithContactDirectory(
+    organization.id,
+    "ENG-6956 Workspace"
+  ));
 
   const createSurvey = async (name: string) =>
     (
@@ -83,7 +90,7 @@ beforeEach(async () => {
 describe("createSegment private segments (ENG-6956)", () => {
   test("a private segment titled with another survey's id is refused and the victim's segment is untouched", async () => {
     await expect(
-      createSegment(privateInput(victimSurveyId, attackerSurveyId, "attacker@example.com"))
+      createFor(privateInput(victimSurveyId, attackerSurveyId, "attacker@example.com"))
     ).rejects.toBeInstanceOf(ValidationError);
 
     const victim = await segmentOf(victimSurveyId);
@@ -100,9 +107,9 @@ describe("createSegment private segments (ENG-6956)", () => {
   });
 
   test("a survey still creates, then saves again, its own private segment", async () => {
-    const first = await createSegment(privateInput(attackerSurveyId, attackerSurveyId, "one@example.com"));
+    const first = await createFor(privateInput(attackerSurveyId, attackerSurveyId, "one@example.com"));
     // Auto-save made the segment before publish, so the second write has to update it.
-    const second = await createSegment(privateInput(attackerSurveyId, attackerSurveyId, "two@example.com"));
+    const second = await createFor(privateInput(attackerSurveyId, attackerSurveyId, "two@example.com"));
 
     expect(second.id).toBe(first.id);
     expect((await segmentOf(attackerSurveyId)).filters).toEqual([
@@ -116,7 +123,7 @@ describe("createSegment private segments (ENG-6956)", () => {
       data: { title: attackerSurveyId, isPrivate: true, filters: [], workspaceId },
     });
 
-    const saved = await createSegment(privateInput(attackerSurveyId, attackerSurveyId, "own@example.com"));
+    const saved = await createFor(privateInput(attackerSurveyId, attackerSurveyId, "own@example.com"));
 
     expect(saved.id).toBe(orphan.id);
     expect(saved.surveys).toEqual([attackerSurveyId]);
@@ -135,7 +142,7 @@ describe("createSegment private segments (ENG-6956)", () => {
     });
 
     await expect(
-      createSegment(privateInput(attackerSurveyId, attackerSurveyId, "attacker@example.com"))
+      createFor(privateInput(attackerSurveyId, attackerSurveyId, "attacker@example.com"))
     ).rejects.toThrow(
       new InvalidInputError("A segment with this title already exists in this contact directory")
     );
@@ -159,7 +166,7 @@ describe("createSegment private segments (ENG-6956)", () => {
     });
 
     await expect(
-      createSegment(privateInput(attackerSurveyId, attackerSurveyId, "overwrite@example.com"))
+      createFor(privateInput(attackerSurveyId, attackerSurveyId, "overwrite@example.com"))
     ).rejects.toThrow(
       new InvalidInputError("A segment with this title already exists in this contact directory")
     );
@@ -173,7 +180,7 @@ describe("createSegment private segments (ENG-6956)", () => {
 describe("shared segment titles (ENG-6956)", () => {
   test("a shared segment cannot be created with a survey's id as its title", async () => {
     // The attacker's survey has no segment yet, so only the survey-id guard can refuse this title.
-    await expect(createSegment(sharedInput(attackerSurveyId, "", "squat@example.com"))).rejects.toThrow(
+    await expect(createFor(sharedInput(attackerSurveyId, "", "squat@example.com"))).rejects.toThrow(
       new InvalidInputError("A segment cannot be titled with the id of a survey")
     );
 
@@ -182,15 +189,15 @@ describe("shared segment titles (ENG-6956)", () => {
 
   test("a shared segment can still be created with an ordinary title, from the segments page or a survey", async () => {
     // The segments page sends no survey; Save as new segment in the survey editor sends its survey.
-    const fromSegmentsPage = await createSegment(sharedInput("Power users", "", "power@example.com"));
-    const fromSurvey = await createSegment(sharedInput("Loyal users", attackerSurveyId, "loyal@example.com"));
+    const fromSegmentsPage = await createFor(sharedInput("Power users", "", "power@example.com"));
+    const fromSurvey = await createFor(sharedInput("Loyal users", attackerSurveyId, "loyal@example.com"));
 
     expect(fromSegmentsPage).toMatchObject({ title: "Power users", isPrivate: false, surveys: [] });
     expect(fromSurvey).toMatchObject({ title: "Loyal users", isPrivate: false, surveys: [attackerSurveyId] });
   });
 
   test("a shared segment cannot be renamed to a survey's id, but can be renamed otherwise", async () => {
-    const shared = await createSegment(sharedInput("Power users", "", "power@example.com"));
+    const shared = await createFor(sharedInput("Power users", "", "power@example.com"));
 
     // The attacker's survey has no segment yet, so only the survey-id guard can refuse this title.
     await expect(updateSegment(shared.id, { title: attackerSurveyId })).rejects.toThrow(

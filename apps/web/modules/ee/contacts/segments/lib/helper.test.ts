@@ -905,6 +905,7 @@ describe("survey ids of a shared segment edited from another workspace (decision
 
 describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
   const WORKSPACE_ID = "clworkspace00000000000001";
+  const DIRECTORY_ID = "cldirectory0000000000001";
   const PRIVATE = "clprivatesegment000000001";
   const SHARED = "clsharedsegment0000000001";
   const segmentReference = (segmentId: string) => ({
@@ -921,16 +922,21 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], [], WORKSPACE_ID, DIRECTORY_ID)
     ).rejects.toThrow(new InvalidInputError("A segment filter can't use a survey's own targeting segment"));
-    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([PRIVATE], WORKSPACE_ID, DIRECTORY_ID, undefined);
   });
 
   test("counts a malformed node the database would count as a nesting", async () => {
     vi.mocked(hasReachablePrivateSegment).mockResolvedValue(true);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([{ type: "segment", segmentId: PRIVATE }], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences(
+        [{ type: "segment", segmentId: PRIVATE }],
+        [],
+        WORKSPACE_ID,
+        DIRECTORY_ID
+      )
     ).rejects.toThrow(InvalidInputError);
   });
 
@@ -938,7 +944,7 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     vi.mocked(hasReachablePrivateSegment).mockResolvedValue(false);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(SHARED)], [], WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(SHARED)], [], WORKSPACE_ID, DIRECTORY_ID)
     ).resolves.toBeUndefined();
   });
 
@@ -946,7 +952,7 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     const stored = [{ id: "group", connector: null, resource: [segmentReference(PRIVATE)] }];
 
     await expect(
-      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], stored, WORKSPACE_ID)
+      assertNoAddedPrivateSegmentReferences([segmentReference(PRIVATE)], stored, WORKSPACE_ID, DIRECTORY_ID)
     ).resolves.toBeUndefined();
     expect(hasReachablePrivateSegment).not.toHaveBeenCalled();
   });
@@ -957,10 +963,11 @@ describe("assertNoAddedPrivateSegmentReferences (ENG-7269)", () => {
     await assertNoAddedPrivateSegmentReferences(
       [segmentReference(PRIVATE), segmentReference(SHARED), segmentReference("not an id")],
       [segmentReference(PRIVATE)],
-      WORKSPACE_ID
+      WORKSPACE_ID,
+      DIRECTORY_ID
     );
     expect(hasReachablePrivateSegment).toHaveBeenCalledTimes(1);
-    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, undefined);
+    expect(hasReachablePrivateSegment).toHaveBeenCalledWith([SHARED], WORKSPACE_ID, DIRECTORY_ID, undefined);
   });
 });
 

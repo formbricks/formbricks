@@ -711,10 +711,14 @@ const assertAppTargetingFiltersAllowed = async (
     // recursion must be refused before `saveAppSurveySegment` writes the tree it takes on.
     await checkReferencedSegmentsForRecursion(referenced, segment.id, currentSurvey.workspaceId);
     if (isDeepStrictEqual(filters, currentSurvey.segment.filters ?? [])) return;
+    // ENG-7756: the segment keeps the directory it is stored in (this write only replaces its filters).
+    // While the workspace is on that directory this is it; if the workspace moved to another one since, the
+    // write's own `workspaceId` filter matches no row, so the guard against the workspace's is enough.
     await assertNoAddedPrivateSegmentReferences(
       filters,
       currentSurvey.segment.filters ?? [],
-      currentSurvey.workspaceId
+      currentSurvey.workspaceId,
+      await getWorkspaceContactDirectoryId(currentSurvey.workspaceId)
     );
     await assertContactsLicence(currentSurvey.workspaceId);
   }
@@ -1891,8 +1895,15 @@ export const createSurvey = async (
     const segmentDirectoryId = await getWorkspaceContactDirectoryId(parsedWorkspaceId);
     assertNoSegmentFiltersWithoutDirectory(segmentDirectoryId, privateSegmentFilters);
     await assertCreateTargetingVisible(parsedWorkspaceId, segment, privateSegmentFilters, targetingActor, db);
-    // ENG-7269: the new survey's own targeting may not nest another survey's private segment.
-    await assertNoAddedPrivateSegmentReferences(privateSegmentFilters, [], parsedWorkspaceId, db);
+    // ENG-7269: the new survey's own targeting may not nest another survey's private segment. ENG-7756: the
+    // private segment is written into `segmentDirectoryId`, so the guard counts that directory's.
+    await assertNoAddedPrivateSegmentReferences(
+      privateSegmentFilters,
+      [],
+      parsedWorkspaceId,
+      segmentDirectoryId,
+      db
+    );
 
     // ENG-1839: `existing` is empty because a create authors every name fresh — there is nothing to
     // grandfather yet. Covers templates, `POST /api/v1/management/surveys` and the v3 create route.

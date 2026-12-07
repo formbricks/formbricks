@@ -15,6 +15,7 @@ import {
 } from "@/integration/contact-directory-fixture";
 import { sessionOf } from "@/integration/dashboards-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   PRIVATE_SEGMENT_NESTED_MESSAGE,
   assertNoAddedPrivateSegmentReferences,
@@ -123,13 +124,11 @@ const surveyWithPrivateSegment = async (workspaceId: string) => {
     data: { name: "Survey", type: "app", status: "inProgress", workspaceId },
     select: { id: true },
   });
-  const segment = await createSegment({
-    workspaceId,
-    title: survey.id,
-    isPrivate: true,
-    filters: attribute("pro"),
-    surveyId: survey.id,
-  });
+  const segment = await createSegment(
+    { workspaceId, title: survey.id, isPrivate: true, filters: attribute("pro"), surveyId: survey.id },
+    // No guard checks this fixture's filters; the directory it writes into is the workspace's own.
+    { expectedDirectoryId: await getWorkspaceContactDirectoryId(workspaceId) }
+  );
   return { surveyId: survey.id, segmentId: segment.id };
 };
 
@@ -234,14 +233,15 @@ describe("ENG-7756: nesting another workspace's private segment through the inte
 });
 
 describe("ENG-7756: which private segments the guard counts", () => {
-  const refuses = (segmentId: string, workspaceId: string) =>
-    expect(assertNoAddedPrivateSegmentReferences(nesting(segmentId), [], workspaceId)).rejects.toThrow(
-      PRIVATE_SEGMENT_NESTED_MESSAGE
-    );
+  // `directoryId` is the one the write lands in: D for a workspace on it, none for C.
+  const refuses = (segmentId: string, workspaceId: string, directoryId: string | null) =>
+    expect(
+      assertNoAddedPrivateSegmentReferences(nesting(segmentId), [], workspaceId, directoryId)
+    ).rejects.toThrow(PRIVATE_SEGMENT_NESTED_MESSAGE);
 
   test("a workspace with no directory may not nest a private segment of a directory", async () => {
     // It would bring the nesting segment into D with its id on joining D.
-    await refuses(ids.privateB, ids.workspaceC);
+    await refuses(ids.privateB, ids.workspaceC, null);
   });
 
   test("a private segment left in the directory with no workspace of origin still counts", async () => {
@@ -257,7 +257,7 @@ describe("ENG-7756: which private segments the guard counts", () => {
       select: { id: true },
     });
 
-    await refuses(orphan.id, ids.workspaceA);
+    await refuses(orphan.id, ids.workspaceA, ids.directory);
   });
 
   test("a private segment of another directory is accepted, as it can never reach D", async () => {
@@ -266,7 +266,7 @@ describe("ENG-7756: which private segments the guard counts", () => {
     const { segmentId: privateE } = await surveyWithPrivateSegment(workspaceE);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences(nesting(privateE), [], ids.workspaceA)
+      assertNoAddedPrivateSegmentReferences(nesting(privateE), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
   });
 
@@ -276,14 +276,14 @@ describe("ENG-7756: which private segments the guard counts", () => {
     const { segmentId: otherPrivate } = await surveyWithPrivateSegment(otherWorkspace);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA)
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
     await expect(
-      assertNoAddedPrivateSegmentReferences(nesting(createId()), [], ids.workspaceA)
+      assertNoAddedPrivateSegmentReferences(nesting(createId()), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
     // Nor from a workspace with no directory: it only ever joins a directory of its own organization.
     await expect(
-      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceC)
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceC, null)
     ).resolves.toBeUndefined();
   });
 
@@ -298,7 +298,7 @@ describe("ENG-7756: which private segments the guard counts", () => {
     const { segmentId: otherPrivate } = await surveyWithPrivateSegment(otherWorkspace);
 
     await expect(
-      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA)
+      assertNoAddedPrivateSegmentReferences(nesting(otherPrivate), [], ids.workspaceA, ids.directory)
     ).resolves.toBeUndefined();
   });
 });

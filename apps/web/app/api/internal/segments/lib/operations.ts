@@ -28,6 +28,7 @@ import {
   CONTACT_DIRECTORY_MISSING_MESSAGE,
   ContactDirectoryMissingError,
   getWorkspaceContactDirectory,
+  getWorkspaceContactDirectoryId,
 } from "@/modules/ee/contacts/lib/contact-directory";
 import {
   assertCanTargetWithSegment,
@@ -48,6 +49,7 @@ import {
   SegmentSurveysChangedError,
 } from "@/modules/ee/contacts/segments/lib/segment-errors";
 import {
+  type TSegmentWithDirectory,
   cloneSegment,
   createSegment,
   deleteSegment,
@@ -253,6 +255,10 @@ export async function createSegmentOperation({
 
   let segment: TSegment;
   try {
+    // ENG-7756: read once, before the private-segment guard, and handed to both the guard and the create:
+    // the segment is written into the directory the guard checked, or refused if the workspace moved on.
+    const directoryId = await getWorkspaceContactDirectoryId(workspaceId);
+
     // As for an edit, a survey id copied from a segment the workspace reaches may name another workspace's
     // survey on the directory ("Save as new segment"); every other id must be the caller's to see.
     await assertNewSegmentSurveyInteractionSurveyIds(
@@ -267,9 +273,12 @@ export async function createSegmentOperation({
       await resolveSurveyActorContext({ type: "user", id: userId }, organizationId)
     );
 
-    await assertNoAddedPrivateSegmentReferences(body.filters, [], workspaceId);
+    await assertNoAddedPrivateSegmentReferences(body.filters, [], workspaceId, directoryId);
 
-    segment = await createSegment({ ...body, surveyId: body.surveyId ?? "" });
+    segment = await createSegment(
+      { ...body, surveyId: body.surveyId ?? "" },
+      { expectedDirectoryId: directoryId }
+    );
   } catch (error) {
     if (isSegmentTitleTaken(error)) return segmentTitleTaken(context);
     return refusalOrThrow(error, context);
@@ -320,7 +329,7 @@ export async function updateSegmentOperation({
   if (access instanceof Response) return access;
   const { userId } = access;
 
-  let oldObject: TSegment;
+  let oldObject: TSegmentWithDirectory;
   try {
     oldObject = await getSegmentInWorkspace(segmentId, workspaceId);
   } catch (error) {
@@ -380,6 +389,7 @@ export async function updateSegmentOperation({
             filters: await prepareEditedFilters(sentFilters, oldObject, {
               segmentId,
               workspaceId,
+              directoryId: oldObject.directoryId,
               actor,
               visibleSurveyWhere,
             }),
@@ -426,15 +436,17 @@ export async function updateSegmentOperation({
  */
 async function prepareEditedFilters(
   filters: NonNullable<TSegmentUpdateBody["filters"]>,
-  oldObject: TSegment,
+  oldObject: TSegmentWithDirectory,
   {
     segmentId,
     workspaceId,
+    directoryId,
     actor,
     visibleSurveyWhere,
   }: {
     segmentId: string;
     workspaceId: string;
+    directoryId: string | null;
     actor: Awaited<ReturnType<typeof resolveSurveyActorContext>>;
     visibleSurveyWhere: Awaited<ReturnType<typeof getUserVisibleSurveyWhere>>;
   }
@@ -452,7 +464,14 @@ async function prepareEditedFilters(
     throw new InvalidInputError(invalidFiltersMessage(parsedFilters.error.issues));
   }
   await checkForRecursiveSegmentFilter(parsedFilters.data, segmentId, workspaceId);
-  await assertNoAddedPrivateSegmentReferences(parsedFilters.data, oldObject.filters, workspaceId);
+  // ENG-7756: the segment's own directory, which an update never changes, so the guard stays true however
+  // the workspace's own directory moves before the write.
+  await assertNoAddedPrivateSegmentReferences(
+    parsedFilters.data,
+    oldObject.filters,
+    workspaceId,
+    directoryId
+  );
   return parsedFilters.data;
 }
 
@@ -514,7 +533,9 @@ export async function copySegmentOperation({
   try {
     // The copy writes the source's filters as a new tree, so a private segment they name is a reference it adds.
     const source = await getSegmentInWorkspace(segmentId, access.workspaceId);
-    await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId);
+    // ENG-7756: the copy lands in the source's directory, and `cloneSegment` refuses to write there once
+    // the workspace has left it, so the guard checks the directory the copy would reach.
+    await assertNoAddedPrivateSegmentReferences(source.filters, [], access.workspaceId, source.directoryId);
     copy = await cloneSegment(segmentId, surveyId, access.workspaceId);
   } catch (error) {
     return refusalOrThrow(error, context);
