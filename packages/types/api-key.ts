@@ -9,7 +9,7 @@ export enum OrganizationAccessType {
  * The organization-level permissions an API key can hold, each with its own read and write flag.
  *
  * - `accessControl`: members, invites, teams and workspace-team access.
- * - `contactDirectories`: the organization's contact directories themselves (ADR 0065), never the
+ * - `contactDirectories`: the organization's contact directories themselves (ADR 0069), never the
  *   contacts in them, which follow the key's workspace permissions.
  */
 export enum OrganizationAccess {

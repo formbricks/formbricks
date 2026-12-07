@@ -18,7 +18,7 @@ import type { TV3AuditLog } from "@/app/api/v3/lib/types";
 import { outcomeOf, sessionOf } from "@/integration/dashboards-fixture";
 
 /**
- * Archiving and restoring a contact directory through v3 (ENG-7746, ADR 0065).
+ * Archiving and restoring a contact directory through v3 (ENG-7746, ADR 0069).
  *
  * Against real PostgreSQL and SpiceDB, called the way the routes and the MCP tools call them. The rules are
  * the contact directory service's; these prove the v3 layer reaches them with the right caller and answers

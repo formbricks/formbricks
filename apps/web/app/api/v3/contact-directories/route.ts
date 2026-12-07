@@ -1,6 +1,6 @@
 /**
  * /api/v3/contact-directories — list (GET) and create (POST) the organization's contact directories
- * (ADR 0065).
+ * (ADR 0069).
  *
  * Thin adapters: the orchestration lives in the operations, which the MCP `list_contact_directories` and
  * `create_contact_directory` tools call too.

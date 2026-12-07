@@ -17,7 +17,7 @@ export type TV3ContactListPage = {
   meta: { limit: number; nextCursor: string | null; totalCount: number | null };
 };
 
-/** The path of a contact directory's contents (ADR 0065): contacts, attribute keys, segments. */
+/** The path of a contact directory's contents (ADR 0069): contacts, attribute keys, segments. */
 export const contactDirectoryContentsPath = (contactDirectoryId: string, resource: string): string =>
   `/api/v3/contact-directories/${encodeURIComponent(contactDirectoryId)}/${resource}`;
 

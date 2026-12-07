@@ -59,7 +59,7 @@ const CONTACT_DIRECTORY_ACTIONS: Record<TV3OrganizationAccessLevel, TOrganizatio
 };
 
 /**
- * The organization's contact directories themselves (ADR 0065): never the contacts in them, which follow
+ * The organization's contact directories themselves (ADR 0069): never the contacts in them, which follow
  * workspace permissions. One decision for both callers: an Owner or Manager session, or an API key of this
  * organization with Contact directories read (`read`) or write (`write`). An MCP grant reaches it only
  * when it selects the whole organization (`mcp_reach`, ADR 0042). Answers like

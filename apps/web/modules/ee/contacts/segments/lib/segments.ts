@@ -95,7 +95,7 @@ export const selectSegmentForWorkspace = (workspaceId: string, visibleSurveyWher
   }) satisfies Prisma.SegmentSelect;
 
 /**
- * The same, for a read through a contact directory (ADR 0065): the segment's surveys are those of the
+ * The same, for a read through a contact directory (ADR 0069): the segment's surveys are those of the
  * linked workspaces the caller can read, through the viewer's visibility clause. Other workspaces'
  * surveys never leave the server.
  */

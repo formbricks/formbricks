@@ -23,7 +23,7 @@ import { resetDb } from "@/integration/reset-db";
 
 /**
  * Seeding and request helpers shared by the `key-operations.*.integration.test.ts` files: the v3 single
- * attribute key operations (ENG-7746, ADR 0065) against real PostgreSQL and SpiceDB, called the way the
+ * attribute key operations (ENG-7746, ADR 0069) against real PostgreSQL and SpiceDB, called the way the
  * routes and the MCP tools call them.
  *
  * Layout: workspaces A and B share directory D; C has directory F of its own; the foreign organization has

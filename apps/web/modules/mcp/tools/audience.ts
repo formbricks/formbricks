@@ -29,7 +29,7 @@ import { READ_ANNOTATIONS, toolContext } from "./tool-context";
  * Every tool is a thin adapter: it maps its input onto the operation's query and relays the answer. The
  * operation owns the access check and the contacts entitlement, so an agent reaches exactly what an API
  * key reaches over HTTP. Contacts, attribute keys and values, and segments are a contact directory's
- * contents (ADR 0065): the tools take its `contactDirectoryId`, and read on any workspace linked to the
+ * contents (ADR 0069): the tools take its `contactDirectoryId`, and read on any workspace linked to the
  * directory reaches them. Action classes stay per workspace.
  *
  * Gated on the Audience permissions, capped by `audience:read`: contacts are personal data, so a client

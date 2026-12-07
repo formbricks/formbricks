@@ -33,7 +33,7 @@ const ATTRIBUTES_PER_PAGE = 50;
 interface AttributesTableProps {
   isReadOnly: boolean;
   workspaceId: string;
-  /** The workspace's contact directory, whose attribute keys the table lists (ADR 0065). */
+  /** The workspace's contact directory, whose attribute keys the table lists (ADR 0069). */
   contactDirectoryId: string;
   locale: TUserLocale;
   /** Set when other workspaces use this directory too: deleting a key reaches them as well. */

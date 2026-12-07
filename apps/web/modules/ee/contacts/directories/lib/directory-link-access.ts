@@ -1,7 +1,7 @@
 import { ContactDirectoryContentsNotWritableError } from "./directory-errors";
 
 /**
- * Who may link a workspace into a contact directory (ENG-7746, ADR 0065). A link gives write on the
+ * Who may link a workspace into a contact directory (ENG-7746, ADR 0069). A link gives write on the
  * directory's contents through the new workspace, so it needs a permission that already covers them.
  */
 

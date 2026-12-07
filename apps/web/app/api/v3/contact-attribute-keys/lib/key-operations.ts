@@ -36,7 +36,7 @@ import type { TV3CreateContactAttributeKeyBody, TV3PatchContactAttributeKeyBody 
 
 /**
  * The v3 single attribute key operations (ENG-7746): read, create, update and delete one attribute key of
- * a contact directory (ADR 0065). The REST routes and the MCP tools both call them, so every outcome is a
+ * a contact directory (ADR 0069). The REST routes and the MCP tools both call them, so every outcome is a
  * `Response`.
  *
  * Order, for every operation: the directory-contents gate (read or write on any workspace linked to the

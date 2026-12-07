@@ -36,7 +36,7 @@ type TListV3WorkspacesParams = {
 /**
  * Minimal DTO — never return the raw Workspace entity (no config/env/styling internals). `contactDirectoryId`
  * is the contact directory the workspace uses, or null: how a caller with only workspace permissions finds
- * its contacts (ADR 0065).
+ * its contacts (ADR 0069).
  */
 type TV3WorkspaceListItem = {
   id: string;

@@ -12,7 +12,7 @@ import type { TV3Authentication } from "./types";
 
 /**
  * The one gate for a contact directory's contents (contacts, attribute keys and values, segments) under
- * `/api/v3/contact-directories/{contactDirectoryId}/…` (ADR 0065). Every content operation calls it,
+ * `/api/v3/contact-directories/{contactDirectoryId}/…` (ADR 0069). Every content operation calls it,
  * REST and MCP alike.
  *
  * Contents follow workspace permissions, as in the app: `read` (or `write`) on **any** workspace linked

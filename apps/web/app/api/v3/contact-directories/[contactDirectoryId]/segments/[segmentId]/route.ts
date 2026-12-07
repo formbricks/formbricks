@@ -1,6 +1,6 @@
 /**
  * /api/v3/contact-directories/{contactDirectoryId}/segments/{segmentId} — read (GET), change (PATCH) and
- * delete (DELETE) one shared segment of a contact directory (ADR 0065). Read or write on any workspace
+ * delete (DELETE) one shared segment of a contact directory (ADR 0069). Read or write on any workspace
  * linked to the directory, Contacts-licence gated (the app's advanced-targeting licence). An unknown
  * directory, one the caller can't reach, a segment of another directory and a survey's own private
  * segment all answer 403.

@@ -24,7 +24,7 @@ import { queueAuditEvent } from "@/modules/ee/audit-logs/lib/handler";
 
 /**
  * Linking a workspace into a directory with no workspaces that still holds contents (ENG-7746, ADR 0063,
- * ADR 0065). Unlinking and archiving keep a directory's contacts, custom attribute keys and shared
+ * ADR 0069). Unlinking and archiving keep a directory's contacts, custom attribute keys and shared
  * segments, so such a directory isn't empty: linking a workspace into it gives write on all of them
  * through that workspace. Only access covering the whole organization may: organization manage for a
  * session, write on every workspace of the organization for an API key.

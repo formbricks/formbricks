@@ -24,7 +24,7 @@ import {
 const WORKSPACE_RELATION_NAMES = Object.values(WORKSPACE_RELATIONS);
 
 /**
- * The Contact directories relations are new in 6.3 (ADR 0065). Until the release's schema is applied,
+ * The Contact directories relations are new in 6.3 (ADR 0069). Until the release's schema is applied,
  * SpiceDB refuses any write or delete that names one, and a refused batch is refused whole, so they go
  * in calls of their own: a key's parent, Access control and workspace relations always land. No key can
  * hold a relation the schema lacks, so there is nothing to remove then either, and the backfill run by

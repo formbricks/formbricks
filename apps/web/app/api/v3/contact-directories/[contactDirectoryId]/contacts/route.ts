@@ -1,5 +1,5 @@
 /**
- * GET /api/v3/contact-directories/{contactDirectoryId}/contacts — the directory's contacts (ADR 0065),
+ * GET /api/v3/contact-directories/{contactDirectoryId}/contacts — the directory's contacts (ADR 0069),
  * filtered, searched, sorted and counted on the server. Read on any workspace linked to the directory;
  * Contacts-licence gated. An unknown directory, or one the caller can't reach, answers 403.
  *

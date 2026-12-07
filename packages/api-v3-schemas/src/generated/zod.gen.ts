@@ -1694,7 +1694,7 @@ export const zCreativeStats = z.strictObject({
 export type CreativeStatsZodType = z.infer<typeof zCreativeStats>;
 
 /**
- * A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0065). The resource describes the directory itself and never carries its contacts, only how many it holds.
+ * A contact directory: the shared set of contacts, attribute keys and segments that every workspace linked to it uses (ADR 0069). The resource describes the directory itself and never carries its contacts, only how many it holds.
  */
 export const zContactDirectoryResource = z.strictObject({
   id: z.cuid2(),

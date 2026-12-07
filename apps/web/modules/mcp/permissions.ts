@@ -100,7 +100,7 @@ export const MCP_PERMISSIONS = {
     scopeFamily: "organization",
     levels: READ_ONLY,
   },
-  // ENG-7746 (ADR 0065): the organization's contact directories themselves, never their contacts. Only
+  // ENG-7746 (ADR 0069): the organization's contact directories themselves, never their contacts. Only
   // for grants that select whole organizations (`MCP_WHOLE_ORGANIZATION_PERMISSIONS`). Write (create,
   // rename, archive, restore) is the first write in the family, behind `organization:write` and its
   // ADR-0040 migrations.

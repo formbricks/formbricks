@@ -28,7 +28,7 @@ const resolveWholeOrganization = async (
 };
 
 /**
- * What a v3 link checks the caller's contents write against (ENG-7746, ADR 0065,
+ * What a v3 link checks the caller's contents write against (ENG-7746, ADR 0069,
  * `assertMayLinkInto`): the organization's workspaces the caller writes, an MCP grant's reach applied, and
  * whether its access covers the whole organization. Read before the link's transaction, in parallel; the
  * link judges them against the directory as its lock shows it.

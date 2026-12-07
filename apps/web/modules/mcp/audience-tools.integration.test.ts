@@ -139,7 +139,7 @@ const setGrant = (setup: TSetup, permissions: TMcpGrantPermissions) =>
 
 /**
  * Every Audience tool, the arguments it is called with, and the permission the grant must give. Action
- * classes are per workspace; the rest are the contact directory's contents (ADR 0065).
+ * classes are per workspace; the rest are the contact directory's contents (ADR 0069).
  */
 const TOOLS = [
   { tool: "list_contacts", args: {}, permission: "contacts", needs: "Contacts: Read" },

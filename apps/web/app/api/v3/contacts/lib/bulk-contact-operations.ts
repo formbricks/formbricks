@@ -29,7 +29,7 @@ import { V3_CONTACTS_BULK_MAX_ROWS } from "./limits";
 import type { TV3BulkUpsertContactsBody } from "./write-schemas";
 
 /**
- * The v3 bulk contact upsert (ADR 0065), split from the single-contact operations
+ * The v3 bulk contact upsert (ADR 0069), split from the single-contact operations
  * (`contact-operations.ts`): the same gate, budget and failure mapping, for up to
  * `V3_CONTACTS_BULK_MAX_ROWS` rows in one call.
  */

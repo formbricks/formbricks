@@ -19,7 +19,7 @@ import { outcomeOf } from "@/integration/dashboards-fixture";
 import { waitForBlockOn } from "@/integration/postgres-locks";
 
 /**
- * Deleting a segment and listing segments through the v3 operations (ENG-7746, ADR 0065), against real PostgreSQL and SpiceDB.
+ * Deleting a segment and listing segments through the v3 operations (ENG-7746, ADR 0069), against real PostgreSQL and SpiceDB.
  * Seeding and helpers: `__fixtures__/segment-operations-integration.ts`.
  */
 
