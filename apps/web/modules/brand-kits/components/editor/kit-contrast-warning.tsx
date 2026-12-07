@@ -99,12 +99,13 @@ export const KitContrastWarning = ({ warnings, onSelect, onAdjust }: Readonly<Ki
         <ul className="space-y-0.5">
           {warnings.map((warning) => (
             <li key={`${warning.key}-${warning.appearance}-${warning.against}`}>
-              <button
+              <Button
                 type="button"
-                className="rounded-sm underline underline-offset-2 hover:text-amber-900 focus-visible:ring-2 focus-visible:ring-amber-500 focus-visible:outline-hidden"
+                variant="link"
+                className="inline h-auto rounded-sm p-0 text-left text-xs font-normal whitespace-normal text-inherit underline underline-offset-2 hover:text-amber-900 focus-visible:ring-amber-500 focus-visible:ring-offset-0"
                 onClick={() => onSelect(warning)}>
                 {getEntryLabel(warning)}
-              </button>{" "}
+              </Button>{" "}
               <span className="tabular-nums">
                 {t("workspace.settings.brand_kits.editor.contrast_ratio", {
                   ratio: warning.ratio.toFixed(1),

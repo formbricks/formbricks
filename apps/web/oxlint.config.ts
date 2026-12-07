@@ -68,7 +68,10 @@ const noDirectProcessEnv = [
  * A file that has to hold a raw control goes into RAW_CONTROL_FILES with its reason. An inline disable
  * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
  */
-const RAW_CONTROL_FILES: string[] = [];
+const RAW_CONTROL_FILES: string[] = [
+  // A hidden file input the Replace button opens; FileDropZone is a drop target only and FileInput brings its own preview and upload.
+  "modules/brand-kits/components/editor/kit-image-input.tsx",
+];
 
 const SHARED_UI_COMPONENTS = {
   button: "`Button` (@/modules/ui/components/button)",
