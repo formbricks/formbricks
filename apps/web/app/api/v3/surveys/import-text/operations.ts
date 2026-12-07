@@ -236,7 +236,14 @@ export async function importV3SurveyText({
     );
   }
 
-  const slot = surveyImportConcurrency.tryAcquire(getV3RateLimitPrincipal(authentication) ?? undefined);
+  // A signed-in caller holds a per-user share, the same key the editor's upload route uses, so one
+  // person cannot import twice over. An API key's share is its organization's, not the key's own: a
+  // principal that mints several keys would otherwise take every slot in the pool the editor's uploads
+  // share and starve other tenants on this pod (ENG-7264 security review).
+  const signedIn = authentication && "user" in authentication && Boolean(authentication.user?.id);
+  const slot = surveyImportConcurrency.tryAcquire(
+    signedIn ? (getV3RateLimitPrincipal(authentication) ?? undefined) : `organization:${organizationId}`
+  );
   if (!slot.ok) {
     return slot.reason === "per_key"
       ? problemConcurrencyLimitReached(requestId, SURVEY_IMPORT_RETRY_AFTER_SECONDS, instance)

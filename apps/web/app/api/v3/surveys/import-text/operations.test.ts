@@ -181,6 +181,44 @@ describe("importV3SurveyText (ENG-7264)", () => {
     expect((await first).status).toBe(200);
   });
 
+  test("an API key's slot belongs to its organization, so a second key cannot take another", async () => {
+    // Without this an API key's share was the key's own, so one principal could mint keys until it
+    // held every slot in the pool the editor's uploads share (ENG-7264 security review).
+    const apiKey = (id: string) =>
+      ({
+        type: "apiKey",
+        apiKeyId: id,
+        organizationId: "org_1",
+        workspacePermissions: [],
+        organizationAccess: {},
+      }) as unknown as TV3Authentication;
+    let finish: () => void = () => undefined;
+    vi.mocked(runDocumentImport).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = () => resolve({ payload: draft, report } as never);
+        })
+    );
+
+    const first = importV3SurveyText({
+      authentication: apiKey("key_1"),
+      body,
+      requestId: "req_1",
+      instance: "/api/mcp",
+    });
+    await vi.waitFor(() => expect(runDocumentImport).toHaveBeenCalled());
+    const second = await importV3SurveyText({
+      authentication: apiKey("key_2"),
+      body,
+      requestId: "req_2",
+      instance: "/api/mcp",
+    });
+    finish();
+
+    expect(second.status).toBe(429);
+    expect((await first).status).toBe(200);
+  });
+
   test("answers a plan past its deadline with a fixed detail that points at the block tools", async () => {
     vi.mocked(runDocumentImport).mockRejectedValue(new SurveyImportTimeoutError());
 
