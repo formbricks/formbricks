@@ -40,8 +40,9 @@ const INVALID_FILE_MESSAGES: Record<
 > = {
   missing_default:
     "The file has no default-language column. Mark one language header with “— default” and try again.",
+  duplicate_default: "The file marks more than one language column as the default. Keep one and try again.",
   no_language_columns:
-    "The file has no language column besides the default one. Add a column for at least one other language and try again.",
+    "The file has no language column Formbricks can read besides the default one. Check the headers or add a column.",
   duplicate_locator: "The file has more than one Locator column. Keep one and try again.",
   duplicate_language: "The file has more than one column for the same language. Keep one and try again.",
   missing_locator: "The file has no Locator column. Download the translations file again.",

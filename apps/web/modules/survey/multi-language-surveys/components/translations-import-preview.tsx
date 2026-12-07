@@ -327,6 +327,10 @@ export const TranslationsImportLoader = ({
           return t("workspace.surveys.translations.import.errors.no_default_language");
         case "no_matching_rows":
           return t("workspace.surveys.translations.import.errors.no_matching_rows");
+        default: {
+          const unhandled: never = error.reason;
+          void unhandled;
+        }
       }
     }
     return getTranslationsErrorMessage(error, t) ?? t("workspace.surveys.translations.import.upload_failed");

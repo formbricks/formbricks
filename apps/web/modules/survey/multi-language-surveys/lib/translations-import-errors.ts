@@ -16,6 +16,8 @@ const invalidReasonMessage = (reason: string | undefined, t: TFunction): string 
       return t("workspace.surveys.translations.import.errors.no_language_columns");
     case "duplicate_locator":
       return t("workspace.surveys.translations.import.errors.duplicate_locator");
+    case "duplicate_default":
+      return t("workspace.surveys.translations.import.errors.duplicate_default");
     case "duplicate_language":
       return t("workspace.surveys.translations.import.errors.duplicate_language");
     case "missing_locator":

@@ -133,9 +133,9 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
     // The visible headers are the contract; a format this Formbricks does not know is a warning, not a
     // refusal, so a newer file still reads when its columns are the same.
     issues.push({
-      code: "info_mismatch",
+      code: "format_unsupported",
       severity: "warning",
-      params: { field: "format", info: clipEcho(formatText) },
+      params: { format: clipEcho(formatText) },
     });
   }
 
@@ -215,7 +215,7 @@ const readLanguageColumn = ({
 
   if (parsed.isDefault && defaultState.current) {
     throw new TranslationsFileError(
-      "missing_default",
+      "duplicate_default",
       "The file marks more than one language column as the default"
     );
   }

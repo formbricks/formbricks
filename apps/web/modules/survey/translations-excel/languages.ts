@@ -93,6 +93,15 @@ const mapNonDefaultColumn = ({
   const base = { ...columnBase(column), isDefault: false };
   const surveyLanguage = surveyLanguageOf(localSurvey, column);
   if (surveyLanguage) {
+    if (surveyLanguage.default) {
+      issues.push({
+        code: "language_skipped",
+        severity: "warning",
+        language: column.code,
+        params: { header: clipEcho(column.header), reason: "survey_default" },
+      });
+      return { ...base, status: "blocked" };
+    }
     return { ...base, status: "existing", surveyCode: surveyLanguage.language.code };
   }
 

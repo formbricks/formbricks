@@ -27,10 +27,12 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
   const language = issue.language ?? String(params.code ?? "");
 
   switch (issue.code) {
-    case "language_skipped":
-      return t("workspace.surveys.translations.import.issues.language_skipped", {
-        header: String(params.header ?? ""),
-      });
+    case "language_skipped": {
+      const header = String(params.header ?? "");
+      return params.reason === "survey_default"
+        ? t("workspace.surveys.translations.import.issues.language_survey_default", { header })
+        : t("workspace.surveys.translations.import.issues.language_skipped", { header });
+    }
     case "language_empty":
       return t("workspace.surveys.translations.import.issues.language_empty", { code: language });
     case "language_not_applied":
@@ -89,6 +91,10 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
     case "info_mismatch":
       return t("workspace.surveys.translations.import.issues.info_mismatch", {
         field: String(params.field ?? ""),
+      });
+    case "format_unsupported":
+      return t("workspace.surveys.translations.import.issues.format_unsupported", {
+        format: String(params.format ?? ""),
       });
     case "source_text_changed":
       return t("workspace.surveys.translations.import.issues.source_text_changed", { row });

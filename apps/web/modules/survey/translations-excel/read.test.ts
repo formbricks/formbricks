@@ -197,6 +197,16 @@ describe("translationsFromBook", () => {
     expect(refusalOf(bytes)).toBe("duplicate_language");
   });
 
+  test("refuses two columns marked as the default", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      rows[0]?.push("French (fr) — default");
+      rows[1]?.push("Bonjour");
+      return rows;
+    });
+
+    expect(refusalOf(bytes)).toBe("duplicate_default");
+  });
+
   test("refuses a survey Excel export as another file type", () => {
     const surveyExport = writeExcelExport({ survey: SURVEY, t, locale: "en-US" });
 
@@ -231,8 +241,8 @@ describe("translationsFromBook", () => {
     expect(read.rows.length).toBeGreaterThan(0);
     expect(read.issues).toContainEqual(
       expect.objectContaining({
-        code: "info_mismatch",
-        params: expect.objectContaining({ field: "format", info: "99" }),
+        code: "format_unsupported",
+        params: expect.objectContaining({ format: "99" }),
       })
     );
   });
