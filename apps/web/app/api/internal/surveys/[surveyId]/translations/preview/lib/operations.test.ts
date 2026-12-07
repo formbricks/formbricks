@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createIcuTranslate } from "@/modules/survey/excel-export/__fixtures__/translate";
 import { writeExcelExport } from "@/modules/survey/excel-export/write";
+import { openSurveyImportUploadInProcess } from "@/modules/survey/import/core/__fixtures__/in-process-upload";
 import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-survey";
 import { TRANSLATIONS_INFO_SHEET, TRANSLATIONS_SHEET } from "@/modules/survey/translations-excel/format";
 import { writeTranslationsWorkbook } from "@/modules/survey/translations-excel/write";
@@ -9,6 +10,7 @@ import { previewTranslationsOperation } from "./operations";
 const mocks = vi.hoisted(() => ({
   getAuthorizedV3Survey: vi.fn(),
   getExternalUrlsPermission: vi.fn(),
+  openSurveyFileUpload: vi.fn(),
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
 }));
 
@@ -26,14 +28,9 @@ vi.mock("@/lingodotdev/server", async () => {
 vi.mock("@formbricks/logger", () => ({
   logger: { withContext: vi.fn(() => mocks.log) },
 }));
-vi.mock("@/modules/survey/import/core/open-file-upload", async () => {
-  const { openSurveyImportUploadInProcess } =
-    await import("@/modules/survey/import/core/__fixtures__/in-process-upload");
-  return {
-    openSurveyFileUpload: async (file: File) =>
-      openSurveyImportUploadInProcess(new Uint8Array(await file.arrayBuffer())),
-  };
-});
+vi.mock("@/modules/survey/import/core/open-file-upload", () => ({
+  openSurveyFileUpload: mocks.openSurveyFileUpload,
+}));
 
 const t = createIcuTranslate("en-US");
 const SURVEY = EVERY_TEXT_SURVEY;
@@ -66,6 +63,9 @@ beforeEach(() => {
     visibility: {},
   });
   mocks.getExternalUrlsPermission.mockResolvedValue(true);
+  mocks.openSurveyFileUpload.mockImplementation(async (file: File) =>
+    openSurveyImportUploadInProcess(new Uint8Array(await file.arrayBuffer()))
+  );
 });
 
 describe("previewTranslationsOperation", () => {
@@ -148,10 +148,9 @@ describe("previewTranslationsOperation", () => {
       issues: { code: string; locator?: string }[];
     };
     const cell = data.rows.find((row) => row.locator === "survey > welcomeCard > subheader")?.cells.de;
-    // Sanitizing kept the cell byte for byte, so the route returned no `value` at all.
-    expect(cell?.value).toBeUndefined();
-    expect(cell?.raw).toContain("<u>");
-    expect(cell?.raw).toContain("mailto:hi@example.com");
+    const value = cell?.value ?? cell?.raw ?? "";
+    expect(value).toContain("<u>");
+    expect(value).toContain("mailto:hi@example.com");
     expect(data.issues).not.toContainEqual(
       expect.objectContaining({ code: "formatting_stripped", locator: "survey > welcomeCard > subheader" })
     );
@@ -293,7 +292,7 @@ describe("previewTranslationsOperation", () => {
 
     expect(response.status).toBe(422);
     const body = await jsonOf(response);
-    expect(body.code).toBe("translations_file_not_recognized");
+    expect(body.code).toBe("translations_file_is_survey_export");
     expect(body.detail).toBe("This is a survey Excel export, not a translations file.");
   });
 
@@ -357,5 +356,9 @@ describe("previewTranslationsOperation", () => {
     expect(
       (await run(fileOf(writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" })))).status
     ).toBe(403);
+    expect(mocks.getAuthorizedV3Survey).toHaveBeenCalledWith(
+      expect.objectContaining({ surveyId: SURVEY.id, access: "readWrite" })
+    );
+    expect(mocks.openSurveyFileUpload).not.toHaveBeenCalled();
   });
 });

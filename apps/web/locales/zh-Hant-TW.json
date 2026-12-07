@@ -6321,7 +6321,23 @@
           "download_failed": "無法建立翻譯檔案",
           "errors": {
             "default_language_changed": "此檔案的預設語言與問卷目前的預設語言不同。請重新下載翻譯檔案。",
-            "no_default_language": "此檔案沒有預設語言欄。"
+            "duplicate_language": "檔案中有多個欄位對應同一種語言。請只保留一個，然後再試一次。",
+            "duplicate_locator": "檔案中有多個定位碼欄位。請只保留一個，然後再試一次。",
+            "file_too_large": "檔案大小超過上傳限制。",
+            "invalid_file": "這個檔案不是有效的翻譯活頁簿。",
+            "missing_locator": "檔案中沒有定位碼欄位。請重新下載翻譯檔案。",
+            "missing_sheet": "找不到檔案中的翻譯工作表。請保留原本的工作表名稱，或重新下載檔案。",
+            "no_data": "檔案中沒有翻譯資料列。",
+            "no_default_language": "此檔案沒有預設語言欄。",
+            "no_language_columns": "檔案中除了預設語言欄位外，沒有其他語言欄位。請至少新增一個其他語言的欄位，然後再試一次。",
+            "no_matching_rows": "沒有任何資料列對應到這份問卷的文字。請下載這份問卷的翻譯檔案，然後再試一次。",
+            "not_translations": "這個活頁簿不是翻譯檔案。",
+            "not_xlsx": "翻譯上傳功能只支援 .xlsx 檔案。",
+            "other_survey": "這個翻譯檔案是從另一份問卷匯出的。",
+            "survey_export": "這是問卷匯出的 Excel 檔案，不是翻譯檔案。",
+            "too_large": "檔案儲存格中的文字總量超過問卷可容納的上限。請重新匯出問卷，並使用新匯出的檔案。",
+            "unreadable": "無法將這個檔案讀取為 Excel 活頁簿。",
+            "unsupported_version": "這個翻譯檔案是由較新版本的 Formbricks 建立的。請更新 Formbricks，然後重新匯出檔案。"
           },
           "flagged_more": "{count, plural, other {還有 # 個問題未顯示。}}",
           "flagged_title": "已略過及已標記的項目",
@@ -6354,7 +6370,7 @@
             "unknown": "此問題沒有相關訊息。"
           },
           "language_add": "將新增 {code} 至問卷。",
-          "language_create": "將新增 {code} 至工作區和問卷。",
+          "language_create": "{code} 將新增至工作區和問卷。即使你捨棄這些問卷變更，它仍會保留在工作區中。",
           "language_enabled_hint": "新增的語言預設為啟用狀態，因此必須先為這些語言的所有必填文字提供翻譯，才能發布問卷。",
           "languages_title": "語言",
           "no_changes_description": "此檔案不會變更問卷中的任何翻譯。",
@@ -6365,7 +6381,7 @@
           "source_apply": "同時更新原文（{count, plural, other {# 列}}）",
           "source_apply_hint": "預設為關閉。未開啟時，只會套用翻譯欄位的內容。",
           "source_title": "原文變更",
-          "source_warning": "這些預設語言的儲存格內容與問卷不同，可能是譯者修改過的內容或舊版文字；請在套用前先確認。",
+          "source_warning": "這些預設語言儲存格的內容與問卷不同，可能是譯者修改過的內容，或是舊版文字；套用後，其他語言的翻譯可能會與新版內容不符。請在套用前確認。",
           "summary": "{translations, plural, =0 {沒有翻譯變更} other {# 項翻譯變更}} · {source, plural, =0 {沒有原文變更} other {# 項原文變更}} · {languages, plural, =0 {沒有新增語言} other {# 種新增語言}}",
           "table": {
             "current": "目前內容",

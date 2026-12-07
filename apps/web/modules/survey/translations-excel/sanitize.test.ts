@@ -5,10 +5,22 @@ const rich = (raw: string, allowExternalUrls = true) =>
   sanitizeTranslationCell({ raw, isRichText: true, allowExternalUrls });
 
 describe("sanitizeTranslationCell", () => {
-  test("keeps the survey renderer's formatting and mail links", () => {
-    const raw = '<p>Read <u>terms</u> <a href="mailto:hi@example.com">mail</a></p>';
+  test("keeps the survey renderer's formatting and canonicalizes links", () => {
+    const result = rich('<p>Read <u>terms</u> <a href="mailto:hi@example.com">mail</a></p>');
 
-    expect(rich(raw)).toEqual({ value: raw, issues: [] });
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    expect(result.value).toContain("<u>terms</u>");
+    expect(result.value).toContain('href="mailto:hi@example.com"');
+    expect(result.value).toContain('rel="noopener noreferrer"');
+    expect(result.issues).toEqual([]);
+  });
+
+  test("rewrites a link target the way the renderer does", () => {
+    const result = rich('<p><a href="https://example.com" target="_top">x</a></p>');
+
+    if ("tooLong" in result) throw new Error("unexpected tooLong");
+    expect(result.value).toContain('target="_blank"');
+    expect(result.value).not.toContain('target="_top"');
   });
 
   test("does not warn about text that only reads like a style attribute", () => {

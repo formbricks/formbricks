@@ -1,10 +1,12 @@
+import type { Language } from "@formbricks/database/prisma-browser";
+
 /**
  * The translations workbook's read model (ENG-4009). The reader returns what the file says, cell by cell;
  * matching it to a survey, checking source text and the published lock, and applying it happen on the
  * client against the editor's `localSurvey`.
  */
 
-export type TTranslationsIssueSeverity = "info" | "warning" | "error";
+export type TTranslationsIssueSeverity = "info" | "warning";
 
 export type TTranslationsIssueCode =
   | "language_skipped"
@@ -85,6 +87,8 @@ export type TTranslationsFileReason =
   | "missing_locator"
   | "missing_sheet"
   | "missing_default"
+  | "no_language_columns"
+  | "duplicate_locator"
   | "duplicate_language"
   | "unsupported_version"
   | "no_data"
@@ -107,16 +111,6 @@ export class TranslationsFileError extends Error {
   }
 }
 
-/** What the client computes for one cell before the preview applies it. */
-export interface TTranslationsCellChange {
-  locator: string;
-  row: number;
-  language: string;
-  current: string;
-  next: string;
-  isSource: boolean;
-}
-
 /** One sanitized cell as the preview route returns it: the raw text, plus the stored value when sanitizing changed it. */
 export interface TTranslationsSanitizedCell {
   raw: string;
@@ -137,4 +131,67 @@ export interface TTranslationsPreviewRead {
   issues: TTranslationsIssue[];
   /** What the exporting file appends to a cell cut at Excel's limit, in the file's own locale. */
   truncatedSuffix: string;
+}
+
+/** The client-side preview model: what the file would change in the editor's `localSurvey`. */
+export type TTranslationsLanguageStatus =
+  | "existing"
+  | "add-to-survey"
+  | "create-in-workspace"
+  | "blocked"
+  | "empty";
+
+export interface TTranslationsPreviewLanguage {
+  /** The code the survey stores for an existing language, or the canonical code for a new one. */
+  code: string;
+  canonicalCode: string;
+  header: string;
+  isDefault: boolean;
+  status: TTranslationsLanguageStatus;
+  /** For an existing language: its code as the survey stores it. */
+  surveyCode?: string;
+  /** For a language the workspace already has. */
+  workspaceLanguage?: Language;
+}
+
+export interface TTranslationsPreviewChange {
+  locator: string;
+  row: number;
+  /** The dotted index path into `localSurvey`. */
+  path: string;
+  /** `default`, or the code the survey stores the translation under. */
+  textKey: string;
+  language: string;
+  current: string;
+  next: string;
+  /** What to store as `default` when the text had no i18n object at all (an unset Other placeholder). */
+  defaultValue: string;
+  isSource: boolean;
+}
+
+export interface TTranslationsPreviewCounts {
+  translations: number;
+  source: number;
+  languagesAdded: number;
+  languagesCreated: number;
+}
+
+export interface TTranslationsPreview {
+  languages: TTranslationsPreviewLanguage[];
+  sourceChanges: TTranslationsPreviewChange[];
+  translationChanges: TTranslationsPreviewChange[];
+  issues: TTranslationsIssue[];
+  counts: TTranslationsPreviewCounts;
+  hasChanges: boolean;
+}
+
+/** Why the file cannot be matched to this editor state at all. */
+export class TranslationsPreviewError extends Error {
+  constructor(
+    readonly reason: "default_language_changed" | "no_default_language" | "no_matching_rows",
+    message: string
+  ) {
+    super(message);
+    this.name = "TranslationsPreviewError";
+  }
 }

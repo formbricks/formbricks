@@ -6321,7 +6321,23 @@
           "download_failed": "No se ha podido crear el archivo de traducciones",
           "errors": {
             "default_language_changed": "El idioma predeterminado de este archivo no coincide con el idioma predeterminado actual de la encuesta. Vuelve a descargar el archivo de traducciones.",
-            "no_default_language": "Este archivo no tiene una columna de idioma predeterminado."
+            "duplicate_language": "El archivo tiene más de una columna para el mismo idioma. Deja solo una y vuelve a intentarlo.",
+            "duplicate_locator": "El archivo tiene más de una columna de localizador. Deja solo una y vuelve a intentarlo.",
+            "file_too_large": "El archivo supera el límite de tamaño de subida.",
+            "invalid_file": "El archivo no es un libro de traducciones válido.",
+            "missing_locator": "El archivo no tiene ninguna columna de localizador. Vuelve a descargar el archivo de traducciones.",
+            "missing_sheet": "No se ha encontrado la hoja de traducciones del archivo. Conserva el nombre de la hoja o vuelve a descargar el archivo.",
+            "no_data": "El archivo no tiene filas de traducción.",
+            "no_default_language": "Este archivo no tiene una columna de idioma predeterminado.",
+            "no_language_columns": "El archivo no tiene ninguna columna de idioma aparte de la del idioma predeterminado. Añade una columna para al menos otro idioma y vuelve a intentarlo.",
+            "no_matching_rows": "Ninguna fila identifica un texto de esta encuesta. Descarga el archivo de traducciones de esta encuesta y vuelve a intentarlo.",
+            "not_translations": "Este libro no es un archivo de traducciones.",
+            "not_xlsx": "Solo se pueden subir archivos .xlsx para importar traducciones.",
+            "other_survey": "Este archivo de traducciones se ha exportado desde otra encuesta.",
+            "survey_export": "Este archivo es una exportación de la encuesta en Excel, no un archivo de traducciones.",
+            "too_large": "Las celdas del archivo contienen más texto del que admite una encuesta. Vuelve a exportar la encuesta y usa ese archivo.",
+            "unreadable": "No se ha podido leer el archivo como un libro de Excel.",
+            "unsupported_version": "Este archivo de traducciones se ha creado con una versión más reciente de Formbricks. Actualiza Formbricks y vuelve a exportarlo."
           },
           "flagged_more": "{count, plural, one {# incidencia más sin mostrar.} many {# incidencias más sin mostrar.} other {# incidencias más sin mostrar.}}",
           "flagged_title": "Elementos omitidos y marcados",
@@ -6354,7 +6370,7 @@
             "unknown": "Esta incidencia no tiene ningún mensaje."
           },
           "language_add": "Se añadirá {code} a la encuesta.",
-          "language_create": "Se añadirá {code} al espacio de trabajo y a la encuesta.",
+          "language_create": "Se añadirá {code} al espacio de trabajo y a la encuesta. Permanecerá en el espacio de trabajo aunque descartes estos cambios de la encuesta.",
           "language_enabled_hint": "Los nuevos idiomas se añaden activados, por lo que no podrás publicar la encuesta hasta que todos los textos obligatorios estén traducidos a esos idiomas.",
           "languages_title": "Idiomas",
           "no_changes_description": "Este archivo no modifica ninguna traducción de la encuesta.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Actualizar también el texto de origen ({count, plural, one {# fila} many {# filas} other {# filas}})",
           "source_apply_hint": "Desactivado por defecto. Si no lo activas, solo se aplicarán las columnas de traducción.",
           "source_title": "Cambios en el texto de origen",
-          "source_warning": "Estas celdas del idioma predeterminado difieren del texto de la encuesta. Pueden ser modificaciones de quien ha traducido el texto o una copia antigua; revísalas antes de aplicar los cambios.",
+          "source_warning": "Estas celdas del idioma predeterminado difieren del texto de la encuesta. Puede que sean cambios de quien ha hecho la traducción o una versión anterior del texto; si los aplicas, las traducciones de los demás idiomas podrían quedar desactualizadas. Revisa las celdas antes de aplicar los cambios.",
           "summary": "{translations, plural, =0 {Sin cambios en las traducciones} one {# cambio en las traducciones} many {# cambios en las traducciones} other {# cambios en las traducciones}} · {source, plural, =0 {sin cambios en el texto de origen} one {# cambio en el texto de origen} many {# cambios en el texto de origen} other {# cambios en el texto de origen}} · {languages, plural, =0 {sin idiomas nuevos} one {# idioma nuevo} many {# idiomas nuevos} other {# idiomas nuevos}}",
           "table": {
             "current": "Actual",

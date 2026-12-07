@@ -2,8 +2,8 @@
 
 import { useTranslation } from "react-i18next";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import type { TTranslationsPreviewChange } from "@/modules/survey/translations-excel/apply";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
+import type { TTranslationsPreviewChange } from "@/modules/survey/translations-excel/preview";
 
 const DISPLAY_CHARS = 140;
 

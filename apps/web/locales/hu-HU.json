@@ -6321,7 +6321,23 @@
           "download_failed": "A fordítási fájl létrehozása nem sikerült",
           "errors": {
             "default_language_changed": "A fájl alapértelmezett nyelve nem egyezik meg a kérdőív jelenlegi alapértelmezett nyelvével. Kérjük, töltse le ismét a fordítási fájlt.",
-            "no_default_language": "A fájl nem tartalmaz az alapértelmezett nyelvhez tartozó oszlopot."
+            "duplicate_language": "A fájl ugyanahhoz a nyelvhez egynél több oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
+            "duplicate_locator": "A fájl egynél több „Locator” oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
+            "file_too_large": "A fájl mérete meghaladja a feltöltési méretkorlátot.",
+            "invalid_file": "A fájl nem érvényes fordítási munkafüzet.",
+            "missing_locator": "A fájl nem tartalmaz „Locator” oszlopot. Kérjük, töltse le újra a fordítási fájlt.",
+            "missing_sheet": "A fájl fordításokat tartalmazó munkalapja nem található. Kérjük, őrizze meg a munkalap nevét, vagy töltse le újra a fájlt.",
+            "no_data": "A fájl nem tartalmaz fordítási sorokat.",
+            "no_default_language": "A fájl nem tartalmaz az alapértelmezett nyelvhez tartozó oszlopot.",
+            "no_language_columns": "A fájl az alapértelmezett nyelv oszlopán kívül nem tartalmaz más nyelvi oszlopot. Kérjük, adjon hozzá legalább egy további nyelvhez tartozó oszlopot, majd próbálja újra.",
+            "no_matching_rows": "Egyetlen sor sem hivatkozik e kérdőív valamely szövegére. Kérjük, töltse le az ehhez a kérdőívhez tartozó fordítási fájlt, majd próbálja újra.",
+            "not_translations": "Ez a munkafüzet nem fordítási fájl.",
+            "not_xlsx": "A fordítások feltöltése során kizárólag .xlsx formátumú fájlok olvashatók be.",
+            "other_survey": "Ezt a fordítási fájlt egy másik kérdőívből exportálták.",
+            "survey_export": "Ez egy kérdőív Excel-exportja, nem pedig fordítási fájl.",
+            "too_large": "A fájl cellái több szöveget tartalmaznak, mint amennyit egy kérdőív tárolhat. Kérjük, exportálja újra a kérdőívet, és az így létrehozott fájlt használja.",
+            "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni.",
+            "unsupported_version": "Ez a fordítási fájl a Formbricks újabb verziójával készült. Kérjük, frissítse a Formbricks alkalmazást, majd exportálja újra a fordítási fájlt."
           },
           "flagged_more": "{count, plural, one {További # probléma nincs megjelenítve.} other {További # probléma nincs megjelenítve.}}",
           "flagged_title": "Kihagyott és megjelölt tételek",
@@ -6354,7 +6370,7 @@
             "unknown": "Ehhez a problémához nem tartozik üzenet."
           },
           "language_add": "A(z) {code} nyelv hozzáadásra kerül a kérdőívhez.",
-          "language_create": "A(z) {code} nyelv hozzáadásra kerül a munkaterülethez és a kérdőívhez.",
+          "language_create": "A(z) {code} nyelv hozzáadásra kerül a munkaterülethez és a kérdőívhez. A munkaterületen akkor is megmarad, ha Ön elveti a kérdőív ezen módosításait.",
           "language_enabled_hint": "Az új nyelvek engedélyezett állapotban kerülnek hozzáadásra, ezért a kérdőív mindaddig nem tehető közzé, amíg az összes kötelező szöveg fordítása el nem készül ezeken a nyelveken.",
           "languages_title": "Nyelvek",
           "no_changes_description": "Ez a fájl a kérdőív egyetlen fordítását sem módosítja.",
@@ -6365,7 +6381,7 @@
           "source_apply": "A forrásszöveg frissítése is ({count, plural, one {# sor} other {# sor}})",
           "source_apply_hint": "Alapértelmezés szerint ki van kapcsolva. Bekapcsolás hiányában kizárólag a fordítási oszlopok kerülnek alkalmazásra.",
           "source_title": "A forrásszöveg módosításai",
-          "source_warning": "Ezeknek az alapértelmezett nyelvű celláknak a tartalma eltér a kérdőívben szereplő szövegtől. Fordítói módosításokat vagy a szöveg korábbi változatát tartalmazhatják; kérjük, alkalmazásuk előtt ellenőrizze őket.",
+          "source_warning": "Ezek az alapértelmezett nyelvű cellák eltérnek a kérdőívben szereplő szövegtől. Előfordulhat, hogy fordítói módosításokat vagy a szöveg egy korábbi változatát tartalmazzák; alkalmazásuk következtében a többi nyelv fordításai elavulttá válhatnak. Kérjük, alkalmazásuk előtt ellenőrizze őket.",
           "summary": "{translations, plural, =0 {Nincs fordításmódosítás} one {# fordításmódosítás} other {# fordításmódosítás}} · {source, plural, =0 {nincs forrásszöveg-módosítás} one {# forrásszöveg-módosítás} other {# forrásszöveg-módosítás}} · {languages, plural, =0 {nincs új nyelv} one {# új nyelv} other {# új nyelv}}",
           "table": {
             "current": "Jelenlegi",

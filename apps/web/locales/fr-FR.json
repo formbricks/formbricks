@@ -6321,7 +6321,23 @@
           "download_failed": "Impossible de créer le fichier de traductions",
           "errors": {
             "default_language_changed": "La langue par défaut de ce fichier n’est pas la langue par défaut actuelle de l’enquête. Télécharge à nouveau le fichier de traductions.",
-            "no_default_language": "Ce fichier ne contient aucune colonne pour la langue par défaut."
+            "duplicate_language": "Le fichier contient plusieurs colonnes pour la même langue. Garde-en une seule et réessaie.",
+            "duplicate_locator": "Le fichier contient plusieurs colonnes Locator. Garde-en une seule et réessaie.",
+            "file_too_large": "La taille du fichier dépasse la limite d’envoi.",
+            "invalid_file": "Le fichier n’est pas un classeur de traductions valide.",
+            "missing_locator": "Le fichier ne contient aucune colonne Locator. Télécharge à nouveau le fichier de traductions.",
+            "missing_sheet": "La feuille de traductions du fichier est introuvable. Conserve le nom de la feuille ou télécharge à nouveau le fichier.",
+            "no_data": "Le fichier ne contient aucune ligne de traduction.",
+            "no_default_language": "Ce fichier ne contient aucune colonne pour la langue par défaut.",
+            "no_language_columns": "Le fichier ne contient aucune colonne de langue autre que celle de la langue par défaut. Ajoute une colonne pour au moins une autre langue et réessaie.",
+            "no_matching_rows": "Aucune ligne ne correspond à un texte de cette enquête. Télécharge le fichier de traductions de cette enquête et réessaie.",
+            "not_translations": "Ce classeur n’est pas un fichier de traductions.",
+            "not_xlsx": "Seuls les fichiers .xlsx peuvent être importés pour les traductions.",
+            "other_survey": "Ce fichier de traductions a été exporté depuis une autre enquête.",
+            "survey_export": "Il s’agit d’un export Excel d’une enquête, et non d’un fichier de traductions.",
+            "too_large": "Les cellules du fichier contiennent plus de texte qu’une enquête ne peut en contenir. Exporte à nouveau l’enquête et utilise ce fichier.",
+            "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel.",
+            "unsupported_version": "Ce fichier de traductions a été créé avec une version plus récente de Formbricks. Mets Formbricks à jour et exporte à nouveau le fichier."
           },
           "flagged_more": "{count, plural, one {# problème supplémentaire non affiché.} many {# problèmes supplémentaires non affichés.} other {# problèmes supplémentaires non affichés.}}",
           "flagged_title": "Éléments ignorés et signalés",
@@ -6354,7 +6370,7 @@
             "unknown": "Aucun message n’est associé à ce problème."
           },
           "language_add": "La langue {code} sera ajoutée au questionnaire.",
-          "language_create": "La langue {code} sera ajoutée à l’espace de travail et au questionnaire.",
+          "language_create": "La langue {code} sera ajoutée à l’espace de travail et à l’enquête. Elle restera dans l’espace de travail même si tu abandonnes ces modifications de l’enquête.",
           "language_enabled_hint": "Les nouvelles langues sont activées dès leur ajout. Le questionnaire ne peut donc pas être publié tant que tous les textes requis ne sont pas traduits dans ces langues.",
           "languages_title": "Langues",
           "no_changes_description": "Ce fichier ne modifie aucune traduction du questionnaire.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Mettre aussi à jour le texte source ({count, plural, one {# ligne} many {# lignes} other {# lignes}})",
           "source_apply_hint": "Désactivé par défaut. Sinon, seules les colonnes de traduction sont prises en compte.",
           "source_title": "Modifications du texte source",
-          "source_warning": "Le contenu de ces cellules dans la langue par défaut diffère de celui du questionnaire. Il peut s’agir de modifications apportées par les traducteurs ou d’une ancienne version du texte. Vérifie-les avant de les appliquer.",
+          "source_warning": "Ces cellules dans la langue par défaut diffèrent du texte de l’enquête. Elles peuvent contenir des modifications apportées par un traducteur ou une ancienne version du texte ; les appliquer risque de rendre les traductions dans les autres langues obsolètes. Vérifie-les avant de les appliquer.",
           "summary": "{translations, plural, =0 {Aucune modification de traduction} one {# modification de traduction} many {# modifications de traduction} other {# modifications de traduction}} · {source, plural, =0 {aucune modification du texte source} one {# modification du texte source} many {# modifications du texte source} other {# modifications du texte source}} · {languages, plural, =0 {aucune nouvelle langue} one {# nouvelle langue} many {# nouvelles langues} other {# nouvelles langues}}",
           "table": {
             "current": "Texte actuel",

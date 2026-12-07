@@ -8,7 +8,8 @@ import type {
   TTranslationsPreviewRead,
   TTranslationsSanitizedRow,
 } from "@/modules/survey/translations-excel/types";
-import { applyTranslationsPreview, buildTranslationsPreview } from "./apply";
+import { applyTranslationsPreview } from "./apply";
+import { TranslationsPreviewError, buildTranslationsPreview } from "./preview";
 
 const t = createIcuTranslate("en-US");
 const SURVEY = EVERY_TEXT_SURVEY;
@@ -491,6 +492,7 @@ describe("buildTranslationsPreview", () => {
   test("skips a row whose locator no longer exists", () => {
     const preview = previewOf(
       readOf([
+        row("survey > welcomeCard > headline", { de: { raw: "Hallo" } }),
         row("survey > elements[gone] > headline", {
           en: { raw: "Gone" },
           de: { raw: "Weg" },
@@ -498,12 +500,24 @@ describe("buildTranslationsPreview", () => {
       ])
     );
 
-    expect(preview.translationChanges).toEqual([]);
+    expect(preview.translationChanges).toHaveLength(1);
     expect(preview.issues).toContainEqual(
       expect.objectContaining({
         code: "locator_skipped",
         params: expect.objectContaining({ reason: "unknown" }),
       })
     );
+  });
+
+  test("refuses a workbook whose rows are all from another survey", () => {
+    try {
+      previewOf(
+        readOf([row("survey > elements[gone] > headline", { en: { raw: "Gone" }, de: { raw: "Weg" } })])
+      );
+      expect.unreachable();
+    } catch (error) {
+      expect(error).toBeInstanceOf(TranslationsPreviewError);
+      expect((error as TranslationsPreviewError).reason).toBe("no_matching_rows");
+    }
   });
 });

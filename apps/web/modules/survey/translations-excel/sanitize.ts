@@ -1,5 +1,5 @@
 import DOMPurify from "isomorphic-dompurify";
-import { SURVEY_HTML_SANITIZE_CONFIG } from "@formbricks/survey-ui/sanitize";
+import { SURVEY_HTML_SANITIZE_CONFIG, sanitizeSurveyHtml } from "@formbricks/survey-ui/sanitize";
 import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
@@ -101,9 +101,12 @@ const sanitizeRichTextCell = (
   allowExternalUrls: boolean
 ): { value: string; issues: TTranslationsIssue[] } => {
   // The survey renderer's allowlist, applied directly so DOMPurify's `removed` list names what it took
-  // out. The renderer runs the same pass again at render time.
+  // out. The renderer runs the same pass again at render time; `sanitizeSurveyHtml` also rewrites link
+  // targets and adds `rel`, so the stored value is the renderer's canonical form rather than a variant
+  // the renderer would change later.
   let value = DOMPurify.sanitize(raw, RICH_CONFIG);
   const issues = richTextIssues();
+  value = sanitizeSurveyHtml(value);
   if (!allowExternalUrls && HAS_LINK.test(value)) {
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));

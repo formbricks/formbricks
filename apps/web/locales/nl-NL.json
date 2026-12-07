@@ -6321,7 +6321,23 @@
           "download_failed": "Het vertaalbestand kon niet worden aangemaakt",
           "errors": {
             "default_language_changed": "De standaardtaal van dit bestand komt niet overeen met de huidige standaardtaal van de enquête. Download het vertaalbestand opnieuw.",
-            "no_default_language": "Dit bestand bevat geen kolom met de standaardtaal."
+            "duplicate_language": "Het bestand bevat meerdere kolommen voor dezelfde taal. Behoud er één en probeer het opnieuw.",
+            "duplicate_locator": "Het bestand bevat meerdere Locator-kolommen. Behoud er één en probeer het opnieuw.",
+            "file_too_large": "Het bestand is groter dan de uploadlimiet.",
+            "invalid_file": "Het bestand is geen geldige werkmap met vertalingen.",
+            "missing_locator": "Het bestand bevat geen Locator-kolom. Download het vertaalbestand opnieuw.",
+            "missing_sheet": "Het werkblad met vertalingen is niet gevonden in het bestand. Laat de naam van het werkblad ongewijzigd of download het bestand opnieuw.",
+            "no_data": "Het bestand bevat geen rijen met vertalingen.",
+            "no_default_language": "Dit bestand bevat geen kolom met de standaardtaal.",
+            "no_language_columns": "Het bestand bevat alleen een kolom voor de standaardtaal. Voeg een kolom toe voor minstens één andere taal en probeer het opnieuw.",
+            "no_matching_rows": "Geen enkele rij verwijst naar een tekst in deze enquête. Download het vertaalbestand voor deze enquête en probeer het opnieuw.",
+            "not_translations": "Deze werkmap is geen vertaalbestand.",
+            "not_xlsx": "Je kunt alleen .xlsx-bestanden uploaden voor vertalingen.",
+            "other_survey": "Dit vertaalbestand is geëxporteerd vanuit een andere enquête.",
+            "survey_export": "Dit is een Excel-export van een enquête, geen vertaalbestand.",
+            "too_large": "De cellen in het bestand bevatten meer tekst dan een enquête kan bevatten. Exporteer de enquête opnieuw en gebruik dat bestand.",
+            "unreadable": "Het bestand kon niet als Excel-werkmap worden gelezen.",
+            "unsupported_version": "Dit vertaalbestand is gemaakt met een nieuwere versie van Formbricks. Werk Formbricks bij en exporteer het bestand opnieuw."
           },
           "flagged_more": "{count, plural, one {Nog # probleem wordt niet weergegeven.} other {Nog # problemen worden niet weergegeven.}}",
           "flagged_title": "Overgeslagen en gemarkeerd",
@@ -6354,7 +6370,7 @@
             "unknown": "Er is geen melding voor dit probleem."
           },
           "language_add": "{code} wordt aan de enquête toegevoegd.",
-          "language_create": "{code} wordt aan de werkruimte en de enquête toegevoegd.",
+          "language_create": "{code} wordt toegevoegd aan de werkruimte en de enquête. De taal blijft in de werkruimte staan, ook als je deze wijzigingen in de enquête verwerpt.",
           "language_enabled_hint": "Nieuwe talen worden ingeschakeld toegevoegd. Je kunt de enquête dus pas publiceren als alle vereiste teksten in die talen zijn vertaald.",
           "languages_title": "Talen",
           "no_changes_description": "Dit bestand wijzigt geen enkele vertaling in de enquête.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Ook de brontekst bijwerken ({count, plural, one {# rij} other {# rijen}})",
           "source_apply_hint": "Standaard uitgeschakeld. Anders worden alleen de vertaalkolommen toegepast.",
           "source_title": "Wijzigingen in de brontekst",
-          "source_warning": "Deze cellen in de standaardtaal wijken af van de enquête. Het kunnen wijzigingen van een vertaler of oudere versies van de tekst zijn. Controleer ze voordat je ze toepast.",
+          "source_warning": "Deze cellen in de standaardtaal wijken af van de enquête. Ze kunnen wijzigingen van een vertaler of een oudere versie van de tekst bevatten. Als je ze toepast, kunnen de vertalingen in de andere talen verouderd raken. Controleer ze voordat je ze toepast.",
           "summary": "{translations, plural, =0 {Geen vertaalwijzigingen} one {# vertaalwijziging} other {# vertaalwijzigingen}} · {source, plural, =0 {geen wijzigingen in de brontekst} one {# wijziging in de brontekst} other {# wijzigingen in de brontekst}} · {languages, plural, =0 {geen nieuwe talen} one {# nieuwe taal} other {# nieuwe talen}}",
           "table": {
             "current": "Huidig",

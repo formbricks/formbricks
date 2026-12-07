@@ -8,12 +8,12 @@ import type { Language } from "@formbricks/database/prisma-browser";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
+import { applyTranslationsPreview } from "@/modules/survey/translations-excel/apply";
 import {
   type TTranslationsPreview,
   TranslationsPreviewError,
-  applyTranslationsPreview,
   buildTranslationsPreview,
-} from "@/modules/survey/translations-excel/apply";
+} from "@/modules/survey/translations-excel/preview";
 import { Alert, AlertDescription, AlertTitle } from "@/modules/ui/components/alert";
 import { Button } from "@/modules/ui/components/button";
 import { Checkbox } from "@/modules/ui/components/checkbox";
@@ -22,6 +22,7 @@ import { Label } from "@/modules/ui/components/label";
 import { LoadingSpinner } from "@/modules/ui/components/loading-spinner";
 import { createLanguage } from "../lib/api-client";
 import { uploadTranslationsFile } from "../lib/translations-api-client";
+import { getTranslationsErrorMessage } from "../lib/translations-import-errors";
 import { getTranslationsIssueLine } from "../lib/translations-report";
 import { TranslationsPreviewTable } from "./translations-preview-table";
 
@@ -83,10 +84,10 @@ const LanguagesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview 
           <li key={language.canonicalCode}>
             {language.status === "create-in-workspace"
               ? t("workspace.surveys.translations.import.language_create", {
-                  code: language.canonicalCode,
+                  code: language.header || language.canonicalCode,
                 })
               : t("workspace.surveys.translations.import.language_add", {
-                  code: language.workspaceLanguage?.code ?? language.canonicalCode,
+                  code: language.header || language.workspaceLanguage?.code || language.canonicalCode,
                 })}
           </li>
         ))}
@@ -319,11 +320,16 @@ export const TranslationsImportLoader = ({
 
   const errorMessage = (error: unknown): string => {
     if (error instanceof TranslationsPreviewError) {
-      return error.reason === "default_language_changed"
-        ? t("workspace.surveys.translations.import.errors.default_language_changed")
-        : t("workspace.surveys.translations.import.errors.no_default_language");
+      switch (error.reason) {
+        case "default_language_changed":
+          return t("workspace.surveys.translations.import.errors.default_language_changed");
+        case "no_default_language":
+          return t("workspace.surveys.translations.import.errors.no_default_language");
+        case "no_matching_rows":
+          return t("workspace.surveys.translations.import.errors.no_matching_rows");
+      }
     }
-    return getV3ApiErrorMessage(error, t("workspace.surveys.translations.import.upload_failed"));
+    return getTranslationsErrorMessage(error, t) ?? t("workspace.surveys.translations.import.upload_failed");
   };
 
   const handleApply = async () => {

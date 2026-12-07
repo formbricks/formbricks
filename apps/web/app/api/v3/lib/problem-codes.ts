@@ -105,6 +105,7 @@ export const INTERNAL_PROBLEM_CODES = [
   "survey_active",
   "translations_file_from_another_survey",
   "translations_file_invalid",
+  "translations_file_is_survey_export",
   "translations_file_not_recognized",
   "translations_workbook_elsewhere",
   "two_factor_already_enabled",

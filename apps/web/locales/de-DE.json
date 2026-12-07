@@ -6321,7 +6321,23 @@
           "download_failed": "Die Übersetzungsdatei konnte nicht erstellt werden",
           "errors": {
             "default_language_changed": "Die Standardsprache dieser Datei stimmt nicht mit der aktuellen Standardsprache der Umfrage überein. Lade die Übersetzungsdatei erneut herunter.",
-            "no_default_language": "Diese Datei enthält keine Spalte für die Standardsprache."
+            "duplicate_language": "Die Datei enthält mehrere Spalten für dieselbe Sprache. Behalte nur eine davon und versuche es erneut.",
+            "duplicate_locator": "Die Datei enthält mehrere Locator-Spalten. Behalte nur eine davon und versuche es erneut.",
+            "file_too_large": "Die Datei überschreitet die maximal zulässige Uploadgröße.",
+            "invalid_file": "Die Datei ist keine gültige Übersetzungsarbeitsmappe.",
+            "missing_locator": "Die Datei enthält keine Locator-Spalte. Lade die Übersetzungsdatei erneut herunter.",
+            "missing_sheet": "Das Übersetzungsblatt der Datei wurde nicht gefunden. Behalte den ursprünglichen Blattnamen bei oder lade die Datei erneut herunter.",
+            "no_data": "Die Datei enthält keine Übersetzungszeilen.",
+            "no_default_language": "Diese Datei enthält keine Spalte für die Standardsprache.",
+            "no_language_columns": "Die Datei enthält außer der Spalte für die Standardsprache keine weiteren Sprachspalten. Füge eine Spalte für mindestens eine weitere Sprache hinzu und versuche es erneut.",
+            "no_matching_rows": "Keine Zeile verweist auf einen Text dieser Umfrage. Lade die Übersetzungsdatei für diese Umfrage herunter und versuche es erneut.",
+            "not_translations": "Diese Arbeitsmappe ist keine Übersetzungsdatei.",
+            "not_xlsx": "Beim Hochladen von Übersetzungen werden nur .xlsx-Dateien unterstützt.",
+            "other_survey": "Diese Übersetzungsdatei wurde aus einer anderen Umfrage exportiert.",
+            "survey_export": "Dies ist ein Excel-Export einer Umfrage, keine Übersetzungsdatei.",
+            "too_large": "Die Zellen der Datei enthalten mehr Text, als eine Umfrage aufnehmen kann. Exportiere die Umfrage erneut und verwende diese Datei.",
+            "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.",
+            "unsupported_version": "Diese Übersetzungsdatei wurde mit einer neueren Version von Formbricks erstellt. Aktualisiere Formbricks und exportiere die Datei erneut."
           },
           "flagged_more": "{count, plural, one {# weiteres Problem wird nicht angezeigt.} other {# weitere Probleme werden nicht angezeigt.}}",
           "flagged_title": "Übersprungen und markiert",
@@ -6354,7 +6370,7 @@
             "unknown": "Für dieses Problem liegt keine Meldung vor."
           },
           "language_add": "{code} wird zur Umfrage hinzugefügt.",
-          "language_create": "{code} wird zum Arbeitsbereich und zur Umfrage hinzugefügt.",
+          "language_create": "{code} wird zum Arbeitsbereich und zur Umfrage hinzugefügt. Die Sprache bleibt im Arbeitsbereich, auch wenn du diese Änderungen an der Umfrage verwirfst.",
           "language_enabled_hint": "Neue Sprachen sind beim Hinzufügen aktiviert. Die Umfrage kann daher erst veröffentlicht werden, wenn alle erforderlichen Texte in diese Sprachen übersetzt sind.",
           "languages_title": "Sprachen",
           "no_changes_description": "Diese Datei ändert keine Übersetzungen in der Umfrage.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Auch den Ausgangstext aktualisieren ({count, plural, one {# Zeile} other {# Zeilen}})",
           "source_apply_hint": "Standardmäßig deaktiviert. Andernfalls werden nur die Übersetzungsspalten übernommen.",
           "source_title": "Änderungen am Ausgangstext",
-          "source_warning": "Diese Zellen in der Standardsprache weichen von der Umfrage ab. Sie könnten bei der Übersetzung bearbeitet worden sein oder eine ältere Textversion enthalten. Prüfe sie vor dem Übernehmen.",
+          "source_warning": "Diese Zellen in der Standardsprache weichen von der Umfrage ab. Sie können Änderungen von Übersetzenden oder eine ältere Fassung des Textes enthalten. Wenn du sie übernimmst, sind die Übersetzungen in den anderen Sprachen möglicherweise nicht mehr aktuell. Prüfe die Zellen, bevor du sie übernimmst.",
           "summary": "{translations, plural, =0 {Keine Änderungen an Übersetzungen} one {# Änderung an einer Übersetzung} other {# Änderungen an Übersetzungen}} · {source, plural, =0 {keine Änderungen am Ausgangstext} one {# Änderung am Ausgangstext} other {# Änderungen am Ausgangstext}} · {languages, plural, =0 {keine neuen Sprachen} one {# neue Sprache} other {# neue Sprachen}}",
           "table": {
             "current": "Aktuell",

@@ -6321,7 +6321,23 @@
           "download_failed": "Could not create the translations file",
           "errors": {
             "default_language_changed": "This file's default language is not the survey's current default. Download the translations file again.",
-            "no_default_language": "This file has no default-language column."
+            "duplicate_language": "The file has more than one column for the same language. Keep one and try again.",
+            "duplicate_locator": "The file has more than one Locator column. Keep one and try again.",
+            "file_too_large": "The file is larger than the upload limit.",
+            "invalid_file": "The file is not a valid translations workbook.",
+            "missing_locator": "The file has no Locator column. Download the translations file again.",
+            "missing_sheet": "The file's translations sheet could not be found. Keep the sheet name or download the file again.",
+            "no_data": "The file has no translation rows.",
+            "no_default_language": "This file has no default-language column.",
+            "no_language_columns": "The file has no language column besides the default one. Add a column for at least one other language and try again.",
+            "no_matching_rows": "No row names a text of this survey. Download the translations file for this survey and try again.",
+            "not_translations": "This workbook is not a translations file.",
+            "not_xlsx": "The translations upload reads .xlsx files only.",
+            "other_survey": "This translations file was exported from another survey.",
+            "survey_export": "This is a survey Excel export, not a translations file.",
+            "too_large": "The file's cells hold more text than a survey can. Export the survey again and use that file.",
+            "unreadable": "The file could not be read as an Excel workbook.",
+            "unsupported_version": "This translations file was made by a newer Formbricks. Update Formbricks and export it again."
           },
           "flagged_more": "{count, plural, one {# more issue} other {# more issues}} not shown.",
           "flagged_title": "Skipped and flagged",
@@ -6354,7 +6370,7 @@
             "unknown": "This issue has no message."
           },
           "language_add": "{code} will be added to the survey.",
-          "language_create": "{code} will be added to the workspace and the survey.",
+          "language_create": "{code} will be added to the workspace and the survey. It stays in the workspace even if you discard these survey changes.",
           "language_enabled_hint": "New languages are added enabled, so the survey cannot be published until every required text has a translation in them.",
           "languages_title": "Languages",
           "no_changes_description": "This file changes no translation in the survey.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Also update the source text ({count, plural, one {# row} other {# rows}})",
           "source_apply_hint": "Off by default. Only the translation columns are applied otherwise.",
           "source_title": "Source text changes",
-          "source_warning": "These default-language cells differ from the survey. They may be translator edits or an older copy of the text; check them before applying.",
+          "source_warning": "These default-language cells differ from the survey. They may be translator edits or an older copy of the text; applying them can make the other languages' translations out of date. Check them before applying.",
           "summary": "{translations, plural, =0 {No translation changes} one {# translation change} other {# translation changes}} · {source, plural, =0 {no source changes} one {# source change} other {# source changes}} · {languages, plural, =0 {no new languages} one {# new language} other {# new languages}}",
           "table": {
             "current": "Current",

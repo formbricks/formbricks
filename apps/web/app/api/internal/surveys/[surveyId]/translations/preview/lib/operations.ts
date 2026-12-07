@@ -40,6 +40,9 @@ const INVALID_FILE_MESSAGES: Record<
 > = {
   missing_default:
     "The file has no default-language column. Mark one language header with “— default” and try again.",
+  no_language_columns:
+    "The file has no language column besides the default one. Add a column for at least one other language and try again.",
+  duplicate_locator: "The file has more than one Locator column. Keep one and try again.",
   duplicate_language: "The file has more than one column for the same language. Keep one and try again.",
   missing_locator: "The file has no Locator column. Download the translations file again.",
   missing_sheet:
@@ -51,17 +54,22 @@ const INVALID_FILE_MESSAGES: Record<
   unreadable: "The file could not be read as an Excel workbook.",
 };
 
-const invalidFile = (requestId: string, instance: string, reason: TTranslationsFileReason) =>
-  problemUnprocessableContent(
-    requestId,
-    INVALID_FILE_MESSAGES[reason as keyof typeof INVALID_FILE_MESSAGES] ??
-      "The translations file is not valid.",
-    {
-      instance,
-      code: "translations_file_invalid",
-      invalid_params: [{ name: "file", reason: "The file is not a valid translations workbook." }],
-    }
-  );
+const invalidFile = (
+  requestId: string,
+  instance: string,
+  reason: Exclude<TTranslationsFileReason, "not_translations" | "survey_export">
+) =>
+  problemUnprocessableContent(requestId, INVALID_FILE_MESSAGES[reason], {
+    instance,
+    code: "translations_file_invalid",
+    invalid_params: [
+      {
+        name: "file",
+        reason: "The file is not a valid translations workbook.",
+        identifier: reason,
+      },
+    ],
+  });
 
 /**
  * The number of per-cell warnings one preview may carry. A maximum-size file can hold a quarter of a
@@ -190,7 +198,13 @@ export async function previewTranslationsOperation({
           translations.reason === "survey_export"
             ? "This is a survey Excel export, not a translations file."
             : "This workbook is not a translations file.",
-          { instance, code: "translations_file_not_recognized" }
+          {
+            instance,
+            code:
+              translations.reason === "survey_export"
+                ? "translations_file_is_survey_export"
+                : "translations_file_not_recognized",
+          }
         );
       }
       if (translations.status === "invalid") {

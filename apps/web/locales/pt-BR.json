@@ -6321,7 +6321,23 @@
           "download_failed": "Não foi possível criar o arquivo de traduções",
           "errors": {
             "default_language_changed": "O idioma padrão deste arquivo não é o idioma padrão atual da pesquisa. Baixe o arquivo de traduções novamente.",
-            "no_default_language": "Este arquivo não tem uma coluna de idioma padrão."
+            "duplicate_language": "O arquivo tem mais de uma coluna para o mesmo idioma. Mantenha apenas uma e tente novamente.",
+            "duplicate_locator": "O arquivo tem mais de uma coluna de localizador. Mantenha apenas uma e tente novamente.",
+            "file_too_large": "O arquivo excede o limite de tamanho para upload.",
+            "invalid_file": "O arquivo não é uma pasta de trabalho de traduções válida.",
+            "missing_locator": "O arquivo não tem uma coluna de localizador. Baixe o arquivo de traduções novamente.",
+            "missing_sheet": "Não foi possível encontrar a aba de traduções do arquivo. Mantenha o nome da aba ou baixe o arquivo novamente.",
+            "no_data": "O arquivo não tem linhas de tradução.",
+            "no_default_language": "Este arquivo não tem uma coluna de idioma padrão.",
+            "no_language_columns": "O arquivo não tem nenhuma coluna de idioma além da coluna do idioma padrão. Adicione uma coluna para pelo menos mais um idioma e tente novamente.",
+            "no_matching_rows": "Nenhuma linha identifica um texto desta pesquisa. Baixe o arquivo de traduções desta pesquisa e tente novamente.",
+            "not_translations": "Esta pasta de trabalho não é um arquivo de traduções.",
+            "not_xlsx": "O upload de traduções aceita apenas arquivos .xlsx.",
+            "other_survey": "Este arquivo de traduções foi exportado de outra pesquisa.",
+            "survey_export": "Este é um arquivo de pesquisa exportado para Excel, não um arquivo de traduções.",
+            "too_large": "As células do arquivo contêm mais texto do que uma pesquisa pode comportar. Exporte a pesquisa novamente e use esse arquivo.",
+            "unreadable": "Não foi possível ler o arquivo como uma pasta de trabalho do Excel.",
+            "unsupported_version": "Este arquivo de traduções foi criado por uma versão mais recente do Formbricks. Atualize o Formbricks e exporte o arquivo novamente."
           },
           "flagged_more": "{count, plural, one {Mais # problema não exibido} many {Mais # problemas não exibidos} other {Mais # problemas não exibidos}}.",
           "flagged_title": "Ignorados e sinalizados",
@@ -6354,7 +6370,7 @@
             "unknown": "Este problema não tem mensagem."
           },
           "language_add": "{code} será adicionado à pesquisa.",
-          "language_create": "{code} será adicionado ao espaço de trabalho e à pesquisa.",
+          "language_create": "{code} será adicionado ao espaço de trabalho e à pesquisa. Ele permanecerá no espaço de trabalho mesmo se você descartar estas alterações na pesquisa.",
           "language_enabled_hint": "Novos idiomas são adicionados já ativados, então a pesquisa só poderá ser publicada quando todos os textos obrigatórios tiverem tradução nesses idiomas.",
           "languages_title": "Idiomas",
           "no_changes_description": "Este arquivo não altera nenhuma tradução da pesquisa.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Atualizar também o texto de origem ({count, plural, one {# linha} many {# linhas} other {# linhas}})",
           "source_apply_hint": "Desativado por padrão. Caso contrário, apenas as colunas de tradução serão aplicadas.",
           "source_title": "Alterações no texto de origem",
-          "source_warning": "Estas células no idioma padrão diferem das da pesquisa. Elas podem conter edições feitas por tradutores ou uma versão mais antiga do texto. Confira antes de aplicar.",
+          "source_warning": "Estas células do idioma padrão diferem do texto da pesquisa. Elas podem conter edições de quem fez a tradução ou uma versão mais antiga do texto; aplicá-las pode deixar as traduções dos outros idiomas desatualizadas. Confira essas células antes de aplicar as alterações.",
           "summary": "{translations, plural, =0 {Nenhuma alteração nas traduções} one {# alteração nas traduções} many {# alterações nas traduções} other {# alterações nas traduções}} · {source, plural, =0 {nenhuma alteração no texto de origem} one {# alteração no texto de origem} many {# alterações no texto de origem} other {# alterações no texto de origem}} · {languages, plural, =0 {nenhum idioma novo} one {# idioma novo} many {# idiomas novos} other {# idiomas novos}}",
           "table": {
             "current": "Atual",

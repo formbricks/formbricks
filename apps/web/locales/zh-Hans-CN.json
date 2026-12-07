@@ -6321,7 +6321,23 @@
           "download_failed": "无法创建翻译文件",
           "errors": {
             "default_language_changed": "此文件的默认语言与问卷当前的默认语言不一致。请重新下载翻译文件。",
-            "no_default_language": "此文件没有默认语言列。"
+            "duplicate_language": "文件中有多个列对应同一种语言。请只保留一列后重试。",
+            "duplicate_locator": "文件中有多个定位符列。请只保留一列后重试。",
+            "file_too_large": "文件大小超出了上传限制。",
+            "invalid_file": "该文件不是有效的翻译工作簿。",
+            "missing_locator": "文件中没有定位符列。请重新下载翻译文件。",
+            "missing_sheet": "找不到文件中的翻译工作表。请保留原工作表名称，或重新下载文件。",
+            "no_data": "文件中没有翻译数据行。",
+            "no_default_language": "此文件没有默认语言列。",
+            "no_language_columns": "文件中除了默认语言列外，没有其他语言列。请至少添加一列其他语言后重试。",
+            "no_matching_rows": "没有任何行对应此问卷中的文本。请下载此问卷的翻译文件后重试。",
+            "not_translations": "此工作簿不是翻译文件。",
+            "not_xlsx": "上传翻译时仅支持 .xlsx 文件。",
+            "other_survey": "此翻译文件是从另一份问卷导出的。",
+            "survey_export": "这是问卷导出的 Excel 文件，不是翻译文件。",
+            "too_large": "文件单元格中的文本总量超出了问卷可容纳的上限。请重新导出问卷，并使用新导出的文件。",
+            "unreadable": "无法将此文件读取为 Excel 工作簿。",
+            "unsupported_version": "此翻译文件由较新版本的 Formbricks 生成。请更新 Formbricks 后重新导出。"
           },
           "flagged_more": "{count, plural, other {还有 # 个问题未显示。}}",
           "flagged_title": "已跳过和已标记的项目",
@@ -6354,7 +6370,7 @@
             "unknown": "此问题没有说明信息。"
           },
           "language_add": "将把 {code} 添加到问卷中。",
-          "language_create": "将把 {code} 添加到工作区和问卷中。",
+          "language_create": "{code} 将添加到工作区和问卷中。即使你放弃本次问卷更改，该语言仍会保留在工作区中。",
           "language_enabled_hint": "新添加的语言默认启用，因此必须为这些语言翻译所有必填文本后，才能发布问卷。",
           "languages_title": "语言",
           "no_changes_description": "此文件不会更改问卷中的任何翻译。",
@@ -6365,7 +6381,7 @@
           "source_apply": "同时更新源文本（{count, plural, other {# 行}}）",
           "source_apply_hint": "默认关闭。关闭时，仅应用翻译列中的内容。",
           "source_title": "源文本更改",
-          "source_warning": "这些默认语言单元格中的内容与问卷中的不同。可能是译者做了修改，也可能是旧版文本；请在应用前检查。",
+          "source_warning": "这些默认语言单元格的内容与问卷中的文本不同，可能经过译者修改，也可能是旧版文本；应用这些内容可能会导致其他语言的翻译过时。请检查后再应用。",
           "summary": "{translations, plural, =0 {无翻译更改} other {# 处翻译更改}} · {source, plural, =0 {无源文本更改} other {# 处源文本更改}} · {languages, plural, =0 {无新增语言} other {# 种新增语言}}",
           "table": {
             "current": "当前内容",

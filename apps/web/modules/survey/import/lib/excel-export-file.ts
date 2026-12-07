@@ -8,6 +8,13 @@ import {
   isExcelExportMetaLayout,
 } from "@/modules/survey/excel-export/format";
 import { type TZipArchive, openZipArchive } from "@/modules/survey/import/core/zip";
+import {
+  TRANSLATIONS_INFO_KIND_LABEL,
+  TRANSLATIONS_INFO_SHEET,
+  TRANSLATIONS_KIND,
+  TRANSLATIONS_LOCATOR_HEADER,
+  hasDefaultMarker,
+} from "@/modules/survey/translations-excel/format";
 
 /**
  * Whether an `.xlsx` is laid out as a Formbricks Excel export (ENG-6809), told in the browser from a few
@@ -127,11 +134,13 @@ type TCellsOfSheet = (sheet: Element, maxRow?: number) => Map<string, string> | 
 
 /** Whether a workbook's Info sheet names this file's kind as translations. */
 const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
-  const info = sheets.find((sheet) => sheet.getAttribute("name")?.toLowerCase() === "info");
+  const info = sheets.find(
+    (sheet) => sheet.getAttribute("name")?.toLowerCase() === TRANSLATIONS_INFO_SHEET.toLowerCase()
+  );
   const cells = info ? cellsOfSheet(info, TRANSLATIONS_HEADER_ROWS) : null;
   if (!cells) return false;
   const values = [...cells.values()].map((value) => value.trim().toLowerCase());
-  return values.includes("kind") && values.includes("translations");
+  return values.includes(TRANSLATIONS_INFO_KIND_LABEL) && values.includes(TRANSLATIONS_KIND);
 };
 
 /** Whether a sheet carries the translations markers: a Locator header and a default-marked language. */
@@ -139,8 +148,10 @@ const sheetHasTranslationsMarkers = (sheet: Element, cellsOfSheet: TCellsOfSheet
   const cells = cellsOfSheet(sheet, TRANSLATIONS_HEADER_ROWS);
   if (!cells) return false;
   const values = [...cells.values()].map((value) => value.trim());
-  const hasLocator = values.some((value) => value.toLowerCase() === "locator");
-  const hasDefault = values.some((value) => /[—-]\s*default\s*$/i.test(value));
+  const hasLocator = values.some(
+    (value) => value.toLowerCase() === TRANSLATIONS_LOCATOR_HEADER.toLowerCase()
+  );
+  const hasDefault = values.some((value) => hasDefaultMarker(value));
   return hasLocator && hasDefault;
 };
 

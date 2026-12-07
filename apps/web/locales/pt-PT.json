@@ -6321,7 +6321,23 @@
           "download_failed": "Não foi possível criar o ficheiro de traduções",
           "errors": {
             "default_language_changed": "O idioma predefinido deste ficheiro não é o idioma predefinido atual do inquérito. Descarrega novamente o ficheiro de traduções.",
-            "no_default_language": "Este ficheiro não tem uma coluna de idioma predefinido."
+            "duplicate_language": "O ficheiro tem mais de uma coluna para o mesmo idioma. Mantém apenas uma e tenta novamente.",
+            "duplicate_locator": "O ficheiro tem mais de uma coluna de localização. Mantém apenas uma e tenta novamente.",
+            "file_too_large": "O ficheiro excede o limite de tamanho para carregamento.",
+            "invalid_file": "O ficheiro não é um livro de traduções válido.",
+            "missing_locator": "O ficheiro não tem uma coluna de localização. Volta a descarregar o ficheiro de traduções.",
+            "missing_sheet": "Não foi possível encontrar a folha de traduções do ficheiro. Mantém o nome da folha ou volta a descarregar o ficheiro.",
+            "no_data": "O ficheiro não tem linhas de tradução.",
+            "no_default_language": "Este ficheiro não tem uma coluna de idioma predefinido.",
+            "no_language_columns": "O ficheiro não tem nenhuma coluna de idioma além da predefinida. Adiciona uma coluna para pelo menos mais um idioma e tenta novamente.",
+            "no_matching_rows": "Nenhuma linha identifica um texto deste inquérito. Descarrega o ficheiro de traduções deste inquérito e tenta novamente.",
+            "not_translations": "Este livro não é um ficheiro de traduções.",
+            "not_xlsx": "O carregamento de traduções só aceita ficheiros .xlsx.",
+            "other_survey": "Este ficheiro de traduções foi exportado de outro inquérito.",
+            "survey_export": "Este ficheiro é uma exportação de um inquérito para Excel, não um ficheiro de traduções.",
+            "too_large": "As células do ficheiro contêm mais texto do que um inquérito pode conter. Exporta novamente o inquérito e usa esse ficheiro.",
+            "unreadable": "Não foi possível ler o ficheiro como um livro do Excel.",
+            "unsupported_version": "Este ficheiro de traduções foi criado por uma versão mais recente do Formbricks. Atualiza o Formbricks e volta a exportar o ficheiro."
           },
           "flagged_more": "{count, plural, one {Mais # problema não apresentado} many {Mais # problemas não apresentados} other {Mais # problemas não apresentados}}.",
           "flagged_title": "Itens ignorados e assinalados",
@@ -6354,7 +6370,7 @@
             "unknown": "Este problema não tem mensagem."
           },
           "language_add": "O idioma {code} será adicionado ao inquérito.",
-          "language_create": "O idioma {code} será adicionado ao espaço de trabalho e ao inquérito.",
+          "language_create": "O idioma {code} será adicionado ao espaço de trabalho e ao inquérito. Permanecerá no espaço de trabalho mesmo que descartes estas alterações ao inquérito.",
           "language_enabled_hint": "Os novos idiomas são adicionados já ativados, pelo que o questionário não pode ser publicado até que todos os textos obrigatórios estejam traduzidos nesses idiomas.",
           "languages_title": "Idiomas",
           "no_changes_description": "Este ficheiro não altera nenhuma tradução do inquérito.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Atualizar também o texto de origem ({count, plural, one {# linha} many {# linhas} other {# linhas}})",
           "source_apply_hint": "Desativado por predefinição. Caso contrário, só são aplicadas as colunas de tradução.",
           "source_title": "Alterações ao texto de origem",
-          "source_warning": "Estas células no idioma predefinido diferem do questionário. Podem ser alterações feitas por tradutores ou uma cópia mais antiga do texto; verifica-as antes de as aplicares.",
+          "source_warning": "Estas células no idioma predefinido diferem do inquérito. Podem ser alterações de quem fez a tradução ou uma cópia mais antiga do texto; aplicá-las pode tornar as traduções dos outros idiomas desatualizadas. Verifica-as antes de as aplicares.",
           "summary": "{translations, plural, =0 {Sem alterações às traduções} one {# alteração às traduções} many {# alterações às traduções} other {# alterações às traduções}} · {source, plural, =0 {sem alterações ao texto de origem} one {# alteração ao texto de origem} many {# alterações ao texto de origem} other {# alterações ao texto de origem}} · {languages, plural, =0 {sem novos idiomas} one {# novo idioma} many {# novos idiomas} other {# novos idiomas}}",
           "table": {
             "current": "Atual",

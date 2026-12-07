@@ -21,7 +21,7 @@ export const uploadTranslationsFile = async ({
     method: "POST",
     body,
     cache: "no-store",
-    signal,
+    signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15_000)]) : AbortSignal.timeout(15_000),
   });
   if (!response.ok) throw await parseV3ApiError(response);
   return ((await response.json()) as { data: TTranslationsPreviewRead }).data;

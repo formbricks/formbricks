@@ -6321,7 +6321,23 @@
           "download_failed": "Det gick inte att skapa översättningsfilen",
           "errors": {
             "default_language_changed": "Filens standardspråk är inte samma som enkätens nuvarande standardspråk. Ladda ner översättningsfilen igen.",
-            "no_default_language": "Den här filen saknar en kolumn för standardspråket."
+            "duplicate_language": "Filen har fler än en kolumn för samma språk. Behåll en och försök igen.",
+            "duplicate_locator": "Filen har fler än en Locator-kolumn. Behåll en och försök igen.",
+            "file_too_large": "Filen överskrider storleksgränsen för uppladdning.",
+            "invalid_file": "Filen är inte en giltig arbetsbok med översättningar.",
+            "missing_locator": "Filen saknar en Locator-kolumn. Ladda ner översättningsfilen igen.",
+            "missing_sheet": "Det gick inte att hitta filens översättningsblad. Behåll bladnamnet eller ladda ner filen igen.",
+            "no_data": "Filen saknar rader med översättningar.",
+            "no_default_language": "Den här filen saknar en kolumn för standardspråket.",
+            "no_language_columns": "Filen saknar språkkolumner utöver den för standardspråket. Lägg till en kolumn för minst ett annat språk och försök igen.",
+            "no_matching_rows": "Ingen rad hänvisar till en text i den här enkäten. Ladda ner översättningsfilen för den här enkäten och försök igen.",
+            "not_translations": "Den här arbetsboken är inte en översättningsfil.",
+            "not_xlsx": "Endast .xlsx-filer kan laddas upp som översättningsfiler.",
+            "other_survey": "Den här översättningsfilen exporterades från en annan enkät.",
+            "survey_export": "Det här är en enkät exporterad till Excel, inte en översättningsfil.",
+            "too_large": "Filens celler innehåller mer text än en enkät kan rymma. Exportera enkäten igen och använd den filen.",
+            "unreadable": "Det gick inte att läsa filen som en Excel-arbetsbok.",
+            "unsupported_version": "Den här översättningsfilen skapades med en nyare version av Formbricks. Uppdatera Formbricks och exportera filen igen."
           },
           "flagged_more": "{count, plural, one {Ytterligare # problem visas inte.} other {Ytterligare # problem visas inte.}}",
           "flagged_title": "Överhoppat och flaggat",
@@ -6354,7 +6370,7 @@
             "unknown": "Det finns inget meddelande för det här problemet."
           },
           "language_add": "{code} kommer att läggas till i enkäten.",
-          "language_create": "{code} kommer att läggas till i arbetsytan och enkäten.",
+          "language_create": "{code} läggs till i arbetsytan och enkäten. Språket finns kvar i arbetsytan även om du förkastar de här enkätändringarna.",
           "language_enabled_hint": "Nya språk är aktiverade när de läggs till, så enkäten kan inte publiceras förrän all obligatorisk text har översatts till dem.",
           "languages_title": "Språk",
           "no_changes_description": "Den här filen ändrar inga översättningar i enkäten.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Uppdatera även källtexten ({count, plural, one {# rad} other {# rader}})",
           "source_apply_hint": "Av som standard. Annars tillämpas bara översättningskolumnerna.",
           "source_title": "Ändringar i källtexten",
-          "source_warning": "De här cellerna på standardspråket skiljer sig från enkäten. De kan innehålla ändringar från översättaren eller en äldre version av texten. Kontrollera dem innan du tillämpar ändringarna.",
+          "source_warning": "De här cellerna på standardspråket skiljer sig från enkäten. De kan innehålla ändringar från en översättare eller en äldre version av texten. Om du tillämpar dem kan översättningarna till andra språk bli inaktuella. Kontrollera dem innan du tillämpar dem.",
           "summary": "{translations, plural, =0 {Inga ändringar i översättningarna} one {# ändring i översättningarna} other {# ändringar i översättningarna}} · {source, plural, =0 {inga ändringar i källtexten} one {# ändring i källtexten} other {# ändringar i källtexten}} · {languages, plural, =0 {inga nya språk} one {# nytt språk} other {# nya språk}}",
           "table": {
             "current": "Nuvarande",

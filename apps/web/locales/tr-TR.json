@@ -6321,7 +6321,23 @@
           "download_failed": "Çeviri dosyası oluşturulamadı",
           "errors": {
             "default_language_changed": "Bu dosyanın varsayılan dili, anketin mevcut varsayılan diliyle aynı değil. Çeviri dosyasını yeniden indir.",
-            "no_default_language": "Bu dosyada varsayılan dil sütunu yok."
+            "duplicate_language": "Dosyada aynı dil için birden fazla sütun var. Yalnızca birini bırakıp tekrar dene.",
+            "duplicate_locator": "Dosyada birden fazla Locator sütunu var. Yalnızca birini bırakıp tekrar dene.",
+            "file_too_large": "Dosyanın boyutu yükleme sınırını aşıyor.",
+            "invalid_file": "Dosya, geçerli bir çeviri çalışma kitabı değil.",
+            "missing_locator": "Dosyada Locator sütunu yok. Çeviri dosyasını tekrar indir.",
+            "missing_sheet": "Dosyanın çeviri sayfası bulunamadı. Sayfa adını değiştirme veya dosyayı tekrar indir.",
+            "no_data": "Dosyada çeviri satırı yok.",
+            "no_default_language": "Bu dosyada varsayılan dil sütunu yok.",
+            "no_language_columns": "Dosyada varsayılan dil dışında bir dil sütunu yok. En az bir başka dil için sütun ekleyip tekrar dene.",
+            "no_matching_rows": "Hiçbir satır bu anketteki bir metne karşılık gelmiyor. Bu anketin çeviri dosyasını indirip tekrar dene.",
+            "not_translations": "Bu çalışma kitabı bir çeviri dosyası değil.",
+            "not_xlsx": "Çeviri yükleme özelliği yalnızca .xlsx dosyalarını okuyabilir.",
+            "other_survey": "Bu çeviri dosyası başka bir anketten dışa aktarılmış.",
+            "survey_export": "Bu, bir çeviri dosyası değil, Excel biçiminde dışa aktarılmış bir anket.",
+            "too_large": "Dosyanın hücreleri, bir anketin alabileceğinden daha fazla metin içeriyor. Anketi tekrar dışa aktar ve o dosyayı kullan.",
+            "unreadable": "Dosya bir Excel çalışma kitabı olarak okunamadı.",
+            "unsupported_version": "Bu çeviri dosyası Formbricks'in daha yeni bir sürümüyle oluşturulmuş. Formbricks'i güncelle ve dosyayı tekrar dışa aktar."
           },
           "flagged_more": "{count, plural, one {# sorun daha gösterilmiyor.} other {# sorun daha gösterilmiyor.}}",
           "flagged_title": "Atlananlar ve işaretlenenler",
@@ -6354,7 +6370,7 @@
             "unknown": "Bu soruna ait bir mesaj yok."
           },
           "language_add": "{code} ankete eklenecek.",
-          "language_create": "{code} çalışma alanına ve ankete eklenecek.",
+          "language_create": "{code}, çalışma alanına ve ankete eklenecek. Anketteki bu değişiklikleri iptal etsen bile çalışma alanında kalacak.",
           "language_enabled_hint": "Yeni diller etkin olarak eklenir. Bu nedenle, gerekli tüm metinler bu dillere çevrilene kadar anket yayınlanamaz.",
           "languages_title": "Diller",
           "no_changes_description": "Bu dosya anketteki hiçbir çeviriyi değiştirmiyor.",
@@ -6365,7 +6381,7 @@
           "source_apply": "Kaynak metni de güncelle ({count, plural, one {# satır} other {# satır}})",
           "source_apply_hint": "Varsayılan olarak kapalıdır. Bu seçenek kapalıyken yalnızca çeviri sütunları uygulanır.",
           "source_title": "Kaynak metin değişiklikleri",
-          "source_warning": "Varsayılan dildeki bu hücreler ankettekilerden farklı. Bunlar çevirmenin yaptığı düzenlemeler veya metnin eski bir kopyası olabilir; uygulamadan önce kontrol et.",
+          "source_warning": "Varsayılan dildeki bu hücreler ankettekilerden farklı. Bunlar çevirmenin yaptığı düzenlemeler veya metnin eski bir kopyası olabilir. Bunları uygulamak, diğer dillerdeki çevirilerin güncelliğini yitirmesine neden olabilir. Uygulamadan önce kontrol et.",
           "summary": "{translations, plural, =0 {Çeviri değişikliği yok} one {# çeviri değişikliği} other {# çeviri değişikliği}} · {source, plural, =0 {kaynak metin değişikliği yok} one {# kaynak metin değişikliği} other {# kaynak metin değişikliği}} · {languages, plural, =0 {yeni dil yok} one {# yeni dil} other {# yeni dil}}",
           "table": {
             "current": "Mevcut",

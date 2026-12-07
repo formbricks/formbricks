@@ -41,6 +41,9 @@ export const TRANSLATIONS_INFO_ROWS = [
   "locale",
 ] as const;
 
+/** The `Info` label whose value names the file's kind. */
+export const TRANSLATIONS_INFO_KIND_LABEL = "kind";
+
 export type TTranslationsInfoField = (typeof TRANSLATIONS_INFO_ROWS)[number];
 
 export interface TTranslationsLanguageHeader {

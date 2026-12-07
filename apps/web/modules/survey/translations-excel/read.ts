@@ -5,6 +5,7 @@ import { EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS } from "../excel-export/limits";
 import {
   TRANSLATIONS_DEFAULT_MARKER,
   TRANSLATIONS_FORMAT,
+  TRANSLATIONS_INFO_KIND_LABEL,
   TRANSLATIONS_INFO_SHEET,
   TRANSLATIONS_KIND,
   TRANSLATIONS_LOCATOR_HEADER,
@@ -116,7 +117,7 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
   }
 
   const first = (label: string): string => values.get(label)?.[0] ?? "";
-  const kind = first("kind");
+  const kind = first(TRANSLATIONS_INFO_KIND_LABEL);
   const issues: TTranslationsIssue[] = [];
   // The Info sheet is validation only; the visible Locator and language headers are the file. A wrong
   // kind is worth a warning, not a refusal, or a one-cell edit would hide a valid translations workbook.
@@ -124,7 +125,7 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
     issues.push({
       code: "info_mismatch",
       severity: "warning",
-      params: { field: "kind", info: kind },
+      params: { field: "kind", info: clipEcho(kind) },
     });
   }
 
@@ -238,6 +239,9 @@ const readLanguageColumns = (header: string[], locatorColumn: number): TLanguage
     if (column === locatorColumn) continue;
     const text = raw.trim();
     if (!text) continue;
+    if (isLocatorHeader(text)) {
+      throw new TranslationsFileError("duplicate_locator", "The file has more than one Locator column");
+    }
     const language = readLanguageColumn({ text, column, seen, defaultState, issues });
     if (language) languages.push(language);
   }
@@ -246,6 +250,12 @@ const readLanguageColumns = (header: string[], locatorColumn: number): TLanguage
     throw new TranslationsFileError(
       "missing_default",
       `The file has no default-language column; mark one language header with "${TRANSLATIONS_DEFAULT_MARKER}"`
+    );
+  }
+  if (languages.length < 2) {
+    throw new TranslationsFileError(
+      "no_language_columns",
+      "The file has no language column besides the default one"
     );
   }
   return { languages, defaultCode: defaultState.current.code, issues };
@@ -307,6 +317,18 @@ const readRow = ({
     });
     return { row: null, chars };
   }
+
+  const cells = new Map<string, string>();
+  for (const { code, column } of languages) {
+    const cell = cellAt(sheet.rows, index, column).trim();
+    chars += cell.length;
+    if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) throw tooLargeError();
+    cells.set(code, cell);
+  }
+  // An empty row is ignored before the locator is claimed, so a blank row repeated before a filled one
+  // does not shadow the filled one.
+  if ([...cells.values()].every((cell) => cell === "")) return { row: null, chars };
+
   if (seen.has(locator)) {
     issues.push({
       code: "locator_skipped",
@@ -318,15 +340,6 @@ const readRow = ({
     return { row: null, chars };
   }
   seen.add(locator);
-
-  const cells = new Map<string, string>();
-  for (const { code, column } of languages) {
-    const cell = cellAt(sheet.rows, index, column).trim();
-    chars += cell.length;
-    if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) throw tooLargeError();
-    cells.set(code, cell);
-  }
-  if ([...cells.values()].every((cell) => cell === "")) return { row: null, chars };
   return { row: { row: sheetRow, locator, cells }, chars };
 };
 

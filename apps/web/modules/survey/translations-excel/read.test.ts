@@ -303,6 +303,53 @@ describe("translationsFromBook", () => {
     });
   });
 
+  test("refuses a file with no language column besides the default", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "English (en) — default"],
+        ["survey > welcomeCard > headline", "Hello"],
+      ]),
+      TRANSLATIONS_SHEET
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(refusalOf(bytes)).toBe("no_language_columns");
+  });
+
+  test("refuses a second Locator column", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      rows[0]?.push("Locator");
+      rows[1]?.push("survey > welcomeCard > headline");
+      return rows;
+    });
+
+    expect(refusalOf(bytes)).toBe("duplicate_locator");
+  });
+
+  test("lets a filled row win over an earlier empty duplicate of its Locator", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      const header = rows[0] ?? [];
+      const first = rows[1] ?? [];
+      rows.splice(1, 0, [first[0] ?? "", ...header.slice(1).map(() => "")]);
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    expect(
+      read.rows.find(({ locator }) => locator === "survey > welcomeCard > headline")?.cells.get("en")
+    ).toBe("Welcome");
+    expect(read.issues).not.toContainEqual(
+      expect.objectContaining({
+        code: "locator_skipped",
+        params: expect.objectContaining({ reason: "duplicate" }),
+      })
+    );
+  });
+
   test("truncates a locator echoed into a warning", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
       if (rows[1]) rows[1][0] = "x".repeat(500);

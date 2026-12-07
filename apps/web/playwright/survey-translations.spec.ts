@@ -46,8 +46,16 @@ const uploadTranslations = async (page: Page, path: string) => {
 };
 
 const saveDraft = async (page: Page) => {
-  await page.getByRole("button", { name: "Save as draft", exact: true }).click();
-  await expect(page.getByText("Changes saved.")).toBeVisible();
+  const save = page.getByRole("button", { name: "Save as draft", exact: true });
+  const saved = page.waitForResponse(
+    (response) => response.request().method() === "PUT" && response.url().includes("/draft")
+  );
+  // The editor's preview panel can sit over the save button's center while the Language tab is
+  // scrolled; a focused Enter submits the same form without depending on the hit target.
+  await save.focus();
+  await page.keyboard.press("Enter");
+  expect((await saved).ok()).toBe(true);
+  await expect(page.getByText("Changes saved.").last()).toBeVisible();
 };
 
 test.describe("Survey translations workbook", () => {
@@ -148,7 +156,7 @@ test.describe("Survey translations workbook", () => {
       await expect(dialog.getByText("Was können wir besser machen?")).toBeVisible({ timeout: 30000 });
       await expect(dialog.getByText(/Arabic \(ar-SA\)/).first()).toBeVisible();
       await dialog.getByTestId("translations-import-apply").click();
-      await expect(page.getByText(/translation applied/)).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(/translations? applied/)).toBeVisible({ timeout: 30000 });
       await saveDraft(page);
 
       const updated = await prisma.survey.findUniqueOrThrow({
@@ -163,7 +171,7 @@ test.describe("Survey translations workbook", () => {
       );
     });
 
-    await test.step("leaves the source text alone unless the source checkbox is ticked", async () => {
+    await test.step("applies the source text only when the checkbox is ticked", async () => {
       const secondPath = test.info().outputPath("translations-source.xlsx");
       await downloadTranslations(page, secondPath);
       const first = rowsOf(secondPath);
@@ -176,7 +184,12 @@ test.describe("Survey translations workbook", () => {
       await expect(dialog.getByTestId("translations-import-source")).toBeVisible({ timeout: 30000 });
       await dialog.getByLabel(/Also update the source text/).check();
       await dialog.getByTestId("translations-import-apply").click();
-      await expect(page.getByText(/source text/)).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(/1 source text updated/)).toBeVisible({ timeout: 30000 });
+      // Wait for the editor to render the applied source text before saving: a save fired in the same
+      // tick can submit the copy the form last rendered.
+      await expect(page.getByRole("heading", { name: "What should we build next?" }).first()).toBeVisible({
+        timeout: 30000,
+      });
       await saveDraft(page);
 
       const updated = await prisma.survey.findUniqueOrThrow({ where: { id: survey.id } });
