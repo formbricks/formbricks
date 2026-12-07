@@ -68,7 +68,11 @@ const noDirectProcessEnv = [
  * A file that has to hold a raw control goes into RAW_CONTROL_FILES with its reason. An inline disable
  * comment does not work here: the whole-repo lint, where the rule is off, reports it as unused.
  */
-const RAW_CONTROL_FILES: string[] = [];
+const RAW_CONTROL_FILES: string[] = [
+  // Rendered into survey emails (modules/email/components/preview-email-template.tsx), where Gmail needs a
+  // table layout with inline styles, not the app's Tailwind-classed Table.
+  "modules/analysis/components/RatingSmiley/index.tsx",
+];
 
 const SHARED_UI_COMPONENTS = {
   button: "`Button` (@/modules/ui/components/button)",
