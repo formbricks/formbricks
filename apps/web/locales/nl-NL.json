@@ -6340,6 +6340,7 @@
             "language_not_supported": "{code} is geen taal die Formbricks kan toevoegen. De vertalingen voor deze taal zijn daarom overgeslagen.",
             "language_skipped": "De kolom {header} is overgeslagen: de kolomkop bevat geen taalcode die Formbricks herkent.",
             "link_stripped": "Rij {row} ({language}): er is een link verwijderd omdat externe links niet zijn toegestaan binnen dit abonnement.",
+            "link_unsafe_removed": "Rij {row} ({language}): een onveilige link is verwijderd.",
             "locator_duplicate": "Rij {row}: deze locator kwam al eerder voor, dus de rij is overgeslagen.",
             "locator_invalid": "Rij {row}: de locator kon niet worden gelezen, dus de rij is overgeslagen.",
             "locator_missing": "Rij {row}: de locatorcel is leeg, dus de rij is overgeslagen.",

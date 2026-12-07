@@ -420,29 +420,31 @@ describe("buildTranslationsPreview", () => {
   });
 
   test("blocks a language the workspace cannot create instead of promising it", () => {
-    const preview = previewOf(
-      readOf(
-        [
-          row("survey > welcomeCard > headline", {
-            en: { raw: "Welcome" },
-            nso: { raw: "Kamogelo" },
-          }),
-        ],
-        columns([
-          { code: "en", isDefault: true, canonical: "en-US" },
-          { code: "nso", canonical: "nso-ZA" },
-        ])
-      ),
-      { canManageWorkspace: true }
+    const read = readOf(
+      [
+        row("survey > welcomeCard > headline", {
+          en: { raw: "Welcome" },
+          nso: { raw: "Kamogelo" },
+        }),
+      ],
+      columns([
+        { code: "en", isDefault: true, canonical: "en-US" },
+        { code: "nso", canonical: "nso-ZA" },
+      ])
     );
 
-    expect(preview.languages.find(({ canonicalCode }) => canonicalCode === "nso-ZA")?.status).toBe("blocked");
-    expect(preview.issues).toContainEqual(
-      expect.objectContaining({
-        code: "language_not_in_workspace",
-        params: expect.objectContaining({ code: "nso-ZA", reason: "unsupported" }),
-      })
-    );
+    for (const canManageWorkspace of [true, false]) {
+      const preview = previewOf(read, { canManageWorkspace });
+      expect(preview.languages.find(({ canonicalCode }) => canonicalCode === "nso-ZA")?.status).toBe(
+        "blocked"
+      );
+      expect(preview.issues).toContainEqual(
+        expect.objectContaining({
+          code: "language_not_in_workspace",
+          params: expect.objectContaining({ code: "nso-ZA", reason: "unsupported" }),
+        })
+      );
+    }
   });
 
   test("warns when updating the source text would make two options identical", () => {

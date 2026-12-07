@@ -6340,6 +6340,7 @@
             "language_not_supported": "{code} is not a language Formbricks can add, so its translations were skipped.",
             "language_skipped": "The {header} column was skipped: its header does not name a language code Formbricks knows.",
             "link_stripped": "Row {row} ({language}): a link was removed because external links are not allowed on this plan.",
+            "link_unsafe_removed": "Row {row} ({language}): an unsafe link was removed.",
             "locator_duplicate": "Row {row}: this Locator appeared earlier, so the row was skipped.",
             "locator_invalid": "Row {row}: the Locator could not be read, so the row was skipped.",
             "locator_missing": "Row {row}: the Locator cell is empty, so the row was skipped.",

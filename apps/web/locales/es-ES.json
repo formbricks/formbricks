@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks no permite añadir el idioma {code}, por lo que se han omitido sus traducciones.",
             "language_skipped": "Se ha omitido la columna {header}: su cabecera no indica un código de idioma que Formbricks reconozca.",
             "link_stripped": "Fila {row} ({language}): se ha eliminado un enlace porque este plan no permite enlaces externos.",
+            "link_unsafe_removed": "Fila {row} ({language}): se ha eliminado un enlace no seguro.",
             "locator_duplicate": "Fila {row}: este localizador ya aparecía antes, por lo que se ha omitido la fila.",
             "locator_invalid": "Fila {row}: no se ha podido leer el localizador, por lo que se ha omitido la fila.",
             "locator_missing": "Fila {row}: la celda del localizador está vacía, por lo que se ha omitido la fila.",

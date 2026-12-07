@@ -157,6 +157,65 @@ describe("previewTranslationsOperation", () => {
     );
   });
 
+  test("clips a long locator in warnings but keeps it whole on the row", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > welcomeCard > subheader");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    const longLocator = `survey > elements[${"a".repeat(2000)}] > subheader`;
+    rows[open][0] = longLocator;
+    rows[open][de] = "<div>x</div>";
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string }[];
+      issues: { code: string; language?: string; locator?: string }[];
+    };
+    expect(data.rows.find(({ locator }) => locator === longLocator)?.locator).toBe(longLocator);
+    const issue = data.issues.find(
+      ({ code, language }) => code === "formatting_stripped" && language === "de"
+    );
+    expect(issue?.locator).toHaveLength(201);
+    expect(issue?.locator?.endsWith("…")).toBe(true);
+  });
+
+  test("refuses a rich cell past the import's tag budget instead of failing the request", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > welcomeCard > subheader");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    rows[open][de] = "<i>".repeat(501);
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(422);
+    await expect(jsonOf(response)).resolves.toMatchObject({
+      invalid_params: [expect.objectContaining({ identifier: "text_size" })],
+    });
+  });
+
   test("strips links when the plan disallows external URLs but keeps the other formatting", async () => {
     mocks.getExternalUrlsPermission.mockResolvedValue(false);
     const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });

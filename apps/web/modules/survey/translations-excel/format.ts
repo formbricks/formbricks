@@ -21,6 +21,12 @@ export const TRANSLATIONS_CONTENT_TYPE = "application/vnd.openxmlformats-officed
 /** Excel's own cell limit. A longer text is cut and marked with the file's truncated suffix. */
 export const TRANSLATIONS_MAX_CELL_CHARS = 32_767;
 
+/** What a warning may echo of a file value: its own text, bounded, since the file is not trusted. */
+export const MAX_ECHOED_TEXT_CHARS = 200;
+
+export const clipEcho = (text: string): string =>
+  text.length > MAX_ECHOED_TEXT_CHARS ? `${text.slice(0, MAX_ECHOED_TEXT_CHARS)}…` : text;
+
 /** The marker on the default-language header. Accepts the em dash and a plain hyphen. */
 export const TRANSLATIONS_DEFAULT_MARKER = "— default";
 

@@ -95,7 +95,12 @@ export type TTranslationsFileReason =
 export class TranslationsFileError extends Error {
   constructor(
     readonly reason: TTranslationsFileReason,
-    message: string
+    message: string,
+    /**
+     * Whether the workbook carries a positive translations marker. `false` only when a sheet is merely
+     * *called* `Translations`: another tool's tab of that name must not block its own document import.
+     */
+    readonly recognized = true
   ) {
     super(message);
     this.name = "TranslationsFileError";

@@ -6340,6 +6340,7 @@
             "language_not_supported": "O Formbricks não permite adicionar o idioma {code}, pelo que as respetivas traduções foram ignoradas.",
             "language_skipped": "A coluna {header} foi ignorada: o cabeçalho não indica um código de idioma reconhecido pelo Formbricks.",
             "link_stripped": "Linha {row} ({language}): foi removida uma ligação porque este plano não permite ligações externas.",
+            "link_unsafe_removed": "Linha {row} ({language}): foi removida uma ligação não segura.",
             "locator_duplicate": "Linha {row}: este localizador já apareceu anteriormente, pelo que a linha foi ignorada.",
             "locator_invalid": "Linha {row}: não foi possível ler o localizador, pelo que a linha foi ignorada.",
             "locator_missing": "Linha {row}: a célula do localizador está vazia, pelo que a linha foi ignorada.",

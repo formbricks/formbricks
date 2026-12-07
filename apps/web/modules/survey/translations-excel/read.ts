@@ -9,6 +9,7 @@ import {
   TRANSLATIONS_KIND,
   TRANSLATIONS_LOCATOR_HEADER,
   TRANSLATIONS_SHEET,
+  clipEcho,
   hasDefaultMarker,
   parseLanguageHeader,
 } from "./format";
@@ -28,8 +29,10 @@ import {
  * through the same zip guard and XML limits as the survey import; it only turns the sheets into rows.
  * Sanitization, matching and the published-lock checks happen after this, on the server and the client.
  *
- * The sheet is found by its `Locator` header, not by name or position, so a renamed or moved sheet still
- * reads. The `Info` sheet is optional and only validates; the visible headers are the source of truth.
+ * The sheet is found by its `Locator` header among the sheets the upload worker parses — the first and
+ * the ones named here — so a sheet renamed or moved on its own still reads. A sheet that is both renamed
+ * and moved is reported as missing. The `Info` sheet is optional and only validates; the visible headers
+ * are the source of truth.
  */
 
 type TParsedSheet = {
@@ -147,12 +150,6 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
   };
 };
 
-/** What a warning may echo of a file value: its own text, bounded, since the file is not trusted. */
-const MAX_ECHOED_TEXT_CHARS = 200;
-
-const clipEcho = (text: string): string =>
-  text.length > MAX_ECHOED_TEXT_CHARS ? `${text.slice(0, MAX_ECHOED_TEXT_CHARS)}…` : text;
-
 const normalizeCode = (code: string): string | null => {
   if (code.trim().toLowerCase() === "default") return "default";
   return normalizeImportLanguageCode(code);
@@ -200,7 +197,7 @@ const readLanguageColumn = ({
     issues.push({
       code: "language_skipped",
       severity: "warning",
-      params: { header: clipEcho(text), code: parsed.code, reason: "unknown_code" },
+      params: { header: clipEcho(text), code: clipEcho(parsed.code), reason: "unknown_code" },
     });
     return null;
   }
@@ -407,7 +404,11 @@ const findTranslationsSheet = (
     // workbook that is no translations file. A sheet that only carries the name gets the precise
     // error when it still looks like a translations file; another tool's tab of that name is not one.
     if (named && namedSheetLooksTranslations(book)) {
-      throw new TranslationsFileError("missing_locator", "The translations sheet has no Locator column");
+      throw new TranslationsFileError(
+        "missing_locator",
+        "The translations sheet has no Locator column",
+        false
+      );
     }
     if (fromInfo) {
       throw new TranslationsFileError(
@@ -449,7 +450,7 @@ const compareInfoWithHeaders = (
       issues.push({
         code: "info_mismatch",
         severity: "warning",
-        params: { field: "default", file: defaultColumn.code, info: info.defaultCode },
+        params: { field: "default", file: clipEcho(defaultColumn.code), info: clipEcho(info.defaultCode) },
       });
     }
   }
@@ -466,8 +467,8 @@ const compareInfoWithHeaders = (
       severity: "warning",
       params: {
         field: "languages",
-        file: [...headerCodes].join(", "),
-        info: missingColumns.join(", "),
+        file: clipEcho([...headerCodes].join(", ")),
+        info: clipEcho(missingColumns.join(", ")),
       },
     });
   }
@@ -517,7 +518,12 @@ export const translationsFromBook = (book: XLSX.WorkBook): TTranslationsRead => 
 export type TTranslationsBookResult =
   | { status: "read"; read: TTranslationsRead }
   | { status: "not_translations"; reason: "not_translations" | "survey_export" }
-  | { status: "invalid"; reason: Exclude<TTranslationsFileReason, "not_translations" | "survey_export"> };
+  | {
+      status: "invalid";
+      reason: Exclude<TTranslationsFileReason, "not_translations" | "survey_export">;
+      /** Whether the workbook carries a positive translations marker; see `TranslationsFileError`. */
+      recognized: boolean;
+    };
 
 export const readTranslationsBook = (book: XLSX.WorkBook): TTranslationsBookResult => {
   try {
@@ -527,7 +533,7 @@ export const readTranslationsBook = (book: XLSX.WorkBook): TTranslationsBookResu
       if (error.reason === "not_translations" || error.reason === "survey_export") {
         return { status: "not_translations", reason: error.reason };
       }
-      return { status: "invalid", reason: error.reason };
+      return { status: "invalid", reason: error.reason, recognized: error.recognized };
     }
     throw error;
   }

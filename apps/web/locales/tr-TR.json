@@ -6340,6 +6340,7 @@
             "language_not_supported": "{code}, Formbricks'in ekleyebildiği bir dil olmadığı için bu dilin çevirileri atlandı.",
             "language_skipped": "{header} sütunu atlandı: başlığı, Formbricks'in tanıdığı bir dil kodu içermiyor.",
             "link_stripped": "Satır {row} ({language}): bu planda harici bağlantılara izin verilmediği için bir bağlantı kaldırıldı.",
+            "link_unsafe_removed": "Satır {row} ({language}): güvenli olmayan bir bağlantı kaldırıldı.",
             "locator_duplicate": "Satır {row}: bu konum belirteci daha önce yer aldığı için satır atlandı.",
             "locator_invalid": "Satır {row}: konum belirteci okunamadığı için satır atlandı.",
             "locator_missing": "Satır {row}: konum belirteci hücresi boş olduğu için satır atlandı.",

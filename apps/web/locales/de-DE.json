@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks kann die Sprache {code} nicht hinzufügen. Die zugehörigen Übersetzungen wurden daher übersprungen.",
             "language_skipped": "Die Spalte {header} wurde übersprungen: Ihre Überschrift enthält keinen Sprachcode, den Formbricks kennt.",
             "link_stripped": "Zeile {row} ({language}): Ein Link wurde entfernt, da externe Links in diesem Tarif nicht erlaubt sind.",
+            "link_unsafe_removed": "Zeile {row} ({language}): Ein unsicherer Link wurde entfernt.",
             "locator_duplicate": "Zeile {row}: Dieser Locator kam bereits zuvor vor, daher wurde die Zeile übersprungen.",
             "locator_invalid": "Zeile {row}: Der Locator konnte nicht gelesen werden, daher wurde die Zeile übersprungen.",
             "locator_missing": "Zeile {row}: Die Locator-Zelle ist leer, daher wurde die Zeile übersprungen.",

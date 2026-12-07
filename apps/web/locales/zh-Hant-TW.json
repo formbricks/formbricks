@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks 無法新增 {code} 語言，因此已略過該語言的翻譯。",
             "language_skipped": "已略過 {header} 欄：其欄位標題並非 Formbricks 可辨識的語言代碼。",
             "link_stripped": "第 {row} 列（{language}）：目前方案不允許使用外部連結，因此已移除一個連結。",
+            "link_unsafe_removed": "第 {row} 列（{language}）：已移除一個不安全的連結。",
             "locator_duplicate": "第 {row} 列：此定位識別碼先前已出現，因此已略過此列。",
             "locator_invalid": "第 {row} 列：無法讀取定位識別碼，因此已略過此列。",
             "locator_missing": "第 {row} 列：定位識別碼儲存格為空白，因此已略過此列。",

@@ -257,6 +257,21 @@ describe("streamSurveyImport: a translations workbook", () => {
 });
 
 describe("streamSurveyImport: any other workbook goes to the document import", () => {
+  test("a sheet that is merely named Translations is read as a document", async () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([["Language", "German (de) — default"]]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    await expectDocumentLane(await importFile(sheetFile(bytes)));
+  });
+
   test("an export of a survey the user may not update, the same as one of a survey that never existed", async () => {
     mocks.findUpdatableSurvey.mockResolvedValue(null);
 

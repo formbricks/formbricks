@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks ne peut pas ajouter la langue {code}. Ses traductions ont donc été ignorées.",
             "language_skipped": "La colonne {header} a été ignorée : son en-tête ne contient pas de code de langue reconnu par Formbricks.",
             "link_stripped": "Ligne {row} ({language}) : un lien a été supprimé, car les liens externes ne sont pas autorisés avec ce forfait.",
+            "link_unsafe_removed": "Ligne {row} ({language}) : un lien dangereux a été supprimé.",
             "locator_duplicate": "Ligne {row} : cet identifiant de localisation figurait déjà plus haut, la ligne a donc été ignorée.",
             "locator_invalid": "Ligne {row} : l’identifiant de localisation n’a pas pu être lu, la ligne a donc été ignorée.",
             "locator_missing": "Ligne {row} : la cellule de l’identifiant de localisation est vide, la ligne a donc été ignorée.",

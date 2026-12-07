@@ -21,6 +21,7 @@ import { readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-th
 import { documentLimitExceeded } from "@/modules/survey/import/document/errors";
 import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
+import { clipEcho } from "@/modules/survey/translations-excel/format";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
 import { sanitizeTranslationCell } from "@/modules/survey/translations-excel/sanitize";
 import type {
@@ -63,6 +64,45 @@ const invalidFile = (requestId: string, instance: string, reason: TTranslationsF
   );
 
 /**
+ * The number of per-cell warnings one preview may carry. A maximum-size file can hold a quarter of a
+ * million cells, each with a warning; the preview shows the first hundred, so the rest is response bulk
+ * no one reads. The changes themselves are not capped: every applied cell is in `rows`.
+ */
+const MAX_REPORTED_ISSUES = 20_000;
+
+const sanitizeRow = ({
+  row,
+  issues,
+  allowExternalUrls,
+}: {
+  row: TTranslationsRead["rows"][number];
+  issues: TTranslationsIssue[];
+  allowExternalUrls: boolean;
+}): TTranslationsSanitizedRow => {
+  const cells: TTranslationsSanitizedRow["cells"] = {};
+  const isRichText = isRichTextLocator(row.locator);
+  // Warnings name the row; the locator is only echoed clipped, or one long id would be repeated into
+  // thousands of warnings.
+  const locator = clipEcho(row.locator);
+  for (const [code, raw] of row.cells) {
+    const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
+    if ("tooLong" in sanitized) {
+      throw documentLimitExceeded(
+        "text_size",
+        "file",
+        "A translation cell holds more text than a survey can store."
+      );
+    }
+    cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
+    for (const issue of sanitized.issues) {
+      if (issues.length >= MAX_REPORTED_ISSUES) break;
+      issues.push({ ...issue, row: row.row, locator, language: code });
+    }
+  }
+  return { row: row.row, locator: row.locator, cells };
+};
+
+/**
  * Sanitize every cell of a parsed workbook. DOMPurify is synchronous and costs about a fifth of a
  * millisecond per cell; a file at the limits can hold a quarter of a million cells. Yield between slices
  * and stop at the import's deadline, so one upload cannot hold the pod's event loop or a concurrency slot
@@ -86,23 +126,7 @@ const sanitizeReadRows = async ({
     if (performance.now() > deadline) {
       throw documentLimitExceeded("text_size", "file", "Reading the file's cells took too long.");
     }
-    const cells: TTranslationsSanitizedRow["cells"] = {};
-    const isRichText = isRichTextLocator(row.locator);
-    for (const [code, raw] of row.cells) {
-      const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
-      if ("tooLong" in sanitized) {
-        throw documentLimitExceeded(
-          "text_size",
-          "file",
-          "A translation cell holds more text than a survey can store."
-        );
-      }
-      cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
-      for (const issue of sanitized.issues) {
-        issues.push({ ...issue, row: row.row, locator: row.locator, language: code });
-      }
-    }
-    rows.push({ row: row.row, locator: row.locator, cells });
+    rows.push(sanitizeRow({ row, issues, allowExternalUrls }));
   }
   return { rows, issues };
 };

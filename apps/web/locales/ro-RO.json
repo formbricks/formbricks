@@ -6340,6 +6340,7 @@
             "language_not_supported": "{code} nu este o limbă pe care Formbricks o poate adăuga, așa că traducerile pentru aceasta au fost omise.",
             "language_skipped": "Coloana {header} a fost omisă: antetul ei nu indică un cod de limbă recunoscut de Formbricks.",
             "link_stripped": "Rândul {row} ({language}): un link a fost eliminat deoarece linkurile externe nu sunt permise în acest abonament.",
+            "link_unsafe_removed": "Rândul {row} ({language}): a fost eliminat un link nesigur.",
             "locator_duplicate": "Rândul {row}: acest localizator a mai apărut anterior, așa că rândul a fost omis.",
             "locator_invalid": "Rândul {row}: localizatorul nu a putut fi citit, așa că rândul a fost omis.",
             "locator_missing": "Rândul {row}: celula localizatorului este goală, așa că rândul a fost omis.",

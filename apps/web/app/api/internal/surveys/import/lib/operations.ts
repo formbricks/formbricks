@@ -273,8 +273,9 @@ const streamSpreadsheetImport = async ({
   const translations = "refusal" in spreadsheet.translations ? null : spreadsheet.translations;
 
   // A translations workbook is not a questionnaire: refuse it before the document lane spends an AI
-  // call on it, and point the user to the editor where it belongs.
-  if (translations?.status === "read" || translations?.status === "invalid") {
+  // call on it, and point the user to the editor where it belongs. A workbook that only carries the
+  // sheet name is left to its own lane; it is not positively one of ours.
+  if (translations?.status === "read" || (translations?.status === "invalid" && translations.recognized)) {
     return problemUnprocessableContent(
       lane.requestId,
       "This is a translations file. Use the Languages card in the survey editor to apply it.",

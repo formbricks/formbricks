@@ -115,6 +115,10 @@ export const LanguageView = ({
   const hasNonDefaultLanguage = localSurvey.languages.some(({ default: isDefault }) => !isDefault);
 
   const handleDownloadTranslations = async () => {
+    if (!defaultLanguage) {
+      toast.error(t("workspace.surveys.translations.import.choose_default_language"));
+      return;
+    }
     try {
       // Dynamic so the vendored xlsx bundle is fetched only when the user downloads, not with the editor.
       const { writeTranslationsWorkbook } = await import("@/modules/survey/translations-excel/write");
@@ -442,12 +446,6 @@ export const LanguageView = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => void handleDownloadTranslations()}
-                  disabled={!defaultLanguage}
-                  title={
-                    defaultLanguage
-                      ? undefined
-                      : t("workspace.surveys.translations.import.choose_default_language")
-                  }
                   data-testid="download-translations">
                   <DownloadIcon className="mr-1 size-4" aria-hidden />
                   {t("workspace.surveys.edit.download_translations")}

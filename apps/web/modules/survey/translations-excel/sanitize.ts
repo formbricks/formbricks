@@ -1,6 +1,6 @@
 import DOMPurify from "isomorphic-dompurify";
 import { SURVEY_HTML_SANITIZE_CONFIG } from "@formbricks/survey-ui/sanitize";
-import { sanitizeText } from "@/modules/survey/import/core/sanitize-text";
+import { isTextWithinImportLimits, sanitizeText } from "@/modules/survey/import/core/sanitize-text";
 import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
 /**
@@ -43,12 +43,16 @@ const MEDIA_TAGS = new Set([
   "map",
   "area",
 ]);
-const STRUCTURAL_TAGS = new Set(["body", "html", "head"]);
+// DOMPurify wraps a `FORCE_BODY` parse in its own `<remove>` and `<body>`, which say nothing about the
+// text; `html`/`head` are the parser's wrappers too.
+const STRUCTURAL_TAGS = new Set(["body", "html", "head", "remove"]);
 const HAS_LINK = /<a[\s>]/i;
-const STYLE_ATTRIBUTE = /\sstyle\s*=/i;
 
+// `FORCE_BODY` keeps a leading `<script>`/`<style>` in the fragment, where DOMPurify removes and reports
+// it; without it the parser moves it into a head the sanitizer never reports.
+const RICH_CONFIG = { ...SURVEY_HTML_SANITIZE_CONFIG, FORCE_BODY: true as const };
 const NO_LINKS_CONFIG = {
-  ...SURVEY_HTML_SANITIZE_CONFIG,
+  ...RICH_CONFIG,
   ALLOWED_TAGS: SURVEY_HTML_SANITIZE_CONFIG.ALLOWED_TAGS.filter((tag) => tag !== "a"),
   ALLOWED_ATTR: SURVEY_HTML_SANITIZE_CONFIG.ALLOWED_ATTR.filter(
     (attribute) => attribute !== "href" && attribute !== "target"
@@ -83,11 +87,8 @@ const removedIssue = (entry: TRemovedEntry): TTranslationsIssue | null => {
   return null;
 };
 
-const richTextIssues = (raw: string): TTranslationsIssue[] => {
+const richTextIssues = (): TTranslationsIssue[] => {
   const issues = new Map<TTranslationsIssueCode, TTranslationsIssue>();
-  if (STYLE_ATTRIBUTE.test(raw)) {
-    issues.set("formatting_stripped", warning("formatting_stripped", { element: "style" }));
-  }
   for (const entry of DOMPurify.removed) {
     const issue = removedIssue(entry);
     if (issue) issues.set(issue.code, issue);
@@ -101,8 +102,8 @@ const sanitizeRichTextCell = (
 ): { value: string; issues: TTranslationsIssue[] } => {
   // The survey renderer's allowlist, applied directly so DOMPurify's `removed` list names what it took
   // out. The renderer runs the same pass again at render time.
-  let value = DOMPurify.sanitize(raw, SURVEY_HTML_SANITIZE_CONFIG);
-  const issues = richTextIssues(raw);
+  let value = DOMPurify.sanitize(raw, RICH_CONFIG);
+  const issues = richTextIssues();
   if (!allowExternalUrls && HAS_LINK.test(value)) {
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));
@@ -138,6 +139,8 @@ export const sanitizeTranslationCell = ({
   isRichText: boolean;
   allowExternalUrls: boolean;
 }): TSanitizedTranslationCell => {
+  // Both paths parse; check the length and tag budget before any parser sees the cell.
+  if (!isTextWithinImportLimits(raw)) return { tooLong: true };
   const sanitized = isRichText ? sanitizeRichTextCell(raw, allowExternalUrls) : sanitizePlainTextCell(raw);
   if ("tooLong" in sanitized) return { tooLong: true };
   return { value: sanitized.value, issues: sanitized.issues };

@@ -128,7 +128,7 @@ type TCellsOfSheet = (sheet: Element, maxRow?: number) => Map<string, string> | 
 /** Whether a workbook's Info sheet names this file's kind as translations. */
 const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
   const info = sheets.find((sheet) => sheet.getAttribute("name")?.toLowerCase() === "info");
-  const cells = info ? cellsOfSheet(info) : null;
+  const cells = info ? cellsOfSheet(info, TRANSLATIONS_HEADER_ROWS) : null;
   if (!cells) return false;
   const values = [...cells.values()].map((value) => value.trim().toLowerCase());
   return values.includes("kind") && values.includes("translations");

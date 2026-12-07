@@ -185,7 +185,8 @@ const mapNonDefaultColumn = ({
     return { ...base, status: "add-to-survey", workspaceLanguage };
   }
 
-  if (canManageWorkspace && CANONICAL_LANGUAGE_CODES.includes(column.canonicalCode)) {
+  const creatable = CANONICAL_LANGUAGE_CODES.includes(column.canonicalCode);
+  if (canManageWorkspace && creatable) {
     issues.push({
       code: "language_added_to_workspace",
       severity: "info",
@@ -196,12 +197,13 @@ const mapNonDefaultColumn = ({
   }
 
   // A canonical code the catalog does not curate (a CLDR fallback such as `nso-ZA`) cannot be created
-  // here: promising it in the preview would turn into a skipped language at Apply.
+  // here: promising it in the preview would turn into a skipped language at Apply. No manager can add
+  // it either, so it is unsupported whoever is looking.
   issues.push({
     code: "language_not_in_workspace",
     severity: "warning",
     language: column.code,
-    params: { code: column.canonicalCode, reason: canManageWorkspace ? "unsupported" : "missing" },
+    params: { code: column.canonicalCode, reason: creatable ? "missing" : "unsupported" },
   });
   return { ...base, status: "blocked" };
 };

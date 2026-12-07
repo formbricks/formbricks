@@ -277,7 +277,30 @@ describe("translationsFromBook", () => {
       XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
     );
 
-    expect(readTranslationsBook(readBack(bytes))).toEqual({ status: "invalid", reason: "missing_sheet" });
+    expect(readTranslationsBook(readBack(bytes))).toEqual({
+      status: "invalid",
+      reason: "missing_sheet",
+      recognized: true,
+    });
+  });
+
+  test("reports a named Translations sheet with no Locator but marks it unrecognized", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([["Language", "German (de) — default"]]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(readTranslationsBook(readBack(bytes))).toEqual({
+      status: "invalid",
+      reason: "missing_locator",
+      recognized: false,
+    });
   });
 
   test("truncates a locator echoed into a warning", () => {

@@ -6340,6 +6340,7 @@
             "language_not_supported": "{code} はFormbricksで追加できる言語ではないため、この言語の翻訳はスキップされました。",
             "language_skipped": "{header}列をスキップしました。ヘッダーにFormbricksが認識できる言語コードが指定されていません。",
             "link_stripped": "{row}行目（{language}）：このプランでは外部リンクが許可されていないため、リンクを削除しました。",
+            "link_unsafe_removed": "{row}行目（{language}）：安全でないリンクが削除されました。",
             "locator_duplicate": "{row}行目：このロケーターは前の行にすでにあるため、この行をスキップしました。",
             "locator_invalid": "{row}行目：ロケーターを読み取れなかったため、この行をスキップしました。",
             "locator_missing": "{row}行目：ロケーターのセルが空のため、この行をスキップしました。",

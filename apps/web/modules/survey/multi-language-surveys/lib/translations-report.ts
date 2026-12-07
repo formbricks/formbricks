@@ -1,6 +1,22 @@
 import type { TFunction } from "i18next";
 import type { TTranslationsIssue } from "@/modules/survey/translations-excel/types";
 
+const languageNotInWorkspaceLine = (
+  params: TTranslationsIssue["params"],
+  language: string,
+  t: TFunction
+): string => {
+  const code = String(params?.code ?? language);
+  switch (params?.reason) {
+    case "create_failed":
+      return t("workspace.surveys.translations.import.issues.language_create_failed", { code });
+    case "unsupported":
+      return t("workspace.surveys.translations.import.issues.language_not_supported", { code });
+    default:
+      return t("workspace.surveys.translations.import.issues.language_not_in_workspace", { code });
+  }
+};
+
 /**
  * One report line for a translations preview (ENG-4009). Params can come from the file, so every line is
  * rendered as text by React; nothing here builds HTML.
@@ -54,7 +70,12 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
     case "script_stripped":
       return t("workspace.surveys.translations.import.issues.script_stripped", { row, language });
     case "link_stripped":
-      return t("workspace.surveys.translations.import.issues.link_stripped", { row, language });
+      return params.attribute === "href"
+        ? t("workspace.surveys.translations.import.issues.link_unsafe_removed", {
+            row,
+            language,
+          })
+        : t("workspace.surveys.translations.import.issues.link_stripped", { row, language });
     case "duplicate_labels":
       return params.source
         ? t("workspace.surveys.translations.import.issues.duplicate_labels_source", {
@@ -79,22 +100,8 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       return t("workspace.surveys.translations.import.issues.language_added_to_workspace", {
         code: String(params.code ?? language),
       });
-    case "language_not_in_workspace": {
-      const reason = String(params.reason ?? "missing");
-      if (reason === "create_failed") {
-        return t("workspace.surveys.translations.import.issues.language_create_failed", {
-          code: String(params.code ?? language),
-        });
-      }
-      if (reason === "unsupported") {
-        return t("workspace.surveys.translations.import.issues.language_not_supported", {
-          code: String(params.code ?? language),
-        });
-      }
-      return t("workspace.surveys.translations.import.issues.language_not_in_workspace", {
-        code: String(params.code ?? language),
-      });
-    }
+    case "language_not_in_workspace":
+      return languageNotInWorkspaceLine(params, language, t);
     case "removed_language":
       return t("workspace.surveys.translations.import.issues.removed_language", {
         code: String(params.code ?? language),

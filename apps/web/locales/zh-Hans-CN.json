@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks 不支持添加 {code} 语言，因此已跳过该语言的翻译。",
             "language_skipped": "已跳过 {header} 列：其列标题不是 Formbricks 可识别的语言代码。",
             "link_stripped": "第 {row} 行（{language}）：已移除一个链接，因为当前套餐不允许使用外部链接。",
+            "link_unsafe_removed": "第 {row} 行（{language}）：已移除一个不安全的链接。",
             "locator_duplicate": "第 {row} 行：此定位标识已在前面出现，因此已跳过该行。",
             "locator_invalid": "第 {row} 行：无法读取定位标识，因此已跳过该行。",
             "locator_missing": "第 {row} 行：定位标识单元格为空，因此已跳过该行。",

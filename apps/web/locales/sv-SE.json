@@ -6340,6 +6340,7 @@
             "language_not_supported": "Formbricks kan inte lägga till språket {code}, så översättningarna för det språket hoppades över.",
             "language_skipped": "Kolumnen {header} hoppades över: rubriken innehåller ingen språkkod som Formbricks känner igen.",
             "link_stripped": "Rad {row} ({language}): en länk togs bort eftersom externa länkar inte är tillåtna med det här abonnemanget.",
+            "link_unsafe_removed": "Rad {row} ({language}): en osäker länk togs bort.",
             "locator_duplicate": "Rad {row}: den här lokaliseraren förekom tidigare, så raden hoppades över.",
             "locator_invalid": "Rad {row}: lokaliseraren kunde inte läsas, så raden hoppades över.",
             "locator_missing": "Rad {row}: cellen för lokaliseraren är tom, så raden hoppades över.",
