@@ -316,7 +316,8 @@ const SURVEY_ID_RULES_DESCRIPTION = [
   "matrix rows and columns, endings and variables must keep their ids, since stored answers, response",
   "endings, variable values, the record of which blocks a respondent saw and start-at links are keyed by them;",
   "rule, condition, action and validation-rule ids are still generated. Element ids allow letters, digits, `_`",
-  "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...); option ids are any",
+  "and `-` and may not be a reserved link parameter (`userId`, `source`, `suid`, ...) or an object-prototype",
+  "name; option and validation-rule ids are any",
   `string; block, ending, variable, rule, condition and action ids allow ${SURVEY_STRUCTURE_ID_RULE}.`,
 ].join(" ");
 
@@ -432,8 +433,8 @@ const START_LOGIC_DESCRIPTION = [
  */
 export const SURVEY_EMBEDDED_FIELDS_DESCRIPTION = [
   "Typed Embedded Data fields: `{ storageKey?, key?, name, source, dataType?, defaultValue?, locked? }`.",
-  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, lowercase",
-  "a–z and 0–9 only, generated when omitted; dataType string, number, boolean or date — a date is set with a Set value",
+  "`source` is `computed` (set by logic: `variable` operands and calculate actions name its storageKey, letters,",
+  "digits, `_` and `-`, generated as lowercase a–z and 0–9 when omitted; dataType string, number, boolean or date — a date is set with a Set value",
   "expression, a boolean (true/false) only with a one-step assign of true, false or another boolean field,",
   "and both are left out of the legacy `variables`) or `ingested` (arrives by URL parameter or SDK:",
   "`hiddenField` operands name its storageKey, which defaults to its name; dataType string, number, boolean",

@@ -1063,8 +1063,9 @@ and picture choices, matrix rows and columns, endings, variables, logic rules, c
 conditions, actions and validation rules. Send an id only when something in the same call refers to it —
 a jump target, a condition operand, `optionsCopiedFrom`. Element ids become immutable once the survey
 leaves draft. Element ids allow letters, digits, `_` and `-` and may not be a reserved link parameter
-(`userId`, `source`, `suid`, ...); option ids are any string; every other id uses lowercase a–z and 0–9
-only. The tool's `blocks` description states the same rule. Translatable fields are keyed by locale code
+(`userId`, `source`, `suid`, ...) or an object-prototype name; option and validation-rule ids are any
+string; block, ending, variable, rule, condition and action ids use lowercase a–z and 0–9 only. The
+tool's `blocks` description states the same rule. Translatable fields are keyed by locale code
 and must carry every configured language — the internal `default` key is rejected.
 
 Once a survey has left `draft` (active, paused, completed, or scheduled, which is paused until its
@@ -1249,9 +1250,9 @@ they are.
 both. An entry is `{ storageKey, key, name, source, dataType, defaultValue, locked }`:
 
 - `source: "computed"` is set by logic. Logic operands of type `variable` and calculate actions name its
-  `storageKey` (lowercase a–z and 0–9 only, generated when omitted). Its `dataType` is `string`, `number`,
-  `date` or `boolean`. A `boolean` (true/false) one is set only by a one-step `assign` of `true`, `false`
-  or another `boolean` field, never by an expression.
+  `storageKey` (letters, digits, `_` and `-`; the generated default is lowercase a–z and 0–9). Its
+  `dataType` is `string`, `number`, `date` or `boolean`. A `boolean` (true/false) one is set only by a
+  one-step `assign` of `true`, `false` or another `boolean` field, never by an expression.
 - `source: "ingested"` arrives by URL parameter or SDK. Operands of type `hiddenField` name its
   `storageKey`, which defaults to its name. Only ingested fields can be `locked`.
 - A workspace library field is linked by sending `{ "key": "plan_tier" }` alone: the server fills in the

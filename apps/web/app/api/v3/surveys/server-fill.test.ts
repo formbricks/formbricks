@@ -147,9 +147,10 @@ describe("fillV3SurveyBlocks (ENG-7264)", () => {
     // V3_INVALID_PARAMS_MAX: 50 params, the last counting the rest.
     expect(result.invalidParams).toHaveLength(50);
     expect(result.invalidParams.at(-1)?.reason).toContain("further problems with this survey");
-    for (const param of result.invalidParams) {
-      expect(param.identifier?.length ?? 0).toBeLessThanOrEqual(1025);
-      expect(param.missingId?.length ?? 0).toBeLessThanOrEqual(1025);
+    for (const param of result.invalidParams.slice(0, -1)) {
+      // Present and clipped: a regression that dropped them would leave the 422 without its id.
+      expect(param.identifier).toHaveLength(1025);
+      expect(param.missingId).toHaveLength(1025);
       expect(param.reason.length).toBeLessThanOrEqual(2049);
     }
   });

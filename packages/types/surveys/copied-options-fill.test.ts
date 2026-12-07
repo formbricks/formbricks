@@ -257,8 +257,8 @@ describe("filling requested copies (ENG-7264)", () => {
   });
 
   test("charges an option id its copy repeats as it serializes, escape characters included", () => {
-    // 400 U+0001 characters are 1,200 in JSON each time they appear; charging the raw length would let
-    // the copies pass a budget their stored form is past (ENG-7264 security review).
+    // 400 U+0001 characters become 2,400 in JSON each time they appear (six per character); charging
+    // the raw length would let the copies pass a budget their stored form is past (ENG-7264 security review).
     const controlId = "\u0001".repeat(400);
     const source = {
       id: "brands",
@@ -271,6 +271,25 @@ describe("filling requested copies (ENG-7264)", () => {
       maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
       budget,
     });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit", path: COPIED_FROM(0, 1) });
+  });
+
+  test("charges a source element id its copies repeat as it serializes, escape characters included", () => {
+    // 400 U+0002 characters become 2,400 in JSON per copy; a raw-length charge would pass this budget.
+    const controlSourceId = "\u0002".repeat(400);
+    const source = {
+      id: controlSourceId,
+      type: "multipleChoiceMulti",
+      choices: [{ id: "acme", label: { default: "Acme" } }],
+    };
+    const budget = { remaining: 10, remainingChars: 1_500 };
+
+    const planned = planRequestedCopiedOptions(
+      [blockOf(source, target({ optionsCopiedFrom: controlSourceId }))],
+      { maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION, budget }
+    );
 
     expect(planned.ok).toBe(false);
     expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit", path: COPIED_FROM(0, 1) });

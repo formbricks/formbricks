@@ -122,16 +122,18 @@ const planAbort = (signal: AbortSignal | undefined, deadlineMs: number) => {
 
 /**
  * The reader names every refusal `file`, because the editor gives it a file. This lane has none: the same
- * problem is at `text`, the field the caller sent, or the error would point at a field the tool never takes.
+ * problem is at `text`, the field the caller sent, or the error would point at a field the tool never
+ * takes. The reader's fixed prose starts with "The file" too; say "The text" here.
  */
 const nameRefusalForText = (error: unknown): unknown => {
   if (!(error instanceof SurveyImportInputError)) return error;
+  const forText = (value: string): string => value.replace(/^The file\b/, "The text");
   const invalidParams = error.invalidParams.map((param) =>
     param.name === "file" || param.name.startsWith("file.")
-      ? { ...param, name: `text${param.name.slice("file".length)}` }
+      ? { ...param, name: `text${param.name.slice("file".length)}`, reason: forText(param.reason) }
       : param
   );
-  return new SurveyImportInputError(invalidParams, error.message, error.problemCode, error.details);
+  return new SurveyImportInputError(invalidParams, forText(error.message), error.problemCode, error.details);
 };
 
 const validationOf = (payload: unknown): TV3SurveyImportTextResult["validation"] => {

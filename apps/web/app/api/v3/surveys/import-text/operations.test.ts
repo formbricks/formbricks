@@ -6,6 +6,7 @@ import { problemForbidden, problemTooManyRequests } from "@/app/api/v3/lib/respo
 import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { assertOrganizationAIConfigured } from "@/lib/ai/service";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
+import { surveyImportConcurrency } from "@/modules/survey/import/core/concurrency";
 import {
   SurveyImportFailedError,
   SurveyImportInputError,
@@ -149,13 +150,19 @@ describe("importV3SurveyText (ENG-7264)", () => {
   test("stops at a workspace the caller cannot write before the AI gate, the slot or a read", async () => {
     const denial = problemForbidden("req_1", "You are not authorized to access this resource", "/api/mcp");
     vi.mocked(requireV3WorkspaceAccess).mockResolvedValue(denial);
+    const acquire = vi.spyOn(surveyImportConcurrency, "tryAcquire");
 
-    const response = await run();
+    try {
+      const response = await run();
 
-    expect(response).toBe(denial);
-    expect(assertOrganizationAIConfigured).not.toHaveBeenCalled();
-    expect(openSurveyImportUpload).not.toHaveBeenCalled();
-    expect(runDocumentImport).not.toHaveBeenCalled();
+      expect(response).toBe(denial);
+      expect(acquire).not.toHaveBeenCalled();
+      expect(assertOrganizationAIConfigured).not.toHaveBeenCalled();
+      expect(openSurveyImportUpload).not.toHaveBeenCalled();
+      expect(runDocumentImport).not.toHaveBeenCalled();
+    } finally {
+      acquire.mockRestore();
+    }
   });
 
   test("returns the draft, its report and the create's verdict, and frees its slot", async () => {
@@ -210,10 +217,17 @@ describe("importV3SurveyText (ENG-7264)", () => {
     );
 
     const response = await run();
-    const problem = (await response.json()) as { invalid_params: { name: string }[] };
+    const problem = (await response.json()) as {
+      detail: string;
+      invalid_params: { name: string; reason: string }[];
+    };
 
     expect(response.status).toBe(422);
-    expect(problem.invalid_params.map((param) => param.name)).toEqual(["text"]);
+    expect(problem.detail).toBe("The text is past one of the import's limits.");
+    expect(problem.invalid_params[0]).toMatchObject({
+      name: "text",
+      reason: "The text has more lines than one import can plan",
+    });
   });
 
   test("refuses a second import by the same user while the first runs", async () => {

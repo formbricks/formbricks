@@ -172,8 +172,8 @@ describe("rowsShownIf (ENG-7264)", () => {
   });
 
   test("charges the column id its rows repeat as it serializes, escape characters included", () => {
-    // 400 U+0001 characters are 1,200 in JSON per row's condition; charging the raw length would let the
-    // rows pass a budget their stored form is past (ENG-7264 security review).
+    // 400 U+0001 characters become 2,400 in JSON per row's condition (six per character); charging the
+    // raw length would let the rows pass a budget their stored form is past (ENG-7264 security review).
     const controlColumn = "\u0001".repeat(400);
     const source = {
       id: "grid",
@@ -191,6 +191,56 @@ describe("rowsShownIf (ENG-7264)", () => {
 
     const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
       budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_000 },
+    });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit" });
+  });
+
+  test("charges a source matrix id its rows repeat as it serializes, escape characters included", () => {
+    // 400 U+0002 characters become 2,400 in JSON per row's condition; a raw-length charge would pass.
+    const controlSourceId = "\u0002".repeat(400);
+    const source = {
+      id: controlSourceId,
+      type: "matrix",
+      rows: [{ id: "acme" }],
+      columns: [{ id: "use" }],
+    };
+    const follows = {
+      id: "matrix",
+      type: "matrix",
+      rows: [{ id: "acme" }],
+      columns: [{ id: "good" }],
+      rowsShownIf: { element: controlSourceId, columnId: "use" },
+    };
+
+    const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_500 },
+    });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit" });
+  });
+
+  test("charges a row id its show-if repeats as it serializes, escape characters included", () => {
+    // 400 U+0003 characters become 2,400 in JSON in the row's show-if; a missing row-id charge would pass.
+    const controlRowId = "\u0003".repeat(400);
+    const source = {
+      id: "grid",
+      type: "matrix",
+      rows: [{ id: controlRowId }],
+      columns: [{ id: "use" }],
+    };
+    const follows = {
+      id: "matrix",
+      type: "matrix",
+      rows: [{ id: controlRowId }],
+      columns: [{ id: "good" }],
+      rowsShownIf: { element: "grid", columnId: "use" },
+    };
+
+    const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_500 },
     });
 
     expect(planned.ok).toBe(false);
