@@ -1,8 +1,10 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
-import type { Prisma } from "@formbricks/database/prisma";
+import { Prisma } from "@formbricks/database/prisma";
 import { KNOWLEDGE_GRAPH_LIMITS } from "@/modules/ee/knowledge-graphs/lib/document";
 import type { TAuthzedRelationship } from "./client";
+import { AUTHZED_TARGET_CHUNK_SIZE } from "./constants";
+import type { TKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
 import { AuthzedProjectionInvalidSourceError } from "./projection";
 
 /** Flat metadata pages: a connection may span organizations; nested per-org limits would multiply. */
@@ -74,3 +76,71 @@ export const readKnowledgeGraphMcpSource = (grantId: string) =>
   prisma.$transaction(async (tx) =>
     expectedKnowledgeGraphMcpRelationships(await readKnowledgeGraphMcpSnapshot(tx, grantId))
   );
+
+export type TKnowledgeGraphMcpIdPage = Readonly<{ ids: ReadonlyArray<string>; throughId: string | null }>;
+export type TKnowledgeGraphMcpIdPageReader = (
+  organizationId: string,
+  afterId?: string,
+  throughId?: string
+) => Promise<TKnowledgeGraphMcpIdPage>;
+
+/** A fixed first-page upper bound makes a source audit finite while new selections keep arriving. */
+export const readKnowledgeGraphMcpGrantIdPage: TKnowledgeGraphMcpIdPageReader = async (
+  organizationId,
+  afterId = "",
+  throughId
+) => {
+  const rows = await prisma.$queryRaw<{ id: string; throughId: string }[]>(Prisma.sql`
+    WITH boundary AS (
+      SELECT COALESCE(${throughId ?? null}, MAX("grantId")) AS "throughId"
+      FROM "McpKnowledgeGraphAccess" WHERE "organizationId"=${organizationId}
+    )
+    SELECT "grantId" AS id, boundary."throughId"
+    FROM "McpKnowledgeGraphAccess", boundary
+    WHERE "organizationId"=${organizationId} AND "grantId">${afterId} AND "grantId"<=boundary."throughId"
+    ORDER BY "grantId" LIMIT ${AUTHZED_TARGET_CHUNK_SIZE}
+  `);
+  return { ids: rows.map(({ id }) => id), throughId: rows[0]?.throughId ?? throughId ?? null };
+};
+
+/** The enclosing source classifier supplies bounded pages; a failed query must never imply absence. */
+export const findMissingKnowledgeGraphMcpRefs = async (
+  refs: ReadonlyArray<TKnowledgeGraphMcpRef>
+): Promise<ReadonlyArray<TKnowledgeGraphMcpRef>> => {
+  const graphRefs = refs.filter((ref) => ref.kind === "knowledgeGraphMcpGrant");
+  const organizationRefs = refs.filter((ref) => ref.kind === "knowledgeGraphMcpOrganization");
+  const [grants, access] = await Promise.all([
+    graphRefs.length
+      ? prisma.mcpKnowledgeGraphGrant.findMany({
+          where: {
+            OR: graphRefs.map(({ grantId, graphId }) => ({ grantId, graphId })),
+            graph: { archivedAt: null },
+          },
+          select: { grantId: true, graphId: true, permission: true },
+        })
+      : [],
+    organizationRefs.length
+      ? prisma.mcpKnowledgeGraphAccess.findMany({
+          where: { OR: organizationRefs.map(({ grantId, organizationId }) => ({ grantId, organizationId })) },
+          select: {
+            grantId: true,
+            organizationId: true,
+            canCreate: true,
+            grants: { where: { graph: { archivedAt: null } }, take: 1, select: { graphId: true } },
+          },
+        })
+      : [],
+  ]);
+  const permissions = new Map(
+    grants.map(({ grantId, graphId, permission }) => [JSON.stringify([grantId, graphId]), permission])
+  );
+  const accessByPair = new Map(access.map((row) => [JSON.stringify([row.grantId, row.organizationId]), row]));
+  return refs.filter((ref) => {
+    if (ref.kind === "knowledgeGraphMcpGrant") {
+      const permission = permissions.get(JSON.stringify([ref.grantId, ref.graphId]));
+      return !permission || (ref.permission === "manage" && permission !== "manage");
+    }
+    const row = accessByPair.get(JSON.stringify([ref.grantId, ref.organizationId]));
+    return !row || (ref.permission === "create" ? !row.canCreate : !row.canCreate && row.grants.length === 0);
+  });
+};

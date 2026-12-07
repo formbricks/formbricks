@@ -14,6 +14,7 @@ import {
   summarizeObservation,
 } from "./backfill-diff";
 import { auditKnowledgeGraphCredentials } from "./backfill-graph-credentials";
+import { auditKnowledgeGraphMcpCredentials, visitKnowledgeGraphMcpGrantPages } from "./backfill-graph-mcp";
 import {
   type TAuthzedApiKeyWorkspaceTarget,
   type TAuthzedFeedbackDirectoryAssignmentTarget,
@@ -28,6 +29,8 @@ import {
   findMissingSourceRefs,
   organizationExists,
   readKnowledgeGraphApiKeySource,
+  readKnowledgeGraphMcpGrantIdPage,
+  readKnowledgeGraphMcpSource,
   readOrganizationIdPage,
   readOrganizationSource,
   readSurveyIdPage,
@@ -50,6 +53,9 @@ import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-ass
 import type { TKnowledgeGraphProjectionTargets } from "./knowledge-graph";
 import type { TKnowledgeGraphApiKeyRepairTargets } from "./knowledge-graph-api-key";
 import type { TKnowledgeGraphCredentialRef } from "./knowledge-graph-credential-ref";
+import type { TKnowledgeGraphMcpRepairTargets } from "./knowledge-graph-mcp";
+import type { TKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
+import type { TKnowledgeGraphMcpIdPageReader } from "./knowledge-graph-mcp-source";
 import type { TMcpGrantProjectionTargets } from "./mcp-grant";
 import type { TOrganizationMembershipProjectionTargets } from "./organization-membership";
 import type { TAuthzedProjectionResult } from "./projection";
@@ -85,6 +91,9 @@ export type TAuthzedBackfillApply = Readonly<{
   ) => Promise<TAuthzedProjectionResult>;
   reconcileKnowledgeGraphApiKeys: (
     targets: TKnowledgeGraphApiKeyRepairTargets
+  ) => Promise<TAuthzedProjectionResult>;
+  reconcileKnowledgeGraphMcpGrants: (
+    targets: TKnowledgeGraphMcpRepairTargets
   ) => Promise<TAuthzedProjectionResult>;
   reconcileKnowledgeGraphs: (targets: TKnowledgeGraphProjectionTargets) => Promise<TAuthzedProjectionResult>;
   deleteFeedbackDirectoryAssignmentResources: (
@@ -137,6 +146,8 @@ export type TAuthzedBackfillRequest = Readonly<{
  * them does not weaken the dry-run guarantee.
  */
 export type TAuthzedBackfillSource = Readonly<{
+  readKnowledgeGraphMcpGrantIdPage: TKnowledgeGraphMcpIdPageReader;
+  readKnowledgeGraphMcpSource: (grantId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
   readKnowledgeGraphApiKeySource: (apiKeyId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
   findMismatchedParentEdges: (
     edges: ReadonlyArray<TAuthzedParentEdge>
@@ -157,6 +168,8 @@ export type TAuthzedBackfillSource = Readonly<{
 }>;
 
 export const defaultBackfillSource: TAuthzedBackfillSource = {
+  readKnowledgeGraphMcpGrantIdPage,
+  readKnowledgeGraphMcpSource,
   readKnowledgeGraphApiKeySource,
   findMismatchedParentEdges,
   findMissingSourceRefs,
@@ -286,6 +299,7 @@ const toErrorCode = (error: unknown): Readonly<{ attempts: number; code: string;
 type TReconcileTargets = Readonly<{
   knowledgeGraphApiKeyIds: ReadonlyArray<string>;
   knowledgeGraphApiKeyPruneRefs: ReadonlyArray<TKnowledgeGraphCredentialRef>;
+  knowledgeGraphMcpPruneRefs: ReadonlyArray<TKnowledgeGraphMcpRef>;
   knowledgeGraphIds: ReadonlyArray<string>;
   knowledgeGraphPruneIds: ReadonlyArray<string>;
   knowledgeGraphOrganizationPruneIds: ReadonlyArray<string>;
@@ -309,6 +323,7 @@ type TReconcileTargets = Readonly<{
 const NO_TARGETS: TReconcileTargets = {
   knowledgeGraphApiKeyIds: [],
   knowledgeGraphApiKeyPruneRefs: [],
+  knowledgeGraphMcpPruneRefs: [],
   knowledgeGraphIds: [],
   knowledgeGraphPruneIds: [],
   knowledgeGraphOrganizationPruneIds: [],
@@ -340,6 +355,7 @@ const NO_TARGETS: TReconcileTargets = {
 const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTargets => {
   const knowledgeGraphApiKeyIds: string[] = [];
   const knowledgeGraphApiKeyPruneRefs: TKnowledgeGraphCredentialRef[] = [];
+  const knowledgeGraphMcpPruneRefs: TKnowledgeGraphMcpRef[] = [];
   const knowledgeGraphIds: string[] = [];
   const knowledgeGraphPruneIds: string[] = [];
   const knowledgeGraphOrganizationPruneIds: string[] = [];
@@ -361,6 +377,10 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
 
   for (const ref of refs) {
     switch (ref.kind) {
+      case "knowledgeGraphMcpGrant":
+      case "knowledgeGraphMcpOrganization":
+        knowledgeGraphMcpPruneRefs.push(ref);
+        break;
       case "knowledgeGraphApiKeyGrant":
       case "knowledgeGraphApiKeyOrganization":
         knowledgeGraphApiKeyPruneRefs.push(ref);
@@ -423,6 +443,7 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
   return {
     knowledgeGraphApiKeyIds,
     knowledgeGraphApiKeyPruneRefs,
+    knowledgeGraphMcpPruneRefs,
     knowledgeGraphIds,
     knowledgeGraphPruneIds,
     knowledgeGraphOrganizationPruneIds,
@@ -548,6 +569,7 @@ const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthze
 };
 
 const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TReconcileTargets => ({
+  knowledgeGraphMcpPruneRefs: [...left.knowledgeGraphMcpPruneRefs, ...right.knowledgeGraphMcpPruneRefs],
   knowledgeGraphApiKeyIds: [...left.knowledgeGraphApiKeyIds, ...right.knowledgeGraphApiKeyIds],
   knowledgeGraphApiKeyPruneRefs: [
     ...left.knowledgeGraphApiKeyPruneRefs,
@@ -599,6 +621,12 @@ const reconcileTargets = async (
   // Stops at the first reconciler that does not project. Continuing would spend two more three-attempt
   // retry budgets against an instance already known to be unreachable, and the unit is failed either way.
   const steps = [
+    () =>
+      runChunked(
+        (page: Readonly<{ pruneRefs: ReadonlyArray<TKnowledgeGraphMcpRef> }>) =>
+          apply.reconcileKnowledgeGraphMcpGrants(page),
+        { pruneRefs: targets.knowledgeGraphMcpPruneRefs }
+      ),
     () =>
       runChunked(apply.reconcileKnowledgeGraphApiKeys, {
         apiKeyIds: targets.knowledgeGraphApiKeyIds,
@@ -976,21 +1004,33 @@ const observeOrganization = async (
   const credentialRefs: TAuthzedSourceRef[] = [];
   const seen = new Set<string>();
   let credentialOrphans = 0;
+  const onMissing = (refs: ReadonlyArray<TAuthzedSourceRef>) => {
+    state.missingCount += refs.length;
+  };
+  const onObserved = async (rows: ReadonlyArray<TAuthzedRelationship>) => {
+    if (!ctx.ownsOrphanAccounting) return;
+    const fresh = await tallySweepPage(ctx, seen, rows);
+    credentialOrphans += fresh.length;
+    if (credentialOrphans <= ctx.maxPrune) credentialRefs.push(...fresh);
+  };
   await auditKnowledgeGraphCredentials({
     client: ctx.client,
     source,
     readSource: ctx.sourceReads.readKnowledgeGraphApiKeySource,
     auditMissing: ctx.mode === "dry_run",
     auditReceivingGraphs: ctx.ownsOrphanAccounting,
-    onMissing: (refs) => {
-      state.missingCount += refs.length;
-    },
-    onObserved: async (rows) => {
-      if (!ctx.ownsOrphanAccounting) return;
-      const fresh = await tallySweepPage(ctx, seen, rows);
-      credentialOrphans += fresh.length;
-      if (credentialOrphans <= ctx.maxPrune) credentialRefs.push(...fresh);
-    },
+    onMissing,
+    onObserved,
+  });
+  await auditKnowledgeGraphMcpCredentials({
+    client: ctx.client,
+    source,
+    organizationId,
+    readPage: ctx.sourceReads.readKnowledgeGraphMcpGrantIdPage,
+    readSource: ctx.sourceReads.readKnowledgeGraphMcpSource,
+    auditMissing: ctx.mode === "dry_run",
+    onMissing,
+    onObserved,
   });
   if (parentDecision.overBudget || state.orphaned - initialOrphans > ctx.maxPrune) {
     if (!parentDecision.overBudget) state.skipped++;
@@ -1046,6 +1086,7 @@ const processOrganization = async (ctx: TRunContext, organizationId: string): Pr
       {
         knowledgeGraphApiKeyIds: source.apiKeyIds,
         knowledgeGraphApiKeyPruneRefs: [],
+        knowledgeGraphMcpPruneRefs: [],
         knowledgeGraphIds: source.knowledgeGraphIds,
         knowledgeGraphPruneIds: [],
         knowledgeGraphOrganizationPruneIds: [],
@@ -1072,6 +1113,29 @@ const processOrganization = async (ctx: TRunContext, organizationId: string): Pr
   if (failure) {
     recordProjectionFailure(state, organizationId, failure);
 
+    return;
+  }
+
+  const mcpResult: { failure: TAuthzedProjectionResult | null } = { failure: null };
+  try {
+    await visitKnowledgeGraphMcpGrantPages(
+      organizationId,
+      ctx.sourceReads.readKnowledgeGraphMcpGrantIdPage,
+      async (grantIds) => {
+        mcpResult.failure = await runChunked(
+          (targets: Readonly<{ grantIds: ReadonlyArray<string> }>) =>
+            ctx.apply.reconcileKnowledgeGraphMcpGrants({ ...targets, sourceOrganizationId: organizationId }),
+          { grantIds }
+        );
+        return mcpResult.failure === null || mcpResult.failure.status === "projected";
+      }
+    );
+  } catch (error) {
+    recordFailure(state, organizationId, error);
+    return;
+  }
+  if (mcpResult.failure && mcpResult.failure.status !== "projected") {
+    recordProjectionFailure(state, organizationId, mcpResult.failure);
     return;
   }
 

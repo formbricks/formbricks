@@ -78,7 +78,7 @@ model McpKnowledgeGraphAccess {
   grants         McpKnowledgeGraphGrant[]
 
   @@id([grantId, organizationId])
-  @@index([organizationId])
+  @@index([organizationId, grantId])
 }
 
 /// Reach restriction only: a request must also satisfy its user's current graph permission.

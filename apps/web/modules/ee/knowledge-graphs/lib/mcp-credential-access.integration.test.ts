@@ -1,12 +1,16 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { getAuthzedClient } from "@/lib/authzed/client";
 import { drainAuthzedOutbox } from "@/lib/authzed/outbox-processor";
 import { getMcpKnowledgeGraphAccess, setMcpKnowledgeGraphAccess } from "./credential-access";
 import { getKnowledgeGraphs } from "./service";
 
-beforeEach(resetDb);
+beforeEach(async () => {
+  await resetDb();
+  await synchronizeAuthzedIntegrationFixture();
+});
 
 const fixture = async () => {
   const [user, otherUser, organization, foreign] = await Promise.all([
@@ -207,4 +211,10 @@ test("a rolled-back OAuth grant save leaves narrowed reach and a durable restora
   expect(await drainAuthzedOutbox()).toMatchObject({ status: "drained", failed: 0 });
   expect(await reaches(f.grant.id, f.graph.id, "mcp_manage")).toBe(true);
   expect(await creates()).toBe(true);
+});
+
+// Every retained fixture stays below the operator prune cap, including the 251-grant historical case.
+afterAll(async () => {
+  await resetDb();
+  await synchronizeAuthzedIntegrationFixture();
 });

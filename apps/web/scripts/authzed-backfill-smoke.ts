@@ -155,6 +155,8 @@ const run = async (): Promise<void> => {
     // each observed record as missing is both honest and the fullest exercise of the orphan path.
     const source: TAuthzedBackfillSource = {
       readKnowledgeGraphApiKeySource: async () => [],
+      readKnowledgeGraphMcpGrantIdPage: async () => ({ ids: [], throughId: null }),
+      readKnowledgeGraphMcpSource: async () => [],
       findMismatchedParentEdges: async () => [],
       findMissingSourceRefs: async (refs) => refs,
       organizationExists: async () => true,
@@ -200,6 +202,7 @@ const run = async (): Promise<void> => {
         apply: {
           pruneKnowledgeGraphIdentities: record,
           reconcileKnowledgeGraphApiKeys: record,
+          reconcileKnowledgeGraphMcpGrants: record,
           reconcileKnowledgeGraphs: record,
           deleteFeedbackDirectoryAssignmentResources: record,
           reconcileApiKeys: record,

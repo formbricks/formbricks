@@ -1,5 +1,6 @@
-import { beforeEach, expect, test } from "vitest";
+import { afterAll, beforeEach, expect, test } from "vitest";
 import { prisma } from "@formbricks/database";
+import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { readKnowledgeGraphMcpSource } from "@/lib/authzed/knowledge-graph-mcp-source";
 import {
@@ -9,7 +10,10 @@ import {
 } from "./credential-access";
 import { getKnowledgeGraphs } from "./service";
 
-beforeEach(resetDb);
+beforeEach(async () => {
+  await resetDb();
+  await synchronizeAuthzedIntegrationFixture();
+});
 
 const fixture = async () => {
   const organization = await prisma.organization.create({ data: { name: "OAuth graph limits" } });
@@ -151,4 +155,10 @@ test("the flat OAuth source independently bounds organization capabilities at 10
     where: { grantId_organizationId: { grantId: f.grant.id, organizationId: ids[ids.length - 1] } },
   });
   expect(await readKnowledgeGraphMcpSource(f.grant.id)).toHaveLength(20_000);
+});
+
+// Every retained fixture stays below the operator prune cap, including the 251-grant historical case.
+afterAll(async () => {
+  await resetDb();
+  await synchronizeAuthzedIntegrationFixture();
 });

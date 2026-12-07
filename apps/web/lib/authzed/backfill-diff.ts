@@ -4,6 +4,7 @@ import {
   type TKnowledgeGraphCredentialRef,
   toKnowledgeGraphCredentialRef,
 } from "./knowledge-graph-credential-ref";
+import { type TKnowledgeGraphMcpRef, toKnowledgeGraphMcpRef } from "./knowledge-graph-mcp-ref";
 import {
   DASHBOARD_PAGE_RELATIONS,
   DASHBOARD_RELATIONS,
@@ -55,6 +56,7 @@ export type TAuthzedRelationshipRef = Readonly<{
  * needs in order to act: "this membership has no row" is diagnosable, "this tuple looks wrong" is not.
  */
 export type TAuthzedSourceRef =
+  | TKnowledgeGraphMcpRef
   | TKnowledgeGraphCredentialRef
   | Readonly<{ graphId: string; kind: "knowledgeGraph" }>
   | Readonly<{ kind: "knowledgeGraphOrganization"; organizationId: string }>
@@ -291,11 +293,13 @@ const SOURCE_REF_RESOLVERS = {
   knowledge_graph: ({ relation, resource, subject }) =>
     relation === PARENT_RELATION && subject.objectType === "organization"
       ? { graphId: resource.objectId, kind: "knowledgeGraph" }
-      : toKnowledgeGraphCredentialRef({ relation, resource, subject }),
+      : (toKnowledgeGraphCredentialRef({ relation, resource, subject }) ??
+        toKnowledgeGraphMcpRef({ relation, resource, subject })),
   knowledge_graph_organization: ({ relation, resource, subject }) =>
     relation === PARENT_RELATION && subject.objectType === "organization"
       ? { kind: "knowledgeGraphOrganization", organizationId: resource.objectId }
-      : toKnowledgeGraphCredentialRef({ relation, resource, subject }),
+      : (toKnowledgeGraphCredentialRef({ relation, resource, subject }) ??
+        toKnowledgeGraphMcpRef({ relation, resource, subject })),
   api_key: toApiKeySourceRef,
   dashboard: toDashboardSourceRef,
   dashboard_page: toDashboardPageSourceRef,

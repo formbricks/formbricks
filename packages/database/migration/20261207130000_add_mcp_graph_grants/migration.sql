@@ -17,8 +17,8 @@ CREATE TABLE IF NOT EXISTS "McpKnowledgeGraphGrant" (
 );
 -- New tables have no existing production rows.
 -- squawk-ignore require-concurrent-index-creation
-CREATE INDEX IF NOT EXISTS "McpKnowledgeGraphAccess_organizationId_idx"
-  ON "McpKnowledgeGraphAccess"("organizationId");
+CREATE INDEX IF NOT EXISTS "McpKnowledgeGraphAccess_organizationId_grantId_idx"
+  ON "McpKnowledgeGraphAccess"("organizationId", "grantId");
 -- squawk-ignore require-concurrent-index-creation
 CREATE INDEX IF NOT EXISTS "McpKnowledgeGraphGrant_graphId_organizationId_idx"
   ON "McpKnowledgeGraphGrant"("graphId", "organizationId");

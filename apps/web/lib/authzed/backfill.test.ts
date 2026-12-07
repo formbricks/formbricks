@@ -16,6 +16,8 @@ vi.mock("./backfill-source", () => ({
   findMissingSourceRefs: vi.fn(),
   organizationExists: vi.fn(),
   readKnowledgeGraphApiKeySource: vi.fn(),
+  readKnowledgeGraphMcpGrantIdPage: vi.fn(),
+  readKnowledgeGraphMcpSource: vi.fn(),
   readOrganizationIdPage: vi.fn(),
   readOrganizationSource: vi.fn(),
   readSurveyIdPage: vi.fn(),
@@ -26,6 +28,7 @@ vi.mock("./backfill-source", () => ({
 const apply = {
   pruneKnowledgeGraphIdentities: vi.fn(),
   reconcileKnowledgeGraphApiKeys: vi.fn(),
+  reconcileKnowledgeGraphMcpGrants: vi.fn(),
   reconcileKnowledgeGraphs: vi.fn(),
   deleteFeedbackDirectoryAssignmentResources: vi.fn(),
   reconcileApiKeys: vi.fn(),
@@ -78,6 +81,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   apply.pruneKnowledgeGraphIdentities.mockResolvedValue(PROJECTED);
   apply.reconcileKnowledgeGraphApiKeys.mockResolvedValue(PROJECTED);
+  apply.reconcileKnowledgeGraphMcpGrants.mockResolvedValue(PROJECTED);
+  vi.mocked(source.readKnowledgeGraphMcpGrantIdPage).mockResolvedValue({ ids: [], throughId: null });
+  vi.mocked(source.readKnowledgeGraphMcpSource).mockResolvedValue([]);
   vi.mocked(source.readKnowledgeGraphApiKeySource).mockResolvedValue([]);
   apply.reconcileKnowledgeGraphs.mockResolvedValue(PROJECTED);
   apply.reconcileApiKeys.mockResolvedValue(PROJECTED);

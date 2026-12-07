@@ -24,6 +24,7 @@ import {
   readKnowledgeGraphProjectionReferences,
 } from "./knowledge-graph";
 import { findMissingKnowledgeGraphCredentialRefs } from "./knowledge-graph-api-key-source";
+import { findMissingKnowledgeGraphMcpRefs } from "./knowledge-graph-mcp-source";
 import {
   MCP_GRANT_RELATION,
   MCP_GRANT_SUBJECT_TYPE,
@@ -37,6 +38,7 @@ import {
 import { expectedSurveyRelationships } from "./survey-relationships";
 
 export { readKnowledgeGraphApiKeySource } from "./knowledge-graph-api-key-source";
+export { readKnowledgeGraphMcpGrantIdPage, readKnowledgeGraphMcpSource } from "./knowledge-graph-mcp-source";
 
 /**
  * PostgreSQL enumeration for relationship backfill and repair.
@@ -911,12 +913,16 @@ export const findMissingSourceRefs = async (
     return inChunks(refs, findMissingSourceRefs);
   }
 
-  const missingCredentialRefs = new Set(
-    await findMissingKnowledgeGraphCredentialRefs([
+  const missingCredentialRefs = new Set([
+    ...(await findMissingKnowledgeGraphCredentialRefs([
       ...byKind(refs, "knowledgeGraphApiKeyGrant"),
       ...byKind(refs, "knowledgeGraphApiKeyOrganization"),
-    ])
-  );
+    ])),
+    ...(await findMissingKnowledgeGraphMcpRefs([
+      ...byKind(refs, "knowledgeGraphMcpGrant"),
+      ...byKind(refs, "knowledgeGraphMcpOrganization"),
+    ])),
+  ]);
   const graphRefs = byKind(refs, "knowledgeGraph");
   const graphOrganizationRefs = byKind(refs, "knowledgeGraphOrganization");
   const apiKeyRefs = byKind(refs, "apiKey");
@@ -1113,6 +1119,8 @@ export const findMissingSourceRefs = async (
     switch (ref.kind) {
       case "knowledgeGraphApiKeyGrant":
       case "knowledgeGraphApiKeyOrganization":
+      case "knowledgeGraphMcpGrant":
+      case "knowledgeGraphMcpOrganization":
         return !missingCredentialRefs.has(ref);
       case "knowledgeGraph":
         return existingGraphIds.has(ref.graphId);

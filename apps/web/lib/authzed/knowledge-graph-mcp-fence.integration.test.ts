@@ -1,5 +1,6 @@
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterAll, beforeEach, expect, test, vi } from "vitest";
 import { prisma } from "@formbricks/database";
+import { synchronizeAuthzedIntegrationFixture } from "@/integration/authzed";
 import { resetDb } from "@/integration/reset-db";
 import { setMcpKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib/credential-access";
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
@@ -41,6 +42,7 @@ vi.mock("./client", async (importOriginal) => {
 beforeEach(async () => {
   await resetDb();
   writes.holdNext = null;
+  await synchronizeAuthzedIntegrationFixture();
 });
 
 test("an OAuth graph write delayed beyond its connection lock cannot restore revoked reach", async () => {
@@ -90,4 +92,10 @@ test("an OAuth graph write delayed beyond its connection lock cannot restore rev
   }
   expect(await reaches("mcp_manage")).toBe(false);
   expect(await reaches("mcp_read")).toBe(true);
+});
+
+// Every retained fixture stays below the operator prune cap, including the 251-grant historical case.
+afterAll(async () => {
+  await resetDb();
+  await synchronizeAuthzedIntegrationFixture();
 });

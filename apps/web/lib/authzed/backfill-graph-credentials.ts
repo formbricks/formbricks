@@ -51,7 +51,9 @@ export const auditKnowledgeGraphCredentials = async ({
   ];
   for (const filter of resources) {
     await forEachRelationshipPage(client, filter, async (rows) => {
-      await onObserved(rows.filter(({ subject }) => subject.objectType === "api_key"));
+      await onObserved(
+        rows.filter(({ subject }) => subject.objectType === "api_key" || subject.objectType === "mcp_grant")
+      );
     });
   }
 };

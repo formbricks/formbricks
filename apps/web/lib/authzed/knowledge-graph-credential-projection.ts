@@ -20,6 +20,8 @@ export type TKnowledgeGraphCredentialProjection<TSnapshot> = Readonly<{
   targetType: TAuthzedOutboxTargetType;
   readSnapshot: (tx: Prisma.TransactionClient, credentialId: string) => Promise<TSnapshot>;
   relationships: (snapshot: TSnapshot) => ReadonlyArray<TAuthzedRelationship>;
+  /** Optional operator scope; expected-source validation still sees every relationship. */
+  restorableRelationships?: (snapshot: TSnapshot) => ReadonlyArray<TAuthzedRelationship>;
   observe: (client: TAuthzedClient, credentialId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
 }>;
 
@@ -47,6 +49,9 @@ const writeSnapshot = async <TSnapshot>(
   const expected = config.relationships(snapshot);
   const currentKeys = new Set(current.map(knowledgeGraphRelationshipKey));
   const expectedKeys = new Set(expected.map(knowledgeGraphRelationshipKey));
+  const restorableKeys = config.restorableRelationships
+    ? new Set(config.restorableRelationships(snapshot).map(knowledgeGraphRelationshipKey))
+    : undefined;
   const updates = [
     ...current
       .filter(
@@ -60,7 +65,8 @@ const writeSnapshot = async <TSnapshot>(
         (row) =>
           !currentKeys.has(knowledgeGraphRelationshipKey(row)) &&
           (repair === undefined ||
-            repair.restoreSource ||
+            (repair.restoreSource &&
+              (!restorableKeys || restorableKeys.has(knowledgeGraphRelationshipKey(row)))) ||
             repair.allowedDeletes.has(knowledgeGraphRelationshipKey(row)))
       )
       .map((row) => ({ operation: "touch" as const, relationship: row })),
