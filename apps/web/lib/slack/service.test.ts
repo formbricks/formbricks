@@ -8,7 +8,23 @@ vi.mock("../integration/service", () => ({
   deleteIntegration: mocks.deleteIntegration,
 }));
 
-const { getSlackChannels } = await import("./service");
+const { getSlackChannels, SLACK_CHANNEL_LIST_TIMEOUT_MS, SLACK_REQUEST_TIMEOUT_MS } =
+  await import("./service");
+
+/** A Slack that never answers: the request settles only when its signal aborts it. */
+const hungFetch = () =>
+  vi.fn(
+    (_url: string, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+      })
+  );
+
+/** Runs the real deadlines, shortened to a few milliseconds so a test does not wait out the real values. */
+const shortenDeadlines = () => {
+  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+  return vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
+};
 
 const slackIntegration = {
   id: "integration1",
@@ -31,6 +47,7 @@ describe("getSlackChannels", () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   test("lists the channels Slack returns", async () => {
@@ -74,6 +91,39 @@ describe("getSlackChannels", () => {
     const error = await getSlackChannels("ws1").catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(SlackApiError);
     expect(error).toMatchObject({ code });
+  });
+
+  test("rejects with a timeout SlackApiError when Slack never answers", { timeout: 2_000 }, async () => {
+    const timeoutSpy = shortenDeadlines();
+    vi.stubGlobal("fetch", hungFetch());
+
+    const error = await getSlackChannels("ws1").catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(SlackApiError);
+    expect(error).toMatchObject({ code: "timeout" });
+    expect(timeoutSpy).toHaveBeenCalledWith(SLACK_REQUEST_TIMEOUT_MS);
+    expect(timeoutSpy).toHaveBeenCalledWith(SLACK_CHANNEL_LIST_TIMEOUT_MS);
+  });
+
+  test("rejects with a timeout SlackApiError when Slack's body stalls", { timeout: 2_000 }, async () => {
+    shortenDeadlines();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async (_url: string, init?: RequestInit) =>
+          new Response(
+            new ReadableStream({
+              start(controller) {
+                controller.enqueue(new TextEncoder().encode('{"ok":true,'));
+                init?.signal?.addEventListener("abort", () => controller.error(init.signal?.reason));
+              },
+            }),
+            { status: 200 }
+          )
+      )
+    );
+
+    await expect(getSlackChannels("ws1")).rejects.toMatchObject({ name: "SlackApiError", code: "timeout" });
   });
 
   // An error of ours is not Slack's: wrapping it would answer a bug with a 502 instead of a 500.

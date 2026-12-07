@@ -235,6 +235,9 @@ const ssoAccountSubject =
 const AZURE_TEMPLATE_ISSUER_TENANTS = new Set(["common", "organizations"]);
 
 const MICROSOFT_GRAPH_USERINFO_URL = "https://graph.microsoft.com/oidc/userinfo";
+// The user is waiting on the SSO callback, and Graph answers in well under a second, so a Graph that
+// has not answered by then has failed: the sign-in fails closed instead of hanging.
+const MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS = 10_000;
 
 /**
  * Resolve the signed-in identity from Microsoft Graph, always (raised in review on #9017).
@@ -261,9 +264,9 @@ const MICROSOFT_GRAPH_USERINFO_URL = "https://graph.microsoft.com/oidc/userinfo"
  * promise is kept. The access token authenticates the call, and it reached us over the
  * client-authenticated token exchange.
  *
- * Fails CLOSED: a non-OK response, an unparseable body, or a missing `sub` returns null, which Better
- * Auth turns into a failed sign-in rather than a partially-trusted identity. `sub` specifically,
- * because `accountSubject` pins the account key to it — inventing a fallback is how the wrong account
+ * Fails CLOSED: a non-OK response, an unparseable body, a Graph that does not answer within
+ * `MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS`, or a missing `sub` returns null, which Better Auth turns into
+ * a failed sign-in rather than a partially-trusted identity. `sub` specifically, because `accountSubject` pins the account key to it — inventing a fallback is how the wrong account
  * gets linked.
  */
 const microsoftGraphUserInfo = async (tokens: {
@@ -274,6 +277,8 @@ const microsoftGraphUserInfo = async (tokens: {
     const response = await fetch(MICROSOFT_GRAPH_USERINFO_URL, {
       method: "GET",
       headers: { Authorization: `Bearer ${tokens.accessToken}` },
+      // Covers the body too: `response.json()` below rejects once the deadline passes.
+      signal: AbortSignal.timeout(MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS),
     });
     if (!response.ok) return null;
     const profile = (await response.json()) as GenericOAuthUserInfo;

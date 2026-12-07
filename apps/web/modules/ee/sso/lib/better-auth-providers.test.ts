@@ -809,6 +809,34 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
     expect(await provider?.getUserInfo?.({ accessToken: "t", idToken: forgedIdToken })).toBeNull();
   });
 
+  test(
+    "a Graph that never answers fails the sign-in closed at the deadline",
+    { timeout: 5_000 },
+    async () => {
+      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+      const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
+      const graph = vi.fn(
+        (_url: string, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+          })
+      );
+      vi.stubGlobal("fetch", graph);
+
+      try {
+        const provider = await initializedAzureProvider("common");
+        expect(await provider?.getUserInfo?.({ accessToken: "t", idToken: forgedIdToken })).toBeNull();
+        expect(graph).toHaveBeenCalledWith(
+          "https://graph.microsoft.com/oidc/userinfo",
+          expect.objectContaining({ signal: expect.any(AbortSignal) })
+        );
+        expect(timeoutSpy).toHaveBeenCalledWith(10_000);
+      } finally {
+        timeoutSpy.mockRestore();
+      }
+    }
+  );
+
   // The concrete-tenant branch keeps discovery, where Better Auth verifies the id_token before any
   // profile is resolved — so it is intentionally left on the default path.
   test("a concrete tenant still uses discovery, not the Graph override", async () => {

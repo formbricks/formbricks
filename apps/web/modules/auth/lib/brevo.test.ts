@@ -1,7 +1,12 @@
-import { beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
 import { validateInputs } from "@/lib/utils/validate";
-import { createBrevoCustomer, deleteBrevoCustomerByEmail, updateBrevoCustomer } from "./brevo";
+import {
+  BREVO_REQUEST_TIMEOUT_MS,
+  createBrevoCustomer,
+  deleteBrevoCustomerByEmail,
+  updateBrevoCustomer,
+} from "./brevo";
 
 vi.mock("@/lib/constants", () => ({
   BREVO_API_KEY: "mock_api_key",
@@ -184,4 +189,52 @@ describe("deleteBrevoCustomerByEmail", () => {
       })
     );
   });
+});
+
+describe("a Brevo that never answers", () => {
+  const hungFetch = (_url: string | URL | Request, init?: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
+    vi.mocked(global.fetch).mockImplementation(hungFetch);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.mocked(global.fetch).mockReset();
+  });
+
+  test.each([
+    [
+      "creating a contact",
+      () => createBrevoCustomer({ id: "123", email: "test@example.com" }),
+      "Error sending user to Brevo",
+    ],
+    [
+      "updating a contact",
+      () => updateBrevoCustomer({ id: "123", email: "test@example.com" }),
+      "Error updating user in Brevo",
+    ],
+    [
+      "deleting a contact",
+      () => deleteBrevoCustomerByEmail({ email: "test@example.com" }),
+      "Error deleting user from Brevo",
+    ],
+  ])(
+    "stops %s at the deadline and logs the timeout instead of throwing",
+    { timeout: 2_000 },
+    async (_label, call, message) => {
+      const loggerSpy = vi.spyOn(logger, "error");
+
+      await expect(call()).resolves.toBeUndefined();
+
+      expect(AbortSignal.timeout).toHaveBeenCalledWith(BREVO_REQUEST_TIMEOUT_MS);
+      expect(loggerSpy).toHaveBeenCalledWith(expect.objectContaining({ name: "TimeoutError" }), message);
+    }
+  );
 });
