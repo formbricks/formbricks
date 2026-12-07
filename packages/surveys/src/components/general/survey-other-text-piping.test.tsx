@@ -9,6 +9,10 @@ import { buildSurvey, i18n, navButton, renderSurvey, screen } from "./__fixtures
  * `lib/block-flow.other-text.test.ts`, the pure helpers in `@formbricks/types`.
  */
 
+// The ranking list animates reordering; a test that ends mid-animation leaves a cancelled animation
+// rejecting after cleanup. These tests are about which options show, so the list doesn't animate.
+vi.mock("@formkit/auto-animate/react", () => ({ useAutoAnimate: () => [() => undefined] }));
+
 afterEach(() => {
   cleanup();
 });
