@@ -37,7 +37,8 @@ import {
   normalizeSurveyScheduling,
   reconcileDueSurveySchedules,
 } from "@/modules/survey/scheduling/lib/survey-scheduling";
-import { executeV3SurveyPatch, patchV3Survey } from "./patch";
+import { executeV3SurveyPatch } from "./patch";
+import { patchV3Survey } from "./patch-entry";
 import {
   V3SurveyArchivedError,
   V3SurveyBrandKitChangedError,

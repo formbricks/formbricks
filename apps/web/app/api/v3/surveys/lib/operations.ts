@@ -81,7 +81,7 @@ import { getV3SurveyCreateInputInvalidParamsForDocument } from "../create-input"
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { type TV3SurveysListQueryParseResult, parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { patchV3Survey } from "../patch";
+import { patchV3Survey } from "../patch-entry";
 import {
   type TV3SurveyWritePrecondition,
   V3SurveyArchivedError,

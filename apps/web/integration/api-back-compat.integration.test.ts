@@ -5,7 +5,7 @@ import {
   toDesiredEmbeddedFields,
 } from "@formbricks/types/embedded-data-mapping";
 import { type TSurvey } from "@formbricks/types/surveys/types";
-import { patchV3Survey } from "@/app/api/v3/surveys/patch";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch-entry";
 import {
   V3SurveyArchivedError,
   V3SurveyStoredDocumentError,

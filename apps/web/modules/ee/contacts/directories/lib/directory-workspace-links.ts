@@ -113,12 +113,11 @@ const confirmSettledRows = async (
   if (!readableSurveyIds || settled.length === 0) return rows;
 
   const readable = await readableSurveyIds(settled.map(({ id }) => id as string));
-  const denied = new Set(settled.filter(({ id }) => !readable.has(id as string)).map(({ id }) => id as string));
-  if (denied.size === 0) return rows;
-  logger.warn(
-    { deniedSurveyIds: [...denied] },
-    "Targeted-surveys preview admitted rows the graph denies"
+  const denied = new Set(
+    settled.filter(({ id }) => !readable.has(id as string)).map(({ id }) => id as string)
   );
+  if (denied.size === 0) return rows;
+  logger.warn({ deniedSurveyIds: [...denied] }, "Targeted-surveys preview admitted rows the graph denies");
 
   const deniedByWorkspace = Map.groupBy(
     settled.filter(({ id }) => denied.has(id as string)),

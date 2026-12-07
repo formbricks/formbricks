@@ -11,7 +11,7 @@ import type { TV3Authentication } from "@/app/api/v3/lib/types";
 import { surveyToV3Distribution } from "@/app/api/v3/surveys/distribution";
 import { isPlainObject } from "@/app/api/v3/surveys/guards";
 import { getSessionUserId } from "@/app/api/v3/surveys/lib/operations";
-import { patchV3Survey } from "@/app/api/v3/surveys/patch";
+import { patchV3Survey } from "@/app/api/v3/surveys/patch-entry";
 import { V3SurveyArchivedError, assertV3SurveyPrecondition } from "@/app/api/v3/surveys/patch-write-outcomes";
 import { prepareV3SurveyPatchInput } from "@/app/api/v3/surveys/prepare";
 import { V3SurveyReferenceValidationError } from "@/app/api/v3/surveys/reference-validation";

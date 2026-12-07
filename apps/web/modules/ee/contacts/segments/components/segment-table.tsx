@@ -58,7 +58,7 @@ export function SegmentTable({
   ];
 
   const query = useInfiniteQuery({
-    queryKey: contactQueryKeys.segmentList(workspaceId, listParams),
+    queryKey: contactQueryKeys.segmentList(workspaceId, contactDirectoryId, listParams),
     initialPageParam: null as string | null,
     placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>

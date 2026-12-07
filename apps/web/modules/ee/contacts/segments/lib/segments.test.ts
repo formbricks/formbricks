@@ -2313,13 +2313,20 @@ describe("Segment Service Tests", () => {
           .fn()
           .mockResolvedValueOnce([{ filters: [] }])
           .mockResolvedValueOnce([{ key: "plan" }]),
-        segment: { update: vi.fn().mockResolvedValue(mockSegmentPrisma) },
+        // The current row is read through the transaction too, not the pool.
+        segment: {
+          findUnique: vi.fn().mockResolvedValue(mockSegmentPrisma),
+          update: vi.fn().mockResolvedValue(mockSegmentPrisma),
+        },
       };
 
       await updateSegment(segmentId, { filters: planFilters }, {}, tx as never);
       // The segment's row, then its keys.
       expect(tx.$queryRaw).toHaveBeenCalledTimes(2);
+      expect(tx.segment.findUnique).toHaveBeenCalledTimes(1);
       expect(tx.segment.update).toHaveBeenCalledTimes(1);
+      // Nothing in the caller's transaction reads through the pool.
+      expect(prisma.segment.findUnique).not.toHaveBeenCalled();
 
       vi.mocked(prisma.segment.update).mockResolvedValue(mockSegmentPrisma);
       await updateSegment(segmentId, { title: "Renamed" });

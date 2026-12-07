@@ -689,7 +689,8 @@ describe("assertV3SurveySegmentTarget (ENG-7746)", () => {
     expect(assertActorCanTargetWithSegment).toHaveBeenCalledWith(
       actor,
       { id: SEGMENT_ID, isPrivate: false, filters: [], surveys: ["survey_other"] },
-      "ws_1"
+      "ws_1",
+      undefined
     );
   });
 
@@ -780,10 +781,12 @@ describe("lockV3SurveySegmentTarget (ENG-7746)", () => {
     await expect(lockV3SurveySegmentTarget(tx as never, target)).rejects.toMatchObject({
       invalidParams: [{ name: "targeting.segmentId", code: "invalid_reference" }],
     });
+    // The re-check runs through the transaction, so its reads take no second pool connection.
     expect(assertActorCanTargetWithSegment).toHaveBeenCalledWith(
       actor,
       { id: target.segmentId, isPrivate: false, filters: [], surveys: [] },
-      "ws_1"
+      "ws_1",
+      tx
     );
   });
 

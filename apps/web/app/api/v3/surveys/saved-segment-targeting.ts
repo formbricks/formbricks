@@ -179,10 +179,11 @@ const segmentNotInDirectory = (segmentId: string): V3SurveyReferenceValidationEr
 const assertActorMayTargetWith = async (
   actor: TSurveyActorContext,
   segment: { id: string; isPrivate: boolean; filters: TBaseFilters; surveys: string[] },
-  workspaceId: string
+  workspaceId: string,
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
   try {
-    await assertActorCanTargetWithSegment(actor, segment, workspaceId);
+    await assertActorCanTargetWithSegment(actor, segment, workspaceId, client);
   } catch (error) {
     if (error instanceof ResourceNotFoundError) throw segmentNotInDirectory(segment.id);
     if (error instanceof InvalidInputError) throw segmentTargetIssue(segment.id, error.message);
@@ -300,10 +301,12 @@ export async function lockV3SurveySegmentTarget(
         : [];
     if (!segment) throw segmentNotInDirectory(segmentId);
     await lockNestedSegmentsForShare(tx, directoryId, segment);
+    // Through the transaction: the rows are the ones it holds, so no second pool connection is needed.
     await assertActorMayTargetWith(
       actor,
       { id: segment.id, isPrivate: false, filters: segment.filters, surveys: [] },
-      workspaceId
+      workspaceId,
+      tx
     );
   } catch (error) {
     if (isDeadlockError(error)) throw new V3SurveyTargetingChangedError();

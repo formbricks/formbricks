@@ -1,4 +1,5 @@
 import "server-only";
+import type { Prisma } from "@formbricks/database/prisma";
 import { OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import type { TSegment } from "@formbricks/types/segment";
 import { getOrganization } from "@/lib/organization/service";
@@ -55,10 +56,12 @@ export const assertCanTargetWithSegment = async (
 export const assertActorCanTargetWithSegment = async (
   actor: TSurveyActorContext,
   segment: Pick<TSegment, "id" | "filters" | "isPrivate" | "surveys">,
-  workspaceId: string
+  workspaceId: string,
+  /** The caller's transaction, when the check runs inside one: its reads go through it. */
+  client?: Prisma.TransactionClient
 ): Promise<void> => {
-  if (await isPrivateSegmentOfHiddenSurvey(segment, actor)) {
+  if (await isPrivateSegmentOfHiddenSurvey(segment, actor, client)) {
     throw new ResourceNotFoundError("segment", segment.id);
   }
-  await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id);
+  await assertSegmentSurveyFiltersVisible(segment.filters, workspaceId, actor, segment.id, client);
 };

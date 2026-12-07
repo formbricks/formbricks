@@ -36,7 +36,7 @@ import { V3SurveyCreatePermissionError, V3SurveyInputValidationError, createV3Su
 import { V3SurveyEmbeddedFieldsError } from "../embedded-fields";
 import { resolveV3EmbeddedFieldLibraryKeys } from "../embedded-fields-library";
 import { parseV3SurveysListQuery } from "../parse-v3-surveys-list-query";
-import { patchV3Survey } from "../patch";
+import { patchV3Survey } from "../patch-entry";
 import {
   V3SurveyBrandKitChangedError,
   V3SurveyStaleError,
@@ -152,7 +152,7 @@ vi.mock("../parse-v3-surveys-list-query", () => ({
 
 // The precondition and the errors it maps are the real ones (`patch-write-outcomes.ts`): operations.ts
 // branches on `instanceof`, and a no-op precondition would let a stale no-write call through unnoticed.
-vi.mock("../patch", () => ({ patchV3Survey: vi.fn() }));
+vi.mock("../patch-entry", () => ({ patchV3Survey: vi.fn() }));
 
 // ENG-6930: library linking by key reads the database; its own suite covers it.
 // A pass-through by default: `vi.resetAllMocks()` restores this implementation rather than clearing it.

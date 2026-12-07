@@ -1,4 +1,4 @@
--- ENG-7599 / ADR 0069: the TOTP time step of the last authenticator code accepted for this enrollment.
+-- ENG-7599 / ADR 0065: the TOTP time step of the last authenticator code accepted for this enrollment.
 -- The verify hook claims a step with `UPDATE … WHERE "lastAcceptedStep" IS NULL OR "lastAcceptedStep" < $step`,
 -- so a code that was already accepted is refused.
 --

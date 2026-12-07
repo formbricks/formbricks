@@ -133,13 +133,25 @@ const setup = ({
           visibilityProjectedVersion = visibilityVersion,
         }: TSurveyRow) => ({ visibilityVersion, visibilityProjectedVersion });
         if (!visible) {
-          return ofWorkspace
-            .slice(0, 1)
-            .map((row) => ({ id: null, name: null, workspaceId, status: row.status, visible, ...versions(row), ...counts }));
+          return ofWorkspace.slice(0, 1).map((row) => ({
+            id: null,
+            name: null,
+            workspaceId,
+            status: row.status,
+            visible,
+            ...versions(row),
+            ...counts,
+          }));
         }
-        return ofWorkspace
-          .slice(0, limit)
-          .map((row) => ({ id: row.id, name: row.name, workspaceId, status: row.status, visible, ...versions(row), ...counts }));
+        return ofWorkspace.slice(0, limit).map((row) => ({
+          id: row.id,
+          name: row.name,
+          workspaceId,
+          status: row.status,
+          visible,
+          ...versions(row),
+          ...counts,
+        }));
       });
     }
     const [organizationId, ...ids] = values;
@@ -338,14 +350,16 @@ describe("getContactDirectory", () => {
 });
 
 /** An organization administrator, who sees every survey, reading `readableWorkspaceIds`. */
-const viewerOf = (
-  readableWorkspaceIds: string[],
-  readableSurveyIds: ((ids: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null = null
-) => async () => ({
-  actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
-  readableWorkspaceIds,
-  readableSurveyIds,
-});
+const viewerOf =
+  (
+    readableWorkspaceIds: string[],
+    readableSurveyIds: ((ids: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null = null
+  ) =>
+  async () => ({
+    actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
+    readableWorkspaceIds,
+    readableSurveyIds,
+  });
 
 describe("getContactDirectoryTargetedSurveys", () => {
   test("lists each workspace of the directory with its targeted surveys, scheduled ones named so", async () => {
@@ -396,8 +410,7 @@ describe("getContactDirectoryTargetedSurveys", () => {
     });
 
     // The SQL predicate admits both; the graph confirms only s2 (a projection bug behind the first).
-    const readableSurveyIds = async (ids: ReadonlyArray<string>) =>
-      new Set(ids.filter((id) => id === "s2"));
+    const readableSurveyIds = async (ids: ReadonlyArray<string>) => new Set(ids.filter((id) => id === "s2"));
 
     await expect(
       getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))

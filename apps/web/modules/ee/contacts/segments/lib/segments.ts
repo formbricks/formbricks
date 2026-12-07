@@ -561,7 +561,7 @@ const insertSharedSegment = async (
   client: Prisma.TransactionClient,
   { directoryId, workspaceId, title, description, filters, surveys }: TSharedSegmentInsert
 ): Promise<TSegmentWithDirectory> => {
-  await assertTitleIsNotSurveyId(directoryId, workspaceId, title);
+  await assertTitleIsNotSurveyId(directoryId, workspaceId, title, client);
   const segment = await client.segment.create({
     data: { workspaceId, directoryId, title, description, isPrivate: false, filters, surveys },
     select: selectSegment,
@@ -1084,6 +1084,16 @@ const throwGuardedUpdateMiss = async (
   throw new SegmentSurveysChangedError();
 };
 
+/** The segment as the caller's transaction reads it; `getSegment` is react-cached and reads the pool. */
+const readSegmentForUpdate = async (
+  client: Prisma.TransactionClient,
+  segmentId: string
+): Promise<TSegmentWithDirectory> => {
+  const row = await client.segment.findUnique({ where: { id: segmentId }, select: selectSegment });
+  if (!row) throw new ResourceNotFoundError("segment", segmentId);
+  return transformPrismaSegment(row);
+};
+
 export const updateSegment = async (
   segmentId: string,
   data: TSegmentUpdateInput,
@@ -1111,10 +1121,11 @@ export const updateSegment = async (
       };
     }
 
-    const currentSegment = await getSegment(segmentId);
-    if (!currentSegment) {
-      throw new ResourceNotFoundError("segment", segmentId);
-    }
+    // Every query of a caller's transaction goes through it (CODING_STANDARDS, Prisma): a read on the
+    // global client would take a second pool connection while the transaction holds its locks.
+    const currentSegment = client
+      ? await readSegmentForUpdate(client, segmentId)
+      : await getSegment(segmentId);
 
     assertPrivateSegmentKeepsTitle(data, currentSegment);
     assertPrivateSegmentKeepsOwnSurvey(data, currentSegment);
@@ -1122,7 +1133,8 @@ export const updateSegment = async (
       await assertTitleIsNotSurveyId(
         currentSegment.directoryId,
         currentSegment.workspaceId,
-        data.title ?? currentSegment.title
+        data.title ?? currentSegment.title,
+        client ?? prisma
       );
     }
 

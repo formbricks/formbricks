@@ -1169,7 +1169,8 @@ describe("attaching or copying a segment onto a survey", () => {
       FILTERS,
       WORKSPACE_ID,
       memberActor,
-      SEGMENT_ID
+      SEGMENT_ID,
+      undefined
     );
   });
 
@@ -1188,7 +1189,8 @@ describe("attaching or copying a segment onto a survey", () => {
       FILTERS,
       WORKSPACE_ID,
       memberActor,
-      SEGMENT_ID
+      SEGMENT_ID,
+      undefined
     );
     expect(mocks.loadNewSegmentInSurvey).not.toHaveBeenCalled();
     expect(mocks.cloneSegment).not.toHaveBeenCalled();
@@ -1209,7 +1211,11 @@ describe("attaching or copying a segment onto a survey", () => {
 
       expect(response.status).toBe(403);
       expect((await response.json()).detail).toBe("You are not authorized to access this resource");
-      expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(privateSegment, memberActor);
+      expect(mocks.isPrivateSegmentOfHiddenSurvey).toHaveBeenCalledWith(
+        privateSegment,
+        memberActor,
+        undefined
+      );
       expect(mocks.loadNewSegmentInSurvey).not.toHaveBeenCalled();
       expect(mocks.cloneSegment).not.toHaveBeenCalled();
     }
