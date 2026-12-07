@@ -13,11 +13,11 @@ import { rejectUnauthenticatedMcpRequest } from "./auth-refusal";
 import type { TMcpAuthInfo, TMcpAuthenticationResult } from "./auth-types";
 
 /**
- * Scopes for the API-key path, derived from the key's workspace permissions: every read scope always,
- * and every write scope once the key holds `write` or `manage` on any workspace.
+ * Existing workspace families follow the key's workspace permissions. Knowledge Graph scopes are
+ * derived separately, only from its named graph selections or explicit creation capability.
  *
- * Every family is granted, `responses:*` (ENG-2862) and `dashboards:*` (ENG-6581) included, because it
- * widens nothing: the scope only opens the tool, and the operation behind it still checks the key's
+ * Existing workspace families include `responses:*` (ENG-2862) and `dashboards:*` (ENG-6581). The
+ * scope only opens the tool, and the operation behind it still checks the key's
  * permission on the workspace it names — exactly what the same key gets over REST. The PII argument
  * that gives responses their own scope is about the **OAuth** path, where a user grants scopes at
  * consent and a token minted for surveys must not silently carry respondent answers — that is handled
@@ -28,7 +28,11 @@ function getMcpScopes(authentication: TAuthenticationApiKey): string[] {
     (permission) => permission.permission === "write" || permission.permission === "manage"
   );
 
-  return canWrite ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES] : [...MCP_READ_SCOPES];
+  const workspaceScopes = canWrite ? [...MCP_READ_SCOPES, ...MCP_WRITE_SCOPES] : [...MCP_READ_SCOPES];
+  const generic = authentication.workspacePermissions.length
+    ? workspaceScopes.filter((scope) => !scope.startsWith("knowledgeGraphs:"))
+    : [];
+  return [...generic, ...(authentication.knowledgeGraphScopes ?? [])];
 }
 
 function createApiKeyMcpAuthInfo(authentication: TAuthenticationApiKey, requestId: string): TMcpAuthInfo {
@@ -50,7 +54,9 @@ export async function authenticateMcpApiKey(
   log: ReturnType<typeof logger.withContext>
 ): Promise<TMcpAuthenticationResult> {
   const instance = request.nextUrl.pathname;
-  const authentication = await authenticateApiKeyFromHeaders(request.headers);
+  const authentication = await authenticateApiKeyFromHeaders(request.headers, {
+    allowKnowledgeGraphOnlyApiKey: true,
+  });
 
   if (!authentication) {
     return await rejectUnauthenticatedMcpRequest({

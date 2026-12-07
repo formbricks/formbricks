@@ -1,6 +1,7 @@
 import { logger } from "@formbricks/logger";
 import { TAuthenticationApiKey } from "@formbricks/types/auth";
 import { parseApiKeyV2 } from "@/lib/crypto";
+import { getApiKeyKnowledgeGraphScopes } from "@/modules/ee/knowledge-graphs/lib/api-key-scopes";
 import { getApiKeyWithPermissions } from "@/modules/organization/settings/api-keys/lib/api-key";
 
 type THeadersLike = Pick<Headers, "get">;
@@ -37,6 +38,8 @@ export const getApiKeyFromHeaders = (headers: THeadersLike): string | null => {
 
 export type AuthenticateApiKeyOptions = {
   allowOrganizationOnlyApiKey?: boolean;
+  /** KG operations and MCP may accept a key with explicit graph rights and no workspace access. */
+  allowKnowledgeGraphOnlyApiKey?: boolean;
 };
 
 export const authenticateApiKeyFromHeaders = async (
@@ -81,15 +84,22 @@ export const authenticateApiKeyFromHeaders = async (
   // (those routes opt in via allowOrganizationOnlyApiKey when an org-only key is acceptable).
   // Uses the filtered list so a key left with only cross-org (now-dropped) permissions is treated
   // as having no workspace access.
-  if (!options.allowOrganizationOnlyApiKey && workspacePermissions.length === 0) {
-    return null;
-  }
-
-  return {
+  const authentication: TAuthenticationApiKey = {
     type: "apiKey",
     workspacePermissions,
     apiKeyId: apiKeyData.id,
     organizationId: apiKeyData.organizationId,
     organizationAccess: apiKeyData.organizationAccess,
   };
+  if (options.allowKnowledgeGraphOnlyApiKey) {
+    authentication.knowledgeGraphScopes = await getApiKeyKnowledgeGraphScopes(authentication);
+  }
+  if (
+    !options.allowOrganizationOnlyApiKey &&
+    workspacePermissions.length === 0 &&
+    !authentication.knowledgeGraphScopes?.length
+  ) {
+    return null;
+  }
+  return authentication;
 };
