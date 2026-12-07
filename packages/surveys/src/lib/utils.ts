@@ -72,10 +72,11 @@ export const getShuffledChoicesIds = (
   choices: TSurveyElementChoice[],
   shuffleOption: TShuffleOption
 ): string[] => {
-  // "Other" stays in place, also when it shows text piped from an earlier question (ENG-7427).
+  // "Other" stays in place, also when it shows text piped from an earlier question (ENG-7427). The
+  // piped option's id starts with PIPED_OTHER_OPTION_ID; every such choice is kept, none dropped.
   const isOther = (choice: TSurveyElementChoice) =>
-    choice.id === "other" || choice.id === PIPED_OTHER_OPTION_ID;
-  const otherOption = choices.find(isOther);
+    choice.id === "other" || choice.id.startsWith(PIPED_OTHER_OPTION_ID);
+  const otherOptions = choices.filter(isOther);
   const noneOption = choices.find((choice) => {
     return choice.id === "none";
   });
@@ -109,9 +110,7 @@ export const getShuffledChoicesIds = (
     }
   }
 
-  if (otherOption) {
-    shuffledChoices.push(otherOption);
-  }
+  shuffledChoices.push(...otherOptions);
   if (noneOption) {
     shuffledChoices.push(noneOption);
   }

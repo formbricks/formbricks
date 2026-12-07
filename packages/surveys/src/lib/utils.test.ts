@@ -381,6 +381,18 @@ describe("getShuffledChoicesIds", () => {
     expect(getShuffledChoicesIds(withPipedOther, "all").at(-1)).toBe(PIPED_OTHER_OPTION_ID);
   });
 
+  test("keeps an authored choice whose id looks like the piped one, and Other, both last", () => {
+    const both = [
+      ...choicesBase,
+      { id: PIPED_OTHER_OPTION_ID, label: { en: "A" } },
+      { id: "other", label: { en: "Other" } },
+    ];
+    for (let i = 0; i < 3; i++) setNextRandomNormalizedValue(0.1);
+    const ids = getShuffledChoicesIds(both, "all");
+    expect(ids).toHaveLength(5);
+    expect(ids.slice(-2)).toEqual([PIPED_OTHER_OPTION_ID, "other"]);
+  });
+
   test("should handle empty or single choice arrays", () => {
     expect(getShuffledChoicesIds([], "all")).toEqual([]);
     const singleChoice = [{ id: "s1", label: { en: "Single" } }];

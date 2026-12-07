@@ -90,6 +90,18 @@ describe("getPipedOtherText", () => {
   });
 });
 
+describe("getPipedOtherText when the text names an option of the question", () => {
+  const c2 = target("multipleChoiceSingle");
+  const survey = blocks(brands("multipleChoiceMulti"), c2);
+
+  test("pipes nothing: the respondent picks that option itself", () => {
+    // "None" is an option of C2 only, so in C1 it is Other text.
+    expect(getPipedOtherText(survey, c2, { c1: ["", "None"] }, "default")).toBeUndefined();
+    expect(getPipedOtherText(survey, c2, { c1: ["", "None (de)"] }, "default")).toBeUndefined();
+    expect(getPipedOtherText(survey, c2, { c1: ["", "none"] }, "default")).toBeUndefined();
+  });
+});
+
 describe("withPipedOtherOption", () => {
   const c2 = target("multipleChoiceMulti");
 
@@ -98,6 +110,13 @@ describe("withPipedOtherOption", () => {
     expect(piped.choices.map((choice) => choice.id)).toEqual(["acme", PIPED_OTHER_OPTION_ID, "none"]);
     expect(piped.choices[1].label).toEqual({ default: "XYZ brand", de: "XYZ brand" });
     expect(c2.choices[1].id).toBe("other");
+  });
+
+  test("gives the piped option an id no authored option has", () => {
+    const clash = { ...c2, choices: [option(PIPED_OTHER_OPTION_ID, "A"), ...c2.choices] };
+    const ids = withPipedOtherOption(clash, "XYZ brand").choices.map((choice) => choice.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(ids[0]).toBe(PIPED_OTHER_OPTION_ID);
   });
 
   test("leaves the question as it is without a text", () => {

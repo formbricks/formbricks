@@ -64,4 +64,32 @@ describe("Piped Other text in the survey renderer", () => {
     fireEvent.click(await screen.findByLabelText("Other"));
     expect(await screen.findByPlaceholderText("Please specify")).toBeTruthy();
   });
+
+  test("on the same page, a shuffled ranking shows the piped option as soon as C1's text is typed", async () => {
+    const ranking = {
+      ...favourite,
+      type: "ranking",
+      shuffleOption: "all",
+      headline: i18n("Rank them"),
+    };
+    renderSurvey(buildSurvey({ blocks: [[brands, ranking]] }));
+
+    fireEvent.click(await screen.findByLabelText("Other"));
+    fireEvent.input(await screen.findByPlaceholderText("Please specify"), { target: { value: "XYZ brand" } });
+
+    expect(await screen.findByText("XYZ brand")).toBeTruthy();
+  });
+
+  test("when C1's text names one of C2's options, C2 offers that option once and no piped copy", async () => {
+    const withInitech = { ...favourite, choices: [option("initech", "Initech"), ...favourite.choices] };
+    renderSurvey(buildSurvey({ elements: [brands, withInitech] }));
+
+    fireEvent.click(await screen.findByLabelText("Other"));
+    fireEvent.input(await screen.findByPlaceholderText("Please specify"), { target: { value: "Initech" } });
+    fireEvent.click(navButton("common.next"));
+
+    await waitFor(() => expect(screen.getByText("Which is your favourite?")).toBeTruthy());
+    expect(screen.getAllByLabelText("Initech")).toHaveLength(1);
+    expect(screen.getByLabelText("Other")).toBeTruthy();
+  });
 });

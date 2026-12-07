@@ -91,13 +91,17 @@ export const getPipedOtherText = (
   if (sourceId === undefined || sourceId === element.id || !hasOtherOption(element)) return undefined;
   const source = flatten(blocks).find((candidate) => candidate.id === sourceId);
   if (!source || !canPipeOtherText(String(source.type))) return undefined;
-  return getOtherTextOfAnswer(source as TElementLike, responseData[sourceId], language);
+  const text = getOtherTextOfAnswer(source as TElementLike, responseData[sourceId], language);
+  // A text that names one of the question's own options is not piped: the respondent picks that
+  // option itself, so a saved answer never mixes the piped option up with an authored one.
+  return text !== undefined && isOtherTextEntry(element, text, language) ? text : undefined;
 };
 
 /**
  * `element` as the respondent sees it with `pipedText`: its "Other" option becomes an ordinary
- * option labelled with the text in every language, with no text box. `element` itself when there is
- * nothing to pipe.
+ * option labelled with the text in every language, with no text box. Its id is
+ * `PIPED_OTHER_OPTION_ID`, made unique among the question's options when one already has it.
+ * `element` itself when there is nothing to pipe.
  */
 export const withPipedOtherOption = <TElement extends { choices?: readonly TChoiceLike[] }>(
   element: TElement,
@@ -106,13 +110,16 @@ export const withPipedOtherOption = <TElement extends { choices?: readonly TChoi
   if (pipedText === undefined || !element.choices?.some((choice) => choice.id === OTHER_OPTION_ID)) {
     return element;
   }
+  const ids = new Set(element.choices.map((choice) => choice.id));
+  let id = PIPED_OTHER_OPTION_ID;
+  while (ids.has(id)) id = `${id}-`;
   return {
     ...element,
     choices: element.choices.map((choice) => {
       if (choice.id !== OTHER_OPTION_ID) return choice;
       const label: TI18nString = { default: pipedText };
       for (const language of Object.keys(choice.label ?? {})) label[language] = pipedText;
-      return { ...choice, id: PIPED_OTHER_OPTION_ID, label };
+      return { ...choice, id, label };
     }),
   };
 };

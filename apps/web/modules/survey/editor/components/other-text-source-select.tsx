@@ -19,8 +19,11 @@ import {
   SelectValue,
 } from "@/modules/ui/components/select";
 
-/** The picker's value for "no source": Radix Select can't take an empty string. */
-const NO_SOURCE = "__none__";
+/**
+ * The picker's value for "no source": Radix Select can't take an empty string, and a question id can't
+ * contain a space, so this can't be a question's id.
+ */
+const NO_SOURCE = "no source";
 
 interface OtherTextSourceSelectProps {
   readonly localSurvey: TSurvey;
