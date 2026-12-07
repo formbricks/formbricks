@@ -55,7 +55,7 @@
 #     user:viola contributor on team:globex_team, a team of organization:globex granted
 #                workspace:foreign, while viola is acme's viewer, not globex's: reaches nothing
 #   response:r1 (survey:onboarding), response:r2 (survey:draft)
-#   ADR-0066 brand kits:
+#   ADR-0068 brand kits:
 #     brand_kit:kit_all       acme, available in all workspaces (self-marker)
 #     brand_kit:kit_main      acme, available only in workspace:main
 #     brand_kit:kit_globex    globex, available in all workspaces
@@ -200,7 +200,7 @@ relationships: |-
 assertions:
   assertTrue:
     # ------------------------------------------------------------------
-    # ADR-0066 — brand kits. Owners and managers manage every kit of their
+    # ADR-0068 — brand kits. Owners and managers manage every kit of their
     # organization. A kit available in all workspaces is available through its
     # organization (every workspace of it, later ones included); a kit limited
     # to selected workspaces only in those. Using a kit in a workspace is this
@@ -459,7 +459,7 @@ assertions:
 
   assertFalse:
     # ------------------------------------------------------------------
-    # ADR-0066 — brand kits. Workspace Manage access, team admins, members and
+    # ADR-0068 — brand kits. Workspace Manage access, team admins, members and
     # billing never manage a kit. A kit limited to workspace:main is not
     # available in workspace:other, nor organization-wide; a kit available in all
     # workspaces is not reached through a single workspace subject, and another
@@ -478,7 +478,7 @@ assertions:
     - brand_kit:kit_globex#available_in@organization:acme
     - brand_kit:kit_all#available_in@organization:globex
     - brand_kit:kit_main#mcp_reach@mcp_grant:other_only
-    # ENG-7674 / ADR-0066: the graph has no organization -> workspace edge, so a workspace
+    # ENG-7674 / ADR-0068: the graph has no organization -> workspace edge, so a workspace
     # grant doesn't reach an all-workspaces kit here. Brand kit reads under such a grant
     # add it in the app (resolveBrandKitMcpReach); kit writes stay organization-only.
     - brand_kit:kit_all#mcp_reach@mcp_grant:other_only

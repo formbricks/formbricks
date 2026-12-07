@@ -513,8 +513,8 @@ definition dashboard_page {
 }
 
 /**
- * A brand kit, identified by the Prisma `BrandKit.id` and owned by its organization (ADR-0065),
- * projected from its row and its `BrandKitWorkspace` rows (ADR-0066).
+ * A brand kit, identified by the Prisma `BrandKit.id` and owned by its organization (ADR-0067),
+ * projected from its row and its `BrandKitWorkspace` rows (ADR-0068).
  *
  * Using a kit in a workspace is a question about two objects, so it is asked in two parts, both here:
  * `workspace#write` on the workspace (the survey's, or the one whose default kit changes), and
@@ -549,7 +549,7 @@ definition brand_kit {
      * Create, edit, set availability of, or delete the kit, and set the Organization default kit:
      * organization owners and managers (`organization.manage`). A workspace's Manage access does not
      * reach it. Users only: an API key is authorized for kits by its organization's Access Control in
-     * the app (ADR-0066), never by this permission.
+     * the app (ADR-0068), never by this permission.
      */
     permission manage: user = organization->manage
 
