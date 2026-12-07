@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
 import { SlackApiError } from "./errors";
 
 const mocks = vi.hoisted(() => ({ getIntegrationByType: vi.fn(), deleteIntegration: vi.fn() }));
@@ -10,21 +11,6 @@ vi.mock("../integration/service", () => ({
 
 const { getSlackChannels, SLACK_CHANNEL_LIST_TIMEOUT_MS, SLACK_REQUEST_TIMEOUT_MS } =
   await import("./service");
-
-/** A Slack that never answers: the request settles only when its signal aborts it. */
-const hungFetch = () =>
-  vi.fn(
-    (_url: string, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-      })
-  );
-
-/** Runs the real deadlines, shortened to a few milliseconds so a test does not wait out the real values. */
-const shortenDeadlines = () => {
-  const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-  return vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
-};
 
 const slackIntegration = {
   id: "integration1",
@@ -94,7 +80,7 @@ describe("getSlackChannels", () => {
   });
 
   test("rejects with a timeout SlackApiError when Slack never answers", { timeout: 2_000 }, async () => {
-    const timeoutSpy = shortenDeadlines();
+    const timeoutSpy = shortenFetchDeadlines();
     vi.stubGlobal("fetch", hungFetch());
 
     const error = await getSlackChannels("ws1").catch((caught: unknown) => caught);
@@ -106,7 +92,7 @@ describe("getSlackChannels", () => {
   });
 
   test("rejects with a timeout SlackApiError when Slack's body stalls", { timeout: 2_000 }, async () => {
-    shortenDeadlines();
+    shortenFetchDeadlines();
     vi.stubGlobal(
       "fetch",
       vi.fn(

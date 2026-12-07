@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
 import { validateInputs } from "@/lib/utils/validate";
 import {
   BREVO_REQUEST_TIMEOUT_MS,
@@ -47,7 +48,10 @@ describe("createBrevoCustomer", () => {
     await createBrevoCustomer({ id: "123", email: "test@example.com" });
 
     expect(validateInputs).toHaveBeenCalled();
-    expect(loggerSpy).toHaveBeenCalledWith(expect.any(Error), "Error sending user to Brevo");
+    expect(loggerSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "Error" }),
+      "Error sending user to Brevo"
+    );
   });
 
   test("should log the error response if fetch status is not 201", async () => {
@@ -92,7 +96,10 @@ describe("updateBrevoCustomer", () => {
     await updateBrevoCustomer({ id: "user123", email: "test@example.com" });
 
     expect(validateInputs).toHaveBeenCalled();
-    expect(loggerSpy).toHaveBeenCalledWith(expect.any(Error), "Error updating user in Brevo");
+    expect(loggerSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "Error" }),
+      "Error updating user in Brevo"
+    );
   });
 
   test("should log the error response if fetch status is not 204", async () => {
@@ -154,11 +161,18 @@ describe("deleteBrevoCustomerByEmail", () => {
   test("should log an error if fetch fails", async () => {
     const loggerSpy = vi.spyOn(logger, "error");
 
-    vi.mocked(global.fetch).mockRejectedValueOnce(new Error("Fetch failed"));
+    vi.mocked(global.fetch).mockRejectedValueOnce(
+      new Error("Fetch failed for https://api.brevo.com/v3/contacts/test%40example.com")
+    );
 
     await deleteBrevoCustomerByEmail({ email: "test@example.com" });
 
-    expect(loggerSpy).toHaveBeenCalledWith(expect.any(Error), "Error deleting user from Brevo");
+    expect(loggerSpy).toHaveBeenCalledWith(
+      expect.objectContaining({ errName: "Error" }),
+      "Error deleting user from Brevo"
+    );
+    // The request URL names the contact by email; the log keeps the error's name and frames only.
+    expect(JSON.stringify(loggerSpy.mock.calls)).not.toContain("example.com");
   });
 
   test("should log the error response if fetch status is not 204", async () => {
@@ -192,16 +206,10 @@ describe("deleteBrevoCustomerByEmail", () => {
 });
 
 describe("a Brevo that never answers", () => {
-  const hungFetch = (_url: string | URL | Request, init?: RequestInit) =>
-    new Promise<Response>((_resolve, reject) => {
-      init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-    });
-
   beforeEach(() => {
     vi.clearAllMocks();
-    const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-    vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
-    vi.mocked(global.fetch).mockImplementation(hungFetch);
+    shortenFetchDeadlines();
+    vi.mocked(global.fetch).mockImplementation(hungFetch());
   });
 
   afterEach(() => {
@@ -234,7 +242,7 @@ describe("a Brevo that never answers", () => {
       await expect(call()).resolves.toBeUndefined();
 
       expect(AbortSignal.timeout).toHaveBeenCalledWith(BREVO_REQUEST_TIMEOUT_MS);
-      expect(loggerSpy).toHaveBeenCalledWith(expect.objectContaining({ name: "TimeoutError" }), message);
+      expect(loggerSpy).toHaveBeenCalledWith(expect.objectContaining({ errName: "TimeoutError" }), message);
     }
   );
 });

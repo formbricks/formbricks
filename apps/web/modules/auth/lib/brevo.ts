@@ -2,6 +2,7 @@ import { logger } from "@formbricks/logger";
 import { ZId } from "@formbricks/types/common";
 import { TUserEmail, ZUserEmail } from "@formbricks/types/user";
 import { BREVO_API_KEY, BREVO_LIST_ID } from "@/lib/constants";
+import { loggableError } from "@/lib/utils/loggable-error";
 import { validateInputs } from "@/lib/utils/validate";
 
 /**
@@ -67,7 +68,7 @@ export const createBrevoCustomer = async ({ id, email }: { id: string; email: TU
       logger.error({ errorText }, "Error sending user to Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error sending user to Brevo");
+    logger.error(loggableError(error), "Error sending user to Brevo");
   }
 };
 
@@ -101,7 +102,7 @@ export const updateBrevoCustomer = async ({ id, email }: { id: string; email: TU
       logger.error({ errorText }, "Error updating user in Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error updating user in Brevo");
+    logger.error(loggableError(error), "Error updating user in Brevo");
   }
 };
 
@@ -127,6 +128,7 @@ export const deleteBrevoCustomerByEmail = async ({ email }: { email: TUserEmail 
       logger.error({ errorText }, "Error deleting user from Brevo");
     }
   } catch (error) {
-    logger.error(error, "Error deleting user from Brevo");
+    // Name and frames only: the request URL can carry the email, and a fetch error can repeat it.
+    logger.error(loggableError(error), "Error deleting user from Brevo");
   }
 };

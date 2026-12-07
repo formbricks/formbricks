@@ -237,7 +237,7 @@ const AZURE_TEMPLATE_ISSUER_TENANTS = new Set(["common", "organizations"]);
 const MICROSOFT_GRAPH_USERINFO_URL = "https://graph.microsoft.com/oidc/userinfo";
 // The user is waiting on the SSO callback, and Graph answers in well under a second, so a Graph that
 // has not answered by then has failed: the sign-in fails closed instead of hanging.
-const MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS = 10_000;
+export const MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS = 10_000;
 
 /**
  * Resolve the signed-in identity from Microsoft Graph, always (raised in review on #9017).

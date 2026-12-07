@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { TIntegrationNotionConfig } from "@formbricks/types/integration/notion";
+import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
 import { NotionApiError } from "./errors";
 
 const mocks = vi.hoisted(() => ({ getIntegrationByType: vi.fn() }));
@@ -9,16 +11,10 @@ vi.mock("@/lib/crypto", () => ({ symmetricDecrypt: vi.fn(() => "notion-token") }
 
 const { getNotionDatabases, NOTION_REQUEST_TIMEOUT_MS, writeData } = await import("./service");
 
-const notionConfig = { key: { access_token: "encrypted", bot_id: "bot1" }, data: [] };
-
-/** A Notion that never answers: the request settles only when its signal aborts it. */
-const hungFetch = () =>
-  vi.fn(
-    (_url: string, init?: RequestInit) =>
-      new Promise<Response>((_resolve, reject) => {
-        init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-      })
-  );
+const notionConfig = {
+  key: { access_token: "encrypted", bot_id: "bot1" },
+  data: [],
+} as unknown as TIntegrationNotionConfig;
 
 describe("Notion requests", () => {
   beforeEach(() => {
@@ -48,14 +44,13 @@ describe("Notion requests", () => {
 
   describe("when Notion never answers", () => {
     beforeEach(() => {
-      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-      vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
+      shortenFetchDeadlines();
       vi.stubGlobal("fetch", hungFetch());
     });
 
     test.each([
       ["the database search", () => getNotionDatabases("ws1")],
-      ["a page write", () => writeData("db1", { Name: { title: [] } }, notionConfig as never)],
+      ["a page write", () => writeData("db1", { Name: { title: [] } }, notionConfig)],
     ])("%s rejects with a timeout NotionApiError", { timeout: 2_000 }, async (_label, call) => {
       const error = await call().catch((caught: unknown) => caught);
 

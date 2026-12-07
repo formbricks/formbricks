@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { hungFetch, shortenFetchDeadlines } from "@/lib/utils/fetch-deadline-test-utils";
 import { PINNED_SSO_PROVIDER_IDS } from "@/modules/auth/lib/legacy-sso-callback";
 
 // captureSsoIdentity is request-scoped (server-only AsyncLocalStorage); stub it so the mappers run in
@@ -813,14 +814,9 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
     "a Graph that never answers fails the sign-in closed at the deadline",
     { timeout: 5_000 },
     async () => {
-      const realTimeout = AbortSignal.timeout.bind(AbortSignal);
-      const timeoutSpy = vi.spyOn(AbortSignal, "timeout").mockImplementation(() => realTimeout(20));
-      const graph = vi.fn(
-        (_url: string, init?: RequestInit) =>
-          new Promise<Response>((_resolve, reject) => {
-            init?.signal?.addEventListener("abort", () => reject(init.signal?.reason));
-          })
-      );
+      const { MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS } = await loadProviders();
+      const timeoutSpy = shortenFetchDeadlines();
+      const graph = hungFetch();
       vi.stubGlobal("fetch", graph);
 
       try {
@@ -830,7 +826,7 @@ describe("Azure identity comes from Graph, not an unverified id_token (#9017 rev
           "https://graph.microsoft.com/oidc/userinfo",
           expect.objectContaining({ signal: expect.any(AbortSignal) })
         );
-        expect(timeoutSpy).toHaveBeenCalledWith(10_000);
+        expect(timeoutSpy).toHaveBeenCalledWith(MICROSOFT_GRAPH_USERINFO_TIMEOUT_MS);
       } finally {
         timeoutSpy.mockRestore();
       }
