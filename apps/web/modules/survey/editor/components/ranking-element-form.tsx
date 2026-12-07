@@ -20,6 +20,7 @@ import { ElementFormInput } from "@/modules/survey/components/element-form-input
 import { ElementOptionChoice } from "@/modules/survey/editor/components/element-option-choice";
 import { type TSetOptionHidden } from "@/modules/survey/editor/components/option-hide-button";
 import { OtherTextSourceSelect } from "@/modules/survey/editor/components/other-text-source-select";
+import { getOtherTextFromUpdateOnChoiceDelete } from "@/modules/survey/editor/lib/other-text-source";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
@@ -161,7 +162,7 @@ export const RankingElementForm = ({
     updateElement(elementIdx, {
       choices: newChoices,
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
-      ...(choiceToDelete === "other" && { otherTextFrom: undefined }),
+      ...getOtherTextFromUpdateOnChoiceDelete(choiceToDelete),
     });
   };
 

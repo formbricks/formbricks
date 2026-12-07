@@ -1,14 +1,17 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { OTHER_OPTION_ID } from "@formbricks/types/surveys/codes";
 import type {
   TSurveyElement,
   TSurveyMultipleChoiceElement,
   TSurveyRankingElement,
 } from "@formbricks/types/surveys/elements";
-import { getOtherTextFrom, getOtherTextSources } from "@formbricks/types/surveys/other-text-piping";
 import type { TSurvey } from "@formbricks/types/surveys/types";
+import {
+  NO_OTHER_TEXT_SOURCE,
+  getOtherTextSourcePicker,
+  otherTextFromPickerValue,
+} from "@/modules/survey/editor/lib/other-text-source";
 import { getElementPickerLabel } from "@/modules/survey/editor/lib/utils";
 import { Label } from "@/modules/ui/components/label";
 import {
@@ -18,12 +21,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/modules/ui/components/select";
-
-/**
- * The picker's value for "no source": Radix Select can't take an empty string, and a question id can't
- * contain a space, so this can't be a question's id.
- */
-const NO_SOURCE = "no source";
 
 interface OtherTextSourceSelectProps {
   readonly localSurvey: TSurvey;
@@ -44,14 +41,8 @@ export const OtherTextSourceSelect = ({
   updateElement,
 }: OtherTextSourceSelectProps) => {
   const { t } = useTranslation();
-  const current = getOtherTextFrom(element);
-  const sources = getOtherTextSources(localSurvey.blocks, element.id);
-  const hasOther = element.choices.some((choice) => choice.id === OTHER_OPTION_ID);
-
-  if (!hasOther || (sources.length === 0 && current === undefined)) return null;
-
-  // A source that is gone or no longer qualifies stays selectable, so the author sees it and can reset it.
-  const isCurrentListed = current === undefined || sources.some((source) => source.id === current);
+  const picker = getOtherTextSourcePicker(localSurvey, element);
+  if (!picker) return null;
 
   return (
     <div className="mt-3">
@@ -59,22 +50,26 @@ export const OtherTextSourceSelect = ({
         {t("workspace.surveys.edit.other_text_from_label")}
       </Label>
       <Select
-        value={current ?? NO_SOURCE}
+        value={picker.value}
         onValueChange={(value) =>
-          updateElement(elementIdx, { otherTextFrom: value === NO_SOURCE ? undefined : value })
+          updateElement(elementIdx, { otherTextFrom: otherTextFromPickerValue(value) })
         }>
         <SelectTrigger id={`other-text-from-${element.id}`} className="mt-2 bg-white">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          <SelectItem value={NO_SOURCE}>{t("workspace.surveys.edit.other_text_from_none")}</SelectItem>
-          {sources.map((source) => (
+          <SelectItem value={NO_OTHER_TEXT_SOURCE}>
+            {t("workspace.surveys.edit.other_text_from_none")}
+          </SelectItem>
+          {picker.sources.map((source) => (
             <SelectItem key={source.id} value={source.id} className="truncate">
               {getElementPickerLabel(localSurvey, source, t)}
             </SelectItem>
           ))}
-          {!isCurrentListed && (
-            <SelectItem value={current}>{t("workspace.surveys.edit.other_text_from_unavailable")}</SelectItem>
+          {picker.unavailableSourceId !== undefined && (
+            <SelectItem value={picker.unavailableSourceId}>
+              {t("workspace.surveys.edit.other_text_from_unavailable")}
+            </SelectItem>
           )}
         </SelectContent>
       </Select>

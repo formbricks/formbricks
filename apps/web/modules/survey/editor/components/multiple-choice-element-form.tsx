@@ -27,6 +27,7 @@ import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
 } from "@/modules/survey/editor/components/published-lock-notice";
+import { getOtherTextFromUpdateOnChoiceDelete } from "@/modules/survey/editor/lib/other-text-source";
 import { NO_ELEMENT_LOCK, TElementLock } from "@/modules/survey/editor/lib/published-lock";
 import {
   ensureSpecialChoicesOrder,
@@ -199,7 +200,7 @@ export const MultipleChoiceElementForm = ({
     updateElement(elementIdx, {
       choices: newChoices,
       ...(nextShuffleOption && { shuffleOption: nextShuffleOption }),
-      ...(choiceToDelete === "other" && { otherTextFrom: undefined }),
+      ...getOtherTextFromUpdateOnChoiceDelete(choiceToDelete),
     });
   };
 
