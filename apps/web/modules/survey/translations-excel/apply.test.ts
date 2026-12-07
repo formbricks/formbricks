@@ -509,6 +509,36 @@ describe("buildTranslationsPreview", () => {
     );
   });
 
+  test("keeps translations but skips source changes when the survey's default changed", () => {
+    const survey = structuredClone(SURVEY);
+    const defaultLanguage = survey.languages.find(({ default: isDefault }) => isDefault);
+    if (!defaultLanguage) throw new Error("fixture default language missing");
+    defaultLanguage.language.code = "fr-FR";
+    const preview = previewOf(
+      readOf([row("survey > welcomeCard > headline", { en: { raw: "Bienvenue" }, de: { raw: "Hallo" } })]),
+      { localSurvey: survey }
+    );
+
+    expect(preview.sourceChanges).toEqual([]);
+    expect(preview.translationChanges).toHaveLength(1);
+    expect(preview.issues).toContainEqual(expect.objectContaining({ code: "default_language_changed" }));
+  });
+
+  test("does not report a language whose column matches by canonical code", () => {
+    const survey = structuredClone(SURVEY);
+    const german = survey.languages.find(({ default: isDefault }) => !isDefault);
+    if (!german) throw new Error("fixture language missing");
+    german.language.code = "de-DE";
+    const preview = previewOf(readOf([row("survey > welcomeCard > headline", { de: { raw: "Hallo" } })]), {
+      localSurvey: survey,
+    });
+
+    expect(preview.languages.find(({ code }) => code === "de")?.status).toBe("existing");
+    expect(preview.issues).not.toContainEqual(
+      expect.objectContaining({ code: "removed_language", language: "de-DE" })
+    );
+  });
+
   test("refuses a workbook whose rows are all from another survey", () => {
     try {
       previewOf(

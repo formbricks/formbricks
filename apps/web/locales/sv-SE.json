@@ -6320,7 +6320,6 @@
           "description": "Granska vad den här filen ändrar. När du klickar på Tillämpa förs ändringarna in i redigeraren. Spara enkäten för att behålla dem.",
           "download_failed": "Det gick inte att skapa översättningsfilen",
           "errors": {
-            "default_language_changed": "Filens standardspråk är inte samma som enkätens nuvarande standardspråk. Ladda ner översättningsfilen igen.",
             "duplicate_language": "Filen har fler än en kolumn för samma språk. Behåll en och försök igen.",
             "duplicate_locator": "Filen har fler än en Locator-kolumn. Behåll en och försök igen.",
             "file_too_large": "Filen överskrider storleksgränsen för uppladdning.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Den här översättningsfilen exporterades från en annan enkät.",
             "survey_export": "Det här är en enkät exporterad till Excel, inte en översättningsfil.",
             "too_large": "Filens celler innehåller mer text än en enkät kan rymma. Exportera enkäten igen och använd den filen.",
-            "unreadable": "Det gick inte att läsa filen som en Excel-arbetsbok.",
-            "unsupported_version": "Den här översättningsfilen skapades med en nyare version av Formbricks. Uppdatera Formbricks och exportera filen igen."
+            "unreadable": "Det gick inte att läsa filen som en Excel-arbetsbok."
           },
           "flagged_more": "{count, plural, one {Ytterligare # problem visas inte.} other {Ytterligare # problem visas inte.}}",
           "flagged_title": "Överhoppat och flaggat",
           "issues": {
             "cell_truncated": "Rad {row} ({language}): källtexten var avklippt i filen, så cellen hoppades över.",
+            "default_language_changed": "Filens standardspråk ({file}) är inte samma som enkätens nuvarande standardspråk ({survey}), så ändringar i källtexten tillämpas inte. Översättningarna tillämpas ändå. Ladda ner filen igen för att uppdatera källtexten.",
             "duplicate_labels": "Fråga {element}: översättningen gör två alternativ identiska på {language}, så det skulle inte gå att spara.",
             "duplicate_labels_source": "Fråga {element}: om källtexten uppdateras blir två alternativ identiska på {language}. Avmarkera uppdateringen av källtexten eller redigera alternativen.",
             "formatting_stripped": "Rad {row} ({language}): formatering som enkäten inte kan behålla togs bort.",

@@ -19,6 +19,7 @@ export type TTranslationsIssueCode =
   | "duplicate_labels"
   | "cell_truncated"
   | "source_text_changed"
+  | "default_language_changed"
   | "translation_locked"
   | "recall_tokens_changed"
   | "language_added_to_survey"
@@ -90,7 +91,6 @@ export type TTranslationsFileReason =
   | "no_language_columns"
   | "duplicate_locator"
   | "duplicate_language"
-  | "unsupported_version"
   | "no_data"
   | "too_large"
   | "unreadable";
@@ -188,7 +188,7 @@ export interface TTranslationsPreview {
 /** Why the file cannot be matched to this editor state at all. */
 export class TranslationsPreviewError extends Error {
   constructor(
-    readonly reason: "default_language_changed" | "no_default_language" | "no_matching_rows",
+    readonly reason: "no_default_language" | "no_matching_rows",
     message: string
   ) {
     super(message);

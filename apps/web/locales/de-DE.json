@@ -6320,7 +6320,6 @@
           "description": "Prüfe, was diese Datei ändert. Mit „Übersetzungen übernehmen“ werden die Änderungen in den Editor übernommen. Speichere die Umfrage, um sie beizubehalten.",
           "download_failed": "Die Übersetzungsdatei konnte nicht erstellt werden",
           "errors": {
-            "default_language_changed": "Die Standardsprache dieser Datei stimmt nicht mit der aktuellen Standardsprache der Umfrage überein. Lade die Übersetzungsdatei erneut herunter.",
             "duplicate_language": "Die Datei enthält mehrere Spalten für dieselbe Sprache. Behalte nur eine davon und versuche es erneut.",
             "duplicate_locator": "Die Datei enthält mehrere Locator-Spalten. Behalte nur eine davon und versuche es erneut.",
             "file_too_large": "Die Datei überschreitet die maximal zulässige Uploadgröße.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Diese Übersetzungsdatei wurde aus einer anderen Umfrage exportiert.",
             "survey_export": "Dies ist ein Excel-Export einer Umfrage, keine Übersetzungsdatei.",
             "too_large": "Die Zellen der Datei enthalten mehr Text, als eine Umfrage aufnehmen kann. Exportiere die Umfrage erneut und verwende diese Datei.",
-            "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden.",
-            "unsupported_version": "Diese Übersetzungsdatei wurde mit einer neueren Version von Formbricks erstellt. Aktualisiere Formbricks und exportiere die Datei erneut."
+            "unreadable": "Die Datei konnte nicht als Excel-Arbeitsmappe gelesen werden."
           },
           "flagged_more": "{count, plural, one {# weiteres Problem wird nicht angezeigt.} other {# weitere Probleme werden nicht angezeigt.}}",
           "flagged_title": "Übersprungen und markiert",
           "issues": {
             "cell_truncated": "Zeile {row} ({language}): Der Ausgangstext wurde in der Datei abgeschnitten, daher wurde die Zelle übersprungen.",
+            "default_language_changed": "Die Standardsprache der Datei ({file}) stimmt nicht mit der aktuellen Standardsprache der Umfrage ({survey}) überein. Daher werden Änderungen am Ausgangstext nicht übernommen. Die Übersetzungen werden trotzdem übernommen. Lade die Datei erneut herunter, um den Ausgangstext zu aktualisieren.",
             "duplicate_labels": "Frage {element}: Durch die Übersetzung sind zwei Optionen auf {language} identisch. Das Speichern würde deshalb fehlschlagen.",
             "duplicate_labels_source": "Frage {element}: Wenn du den Ausgangstext aktualisierst, wären zwei Optionen auf {language} identisch. Entferne das Häkchen für die Aktualisierung des Ausgangstextes oder bearbeite die Optionen.",
             "formatting_stripped": "Zeile {row} ({language}): Formatierungen, die in der Umfrage nicht beibehalten werden können, wurden entfernt.",

@@ -6320,7 +6320,6 @@
           "description": "Confira o que este arquivo altera. Ao clicar em Aplicar, as alterações são inseridas no editor; salve a pesquisa para mantê-las.",
           "download_failed": "Não foi possível criar o arquivo de traduções",
           "errors": {
-            "default_language_changed": "O idioma padrão deste arquivo não é o idioma padrão atual da pesquisa. Baixe o arquivo de traduções novamente.",
             "duplicate_language": "O arquivo tem mais de uma coluna para o mesmo idioma. Mantenha apenas uma e tente novamente.",
             "duplicate_locator": "O arquivo tem mais de uma coluna de localizador. Mantenha apenas uma e tente novamente.",
             "file_too_large": "O arquivo excede o limite de tamanho para upload.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Este arquivo de traduções foi exportado de outra pesquisa.",
             "survey_export": "Este é um arquivo de pesquisa exportado para Excel, não um arquivo de traduções.",
             "too_large": "As células do arquivo contêm mais texto do que uma pesquisa pode comportar. Exporte a pesquisa novamente e use esse arquivo.",
-            "unreadable": "Não foi possível ler o arquivo como uma pasta de trabalho do Excel.",
-            "unsupported_version": "Este arquivo de traduções foi criado por uma versão mais recente do Formbricks. Atualize o Formbricks e exporte o arquivo novamente."
+            "unreadable": "Não foi possível ler o arquivo como uma pasta de trabalho do Excel."
           },
           "flagged_more": "{count, plural, one {Mais # problema não exibido} many {Mais # problemas não exibidos} other {Mais # problemas não exibidos}}.",
           "flagged_title": "Ignorados e sinalizados",
           "issues": {
             "cell_truncated": "Linha {row} ({language}): o texto original foi cortado no arquivo, então a célula foi ignorada.",
+            "default_language_changed": "O idioma padrão do arquivo ({file}) não é o idioma padrão atual da pesquisa ({survey}), por isso as alterações no texto original não são aplicadas. As traduções continuam sendo aplicadas; baixe o arquivo novamente para atualizar o texto original.",
             "duplicate_labels": "Pergunta {element}: a tradução deixa duas opções idênticas em {language}, o que impediria o salvamento.",
             "duplicate_labels_source": "Pergunta {element}: atualizar o texto de origem deixaria duas opções idênticas em {language}. Desmarque a atualização do texto de origem ou edite as opções.",
             "formatting_stripped": "Linha {row} ({language}): a formatação que a pesquisa não consegue manter foi removida.",

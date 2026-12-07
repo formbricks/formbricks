@@ -6320,7 +6320,6 @@
           "description": "Kérjük, tekintse át, milyen módosításokat eredményez ez a fájl. Az alkalmazás a szerkesztőben érvényesíti a módosításokat; megőrzésükhöz kérjük, mentse a kérdőívet.",
           "download_failed": "A fordítási fájl létrehozása nem sikerült",
           "errors": {
-            "default_language_changed": "A fájl alapértelmezett nyelve nem egyezik meg a kérdőív jelenlegi alapértelmezett nyelvével. Kérjük, töltse le ismét a fordítási fájlt.",
             "duplicate_language": "A fájl ugyanahhoz a nyelvhez egynél több oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
             "duplicate_locator": "A fájl egynél több „Locator” oszlopot tartalmaz. Kérjük, csak egyet tartson meg, majd próbálja újra.",
             "file_too_large": "A fájl mérete meghaladja a feltöltési méretkorlátot.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Ezt a fordítási fájlt egy másik kérdőívből exportálták.",
             "survey_export": "Ez egy kérdőív Excel-exportja, nem pedig fordítási fájl.",
             "too_large": "A fájl cellái több szöveget tartalmaznak, mint amennyit egy kérdőív tárolhat. Kérjük, exportálja újra a kérdőívet, és az így létrehozott fájlt használja.",
-            "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni.",
-            "unsupported_version": "Ez a fordítási fájl a Formbricks újabb verziójával készült. Kérjük, frissítse a Formbricks alkalmazást, majd exportálja újra a fordítási fájlt."
+            "unreadable": "A fájlt nem sikerült Excel-munkafüzetként beolvasni."
           },
           "flagged_more": "{count, plural, one {További # probléma nincs megjelenítve.} other {További # probléma nincs megjelenítve.}}",
           "flagged_title": "Kihagyott és megjelölt tételek",
           "issues": {
             "cell_truncated": "{row}. sor ({language}): a fájlban a forrásszöveg csonkolva szerepelt, ezért a cella kimaradt.",
+            "default_language_changed": "A fájl alapértelmezett nyelve ({file}) nem egyezik meg a kérdőív jelenlegi alapértelmezett nyelvével ({survey}), ezért a forrásszöveg módosításai nem kerülnek alkalmazásra. A fordítások ettől függetlenül alkalmazásra kerülnek; a forrásszöveg frissítéséhez kérjük, töltse le ismét a fájlt.",
             "duplicate_labels": "{element} kérdés: a fordítás két válaszlehetőséget azonossá tesz ezen a nyelven: {language}, ezért a mentés sikertelen lenne.",
             "duplicate_labels_source": "{element} kérdés: a forrásszöveg frissítése következtében két válaszlehetőség azonossá válna ezen a nyelven: {language}. Kérjük, törölje a forrásszöveg frissítésére vonatkozó jelölést, vagy módosítsa a válaszlehetőségeket.",
             "formatting_stripped": "{row}. sor ({language}): a kérdőívben nem megőrizhető formázás eltávolításra került.",

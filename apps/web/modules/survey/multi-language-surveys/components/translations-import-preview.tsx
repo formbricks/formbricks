@@ -9,6 +9,7 @@ import type { TSurvey } from "@formbricks/types/surveys/types";
 import { reviveTimestamps } from "@/modules/api/lib/json-timestamps";
 import { getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import { applyTranslationsPreview } from "@/modules/survey/translations-excel/apply";
+import { clipEcho } from "@/modules/survey/translations-excel/format";
 import {
   type TTranslationsPreview,
   TranslationsPreviewError,
@@ -84,10 +85,11 @@ const LanguagesSection = ({ preview }: Readonly<{ preview: TTranslationsPreview 
           <li key={language.canonicalCode}>
             {language.status === "create-in-workspace"
               ? t("workspace.surveys.translations.import.language_create", {
-                  code: language.header || language.canonicalCode,
+                  code: clipEcho(language.header) || language.canonicalCode,
                 })
               : t("workspace.surveys.translations.import.language_add", {
-                  code: language.header || language.workspaceLanguage?.code || language.canonicalCode,
+                  code:
+                    clipEcho(language.header) || language.workspaceLanguage?.code || language.canonicalCode,
                 })}
           </li>
         ))}
@@ -321,8 +323,6 @@ export const TranslationsImportLoader = ({
   const errorMessage = (error: unknown): string => {
     if (error instanceof TranslationsPreviewError) {
       switch (error.reason) {
-        case "default_language_changed":
-          return t("workspace.surveys.translations.import.errors.default_language_changed");
         case "no_default_language":
           return t("workspace.surveys.translations.import.errors.no_default_language");
         case "no_matching_rows":

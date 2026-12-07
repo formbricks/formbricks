@@ -106,7 +106,8 @@ const sanitizeRichTextCell = (
   // the renderer would change later.
   let value = DOMPurify.sanitize(raw, RICH_CONFIG);
   const issues = richTextIssues();
-  value = sanitizeSurveyHtml(value);
+  // Only a cell with a link needs the renderer's link hook; a cell without one is already canonical.
+  if (HAS_LINK.test(value)) value = sanitizeSurveyHtml(value);
   if (!allowExternalUrls && HAS_LINK.test(value)) {
     value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
     issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));

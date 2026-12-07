@@ -22,8 +22,6 @@ const invalidReasonMessage = (reason: string | undefined, t: TFunction): string 
       return t("workspace.surveys.translations.import.errors.missing_locator");
     case "missing_sheet":
       return t("workspace.surveys.translations.import.errors.missing_sheet");
-    case "unsupported_version":
-      return t("workspace.surveys.translations.import.errors.unsupported_version");
     case "no_data":
       return t("workspace.surveys.translations.import.errors.no_data");
     case "too_large":

@@ -77,11 +77,9 @@ const toIsoInstantOrEmpty = (text: string): string => {
 type TInfoRead = {
   info: TTranslationsInfo | null;
   issues: TTranslationsIssue[];
-  /** The `format` value when it is one this Formbricks does not read, otherwise `null`. */
-  unsupportedFormat: string | null;
 };
 
-const noInfo: TInfoRead = { info: null, issues: [], unsupportedFormat: null };
+const noInfo: TInfoRead = { info: null, issues: [] };
 
 /**
  * The visible `Info` sheet, when the file still has one. It never refuses here: an unrelated workbook
@@ -131,10 +129,15 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
 
   const formatText = first("format");
   const format = formatText === "" ? null : Number.parseInt(formatText, 10);
-  const unsupportedFormat =
-    format !== null && (!Number.isFinite(format) || format < 1 || format > TRANSLATIONS_FORMAT)
-      ? formatText
-      : null;
+  if (format !== null && (!Number.isFinite(format) || format < 1 || format > TRANSLATIONS_FORMAT)) {
+    // The visible headers are the contract; a format this Formbricks does not know is a warning, not a
+    // refusal, so a newer file still reads when its columns are the same.
+    issues.push({
+      code: "info_mismatch",
+      severity: "warning",
+      params: { field: "format", info: clipEcho(formatText) },
+    });
+  }
 
   return {
     info: {
@@ -147,7 +150,6 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
       locale: first("locale"),
     },
     issues,
-    unsupportedFormat,
   };
 };
 
@@ -489,19 +491,11 @@ const compareInfoWithHeaders = (
 
 /**
  * A parsed workbook as the translations file. Throws `TranslationsFileError` for a workbook that is not
- * this file, a missing/duplicated default, a duplicate language, an unsupported version, or no data.
+ * this file, a missing/duplicated default, a duplicate language, or no data.
  */
 export const translationsFromBook = (book: XLSX.WorkBook): TTranslationsRead => {
   const sheets = parseSheets(book);
-  const { info, issues: infoIssues, unsupportedFormat } = readInfo(book);
-  // A format from a newer Formbricks refuses only when something else already says this is that file:
-  // an unrelated workbook's `Info` sheet must not block its own import.
-  if (unsupportedFormat && (sheets.length > 0 || info?.kind === TRANSLATIONS_KIND)) {
-    throw new TranslationsFileError(
-      "unsupported_version",
-      `The translations file is format ${unsupportedFormat}; this Formbricks reads format ${TRANSLATIONS_FORMAT}`
-    );
-  }
+  const { info, issues: infoIssues } = readInfo(book);
   const { sheet, named, fromInfo } = findTranslationsSheet(book, sheets, info);
   const header = sheet.rows[sheet.headerIndex] ?? [];
   const locatorColumn = requireLocatorColumn(header, named, fromInfo);

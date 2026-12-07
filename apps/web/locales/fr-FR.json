@@ -6320,7 +6320,6 @@
           "description": "Vérifie les modifications apportées par ce fichier. Appliquer les intègre dans l’éditeur ; enregistre l’enquête pour les conserver.",
           "download_failed": "Impossible de créer le fichier de traductions",
           "errors": {
-            "default_language_changed": "La langue par défaut de ce fichier n’est pas la langue par défaut actuelle de l’enquête. Télécharge à nouveau le fichier de traductions.",
             "duplicate_language": "Le fichier contient plusieurs colonnes pour la même langue. Garde-en une seule et réessaie.",
             "duplicate_locator": "Le fichier contient plusieurs colonnes Locator. Garde-en une seule et réessaie.",
             "file_too_large": "La taille du fichier dépasse la limite d’envoi.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Ce fichier de traductions a été exporté depuis une autre enquête.",
             "survey_export": "Il s’agit d’un export Excel d’une enquête, et non d’un fichier de traductions.",
             "too_large": "Les cellules du fichier contiennent plus de texte qu’une enquête ne peut en contenir. Exporte à nouveau l’enquête et utilise ce fichier.",
-            "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel.",
-            "unsupported_version": "Ce fichier de traductions a été créé avec une version plus récente de Formbricks. Mets Formbricks à jour et exporte à nouveau le fichier."
+            "unreadable": "Le fichier n’a pas pu être lu comme un classeur Excel."
           },
           "flagged_more": "{count, plural, one {# problème supplémentaire non affiché.} many {# problèmes supplémentaires non affichés.} other {# problèmes supplémentaires non affichés.}}",
           "flagged_title": "Éléments ignorés et signalés",
           "issues": {
             "cell_truncated": "Ligne {row} ({language}) : le texte source a été tronqué dans le fichier, la cellule a donc été ignorée.",
+            "default_language_changed": "La langue par défaut du fichier ({file}) ne correspond pas à la langue par défaut actuelle du questionnaire ({survey}). Les modifications du texte source ne sont donc pas appliquées. Les traductions sont tout de même appliquées ; télécharge à nouveau le fichier pour mettre à jour le texte source.",
             "duplicate_labels": "Question {element} : la traduction rend deux options identiques en {language}, ce qui empêcherait l’enregistrement.",
             "duplicate_labels_source": "Question {element} : la mise à jour du texte source rendrait deux options identiques en {language}. Décoche la mise à jour du texte source ou modifie les options.",
             "formatting_stripped": "Ligne {row} ({language}) : la mise en forme que l’enquête ne peut pas conserver a été supprimée.",

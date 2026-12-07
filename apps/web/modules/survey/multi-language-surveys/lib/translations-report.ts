@@ -92,6 +92,11 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       });
     case "source_text_changed":
       return t("workspace.surveys.translations.import.issues.source_text_changed", { row });
+    case "default_language_changed":
+      return t("workspace.surveys.translations.import.issues.default_language_changed", {
+        file: String(params.file ?? ""),
+        survey: String(params.survey ?? ""),
+      });
     case "language_added_to_survey":
       return t("workspace.surveys.translations.import.issues.language_added_to_survey", {
         code: String(params.code ?? language),
@@ -106,7 +111,11 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       return t("workspace.surveys.translations.import.issues.removed_language", {
         code: String(params.code ?? language),
       });
-    default:
+    default: {
+      // A code this switch does not know is a compile error; the line keeps the runtime fallback.
+      const unhandled: never = issue.code;
+      void unhandled;
       return t("workspace.surveys.translations.import.issues.unknown");
+    }
   }
 };

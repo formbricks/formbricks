@@ -220,14 +220,21 @@ describe("translationsFromBook", () => {
     );
   });
 
-  test("refuses a format from a newer Formbricks", () => {
+  test("warns about a format from a newer Formbricks instead of refusing the file", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
       const row = rows.find(([label]) => label === "format");
       if (row) row[1] = "99";
       return rows;
     });
+    const read = translationsFromBook(readBack(bytes));
 
-    expect(refusalOf(bytes)).toBe("unsupported_version");
+    expect(read.rows.length).toBeGreaterThan(0);
+    expect(read.issues).toContainEqual(
+      expect.objectContaining({
+        code: "info_mismatch",
+        params: expect.objectContaining({ field: "format", info: "99" }),
+      })
+    );
   });
 
   test("reports an Info default that differs from the visible header, keeping the header", () => {

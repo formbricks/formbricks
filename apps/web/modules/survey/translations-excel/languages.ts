@@ -1,6 +1,7 @@
 import type { Language } from "@formbricks/database/prisma-browser";
 import { CANONICAL_LANGUAGE_CODES, normalizeLanguageCode } from "@formbricks/i18n-utils/canonical";
 import type { TSurvey, TSurveyLanguage } from "@formbricks/types/surveys/types";
+import { clipEcho } from "./format";
 import type {
   TTranslationsIssue,
   TTranslationsLanguageColumn,
@@ -55,19 +56,30 @@ const columnBase = (column: TTranslationsLanguageColumn) => ({
   isDefault: column.isDefault,
 });
 
-/** The file must be this survey's: its default column has to name the survey's current default language. */
-const assertFileDefaultMatches = (localSurvey: TSurvey, defaultColumn: TTranslationsLanguageColumn): void => {
+/**
+ * Whether the file's default column names the survey's current default language. A changed default
+ * leaves the file's translations valid by language code, but its source column is no longer the source
+ * text, so the caller skips source changes and warns instead of refusing the translator's work.
+ */
+const fileDefaultMatches = (
+  localSurvey: TSurvey,
+  defaultColumn: TTranslationsLanguageColumn,
+  issues: TTranslationsIssue[]
+): boolean => {
   const surveyDefault = localSurvey.languages.find(({ default: isDefault }) => isDefault);
-  if (!surveyDefault) return;
+  if (!surveyDefault) return true;
   const matchesDefault =
     defaultColumn.code.trim().toLowerCase() === surveyDefault.language.code.trim().toLowerCase() ||
     comparableCode(defaultColumn.canonicalCode) === comparableCode(surveyDefault.language.code);
   if (!matchesDefault) {
-    throw new TranslationsPreviewError(
-      "default_language_changed",
-      "The file's default language is not this survey's default language; download the file again"
-    );
+    issues.push({
+      code: "default_language_changed",
+      severity: "warning",
+      language: defaultColumn.code,
+      params: { file: clipEcho(defaultColumn.code), survey: clipEcho(surveyDefault.language.code) },
+    });
   }
+  return matchesDefault;
 };
 
 const mapNonDefaultColumn = ({
@@ -136,8 +148,12 @@ const addRemovedLanguageIssues = (
 ): void => {
   for (const { language, default: isDefault } of localSurvey.languages) {
     if (isDefault) continue;
+    const surveyCode = comparableCode(language.code);
+    // The same rule as `matchingByCode`: a column counts as the language by either the code it writes
+    // or its canonical form, so a column matched as existing is never also reported as removed.
     const present = read.languages.some(
-      (column) => comparableCode(column.code) === comparableCode(language.code)
+      (column) =>
+        comparableCode(column.code) === surveyCode || comparableCode(column.canonicalCode) === surveyCode
     );
     if (!present) {
       issues.push({
@@ -150,20 +166,22 @@ const addRemovedLanguageIssues = (
   }
 };
 
-export const buildLanguageMappings = (context: TLanguageMappingContext): TTranslationsPreviewLanguage[] => {
+export const buildLanguageMappings = (
+  context: TLanguageMappingContext
+): { languages: TTranslationsPreviewLanguage[]; defaultMatches: boolean } => {
   const defaultColumn = context.read.languages.find(({ isDefault }) => isDefault);
   if (!defaultColumn) {
     throw new TranslationsPreviewError("no_default_language", "The file has no default-language column");
   }
-  assertFileDefaultMatches(context.localSurvey, defaultColumn);
+  const defaultMatches = fileDefaultMatches(context.localSurvey, defaultColumn, context.issues);
 
-  const mappings = context.read.languages.map((column) =>
+  const languages = context.read.languages.map((column) =>
     column.isDefault
       ? { ...columnBase(column), status: "existing" as const, surveyCode: "default" }
       : mapNonDefaultColumn({ ...context, column })
   );
   addRemovedLanguageIssues(context.localSurvey, context.read, context.issues);
-  return mappings;
+  return { languages, defaultMatches };
 };
 
 export const languageKeyOf = (mapping: TTranslationsPreviewLanguage): string | null => {

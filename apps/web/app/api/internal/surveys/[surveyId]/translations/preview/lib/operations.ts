@@ -47,8 +47,6 @@ const INVALID_FILE_MESSAGES: Record<
   missing_locator: "The file has no Locator column. Download the translations file again.",
   missing_sheet:
     "The file's translations sheet could not be found. Keep the sheet name or download the file again.",
-  unsupported_version:
-    "This translations file was made by a newer Formbricks. Update Formbricks and export it again.",
   no_data: "The file has no translation rows.",
   too_large: "The file's cells hold more text than a survey can. Export the survey again and use that file.",
   unreadable: "The file could not be read as an Excel workbook.",
@@ -111,8 +109,9 @@ const sanitizeRow = ({
 };
 
 /**
- * Sanitize every cell of a parsed workbook. DOMPurify is synchronous and costs about a fifth of a
- * millisecond per cell; a file at the limits can hold a quarter of a million cells. Yield between slices
+ * Sanitize every cell of a parsed workbook. DOMPurify is synchronous and costs a fraction of a
+ * millisecond per short cell, more for markup and one more pass for a link; a file at the limits can
+ * hold a quarter of a million cells. Yield between slices
  * and stop at the import's deadline, so one upload cannot hold the pod's event loop or a concurrency slot
  * for an unbounded time.
  */

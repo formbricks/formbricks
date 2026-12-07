@@ -97,6 +97,8 @@ type TPreviewBuildContext = {
   read: TTranslationsPreviewRead;
   languages: TTranslationsPreviewLanguage[];
   issues: TTranslationsIssue[];
+  /** Whether the file's default column names the survey's current default language. */
+  defaultMatches: boolean;
   /** What a text with no stored default (the Other placeholder) gets when a translation creates it. */
   fallbackDefault: string;
 };
@@ -123,6 +125,9 @@ const buildCellChange = ({
   const { read, localSurvey, persistedSurvey, issues } = context;
   const textKey = languageKeyOf(mapping);
   if (!textKey || mapping.status === "blocked" || mapping.status === "empty") return null;
+  // The file's default column is its source reference; when the survey's default changed, its cells are
+  // not the survey's source text, so source edits are not applied (the warning says so).
+  if (mapping.isDefault && !context.defaultMatches) return null;
 
   const cell = row.cells[mapping.code];
   if (!cell || cell.raw === "") return null;
@@ -347,7 +352,7 @@ export const buildTranslationsPreview = ({
   fallbackDefault: string;
 }): TTranslationsPreview => {
   const issues: TTranslationsIssue[] = [...read.issues];
-  const languages = buildLanguageMappings({
+  const { languages, defaultMatches } = buildLanguageMappings({
     localSurvey,
     read,
     workspaceLanguages,
@@ -365,6 +370,7 @@ export const buildTranslationsPreview = ({
     read,
     languages,
     issues,
+    defaultMatches,
     fallbackDefault,
   };
   const { sourceChanges, translationChanges } = buildChanges(context, index);

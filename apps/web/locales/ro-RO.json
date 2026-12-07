@@ -6320,7 +6320,6 @@
           "description": "Verifică ce modificări aduce acest fișier. Aplicarea transferă modificările în editor; salvează sondajul pentru a le păstra.",
           "download_failed": "Nu s-a putut crea fișierul de traduceri",
           "errors": {
-            "default_language_changed": "Limba implicită a acestui fișier nu este limba implicită actuală a sondajului. Descarcă din nou fișierul de traduceri.",
             "duplicate_language": "Fișierul conține mai multe coloane pentru aceeași limbă. Păstrează una singură și încearcă din nou.",
             "duplicate_locator": "Fișierul conține mai multe coloane de localizare. Păstrează una singură și încearcă din nou.",
             "file_too_large": "Fișierul depășește dimensiunea maximă permisă pentru încărcare.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Acest fișier de traduceri a fost exportat din alt sondaj.",
             "survey_export": "Acesta este un sondaj exportat în format Excel, nu un fișier de traduceri.",
             "too_large": "Celulele fișierului conțin mai mult text decât poate conține un sondaj. Exportă din nou sondajul și folosește fișierul obținut.",
-            "unreadable": "Fișierul nu a putut fi citit ca registru de lucru Excel.",
-            "unsupported_version": "Acest fișier de traduceri a fost creat cu o versiune mai nouă de Formbricks. Actualizează Formbricks și exportă din nou fișierul."
+            "unreadable": "Fișierul nu a putut fi citit ca registru de lucru Excel."
           },
           "flagged_more": "{count, plural, one {Încă # problemă nu este afișată.} few {Încă # probleme nu sunt afișate.} other {Încă # de probleme nu sunt afișate.}}",
           "flagged_title": "Elemente omise și semnalate",
           "issues": {
             "cell_truncated": "Rândul {row} ({language}): textul sursă a fost trunchiat în fișier, așa că celula a fost omisă.",
+            "default_language_changed": "Limba implicită a fișierului ({file}) nu este aceeași cu limba implicită actuală a sondajului ({survey}), așa că modificările textului-sursă nu sunt aplicate. Traducerile se aplică în continuare; descarcă din nou fișierul pentru a actualiza textul-sursă.",
             "duplicate_labels": "Întrebarea {element}: traducerea face ca două opțiuni să fie identice în {language}, așa că salvarea ar eșua.",
             "duplicate_labels_source": "Întrebarea {element}: actualizarea textului-sursă ar face ca două opțiuni să fie identice în limba {language}. Debifează actualizarea textului-sursă sau editează opțiunile.",
             "formatting_stripped": "Rândul {row} ({language}): formatarea pe care sondajul nu o poate păstra a fost eliminată.",

@@ -6320,7 +6320,6 @@
           "description": "Review what this file changes. Apply puts the changes in the editor; save the survey to keep them.",
           "download_failed": "Could not create the translations file",
           "errors": {
-            "default_language_changed": "This file's default language is not the survey's current default. Download the translations file again.",
             "duplicate_language": "The file has more than one column for the same language. Keep one and try again.",
             "duplicate_locator": "The file has more than one Locator column. Keep one and try again.",
             "file_too_large": "The file is larger than the upload limit.",
@@ -6336,13 +6335,13 @@
             "other_survey": "This translations file was exported from another survey.",
             "survey_export": "This is a survey Excel export, not a translations file.",
             "too_large": "The file's cells hold more text than a survey can. Export the survey again and use that file.",
-            "unreadable": "The file could not be read as an Excel workbook.",
-            "unsupported_version": "This translations file was made by a newer Formbricks. Update Formbricks and export it again."
+            "unreadable": "The file could not be read as an Excel workbook."
           },
           "flagged_more": "{count, plural, one {# more issue} other {# more issues}} not shown.",
           "flagged_title": "Skipped and flagged",
           "issues": {
             "cell_truncated": "Row {row} ({language}): the source text was cut in the file, so the cell was skipped.",
+            "default_language_changed": "The file's default language ({file}) is not the survey's current default ({survey}), so source-text changes are not applied. The translations still apply; download the file again to update the source.",
             "duplicate_labels": "Question {element}: the translation makes two options identical in {language}, so saving would fail.",
             "duplicate_labels_source": "Question {element}: updating the source text would make two options identical in {language}. Untick the source update or edit the options.",
             "formatting_stripped": "Row {row} ({language}): formatting the survey cannot keep was removed.",

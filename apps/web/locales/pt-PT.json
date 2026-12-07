@@ -6320,7 +6320,6 @@
           "description": "Revê as alterações que este ficheiro introduz. Ao aplicar, as alterações são introduzidas no editor; guarda o inquérito para as manter.",
           "download_failed": "Não foi possível criar o ficheiro de traduções",
           "errors": {
-            "default_language_changed": "O idioma predefinido deste ficheiro não é o idioma predefinido atual do inquérito. Descarrega novamente o ficheiro de traduções.",
             "duplicate_language": "O ficheiro tem mais de uma coluna para o mesmo idioma. Mantém apenas uma e tenta novamente.",
             "duplicate_locator": "O ficheiro tem mais de uma coluna de localização. Mantém apenas uma e tenta novamente.",
             "file_too_large": "O ficheiro excede o limite de tamanho para carregamento.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Este ficheiro de traduções foi exportado de outro inquérito.",
             "survey_export": "Este ficheiro é uma exportação de um inquérito para Excel, não um ficheiro de traduções.",
             "too_large": "As células do ficheiro contêm mais texto do que um inquérito pode conter. Exporta novamente o inquérito e usa esse ficheiro.",
-            "unreadable": "Não foi possível ler o ficheiro como um livro do Excel.",
-            "unsupported_version": "Este ficheiro de traduções foi criado por uma versão mais recente do Formbricks. Atualiza o Formbricks e volta a exportar o ficheiro."
+            "unreadable": "Não foi possível ler o ficheiro como um livro do Excel."
           },
           "flagged_more": "{count, plural, one {Mais # problema não apresentado} many {Mais # problemas não apresentados} other {Mais # problemas não apresentados}}.",
           "flagged_title": "Itens ignorados e assinalados",
           "issues": {
             "cell_truncated": "Linha {row} ({language}): o texto de origem foi truncado no ficheiro, pelo que a célula foi ignorada.",
+            "default_language_changed": "O idioma predefinido do ficheiro ({file}) não é o idioma predefinido atual do inquérito ({survey}), pelo que as alterações ao texto de origem não são aplicadas. As traduções continuam a ser aplicadas; descarrega o ficheiro novamente para atualizar o texto de origem.",
             "duplicate_labels": "Pergunta {element}: a tradução torna duas opções idênticas em {language}, pelo que não seria possível guardar.",
             "duplicate_labels_source": "Pergunta {element}: atualizar o texto de origem tornaria duas opções idênticas em {language}. Desmarca a atualização do texto de origem ou edita as opções.",
             "formatting_stripped": "Linha {row} ({language}): foi removida a formatação que o inquérito não consegue manter.",

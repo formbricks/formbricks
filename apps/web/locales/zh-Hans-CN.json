@@ -6320,7 +6320,6 @@
           "description": "查看此文件会带来哪些更改。点击“应用”会将更改载入编辑器；保存问卷后才能保留这些更改。",
           "download_failed": "无法创建翻译文件",
           "errors": {
-            "default_language_changed": "此文件的默认语言与问卷当前的默认语言不一致。请重新下载翻译文件。",
             "duplicate_language": "文件中有多个列对应同一种语言。请只保留一列后重试。",
             "duplicate_locator": "文件中有多个定位符列。请只保留一列后重试。",
             "file_too_large": "文件大小超出了上传限制。",
@@ -6336,13 +6335,13 @@
             "other_survey": "此翻译文件是从另一份问卷导出的。",
             "survey_export": "这是问卷导出的 Excel 文件，不是翻译文件。",
             "too_large": "文件单元格中的文本总量超出了问卷可容纳的上限。请重新导出问卷，并使用新导出的文件。",
-            "unreadable": "无法将此文件读取为 Excel 工作簿。",
-            "unsupported_version": "此翻译文件由较新版本的 Formbricks 生成。请更新 Formbricks 后重新导出。"
+            "unreadable": "无法将此文件读取为 Excel 工作簿。"
           },
           "flagged_more": "{count, plural, other {还有 # 个问题未显示。}}",
           "flagged_title": "已跳过和已标记的项目",
           "issues": {
             "cell_truncated": "第 {row} 行（{language}）：文件中的源文本被截断，因此已跳过此单元格。",
+            "default_language_changed": "文件的默认语言（{file}）与问卷当前的默认语言（{survey}）不一致，因此未应用原文更改。译文仍会应用；请重新下载文件以更新原文。",
             "duplicate_labels": "问题 {element}：此翻译导致 {language} 中的两个选项完全相同，因此将无法保存。",
             "duplicate_labels_source": "问题 {element}：更新源文本会导致{language}中的两个选项完全相同。请取消勾选源文本更新，或修改选项。",
             "formatting_stripped": "第 {row} 行（{language}）：已移除问卷无法保留的格式。",

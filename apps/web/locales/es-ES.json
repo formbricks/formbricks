@@ -6320,7 +6320,6 @@
           "description": "Revisa los cambios que introduce este archivo. Al pulsar «Aplicar traducciones», los cambios se incorporan al editor; guarda la encuesta para conservarlos.",
           "download_failed": "No se ha podido crear el archivo de traducciones",
           "errors": {
-            "default_language_changed": "El idioma predeterminado de este archivo no coincide con el idioma predeterminado actual de la encuesta. Vuelve a descargar el archivo de traducciones.",
             "duplicate_language": "El archivo tiene más de una columna para el mismo idioma. Deja solo una y vuelve a intentarlo.",
             "duplicate_locator": "El archivo tiene más de una columna de localizador. Deja solo una y vuelve a intentarlo.",
             "file_too_large": "El archivo supera el límite de tamaño de subida.",
@@ -6336,13 +6335,13 @@
             "other_survey": "Este archivo de traducciones se ha exportado desde otra encuesta.",
             "survey_export": "Este archivo es una exportación de la encuesta en Excel, no un archivo de traducciones.",
             "too_large": "Las celdas del archivo contienen más texto del que admite una encuesta. Vuelve a exportar la encuesta y usa ese archivo.",
-            "unreadable": "No se ha podido leer el archivo como un libro de Excel.",
-            "unsupported_version": "Este archivo de traducciones se ha creado con una versión más reciente de Formbricks. Actualiza Formbricks y vuelve a exportarlo."
+            "unreadable": "No se ha podido leer el archivo como un libro de Excel."
           },
           "flagged_more": "{count, plural, one {# incidencia más sin mostrar.} many {# incidencias más sin mostrar.} other {# incidencias más sin mostrar.}}",
           "flagged_title": "Elementos omitidos y marcados",
           "issues": {
             "cell_truncated": "Fila {row} ({language}): el texto de origen estaba truncado en el archivo, por lo que se ha omitido la celda.",
+            "default_language_changed": "El idioma predeterminado del archivo ({file}) no coincide con el idioma predeterminado actual de la encuesta ({survey}), por lo que no se aplican los cambios en el texto de origen. Las traducciones sí se aplican; vuelve a descargar el archivo para actualizar el texto de origen.",
             "duplicate_labels": "Pregunta {element}: la traducción hace que dos opciones sean idénticas en {language}, por lo que no se podría guardar.",
             "duplicate_labels_source": "Pregunta {element}: si actualizas el texto original, dos opciones quedarían idénticas en {language}. Desmarca la actualización del texto original o edita las opciones.",
             "formatting_stripped": "Fila {row} ({language}): se ha eliminado el formato que la encuesta no puede conservar.",
