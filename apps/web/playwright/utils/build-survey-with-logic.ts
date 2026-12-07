@@ -13,14 +13,19 @@ export const createSurveyWithLogic = async (
   page: Page,
   params: CreateSurveyWithLogicParams
 ): Promise<string> => {
+  const t0 = Date.now();
   const surveyId = await createSurveyFromScratch(page);
+  console.log("TIMING created", Date.now() - t0);
 
   // Two calculated fields for the logic below to read and write.
   await addEmbeddedField(page, { name: "score", source: "Calculated", type: "Number" });
   await addEmbeddedField(page, { name: "secret", source: "Calculated", type: "Text" });
 
+  console.log("TIMING fields", Date.now() - t0);
   await addLogicSurveyQuestions(page, params);
+  console.log("TIMING questions", Date.now() - t0);
   await addLogicRules(page, params);
+  console.log("TIMING rules", Date.now() - t0);
 
   return surveyId;
 };

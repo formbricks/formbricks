@@ -56,9 +56,11 @@ const setOperator = async (page: Page, conditionId: string, operator: string) =>
  * 7. Date equals today, is not yesterday, is before tomorrow and after yesterday → score + 1, score × 2.
  */
 export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicParams) => {
+  const t0 = Date.now();
   // Adding logic to blocks, on the Flow tab (ENG-6929): one "Add logic" per block, each opening its new rule.
   await page.getByRole("button", { name: "Flow", exact: true }).click();
 
+  console.log("TIMING before block 1", Date.now() - t0);
   // Block 1 (Open Text Question)
   await addFlowRule(page, 1);
   await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.openTextQuestion.question);
@@ -69,6 +71,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await addActionBelow(page, 1);
   await setValue(page, 2, "secret", "Assign", "This ");
 
+  console.log("TIMING before block 2", Date.now() - t0);
   // Block 2 (Single Select Question)
   await addFlowRule(page, 2);
   await selectConditionLeftOperand(
@@ -87,6 +90,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await addActionBelow(page, 0);
   await setValue(page, 1, "secret", "Append", "is ");
 
+  console.log("TIMING before block 3", Date.now() - t0);
   // Block 3 (Multi Select Question): the rule keeps its "Jump to" and gains two actions above it.
   await addFlowRule(page, 3);
   await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.multiSelectQuestion.question);
@@ -112,6 +116,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await addActionBelow(page, 1);
   await requireAnswer(page, 2, params.ratingQuestion.question);
 
+  console.log("TIMING before block 4", Date.now() - t0);
   // Block 4 (Rating Question): a nested group joined with "or".
   await addFlowRule(page, 4);
   await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.ratingQuestion.question);
@@ -135,6 +140,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await addActionBelow(page, 0);
   await setValue(page, 1, "secret", "Append", "a secret ");
 
+  console.log("TIMING before block 5", Date.now() - t0);
   // Block 5 (Matrix Question)
   await addFlowRule(page, 5);
   await page.locator("#condition-0-0-conditionValue").first().click();
@@ -149,6 +155,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await addActionBelow(page, 1);
   await requireAnswer(page, 2, params.ctaQuestion.question);
 
+  console.log("TIMING before block 6", Date.now() - t0);
   // Block 6 (CTA Question): a group whose second condition reads a computed field.
   await addFlowRule(page, 6);
   await selectConditionLeftOperand(page, "condition-0-0-conditionValue", params.ctaQuestion.question);
@@ -165,6 +172,7 @@ export const addLogicRules = async (page: Page, params: CreateSurveyWithLogicPar
   await page.getByPlaceholder("Value").fill("test");
   await setValue(page, 0, "score", "Add", "1");
 
+  console.log("TIMING before block 7", Date.now() - t0);
   // Block 7 (Date Question): every date operator, each with a day from the calendar.
   const day = (offset: number) => new Date(new Date().setDate(new Date().getDate() + offset));
   await addFlowRule(page, 7);

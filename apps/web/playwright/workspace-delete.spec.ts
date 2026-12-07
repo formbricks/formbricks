@@ -92,7 +92,9 @@ test("deletes a workspace once its name is confirmed and stays in the same organ
     await dialog.getByRole("button", { name: "Delete", exact: true }).click();
 
     await expect(page.getByText("Workspace deleted successfully", { exact: true }).first()).toBeVisible();
-    await expect.poll(async () => prisma.workspace.findUnique({ where: { id: deletedWorkspaceId } })).toBeNull();
+    await expect
+      .poll(async () => prisma.workspace.findUnique({ where: { id: deletedWorkspaceId } }))
+      .toBeNull();
   });
 
   await test.step("land on the remaining workspace of the same organization", async () => {

@@ -31,7 +31,10 @@ test.describe("Invite organization members", () => {
     const membersTable = page.getByTestId("members-table");
     // The click is retried: one that lands before hydration is dropped.
     const openInviteDialog = () =>
-      clickUntilVisible(page.getByRole("button", { name: "Invite member" }), inviteDialog.getByLabel("Email"));
+      clickUntilVisible(
+        page.getByRole("button", { name: "Invite member" }),
+        inviteDialog.getByLabel("Email")
+      );
 
     await user.login();
 
