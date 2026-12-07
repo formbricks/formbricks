@@ -3,7 +3,7 @@ import type { AuthInfo } from "@modelcontextprotocol/server";
 import type { NextRequest } from "next/server";
 import { logger } from "@formbricks/logger";
 import { problemBadRequest, problemForbidden, problemInternalError } from "@/app/api/v3/lib/response";
-import { type TAuthorizationMcpGrant, withAuthorizationSurface } from "@/lib/authorization/context";
+import { type TAuthorizationMcpCredential, withAuthorizationSurface } from "@/lib/authorization/context";
 import { parseApiKeyV2 } from "@/lib/crypto";
 import { loggableError } from "@/lib/utils/loggable-error";
 import { getBearerTokenFromHeaders } from "@/modules/api/lib/api-key-auth";
@@ -128,17 +128,17 @@ export async function authenticateMcpRequest(request: NextRequest): Promise<TMcp
 }
 
 /**
- * What `can()` holds the request to (ADR-0042): the grant, when it limits organization & workspace
- * access. All access needs no second check, and an API key has no grant.
+ * Verified connection identity for every OAuth request. All access only exempts generic workspace
+ * reach; Knowledge Graphs still require separately issued named grants.
  */
-const getAuthorizationMcpGrant = (authInfo: TMcpAuthInfo): TAuthorizationMcpGrant | undefined => {
+const getAuthorizationMcpCredential = (authInfo: TMcpAuthInfo): TAuthorizationMcpCredential | undefined => {
+  if (authInfo.extra.authMethod !== "oauth") return undefined;
   const { grant, formbricksAuthentication } = authInfo.extra;
-  if (!grant || grant.access === "all") return undefined;
   const userId =
     formbricksAuthentication && "user" in formbricksAuthentication
       ? formbricksAuthentication.user?.id
       : undefined;
-  if (!userId) throw new Error("An MCP grant must belong to a signed-in user");
+  if (!grant || !userId) throw new Error("An MCP credential must belong to a signed-in user");
   return { id: grant.id, userId };
 };
 
@@ -152,8 +152,10 @@ export async function handleAuthenticatedMcpRequest(
   }
 
   (request as Request & { auth?: AuthInfo }).auth = authResult.authInfo;
+  const credential = getAuthorizationMcpCredential(authResult.authInfo);
   const response = await withAuthorizationSurface("mcp", () => handler(request), {
-    mcpGrant: getAuthorizationMcpGrant(authResult.authInfo),
+    mcpGrant: authResult.authInfo.extra.grant?.access === "all" ? undefined : credential,
+    mcpCredential: credential,
   });
   return withMcpResponseHeaders(response, authResult.requestId);
 }

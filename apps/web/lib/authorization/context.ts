@@ -54,10 +54,19 @@ export type TAuthorizationMcpGrant = Readonly<{
   userId: string;
 }>;
 
+/** Every verified OAuth connection, including All access. Named graph grants always restrict it. */
+export type TAuthorizationMcpCredential = TAuthorizationMcpGrant;
+
+type TAuthorizationOptions = Readonly<{
+  mcpGrant?: TAuthorizationMcpGrant;
+  mcpCredential?: TAuthorizationMcpCredential;
+}>;
+
 type TAuthorizationContext = {
   checksIssued: number;
   surface: TAuthorizationSurface;
   mcpGrant?: TAuthorizationMcpGrant;
+  mcpCredential?: TAuthorizationMcpCredential;
 };
 
 type TPageSurfaceSlot = { context: TAuthorizationContext | null };
@@ -112,12 +121,26 @@ const hasReactRequestScope = (slot: TPageSurfaceSlot): boolean => slot === getPa
 
 const createSurfaceContext = (
   surface: TAuthorizationSurface,
-  mcpGrant?: TAuthorizationMcpGrant
+  options: TAuthorizationOptions = {}
 ): TAuthorizationContext => ({
   checksIssued: 0,
   surface,
-  ...(mcpGrant ? { mcpGrant } : {}),
+  ...options,
 });
+
+const isSameMcpIdentity = (
+  left: TAuthorizationMcpCredential | undefined,
+  right: TAuthorizationMcpCredential
+): boolean => left?.id === right.id && left.userId === right.userId;
+
+const assertNestedMcpIdentity = (context: TAuthorizationContext, options: TAuthorizationOptions): void => {
+  for (const key of ["mcpGrant", "mcpCredential"] as const) {
+    const requested = options[key];
+    if (requested && !isSameMcpIdentity(context[key], requested)) {
+      throw new Error("An MCP identity must be set on the outermost authorization surface");
+    }
+  }
+};
 
 /**
  * Register the one post-response observation for a surface. Shared by both boundaries so they cannot
@@ -151,19 +174,28 @@ const getActiveContext = (): TAuthorizationContext | null =>
 export const withAuthorizationSurface = async <T>(
   surface: TAuthorizationSurface,
   callback: () => T | Promise<T>,
-  options: Readonly<{ mcpGrant?: TAuthorizationMcpGrant }> = {}
+  options: TAuthorizationOptions = {}
 ): Promise<T> => {
-  if (authorizationContext.getStore()) {
-    // A grant narrows; it is never dropped by nesting. Only an outermost `mcp` boundary sets one, so a
-    // nested call that names one would be a wiring error: fail closed rather than run without it.
-    if (options.mcpGrant && authorizationContext.getStore()?.mcpGrant?.id !== options.mcpGrant.id) {
-      throw new Error("An MCP grant must be set on the outermost authorization surface");
-    }
+  if ((options.mcpGrant || options.mcpCredential) && surface !== "mcp") {
+    throw new Error("An MCP identity requires the MCP authorization surface");
+  }
+  if (
+    options.mcpGrant &&
+    options.mcpCredential &&
+    !isSameMcpIdentity(options.mcpGrant, options.mcpCredential)
+  ) {
+    throw new Error("MCP reach and credential identities must match");
+  }
+  const active = authorizationContext.getStore();
+  if (active) {
+    // Both the connection and its user are trusted request facts, preserved through every wrapper.
+    assertNestedMcpIdentity(active, options);
     return callback();
   }
 
   const pageSlot = getPageSurfaceSlot();
   if (hasReactRequestScope(pageSlot) && pageSlot.context) {
+    assertNestedMcpIdentity(pageSlot.context, options);
     // A request has one outer surface. Before `page` moved from ALS to React cache, a nested wrapper
     // inherited the page context through the early return above. Preserve that behavior so one render
     // cannot split its check count across multiple telemetry observations.
@@ -184,7 +216,7 @@ export const withAuthorizationSurface = async <T>(
     // before ENG-2444. Narrower, but correct for a caller with no request scope.
   }
 
-  const context = createSurfaceContext(surface, options.mcpGrant);
+  const context = createSurfaceContext(surface, options);
 
   return authorizationContext.run(context, async () => {
     scheduleChecksPerRequestObservation(context);
@@ -217,6 +249,14 @@ export const getMcpGrantForActor = (
 ): TAuthorizationMcpGrant | null => {
   const grant = authorizationContext.getStore()?.mcpGrant;
   return grant && actor.type === "user" && actor.id === grant.userId ? grant : null;
+};
+
+/** The verified connection for this user; API keys and checks for another user have none. */
+export const getMcpCredentialForActor = (
+  actor: Readonly<{ type: string; id: string }>
+): TAuthorizationMcpCredential | null => {
+  const credential = authorizationContext.getStore()?.mcpCredential;
+  return credential && actor.type === "user" && actor.id === credential.userId ? credential : null;
 };
 
 /** The current bounded request surface, or `unscoped` for scripts and non-request authorization calls. */

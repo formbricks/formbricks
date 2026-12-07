@@ -12,6 +12,9 @@ import { MCP_GRANT_RELATION, MCP_REACH_PERMISSION } from "@/lib/authzed/relation
 const PERMISSIONS_ADDED_BY_THIS_RELEASE: ReadonlySet<string> = new Set([
   "dashboard_read",
   MCP_REACH_PERMISSION,
+  "mcp_read",
+  "mcp_manage",
+  "mcp_create",
 ]);
 
 /**
