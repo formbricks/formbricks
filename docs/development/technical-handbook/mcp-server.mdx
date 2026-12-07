@@ -1550,7 +1550,10 @@ id — including one an earlier operation in the same request inserted.
 An `insert` is new throughout, so every id it omits is generated: the block's, its elements', options',
 matrix rows' and columns', rules', conditions', actions' and validation rules'. The block's id comes
 back in the concise response's `applied` list for a later call; to anchor a later operation in the same
-call on this block, or to have a condition inside it name one of its elements, send that id explicitly.
+call on this block, send the block's `id` explicitly. To have a condition inside the block name one of
+its elements, send that element's `id` too: a generated one is not written into the condition. The
+concise response lists inserted block ids only, so read generated element and option ids with
+`response_format: detailed` or `get_survey`.
 An `update` keeps its elements', options', matrix rows' and columns' ids, because collected answers are
 keyed by them: omit a rule's, condition's, action's or validation rule's id and it is generated; drop an
 existing element or option id and the call is refused.

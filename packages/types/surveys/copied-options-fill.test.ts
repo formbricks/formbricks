@@ -265,7 +265,7 @@ describe("filling requested copies (ENG-7264)", () => {
       type: "multipleChoiceMulti",
       choices: [{ id: controlId, label: { default: "X" } }],
     };
-    const budget = { remaining: 10, remainingChars: 2_000 };
+    const budget = { remaining: 10, remainingChars: 4_000 };
 
     const planned = planRequestedCopiedOptions([blockOf(source, target())], {
       maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
