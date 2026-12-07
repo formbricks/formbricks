@@ -329,7 +329,7 @@ export const TranslationsImportLoader = ({
           return t("workspace.surveys.translations.import.errors.no_matching_rows");
         default: {
           const unhandled: never = error.reason;
-          void unhandled;
+          return t("workspace.surveys.translations.import.upload_failed", { reason: unhandled });
         }
       }
     }

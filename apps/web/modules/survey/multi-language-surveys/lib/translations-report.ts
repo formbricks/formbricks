@@ -120,8 +120,7 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
     default: {
       // A code this switch does not know is a compile error; the line keeps the runtime fallback.
       const unhandled: never = issue.code;
-      void unhandled;
-      return t("workspace.surveys.translations.import.issues.unknown");
+      return t("workspace.surveys.translations.import.issues.unknown", { code: unhandled });
     }
   }
 };

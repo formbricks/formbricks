@@ -86,8 +86,13 @@ const itemText = (item: Element): string =>
 
 /** A cell reference's row number (`BC12` → `12`), zero-based: what `maxRow` filters on. */
 const rowOfReference = (reference: string): number => {
-  const digits = reference.match(/\d+$/)?.[0];
-  return digits ? Number(digits) - 1 : Number.POSITIVE_INFINITY;
+  let digitStart = reference.length;
+  while (digitStart > 0) {
+    const code = reference.charCodeAt(digitStart - 1);
+    if (code < 48 || code > 57) break;
+    digitStart -= 1;
+  }
+  return digitStart === reference.length ? Number.POSITIVE_INFINITY : Number(reference.slice(digitStart)) - 1;
 };
 
 /**
@@ -139,8 +144,8 @@ const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): b
   );
   const cells = info ? cellsOfSheet(info, TRANSLATIONS_HEADER_ROWS) : null;
   if (!cells) return false;
-  const values = [...cells.values()].map((value) => value.trim().toLowerCase());
-  return values.includes(TRANSLATIONS_INFO_KIND_LABEL) && values.includes(TRANSLATIONS_KIND);
+  const values = new Set([...cells.values()].map((value) => value.trim().toLowerCase()));
+  return values.has(TRANSLATIONS_INFO_KIND_LABEL) && values.has(TRANSLATIONS_KIND);
 };
 
 /** Whether a sheet carries the translations markers: a Locator header and a default-marked language. */

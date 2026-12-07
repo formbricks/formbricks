@@ -91,14 +91,13 @@ const parseSegment = (raw: string): TLocatorSegment | null => {
   if (!name) return null;
   if (encodedId === undefined) return { name, id: null };
   const id = decodeId(encodedId);
-  if (id === null || !id.trim() || id.includes("]")) return null;
+  if (!id?.trim() || id.includes("]")) return null;
   return { name, id: encodeId(id) };
 };
 
 const COLLECTION_SEGMENTS = new Set(["choices", "rows", "columns"]);
 
-const isFieldSegment = (segment: TLocatorSegment | undefined): boolean =>
-  segment !== undefined && segment.id === null;
+const isFieldSegment = (segment: TLocatorSegment | undefined): boolean => segment?.id === null;
 
 const isValidElementRest = (rest: TLocatorSegment[]): boolean => {
   if (rest.length === 1) return isFieldSegment(rest[0]);
@@ -124,7 +123,7 @@ const isValidLocatorShape = (holder: TLocatorSegment | undefined, rest: TLocator
 /** A locator in the canonical spelling, or `null` when it is not shaped like one. */
 export const canonicalLocator = (locator: string): string | null => {
   const parts = locator.split(">").map((part) => part.trim());
-  if (parts.length < 3 || parts.some((part) => part === "")) return null;
+  if (parts.length < 3 || parts.includes("")) return null;
   if (parts[0]?.toLowerCase() !== TRANSLATIONS_LOCATOR_ROOT) return null;
 
   const segments: TLocatorSegment[] = [locatorSegment(TRANSLATIONS_LOCATOR_ROOT)];

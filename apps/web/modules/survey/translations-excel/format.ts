@@ -52,9 +52,21 @@ export interface TTranslationsLanguageHeader {
   isDefault: boolean;
 }
 
-const DEFAULT_MARKER = /\s*[—-]\s*default\s*$/i;
+const DEFAULT_WORD = "default";
 const TRAILING_PARENTHESES = /^(.*)\(([^()]+)\)\s*$/;
 const BARE_CODE = /^[A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{1,8}){0,3}$/;
+
+/**
+ * Where the `— default` / `- default` marker starts in a header, or `null`. Scanned, not matched with a
+ * backtracking regex: a header can be long, and the marker is only its last two words.
+ */
+const defaultMarkerStart = (text: string): number | null => {
+  const trimmed = text.trim();
+  if (!trimmed.toLowerCase().endsWith(DEFAULT_WORD)) return null;
+  const beforeWord = trimmed.slice(0, -DEFAULT_WORD.length).trimEnd();
+  if (!beforeWord.endsWith("—") && !beforeWord.endsWith("-")) return null;
+  return beforeWord.length - 1;
+};
 
 /**
  * A language header as the sheet writes it: `Arabic (ar-SA)`, `Arabic (ar-SA) — default`, or a bare
@@ -65,8 +77,9 @@ export const parseLanguageHeader = (header: string): TTranslationsLanguageHeader
   const trimmed = header.trim();
   if (!trimmed) return null;
 
-  const isDefault = DEFAULT_MARKER.test(trimmed);
-  const withoutMarker = trimmed.replace(DEFAULT_MARKER, "").trim();
+  const markerStart = defaultMarkerStart(trimmed);
+  const isDefault = markerStart !== null;
+  const withoutMarker = (markerStart === null ? trimmed : trimmed.slice(0, markerStart)).trim();
   if (!withoutMarker) return null;
 
   const parenthesised = TRAILING_PARENTHESES.exec(withoutMarker);
@@ -84,7 +97,7 @@ export const formatLanguageHeader = ({ name, code, isDefault }: TTranslationsLan
 };
 
 /** Whether a header names the translations workbook's default language. */
-export const hasDefaultMarker = (header: string): boolean => DEFAULT_MARKER.test(header.trim());
+export const hasDefaultMarker = (header: string): boolean => defaultMarkerStart(header) !== null;
 
 /** A file name that says what the file is and is safe on every platform the dashboard supports. */
 export const getTranslationsFileName = (surveyName: string): string => {

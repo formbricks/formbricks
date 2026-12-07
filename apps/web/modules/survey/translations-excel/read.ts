@@ -472,7 +472,9 @@ const compareInfoWithHeaders = (
   if (info.languages.length === 0) return;
 
   const headerCodes = new Set(languageRead.languages.map(({ canonicalCode }) => canonicalCode));
-  const infoCodes = [...new Set(info.languages.map((code) => normalizeCode(code) ?? code))].sort();
+  const infoCodes = [...new Set(info.languages.map((code) => normalizeCode(code) ?? code))].sort((a, b) =>
+    a.localeCompare(b)
+  );
   // A column the translator added is expected, not a disagreement: warn only about a language the Info
   // sheet names whose column is gone, which is the one direction the visible headers cannot show.
   const missingColumns = infoCodes.filter((code) => !headerCodes.has(code));
