@@ -2761,3 +2761,72 @@ describe("prepareV3SurveyPatchInput fills copies only for questions new to the s
     ]);
   });
 });
+
+describe("prepareV3SurveyPatchInput expands a matrix rowsShownIf (ENG-7264)", () => {
+  const label = (text: string) => ({ default: text });
+  const usage = {
+    id: "usage",
+    type: "matrix",
+    headline: label("Which do you use?"),
+    required: false,
+    rows: [{ id: "acme", label: label("Acme") }],
+    columns: [{ id: "use", label: label("Use") }],
+  };
+  const rating = {
+    id: "rating",
+    type: "matrix",
+    headline: label("Rate those you use"),
+    required: false,
+    rows: [{ id: "acme", label: label("Acme") }],
+    columns: [{ id: "good", label: label("Good") }],
+  };
+  const blockA = { id: "clbkaaaa000000000000000000", name: "Usage", elements: [usage] };
+  const blockB = { id: "clbkbbbb000000000000000000", name: "Rating", elements: [rating] };
+  const storedSurvey = {
+    ...survey,
+    languages: [survey.languages[1]],
+    blocks: [blockA, blockB],
+  } as unknown as TSurvey;
+  const asSent = (block: object) => JSON.parse(JSON.stringify(block).replaceAll('"default"', '"en-US"'));
+
+  test("a stored matrix that starts sending the shorthand gets its row show-ifs", () => {
+    const prepared = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [
+        asSent(blockA),
+        {
+          ...asSent(blockB),
+          elements: [{ ...asSent(rating), rowsShownIf: { element: "usage", columnId: "use" } }],
+        },
+      ],
+    });
+
+    expect(prepared.ok).toBe(true);
+    if (!prepared.ok) return;
+    const expanded = prepared.document.blocks[1].elements[0] as unknown as {
+      rowsShownIf?: unknown;
+      rows: { showIf?: { conditions: { leftOperand: { meta?: { rowId?: string } } }[] } }[];
+    };
+    expect(expanded).not.toHaveProperty("rowsShownIf");
+    expect(expanded.rows[0].showIf?.conditions[0].leftOperand.meta?.rowId).toBe("acme");
+  });
+
+  test("a matrix that is refused for its shorthand reports the path inside blocks", () => {
+    const broken = prepareV3SurveyPatchInput(storedSurvey, {
+      blocks: [
+        asSent(blockA),
+        {
+          ...asSent(blockB),
+          elements: [{ ...asSent(rating), rowsShownIf: { element: "usage", columnId: "nowhere" } }],
+        },
+      ],
+    });
+
+    expect(broken.ok).toBe(false);
+    expect(!broken.ok && broken.validation.invalidParams).toEqual([
+      expect.objectContaining({
+        name: "blocks.1.elements.0.rowsShownIf.columnId",
+        code: "invalid_reference",
+      }),
+    ]);
+  });
+});

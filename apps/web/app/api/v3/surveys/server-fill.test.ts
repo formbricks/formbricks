@@ -1,0 +1,125 @@
+import { describe, expect, test } from "vitest";
+import { MAX_SERVER_FILLED_OPTIONS } from "@formbricks/types/surveys/copied-options";
+import { fillV3SurveyBlocks } from "./server-fill";
+
+/**
+ * `fillV3SurveyBlocks` (ENG-7264) joins the two server fills under one budget. These tests pin the
+ * join's contract, which neither fill's own tests can: the plans of both are checked against the one
+ * budget before either builds.
+ */
+
+const label = (text: string) => ({ "en-US": text });
+
+/** A single select whose options fill an exact share of the budget, and a question copying them. */
+const copyPair = (optionCount: number) => {
+  const source = {
+    id: "source",
+    type: "multipleChoiceSingle",
+    headline: label("Which do you use?"),
+    choices: Array.from({ length: optionCount }, (_, index) => ({
+      id: `brand${String(index)}`,
+      label: label(`Brand ${String(index)}`),
+    })),
+  };
+  const target = {
+    id: "target",
+    type: "multipleChoiceMulti",
+    headline: label("Rate the ones you use"),
+    optionsCopiedFrom: "source",
+  };
+  return { source, target };
+};
+
+/** An earlier matrix and the follow-up that shows its rows by one of its columns. */
+const rowsPair = (rowIds: string[]) => {
+  const source = {
+    id: "grid",
+    type: "matrix",
+    headline: label("Which do you use?"),
+    rows: rowIds.map((id) => ({ id })),
+    columns: [{ id: "use" }],
+  };
+  const target = {
+    id: "matrix",
+    type: "matrix",
+    headline: label("Rate the ones you use"),
+    rows: rowIds.map((id) => ({ id })),
+    columns: [{ id: "good" }],
+    rowsShownIf: { element: "grid", columnId: "use" },
+  };
+  return { source, target };
+};
+
+const blockOf = (...elements: unknown[]) => ({ id: "blk", name: "Page", elements });
+
+describe("fillV3SurveyBlocks (ENG-7264)", () => {
+  test("refuses a write over the shared budget at the shorthand that asked last, before building either fill", () => {
+    const copies = copyPair(MAX_SERVER_FILLED_OPTIONS);
+    const rows = rowsPair(["brand0"]);
+    let minted = 0;
+    const result = fillV3SurveyBlocks([blockOf(copies.source, copies.target, rows.source, rows.target)], {
+      createId: () => {
+        minted += 1;
+        return `id${String(minted)}`;
+      },
+    });
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.invalidParams[0]).toMatchObject({
+      name: "blocks.0.elements.3.rowsShownIf",
+      code: "limit_exceeded",
+    });
+    // The copies fit on their own, but the rows push the write over: nothing is built for either.
+    expect(minted).toBe(0);
+  });
+
+  test("fills both shorthands when the write fits the budget", () => {
+    const copies = copyPair(2);
+    const rows = rowsPair(["brand0"]);
+    const result = fillV3SurveyBlocks([blockOf(copies.source, copies.target, rows.source, rows.target)], {
+      createId: () => "minted",
+    });
+    if (!result.ok) throw new Error(JSON.stringify(result.invalidParams));
+
+    const elements = (result.blocks[0] as { elements: Record<string, unknown>[] }).elements;
+    expect((elements[1].choices as { id: string }[]).map((choice) => choice.id)).toEqual([
+      "brand0",
+      "brand1",
+    ]);
+    expect(elements[3]).not.toHaveProperty("rowsShownIf");
+    expect(elements[3].rows).toMatchObject([
+      {
+        id: "brand0",
+        showIf: {
+          conditions: [
+            {
+              leftOperand: { type: "element", value: "grid", meta: { row: "0", rowId: "brand0" } },
+              operator: "equals",
+              rightOperand: { type: "static", value: "0", columnId: "use" },
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  test("reports a fill problem at the shorthand, with the v3 code for it", () => {
+    const { target } = copyPair(1);
+    const result = fillV3SurveyBlocks([
+      blockOf({
+        id: "source",
+        type: "multipleChoiceSingle",
+        headline: label("Which do you use?"),
+        choices: [],
+      }),
+      blockOf({ ...target, optionsCopiedFrom: "nowhere" }),
+    ]);
+
+    expect(result.ok).toBe(false);
+    expect(!result.ok && result.invalidParams[0]).toMatchObject({
+      name: "blocks.1.elements.0.optionsCopiedFrom",
+      code: "dangling_reference",
+      missingId: "nowhere",
+    });
+  });
+});

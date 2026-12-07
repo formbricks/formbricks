@@ -589,6 +589,9 @@ const ELEMENT_KEYS_BY_TYPE = {
     "validation",
   ]),
   matrix: new Set([...CODED_ELEMENT_BASE_KEYS, "rows", "columns", "shuffleOption", "validation"]),
+  // `rowsShownIf` (ENG-7264) is deliberately not listed: it is write-only and the fill in
+  // `server-fill.ts` expands it before the schema sees the document. Listing it here would let a
+  // Formbricks file update, which does not fill, store the key on a live matrix.
   multipleChoiceMulti: new Set([
     ...CODED_ELEMENT_BASE_KEYS,
     "choices",

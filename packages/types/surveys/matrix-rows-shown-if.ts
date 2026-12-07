@@ -60,7 +60,8 @@ const idsOf = (list: unknown): string[] =>
     ? list.map((item) => (isRecord(item) && typeof item.id === "string" ? item.id : ""))
     : [];
 
-type TPlan = {
+/** One matrix's expansion: its target, the source it reads, and that source's resolved shapes. */
+export type TPlan = {
   target: TPositioned;
   sourceId: string;
   columnId: string;
@@ -77,10 +78,19 @@ const firstPositions = (ids: readonly string[]): Map<string, number> => {
   return positions;
 };
 
+/**
+ * A source matrix's id lookups, built once per source and shared by every matrix that reads it: the
+ * planning cost is the source's size plus each target's own, never the two multiplied. A `rowsShownIf`
+ * target may send no rows of its own, so only a per-source cache keeps a body of many targets from
+ * costing `targets × source rows` before the workspace is authorized.
+ */
+type TSourceShape = { rows: ReadonlyMap<string, number>; columns: ReadonlyMap<string, number> };
+
 /** The problem with one matrix's `rowsShownIf`, or the plan to expand it. */
 const planOne = (
   target: TPositioned,
-  byId: ReadonlyMap<string, TPositioned>
+  byId: ReadonlyMap<string, TPositioned>,
+  shapes: Map<string, TSourceShape>
 ): { plan: TPlan } | { issue: TRowsShownIfIssue } => {
   const { blockIndex, elementIndex, element } = target;
   const base: (string | number)[] = ["blocks", blockIndex, "elements", elementIndex, "rowsShownIf"];
@@ -153,7 +163,15 @@ const planOne = (
       },
     };
   }
-  const columnIndex = idsOf(source.element.columns).indexOf(columnId);
+  let shape = shapes.get(sourceId);
+  if (!shape) {
+    shape = {
+      rows: firstPositions(idsOf(source.element.rows)),
+      columns: firstPositions(idsOf(source.element.columns)),
+    };
+    shapes.set(sourceId, shape);
+  }
+  const columnIndex = shape.columns.get(columnId) ?? -1;
   if (columnIndex === -1) {
     return {
       issue: {
@@ -165,7 +183,7 @@ const planOne = (
     };
   }
   return {
-    plan: { target, sourceId, columnId, sourceRows: firstPositions(idsOf(source.element.rows)), columnIndex },
+    plan: { target, sourceId, columnId, sourceRows: shape.rows, columnIndex },
   };
 };
 
@@ -223,16 +241,30 @@ const expandRows = (
 };
 
 /**
- * The blocks with every `rowsShownIf` expanded and removed, or the issues that stop it. Two passes, as
- * for copied options: every shorthand and its budget is checked before any row is built.
+ * The blocks with every `rowsShownIf` expanded and removed, or the issues that stop it. Plan then
+ * build ({@link planMatrixRowsShownIf}, {@link applyMatrixRowsShownIfPlan}), so the budget is checked
+ * before any row is built.
  */
 export const expandMatrixRowsShownIf = (
   blocks: readonly unknown[],
   { createId, budget }: { createId: () => string; budget: TServerFillBudget }
 ): TExpandRowsShownIfResult => {
+  const planned = planMatrixRowsShownIf(blocks, { budget });
+  if (!planned.ok) return planned;
+  return applyMatrixRowsShownIfPlan(blocks, planned.plans, createId);
+};
+
+/**
+ * What each matrix's `rowsShownIf` will expand to, checked against the shared budget, before any row is
+ * built. A caller that also fills copied options checks both plans before either builds (ENG-7264).
+ */
+export const planMatrixRowsShownIf = (
+  blocks: readonly unknown[],
+  { budget }: { budget: TServerFillBudget }
+): { ok: true; plans: readonly TPlan[] } | { ok: false; issues: TRowsShownIfIssue[] } => {
   const elements = positionedElements(blocks);
   const requested = elements.filter(({ element }) => element.rowsShownIf !== undefined);
-  if (requested.length === 0) return { ok: true, blocks: [...blocks] };
+  if (requested.length === 0) return { ok: true, plans: [] };
 
   const byId = new Map<string, TPositioned>();
   for (const entry of elements) {
@@ -241,8 +273,9 @@ export const expandMatrixRowsShownIf = (
   }
 
   const plans: TPlan[] = [];
+  const shapes = new Map<string, TSourceShape>();
   for (const target of requested) {
-    const planned = planOne(target, byId);
+    const planned = planOne(target, byId, shapes);
     if ("issue" in planned) return { ok: false, issues: [planned.issue] };
     const rowCount = Array.isArray(target.element.rows) ? target.element.rows.length : 0;
     budget.remaining -= rowCount;
@@ -261,22 +294,38 @@ export const expandMatrixRowsShownIf = (
     }
     plans.push(planned.plan);
   }
+  return { ok: true, plans };
+};
 
-  const expandedRows = new Map<TRecord, unknown[]>();
+const elementKey = (blockIndex: number, elementIndex: number) =>
+  `${String(blockIndex)}.${String(elementIndex)}`;
+
+/**
+ * Writes one plan's row show-ifs and drops the key. The plan names its targets by position, not by
+ * object, so it applies to the same blocks after another fill has replaced some of their elements.
+ */
+export const applyMatrixRowsShownIfPlan = (
+  blocks: readonly unknown[],
+  plans: readonly TPlan[],
+  createId: () => string
+): TExpandRowsShownIfResult => {
+  if (plans.length === 0) return { ok: true, blocks: [...blocks] };
+
+  const expandedRows = new Map<string, unknown[]>();
   for (const plan of plans) {
     const result = expandRows(plan, createId);
     if ("issue" in result) return { ok: false, issues: [result.issue] };
-    expandedRows.set(plan.target.element, result.rows);
+    expandedRows.set(elementKey(plan.target.blockIndex, plan.target.elementIndex), result.rows);
   }
 
   return {
     ok: true,
-    blocks: blocks.map((block) => {
+    blocks: blocks.map((block, blockIndex) => {
       if (!isRecord(block) || !Array.isArray(block.elements)) return block;
       const original: unknown[] = block.elements;
-      const next = original.map((element) => {
+      const next = original.map((element, elementIndex) => {
         if (!isRecord(element)) return element;
-        const rows = expandedRows.get(element);
+        const rows = expandedRows.get(elementKey(blockIndex, elementIndex));
         if (!rows) return element;
         const { rowsShownIf: _expanded, ...rest } = element;
         return { ...rest, rows };

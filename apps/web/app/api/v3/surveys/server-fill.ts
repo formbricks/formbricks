@@ -1,12 +1,14 @@
 import { createId } from "@paralleldrive/cuid2";
 import {
   type TCopiedOptionsIssue,
+  applyCopiedOptionsPlan,
   createServerFillBudget,
-  fillRequestedCopiedOptions,
+  planRequestedCopiedOptions,
 } from "@formbricks/types/surveys/copied-options";
 import {
   type TRowsShownIfIssue,
-  expandMatrixRowsShownIf,
+  applyMatrixRowsShownIfPlan,
+  planMatrixRowsShownIf,
 } from "@formbricks/types/surveys/matrix-rows-shown-if";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 
@@ -65,12 +67,21 @@ const toInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): Invalid
  */
 export function fillV3SurveyBlocks(
   blocks: readonly unknown[],
-  { isNew }: { isNew?: (elementId: string) => boolean } = {}
+  {
+    isNew,
+    createId: newId = createId,
+  }: { isNew?: (elementId: string) => boolean; createId?: () => string } = {}
 ): TV3SurveyServerFillResult {
   const budget = createServerFillBudget();
-  const copied = fillRequestedCopiedOptions(blocks, { createId, isNew, budget });
-  if (!copied.ok) return { ok: false, invalidParams: copied.issues.map(toInvalidParam) };
-  const rows = expandMatrixRowsShownIf(copied.blocks, { createId, budget });
-  if (!rows.ok) return { ok: false, invalidParams: rows.issues.map(toInvalidParam) };
-  return { ok: true, blocks: rows.blocks };
+  // Both plans against the one budget before either builds, so a write that is over budget is refused
+  // before any option or row show-if is written, not after the first fill has already built.
+  const copiedPlan = planRequestedCopiedOptions(blocks, { isNew, budget });
+  if (!copiedPlan.ok) return { ok: false, invalidParams: copiedPlan.issues.map(toInvalidParam) };
+  const rowsPlan = planMatrixRowsShownIf(blocks, { budget });
+  if (!rowsPlan.ok) return { ok: false, invalidParams: rowsPlan.issues.map(toInvalidParam) };
+
+  const withCopies = applyCopiedOptionsPlan(blocks, copiedPlan.plan, newId);
+  const applied = applyMatrixRowsShownIfPlan(withCopies, rowsPlan.plans, newId);
+  if (!applied.ok) return { ok: false, invalidParams: applied.issues.map(toInvalidParam) };
+  return { ok: true, blocks: applied.blocks };
 }

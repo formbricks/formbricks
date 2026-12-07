@@ -160,4 +160,33 @@ describe("rowsShownIf (ENG-7264)", () => {
     expect(!result.ok && result.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
     expect(minted).toBe(0);
   });
+
+  /**
+   * Planning reads a source's rows once per source, not once per matrix that names it (the security
+   * review of formbricks#10339): a target may send no rows of its own, so a per-target read made the
+   * plan cost `targets × source rows` — 20,000 targets against 1,000 rows took ~400 MB and 0.7 s
+   * synchronously, inside the request parse. `rows` is an accessor here so the reads are counted.
+   */
+  test("reads a source's rows once however many matrices name it", () => {
+    let rowReads = 0;
+    const source = {
+      id: "usage",
+      type: "matrix",
+      headline: label("Which do you use?"),
+      columns: axis("use"),
+      get rows() {
+        rowReads += 1;
+        return axis("acme", "globex");
+      },
+    };
+    const targets = Array.from({ length: 50 }, (_, index) => ({
+      ...rating(),
+      id: `rating${String(index)}`,
+      rows: [],
+    }));
+
+    const result = expand([blockOf(source), blockOf(...targets)]);
+    expect(result.ok).toBe(true);
+    expect(rowReads).toBe(1);
+  });
 });

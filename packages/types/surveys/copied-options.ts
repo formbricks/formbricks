@@ -236,6 +236,17 @@ export type TFillCopiedOptionsResult =
   | { ok: true; blocks: unknown[] }
   | { ok: false; issues: TCopiedOptionsIssue[] };
 
+/**
+ * What one write asks the server to copy, already checked against the budget, before any option is
+ * written. Kept apart from {@link applyCopiedOptionsPlan} so a caller that also fills `rowsShownIf`
+ * can check both plans against the shared budget before either builds (ENG-7264).
+ */
+export type TCopiedOptionsPlan = { targets: ReadonlySet<TRecord> };
+
+export type TPlanCopiedOptionsResult =
+  | { ok: true; plan: TCopiedOptionsPlan }
+  | { ok: false; issues: TCopiedOptionsIssue[] };
+
 const elementKey = (blockIndex: number, elementIndex: number) =>
   `${String(blockIndex)}.${String(elementIndex)}`;
 
@@ -245,17 +256,30 @@ const elementKey = (blockIndex: number, elementIndex: number) =>
  * option and its "picked in the source" show-if by hand. The reserved `other` / `none` it did send stay,
  * after the copies, as on a copy made in the editor.
  *
- * Two passes, so nothing is built that is then refused: the first checks every requested link (the
- * `getCopiedOptionsIssues` problems, and a source with nothing to copy) and counts the copies against the
- * budget; the second writes them, in document order, so a question copying from a copy gets the filled
- * options. A problem comes back as an issue at the question's `optionsCopiedFrom`, where the caller can
- * act on it, instead of the schema's "choices: expected array" at a list it chose not to send. The
- * sources' options must already have ids: run after the write path has minted the missing ones.
+ * Plan then build ({@link planRequestedCopiedOptions}, {@link applyCopiedOptionsPlan}), so nothing is
+ * built that is then refused. The sources' options must already have ids: run after the write path has
+ * minted the missing ones.
  */
 export const fillRequestedCopiedOptions = (
   blocks: readonly unknown[],
-  { createId, isNew = () => true, budget = createServerFillBudget() }: TFillCopiedOptionsSettings
+  settings: TFillCopiedOptionsSettings
 ): TFillCopiedOptionsResult => {
+  const planned = planRequestedCopiedOptions(blocks, settings);
+  if (!planned.ok) return planned;
+  return { ok: true, blocks: applyCopiedOptionsPlan(blocks, planned.plan, settings.createId) };
+};
+
+/**
+ * Whether each new question that asks for copies can have them, and what that costs. Checks every
+ * requested link (the `getCopiedOptionsIssues` problems, and a source with nothing to copy) and charges
+ * the shared budget, before any option is written. A problem comes back as an issue at the question's
+ * `optionsCopiedFrom`, where the caller can act on it, instead of the schema's "choices: expected array"
+ * at a list it chose not to send.
+ */
+export const planRequestedCopiedOptions = (
+  blocks: readonly unknown[],
+  { isNew = () => true, budget = createServerFillBudget() }: Omit<TFillCopiedOptionsSettings, "createId">
+): TPlanCopiedOptionsResult => {
   const elements = collectElements(blocks);
   const requested = elements.filter(
     ({ element }) =>
@@ -266,7 +290,7 @@ export const fillRequestedCopiedOptions = (
       isNew(element.id) &&
       asksForCopies(element)
   );
-  if (requested.length === 0) return { ok: true, blocks: [...blocks] };
+  if (requested.length === 0) return { ok: true, plan: { targets: new Set() } };
 
   const requestedKeys = new Set(requested.map((entry) => elementKey(entry.blockIndex, entry.elementIndex)));
   const linkIssues = getCopiedOptionsIssues(blocks).filter((issue) =>
@@ -278,18 +302,28 @@ export const fillRequestedCopiedOptions = (
   for (const { element } of elements) {
     if (typeof element.id === "string" && !byId.has(element.id)) byId.set(element.id, element);
   }
-  const filledCounts = new Map<string, number>();
-  const toFill = new Set<TRecord>();
+  // How many options each question will have, filled ones included, counted once per question: a
+  // source's options are scanned one time however many questions copy from it.
+  const counts = new Map<string, number>();
+  const countOf = (element: TRecord | undefined): number => {
+    if (!element) return 0;
+    const known = typeof element.id === "string" ? counts.get(element.id) : undefined;
+    if (known !== undefined) return known;
+    const count = getCopyableOptions(element).length;
+    if (typeof element.id === "string") counts.set(element.id, count);
+    return count;
+  };
+  const targets = new Set<TRecord>();
   for (const { blockIndex, elementIndex, element } of requested) {
     const sourceId = getOptionsCopiedFrom(element) as string;
-    const count = filledCounts.get(sourceId) ?? getCopyableOptions(byId.get(sourceId)).length;
+    const count = countOf(byId.get(sourceId));
     const path = ["blocks", blockIndex, "elements", elementIndex, "optionsCopiedFrom"];
     const lead = `Copied options: question ${String(elementIndex + 1)} of block ${String(blockIndex + 1)} copies its options from "${sourceId}"`;
     if (count === 0) {
       // A question that sends its own (reserved) options is stored as sent, as before copies were
       // filled: there is nothing to add. One that sends none has no options at all.
       if (Array.isArray(element.choices)) {
-        filledCounts.set(element.id as string, 0);
+        counts.set(element.id as string, 0);
         continue;
       }
       return {
@@ -313,23 +347,35 @@ export const fillRequestedCopiedOptions = (
         ],
       };
     }
-    filledCounts.set(element.id as string, count);
-    toFill.add(element);
+    counts.set(element.id as string, count);
+    targets.add(element);
   }
 
+  return { ok: true, plan: { targets } };
+};
+
+/**
+ * Writes one plan's copies, in document order, so a question copying from a copy gets the filled
+ * options. Requires the blocks the plan was made from: a plan names its targets by object.
+ */
+export const applyCopiedOptionsPlan = (
+  blocks: readonly unknown[],
+  { targets }: TCopiedOptionsPlan,
+  createId: () => string
+): unknown[] => {
+  if (targets.size === 0) return [...blocks];
   const seen = new Map<string, TRecord>();
-  const filledBlocks = blocks.map((block) => {
+  return blocks.map((block) => {
     if (!isRecord(block) || !Array.isArray(block.elements)) return block;
     const original: unknown[] = block.elements;
     const next = original.map((element) => {
       if (!isRecord(element)) return element;
-      const filled = toFill.has(element) ? fillOne(element, seen, createId) : element;
+      const filled = targets.has(element) ? fillOne(element, seen, createId) : element;
       if (typeof filled.id === "string" && !seen.has(filled.id)) seen.set(filled.id, filled);
       return filled;
     });
     return next.some((element, index) => element !== original[index]) ? { ...block, elements: next } : block;
   });
-  return { ok: true, blocks: filledBlocks };
 };
 
 /** One requested copy, its link already checked: the source exists above it and is compatible. */
