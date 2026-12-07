@@ -55,7 +55,7 @@ describe("createSetupCheckoutSession", () => {
 
     expect(mocks.stripeConstructor).toHaveBeenCalledWith(
       "sk_test_123",
-      expect.objectContaining({ apiVersion: "2026-02-25.clover", timeout: 15_000, maxNetworkRetries: 1 })
+      expect.objectContaining({ apiVersion: "2026-02-25.clover", timeout: 10_000, maxNetworkRetries: 1 })
     );
   });
 

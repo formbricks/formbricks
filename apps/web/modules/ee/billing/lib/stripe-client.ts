@@ -5,15 +5,17 @@ import { env } from "@/lib/env";
 
 /**
  * Per-attempt deadline for one Stripe request. The SDK default is 80 s, so a slow Stripe could hold a
- * billing request, the webhook or the read-through sync for minutes. Stripe answers in well under a
- * second normally; 15 s still leaves room for a slow subscription write.
+ * billing request, the webhook or the read-through sync for minutes. Stripe normally answers in well
+ * under a second; a call that needs longer should pass its own `timeout` in its request options rather
+ * than raise this default.
  */
-export const STRIPE_REQUEST_TIMEOUT_MS = 15_000;
+export const STRIPE_REQUEST_TIMEOUT_MS = 10_000;
 
 /**
- * Retries after a timeout, connection error, 409 or 5xx (the SDK default is 2). One retry keeps the
- * worst case near 30 s. The SDK adds an idempotency key to every POST once retries are on, so a retried
- * write is replayed rather than repeated.
+ * Retries after a timeout, a connection error, a 409 or a 5xx (the SDK default is 2). With one retry a
+ * call gives up after about 20.5 s (two attempts plus a 0.5–1 s backoff), inside the 30 s billing-sync
+ * lock. Only a `Retry-After` header from Stripe (honoured up to 60 s) stretches that. The SDK adds an
+ * idempotency key to every POST once retries are on, so a retried write is replayed, not repeated.
  */
 export const STRIPE_MAX_NETWORK_RETRIES = 1;
 

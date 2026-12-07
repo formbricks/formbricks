@@ -51,25 +51,18 @@ describe("stripe-client", () => {
   });
 
   test("bounds every request so a slow Stripe cannot hold a billing path for minutes", async () => {
-    vi.doMock("@/lib/constants", async (importOriginal) => {
-      const actual = await importOriginal<typeof import("@/lib/constants")>();
-      return actual;
-    });
     vi.doMock("@/lib/env", () => ({
       env: {
         STRIPE_SECRET_KEY: "sk_test_123",
       },
     }));
 
-    const { stripeClient, createStripeClient, STRIPE_REQUEST_TIMEOUT_MS, STRIPE_MAX_NETWORK_RETRIES } =
-      await import("./stripe-client");
+    const { stripeClient, createStripeClient } = await import("./stripe-client");
 
-    expect(STRIPE_REQUEST_TIMEOUT_MS).toBe(15_000);
-    expect(STRIPE_MAX_NETWORK_RETRIES).toBe(1);
     // The SDK defaults are an 80 s timeout and 2 retries: up to four minutes for one call.
-    expect(readRequestSettings(stripeClient!)).toEqual({ timeout: 15_000, maxNetworkRetries: 1 });
+    expect(readRequestSettings(stripeClient!)).toEqual({ timeout: 10_000, maxNetworkRetries: 1 });
     expect(readRequestSettings(createStripeClient("sk_test_456"))).toEqual({
-      timeout: 15_000,
+      timeout: 10_000,
       maxNetworkRetries: 1,
     });
   });

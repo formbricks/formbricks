@@ -47,7 +47,7 @@ describe("createCustomerPortalSession", () => {
 
     expect(mocks.stripeConstructor).toHaveBeenCalledWith(
       "sk_test_123",
-      expect.objectContaining({ timeout: 15_000, maxNetworkRetries: 1 })
+      expect.objectContaining({ timeout: 10_000, maxNetworkRetries: 1 })
     );
   });
 });
