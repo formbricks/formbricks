@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "@formbricks/database/prisma-browser";
 import type { TSurvey } from "@formbricks/types/surveys/types";
@@ -40,10 +41,18 @@ export const TranslationsImportDialog = ({
   onApply,
 }: Readonly<TranslationsImportDialogProps>) => {
   const { t } = useTranslation();
+  // Applying is not cancellable: the workspace languages are already being created and the editor's
+  // survey is about to change, so Escape and the close button wait until it finishes.
+  const [isApplying, setIsApplying] = useState(false);
 
   return (
     <Dialog open={open} onOpenChange={(nextOpen) => (nextOpen ? undefined : setOpen(false))}>
-      <DialogContent width="wide" className="max-h-[85dvh]" disableCloseOnOutsideClick>
+      <DialogContent
+        width="wide"
+        className="max-h-[85dvh]"
+        disableCloseOnOutsideClick
+        closeOnEscape={!isApplying}
+        hideCloseButton={isApplying}>
         <DialogHeader>
           <DialogTitle>{t("workspace.surveys.translations.import.title")}</DialogTitle>
           <DialogDescription>{t("workspace.surveys.translations.import.description")}</DialogDescription>
@@ -58,6 +67,7 @@ export const TranslationsImportDialog = ({
             workspaceLanguages={workspaceLanguages}
             canManageWorkspace={canManageWorkspace}
             onWorkspaceLanguageCreated={onWorkspaceLanguageCreated}
+            onApplyingChange={setIsApplying}
             onApply={onApply}
           />
         ) : null}

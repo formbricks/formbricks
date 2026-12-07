@@ -67,11 +67,13 @@ const previewOf = (
     persistedSurvey = SURVEY,
     workspaceLanguages = [] as Language[],
     canManageWorkspace = false,
+    fallbackDefault = "Please specify",
   }: {
     localSurvey?: TSurvey;
     persistedSurvey?: TSurvey;
     workspaceLanguages?: Language[];
     canManageWorkspace?: boolean;
+    fallbackDefault?: string;
   } = {}
 ) =>
   buildTranslationsPreview({
@@ -80,6 +82,7 @@ const previewOf = (
     read,
     workspaceLanguages,
     canManageWorkspace,
+    fallbackDefault,
   });
 
 describe("buildTranslationsPreview", () => {
@@ -223,6 +226,38 @@ describe("buildTranslationsPreview", () => {
     expect(result.applied.languagesAdded).toBe(1);
   });
 
+  test("reports a workspace language that could not be created and skips its cells", async () => {
+    const createWorkspaceLanguage = vi.fn().mockRejectedValue(new Error("conflict"));
+    const preview = previewOf(
+      readOf(
+        [
+          row("survey > elements[open] > headline", {
+            en: { raw: "What should we improve?" },
+            "ar-SA": { raw: "ما الذي يجب تحسينه؟" },
+          }),
+        ],
+        columns([{ code: "en", isDefault: true, canonical: "en-US" }, { code: "ar-SA" }])
+      ),
+      { canManageWorkspace: true }
+    );
+
+    const result = await applyTranslationsPreview({
+      localSurvey: SURVEY,
+      preview,
+      includeSource: false,
+      createWorkspaceLanguage,
+    });
+
+    expect(result.survey.languages.map(({ language }) => language.code)).toEqual(["en", "de"]);
+    expect(result.applied.translations).toBe(0);
+    expect(result.issues).toContainEqual(
+      expect.objectContaining({
+        code: "language_not_in_workspace",
+        params: expect.objectContaining({ code: "ar-SA", reason: "create_failed" }),
+      })
+    );
+  });
+
   test("skips a missing workspace language when the user may not manage the workspace", () => {
     const preview = previewOf(
       readOf(
@@ -318,6 +353,113 @@ describe("buildTranslationsPreview", () => {
     );
     expect(preview.translationChanges).toContainEqual(
       expect.objectContaining({ language: "de", next: "Kurz" })
+    );
+  });
+
+  test("creates an unset Other placeholder with the editor's fallback, not the file's exporter text", async () => {
+    const survey = structuredClone(SURVEY);
+    const single = survey.blocks[0]?.elements.find((element) => element.id === "single") as unknown as {
+      otherOptionPlaceholder?: Record<string, string>;
+    };
+    single.otherOptionPlaceholder = undefined;
+    const preview = previewOf(
+      readOf(
+        [
+          row("survey > elements[single] > otherOptionPlaceholder", {
+            en: { raw: "Veuillez préciser" },
+            "ar-SA": { raw: "يرجى التحديد" },
+          }),
+        ],
+        columns([{ code: "en", isDefault: true, canonical: "en-US" }, { code: "ar-SA" }])
+      ),
+      { localSurvey: survey, workspaceLanguages: [languageOf("ar-SA")], fallbackDefault: "Please specify" }
+    );
+
+    const change = preview.translationChanges.find(({ language }) => language === "ar-SA");
+    expect(change?.defaultValue).toBe("Please specify");
+
+    const result = await applyTranslationsPreview({
+      localSurvey: survey,
+      preview,
+      includeSource: false,
+      createWorkspaceLanguage: vi.fn(),
+    });
+    const appliedSingle = result.survey.blocks[0]?.elements.find(
+      (element) => element.id === "single"
+    ) as unknown as { otherOptionPlaceholder?: Record<string, string> };
+    expect(appliedSingle.otherOptionPlaceholder).toEqual({
+      default: "Please specify",
+      "ar-SA": "يرجى التحديد",
+    });
+  });
+
+  test("applies a translation that keeps a workflow-variable recall token", () => {
+    const survey = structuredClone(SURVEY);
+    const consent = survey.blocks
+      .flatMap((block) => block.elements)
+      .find((element) => element.id === "consent") as unknown as {
+      headline: Record<string, string>;
+    };
+    consent.headline.default = "Hi #recall:payload.email/fallback:friend#";
+    const preview = previewOf(
+      readOf([
+        row("survey > elements[consent] > headline", {
+          en: { raw: consent.headline.default },
+          de: { raw: "Hallo #recall:payload.email/fallback:Freund#" },
+        }),
+      ]),
+      { localSurvey: survey }
+    );
+
+    expect(preview.translationChanges).toEqual([
+      expect.objectContaining({
+        language: "de",
+        next: "Hallo #recall:payload.email/fallback:Freund#",
+      }),
+    ]);
+  });
+
+  test("blocks a language the workspace cannot create instead of promising it", () => {
+    const preview = previewOf(
+      readOf(
+        [
+          row("survey > welcomeCard > headline", {
+            en: { raw: "Welcome" },
+            nso: { raw: "Kamogelo" },
+          }),
+        ],
+        columns([
+          { code: "en", isDefault: true, canonical: "en-US" },
+          { code: "nso", canonical: "nso-ZA" },
+        ])
+      ),
+      { canManageWorkspace: true }
+    );
+
+    expect(preview.languages.find(({ canonicalCode }) => canonicalCode === "nso-ZA")?.status).toBe("blocked");
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "language_not_in_workspace",
+        params: expect.objectContaining({ code: "nso-ZA", reason: "unsupported" }),
+      })
+    );
+  });
+
+  test("warns when updating the source text would make two options identical", () => {
+    const preview = previewOf(
+      readOf([
+        row("survey > elements[single] > choices[yes] > label", { en: { raw: "Yes" } }),
+        row("survey > elements[single] > choices[no] > label", { en: { raw: "Yes" } }),
+      ])
+    );
+
+    expect(preview.sourceChanges).toHaveLength(1);
+    expect(preview.issues).toContainEqual(
+      expect.objectContaining({
+        code: "duplicate_labels",
+        language: "default",
+        params: expect.objectContaining({ elementId: "single", source: 1 }),
+      })
     );
   });
 

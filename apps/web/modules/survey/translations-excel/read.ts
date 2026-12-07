@@ -70,20 +70,39 @@ const toIsoInstantOrEmpty = (text: string): string => {
   return Number.isNaN(time) ? "" : new Date(time).toISOString();
 };
 
-type TInfoRead = { info: TTranslationsInfo | null; issues: TTranslationsIssue[] };
+type TInfoRead = {
+  info: TTranslationsInfo | null;
+  issues: TTranslationsIssue[];
+  /** The `format` value when it is one this Formbricks does not read, otherwise `null`. */
+  unsupportedFormat: string | null;
+};
 
+const noInfo: TInfoRead = { info: null, issues: [], unsupportedFormat: null };
+
+/**
+ * The visible `Info` sheet, when the file still has one. It never refuses here: an unrelated workbook
+ * may carry a sheet called `Info` whose `format` row means something else, so the caller decides whether
+ * the workbook is a translations file at all. A sheet past the reader's limits is ignored, like a
+ * missing one: the visible headers are what the file is.
+ */
 const readInfo = (book: XLSX.WorkBook): TInfoRead => {
   const name = book.SheetNames.find(
     (candidate) => candidate.toLowerCase() === TRANSLATIONS_INFO_SHEET.toLowerCase()
   );
   const sheet = name === undefined ? undefined : book.Sheets[name];
-  if (!sheet) return { info: null, issues: [] };
+  if (!sheet) return noInfo;
 
-  const { rows } = readSheetText(sheet);
+  let rows: string[][];
+  try {
+    ({ rows } = readSheetText(sheet));
+  } catch {
+    return noInfo;
+  }
+
   const values = new Map<string, string[]>();
   for (const row of rows) {
     const label = row[0]?.trim();
-    if (!label) continue;
+    if (!label || values.has(label)) continue;
     values.set(
       label,
       row
@@ -108,12 +127,10 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
 
   const formatText = first("format");
   const format = formatText === "" ? null : Number.parseInt(formatText, 10);
-  if (format !== null && (!Number.isFinite(format) || format < 1 || format > TRANSLATIONS_FORMAT)) {
-    throw new TranslationsFileError(
-      "unsupported_version",
-      `The translations file is format ${formatText}; this Formbricks reads format ${TRANSLATIONS_FORMAT}`
-    );
-  }
+  const unsupportedFormat =
+    format !== null && (!Number.isFinite(format) || format < 1 || format > TRANSLATIONS_FORMAT)
+      ? formatText
+      : null;
 
   return {
     info: {
@@ -126,8 +143,15 @@ const readInfo = (book: XLSX.WorkBook): TInfoRead => {
       locale: first("locale"),
     },
     issues,
+    unsupportedFormat,
   };
 };
+
+/** What a warning may echo of a file value: its own text, bounded, since the file is not trusted. */
+const MAX_ECHOED_TEXT_CHARS = 200;
+
+const clipEcho = (text: string): string =>
+  text.length > MAX_ECHOED_TEXT_CHARS ? `${text.slice(0, MAX_ECHOED_TEXT_CHARS)}…` : text;
 
 const normalizeCode = (code: string): string | null => {
   if (code.trim().toLowerCase() === "default") return "default";
@@ -160,7 +184,7 @@ const readLanguageColumn = ({
     issues.push({
       code: "language_skipped",
       severity: "warning",
-      params: { header: text, reason: "unknown_code" },
+      params: { header: clipEcho(text), reason: "unknown_code" },
     });
     return null;
   }
@@ -176,7 +200,7 @@ const readLanguageColumn = ({
     issues.push({
       code: "language_skipped",
       severity: "warning",
-      params: { header: text, code: parsed.code, reason: "unknown_code" },
+      params: { header: clipEcho(text), code: parsed.code, reason: "unknown_code" },
     });
     return null;
   }
@@ -232,6 +256,12 @@ const readLanguageColumns = (header: string[], locatorColumn: number): TLanguage
 
 type TRowRead = { row: TTranslationsRow | null; chars: number };
 
+const tooLargeError = (): TranslationsFileError =>
+  new TranslationsFileError(
+    "too_large",
+    `The sheet's cells must not hold more than ${EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS} characters together`
+  );
+
 const readRow = ({
   sheet,
   index,
@@ -264,13 +294,18 @@ const readRow = ({
     return { row: null, chars };
   }
 
+  // The Locator column is read as well as the language cells: a cell can hold 32,767 characters, and an
+  // echo of it into every warning would otherwise be a response many times the file's size.
+  chars += rawLocator.length;
+  if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) throw tooLargeError();
+
   const locator = canonicalLocator(rawLocator);
   if (!locator) {
     issues.push({
       code: "locator_skipped",
       severity: "warning",
       row: sheetRow,
-      locator: rawLocator,
+      locator: clipEcho(rawLocator),
       params: { reason: "invalid" },
     });
     return { row: null, chars };
@@ -280,7 +315,7 @@ const readRow = ({
       code: "locator_skipped",
       severity: "warning",
       row: sheetRow,
-      locator,
+      locator: clipEcho(locator),
       params: { reason: "duplicate" },
     });
     return { row: null, chars };
@@ -291,12 +326,7 @@ const readRow = ({
   for (const { code, column } of languages) {
     const cell = cellAt(sheet.rows, index, column).trim();
     chars += cell.length;
-    if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) {
-      throw new TranslationsFileError(
-        "too_large",
-        `The sheet's cells must not hold more than ${EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS} characters together`
-      );
-    }
+    if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) throw tooLargeError();
     cells.set(code, cell);
   }
   if ([...cells.values()].every((cell) => cell === "")) return { row: null, chars };
@@ -311,7 +341,9 @@ const readRows = (
 ): TTranslationsRow[] => {
   const rows: TTranslationsRow[] = [];
   const seen = new Set<string>();
-  let chars = 0;
+  // The headers count against the same budget: they can be long, and warnings echo them.
+  let chars = (sheet.rows[sheet.headerIndex] ?? []).reduce((sum, cell) => sum + cell.trim().length, 0);
+  if (chars > EXCEL_EXPORT_IMPORT_MAX_TEXT_CHARS) throw tooLargeError();
   for (let index = sheet.headerIndex + 1; index < sheet.rows.length; index += 1) {
     const read = readRow({ sheet, index, languages, locatorColumn, seen, issues, chars });
     chars = read.chars;
@@ -335,6 +367,25 @@ const hasDefaultHeader = (sheet: TParsedSheet): boolean =>
   (sheet.rows[sheet.headerIndex] ?? []).some((cell) => hasDefaultMarker(cell));
 
 /**
+ * Whether a sheet called `Translations` is a broken translations workbook rather than another tool's
+ * tab of that name: it keeps the default marker the writer puts on the first language header. Its rows
+ * are read here only when no Locator-bearing sheet was found; a sheet past the limits is not ours.
+ */
+const namedSheetLooksTranslations = (book: XLSX.WorkBook): boolean => {
+  const name = book.SheetNames.find(
+    (candidate) => candidate.toLowerCase() === TRANSLATIONS_SHEET.toLowerCase()
+  );
+  const sheet = name === undefined ? undefined : book.Sheets[name];
+  if (!sheet) return false;
+  try {
+    const { rows } = readSheetText(sheet);
+    return rows.slice(0, 10).some((row) => row.some((cell) => hasDefaultMarker(cell)));
+  } catch {
+    return false;
+  }
+};
+
+/**
  * A `Locator` cell alone is not enough: a survey question can be called "Locator". A translations sheet
  * is named `Translations`, is named by an Info sheet whose kind is `translations`, or carries the default
  * marker on one of its language headers. This keeps a survey export from being read as a broken file.
@@ -352,10 +403,17 @@ const findTranslationsSheet = (
       ? namedCandidates
       : sheets.filter((sheet) => fromInfo || hasDefaultHeader(sheet));
   if (candidates.length === 0) {
-    // A sheet that names itself a translations file but has no Locator header gets the precise error,
-    // not the generic "not a translations file".
-    if (named || fromInfo) {
+    // A sheet the Info sheet names but the read could not find is a renamed or moved sheet, not a
+    // workbook that is no translations file. A sheet that only carries the name gets the precise
+    // error when it still looks like a translations file; another tool's tab of that name is not one.
+    if (named && namedSheetLooksTranslations(book)) {
       throw new TranslationsFileError("missing_locator", "The translations sheet has no Locator column");
+    }
+    if (fromInfo) {
+      throw new TranslationsFileError(
+        "missing_sheet",
+        "The translations sheet could not be found; keep its name or download the file again"
+      );
     }
     throw notTranslationsError(book, "The workbook is not a translations file");
   }
@@ -420,8 +478,16 @@ const compareInfoWithHeaders = (
  * this file, a missing/duplicated default, a duplicate language, an unsupported version, or no data.
  */
 export const translationsFromBook = (book: XLSX.WorkBook): TTranslationsRead => {
-  const { info, issues: infoIssues } = readInfo(book);
   const sheets = parseSheets(book);
+  const { info, issues: infoIssues, unsupportedFormat } = readInfo(book);
+  // A format from a newer Formbricks refuses only when something else already says this is that file:
+  // an unrelated workbook's `Info` sheet must not block its own import.
+  if (unsupportedFormat && (sheets.length > 0 || info?.kind === TRANSLATIONS_KIND)) {
+    throw new TranslationsFileError(
+      "unsupported_version",
+      `The translations file is format ${unsupportedFormat}; this Formbricks reads format ${TRANSLATIONS_FORMAT}`
+    );
+  }
   const { sheet, named, fromInfo } = findTranslationsSheet(book, sheets, info);
   const header = sheet.rows[sheet.headerIndex] ?? [];
   const locatorColumn = requireLocatorColumn(header, named, fromInfo);

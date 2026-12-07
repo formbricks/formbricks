@@ -83,6 +83,7 @@ export type TTranslationsFileReason =
   | "not_translations"
   | "survey_export"
   | "missing_locator"
+  | "missing_sheet"
   | "missing_default"
   | "duplicate_language"
   | "unsupported_version"

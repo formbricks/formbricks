@@ -38,6 +38,8 @@ interface TranslationsImportLoaderProps {
   workspaceLanguages: Language[];
   canManageWorkspace: boolean;
   onWorkspaceLanguageCreated: (language: Language) => void;
+  /** Lets the dialog hold its close paths while an Apply is in flight. */
+  onApplyingChange?: (applying: boolean) => void;
   onApply: (survey: TSurvey) => void;
 }
 
@@ -262,12 +264,14 @@ export const TranslationsImportLoader = ({
   workspaceLanguages,
   canManageWorkspace,
   onWorkspaceLanguageCreated,
+  onApplyingChange,
   onApply,
 }: Readonly<TranslationsImportLoaderProps>) => {
   const { t } = useTranslation();
   const [state, setState] = useState<TPreviewState>({ status: "loading" });
   const [includeSource, setIncludeSource] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
+  const isMounted = useRef(true);
   // The preview is built once, from the editor state the file was chosen in. Creating a workspace
   // language at Apply changes `workspaceLanguages`, which must not trigger a second upload.
   const contextAtUpload = useRef({
@@ -275,7 +279,16 @@ export const TranslationsImportLoader = ({
     persistedSurvey,
     workspaceLanguages,
     canManageWorkspace,
+    fallbackDefault: t("workspace.surveys.edit.please_specify"),
   });
+
+  useEffect(() => {
+    // StrictMode mounts, unmounts and mounts again in development; setting it here restores the flag.
+    isMounted.current = true;
+    return () => {
+      isMounted.current = false;
+    };
+  }, []);
 
   useEffect(() => {
     const context = contextAtUpload.current;
@@ -293,6 +306,7 @@ export const TranslationsImportLoader = ({
           read,
           workspaceLanguages: context.workspaceLanguages,
           canManageWorkspace: context.canManageWorkspace,
+          fallbackDefault: context.fallbackDefault,
         });
         setState({ status: "ready", preview });
       })
@@ -314,19 +328,27 @@ export const TranslationsImportLoader = ({
 
   const handleApply = async () => {
     if (state.status !== "ready") return;
+    // Apply against the survey the preview was built from: `change.path` is an index path, and the
+    // editor may have delivered a changed survey while the modal was open.
+    const context = contextAtUpload.current;
     setIsApplying(true);
+    onApplyingChange?.(true);
     try {
       const result = await applyTranslationsPreview({
-        localSurvey,
+        localSurvey: context.localSurvey,
         preview: state.preview,
         includeSource,
         createWorkspaceLanguage: async (code) => {
-          const created = await createLanguage(localSurvey.workspaceId, { code, alias: null });
-          const language: Language = { ...reviveTimestamps(created), workspaceId: localSurvey.workspaceId };
+          const created = await createLanguage(context.localSurvey.workspaceId, { code, alias: null });
+          const language: Language = {
+            ...reviveTimestamps(created),
+            workspaceId: context.localSurvey.workspaceId,
+          };
           onWorkspaceLanguageCreated(language);
           return language;
         },
       });
+      if (!isMounted.current) return;
       onApply(result.survey);
       setOpen(false);
 
@@ -351,9 +373,11 @@ export const TranslationsImportLoader = ({
         );
       }
     } catch (error) {
+      if (!isMounted.current) return;
       toast.error(getV3ApiErrorMessage(error, t("workspace.surveys.translations.import.apply_failed")));
     } finally {
       setIsApplying(false);
+      onApplyingChange?.(false);
     }
   };
 

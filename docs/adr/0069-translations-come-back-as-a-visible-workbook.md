@@ -17,7 +17,7 @@ A language column that is not on the survey adds the language, enabled; when the
 ## Consequences
 
 - The survey import rejects a translations workbook with a message pointing at the Languages card, and the translations upload rejects a survey export; neither spends an AI call on the other's file.
-- New languages are enabled, so a partially filled new language blocks Save until every required text has a translation; the preview says so. Draft autosave can still store the partial draft.
+- New languages are enabled, so a partially filled new language blocks publishing until every required text has a translation; the preview says so. Draft autosave can still store the partial draft.
 - Creating a workspace language at Apply is persisted even if the user discards the survey edits; the preview names that side effect.
 - The file is bounded by the import limits (15 MiB, 5,000 rows × 100 columns, 32,767 characters a cell), and the workbook's cells are text cells, never formulas.
 - The `Locator` grammar and the `Info` sheet layout are versioned with the file; a newer format is refused with an update message rather than read as another layout.

@@ -56,10 +56,15 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
     case "link_stripped":
       return t("workspace.surveys.translations.import.issues.link_stripped", { row, language });
     case "duplicate_labels":
-      return t("workspace.surveys.translations.import.issues.duplicate_labels", {
-        element: String(params.elementId ?? ""),
-        language,
-      });
+      return params.source
+        ? t("workspace.surveys.translations.import.issues.duplicate_labels_source", {
+            element: String(params.elementId ?? ""),
+            language,
+          })
+        : t("workspace.surveys.translations.import.issues.duplicate_labels", {
+            element: String(params.elementId ?? ""),
+            language,
+          });
     case "info_mismatch":
       return t("workspace.surveys.translations.import.issues.info_mismatch", {
         field: String(params.field ?? ""),
@@ -74,10 +79,22 @@ export const getTranslationsIssueLine = (issue: TTranslationsIssue, t: TFunction
       return t("workspace.surveys.translations.import.issues.language_added_to_workspace", {
         code: String(params.code ?? language),
       });
-    case "language_not_in_workspace":
+    case "language_not_in_workspace": {
+      const reason = String(params.reason ?? "missing");
+      if (reason === "create_failed") {
+        return t("workspace.surveys.translations.import.issues.language_create_failed", {
+          code: String(params.code ?? language),
+        });
+      }
+      if (reason === "unsupported") {
+        return t("workspace.surveys.translations.import.issues.language_not_supported", {
+          code: String(params.code ?? language),
+        });
+      }
       return t("workspace.surveys.translations.import.issues.language_not_in_workspace", {
         code: String(params.code ?? language),
       });
+    }
     case "removed_language":
       return t("workspace.surveys.translations.import.issues.removed_language", {
         code: String(params.code ?? language),

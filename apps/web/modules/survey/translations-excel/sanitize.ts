@@ -1,28 +1,133 @@
 import DOMPurify from "isomorphic-dompurify";
-import { FOLLOW_UP_BODY_SANITIZE_CONFIG } from "@/modules/survey/follow-ups/lib/sanitize-follow-up-body";
+import { SURVEY_HTML_SANITIZE_CONFIG } from "@formbricks/survey-ui/sanitize";
 import { sanitizeText } from "@/modules/survey/import/core/sanitize-text";
-import type { TTranslationsIssue } from "./types";
+import type { TTranslationsIssue, TTranslationsIssueCode } from "./types";
 
 /**
  * Sanitizing one translations cell (ENG-4009). Rich-text cells are stored HTML from outside Formbricks,
- * so they go through the import lane's storage allowlist, the same one a Qualtrics headline uses; plain
- * fields are neutralized so a value like `<img onerror=…>` shows as typed and never becomes markup.
+ * so they go through the same allowlist the survey renderer applies (`SURVEY_HTML_SANITIZE_CONFIG`), not
+ * the narrower follow-up-email allowlist: a translator's underline, highlight, heading or `mailto:` link
+ * must survive. Plain fields are neutralized so a value like `<img onerror=…>` shows as typed.
  *
- * The renderer still sanitizes with its own allowlist when the survey is shown; this pass is what keeps
- * unsafe markup out of the stored survey.
+ * What the allowlist removes is read from DOMPurify and reported as a warning, so the preview can flag the
+ * row instead of silently changing the translator's formatting.
  */
 
+const ACTIVE_TAGS = new Set([
+  "script",
+  "iframe",
+  "frame",
+  "frameset",
+  "object",
+  "embed",
+  "applet",
+  "noscript",
+  "form",
+  "input",
+  "button",
+  "textarea",
+  "select",
+  "template",
+  "style",
+]);
+const MEDIA_TAGS = new Set([
+  "img",
+  "image",
+  "picture",
+  "svg",
+  "video",
+  "audio",
+  "source",
+  "track",
+  "canvas",
+  "map",
+  "area",
+]);
+const STRUCTURAL_TAGS = new Set(["body", "html", "head"]);
+const HAS_LINK = /<a[\s>]/i;
+const STYLE_ATTRIBUTE = /\sstyle\s*=/i;
+
 const NO_LINKS_CONFIG = {
-  ...FOLLOW_UP_BODY_SANITIZE_CONFIG,
-  ALLOWED_TAGS: FOLLOW_UP_BODY_SANITIZE_CONFIG.ALLOWED_TAGS.filter((tag) => tag !== "a"),
-  ALLOWED_ATTR: FOLLOW_UP_BODY_SANITIZE_CONFIG.ALLOWED_ATTR.filter(
+  ...SURVEY_HTML_SANITIZE_CONFIG,
+  ALLOWED_TAGS: SURVEY_HTML_SANITIZE_CONFIG.ALLOWED_TAGS.filter((tag) => tag !== "a"),
+  ALLOWED_ATTR: SURVEY_HTML_SANITIZE_CONFIG.ALLOWED_ATTR.filter(
     (attribute) => attribute !== "href" && attribute !== "target"
   ),
 };
 
-const HAS_LINK = /<a[\s>]/i;
-
 export type TSanitizedTranslationCell = { tooLong: true } | { value: string; issues: TTranslationsIssue[] };
+
+const warning = (code: TTranslationsIssueCode, params?: TTranslationsIssue["params"]) => ({
+  code,
+  severity: "warning" as const,
+  params,
+});
+
+const elementIssue = (element: Node): TTranslationsIssue | null => {
+  const tag = element.nodeName.toLowerCase();
+  if (STRUCTURAL_TAGS.has(tag)) return null;
+  if (ACTIVE_TAGS.has(tag)) return warning("script_stripped", { element: tag });
+  return warning("formatting_stripped", { element: MEDIA_TAGS.has(tag) ? "image" : "formatting" });
+};
+
+const attributeIssue = (name: string): TTranslationsIssue =>
+  name === "href"
+    ? warning("link_stripped", { attribute: name })
+    : warning("formatting_stripped", { attribute: name });
+
+type TRemovedEntry = (typeof DOMPurify.removed)[number];
+
+const removedIssue = (entry: TRemovedEntry): TTranslationsIssue | null => {
+  if ("element" in entry && entry.element) return elementIssue(entry.element);
+  if ("attribute" in entry && entry.attribute) return attributeIssue(entry.attribute.name.toLowerCase());
+  return null;
+};
+
+const richTextIssues = (raw: string): TTranslationsIssue[] => {
+  const issues = new Map<TTranslationsIssueCode, TTranslationsIssue>();
+  if (STYLE_ATTRIBUTE.test(raw)) {
+    issues.set("formatting_stripped", warning("formatting_stripped", { element: "style" }));
+  }
+  for (const entry of DOMPurify.removed) {
+    const issue = removedIssue(entry);
+    if (issue) issues.set(issue.code, issue);
+  }
+  return [...issues.values()];
+};
+
+const sanitizeRichTextCell = (
+  raw: string,
+  allowExternalUrls: boolean
+): { value: string; issues: TTranslationsIssue[] } => {
+  // The survey renderer's allowlist, applied directly so DOMPurify's `removed` list names what it took
+  // out. The renderer runs the same pass again at render time.
+  let value = DOMPurify.sanitize(raw, SURVEY_HTML_SANITIZE_CONFIG);
+  const issues = richTextIssues(raw);
+  if (!allowExternalUrls && HAS_LINK.test(value)) {
+    value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
+    issues.push(warning("link_stripped", { reason: "external_urls_not_allowed" }));
+  }
+  return { value, issues };
+};
+
+const sanitizePlainTextCell = (
+  raw: string
+): { tooLong: true } | { value: string; issues: TTranslationsIssue[] } => {
+  const result = sanitizeText(raw, "plain");
+  if (result.tooLong) return { tooLong: true };
+  const issues: TTranslationsIssue[] = [];
+  if (result.escaped) issues.push(warning("markup_escaped"));
+  for (const dropped of result.dropped) {
+    issues.push(
+      dropped === "script_dropped"
+        ? warning("script_stripped", { element: "script" })
+        : warning("formatting_stripped", {
+            element: dropped === "image_dropped" ? "image" : "formatting",
+          })
+    );
+  }
+  return { value: result.text, issues };
+};
 
 export const sanitizeTranslationCell = ({
   raw,
@@ -33,28 +138,7 @@ export const sanitizeTranslationCell = ({
   isRichText: boolean;
   allowExternalUrls: boolean;
 }): TSanitizedTranslationCell => {
-  const result = sanitizeText(raw, isRichText ? "rich" : "plain");
-  if (result.tooLong) return { tooLong: true };
-
-  const issues: TTranslationsIssue[] = [];
-  if (result.escaped) issues.push({ code: "markup_escaped", severity: "info" });
-  for (const dropped of result.dropped) {
-    if (dropped === "script_dropped") {
-      issues.push({ code: "script_stripped", severity: "info" });
-    } else if (dropped === "image_dropped") {
-      issues.push({ code: "formatting_stripped", severity: "info", params: { element: "image" } });
-    } else {
-      issues.push({ code: "formatting_stripped", severity: "info", params: { element: "formatting" } });
-    }
-  }
-
-  let value = result.text;
-  // Without the plan's external-URL permission, the editor's save refuses a new link. Strip it here and
-  // tell the user, rather than applying a cell that makes the whole Save fail later.
-  if (isRichText && !allowExternalUrls && HAS_LINK.test(value)) {
-    value = DOMPurify.sanitize(value, NO_LINKS_CONFIG);
-    issues.push({ code: "link_stripped", severity: "info" });
-  }
-
-  return { value, issues };
+  const sanitized = isRichText ? sanitizeRichTextCell(raw, allowExternalUrls) : sanitizePlainTextCell(raw);
+  if ("tooLong" in sanitized) return { tooLong: true };
+  return { value: sanitized.value, issues: sanitized.issues };
 };

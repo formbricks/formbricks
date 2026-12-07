@@ -123,6 +123,112 @@ describe("previewTranslationsOperation", () => {
     );
   });
 
+  test("keeps the survey allow-list's formatting and mail links, and strips only what it refuses", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > welcomeCard > subheader");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    rows[open][de] = '<p>Lies die <u>Bedingungen</u> <a href="mailto:hi@example.com">Mail</a></p>';
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string; cells: Record<string, { raw: string; value?: string }> }[];
+      issues: { code: string; locator?: string }[];
+    };
+    const cell = data.rows.find((row) => row.locator === "survey > welcomeCard > subheader")?.cells.de;
+    // Sanitizing kept the cell byte for byte, so the route returned no `value` at all.
+    expect(cell?.value).toBeUndefined();
+    expect(cell?.raw).toContain("<u>");
+    expect(cell?.raw).toContain("mailto:hi@example.com");
+    expect(data.issues).not.toContainEqual(
+      expect.objectContaining({ code: "formatting_stripped", locator: "survey > welcomeCard > subheader" })
+    );
+  });
+
+  test("strips links when the plan disallows external URLs but keeps the other formatting", async () => {
+    mocks.getExternalUrlsPermission.mockResolvedValue(false);
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > welcomeCard > subheader");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    rows[open][de] = '<p><u>Bold</u> <a href="https://example.com">link</a></p>';
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string; cells: Record<string, { raw: string; value?: string }> }[];
+      issues: { code: string; locator?: string; severity?: string }[];
+    };
+    const cell = data.rows.find((row) => row.locator === "survey > welcomeCard > subheader")?.cells.de;
+    expect(cell?.value).toContain("<u>");
+    expect(cell?.value).not.toContain("<a");
+    expect(data.issues).toContainEqual(
+      expect.objectContaining({
+        code: "link_stripped",
+        severity: "warning",
+        locator: "survey > welcomeCard > subheader",
+      })
+    );
+  });
+
+  test("neutralizes markup in a plain field and flags it", async () => {
+    const bytes = writeTranslationsWorkbook({ survey: SURVEY, t, locale: "en-US" });
+    const book = (await import("xlsx")).read(bytes, { type: "array" });
+    const rows = (await import("xlsx")).utils.sheet_to_json<string[]>(book.Sheets[TRANSLATIONS_SHEET], {
+      header: 1,
+      raw: false,
+      defval: "",
+    });
+    const header = rows[0] ?? [];
+    const de = header.findIndex((cell) => cell.includes("German"));
+    const open = rows.findIndex((row) => row[0] === "survey > elements[open] > placeholder");
+    if (open < 0 || de < 0) throw new Error("fixture row missing");
+    rows[open][de] = 'Type <img src=x onerror="alert(1)">';
+    book.Sheets[TRANSLATIONS_SHEET] = (await import("xlsx")).utils.aoa_to_sheet(rows);
+    const edited = new Uint8Array(
+      (await import("xlsx")).write(book, { type: "array", bookType: "xlsx", bookSST: true })
+    );
+
+    const response = await run(fileOf(edited));
+    expect(response.status).toBe(200);
+    const data = (await jsonOf(response)).data as {
+      rows: { locator: string; cells: Record<string, { raw: string; value?: string }> }[];
+      issues: { code: string; locator?: string }[];
+    };
+    const cell = data.rows.find((row) => row.locator === "survey > elements[open] > placeholder")?.cells.de;
+    expect(cell?.value).toBe("Type");
+    expect(data.issues).toContainEqual(
+      expect.objectContaining({
+        code: "formatting_stripped",
+        severity: "warning",
+        locator: "survey > elements[open] > placeholder",
+      })
+    );
+  });
+
   test("refuses a survey Excel export with a specific message", async () => {
     const response = await run(fileOf(writeExcelExport({ survey: SURVEY, t, locale: "en-US" })));
 

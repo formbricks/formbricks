@@ -27,6 +27,9 @@ import { type TZipArchive, openZipArchive } from "@/modules/survey/import/core/z
 /** Column letters by zero-based index, as far as the meta sheet's cells reach. */
 const COLUMNS = "ABC";
 
+/** How far down a sheet the translations header markers are looked for. */
+const TRANSLATIONS_HEADER_ROWS = 20;
+
 const RELATIONSHIPS_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const OFFICE_DOCUMENT_TYPE = `${RELATIONSHIPS_NS}/officeDocument`;
 const SHARED_STRINGS_TYPE = `${RELATIONSHIPS_NS}/sharedStrings`;
@@ -74,12 +77,26 @@ const itemText = (item: Element): string =>
     .map((text) => text.textContent ?? "")
     .join("");
 
-/** The meta sheet's cells by reference (`A1`), as text; shared strings read only when a cell needs them. */
-const readCells = (sheet: Document, sharedStrings: () => string[]): Map<string, string> => {
+/** A cell reference's row number (`BC12` → `12`), zero-based: what `maxRow` filters on. */
+const rowOfReference = (reference: string): number => {
+  const digits = reference.match(/\d+$/)?.[0];
+  return digits ? Number(digits) - 1 : Number.POSITIVE_INFINITY;
+};
+
+/**
+ * A sheet's cells by reference (`A1`), as text; shared strings read only when a cell needs them. `maxRow`
+ * bounds the cells collected: the translations markers live in the header, and a large workbook's sheet
+ * must not be walked cell by cell just to tell what it is.
+ */
+const readCells = (
+  sheet: Document,
+  sharedStrings: () => string[],
+  maxRow = Number.POSITIVE_INFINITY
+): Map<string, string> => {
   const cells = new Map<string, string>();
   for (const cell of elements(sheet, "c")) {
     const reference = cell.getAttribute("r");
-    if (!reference) continue;
+    if (!reference || rowOfReference(reference) > maxRow) continue;
     const type = cell.getAttribute("t");
     const value = elements(cell, "v")[0]?.textContent ?? "";
     if (type === "s") {
@@ -106,7 +123,7 @@ export type TExcelExportFileKind = "export" | "earlier_export" | "translations" 
 const isEarlierExportMeta = (cellAt: (row: number, column: number) => string): boolean =>
   cellAt(0, 0) === EXCEL_EXPORT_META_SURVEY_ID && cellAt(2, 0) === EXCEL_EXPORT_META_FORMAT;
 
-type TCellsOfSheet = (sheet: Element) => Map<string, string> | null;
+type TCellsOfSheet = (sheet: Element, maxRow?: number) => Map<string, string> | null;
 
 /** Whether a workbook's Info sheet names this file's kind as translations. */
 const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
@@ -119,7 +136,7 @@ const infoSaysTranslations = (sheets: Element[], cellsOfSheet: TCellsOfSheet): b
 
 /** Whether a sheet carries the translations markers: a Locator header and a default-marked language. */
 const sheetHasTranslationsMarkers = (sheet: Element, cellsOfSheet: TCellsOfSheet): boolean => {
-  const cells = cellsOfSheet(sheet);
+  const cells = cellsOfSheet(sheet, TRANSLATIONS_HEADER_ROWS);
   if (!cells) return false;
   const values = [...cells.values()].map((value) => value.trim());
   const hasLocator = values.some((value) => value.toLowerCase() === "locator");
@@ -128,13 +145,16 @@ const sheetHasTranslationsMarkers = (sheet: Element, cellsOfSheet: TCellsOfSheet
 };
 
 /**
- * A translations workbook (ENG-4009) has no `formbricks` meta sheet; tell it by its visible markers. A
- * survey export has the meta sheet and is never passed here, so a question called "Locator" cannot
- * misclassify it.
+ * A translations workbook (ENG-4009) has no `formbricks` meta sheet; tell it by the Info sheet's kind or
+ * the first sheet's header markers. A survey export has the meta sheet and is never passed here, so a
+ * question called "Locator" cannot misclassify it. Only those two sheets are read, and only their first
+ * rows: the file may be a large questionnaire, and this hint must not walk it cell by cell.
  */
-const isTranslationsArchive = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean =>
-  infoSaysTranslations(sheets, cellsOfSheet) ||
-  sheets.some((sheet) => sheetHasTranslationsMarkers(sheet, cellsOfSheet));
+const isTranslationsArchive = (sheets: Element[], cellsOfSheet: TCellsOfSheet): boolean => {
+  if (infoSaysTranslations(sheets, cellsOfSheet)) return true;
+  const first = sheets[0];
+  return first ? sheetHasTranslationsMarkers(first, cellsOfSheet) : false;
+};
 
 /** What an opened archive is laid out as; see `TExcelExportFileKind`. */
 export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFileKind => {
@@ -154,11 +174,11 @@ export const getExcelExportArchiveKind = (archive: TZipArchive): TExcelExportFil
     return sharedStrings;
   };
 
-  const cellsOfSheet = (sheet: Element): Map<string, string> | null => {
+  const cellsOfSheet = (sheet: Element, maxRow?: number): Map<string, string> | null => {
     const relationshipId = sheet.getAttributeNS(RELATIONSHIPS_NS, "id");
     const part = relationshipId ? relationships.byId(relationshipId) : null;
     const document = part ? parseXml(archive, part) : null;
-    return document ? readCells(document, sharedStringsOf) : null;
+    return document ? readCells(document, sharedStringsOf, maxRow) : null;
   };
 
   const hasMetaSheet = sheets.some((sheet) => sheet.getAttribute("name") === EXCEL_EXPORT_META_SHEET);

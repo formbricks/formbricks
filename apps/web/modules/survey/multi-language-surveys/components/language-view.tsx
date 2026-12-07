@@ -442,6 +442,12 @@ export const LanguageView = ({
                   variant="secondary"
                   size="sm"
                   onClick={() => void handleDownloadTranslations()}
+                  disabled={!defaultLanguage}
+                  title={
+                    defaultLanguage
+                      ? undefined
+                      : t("workspace.surveys.translations.import.choose_default_language")
+                  }
                   data-testid="download-translations">
                   <DownloadIcon className="mr-1 size-4" aria-hidden />
                   {t("workspace.surveys.edit.download_translations")}

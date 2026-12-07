@@ -4,7 +4,7 @@ import { EVERY_TEXT_SURVEY } from "@/modules/survey/lib/__fixtures__/every-text-
 import { createIcuTranslate } from "../excel-export/__fixtures__/translate";
 import { writeExcelExport } from "../excel-export/write";
 import { TRANSLATIONS_INFO_SHEET, TRANSLATIONS_SHEET } from "./format";
-import { translationsFromBook } from "./read";
+import { readTranslationsBook, translationsFromBook } from "./read";
 import { type TTranslationsFileReason, TranslationsFileError } from "./types";
 import { writeTranslationsWorkbook } from "./write";
 
@@ -220,6 +220,16 @@ describe("translationsFromBook", () => {
     );
   });
 
+  test("refuses a format from a newer Formbricks", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
+      const row = rows.find(([label]) => label === "format");
+      if (row) row[1] = "99";
+      return rows;
+    });
+
+    expect(refusalOf(bytes)).toBe("unsupported_version");
+  });
+
   test("reports an Info default that differs from the visible header, keeping the header", () => {
     const bytes = editSheet(exportBytes(), TRANSLATIONS_INFO_SHEET, (rows) => {
       const row = rows.find(([label]) => label === "default");
@@ -235,5 +245,52 @@ describe("translationsFromBook", () => {
         params: expect.objectContaining({ field: "default" }),
       })
     );
+  });
+
+  test("leaves another tool's Translations tab and Info format row to the document import", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Name", "Value"]]), "Translations");
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["format", "12"]]), "Info");
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(readTranslationsBook(readBack(bytes))).toEqual({
+      status: "not_translations",
+      reason: "not_translations",
+    });
+  });
+
+  test("asks for the sheet when Info names translations but no parsed sheet has a Locator", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["kind", "translations"],
+        ["format", "1"],
+      ]),
+      "Info"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(readTranslationsBook(readBack(bytes))).toEqual({ status: "invalid", reason: "missing_sheet" });
+  });
+
+  test("truncates a locator echoed into a warning", () => {
+    const bytes = editSheet(exportBytes(), TRANSLATIONS_SHEET, (rows) => {
+      if (rows[1]) rows[1][0] = "x".repeat(500);
+      return rows;
+    });
+    const read = translationsFromBook(readBack(bytes));
+
+    const issue = read.issues.find(
+      ({ code, params }) => code === "locator_skipped" && params?.reason === "invalid"
+    );
+    expect(issue?.locator).toHaveLength(201);
+    expect(issue?.locator?.endsWith("…")).toBe(true);
   });
 });

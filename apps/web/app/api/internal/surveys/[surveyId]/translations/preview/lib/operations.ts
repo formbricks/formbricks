@@ -14,16 +14,20 @@ import { AVAILABLE_LOCALES, DEFAULT_LOCALE } from "@/lib/constants";
 import { toDisplayFileName } from "@/lib/utils/display-file-name";
 import { getTranslate } from "@/lingodotdev/server";
 import { toRefusalResponse } from "@/modules/survey/import/core/errors";
+import { createSlicer } from "@/modules/survey/import/core/event-loop";
 import { openSurveyFileUpload } from "@/modules/survey/import/core/open-file-upload";
 import { readingOrThrow } from "@/modules/survey/import/core/read-upload";
 import { readSurveyImportUploadAs } from "@/modules/survey/import/core/upload-thread";
 import { documentLimitExceeded } from "@/modules/survey/import/document/errors";
+import { SURVEY_IMPORT_DEADLINE_MS } from "@/modules/survey/import/limits";
 import { getExternalUrlsPermission } from "@/modules/survey/lib/permission";
 import { isRichTextLocator } from "@/modules/survey/translations-excel/locator";
 import { sanitizeTranslationCell } from "@/modules/survey/translations-excel/sanitize";
 import type {
   TTranslationsFileReason,
+  TTranslationsIssue,
   TTranslationsPreviewRead,
+  TTranslationsRead,
   TTranslationsSanitizedRow,
 } from "@/modules/survey/translations-excel/types";
 
@@ -37,6 +41,8 @@ const INVALID_FILE_MESSAGES: Record<
     "The file has no default-language column. Mark one language header with “— default” and try again.",
   duplicate_language: "The file has more than one column for the same language. Keep one and try again.",
   missing_locator: "The file has no Locator column. Download the translations file again.",
+  missing_sheet:
+    "The file's translations sheet could not be found. Keep the sheet name or download the file again.",
   unsupported_version:
     "This translations file was made by a newer Formbricks. Update Formbricks and export it again.",
   no_data: "The file has no translation rows.",
@@ -55,6 +61,51 @@ const invalidFile = (requestId: string, instance: string, reason: TTranslationsF
       invalid_params: [{ name: "file", reason: "The file is not a valid translations workbook." }],
     }
   );
+
+/**
+ * Sanitize every cell of a parsed workbook. DOMPurify is synchronous and costs about a fifth of a
+ * millisecond per cell; a file at the limits can hold a quarter of a million cells. Yield between slices
+ * and stop at the import's deadline, so one upload cannot hold the pod's event loop or a concurrency slot
+ * for an unbounded time.
+ */
+const sanitizeReadRows = async ({
+  read,
+  allowExternalUrls,
+  signal,
+}: {
+  read: TTranslationsRead;
+  allowExternalUrls: boolean;
+  signal: AbortSignal;
+}): Promise<{ rows: TTranslationsSanitizedRow[]; issues: TTranslationsIssue[] }> => {
+  const issues = [...read.issues];
+  const rows: TTranslationsSanitizedRow[] = [];
+  const slice = createSlicer(signal);
+  const deadline = performance.now() + SURVEY_IMPORT_DEADLINE_MS;
+  for (const row of read.rows) {
+    await slice();
+    if (performance.now() > deadline) {
+      throw documentLimitExceeded("text_size", "file", "Reading the file's cells took too long.");
+    }
+    const cells: TTranslationsSanitizedRow["cells"] = {};
+    const isRichText = isRichTextLocator(row.locator);
+    for (const [code, raw] of row.cells) {
+      const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
+      if ("tooLong" in sanitized) {
+        throw documentLimitExceeded(
+          "text_size",
+          "file",
+          "A translation cell holds more text than a survey can store."
+        );
+      }
+      cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
+      for (const issue of sanitized.issues) {
+        issues.push({ ...issue, row: row.row, locator: row.locator, language: code });
+      }
+    }
+    rows.push({ row: row.row, locator: row.locator, cells });
+  }
+  return { rows, issues };
+};
 
 /**
  * `POST /api/internal/surveys/{surveyId}/translations/preview` (ENG-4009): parse one translations
@@ -134,25 +185,10 @@ export async function previewTranslationsOperation({
       const allowExternalUrls = await getExternalUrlsPermission(authResult.organizationId);
       const fileLocale = AVAILABLE_LOCALES.find((locale) => locale === read.info?.locale) ?? DEFAULT_LOCALE;
       const truncatedSuffix = (await getTranslate(fileLocale))("workspace.surveys.export.excel.truncated");
-      const issues = [...read.issues];
-      const rows: TTranslationsSanitizedRow[] = read.rows.map((row) => {
-        const cells: TTranslationsSanitizedRow["cells"] = {};
-        const isRichText = isRichTextLocator(row.locator);
-        for (const [code, raw] of row.cells) {
-          const sanitized = sanitizeTranslationCell({ raw, isRichText, allowExternalUrls });
-          if ("tooLong" in sanitized) {
-            throw documentLimitExceeded(
-              "text_size",
-              "file",
-              "A translation cell holds more text than a survey can store."
-            );
-          }
-          cells[code] = sanitized.value === raw ? { raw } : { raw, value: sanitized.value };
-          for (const issue of sanitized.issues) {
-            issues.push({ ...issue, row: row.row, locator: row.locator, language: code });
-          }
-        }
-        return { row: row.row, locator: row.locator, cells };
+      const { rows, issues } = await sanitizeReadRows({
+        read,
+        allowExternalUrls,
+        signal: req.signal,
       });
 
       const preview: TTranslationsPreviewRead = {
