@@ -5,6 +5,7 @@ import { InvalidInputError, ValidationError } from "@formbricks/types/errors";
 import type { TBaseFilters, TSegmentCreateInput } from "@formbricks/types/segment";
 import { createWorkspaceWithContactDirectory } from "@/integration/contact-directory-fixture";
 import { resetDb } from "@/integration/reset-db";
+import { ContactDirectoryMissingError } from "@/modules/ee/contacts/lib/contact-directory";
 import { createSegment, updateSegment } from "@/modules/ee/contacts/segments/lib/segments";
 
 /**
@@ -27,6 +28,7 @@ const attributeFilters = (value: string): TBaseFilters => [
   },
 ];
 
+let organizationId: string;
 let workspaceId: string;
 let directoryId: string;
 let victimSurveyId: string;
@@ -59,6 +61,7 @@ const VICTIM_FILTERS = attributeFilters("victim@example.com");
 beforeEach(async () => {
   await resetDb();
   const organization = await prisma.organization.create({ data: { name: "ENG-6956 Org" } });
+  organizationId = organization.id;
   // Segments belong to the workspace's contact directory (ENG-7496).
   ({ workspaceId, directoryId } = await createWorkspaceWithContactDirectory(
     organization.id,
@@ -194,6 +197,29 @@ describe("shared segment titles (ENG-6956)", () => {
 
     expect(fromSegmentsPage).toMatchObject({ title: "Power users", isPrivate: false, surveys: [] });
     expect(fromSurvey).toMatchObject({ title: "Loyal users", isPrivate: false, surveys: [attackerSurveyId] });
+  });
+
+  test("writes nothing when the workspace left the directory the guard checked (ENG-7756)", async () => {
+    // Another directory of the same organization, so every id below is a real directory of a real
+    // workspace: the refusal comes from the lock, not from a malformed id.
+    const { directoryId: otherDirectoryId } = await createWorkspaceWithContactDirectory(
+      organizationId,
+      "ENG-7756 Other"
+    );
+
+    await expect(
+      createSegment(sharedInput("Power users", "", "power@example.com"), {
+        expectedDirectoryId: otherDirectoryId,
+      })
+    ).rejects.toBeInstanceOf(ContactDirectoryMissingError);
+    await expect(
+      createSegment(privateInput(attackerSurveyId, attackerSurveyId, "own@example.com"), {
+        expectedDirectoryId: otherDirectoryId,
+      })
+    ).rejects.toBeInstanceOf(ContactDirectoryMissingError);
+
+    expect(await prisma.segment.count({ where: { workspaceId } })).toBe(1); // The victim's, from setup.
+    expect(await prisma.segment.count({ where: { workspaceId, title: "Power users" } })).toBe(0);
   });
 
   test("a shared segment cannot be renamed to a survey's id, but can be renamed otherwise", async () => {
