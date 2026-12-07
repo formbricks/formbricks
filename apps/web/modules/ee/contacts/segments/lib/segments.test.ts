@@ -376,12 +376,12 @@ describe("Segment Service Tests", () => {
       });
     });
 
-    test("answers none for a workspace with no directory, and when no segment exists yet", async () => {
+    test("answers none when the survey has no private segment yet", async () => {
       vi.mocked(prisma.segment.findUnique).mockResolvedValue(null);
 
-      await expect(getPrivateSegmentFilters(workspaceId, null, surveyId)).resolves.toEqual([]);
+      await expect(getPrivateSegmentFilters(workspaceId, directoryId, surveyId)).resolves.toEqual([]);
       expect(prisma.segment.findUnique).toHaveBeenCalledWith({
-        where: { workspaceId_title: { workspaceId, title: surveyId } },
+        where: { directoryId_title: { directoryId, title: surveyId } },
         select: { filters: true },
       });
     });
@@ -790,6 +790,43 @@ describe("Segment Service Tests", () => {
       // A clash aborts the transaction it happened in, so the retry runs in a new one: a retry inside the
       // same transaction would leave the second statement to fail on a real database.
       expect(prisma.$transaction).toHaveBeenCalledTimes(2);
+    });
+
+    // ENG-7756: the guard checked the new tree against the stored one, so the write lands only while that
+    // tree is still stored. A concurrent write that removed a reference is a conflict, not an overwrite.
+    test("lands a checked private upsert only while the tree it was checked against is stored", async () => {
+      const stored = [{ id: "stored", connector: null, resource: [] }];
+      vi.mocked(prisma.segment.upsert).mockResolvedValue({ ...mockSegmentPrisma, isPrivate: true });
+
+      await createSegment(
+        { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+        { expectedDirectoryId: directoryId, expectedFilters: stored }
+      );
+
+      expect(prisma.segment.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ filters: { equals: stored } }),
+        })
+      );
+    });
+
+    test("answers a conflict, without retrying, when that tree changed meanwhile", async () => {
+      const clash = new Prisma.PrismaClientKnownRequestError("Unique constraint failed", {
+        code: "P2002",
+        clientVersion: "test",
+      });
+      // The update branch missed (the stored tree changed), so the create clashed on the title.
+      vi.mocked(prisma.segment.upsert).mockRejectedValueOnce(clash).mockRejectedValueOnce(clash);
+
+      await expect(
+        createSegment(
+          { ...mockSegmentCreateInput, title: surveyId, isPrivate: true, surveyId },
+          { expectedDirectoryId: directoryId, expectedFilters: [{ id: "checked" }] }
+        )
+      ).rejects.toBeInstanceOf(SegmentSurveysChangedError);
+
+      // One attempt: a retry would meet the same tree.
+      expect(prisma.segment.upsert).toHaveBeenCalledTimes(1);
     });
 
     test("should refuse a private upsert whose title a shared segment holds (the clash persists)", async () => {

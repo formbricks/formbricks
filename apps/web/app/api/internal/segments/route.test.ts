@@ -454,6 +454,20 @@ describe("POST /api/internal/segments", () => {
       WORKSPACE_ID,
       DIRECTORY_ID
     );
+    // And the write lands only while that tree is still stored.
+    expect(mocks.createSegment).toHaveBeenCalledWith(
+      { ...createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }) },
+      { expectedDirectoryId: DIRECTORY_ID, expectedFilters: stored }
+    );
+  });
+
+  test("answers a conflict when the stored tree changed since the check", async () => {
+    mocks.createSegment.mockRejectedValueOnce(new SegmentSurveysChangedError());
+
+    const response = await create(createBody({ isPrivate: true, title: SURVEY_ID, surveyId: SURVEY_ID }));
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).detail).toBe("The segment changed while saving. Reload and try again.");
   });
 
   // The baseline is only sound while the create is pinned to its directory. A workspace with none may be
@@ -506,7 +520,8 @@ describe("POST /api/internal/segments", () => {
     expect((await create(body)).status).toBe(201);
     expect(mocks.createSegment).toHaveBeenCalledWith(
       { ...body, isPrivate: true },
-      { expectedDirectoryId: DIRECTORY_ID }
+      // No private segment yet: the stored-tree baseline is empty, and the upsert lands only while it is.
+      { expectedDirectoryId: DIRECTORY_ID, expectedFilters: [] }
     );
   });
 

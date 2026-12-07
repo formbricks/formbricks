@@ -1,7 +1,12 @@
 import "server-only";
 import { isDeepStrictEqual } from "node:util";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
-import { type TSegment, type TSegmentUpdateInput, ZSegmentFilters } from "@formbricks/types/segment";
+import {
+  type TBaseFilters,
+  type TSegment,
+  type TSegmentUpdateInput,
+  ZSegmentFilters,
+} from "@formbricks/types/segment";
 import { forbidOnRefusal, refusalResponse } from "@/app/api/internal/lib/refusal";
 import type { TRequestContext } from "@/app/api/internal/lib/types";
 import { type TWorkspaceAction, requireWorkspaceActionAccess } from "@/app/api/internal/lib/workspace-access";
@@ -224,6 +229,21 @@ const requireTargetSurveyWrite = async (
 };
 
 /**
+ * ENG-7756: the stored tree a private create is checked and written against, or `undefined` when there is
+ * none to use: a shared create is a new row, and a workspace with no directory may follow it into one, so
+ * its tree is checked as new (the guard's no-directory case counts every directory of the organization).
+ * The create that gets it is pinned to this directory (`expectedDirectoryId`), so it is the row written.
+ */
+const privateCreateBaseline = async (
+  body: TSegmentCreateBody,
+  workspaceId: string,
+  directoryId: string | null
+): Promise<TBaseFilters | undefined> =>
+  body.isPrivate && directoryId
+    ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
+    : undefined;
+
+/**
  * `POST /api/internal/segments`: create a segment, optionally for one survey (the survey editor's private
  * segment, or "save as new segment"). Audited as `created`, captured in PostHog as `segment_created`.
  */
@@ -275,24 +295,21 @@ export async function createSegmentOperation({
     );
 
     // ENG-7756: a private create upserts the survey's existing private segment, so only the references it
-    // adds are checked: a stored tree that already nests a private segment stays saveable, as on a save.
-    // Only with a directory, though: there the create is pinned to the directory this tree belongs to
-    // (`expectedDirectoryId`), so it is the row that gets written. Without one the create may follow the
-    // workspace into a directory, so the tree is checked as new against the guard's no-directory case,
-    // which counts every directory of the organization: a reference it adds can't slip through that way.
-    const storedFilters =
-      body.isPrivate && directoryId
-        ? await getPrivateSegmentFilters(workspaceId, directoryId, body.surveyId ?? "")
-        : [];
+    // adds are checked against that stored tree; a shared create is a new row. The same tree conditions the
+    // private upsert while it is still stored, so a write that removed a reference meanwhile is a conflict.
+    const storedFilters = await privateCreateBaseline(body, workspaceId, directoryId);
 
-    await assertNoAddedPrivateSegmentReferences(body.filters, storedFilters, workspaceId, directoryId);
+    await assertNoAddedPrivateSegmentReferences(body.filters, storedFilters ?? [], workspaceId, directoryId);
 
     segment = await createSegment(
       { ...body, surveyId: body.surveyId ?? "" },
-      { expectedDirectoryId: directoryId }
+      { expectedDirectoryId: directoryId, ...(storedFilters && { expectedFilters: storedFilters }) }
     );
   } catch (error) {
     if (isSegmentTitleTaken(error)) return segmentTitleTaken(context);
+    if (error instanceof SegmentSurveysChangedError) {
+      return problemConflict(requestId, error.message, context.instance);
+    }
     return refusalOrThrow(error, context);
   }
 

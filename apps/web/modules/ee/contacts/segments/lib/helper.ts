@@ -115,8 +115,8 @@ export const assertPrivateSegmentNotNestedElsewhere = async (segmentId: string):
  * which it writes under; the survey create and copy pass the one they write their segment into; the survey
  * save passes the workspace's, where the write's own `where` keeps it safe: a workspace that joined another
  * directory since had its segments here released (`releaseOtherDirectoryRows` clears their `workspaceId`),
- * so the save matches no row, and one that is only directoryless is covered by the guard's own no-directory
- * case below.
+ * so the save matches no row, and one that is only directoryless is covered by the guard's no-directory case
+ * in `hasReachablePrivateSegment`.
  *
  * Read before the write, not in its transaction, and no race lets a reference through: a segment's directory
  * never changes except by the adopting write the guard counts, a shared segment is never made private
