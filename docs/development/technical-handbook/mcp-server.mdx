@@ -145,10 +145,11 @@ and a list that is empty or names a permission or level the registry does not of
 registration. The gate refuses a missing scope before the handler runs. The JSON-RPC tool result carries
 a 403 with the permission and scope. It asks OAuth callers to reconnect and API-key callers to use a key
 with that access. The HTTP `insufficient_scope` challenge comes from the transport-level refusal in
-`modules/mcp/auth.ts` for a token without any MCP scope. The same gate then holds an OAuth
+`modules/mcp/auth-oauth.ts` for a token without any MCP scope; `auth-refusal.ts` builds its challenge.
+The same gate then holds an OAuth
 call to the MCP client's **grant** (ADR-0041): each declared permission must be at least the declared
 level in the grant, or the call is refused with a 403 whose detail starts "Not permitted" and names the
-permission and level. The grant is read with the user in `modules/mcp/auth.ts`, which refuses a
+permission and level. The grant is read with the user in `modules/mcp/auth-oauth.ts`, which refuses a
 client without one (that is what makes Revoke immediate), or a token issued under another grant (a
 Revoke followed by a new approval): every access token names its grant in an `mcp_grant` claim (`null` when
 minted while its user had no grant to the client), set when it is minted (`modules/auth/lib/mcp-grant-token-claim.ts`). API keys have no grant and are gated on scopes
@@ -895,7 +896,7 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
    migration is listed in its `REPAIR_MIGRATIONS`. Without it, on every instance that already upgraded, a
    client asking only for the new scope gets `invalid_scope`, and one asking for it alongside others is
    silently granted less than it asked for. Neither logs.
-2. API-key scopes in `getMcpScopes` (`modules/mcp/auth.ts`), the new category and its permissions in the
+2. API-key scopes in `getMcpScopes` (`modules/mcp/auth-api-key.ts`), the new category and its permissions in the
    permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and Authorized apps
    show, their labels in `grant-editor-labels.ts` plus the en-US strings (then `pnpm i18n`), and the `anyOf`
    list on `list_workspaces`.
@@ -2887,7 +2888,11 @@ query, like `create_feedback_record`.
 ## Implementation Files
 
 - `apps/web/app/api/mcp/route.ts`
-- `apps/web/modules/mcp/auth.ts`
+- `apps/web/modules/mcp/auth.ts` (transport authentication and trusted request identity)
+- `apps/web/modules/mcp/auth-oauth.ts` (OAuth token, current-user and connection checks)
+- `apps/web/modules/mcp/auth-api-key.ts` (API-key authentication and tool scopes)
+- `apps/web/modules/mcp/auth-refusal.ts` (challenges and authentication refusals)
+- `apps/web/modules/mcp/auth-types.ts` and `tool-auth.ts` (shared types and SDK context readers)
 - `apps/web/modules/mcp/server.ts`
 - `apps/web/modules/mcp/permissions.ts` (the permission registry: categories, permissions, scope families, access levels)
 - `apps/web/modules/mcp/tools/guard-permissions.ts` (`registerMcpTool`, the permission gate)
