@@ -494,6 +494,24 @@ describe("readExplicitLocation", () => {
     expect(warnSpy.mock.calls[0][0]).toContain('"latitude" and "longitude" must both be set');
   });
 
+  test("never completes half a bag pair from the URL on a link survey", () => {
+    setLocation("/s/abc?longitude=13.41");
+
+    expect(
+      readExplicitLocation({ hiddenFieldsRecord: { latitude: 38.9 }, isLinkSurvey: true, shadowingNames: [] })
+    ).toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
+  test("on a link survey, half a URL pair is dropped with a warning", () => {
+    setLocation("/s/abc?latitude=52.52");
+
+    expect(
+      readExplicitLocation({ hiddenFieldsRecord: {}, isLinkSurvey: true, shadowingNames: [] })
+    ).toBeUndefined();
+    expect(warnSpy).toHaveBeenCalledTimes(1);
+  });
+
   test("leaves a survey's own `latitude` or `longitude` field alone", () => {
     const args = { hiddenFieldsRecord: { latitude: 38.9, longitude: -77.04 }, isLinkSurvey: false };
 
@@ -511,7 +529,10 @@ describe("readExplicitLocation", () => {
   });
 
   test("the snapshot carries the pair and freezes it with the rest", () => {
-    const getMeta = createWebSurveyMetaSnapshot(true, undefined, undefined, { latitude: 38.9, longitude: -77.04 });
+    const getMeta = createWebSurveyMetaSnapshot(true, undefined, undefined, {
+      latitude: 38.9,
+      longitude: -77.04,
+    });
 
     expect(getMeta()).toMatchObject({ latitude: 38.9, longitude: -77.04 });
     expect(createWebSurveyMetaSnapshot(true)()).not.toHaveProperty("latitude");
