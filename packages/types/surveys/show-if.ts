@@ -39,11 +39,13 @@ const OPTION_LISTS_BY_TYPE: Record<string, readonly TOptionListKey[]> = {
  * An own-property lookup: this runs on raw request input before the schema, so a `type` like
  * `constructor` or `__proto__` must read as "no option lists", not return a property of `Object.prototype`
  * (ENG-7264: a plain lookup made `canHaveCopiedOptions("constructor")` throw in the copied-options fill).
- * Not `Object.hasOwn`: this package compiles against ES2021.
+ * The own-property descriptor, not `Object.hasOwn`: this package compiles against ES2021 (as `not-shown.ts`).
  */
 export const getOptionListKeys = (type: string): readonly TOptionListKey[] => {
-  if (!Object.prototype.hasOwnProperty.call(OPTION_LISTS_BY_TYPE, type)) return [];
-  return OPTION_LISTS_BY_TYPE[type] ?? [];
+  const own = Object.getOwnPropertyDescriptor(OPTION_LISTS_BY_TYPE, type)?.value as
+    | readonly TOptionListKey[]
+    | undefined;
+  return own ?? [];
 };
 
 /**

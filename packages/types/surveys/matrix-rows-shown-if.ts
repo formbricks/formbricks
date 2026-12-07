@@ -310,10 +310,13 @@ export const planMatrixRowsShownIf = (
         ],
       };
     }
-    // Every row's show-if repeats the source matrix's id and the column id, so a long id is amplified
-    // once per row (ENG-7264 security review).
+    // Every row's show-if repeats the source matrix's id and the column id, so a long or escape-heavy
+    // id is amplified once per row (ENG-7264 security review).
     budget.remainingChars -=
-      rowCount * (planned.plan.sourceId.length + planned.plan.columnId.length + FILLED_ITEM_OVERHEAD_BYTES);
+      rowCount *
+      (JSON.stringify(planned.plan.sourceId).length +
+        JSON.stringify(planned.plan.columnId).length +
+        FILLED_ITEM_OVERHEAD_BYTES);
     if (budget.remainingChars < 0) {
       return {
         ok: false,

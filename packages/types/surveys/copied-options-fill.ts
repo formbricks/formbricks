@@ -137,9 +137,9 @@ const sizeOf = (state: TPlanningState, element: TRecord | undefined): number => 
   const known = typeof element.id === "string" ? state.sizes.get(element.id) : undefined;
   if (known !== undefined) return known;
   // Each copy repeats the option in its show-if too, which names its id a second time: charge that
-  // copy of the id as well, so a long option id cannot ride in uncharged.
+  // copy of the id as it serializes, so a long or escape-heavy option id cannot ride in uncharged.
   const size = getCopyableOptions(element).reduce(
-    (total, option) => total + JSON.stringify(option).length + option.id.length,
+    (total, option) => total + JSON.stringify(option).length + JSON.stringify(option.id).length,
     0
   );
   if (typeof element.id === "string") state.sizes.set(element.id, size);
@@ -199,9 +199,10 @@ const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetR
     );
   }
   // Each copy repeats the source's option text and the source's id (in its "picked in the source"
-  // show-if), so a long id or label is amplified once per copy.
+  // show-if), so a long or escape-heavy id or label is amplified once per copy.
   const size = sizeOf(state, state.byId.get(sourceId));
-  state.budget.remainingChars -= size + count * (sourceId.length + FILLED_ITEM_OVERHEAD_BYTES);
+  state.budget.remainingChars -=
+    size + count * (JSON.stringify(sourceId).length + FILLED_ITEM_OVERHEAD_BYTES);
   if (state.budget.remainingChars < 0) {
     return refuse(
       `${lead}, but one write may have the server fill in at most ${formatFilledCharsLimit()} characters of copied options; write these options yourself or split the change`

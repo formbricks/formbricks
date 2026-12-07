@@ -171,6 +171,32 @@ describe("rowsShownIf (ENG-7264)", () => {
     expect(!planned.ok && planned.issues[0].message).toContain("million characters");
   });
 
+  test("charges the column id its rows repeat as it serializes, escape characters included", () => {
+    // 400 U+0001 characters are 1,200 in JSON per row's condition; charging the raw length would let the
+    // rows pass a budget their stored form is past (ENG-7264 security review).
+    const controlColumn = "\u0001".repeat(400);
+    const source = {
+      id: "grid",
+      type: "matrix",
+      rows: [{ id: "acme" }],
+      columns: [{ id: controlColumn }],
+    };
+    const follows = {
+      id: "matrix",
+      type: "matrix",
+      rows: [{ id: "acme" }],
+      columns: [{ id: "good" }],
+      rowsShownIf: { element: "grid", columnId: controlColumn },
+    };
+
+    const planned = planMatrixRowsShownIf([blockOf(source, follows)], {
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 1_000 },
+    });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit" });
+  });
+
   /**
    * Planning reads a source's rows once per source, not once per matrix that names it (the security
    * review of formbricks#10339): a per-target read made the plan cost `targets × source rows` — 20,000

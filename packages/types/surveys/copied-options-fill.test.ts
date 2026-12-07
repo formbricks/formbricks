@@ -256,6 +256,26 @@ describe("filling requested copies (ENG-7264)", () => {
     ]);
   });
 
+  test("charges an option id its copy repeats as it serializes, escape characters included", () => {
+    // 400 U+0001 characters are 1,200 in JSON each time they appear; charging the raw length would let
+    // the copies pass a budget their stored form is past (ENG-7264 security review).
+    const controlId = "\u0001".repeat(400);
+    const source = {
+      id: "brands",
+      type: "multipleChoiceMulti",
+      choices: [{ id: controlId, label: { default: "X" } }],
+    };
+    const budget = { remaining: 10, remainingChars: 2_000 };
+
+    const planned = planRequestedCopiedOptions([blockOf(source, target())], {
+      maxChoicesPerElement: MAX_OPTIONS_PER_QUESTION,
+      budget,
+    });
+
+    expect(planned.ok).toBe(false);
+    expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit", path: COPIED_FROM(0, 1) });
+  });
+
   test("the filled survey passes validation", () => {
     const survey = withSurvey((draft) => {
       const recommend = element(draft, 5, 12);

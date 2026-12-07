@@ -292,15 +292,18 @@ describe("importV3SurveyText (ENG-7264)", () => {
   });
 
   test("keeps the assembly margin back from the plan, so a partial draft is not lost to the outer abort", async () => {
-    await run();
+    // A controlled clock: a scheduler pause between the operation's reads must not move the budget.
+    const clock = vi.spyOn(performance, "now");
+    clock.mockReturnValueOnce(1_000).mockReturnValueOnce(3_000).mockReturnValue(3_000);
+    try {
+      await run();
+    } finally {
+      clock.mockRestore();
+    }
 
-    const plannerDeadline = vi.mocked(runDocumentImport).mock.calls[0][0].deadlineMs;
-    expect(plannerDeadline).toBeLessThanOrEqual(
-      V3_SURVEY_IMPORT_TEXT_DEADLINE_MS - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS
-    );
-    // The read costs microseconds here: the margin, not the read, is what the planner loses.
-    expect(plannerDeadline).toBeGreaterThan(
-      V3_SURVEY_IMPORT_TEXT_DEADLINE_MS - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS - 1000
+    // The read took 2 s of the 55 s budget, and the planner keeps the 5 s assembly margin.
+    expect(vi.mocked(runDocumentImport).mock.calls[0][0].deadlineMs).toBe(
+      V3_SURVEY_IMPORT_TEXT_DEADLINE_MS - 2_000 - V3_SURVEY_IMPORT_TEXT_ASSEMBLY_MARGIN_MS
     );
   });
 
