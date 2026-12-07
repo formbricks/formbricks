@@ -254,6 +254,24 @@ describe("formatStoredDateValue: a stored date in the app's date format (P65)", 
     );
   });
 
+  test("a timestamp with no zone is a wall-clock time: shown as written, whatever the runtime's or viewer's zone", () => {
+    // Parsing it in the runtime's zone would print one time on a UTC server and another in a Berlin
+    // browser: a hydration mismatch (ENG-7069). CI runs in UTC, which would hide that.
+    /* eslint-disable turbo/no-undeclared-env-vars -- the zone under test, not app config */
+    const original = process.env.TZ;
+    process.env.TZ = "Europe/Berlin";
+    try {
+      expect(formatStoredDateValue("2026-11-10T13:25:00", "en-GB", "UTC")).toBe("10 Nov 2026, 13:25");
+      expect(formatStoredDateValue("2026-11-10T13:25", "en-GB", "Asia/Tokyo")).toBe("10 Nov 2026, 13:25");
+      // An offset names its own instant, so the viewer's zone still applies.
+      expect(formatStoredDateValue("2026-11-10T13:25:00+01:00", "en-GB", "UTC")).toBe("10 Nov 2026, 12:25");
+    } finally {
+      if (original === undefined) delete process.env.TZ;
+      else process.env.TZ = original;
+    }
+    /* eslint-enable turbo/no-undeclared-env-vars */
+  });
+
   test("the day format is the date picker's, so the two read alike", () => {
     expect(formatStoredDateValue("2026-11-04", "en-US")).toBe(
       formatDateForDisplay(new Date(Date.UTC(2026, 10, 4)), "en-US", {

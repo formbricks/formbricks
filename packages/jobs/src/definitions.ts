@@ -3,6 +3,7 @@ import { type AnyBackgroundJobDefinition, toAnyBackgroundJobDefinition } from "@
 import { processAttachmentExportJob } from "@/src/processors/attachment-export";
 import { processResponsePipelineJob } from "@/src/processors/response-pipeline";
 import { processTestLogJob } from "@/src/processors/test-log";
+import { processTwoFactorSessionRevocationJob } from "@/src/processors/two-factor-session-revocation";
 import { processWebhookDeliveryJob } from "@/src/processors/webhook-delivery";
 import { processWorkflowHttpRequestDeliveryJob } from "@/src/processors/workflow-http-request-delivery";
 import { processWorkflowRunJob } from "@/src/processors/workflow-run";
@@ -11,6 +12,7 @@ import {
   ZAttachmentExportJobData,
   ZResponsePipelineJobData,
   ZTestLogJobData,
+  ZTwoFactorSessionRevocationJobData,
   ZWebhookDeliveryJobData,
   ZWorkflowHttpRequestDeliveryJobData,
   ZWorkflowRunJobData,
@@ -38,6 +40,11 @@ export const backgroundJobDefinitions: Record<string, AnyBackgroundJobDefinition
     handle: processTestLogJob,
     name: JOB_NAMES.testLog,
     schema: ZTestLogJobData,
+  }),
+  [JOB_NAMES.twoFactorSessionRevocation]: toAnyBackgroundJobDefinition({
+    handle: processTwoFactorSessionRevocationJob,
+    name: JOB_NAMES.twoFactorSessionRevocation,
+    schema: ZTwoFactorSessionRevocationJobData,
   }),
   [JOB_NAMES.webhookDelivery]: toAnyBackgroundJobDefinition({
     handle: processWebhookDeliveryJob,

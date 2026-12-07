@@ -173,21 +173,10 @@ reviews:
 
     - path: "**/actions.ts"
       instructions: |
-        A **newly added** exported action is itself the finding: Server Actions are legacy here and
-        no new ones should be added, and `scripts/api-boundary/api-boundary.test.ts` caps their
-        count. New backend work belongs in an `/api/internal/<resource>` route (first-party callers)
-        or an `/api/v3` route (external callers), consumed from the client with TanStack Query.
-        Raise that first, then apply the checks below.
-
-        Server actions are the repo's authorization boundary. For every existing exported action
-        that this PR touches, check that:
-        - It goes through the shared action client (`authenticatedActionClient` /
-          `checkAuthorizationUpdated`), and never trusts an id from the client as proof of access.
-        - Input is validated with a zod schema before use.
-        - Mutating actions apply `applyRateLimit` and are wrapped in `withAuditLogging`.
-        - It returns the `{ data }` / `{ error }` shape consistently and does not leak internal
-          error messages, stack traces, or other tenants' identifiers to the caller.
-        - Every query is scoped to the caller's organization/workspace.
+        The app has no Server Actions left, and `scripts/api-boundary/api-boundary.test.ts` fails on
+        any `"use server"` export. An exported action in this file is itself the finding: the work
+        belongs in an `/api/internal/<resource>` route (first-party callers) or an `/api/v3` route
+        (external callers), consumed from the client with TanStack Query (ADR-0059).
 
     - path: "apps/web/{lib/**,modules/**/lib/**}"
       instructions: |

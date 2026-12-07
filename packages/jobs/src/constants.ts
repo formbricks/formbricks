@@ -70,6 +70,7 @@ export const JOB_NAMES = {
   authzedSurveyAudit: "authzed-survey.audit",
   creativeStatsFlush: "creative-stats.flush",
   dataRetentionSweep: "data-retention.sweep",
+  twoFactorSessionRevocation: "two-factor-session-revocation.process",
   deletionCleanupDrain: "deletion-cleanup.drain",
   oauthClientCleanup: "oauth-client.cleanup",
   testLog: "system.test-log",
@@ -112,6 +113,20 @@ export const ATTACHMENT_EXPORT_JOB_OPTIONS = Object.freeze({
   backoff: Object.freeze({
     type: "fixed",
     delay: 30_000,
+  } as const),
+}) satisfies JobsOptions;
+
+/**
+ * Retry policy for signing a user's other sessions out after a two-factor change, once the synchronous
+ * sign-out has failed (ENG-1825). It only runs while the session store or the database is failing, so the
+ * budget rides out a restart or failover: eight attempts from a 10 s exponential base span about 20 min.
+ * Each attempt is idempotent, so running past a recovery costs one empty query.
+ */
+export const TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS = Object.freeze({
+  attempts: 8,
+  backoff: Object.freeze({
+    type: "exponential",
+    delay: 10_000,
   } as const),
 }) satisfies JobsOptions;
 

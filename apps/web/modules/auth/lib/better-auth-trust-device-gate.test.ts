@@ -112,6 +112,33 @@ describe("trust-device gate (SEC-17) against a real Better Auth instance", () =>
     expect((again.response as { twoFactorRedirect?: boolean }).twoFactorRedirect).toBe(true);
   });
 
+  test.each([
+    ["a space", " "],
+    ["a tab", "\t"],
+    ["a no-break space", "\u00a0"],
+  ])(
+    "with the gate, a trust cookie named with %s before '=' no longer skips the challenge (ENG-7559)",
+    async (_, padding) => {
+      const db = emptyDb();
+      const issuer = makeAuth(false, db);
+      const secret = await setup(issuer);
+      const verified = await signInAndVerify(issuer, secret, true);
+      const jar = cookieHeader(verified.headers).replace("trust_device=", `trust_device${padding}=`);
+      expect(jar).toContain(`trust_device${padding}=`);
+
+      // Better Auth's parser trims the name, so without the gate this cookie skips the challenge.
+      const ungated = await signInWithCookie(makeAuth(false, db), jar);
+      expect((ungated.response as { twoFactorRedirect?: boolean }).twoFactorRedirect).toBeUndefined();
+
+      const fresh = cookieHeader((await signInAndVerify(issuer, secret, true)).headers).replace(
+        "trust_device=",
+        `trust_device${padding}=`
+      );
+      const gated = await signInWithCookie(makeAuth(true, db), fresh);
+      expect((gated.response as { twoFactorRedirect?: boolean }).twoFactorRedirect).toBe(true);
+    }
+  );
+
   test("over the HTTP router (auth.handler), an already-issued trust cookie no longer skips the challenge", async () => {
     const db = emptyDb();
     const issuer = makeAuth(false, db);
@@ -184,6 +211,17 @@ describe("trustDeviceBeforeHandler", () => {
     expect(
       trustDeviceBeforeHandler(ctx("/sign-in/email", { headers: only }))?.context.headers.get("cookie")
     ).toBe("");
+  });
+
+  test.each([
+    ["a space", "__Secure-trust_device =tok"],
+    ["a tab", "__Secure-trust_device\t=tok"],
+    ["a no-break space", "__Secure-trust_device\u00a0=tok"],
+    ["leading whitespace", "  __Secure-trust_device=tok"],
+  ])("strips the trust cookie when its name carries %s (ENG-7559)", async (_, pair) => {
+    const headers = new Headers({ cookie: `a=1; ${pair}; b=2` });
+    const patch = trustDeviceBeforeHandler(ctx("/sign-in/email", { headers }));
+    expect(patch?.context.headers.get("cookie")).toBe("a=1; b=2");
   });
 
   test("leaves a sign-in without the cookie untouched", async () => {
