@@ -56,6 +56,7 @@ const TARGETED = {
 const VIEWER = {
   actor: { enforced: true, isOrganizationAdmin: true, kind: "user", userId: "cluser1111111111111111111" },
   readableWorkspaceIds: ["clws111111111111111111111"],
+  readableSurveyIds: null,
 };
 
 const url = `http://localhost/api/internal/contact-directories/${DIRECTORY_ID}/targeted-surveys`;

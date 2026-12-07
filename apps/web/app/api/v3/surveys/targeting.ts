@@ -107,7 +107,10 @@ export function getV3SurveyTargetingChange(
   targeting: TV3SurveyTargeting | undefined
 ): TV3SurveyTargetingChange {
   if (targeting && "segmentId" in targeting) {
-    return targeting.segmentId === currentSurvey.segment?.id
+    // Only a shared segment ID is a no-op when it is the one stored: the survey's own private segment is
+    // not addressable by ID in the contract, so an explicit one still goes through the saved-segment check.
+    return targeting.segmentId === currentSurvey.segment?.id &&
+      !isOwnPrivateSegment(currentSurvey, currentSurvey.segment.id)
       ? { kind: "none" }
       : { kind: "segment", segmentId: targeting.segmentId };
   }

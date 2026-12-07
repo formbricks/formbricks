@@ -1896,18 +1896,22 @@ export const zBulkUpsertContactsResult = z.strictObject({
     failed: z.int().gte(0),
   }),
   rows: z.array(
-    z.strictObject({
-      index: z.int().gte(0),
-      status: z.enum(["created", "updated", "failed"]),
-      contactId: z.cuid2().optional(),
-      error: z
-        .strictObject({
+    z.union([
+      z.strictObject({
+        index: z.int().gte(0),
+        status: z.enum(["created", "updated"]),
+        contactId: z.cuid2(),
+      }),
+      z.strictObject({
+        index: z.int().gte(0),
+        status: z.enum(["failed"]),
+        error: z.strictObject({
           code: z.enum(["contact_attribute_value_taken"]),
           detail: z.string(),
           attribute: z.enum(["email", "userId"]),
-        })
-        .optional(),
-    })
+        }),
+      }),
+    ])
   ),
 });
 

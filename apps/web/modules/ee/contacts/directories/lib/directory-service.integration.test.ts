@@ -240,6 +240,8 @@ const createDirectoryWith = async (organizationId: string, name: string, workspa
 const seeingEverything = (readableWorkspaceIds: string[]) => async () => ({
   actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "admin" },
   readableWorkspaceIds,
+  // The SQL predicate decides these cases; the graph confirmation has its own unit tests.
+  readableSurveyIds: null,
 });
 
 const directoryOf = async (workspaceId: string) =>
@@ -478,6 +480,7 @@ describe("removing a workspace from a directory", () => {
     const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
       actor: { enforced: true, kind: "apiKey" },
       readableWorkspaceIds: [workspaceId],
+      readableSurveyIds: null,
     }));
 
     const [entry] = targeted?.workspaces ?? [];
@@ -508,6 +511,7 @@ describe("removing a workspace from a directory", () => {
     const targeted = await getContactDirectoryTargetedSurveys(organizationId, directoryId, async () => ({
       actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId: "member-without-surveys" },
       readableWorkspaceIds: [workspaceId],
+      readableSurveyIds: null,
     }));
 
     const [entry] = targeted?.workspaces ?? [];

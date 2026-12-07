@@ -82,6 +82,7 @@ const directory = {
 const viewer: TTargetedSurveysViewer = {
   actor: { enforced: true, isOrganizationAdmin: false, kind: "user", userId },
   readableWorkspaceIds: [workspaceId],
+  readableSurveyIds: null,
 };
 
 const params = (auditLog?: TV3AuditLog) => ({

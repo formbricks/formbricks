@@ -1,7 +1,9 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import { Prisma } from "@formbricks/database/prisma";
+import { logger } from "@formbricks/logger";
 import type { TSurveyActorContext } from "@/lib/survey/visibility/actor-context";
+import { isAwaitingProjection } from "@/lib/survey/visibility/policy";
 import { visibleSurveySqlPredicate } from "@/lib/survey/visibility/predicate";
 import type { TContactDirectoryTargetedSurveys } from "../types";
 import { CONTACT_DIRECTORY_TARGETED_SURVEYS_LIMIT } from "./constants";
@@ -24,6 +26,12 @@ import type { TClient } from "./directory-workspaces";
 export type TTargetedSurveysViewer = Readonly<{
   actor: TSurveyActorContext;
   readableWorkspaceIds: ReadonlyArray<string>;
+  /**
+   * ENG-3282 defence in depth, as the survey list applies it: of the settled survey ids, the ones the
+   * graph also lets this caller read. `null` when there is no actor to confirm with, and the SQL
+   * predicate stands alone.
+   */
+  readableSurveyIds: ((surveyIds: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null;
 }>;
 
 /** Resolves the viewer for the workspaces an answer covers, once they are known. */
@@ -40,6 +48,9 @@ type TTargetedSurveyRow = {
   visible: boolean;
   totalCount: number;
   hiddenCount: number;
+  /** Whether the graph holds this row's visibility version (`isAwaitingProjection`). */
+  visibilityVersion: number;
+  visibilityProjectedVersion: number;
 };
 
 /**
@@ -53,18 +64,20 @@ const targetedSurveyRows = async (
   viewer: TTargetedSurveysViewer
 ): Promise<TTargetedSurveyRow[]> => {
   const readableWorkspaceIds = [...viewer.readableWorkspaceIds];
-  return client.$queryRaw<TTargetedSurveyRow[]>`
+  const rows = await client.$queryRaw<TTargetedSurveyRow[]>`
     SELECT
       CASE WHEN "visible" THEN "id" END AS "id",
       CASE WHEN "visible" THEN "name" END AS "name",
-      "workspaceId", "status", "visible", "totalCount", "hiddenCount"
+      "workspaceId", "status", "visible", "totalCount", "hiddenCount",
+      "visibilityVersion", "visibilityProjectedVersion"
     FROM (
-      SELECT "id", "name", "workspaceId", "status", "visible",
+      SELECT "id", "name", "workspaceId", "status", "visible", "visibilityVersion", "visibilityProjectedVersion",
         (COUNT(*) OVER (PARTITION BY "workspaceId"))::int AS "totalCount",
         (COUNT(*) FILTER (WHERE NOT "visible") OVER (PARTITION BY "workspaceId"))::int AS "hiddenCount",
         ROW_NUMBER() OVER (PARTITION BY "workspaceId", "visible" ORDER BY "name", "id") AS "position"
       FROM (
         SELECT s."id", s."name", s."workspaceId", s."status",
+          s."visibilityVersion", s."visibilityProjectedVersion",
           -- COALESCE: the predicate's "or one they own" is NULL for a survey with no owner, and a
           -- NULL "visible" would drop the survey from both the list and the hidden count.
           COALESCE(s."workspaceId" = ANY(${readableWorkspaceIds}::text[])
@@ -82,6 +95,44 @@ const targetedSurveyRows = async (
       OR (NOT "visible" AND "position" = 1)
     ORDER BY "workspaceId", "visible" DESC, "position"
   `;
+  return confirmSettledRows(rows, viewer.readableSurveyIds);
+};
+
+/**
+ * ENG-3282 defence in depth, as the survey list applies it: the SQL predicate scopes the rows, and the
+ * graph confirms each settled one in a single bulk check. A row it denies is a projection bug: it is
+ * moved to the hidden side, so its id and name never leave (the list drops and counts it), and its
+ * workspace's hiddenCount grows, keeping the counts consistent. A row whose version the graph does not
+ * hold yet is decided from PostgreSQL facts, which the predicate already applied.
+ */
+const confirmSettledRows = async (
+  rows: TTargetedSurveyRow[],
+  readableSurveyIds: TTargetedSurveysViewer["readableSurveyIds"]
+): Promise<TTargetedSurveyRow[]> => {
+  const settled = rows.filter((row) => row.visible && row.id !== null && !isAwaitingProjection(row));
+  if (!readableSurveyIds || settled.length === 0) return rows;
+
+  const readable = await readableSurveyIds(settled.map(({ id }) => id as string));
+  const denied = new Set(settled.filter(({ id }) => !readable.has(id as string)).map(({ id }) => id as string));
+  if (denied.size === 0) return rows;
+  logger.warn(
+    { deniedSurveyIds: [...denied] },
+    "Targeted-surveys preview admitted rows the graph denies"
+  );
+
+  const deniedByWorkspace = Map.groupBy(
+    settled.filter(({ id }) => denied.has(id as string)),
+    ({ workspaceId }) => workspaceId
+  );
+  return rows.map((row) => {
+    const deniedHere = deniedByWorkspace.get(row.workspaceId)?.length ?? 0;
+    if (deniedHere === 0) return row;
+    return {
+      ...row,
+      ...(row.id !== null && denied.has(row.id) ? { id: null, name: null, visible: false } : {}),
+      hiddenCount: row.hiddenCount + deniedHere,
+    };
+  });
 };
 
 /**

@@ -629,6 +629,15 @@ describe("getV3SurveyTargetingChange (ENG-7746)", () => {
     });
   });
 
+  test("an explicit ID of the survey's own private segment is not a no-op: it goes through the saved-segment check", () => {
+    expect(getV3SurveyTargetingChange(survey(OWN), { segmentId: OWN.id })).toEqual({
+      kind: "segment",
+      segmentId: OWN.id,
+    });
+    // The shared segment it already has still round-trips as no change.
+    expect(getV3SurveyTargetingChange(survey(SEGMENT), { segmentId: SEGMENT.id })).toEqual({ kind: "none" });
+  });
+
   test("on the survey's own segment, filters change only when they differ from the stored ones", () => {
     const filters = [{ id: "f" }] as unknown as TV3SurveyTargetingFilters;
     expect(getV3SurveyTargetingChange(survey(OWN), { filters })).toEqual({ kind: "filters", filters });

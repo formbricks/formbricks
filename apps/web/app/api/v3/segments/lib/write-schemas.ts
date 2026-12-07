@@ -38,12 +38,7 @@ const ZDescription = ZStoredText(SEGMENT_DESCRIPTION_MAX_LENGTH).nullable();
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-/**
- * Every object of the request's tree holding a key the parsed tree doesn't: the keys the non-strict shared
- * schema stripped, with the object's path. Walks the two trees side by side; a branch the parse reshaped
- * (a union picked another variant) is compared as far as both still are objects or arrays. Iterative,
- * though the tree is already bounded (`getSegmentFilterTreeBoundsViolation`) by the parse that ran first.
- */
+/** One node of the walk, with the path that names it in the request. */
 type TPendingPair = { raw: unknown; parsed: unknown; path: PropertyKey[] };
 type TStrippedKeys = { path: PropertyKey[]; keys: string[] };
 

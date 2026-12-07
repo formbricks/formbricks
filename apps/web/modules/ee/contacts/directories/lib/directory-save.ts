@@ -222,10 +222,13 @@ export const saveContactDirectory = async ({
       adding.length > 0 ||
       removing.length > 0;
     if (changed) {
-      // `updatedAt` is set even when only the workspaces changed, which writes no other column.
+      // `updatedAt` is set even when only the workspaces changed, which writes no other column. It moves
+      // at least a millisecond past the locked value, so a save landing inside the stored millisecond
+      // still invalidates a precondition instead of letting a second PATCH reuse the old one.
+      const updatedAt = new Date(Math.max(Date.now(), directory.updatedAt.getTime() + 1));
       await tx.contactDirectory.update({
         where: { id: directoryId },
-        data: { name: nextName, isArchived: nextArchived, updatedAt: new Date() },
+        data: { name: nextName, isArchived: nextArchived, updatedAt },
       });
     }
 

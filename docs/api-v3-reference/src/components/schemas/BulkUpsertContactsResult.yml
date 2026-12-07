@@ -26,55 +26,75 @@ properties:
     type: array
     description: One outcome per request row, in request order.
     items:
-      type: object
-      additionalProperties: false
-      required:
-        - index
-        - status
-      properties:
-        index:
-          type: integer
-          minimum: 0
-          description: The row's position in the request.
-        status:
-          type: string
-          enum:
-            - created
-            - updated
-            - failed
-          description: >-
-            `created`: the row matched no contact and created one. `updated`: the row matched a contact,
-            which now has the row's values (sending the same row again reports `updated` and changes
-            nothing). `failed`: the row wrote nothing; `error` says why, so you can fix and resend only
-            that row.
-        contactId:
-          type: string
-          format: cuid2
-          description: The contact created or updated. Absent for `failed`.
-        error:
-          type: object
+      description: >-
+        One row's outcome. `created` and `updated` carry the `contactId`; `failed` carries the `error`
+        instead and no `contactId`, so every row says either which contact it wrote or why it wrote none.
+      oneOf:
+        - type: object
           additionalProperties: false
-          description: Why the row failed. Present only for `failed`.
           required:
-            - code
-            - detail
-            - attribute
+            - index
+            - status
+            - contactId
           properties:
-            code:
+            index:
+              type: integer
+              minimum: 0
+              description: The row's position in the request.
+            status:
               type: string
               enum:
-                - contact_attribute_value_taken
+                - created
+                - updated
               description: >-
-                `contact_attribute_value_taken`: another contact of the directory holds the row's value
-                for `attribute`.
-            detail:
+                `created`: the row matched no contact and created one. `updated`: the row matched a
+                contact, which now has the row's values (sending the same row again reports `updated` and
+                changes nothing).
+            contactId:
               type: string
-            attribute:
+              format: cuid2
+              description: The contact created or updated.
+        - type: object
+          additionalProperties: false
+          required:
+            - index
+            - status
+            - error
+          properties:
+            index:
+              type: integer
+              minimum: 0
+              description: The row's position in the request.
+            status:
               type: string
               enum:
-                - email
-                - userId
-              description: The attribute whose value is taken.
+                - failed
+              description: >-
+                The row wrote nothing; `error` says why, so you can fix and resend only that row.
+            error:
+              type: object
+              additionalProperties: false
+              description: Why the row failed.
+              required:
+                - code
+                - detail
+                - attribute
+              properties:
+                code:
+                  type: string
+                  enum:
+                    - contact_attribute_value_taken
+                  description: >-
+                    `contact_attribute_value_taken`: another contact of the directory holds the row's value
+                    for `attribute`.
+                detail:
+                  type: string
+                attribute:
+                  type: string
+                  enum:
+                    - email
+                    - userId
+                  description: The attribute whose value is taken.
 example:
   summary:
     created: 1

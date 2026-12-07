@@ -59,8 +59,19 @@ type TDirectoryRow = {
   isArchived: boolean;
   contacts?: number;
 };
-/** `targeted`: whether the survey matches the targeted-survey filter (the real filter runs in Postgres). */
-type TSurveyRow = { id: string; name: string; workspaceId: string; targeted: boolean; status: string };
+/**
+ * `targeted`: whether the survey matches the targeted-survey filter (the real filter runs in Postgres).
+ * The visibility versions default to a settled row; a pair that differs is one the graph does not hold yet.
+ */
+type TSurveyRow = {
+  id: string;
+  name: string;
+  workspaceId: string;
+  targeted: boolean;
+  status: string;
+  visibilityVersion?: number;
+  visibilityProjectedVersion?: number;
+};
 
 let workspaces: TWorkspaceRow[];
 let directories: TDirectoryRow[];
@@ -117,14 +128,18 @@ const setup = ({
           totalCount: ofWorkspace.length,
           hiddenCount: visible ? 0 : ofWorkspace.length,
         };
+        const versions = ({
+          visibilityVersion = 1,
+          visibilityProjectedVersion = visibilityVersion,
+        }: TSurveyRow) => ({ visibilityVersion, visibilityProjectedVersion });
         if (!visible) {
           return ofWorkspace
             .slice(0, 1)
-            .map(({ status }) => ({ id: null, name: null, workspaceId, status, visible, ...counts }));
+            .map((row) => ({ id: null, name: null, workspaceId, status: row.status, visible, ...versions(row), ...counts }));
         }
         return ofWorkspace
           .slice(0, limit)
-          .map(({ id, name, status }) => ({ id, name, workspaceId, status, visible, ...counts }));
+          .map((row) => ({ id: row.id, name: row.name, workspaceId, status: row.status, visible, ...versions(row), ...counts }));
       });
     }
     const [organizationId, ...ids] = values;
@@ -138,7 +153,7 @@ const setup = ({
       log.push(`lock directory ${ids.join(",")}`);
       return directories
         .filter((d) => d.organizationId === organizationId && ids.includes(d.id))
-        .map(({ id, name, isArchived }) => ({ id, name, isArchived }));
+        .map(({ id, name, isArchived }) => ({ id, name, isArchived, updatedAt: UPDATED_AT }));
     }
     throw new Error(`Unexpected SQL: ${text}`);
   });
@@ -323,9 +338,13 @@ describe("getContactDirectory", () => {
 });
 
 /** An organization administrator, who sees every survey, reading `readableWorkspaceIds`. */
-const viewerOf = (readableWorkspaceIds: string[]) => async () => ({
+const viewerOf = (
+  readableWorkspaceIds: string[],
+  readableSurveyIds: ((ids: ReadonlyArray<string>) => Promise<ReadonlySet<string>>) | null = null
+) => async () => ({
   actor: { enforced: true, isOrganizationAdmin: true, kind: "user" as const, userId: "u1" },
   readableWorkspaceIds,
+  readableSurveyIds,
 });
 
 describe("getContactDirectoryTargetedSurveys", () => {
@@ -366,6 +385,56 @@ describe("getContactDirectoryTargetedSurveys", () => {
 
     await expect(getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf([]))).resolves.toEqual({
       workspaces: [{ workspaceId: "w1", surveys: [], totalCount: 2, hiddenCount: 2 }],
+    });
+  });
+
+  test("counts a settled survey the graph denies as hidden, and names it not", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      srv: [survey("s1", "w1"), survey("s2", "w1")],
+    });
+
+    // The SQL predicate admits both; the graph confirms only s2 (a projection bug behind the first).
+    const readableSurveyIds = async (ids: ReadonlyArray<string>) =>
+      new Set(ids.filter((id) => id === "s2"));
+
+    await expect(
+      getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))
+    ).resolves.toEqual({
+      workspaces: [
+        {
+          workspaceId: "w1",
+          surveys: [{ id: "s2", name: "Survey s2", status: "inProgress" }],
+          totalCount: 2,
+          hiddenCount: 1,
+        },
+      ],
+    });
+  });
+
+  test("does not wait on the graph for a survey whose visibility change is still being projected", async () => {
+    setup({
+      ws: [ws("w1", "d1")],
+      dirs: [dir("d1")],
+      // A stored change the graph has not acknowledged: decided from PostgreSQL facts, as the list does.
+      srv: [{ ...survey("s1", "w1"), visibilityVersion: 2, visibilityProjectedVersion: 1 }],
+    });
+    const readableSurveyIds = async (): Promise<ReadonlySet<string>> => {
+      throw new Error("the graph must not be asked about a row still being projected");
+    };
+
+    await expect(
+      getContactDirectoryTargetedSurveys(ORG, "d1", viewerOf(["w1"], readableSurveyIds))
+    ).resolves.toEqual({
+      workspaces: [
+        {
+          workspaceId: "w1",
+          surveys: [{ id: "s1", name: "Survey s1", status: "inProgress" }],
+          totalCount: 1,
+          hiddenCount: 0,
+        },
+      ],
     });
   });
 
@@ -522,6 +591,29 @@ describe("updateContactDirectory", () => {
     expect(result).toEqual({
       previous: { name: "Directory d1", workspaceIds: ["w1"], isArchived: false },
       next: { name: "Nw", workspaceIds: ["w1"], isArchived: false, pausedSurveyIds: [] },
+    });
+  });
+
+  test("moves updatedAt past the stored millisecond even when the clock has not", async () => {
+    setup({ ws: [ws("w1", "d1")], dirs: [dir("d1")] });
+    // The app clock reads the same millisecond the locked row already carries.
+    vi.useFakeTimers();
+    vi.setSystemTime(UPDATED_AT);
+
+    try {
+      await updateContactDirectory({ organizationId: ORG, directoryId: "d1", name: "Nw" });
+    } finally {
+      vi.useRealTimers();
+    }
+
+    // A second PATCH with the old expectedUpdatedAt must still see a new version and answer 409.
+    expect(db.contactDirectory.update).toHaveBeenCalledWith({
+      where: { id: "d1" },
+      data: {
+        name: "Nw",
+        isArchived: false,
+        updatedAt: new Date(UPDATED_AT.getTime() + 1),
+      },
     });
   });
 
