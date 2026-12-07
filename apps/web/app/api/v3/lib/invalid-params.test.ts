@@ -89,6 +89,22 @@ describe("clipInvalidParam", () => {
     expect(clipped.name.endsWith("…")).toBe(true);
   });
 
+  test("clips an identifier and a missing id past their limits too", () => {
+    const key = "k".repeat(200_000);
+
+    const clipped = clipInvalidParam({
+      name: "blocks.0.elements.0.optionsCopiedFrom",
+      reason: `Copied options: copies from "${key}", which does not exist`,
+      code: "dangling_reference",
+      identifier: key,
+      missingId: key,
+    });
+
+    expect(clipped.reason).toHaveLength(V3_INVALID_PARAM_REASON_MAX_CHARS + 1);
+    expect(clipped.identifier).toHaveLength(V3_INVALID_PARAM_NAME_MAX_CHARS + 1);
+    expect(clipped.missingId).toHaveLength(V3_INVALID_PARAM_NAME_MAX_CHARS + 1);
+  });
+
   test("returns a param within the limits as it is", () => {
     const param = { name: "blocks.0.id", reason: "bad", code: "unsupported_field" as const };
 

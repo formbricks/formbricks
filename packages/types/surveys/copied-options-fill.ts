@@ -8,6 +8,7 @@ import {
   getCopiedOptionsIssues,
   getCopyableOptions,
   getOptionsCopiedFrom,
+  positionedElementKey,
 } from "./copied-options";
 
 /**
@@ -54,32 +55,33 @@ const asksForCopies = (element: TRecord): boolean => {
 export const MAX_SERVER_FILLED_OPTIONS = 10_000;
 
 /**
- * Most copied option text and row show-if text one write may have the server fill in, counted as the
- * serialized JSON length of what gets repeated. The count alone does not bound memory: each copy
- * repeats its source option's label, and each row show-if repeats the source matrix's element id and
- * the column id. A 2 MiB body can carry one very long label or id and then ask for 10,000 repeats of
- * it, which without this bound is gigabytes; 8 MiB is still far past a real questionnaire (a 500-option
- * list copied into 20 questions is under 1 MB) and runs while the body is parsed, before authorization
- * (ENG-7264).
+ * Most copied option text and row show-if text one write may have the server fill in, counted in
+ * characters of the serialized JSON it repeats. The item count alone does not bound memory: each copy
+ * repeats its source option's label, and each row show-if repeats the source matrix's element id and the
+ * column id. A 2 MiB body can carry one very long label or id and then ask for 10,000 repeats of it,
+ * which without this bound is gigabytes. Eight million characters is far past a real questionnaire (a
+ * 500-option list copied into 20 questions is under 3 million) and, at up to four bytes per UTF-8
+ * character plus the objects around them, keeps one authenticated write to a few tens of megabytes; it
+ * runs while the body is parsed, before authorization (ENG-7264).
  */
-export const MAX_SERVER_FILLED_BYTES = 8 * 1024 * 1024;
+export const MAX_SERVER_FILLED_CHARS = 8_000_000;
 
 /**
- * What is left of {@link MAX_SERVER_FILLED_OPTIONS} and {@link MAX_SERVER_FILLED_BYTES} in one write;
+ * What is left of {@link MAX_SERVER_FILLED_OPTIONS} and {@link MAX_SERVER_FILLED_CHARS} in one write;
  * the fills of one write share both.
  */
-export type TServerFillBudget = { remaining: number; remainingBytes: number };
+export type TServerFillBudget = { remaining: number; remainingChars: number };
 
 export const createServerFillBudget = (): TServerFillBudget => ({
   remaining: MAX_SERVER_FILLED_OPTIONS,
-  remainingBytes: MAX_SERVER_FILLED_BYTES,
+  remainingChars: MAX_SERVER_FILLED_CHARS,
 });
 
 /** Bytes of one filled item beyond its copied content: the "picked in the source" show-if it carries. */
 export const FILLED_ITEM_OVERHEAD_BYTES = 256;
 
-/** A byte count as the error messages say it: whole MiB for the configured bound. */
-export const formatFilledBytesLimit = (): string => `${String(MAX_SERVER_FILLED_BYTES / (1024 * 1024))} MiB`;
+/** The character limit as the error messages say it: whole millions. */
+export const formatFilledCharsLimit = (): string => `${String(MAX_SERVER_FILLED_CHARS / 1_000_000)} million`;
 
 export interface TFillCopiedOptionsSettings {
   /**
@@ -106,9 +108,6 @@ export type TCopiedOptionsPlan = { targets: ReadonlySet<TRecord> };
 export type TPlanCopiedOptionsResult =
   | { ok: true; plan: TCopiedOptionsPlan }
   | { ok: false; issues: TCopiedOptionsIssue[] };
-
-const elementKey = (blockIndex: number, elementIndex: number) =>
-  `${String(blockIndex)}.${String(elementIndex)}`;
 
 /** What planning reads and charges: the write's budget, and the counts and sizes settled so far. */
 type TPlanningState = {
@@ -202,10 +201,10 @@ const planOneTarget = (target: TPositioned, state: TPlanningState): TPlanTargetR
   // Each copy repeats the source's option text and the source's id (in its "picked in the source"
   // show-if), so a long id or label is amplified once per copy.
   const size = sizeOf(state, state.byId.get(sourceId));
-  state.budget.remainingBytes -= size + count * (sourceId.length + FILLED_ITEM_OVERHEAD_BYTES);
-  if (state.budget.remainingBytes < 0) {
+  state.budget.remainingChars -= size + count * (sourceId.length + FILLED_ITEM_OVERHEAD_BYTES);
+  if (state.budget.remainingChars < 0) {
     return refuse(
-      `${lead}, but one write may have the server fill in at most ${formatFilledBytesLimit()} of copied options; write these options yourself or split the change`
+      `${lead}, but one write may have the server fill in at most ${formatFilledCharsLimit()} characters of copied options; write these options yourself or split the change`
     );
   }
   // The filled question's options are the source's content (a copy carries it, not the source's own
@@ -238,9 +237,11 @@ export const planRequestedCopiedOptions = (
   );
   if (requested.length === 0) return { ok: true, plan: { targets: new Set() } };
 
-  const requestedKeys = new Set(requested.map((entry) => elementKey(entry.blockIndex, entry.elementIndex)));
+  const requestedKeys = new Set(
+    requested.map((entry) => positionedElementKey(entry.blockIndex, entry.elementIndex))
+  );
   const linkIssues = getCopiedOptionsIssues(blocks).filter((issue) =>
-    requestedKeys.has(elementKey(Number(issue.path[1]), Number(issue.path[3])))
+    requestedKeys.has(positionedElementKey(Number(issue.path[1]), Number(issue.path[3])))
   );
   if (linkIssues.length > 0) return { ok: false, issues: linkIssues };
 

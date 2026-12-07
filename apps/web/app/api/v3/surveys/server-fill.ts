@@ -11,13 +11,14 @@ import {
   planMatrixRowsShownIf,
 } from "@formbricks/types/surveys/matrix-rows-shown-if";
 import { V3_REQUEST_ARRAY_MAX_ITEMS } from "@/app/api/v3/lib/array-budget";
+import { capInvalidParams } from "@/app/api/v3/lib/invalid-params";
 import type { InvalidParam } from "@/app/api/v3/lib/response";
 
 /**
  * What a v3 survey write fills in for the caller from a shorthand (ENG-7264): the copies a new question
  * asks for with `optionsCopiedFrom`, and the row show-ifs a matrix asks for with `rowsShownIf`. One
- * budget per write, shared by both and checked before anything is built: 10,000 filled items and 8 MiB
- * of filled text, both bounded before the workspace is authorized.
+ * budget per write, shared by both and checked before anything is built: 10,000 filled items and 8
+ * million characters of filled text, both bounded before the workspace is authorized.
  *
  * Runs on the body as sent, before the schema: a requested fill that cannot happen is reported at the
  * shorthand that asked for it, instead of as the missing options the schema would otherwise blame.
@@ -26,7 +27,7 @@ export type TV3SurveyServerFillResult =
   | { ok: true; blocks: unknown[] }
   | { ok: false; invalidParams: InvalidParam[] };
 
-const toInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): InvalidParam => {
+const oneInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): InvalidParam => {
   const name = issue.path.join(".");
   const reason = issue.message.replace("Copied options: ", "");
   if (issue.sourceId === undefined || issue.kind === "invalid_shape") return { name, reason };
@@ -62,6 +63,14 @@ const toInvalidParam = (issue: TCopiedOptionsIssue | TRowsShownIfIssue): Invalid
 };
 
 /**
+ * The issues as the 422's `invalid_params`: the list capped and its caller-shaped text clipped by
+ * `capInvalidParams`, so a write that names a body-sized id in every new question cannot answer with a
+ * body-sized problem (ENG-3384).
+ */
+const toInvalidParams = (issues: ReadonlyArray<TCopiedOptionsIssue | TRowsShownIfIssue>): InvalidParam[] =>
+  capInvalidParams(issues.map(oneInvalidParam), "survey", "survey");
+
+/**
  * The blocks with every server fill applied, or the issues that stop it. `isNew` says which questions
  * this write introduces: every one on create; on PATCH and block edits, those whose id is not stored.
  * Copies fill only new questions (a stored one may have had copies deleted on purpose); `rowsShownIf`
@@ -76,18 +85,20 @@ export function fillV3SurveyBlocks(
 ): TV3SurveyServerFillResult {
   const budget = createServerFillBudget();
   // Both plans against the one budget before either builds, so a write that is over budget is refused
-  // before any option or row show-if is written, not after the first fill has already built.
+  // before any option or row show-if is written, not after the first fill has already built. A row's own
+  // shape or a row the source lacks is still found while expanding, after the copies are built; nothing
+  // is written in that case either.
   const copiedPlan = planRequestedCopiedOptions(blocks, {
     isNew,
     budget,
     maxChoicesPerElement: V3_REQUEST_ARRAY_MAX_ITEMS,
   });
-  if (!copiedPlan.ok) return { ok: false, invalidParams: copiedPlan.issues.map(toInvalidParam) };
+  if (!copiedPlan.ok) return { ok: false, invalidParams: toInvalidParams(copiedPlan.issues) };
   const rowsPlan = planMatrixRowsShownIf(blocks, { budget });
-  if (!rowsPlan.ok) return { ok: false, invalidParams: rowsPlan.issues.map(toInvalidParam) };
+  if (!rowsPlan.ok) return { ok: false, invalidParams: toInvalidParams(rowsPlan.issues) };
 
   const withCopies = applyCopiedOptionsPlan(blocks, copiedPlan.plan, mint);
   const applied = applyMatrixRowsShownIfPlan(withCopies, rowsPlan.plans, mint);
-  if (!applied.ok) return { ok: false, invalidParams: applied.issues.map(toInvalidParam) };
+  if (!applied.ok) return { ok: false, invalidParams: toInvalidParams(applied.issues) };
   return { ok: true, blocks: applied.blocks };
 }

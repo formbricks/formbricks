@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import {
-  MAX_SERVER_FILLED_BYTES,
+  MAX_SERVER_FILLED_CHARS,
   MAX_SERVER_FILLED_OPTIONS,
   createServerFillBudget,
 } from "./copied-options-fill";
@@ -150,7 +150,7 @@ describe("rowsShownIf (ENG-7264)", () => {
 
   test("counts every expanded row against the shared budget as it plans", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], {
-      budget: { remaining: 1, remainingBytes: MAX_SERVER_FILLED_BYTES },
+      budget: { remaining: 1, remainingChars: MAX_SERVER_FILLED_CHARS },
     });
 
     expect(planned.ok).toBe(false);
@@ -161,14 +161,14 @@ describe("rowsShownIf (ENG-7264)", () => {
     expect(!planned.ok && planned.issues[0].message).toContain(String(MAX_SERVER_FILLED_OPTIONS));
   });
 
-  test("refuses rows whose show-if text passes the byte budget, however few rows they are", () => {
+  test("refuses rows whose show-if text passes the character budget, however few rows they are", () => {
     const planned = planMatrixRowsShownIf([blockOf(usage, rating())], {
-      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 100 },
+      budget: { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 100 },
     });
 
     expect(planned.ok).toBe(false);
     expect(!planned.ok && planned.issues[0]).toMatchObject({ kind: "fill_limit" });
-    expect(!planned.ok && planned.issues[0].message).toContain("MiB");
+    expect(!planned.ok && planned.issues[0].message).toContain("million characters");
   });
 
   /**

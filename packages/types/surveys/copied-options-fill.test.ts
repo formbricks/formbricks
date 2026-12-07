@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { getCopiedOptionIds } from "./copied-options";
 import {
-  MAX_SERVER_FILLED_BYTES,
+  MAX_SERVER_FILLED_CHARS,
   MAX_SERVER_FILLED_OPTIONS,
   type TFillCopiedOptionsSettings,
   applyCopiedOptionsPlan,
@@ -168,7 +168,7 @@ describe("filling requested copies (ENG-7264)", () => {
   });
 
   test("shares one budget across fills of the same write", () => {
-    const budget = { remaining: 3, remainingBytes: MAX_SERVER_FILLED_BYTES };
+    const budget = { remaining: 3, remainingChars: MAX_SERVER_FILLED_CHARS };
     const blocks = [blockOf(sourceMulti, target(), target({ id: "again" }))];
 
     const result = fill(blocks, { budget });
@@ -206,19 +206,19 @@ describe("filling requested copies (ENG-7264)", () => {
     expect(!atCap.ok || choicesOf(atCap.blocks, 0, 1)?.length).toBe(1000);
   });
 
-  test("refuses copies whose text passes the byte budget, however few options they are", () => {
+  test("refuses copies whose text passes the character budget, however few options they are", () => {
     const huge = {
       ...sourceMulti,
       choices: [{ id: "acme", label: { default: "x".repeat(5000) } }],
     };
-    const budget = { remaining: MAX_SERVER_FILLED_OPTIONS, remainingBytes: 4000 };
+    const budget = { remaining: MAX_SERVER_FILLED_OPTIONS, remainingChars: 4000 };
 
     const result = fill([blockOf(huge, target())], { budget });
 
     expect(!result.ok && result.issues).toEqual([
       expect.objectContaining({ kind: "fill_limit", path: COPIED_FROM(0, 1) }),
     ]);
-    expect(!result.ok && result.issues[0].message).toContain("MiB");
+    expect(!result.ok && result.issues[0].message).toContain("million characters");
   });
 
   test("counts a duplicated question id once, as the build does, so it cannot undercount the budget", () => {
@@ -239,7 +239,7 @@ describe("filling requested copies (ENG-7264)", () => {
     };
     const duplicate = { ...target({ id: "a", optionsCopiedFrom: "b" }) };
     const follower = (id: string) => target({ id, optionsCopiedFrom: "a" });
-    const budget = { remaining: 8, remainingBytes: MAX_SERVER_FILLED_BYTES };
+    const budget = { remaining: 8, remainingChars: MAX_SERVER_FILLED_CHARS };
 
     const planned = planRequestedCopiedOptions(
       [blockOf(wide, narrow, duplicate, follower("c"), follower("d"))],

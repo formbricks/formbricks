@@ -130,4 +130,27 @@ describe("fillV3SurveyBlocks (ENG-7264)", () => {
       missingId: "nowhere",
     });
   });
+
+  test("caps the problems and clips the id they echo, so a body-sized id cannot answer body-sized", () => {
+    const longId = "x".repeat(5000);
+    const targets = Array.from({ length: 60 }, (_, index) => ({
+      id: `target${String(index)}`,
+      type: "multipleChoiceSingle",
+      headline: label("Which one?"),
+      optionsCopiedFrom: longId,
+    }));
+
+    const result = fillV3SurveyBlocks([blockOf(...targets)]);
+
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    // V3_INVALID_PARAMS_MAX: 50 params, the last counting the rest.
+    expect(result.invalidParams).toHaveLength(50);
+    expect(result.invalidParams.at(-1)?.reason).toContain("further problems with this survey");
+    for (const param of result.invalidParams) {
+      expect(param.identifier?.length ?? 0).toBeLessThanOrEqual(1025);
+      expect(param.missingId?.length ?? 0).toBeLessThanOrEqual(1025);
+      expect(param.reason.length).toBeLessThanOrEqual(2049);
+    }
+  });
 });

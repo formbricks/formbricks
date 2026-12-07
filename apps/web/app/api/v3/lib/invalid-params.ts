@@ -10,10 +10,10 @@ import type { InvalidParam } from "./response";
 export const V3_INVALID_PARAMS_MAX = 50;
 
 /**
- * Longest `name` and `reason` a reply echoes. Both can carry caller text, such as an unknown field or a
- * locale key, and a 1.5 MB key used to come back twice in the 400 and again in the warn log. Far above
- * any real path or message: ids are at most 128 characters, and the longest fixed reason (an element's
- * allowed fields) is under 1,000.
+ * Longest `name`, `reason`, `identifier` and `missingId` a reply echoes. Each can carry caller text — an
+ * unknown field, a locale key, an id a request named — and a 1.5 MB key used to come back twice in the
+ * 400 and again in the warn log. Far above any real path, message or id: ids are at most 128 characters,
+ * and the longest fixed reason (an element's allowed fields) is under 1,000.
  */
 export const V3_INVALID_PARAM_NAME_MAX_CHARS = 1024;
 export const V3_INVALID_PARAM_REASON_MAX_CHARS = 2048;
@@ -29,7 +29,9 @@ function clip(text: string, max: number): string {
 
 const needsClip = (param: InvalidParam): boolean =>
   param.name.length > V3_INVALID_PARAM_NAME_MAX_CHARS ||
-  param.reason.length > V3_INVALID_PARAM_REASON_MAX_CHARS;
+  param.reason.length > V3_INVALID_PARAM_REASON_MAX_CHARS ||
+  (param.identifier?.length ?? 0) > V3_INVALID_PARAM_NAME_MAX_CHARS ||
+  (param.missingId?.length ?? 0) > V3_INVALID_PARAM_NAME_MAX_CHARS;
 
 /** The param with its caller-shaped text held to the limits above. */
 export function clipInvalidParam(param: InvalidParam): InvalidParam {
@@ -40,6 +42,12 @@ export function clipInvalidParam(param: InvalidParam): InvalidParam {
     ...param,
     name: clip(param.name, V3_INVALID_PARAM_NAME_MAX_CHARS),
     reason: clip(param.reason, V3_INVALID_PARAM_REASON_MAX_CHARS),
+    ...(param.identifier === undefined
+      ? {}
+      : { identifier: clip(param.identifier, V3_INVALID_PARAM_NAME_MAX_CHARS) }),
+    ...(param.missingId === undefined
+      ? {}
+      : { missingId: clip(param.missingId, V3_INVALID_PARAM_NAME_MAX_CHARS) }),
   };
 }
 

@@ -1,8 +1,9 @@
+import { type TPositioned, collectElements, positionedElementKey } from "./copied-options";
 import {
   FILLED_ITEM_OVERHEAD_BYTES,
   MAX_SERVER_FILLED_OPTIONS,
   type TServerFillBudget,
-  formatFilledBytesLimit,
+  formatFilledCharsLimit,
 } from "./copied-options-fill";
 import type { TConditionGroup } from "./logic";
 
@@ -47,19 +48,6 @@ const isRecord = (value: unknown): value is TRecord =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
 const MATRIX_TYPE = "matrix";
-
-type TPositioned = { blockIndex: number; elementIndex: number; flatIndex: number; element: TRecord };
-
-const positionedElements = (blocks: readonly unknown[]): TPositioned[] => {
-  const elements: TPositioned[] = [];
-  blocks.forEach((block, blockIndex) => {
-    if (!isRecord(block) || !Array.isArray(block.elements)) return;
-    block.elements.forEach((element: unknown, elementIndex: number) => {
-      if (isRecord(element)) elements.push({ blockIndex, elementIndex, flatIndex: elements.length, element });
-    });
-  });
-  return elements;
-};
 
 const idsOf = (list: unknown): string[] =>
   Array.isArray(list)
@@ -292,7 +280,7 @@ export const planMatrixRowsShownIf = (
   blocks: readonly unknown[],
   { budget }: { budget: TServerFillBudget }
 ): { ok: true; plans: readonly TPlan[] } | { ok: false; issues: TRowsShownIfIssue[] } => {
-  const elements = positionedElements(blocks);
+  const elements = collectElements(blocks);
   const requested = elements.filter(({ element }) => element.rowsShownIf !== undefined);
   if (requested.length === 0) return { ok: true, plans: [] };
 
@@ -324,9 +312,9 @@ export const planMatrixRowsShownIf = (
     }
     // Every row's show-if repeats the source matrix's id and the column id, so a long id is amplified
     // once per row (ENG-7264 security review).
-    budget.remainingBytes -=
+    budget.remainingChars -=
       rowCount * (planned.plan.sourceId.length + planned.plan.columnId.length + FILLED_ITEM_OVERHEAD_BYTES);
-    if (budget.remainingBytes < 0) {
+    if (budget.remainingChars < 0) {
       return {
         ok: false,
         issues: [
@@ -334,7 +322,7 @@ export const planMatrixRowsShownIf = (
             kind: "fill_limit",
             path: ["blocks", target.blockIndex, "elements", target.elementIndex, "rowsShownIf"],
             sourceId: planned.plan.sourceId,
-            message: `One write may have the server fill in at most ${formatFilledBytesLimit()} of row show-ifs; write these row show-ifs yourself or split the change`,
+            message: `One write may have the server fill in at most ${formatFilledCharsLimit()} characters of row show-ifs; write these row show-ifs yourself or split the change`,
           },
         ],
       };
@@ -343,9 +331,6 @@ export const planMatrixRowsShownIf = (
   }
   return { ok: true, plans };
 };
-
-const elementKey = (blockIndex: number, elementIndex: number) =>
-  `${String(blockIndex)}.${String(elementIndex)}`;
 
 /**
  * Writes one plan's row show-ifs and drops the key. The plan names its targets by position, not by
@@ -362,7 +347,7 @@ export const applyMatrixRowsShownIfPlan = (
   for (const plan of plans) {
     const result = expandRows(plan, createId);
     if ("issue" in result) return { ok: false, issues: [result.issue] };
-    expandedRows.set(elementKey(plan.target.blockIndex, plan.target.elementIndex), result.rows);
+    expandedRows.set(positionedElementKey(plan.target.blockIndex, plan.target.elementIndex), result.rows);
   }
 
   return {
@@ -372,7 +357,7 @@ export const applyMatrixRowsShownIfPlan = (
       const original: unknown[] = block.elements;
       const next = original.map((element, elementIndex) => {
         if (!isRecord(element)) return element;
-        const rows = expandedRows.get(elementKey(blockIndex, elementIndex));
+        const rows = expandedRows.get(positionedElementKey(blockIndex, elementIndex));
         if (!rows) return element;
         const { rowsShownIf: _expanded, ...rest } = element;
         return { ...rest, rows };
