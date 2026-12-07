@@ -134,7 +134,7 @@ export const dataOf = async (response: Response) => ((await response.clone().jso
 export const problemOf = async (response: Response) => (await response.clone().json()) as TProblem;
 
 /** A custom key of directory D made by workspace A, straight in the database. */
-export const insertKey = async (directoryId = layout.directoryD, workspaceId = layout.workspaceA) =>
+export const insertKey = (directoryId = layout.directoryD, workspaceId = layout.workspaceA) =>
   prisma.contactAttributeKey.create({
     data: { key: uniqueKey(), name: "Plan", directoryId, workspaceId, type: "custom" },
     select: { id: true, key: true, updatedAt: true },
