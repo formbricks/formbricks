@@ -2,6 +2,7 @@ import { type Mock, beforeEach, describe, expect, test, vi } from "vitest";
 import { ApiClient } from "@/lib/common/api";
 import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/widget";
 import {
   mockAppUrl,
   mockAttributes,
@@ -31,6 +32,10 @@ vi.mock("@/lib/common/logger", () => ({
 vi.mock("@/lib/common/utils", () => ({
   filterSurveys: vi.fn(),
   getIsDebug: vi.fn(),
+}));
+
+vi.mock("@/lib/survey/widget", () => ({
+  prefetchSurveysScriptIfEligible: vi.fn(),
 }));
 
 vi.mock("@/lib/common/api", () => ({
@@ -169,6 +174,8 @@ describe("sendUpdates", () => {
     if (result.ok) {
       expect(result.data.hasWarnings).toBe(false);
     }
+    // ENG-3776: a survey that identify made eligible gets its bundle prefetched before its trigger.
+    expect(prefetchSurveysScriptIfEligible).toHaveBeenCalledOnce();
   });
 
   test("handles backend errors", async () => {
@@ -193,6 +200,7 @@ describe("sendUpdates", () => {
     if (!result.ok) {
       expect(result.error.code).toBe("invalid_request");
     }
+    expect(prefetchSurveysScriptIfEligible).not.toHaveBeenCalled();
   });
 
   test("handles unexpected errors", async () => {

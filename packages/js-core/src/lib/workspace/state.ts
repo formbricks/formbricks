@@ -4,6 +4,7 @@ import { Config } from "@/lib/common/config";
 import { Logger } from "@/lib/common/logger";
 import { filterSurveys, getIsDebug } from "@/lib/common/utils";
 import { reconcileCreatives } from "@/lib/creatives/creatives";
+import { prefetchSurveysScriptIfEligible } from "@/lib/survey/widget";
 import type { TWorkspaceState } from "@/types/config";
 import { type ApiErrorResponse, type Result, err, ok } from "@/types/error";
 
@@ -105,6 +106,7 @@ export const addWorkspaceStateExpiryCheckListener = (): void => {
             workspace: state,
             filteredSurveys,
           });
+          prefetchSurveysScriptIfEligible();
 
           // Creative writes reach a visitor here, without waiting for the next page view.
           reconcileCreatives();

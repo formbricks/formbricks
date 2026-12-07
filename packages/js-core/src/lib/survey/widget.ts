@@ -607,6 +607,8 @@ export const loadFormbricksSurveysExternally = (): Promise<TFormbricksSurveys> =
 };
 
 let isPrefetched = false;
+// Off until setup turns it on, so nothing prefetches before setup has read the host's `prefetch` option.
+let isPrefetchAllowed = false;
 
 /**
  * Warms the browser cache with the surveys bundle so a triggered survey renders without a cold fetch.
@@ -627,4 +629,25 @@ export const prefetchSurveysScript = (appUrl: string): void => {
   link.rel = "prefetch";
   link.href = getSurveysScriptUrl(appUrl);
   document.head.appendChild(link);
+};
+
+/** Setup records the host's `prefetch` option here; `false` keeps every later prefetch off as well. */
+export const setSurveysScriptPrefetchAllowed = (allowed: boolean): void => {
+  isPrefetchAllowed = allowed;
+};
+
+/**
+ * Prefetches the surveys bundle only once a survey can show to this visitor (ENG-3776). With no
+ * eligible survey the bundle is never run, so prefetching it costs every visitor a download for
+ * nothing. Called after setup, after identify and attribute updates, and after a workspace refresh,
+ * so a survey that becomes eligible later still gets a warm cache before its trigger fires. Any eligible survey counts, whatever page its trigger watches: in a single-page app
+ * the visitor reaches that page without a new setup.
+ */
+export const prefetchSurveysScriptIfEligible = (): void => {
+  if (!isPrefetchAllowed) return;
+
+  const { appUrl, filteredSurveys } = Config.getInstance().get();
+  if (filteredSurveys.length === 0) return;
+
+  prefetchSurveysScript(appUrl);
 };

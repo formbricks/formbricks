@@ -7,7 +7,12 @@ import { Logger } from "@/lib/common/logger";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired, wrapThrows } from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
-import { addLiveRegionContainer, closeSurvey, prefetchSurveysScript } from "@/lib/survey/widget";
+import {
+  addLiveRegionContainer,
+  closeSurvey,
+  prefetchSurveysScriptIfEligible,
+  setSurveysScriptPrefetchAllowed,
+} from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
 import { startVisitTracking } from "@/lib/visit/visit-tracking";
@@ -424,9 +429,8 @@ export const setup = async (
 
   // Resource hints can fall back to default-src even when script-src-elem allows the renderer.
   // Strict hosts can skip this hint; a triggered survey still loads through the script path.
-  if (configInput.prefetch !== false) {
-    prefetchSurveysScript(configInput.appUrl);
-  }
+  setSurveysScriptPrefetchAllowed(configInput.prefetch !== false);
+  prefetchSurveysScriptIfEligible();
 
   setIsSetup(true);
   logger.debug("Set up complete");
