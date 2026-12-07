@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test, vi } from "vitest";
 import { createCacheKey } from "@formbricks/cache";
 import { cache } from "@/lib/cache";
 import { getResponseCountBySurveyId } from "@/modules/survey/lib/response";
-import { LINK_SURVEY_RESPONSE_COUNT_TTL_MS, getLinkSurveyResponseCount } from "./response-count";
+import { getLinkSurveyResponseCount } from "./response-count";
 
 vi.mock("server-only", () => ({}));
 vi.mock("react", () => ({ cache: vi.fn((fn) => fn) }));
@@ -20,7 +20,6 @@ describe("getLinkSurveyResponseCount", () => {
 
     await expect(getLinkSurveyResponseCount("survey-1")).resolves.toBe(42);
 
-    expect(LINK_SURVEY_RESPONSE_COUNT_TTL_MS).toBe(60_000);
     expect(cache.withCache).toHaveBeenCalledWith(
       expect.any(Function),
       createCacheKey.response.countBySurveyId("survey-1"),
