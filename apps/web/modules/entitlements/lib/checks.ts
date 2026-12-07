@@ -13,6 +13,7 @@ const LICENSE_GUARDED_ENTITLEMENTS: Partial<Record<string, keyof TEnterpriseLice
   contacts: "contacts",
   "ai-smart-tools": "aiSmartTools",
   "feedback-directories": "feedbackDirectories",
+  "topic-labeling": "feedbackDirectories",
   dashboards: "dashboards",
   workflows: "workflows",
   "data-retention": "dataRetention",

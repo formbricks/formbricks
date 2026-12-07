@@ -1,0 +1,17 @@
+import { z } from "zod";
+import { ZKnowledgeGraphCredentialAccessInput } from "@/modules/ee/knowledge-graphs/lib/credential-schemas";
+import { KNOWLEDGE_GRAPH_LIMITS } from "@/modules/ee/knowledge-graphs/lib/document";
+
+export const ZGraphCredentialParams = z
+  .object({
+    credentialType: z.enum(["apiKey", "mcpGrant"]),
+    credentialId: z.cuid2(),
+  })
+  .strict();
+export const ZGraphCredentialQuery = z
+  .object({
+    organizationId: z.cuid2(),
+    cursor: z.string().max(KNOWLEDGE_GRAPH_LIMITS.credentialCursorCharacters).optional(),
+  })
+  .strict();
+export const ZGraphCredentialBody = ZKnowledgeGraphCredentialAccessInput;

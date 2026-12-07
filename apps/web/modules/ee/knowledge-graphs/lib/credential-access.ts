@@ -16,29 +16,10 @@ import {
   readGraphCredentialGrantPage,
   writeGraphCredentialAccess,
 } from "./credential-access-repository";
+import { ZKnowledgeGraphCredentialAccessInput } from "./credential-schemas";
 import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError, knowledgeGraphInputError } from "./schemas";
 import { lockKnowledgeGraphOrganization } from "./service";
-
-const ZCredentialAccess = z
-  .object({
-    expectedUpdatedAt: z.string().datetime({ offset: true }).nullable(),
-    canCreate: z.boolean().optional(),
-    grants: z
-      .array(z.object({ graphId: ZId, permission: z.enum(["read", "manage"]) }).strict())
-      .max(KNOWLEDGE_GRAPH_LIMITS.credentialSelections)
-      .optional(),
-  })
-  .strict()
-  .refine(
-    (input) => input.canCreate !== undefined || input.grants !== undefined,
-    "Provide a capability or graph grant update"
-  )
-  .refine(
-    (input) =>
-      !input.grants || new Set(input.grants.map(({ graphId }) => graphId)).size === input.grants.length,
-    "Each Knowledge Graph may be selected once"
-  );
 
 const ZGrantCursor = z
   .object({
@@ -144,7 +125,7 @@ const setGraphCredentialAccess = async (
 ) => {
   validateInputs([organizationId, ZId], [credential.id, ZId]);
   if (credential.type === "mcpGrant") validateInputs([credential.userId, ZId]);
-  const parsed = ZCredentialAccess.safeParse(input);
+  const parsed = ZKnowledgeGraphCredentialAccessInput.safeParse(input);
   if (!parsed.success)
     throw knowledgeGraphInputError(parsed.error, "Invalid Knowledge Graph credential grants or update token");
   const requestedGrants = parsed.data.grants?.toSorted((a, b) => {
