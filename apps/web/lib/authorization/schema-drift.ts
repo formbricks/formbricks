@@ -41,6 +41,12 @@ export const isKnowledgeGraphDefinitionMissingFromSchema = (error: unknown, defi
     error.code === AUTHZED_ERROR_CODES.INVALID_REQUEST) &&
   namesMissingSchemaElement(error, definition);
 
+/** Credential projectors write only new graph namespaces; an older schema grants no graph access. */
+export const isKnowledgeGraphProjectionSchemaMissing = (error: unknown): boolean =>
+  ["knowledge_graph", "knowledge_graph_organization"].some((name) =>
+    isKnowledgeGraphDefinitionMissingFromSchema(error, name)
+  );
+
 /**
  * Whether `error` is SpiceDB refusing a relationship write because the schema does not define
  * `relation`, for one of the relations above: SpiceDB answers that with FAILED_PRECONDITION or

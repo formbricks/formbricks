@@ -4,6 +4,11 @@ import { prisma } from "@formbricks/database";
 import type { Prisma } from "@formbricks/database/prisma";
 import { ZId } from "@formbricks/types/common";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
+import {
+  KNOWLEDGE_GRAPH_CREDENTIAL_SAVE_TIMEOUT_MS,
+  deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit,
+  reconcileKnowledgeGraphApiKeyRelationships,
+} from "@/lib/authzed/knowledge-graph-api-key";
 import { validateInputs } from "@/lib/utils/validate";
 import { KNOWLEDGE_GRAPH_LIMITS } from "./document";
 import { KnowledgeGraphConflictError, KnowledgeGraphLimitError, knowledgeGraphInputError } from "./schemas";
@@ -127,68 +132,77 @@ export const setApiKeyKnowledgeGraphAccess = async (
     if (a.graphId === b.graphId) return 0;
     return a.graphId < b.graphId ? -1 : 1;
   });
-  return prisma.$transaction(async (tx) => {
-    await lockKnowledgeGraphOrganization(tx, organizationId);
-    const keys = await tx.$queryRaw<{ id: string }[]>`
+  const result = await prisma.$transaction(
+    async (tx) => {
+      await lockKnowledgeGraphOrganization(tx, organizationId);
+      const keys = await tx.$queryRaw<{ id: string }[]>`
       SELECT "id" FROM "ApiKey" WHERE "id"=${apiKeyId} AND "organizationId"=${organizationId} FOR UPDATE
     `;
-    if (keys.length === 0) throw new ResourceNotFoundError("API key", apiKeyId);
-    const current = await readAccess(tx, organizationId, apiKeyId);
-    const canCreate = parsed.data.canCreate ?? current.canCreate;
-    const sameGrants =
-      requestedGrants === undefined ||
-      (current.nextCursor === null &&
-        current.grants.length === requestedGrants.length &&
-        current.grants.every(
-          (grant, index) =>
-            grant.graphId === requestedGrants[index].graphId &&
-            grant.permission === requestedGrants[index].permission
-        ));
-    if (current.canCreate === canCreate && sameGrants) return current;
-    if (
-      current.updatedAt?.getTime() !==
-      (parsed.data.expectedUpdatedAt ? new Date(parsed.data.expectedUpdatedAt).getTime() : undefined)
-    ) {
-      throw new KnowledgeGraphConflictError("Credential graph access changed; reload its current version");
-    }
-    const graphIds = requestedGrants?.map(({ graphId }) => graphId) ?? [];
-    const graphs = await tx.knowledgeGraph.findMany({
-      where: { id: { in: graphIds }, organizationId, archivedAt: null },
-      select: { id: true },
-      take: graphIds.length,
-    });
-    if (graphs.length !== graphIds.length) {
-      throw new OperationNotAllowedError(
-        "Every selected Knowledge Graph must be active and belong to this organization"
-      );
-    }
-    const counts = await tx.apiKeyKnowledgeGraphGrant.groupBy({
-      by: ["graphId"],
-      where: { organizationId, graphId: { in: graphIds }, apiKeyId: { not: apiKeyId } },
-      _count: { _all: true },
-    });
-    if (counts.some((count) => count._count._all >= KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph)) {
-      throw new KnowledgeGraphLimitError(
-        `A Knowledge Graph supports at most ${KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph} credential grants`
-      );
-    }
-    const updatedAt = new Date(Math.max(Date.now(), (current.updatedAt?.getTime() ?? 0) + 1));
-    await tx.apiKeyKnowledgeGraphAccess.upsert({
-      where: { apiKeyId_organizationId: { apiKeyId, organizationId } },
-      create: { apiKeyId, organizationId, canCreate, updatedAt },
-      update: { canCreate, updatedAt },
-    });
-    if (requestedGrants) {
-      await tx.apiKeyKnowledgeGraphGrant.deleteMany({ where: { apiKeyId, organizationId } });
-      await tx.apiKeyKnowledgeGraphGrant.createMany({
-        data: requestedGrants.map(({ graphId, permission }) => ({
-          apiKeyId,
-          organizationId,
-          graphId,
-          permission,
-        })),
+      if (keys.length === 0) throw new ResourceNotFoundError("API key", apiKeyId);
+      const current = await readAccess(tx, organizationId, apiKeyId);
+      const canCreate = parsed.data.canCreate ?? current.canCreate;
+      const sameGrants =
+        requestedGrants === undefined ||
+        (current.nextCursor === null &&
+          current.grants.length === requestedGrants.length &&
+          current.grants.every(
+            (grant, index) =>
+              grant.graphId === requestedGrants[index].graphId &&
+              grant.permission === requestedGrants[index].permission
+          ));
+      if (current.canCreate === canCreate && sameGrants) {
+        await deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit(tx, apiKeyId);
+        return current;
+      }
+      if (
+        current.updatedAt?.getTime() !==
+        (parsed.data.expectedUpdatedAt ? new Date(parsed.data.expectedUpdatedAt).getTime() : undefined)
+      ) {
+        throw new KnowledgeGraphConflictError("Credential graph access changed; reload its current version");
+      }
+      const graphIds = requestedGrants?.map(({ graphId }) => graphId) ?? [];
+      const graphs = await tx.knowledgeGraph.findMany({
+        where: { id: { in: graphIds }, organizationId, archivedAt: null },
+        select: { id: true },
+        take: graphIds.length,
       });
-    }
-    return readAccess(tx, organizationId, apiKeyId);
-  });
+      if (graphs.length !== graphIds.length) {
+        throw new OperationNotAllowedError(
+          "Every selected Knowledge Graph must be active and belong to this organization"
+        );
+      }
+      const counts = await tx.apiKeyKnowledgeGraphGrant.groupBy({
+        by: ["graphId"],
+        where: { organizationId, graphId: { in: graphIds }, apiKeyId: { not: apiKeyId } },
+        _count: { _all: true },
+      });
+      if (counts.some((count) => count._count._all >= KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph)) {
+        throw new KnowledgeGraphLimitError(
+          `A Knowledge Graph supports at most ${KNOWLEDGE_GRAPH_LIMITS.credentialsPerGraph} credential grants`
+        );
+      }
+      const updatedAt = new Date(Math.max(Date.now(), (current.updatedAt?.getTime() ?? 0) + 1));
+      await tx.apiKeyKnowledgeGraphAccess.upsert({
+        where: { apiKeyId_organizationId: { apiKeyId, organizationId } },
+        create: { apiKeyId, organizationId, canCreate, updatedAt },
+        update: { canCreate, updatedAt },
+      });
+      if (requestedGrants) {
+        await tx.apiKeyKnowledgeGraphGrant.deleteMany({ where: { apiKeyId, organizationId } });
+        await tx.apiKeyKnowledgeGraphGrant.createMany({
+          data: requestedGrants.map(({ graphId, permission }) => ({
+            apiKeyId,
+            organizationId,
+            graphId,
+            permission,
+          })),
+        });
+      }
+      await deleteKnowledgeGraphApiKeyRelationshipsBeforeCommit(tx, apiKeyId);
+      return readAccess(tx, organizationId, apiKeyId);
+    },
+    { timeout: KNOWLEDGE_GRAPH_CREDENTIAL_SAVE_TIMEOUT_MS }
+  );
+  await reconcileKnowledgeGraphApiKeyRelationships({ apiKeyIds: [apiKeyId] });
+  return result;
 };

@@ -15,6 +15,7 @@ vi.mock("./backfill-source", () => ({
   findMismatchedParentEdges: vi.fn(),
   findMissingSourceRefs: vi.fn(),
   organizationExists: vi.fn(),
+  readKnowledgeGraphApiKeySource: vi.fn(),
   readOrganizationIdPage: vi.fn(),
   readOrganizationSource: vi.fn(),
   readSurveyIdPage: vi.fn(),
@@ -23,6 +24,8 @@ vi.mock("./backfill-source", () => ({
 }));
 
 const apply = {
+  pruneKnowledgeGraphIdentities: vi.fn(),
+  reconcileKnowledgeGraphApiKeys: vi.fn(),
   reconcileKnowledgeGraphs: vi.fn(),
   deleteFeedbackDirectoryAssignmentResources: vi.fn(),
   reconcileApiKeys: vi.fn(),
@@ -73,6 +76,9 @@ const emptyPage = { cursor: null, relationships: [], snapshot: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  apply.pruneKnowledgeGraphIdentities.mockResolvedValue(PROJECTED);
+  apply.reconcileKnowledgeGraphApiKeys.mockResolvedValue(PROJECTED);
+  vi.mocked(source.readKnowledgeGraphApiKeySource).mockResolvedValue([]);
   apply.reconcileKnowledgeGraphs.mockResolvedValue(PROJECTED);
   apply.reconcileApiKeys.mockResolvedValue(PROJECTED);
   apply.reconcileDashboards.mockResolvedValue(PROJECTED);
@@ -714,6 +720,8 @@ describe("scope and observation completeness", () => {
       { resourceId: "team-1", resourceType: "team" },
       { resourceId: "ws-1", resourceType: "workspace" },
       { resourceId: "key-1", resourceType: "api_key" },
+      { resourceType: "knowledge_graph", subject: { objectType: "api_key", objectId: "key-1" } },
+      { resourceType: "knowledge_graph_organization", subject: { objectType: "api_key", objectId: "key-1" } },
       { resourceType: "organization" },
     ]);
   });
@@ -1226,8 +1234,8 @@ describe("chunking", () => {
   });
 
   test("passes every list a reconciler understands in one call", async () => {
-    // A reconciler reads one PostgreSQL snapshot covering all the lists it was given, so splitting them
-    // would multiply the snapshot reads and verification passes for no benefit.
+    // Passing target lists together lets the reconciler coordinate them within its own snapshot
+    // and transaction strategy.
     vi.mocked(source.readOrganizationSource).mockResolvedValue({
       ...emptySource,
       apiKeyIds: ["key-1"],

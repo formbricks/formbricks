@@ -52,15 +52,19 @@ definition mcp_grant {}
 /** Organization-owned business context; workspace and access-control grants confer no authority. */
 definition knowledge_graph {
     relation organization: organization
-    permission read: user = organization->manage
-    permission manage: user = organization->manage
+    relation api_key_reader: api_key
+    relation api_key_manager: api_key
+    permission read: user | api_key = organization->manage + api_key_reader + api_key_manager
+    permission manage: user | api_key = organization->manage + api_key_manager
 }
 
 /** Separate object so old organization projectors cannot erase graph-creation grants. */
 definition knowledge_graph_organization {
     relation organization: organization
-    permission read: user = organization->manage
-    permission create: user = organization->manage
+    relation api_key_reader: api_key
+    relation api_key_creator: api_key
+    permission read: user | api_key = organization->manage + api_key_reader + api_key_creator
+    permission create: user | api_key = organization->manage + api_key_creator
 }
 
 /**

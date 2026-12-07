@@ -25,6 +25,7 @@ type TKnowledgeGraphProjectionSnapshot = Readonly<{
 }>;
 
 const normalizedIds = (ids: ReadonlyArray<string> = []) => [...new Set(ids)].toSorted();
+type TProjectionMode = "event" | "source_repair" | "orphan_repair";
 
 /** Closed organization source for repair/audit, containing no context document or names. */
 export const readKnowledgeGraphOrganizationSource = async (organizationId: string) => {
@@ -95,7 +96,10 @@ export const expectedKnowledgeGraphRelationships = (
   ...snapshot.organizationIds.map((id) => parentRelationship("knowledge_graph_organization", id, id)),
 ];
 
-const projectKnowledgeGraphTargets = async (targets: TKnowledgeGraphProjectionTargets): Promise<number> => {
+const projectKnowledgeGraphTargets = async (
+  targets: TKnowledgeGraphProjectionTargets,
+  mode: TProjectionMode
+): Promise<number> => {
   const graphIds = normalizedIds(targets.graphIds);
   const organizationIds = normalizedIds(targets.organizationIds);
   if (graphIds.length + organizationIds.length === 0) return 0;
@@ -107,12 +111,26 @@ const projectKnowledgeGraphTargets = async (targets: TKnowledgeGraphProjectionTa
   for (let pass = 1; pass <= AUTHZED_MAX_RECONCILIATION_PASSES; pass++) {
     const snapshot = await readKnowledgeGraphProjectionReferences(graphIds, organizationIds);
     snapshot.organizationIds.forEach((id) => observedOrganizations.add(id));
+    const activeGraphs = new Set(
+      snapshot.graphs.filter(({ archivedAt }) => archivedAt === null).map(({ id }) => id)
+    );
+    const knownGraphs = new Set(snapshot.graphs.map(({ id }) => id));
+    const activeOrganizations = new Set(snapshot.organizationIds);
     await deleteRelationshipsInBoundedBatches(client, [
-      ...graphIds.map((id) => ({ resourceType: "knowledge_graph", resourceId: id })),
-      ...[...observedOrganizations].map((id) => ({
-        resourceType: "knowledge_graph_organization",
-        resourceId: id,
-      })),
+      ...graphIds
+        .filter((id) => mode !== "source_repair" || knownGraphs.has(id))
+        .map((id) => ({
+          resourceType: "knowledge_graph",
+          resourceId: id,
+          ...(activeGraphs.has(id) || mode !== "event" ? { relation: "organization" } : {}),
+        })),
+      ...[...observedOrganizations]
+        .filter((id) => mode !== "source_repair" || activeOrganizations.has(id))
+        .map((id) => ({
+          resourceType: "knowledge_graph_organization",
+          resourceId: id,
+          ...(activeOrganizations.has(id) || mode !== "event" ? { relation: "organization" } : {}),
+        })),
     ]);
     const groups = expectedKnowledgeGraphRelationships(snapshot).map((relationship) => [
       { operation: "touch", relationship } as const,
@@ -127,11 +145,10 @@ const projectKnowledgeGraphTargets = async (targets: TKnowledgeGraphProjectionTa
   throw new AuthzedProjectionUnstableError();
 };
 
-/** Explicit internal targets, bounded like the other projectors; no request may select arbitrary tenants. */
-export const reconcileKnowledgeGraphRelationships = async (targets: TKnowledgeGraphProjectionTargets) =>
+const reconcileGraphTargets = async (targets: TKnowledgeGraphProjectionTargets, mode: TProjectionMode) =>
   runBestEffortProjection("reconcile_knowledge_graph_relationships", "knowledge_graph", async () => {
     try {
-      return await projectKnowledgeGraphTargets(targets);
+      return await projectKnowledgeGraphTargets(targets, mode);
     } catch (error) {
       if (
         !isKnowledgeGraphDefinitionMissingFromSchema(error, "knowledge_graph") &&
@@ -147,3 +164,15 @@ export const reconcileKnowledgeGraphRelationships = async (targets: TKnowledgeGr
       return 0;
     }
   });
+
+/** Normal source events retire the whole resource, including its independently owned grant edges. */
+export const reconcileKnowledgeGraphRelationships = (targets: TKnowledgeGraphProjectionTargets) =>
+  reconcileGraphTargets(targets, "event");
+
+/** Restore existing identities only; disappearing sources await the operator's orphan decision. */
+export const repairKnowledgeGraphRelationships = (targets: TKnowledgeGraphProjectionTargets) =>
+  reconcileGraphTargets(targets, "source_repair");
+
+/** Approved orphan identities lose their parent only; credential relations have exact prune targets. */
+export const pruneKnowledgeGraphIdentities = (targets: TKnowledgeGraphProjectionTargets) =>
+  reconcileGraphTargets(targets, "orphan_repair");

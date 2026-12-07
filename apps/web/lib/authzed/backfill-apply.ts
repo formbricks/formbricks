@@ -6,7 +6,8 @@ import {
   deleteFeedbackDirectoryAssignmentRelationships,
   reconcileFeedbackDirectoryRelationships,
 } from "./feedback-directory";
-import { reconcileKnowledgeGraphRelationships } from "./knowledge-graph";
+import { pruneKnowledgeGraphIdentities, repairKnowledgeGraphRelationships } from "./knowledge-graph";
+import { repairKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import { reconcileOrganizationMemberships } from "./organization-membership";
 import { reconcileSurveyRelationships } from "./survey";
@@ -17,8 +18,10 @@ const inert = () => Promise.resolve(INERT_RESULT);
 
 /** No-op write capability used when the shared orchestrator runs in dry-run mode. */
 export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
+  pruneKnowledgeGraphIdentities: inert,
   deleteFeedbackDirectoryAssignmentResources: inert,
   reconcileApiKeys: inert,
+  reconcileKnowledgeGraphApiKeys: inert,
   reconcileKnowledgeGraphs: inert,
   reconcileDashboards: inert,
   reconcileFeedbackDirectories: inert,
@@ -30,9 +33,11 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
 
 /** Internal write capability shared by the operator CLI and the scheduled attributable repair. */
 export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
+  pruneKnowledgeGraphIdentities,
   deleteFeedbackDirectoryAssignmentResources: deleteFeedbackDirectoryAssignmentRelationships,
   reconcileApiKeys: reconcileApiKeyRelationships,
-  reconcileKnowledgeGraphs: reconcileKnowledgeGraphRelationships,
+  reconcileKnowledgeGraphApiKeys: repairKnowledgeGraphApiKeyRelationships,
+  reconcileKnowledgeGraphs: repairKnowledgeGraphRelationships,
   reconcileDashboards: reconcileDashboardRelationships,
   reconcileFeedbackDirectories: reconcileFeedbackDirectoryRelationships,
   reconcileMcpGrants: reconcileMcpGrantRelationships,

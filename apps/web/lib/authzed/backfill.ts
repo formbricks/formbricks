@@ -13,6 +13,7 @@ import {
   sourceRefKey,
   summarizeObservation,
 } from "./backfill-diff";
+import { auditKnowledgeGraphCredentials } from "./backfill-graph-credentials";
 import {
   type TAuthzedApiKeyWorkspaceTarget,
   type TAuthzedFeedbackDirectoryAssignmentTarget,
@@ -26,6 +27,7 @@ import {
   findMismatchedParentEdges,
   findMissingSourceRefs,
   organizationExists,
+  readKnowledgeGraphApiKeySource,
   readOrganizationIdPage,
   readOrganizationSource,
   readSurveyIdPage,
@@ -46,6 +48,8 @@ import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 import type { TFeedbackDirectoryProjectionTargets } from "./feedback-directory";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
 import type { TKnowledgeGraphProjectionTargets } from "./knowledge-graph";
+import type { TKnowledgeGraphApiKeyRepairTargets } from "./knowledge-graph-api-key";
+import type { TKnowledgeGraphCredentialRef } from "./knowledge-graph-credential-ref";
 import type { TMcpGrantProjectionTargets } from "./mcp-grant";
 import type { TOrganizationMembershipProjectionTargets } from "./organization-membership";
 import type { TAuthzedProjectionResult } from "./projection";
@@ -76,6 +80,12 @@ import type { TTeamWorkspaceProjectionTargets } from "./team-workspace";
 
 /** Mutation capability. Supplied by the CLI; a dry run supplies no-ops. */
 export type TAuthzedBackfillApply = Readonly<{
+  pruneKnowledgeGraphIdentities: (
+    targets: TKnowledgeGraphProjectionTargets
+  ) => Promise<TAuthzedProjectionResult>;
+  reconcileKnowledgeGraphApiKeys: (
+    targets: TKnowledgeGraphApiKeyRepairTargets
+  ) => Promise<TAuthzedProjectionResult>;
   reconcileKnowledgeGraphs: (targets: TKnowledgeGraphProjectionTargets) => Promise<TAuthzedProjectionResult>;
   deleteFeedbackDirectoryAssignmentResources: (
     assignmentIds: ReadonlyArray<string>
@@ -127,6 +137,7 @@ export type TAuthzedBackfillRequest = Readonly<{
  * them does not weaken the dry-run guarantee.
  */
 export type TAuthzedBackfillSource = Readonly<{
+  readKnowledgeGraphApiKeySource: (apiKeyId: string) => Promise<ReadonlyArray<TAuthzedRelationship>>;
   findMismatchedParentEdges: (
     edges: ReadonlyArray<TAuthzedParentEdge>
   ) => Promise<ReadonlyArray<TAuthzedParentEdge>>;
@@ -146,6 +157,7 @@ export type TAuthzedBackfillSource = Readonly<{
 }>;
 
 export const defaultBackfillSource: TAuthzedBackfillSource = {
+  readKnowledgeGraphApiKeySource,
   findMismatchedParentEdges,
   findMissingSourceRefs,
   organizationExists,
@@ -270,9 +282,13 @@ const toErrorCode = (error: unknown): Readonly<{ attempts: number; code: string;
     ? { attempts: error.attempts, code: error.code, retryable: error.retryable }
     : { attempts: 1, code: "authzed_internal", retryable: false };
 
-/** The seven target lists the three reconcilers accept between them. */
+/** Bounded target lists, with credential deletions kept separate from source restoration. */
 type TReconcileTargets = Readonly<{
+  knowledgeGraphApiKeyIds: ReadonlyArray<string>;
+  knowledgeGraphApiKeyPruneRefs: ReadonlyArray<TKnowledgeGraphCredentialRef>;
   knowledgeGraphIds: ReadonlyArray<string>;
+  knowledgeGraphPruneIds: ReadonlyArray<string>;
+  knowledgeGraphOrganizationPruneIds: ReadonlyArray<string>;
   knowledgeGraphOrganizationIds: ReadonlyArray<string>;
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
@@ -291,7 +307,11 @@ type TReconcileTargets = Readonly<{
 }>;
 
 const NO_TARGETS: TReconcileTargets = {
+  knowledgeGraphApiKeyIds: [],
+  knowledgeGraphApiKeyPruneRefs: [],
   knowledgeGraphIds: [],
+  knowledgeGraphPruneIds: [],
+  knowledgeGraphOrganizationPruneIds: [],
   knowledgeGraphOrganizationIds: [],
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
@@ -318,7 +338,11 @@ const NO_TARGETS: TReconcileTargets = {
  * indirection is the core reason repair is safe.
  */
 const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTargets => {
+  const knowledgeGraphApiKeyIds: string[] = [];
+  const knowledgeGraphApiKeyPruneRefs: TKnowledgeGraphCredentialRef[] = [];
   const knowledgeGraphIds: string[] = [];
+  const knowledgeGraphPruneIds: string[] = [];
+  const knowledgeGraphOrganizationPruneIds: string[] = [];
   const knowledgeGraphOrganizationIds: string[] = [];
   const apiKeyIds: string[] = [];
   const apiKeyWorkspaceGrants: TAuthzedApiKeyWorkspaceTarget[] = [];
@@ -337,11 +361,15 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
 
   for (const ref of refs) {
     switch (ref.kind) {
+      case "knowledgeGraphApiKeyGrant":
+      case "knowledgeGraphApiKeyOrganization":
+        knowledgeGraphApiKeyPruneRefs.push(ref);
+        break;
       case "knowledgeGraph":
-        knowledgeGraphIds.push(ref.graphId);
+        knowledgeGraphPruneIds.push(ref.graphId);
         break;
       case "knowledgeGraphOrganization":
-        knowledgeGraphOrganizationIds.push(ref.organizationId);
+        knowledgeGraphOrganizationPruneIds.push(ref.organizationId);
         break;
       case "apiKey":
         apiKeyIds.push(ref.apiKeyId);
@@ -393,7 +421,11 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
   }
 
   return {
+    knowledgeGraphApiKeyIds,
+    knowledgeGraphApiKeyPruneRefs,
     knowledgeGraphIds,
+    knowledgeGraphPruneIds,
+    knowledgeGraphOrganizationPruneIds,
     knowledgeGraphOrganizationIds,
     apiKeyIds,
     apiKeyWorkspaceGrants,
@@ -458,9 +490,18 @@ const expectedFeedbackDirectoryAssignmentIds = (
 
 const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthzedSourceRef> => {
   const activeAssignmentIds = expectedFeedbackDirectoryAssignmentIds(source.expectedRelationships);
+  const activeGraphIds = new Set(
+    source.expectedRelationships
+      .filter(
+        ({ resource, relation }) => resource.objectType === "knowledge_graph" && relation === "organization"
+      )
+      .map(({ resource }) => resource.objectId)
+  );
 
   return [
-    ...source.knowledgeGraphIds.map((graphId): TAuthzedSourceRef => ({ graphId, kind: "knowledgeGraph" })),
+    ...source.knowledgeGraphIds
+      .filter((id) => activeGraphIds.has(id))
+      .map((graphId): TAuthzedSourceRef => ({ graphId, kind: "knowledgeGraph" })),
     ...source.knowledgeGraphOrganizationIds.map(
       (organizationId): TAuthzedSourceRef => ({ kind: "knowledgeGraphOrganization", organizationId })
     ),
@@ -507,7 +548,17 @@ const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthze
 };
 
 const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TReconcileTargets => ({
+  knowledgeGraphApiKeyIds: [...left.knowledgeGraphApiKeyIds, ...right.knowledgeGraphApiKeyIds],
+  knowledgeGraphApiKeyPruneRefs: [
+    ...left.knowledgeGraphApiKeyPruneRefs,
+    ...right.knowledgeGraphApiKeyPruneRefs,
+  ],
   knowledgeGraphIds: [...left.knowledgeGraphIds, ...right.knowledgeGraphIds],
+  knowledgeGraphPruneIds: [...left.knowledgeGraphPruneIds, ...right.knowledgeGraphPruneIds],
+  knowledgeGraphOrganizationPruneIds: [
+    ...left.knowledgeGraphOrganizationPruneIds,
+    ...right.knowledgeGraphOrganizationPruneIds,
+  ],
   knowledgeGraphOrganizationIds: [
     ...left.knowledgeGraphOrganizationIds,
     ...right.knowledgeGraphOrganizationIds,
@@ -534,8 +585,7 @@ const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TRecon
 /**
  * Reconcile every target list, reporting the first reconciler that did not project.
  *
- * One call per reconciler rather than one per list: each reads a single snapshot covering everything it
- * was given, so this is three snapshot reads for an organization instead of seven.
+ * Target lists are chunked together; each reconciler owns its source snapshot and locking strategy.
  *
  * `runBestEffortProjection` never throws; a reconciler hands back `{ status: "failed" }` instead. That
  * is what gives per-unit isolation for free, since one organization's AuthZed outage cannot abort the
@@ -550,9 +600,19 @@ const reconcileTargets = async (
   // retry budgets against an instance already known to be unreachable, and the unit is failed either way.
   const steps = [
     () =>
+      runChunked(apply.reconcileKnowledgeGraphApiKeys, {
+        apiKeyIds: targets.knowledgeGraphApiKeyIds,
+        pruneRefs: targets.knowledgeGraphApiKeyPruneRefs,
+      }),
+    () =>
       runChunked(apply.reconcileKnowledgeGraphs, {
         graphIds: targets.knowledgeGraphIds,
         organizationIds: targets.knowledgeGraphOrganizationIds,
+      }),
+    () =>
+      runChunked(apply.pruneKnowledgeGraphIdentities, {
+        graphIds: targets.knowledgeGraphPruneIds,
+        organizationIds: targets.knowledgeGraphOrganizationPruneIds,
       }),
     () => runChunked(apply.reconcileMemberships, { memberships: targets.memberships }),
     () =>
@@ -660,10 +720,15 @@ const observeOrganizationResources = async (
   source: TAuthzedOrganizationSource
 ): Promise<Readonly<{ relationships: ReadonlyArray<TAuthzedRelationship>; snapshot: string | null }>> => {
   const filters = [
-    ...source.knowledgeGraphIds.map((id) => ({ resourceId: id, resourceType: "knowledge_graph" })),
+    ...source.knowledgeGraphIds.map((id) => ({
+      resourceId: id,
+      resourceType: "knowledge_graph",
+      relation: "organization",
+    })),
     ...source.knowledgeGraphOrganizationIds.map((id) => ({
       resourceId: id,
       resourceType: "knowledge_graph_organization",
+      relation: "organization",
     })),
     { resourceId: organizationId, resourceType: "organization" },
     ...source.teamIds.map((teamId) => ({ resourceId: teamId, resourceType: "team" })),
@@ -904,13 +969,34 @@ const observeOrganization = async (
     );
   }
 
-  if (!ctx.ownsOrphanAccounting) {
-    return { overBudget: false, refs: [] };
+  const initialOrphans = state.orphaned;
+  const parentDecision = ctx.ownsOrphanAccounting
+    ? (await recordObservationSummary(ctx, summary), await recordScopedOrphans(ctx, summary))
+    : { overBudget: false, refs: [] };
+  const credentialRefs: TAuthzedSourceRef[] = [];
+  const seen = new Set<string>();
+  let credentialOrphans = 0;
+  await auditKnowledgeGraphCredentials({
+    client: ctx.client,
+    source,
+    readSource: ctx.sourceReads.readKnowledgeGraphApiKeySource,
+    auditMissing: ctx.mode === "dry_run",
+    auditReceivingGraphs: ctx.ownsOrphanAccounting,
+    onMissing: (refs) => {
+      state.missingCount += refs.length;
+    },
+    onObserved: async (rows) => {
+      if (!ctx.ownsOrphanAccounting) return;
+      const fresh = await tallySweepPage(ctx, seen, rows);
+      credentialOrphans += fresh.length;
+      if (credentialOrphans <= ctx.maxPrune) credentialRefs.push(...fresh);
+    },
+  });
+  if (parentDecision.overBudget || state.orphaned - initialOrphans > ctx.maxPrune) {
+    if (!parentDecision.overBudget) state.skipped++;
+    return { overBudget: true, refs: [] };
   }
-
-  await recordObservationSummary(ctx, summary);
-
-  return recordScopedOrphans(ctx, summary);
+  return { overBudget: false, refs: [...parentDecision.refs, ...(ctx.isPruning ? credentialRefs : [])] };
 };
 
 const processOrganization = async (ctx: TRunContext, organizationId: string): Promise<void> => {
@@ -958,7 +1044,11 @@ const processOrganization = async (ctx: TRunContext, organizationId: string): Pr
     ctx.apply,
     mergeTargets(
       {
+        knowledgeGraphApiKeyIds: source.apiKeyIds,
+        knowledgeGraphApiKeyPruneRefs: [],
         knowledgeGraphIds: source.knowledgeGraphIds,
+        knowledgeGraphPruneIds: [],
+        knowledgeGraphOrganizationPruneIds: [],
         knowledgeGraphOrganizationIds: source.knowledgeGraphOrganizationIds,
         apiKeyIds: source.apiKeyIds,
         apiKeyWorkspaceGrants: source.apiKeyWorkspaceGrants,

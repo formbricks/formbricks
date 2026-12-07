@@ -9,6 +9,7 @@ import { readDashboardIdsSelectedByGrants } from "./dashboard-source";
 import { AUTHZED_ERROR_CODES } from "./errors";
 import { reconcileFeedbackDirectoryRelationships } from "./feedback-directory";
 import { reconcileKnowledgeGraphRelationships } from "./knowledge-graph";
+import { reconcileKnowledgeGraphApiKeyRelationships } from "./knowledge-graph-api-key";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import {
   observeAuthzedOutboxStatus,
@@ -236,6 +237,13 @@ const buildDeliveryGroups = (grouped: TGroupedEvents): ReadonlyArray<TDeliveryGr
   ): ReadonlyArray<TAuthzedOutboxEvent> => targetTypes.flatMap((type) => [...(grouped.get(type) ?? [])]);
 
   const groups: ReadonlyArray<TDeliveryGroup> = [
+    {
+      events: collect("knowledge_graph_api_key"),
+      run: (events) =>
+        runChunkedProjection(reconcileKnowledgeGraphApiKeyRelationships, {
+          apiKeyIds: events.map(({ primaryId }) => primaryId),
+        }),
+    },
     {
       events: collect("knowledge_graph", "knowledge_graph_organization"),
       run: (events) =>

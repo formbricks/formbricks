@@ -154,6 +154,7 @@ const run = async (): Promise<void> => {
     // Every relationship the harness seeded is absent from PostgreSQL by construction, so reporting
     // each observed record as missing is both honest and the fullest exercise of the orphan path.
     const source: TAuthzedBackfillSource = {
+      readKnowledgeGraphApiKeySource: async () => [],
       findMismatchedParentEdges: async () => [],
       findMissingSourceRefs: async (refs) => refs,
       organizationExists: async () => true,
@@ -197,6 +198,8 @@ const run = async (): Promise<void> => {
       },
       {
         apply: {
+          pruneKnowledgeGraphIdentities: record,
+          reconcileKnowledgeGraphApiKeys: record,
           reconcileKnowledgeGraphs: record,
           deleteFeedbackDirectoryAssignmentResources: record,
           reconcileApiKeys: record,

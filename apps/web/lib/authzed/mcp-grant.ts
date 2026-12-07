@@ -129,7 +129,7 @@ const observeGrants = async (
  * A write that misses its deadline may still commit just after it: SpiceDB can't abandon a datastore commit
  * already sent. Rethrowing at once would roll the pass back and free the row locks while that commit is in
  * flight, so a narrowing taking the lock next could have it land after its own delete. So the pass keeps
- * its locks through the margin first ({@link holdLocksThroughMargin}), which costs a narrowing a few
+ * its locks through the margin first ({@link writeProjectionWithinLock}), which costs a narrowing a few
  * seconds only when a write missed its deadline. The margin is a heuristic bound on that commit; the
  * narrowing's own reconcile once it commits (`projectMcpGrants`) repairs one that lands later still.
  */
