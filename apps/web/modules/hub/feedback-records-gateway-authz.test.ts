@@ -2,8 +2,13 @@ import { describe, expect, test } from "vitest";
 import type { TAuthenticationApiKey } from "@formbricks/types/auth";
 import {
   canApiKeyMutateFeedbackDirectoryRecords,
-  hasApiKeyImplicitFeedbackDirectoryAccess,
+  getApiKeyFeedbackDirectoryDenyReason,
 } from "./feedback-records-gateway-authz";
+
+// The allow/deny cases below predate the deny reasons (ENG-2248); a `null` reason is an allow.
+const hasApiKeyImplicitFeedbackDirectoryAccess = (
+  ...args: Parameters<typeof getApiKeyFeedbackDirectoryDenyReason>
+): boolean => getApiKeyFeedbackDirectoryDenyReason(...args) === null;
 
 const DIRECTORY_ORG_ID = "org_directory";
 const DIRECTORY_WORKSPACE_ID = "wsdirectory0000000000000";
@@ -18,7 +23,7 @@ const makeApiKeyAuth = (overrides: Partial<TAuthenticationApiKey> = {}): TAuthen
   ...overrides,
 });
 
-describe("hasApiKeyImplicitFeedbackDirectoryAccess", () => {
+describe("getApiKeyFeedbackDirectoryDenyReason allow/deny", () => {
   describe("organization-level access control does not grant feedback-record access", () => {
     // organizationAccess.accessControl governs org management (members/teams), NOT workspace data.
     // Feedback records are workspace-scoped, so they must never be reachable via org-level access —
@@ -290,5 +295,94 @@ describe("canApiKeyMutateFeedbackDirectoryRecords", () => {
     expect(
       canApiKeyMutateFeedbackDirectoryRecords([DIRECTORY_WORKSPACE_ID, OTHER_DIRECTORY_WORKSPACE_ID])
     ).toBe(false);
+  });
+});
+
+// ENG-2248: the gateway logs why it refused, so a cross-tenant probe can be told apart from a key that
+// simply lacks the permission, so each refusal needs its own reason.
+describe("getApiKeyFeedbackDirectoryDenyReason", () => {
+  const writeOnDirectoryWorkspace = makeApiKeyAuth({
+    workspacePermissions: [{ workspaceId: DIRECTORY_WORKSPACE_ID, workspaceName: "WS", permission: "write" }],
+  });
+
+  test("names a key from another organization as an organization mismatch", () => {
+    const foreignKey = makeApiKeyAuth({
+      organizationId: "org_other",
+      workspacePermissions: [
+        { workspaceId: DIRECTORY_WORKSPACE_ID, workspaceName: "WS", permission: "manage" },
+      ],
+    });
+
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        foreignKey,
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID],
+        "read",
+        false
+      )
+    ).toBe("organization_mismatch");
+  });
+
+  test("reports the organization mismatch ahead of the shared-directory rule", () => {
+    const foreignKey = makeApiKeyAuth({ organizationId: "org_other" });
+
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        foreignKey,
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID, OTHER_DIRECTORY_WORKSPACE_ID],
+        "write",
+        true
+      )
+    ).toBe("organization_mismatch");
+  });
+
+  test("names a mutation in a shared directory", () => {
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        writeOnDirectoryWorkspace,
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID, OTHER_DIRECTORY_WORKSPACE_ID],
+        "write",
+        true
+      )
+    ).toBe("shared_directory_mutation");
+  });
+
+  test("names a key with no permission on the directory's workspaces", () => {
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        makeApiKeyAuth(),
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID],
+        "read",
+        false
+      )
+    ).toBe("insufficient_workspace_permission");
+  });
+
+  test("names a workspace permission below the required weight", () => {
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        writeOnDirectoryWorkspace,
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID],
+        "manage",
+        true
+      )
+    ).toBe("insufficient_workspace_permission");
+  });
+
+  test("returns null when the key is allowed", () => {
+    expect(
+      getApiKeyFeedbackDirectoryDenyReason(
+        writeOnDirectoryWorkspace,
+        DIRECTORY_ORG_ID,
+        [DIRECTORY_WORKSPACE_ID],
+        "write",
+        true
+      )
+    ).toBeNull();
   });
 });

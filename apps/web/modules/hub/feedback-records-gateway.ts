@@ -23,8 +23,9 @@ import {
   buildGatewayStatusResponse,
 } from "@/modules/gateway-auth/lib/request";
 import {
+  type TApiKeyFeedbackDirectoryDenyReason,
   type TFeedbackRecordsGatewayPermission,
-  hasApiKeyImplicitFeedbackDirectoryAccess,
+  getApiKeyFeedbackDirectoryDenyReason,
 } from "@/modules/hub/feedback-records-gateway-authz";
 import { normalizeFeedbackRecordsPath } from "@/modules/hub/feedback-records-routing";
 import { getFeedbackRecordTenant } from "@/modules/hub/service";
@@ -316,41 +317,60 @@ const resolveTenantId = async (
   return { tenantId };
 };
 
+// Why the gateway refused an authenticated request. Logged on every denial so a cross-tenant probe
+// (`organization_mismatch`) can be alerted on separately from ordinary permission gaps (ENG-2248).
+type TFeedbackRecordsGatewayDenyReason =
+  | "directory_not_found"
+  | "directory_archived"
+  | "entitlement_missing"
+  | TApiKeyFeedbackDirectoryDenyReason
+  | "insufficient_permission";
+
+type TFeedbackRecordsGatewayAuthorization =
+  | { allowed: true }
+  | { allowed: false; reason: TFeedbackRecordsGatewayDenyReason };
+
+const toAuthorization = (allowed: boolean): TFeedbackRecordsGatewayAuthorization =>
+  allowed ? { allowed: true } : { allowed: false, reason: "insufficient_permission" };
+
 const authorizeFeedbackRecordsGatewayRequest = async (
   principal: TAuthenticatedGatewayPrincipal,
   feedbackDirectoryId: string,
   requiredPermission: TFeedbackRecordsGatewayPermission,
   operation: TFeedbackRecordsGatewayOperation
-): Promise<{ allowed: true } | { allowed: false }> => {
+): Promise<TFeedbackRecordsGatewayAuthorization> => {
   const isRecordMutation = RECORD_MUTATING_OPERATIONS.has(operation);
   const feedbackDirectory = await getFeedbackDirectoryAuthContext(feedbackDirectoryId);
-  if (!feedbackDirectory || feedbackDirectory.isArchived) {
-    return { allowed: false };
+  if (!feedbackDirectory) {
+    return { allowed: false, reason: "directory_not_found" };
+  }
+  if (feedbackDirectory.isArchived) {
+    return { allowed: false, reason: "directory_archived" };
   }
 
   const isFeedbackDirectoriesAllowed = await getIsFeedbackDirectoriesEnabled(
     feedbackDirectory.organizationId
   );
   if (!isFeedbackDirectoriesAllowed) {
-    return { allowed: false };
+    return { allowed: false, reason: "entitlement_missing" };
   }
 
   if (principal.type === "apiKey") {
-    const legacySafeguardsAllow = hasApiKeyImplicitFeedbackDirectoryAccess(
+    const legacySafeguardDenyReason = getApiKeyFeedbackDirectoryDenyReason(
       principal.authentication,
       feedbackDirectory.organizationId,
       feedbackDirectory.workspaceIds,
       requiredPermission,
       isRecordMutation
     );
-    if (!legacySafeguardsAllow) return { allowed: false };
+    if (legacySafeguardDenyReason) return { allowed: false, reason: legacySafeguardDenyReason };
 
     const allowed = await can(
       { type: "apiKey", id: principal.authentication.apiKeyId },
       getFeedbackDirectoryAuthorizationAction(requiredPermission),
       { type: "feedbackDirectory", id: feedbackDirectoryId }
     );
-    return { allowed };
+    return toAuthorization(allowed);
   }
 
   const allowed = isRecordMutation
@@ -364,7 +384,7 @@ const authorizeFeedbackRecordsGatewayRequest = async (
         { type: "feedbackDirectory", id: feedbackDirectoryId }
       );
 
-  return { allowed };
+  return toAuthorization(allowed);
 };
 
 export const feedbackRecordsGatewayAuthorizer: TGatewayRequestAuthorizer = {
@@ -404,6 +424,7 @@ export const feedbackRecordsGatewayAuthorizer: TGatewayRequestAuthorizer = {
             principalType: principal.type,
             operation: route.operation,
             verdict: "deny",
+            reason: authorizationResult.reason,
           },
           "Feedback records gateway authorization denied"
         );
