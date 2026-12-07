@@ -735,15 +735,18 @@ test.describe("Survey logic", () => {
         const right = Array.isArray(rightOperand.value)
           ? `[${rightOperand.value.map((id) => choiceLabels.get(id)).join(", ")}]`
           : String(rightOperand.value);
-        return `${left} ${operator} ${right}`;
+        // A literal reads as itself; any other operand (an answer, a field) names its source, so a rule
+        // saved against a reference instead of the typed value cannot pass.
+        return `${left} ${operator} ${rightOperand.type === "static" ? right : `${rightOperand.type}:${right}`}`;
       };
       const describeAction = (action: Record<string, unknown>): string => {
         if (action.objective === "requireAnswer") return `require ${headlineOf(action.target as string)}`;
         if (action.objective === "jumpToBlock") {
           return `jump to ${blocks.find((block) => block.id === action.target)?.name}`;
         }
-        const { value } = action.value as { value: unknown };
-        return `${fieldNames.get(action.variableId as string)} ${action.operator as string} ${JSON.stringify(value)}`;
+        const { type, value } = action.value as { type: string; value: unknown };
+        const operand = type === "static" ? JSON.stringify(value) : `${type}:${JSON.stringify(value)}`;
+        return `${fieldNames.get(action.variableId as string)} ${action.operator as string} ${operand}`;
       };
       const { openTextQuestion, singleSelectQuestion, ratingQuestion, matrix, ctaQuestion, date } = params;
 
