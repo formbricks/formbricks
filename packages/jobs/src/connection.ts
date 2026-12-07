@@ -7,6 +7,18 @@ export interface JobsConnectionConfig {
   connectionName?: string;
 }
 
+export interface ProducerConnectionConfig extends JobsConnectionConfig {
+  /** How often an idle producer connection pings Redis. Tests shorten it; production keeps the default. */
+  heartbeatIntervalMs?: number;
+}
+
+/**
+ * Managed Redis services and their network paths reap idle connections (Azure Cache for Redis documents a
+ * 10-minute idle timeout). The node-redis clients ping every 5 minutes through `pingInterval`; ioredis has
+ * no such option, so the producer pings by hand on the same cadence.
+ */
+export const PRODUCER_HEARTBEAT_INTERVAL_MS = 300_000;
+
 const getCommonConnectionOptions = (
   connectionName?: string
 ): Pick<RedisOptions, "connectionName" | "lazyConnect" | "enableReadyCheck" | "connectTimeout"> => ({
@@ -24,18 +36,47 @@ const addConnectionErrorLogging = (connection: IORedis, label: string): IORedis 
   return connection;
 };
 
+/**
+ * The producer fails fast (`enableOfflineQueue: false`), so a command sent while it reconnects after an
+ * idle drop throws instead of waiting, and a lost `response-pipeline.process` enqueue means that
+ * response's webhooks, integrations and follow-up emails never run. Keeping the connection busy stops the
+ * drop. Workers need no heartbeat: they hold blocking reads open.
+ */
+const addIdleHeartbeat = (connection: IORedis, label: string, intervalMs: number): IORedis => {
+  const heartbeat = setInterval(() => {
+    if (connection.status !== "ready") {
+      return;
+    }
+
+    connection.ping().catch((error: unknown) => {
+      logger.warn({ err: error, label }, "BullMQ Redis heartbeat failed");
+    });
+  }, intervalMs);
+  heartbeat.unref();
+  connection.once("end", () => {
+    clearInterval(heartbeat);
+  });
+
+  return connection;
+};
+
 export const createProducerConnection = ({
   redisUrl,
   connectionName = "formbricks-jobs-producer",
-}: JobsConnectionConfig): IORedis =>
-  addConnectionErrorLogging(
-    new IORedis(redisUrl, {
-      tls: getRedisTlsOptions(redisUrl, process.env.REDIS_TLS_CA),
-      ...getCommonConnectionOptions(connectionName),
-      maxRetriesPerRequest: 1,
-      enableOfflineQueue: false,
-    }),
-    "producer"
+  heartbeatIntervalMs = PRODUCER_HEARTBEAT_INTERVAL_MS,
+}: ProducerConnectionConfig): IORedis =>
+  addIdleHeartbeat(
+    addConnectionErrorLogging(
+      new IORedis(redisUrl, {
+        tls: getRedisTlsOptions(redisUrl, process.env.REDIS_TLS_CA),
+        ...getCommonConnectionOptions(connectionName),
+        maxRetriesPerRequest: 1,
+        enableOfflineQueue: false,
+      }),
+      "producer"
+    ),
+    "producer",
+    heartbeatIntervalMs
   );
 
 export const createWorkerConnection = ({
