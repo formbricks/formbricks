@@ -19,6 +19,7 @@ import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import { surveyImportConcurrency } from "@/modules/survey/import/core/concurrency";
 import {
   SurveyImportFailedError,
+  SurveyImportInputError,
   SurveyImportTimeoutError,
   SurveyImportUnsupportedFileError,
   toRefusalResponse,
@@ -119,6 +120,20 @@ const planAbort = (signal: AbortSignal | undefined, deadlineMs: number) => {
   };
 };
 
+/**
+ * The reader names every refusal `file`, because the editor gives it a file. This lane has none: the same
+ * problem is at `text`, the field the caller sent, or the error would point at a field the tool never takes.
+ */
+const nameRefusalForText = (error: unknown): unknown => {
+  if (!(error instanceof SurveyImportInputError)) return error;
+  const invalidParams = error.invalidParams.map((param) =>
+    param.name === "file" || param.name.startsWith("file.")
+      ? { ...param, name: `text${param.name.slice("file".length)}` }
+      : param
+  );
+  return new SurveyImportInputError(invalidParams, error.message, error.problemCode, error.details);
+};
+
 const validationOf = (payload: unknown): TV3SurveyImportTextResult["validation"] => {
   const preparation = prepareV3SurveyCreateInput(payload);
   return preparation.ok
@@ -183,7 +198,8 @@ const failureResponse = (
     return problemUnprocessableContent(requestId, failedDetail, { instance });
   }
   if (error instanceof SurveyImportUnsupportedFileError) return notTextResponse(requestId, instance);
-  const known = toRefusalResponse(error, requestId, instance) ?? mapV3AIError(error, errorContext);
+  const known =
+    toRefusalResponse(nameRefusalForText(error), requestId, instance) ?? mapV3AIError(error, errorContext);
   if (known) return known;
   // Not through mapV3ThrownError, which logs the error whole.
   log.error({ ...loggableAIError(error), statusCode: 500 }, "Survey text import failed");

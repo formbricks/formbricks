@@ -8,6 +8,7 @@ import { assertOrganizationAIConfigured } from "@/lib/ai/service";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
   SurveyImportFailedError,
+  SurveyImportInputError,
   SurveyImportTimeoutError,
   SurveyImportUnsupportedFileError,
 } from "@/modules/survey/import/core/errors";
@@ -185,6 +186,27 @@ describe("importV3SurveyText (ENG-7264)", () => {
   test("names the text, not a file, when the import refuses its kind", async () => {
     vi.mocked(openSurveyImportUpload).mockRejectedValue(
       new SurveyImportUnsupportedFileError("The import does not read this kind of file", "legacy_office")
+    );
+
+    const response = await run();
+    const problem = (await response.json()) as { invalid_params: { name: string }[] };
+
+    expect(response.status).toBe(422);
+    expect(problem.invalid_params.map((param) => param.name)).toEqual(["text"]);
+  });
+
+  test("names the text, not a file, when the reader refuses what it was given", async () => {
+    vi.mocked(openSurveyImportUpload).mockRejectedValue(
+      new SurveyImportInputError(
+        [
+          {
+            name: "file",
+            reason: "The file has more lines than one import can plan",
+            code: "file_limit_exceeded",
+          },
+        ],
+        "The file is past one of the import's limits."
+      )
     );
 
     const response = await run();
