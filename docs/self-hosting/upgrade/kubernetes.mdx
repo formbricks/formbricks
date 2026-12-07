@@ -131,6 +131,9 @@ Before you start:
     failed run shows `1 failed`. Fix the cause, then run the same commands again: the first one deletes the old
     Job, because `kubectl apply` can't change an existing Job. If preparation fails, keep everything stopped and
     see [preparation results](/self-hosting/upgrade/prepare#results-and-recovery).
+
+    From 6.3, the Job also reads the app's `ENCRYPTION_KEY` and auth secret from its Secret. Save it again from the
+    [preparation guide](/self-hosting/upgrade/prepare#helm-and-gitops) rather than reusing one from an earlier upgrade.
   </Step>
   <Step title="Deploy the new version">
     After preparation succeeds, set `authzed.migrationAcknowledged: true` in your values. Remove any leftover

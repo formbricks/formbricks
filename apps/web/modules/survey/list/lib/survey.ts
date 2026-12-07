@@ -28,6 +28,8 @@ import { WorkspaceSurveyLimitError, assertWorkspaceSurveyLimit } from "@/lib/sur
 import { type TSurveyVisibilityFilter, buildSurveyAccessWhere } from "@/lib/survey/visibility/predicate";
 import { validateInputs } from "@/lib/utils/validate";
 import { getTranslate } from "@/lingodotdev/server";
+import { resolveCopiedBrandKit } from "@/modules/brand-kits/lib/copied-kit";
+import { lockBrandKitForUse } from "@/modules/brand-kits/lib/kit-use";
 import { resolveCopiedSurveyCustomCss } from "@/modules/custom-css/lib/service";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import {
@@ -124,6 +126,8 @@ const getExistingSurvey = async (surveyId: string) => {
       // ENG-2949: read for its source only. It is never spread into the copy; the copy gets this source
       // processed afresh under the destination's plan (`resolveCopiedSurveyCustomCss`).
       customCss: true,
+      // ENG-7664: read for the decision only — the copy connects the kit it can use (`resolveCopiedBrandKit`).
+      brandKit: { select: { id: true, name: true } },
       inlineTriggers: true,
       // `publishOn` and `closeOn` are the deliberate exceptions. The scheduler promotes a survey on
       // `paused` + publishOn <= now and closes it on `inProgress` + closeOn <= now, so a copy that
@@ -598,11 +602,23 @@ export const copySurveyToOtherWorkspace = async (
     // ENG-2949: custom CSS is carried as source and processed for the destination, under the destination
     // organization's plan. A destination that may not add CSS still gets the copy — without the CSS, and
     // with a notice — and the source survey is only ever read.
-    const { embeddedDataLinks, customCss: sourceCustomCss, ...restExistingSurvey } = existingSurvey;
+    const {
+      embeddedDataLinks,
+      customCss: sourceCustomCss,
+      brandKit: sourceBrandKit,
+      ...restExistingSurvey
+    } = existingSurvey;
     const copiedCustomCss = await resolveCopiedSurveyCustomCss({
       source: sourceCustomCss,
       destinationOrganizationId: targetOrganizationId,
       principal: userId,
+    });
+    // ENG-7664 (ADR-0067): the copy keeps its source's kit where the copier may use it in the target,
+    // otherwise it gets the target's Workspace default kit and says so. Survey-level styling is copied as-is.
+    const copiedBrandKit = await resolveCopiedBrandKit({
+      actor: { type: "user", id: userId },
+      sourceKit: sourceBrandKit,
+      targetWorkspaceId: targetWorkspace.id,
     });
     const t = await getTranslate();
 
@@ -654,6 +670,7 @@ export const copySurveyToOtherWorkspace = async (
       singleUse: cloneJsonOr(existingSurvey.singleUse, Prisma.JsonNull),
       workspaceOverwrites: cloneJsonOr(existingSurvey.workspaceOverwrites, Prisma.JsonNull),
       styling: cloneJsonOr(existingSurvey.styling, Prisma.JsonNull),
+      brandKit: { connect: { id: copiedBrandKit.brandKitId } },
       // Holds no ids, so it copies to another workspace as it is.
       showConditions: cloneJsonOr(existingSurvey.showConditions, Prisma.DbNull),
       // Names this survey's own blocks, endings and fields, whose ids the copy keeps.
@@ -694,6 +711,12 @@ export const copySurveyToOtherWorkspace = async (
 
     const newSurvey = await prisma.$transaction(
       async (tx) => {
+        // ADR-0068: the kit must still be available in the target when the copy lands; this serializes
+        // with a save that narrows it, which commits either before (and is refused here) or after.
+        await lockBrandKitForUse(tx, {
+          brandKitId: copiedBrandKit.brandKitId,
+          workspaceId: targetWorkspace.id,
+        });
         const createdSurvey = await tx.survey.create({
           data: surveyData,
           select: {
@@ -746,6 +769,8 @@ export const copySurveyToOtherWorkspace = async (
           ...toLegacyEmbeddedFields(linkedToDesiredEmbeddedFields(copiedEmbeddedFields)),
           // ENG-2949: why the copy has no custom CSS although its source had some. Absent otherwise.
           ...(copiedCustomCss.notice ? { customCssNotice: copiedCustomCss.notice } : {}),
+          // ENG-7664: why the copy has another kit than its source. Absent otherwise.
+          ...(copiedBrandKit.notice ? { brandKitNotice: copiedBrandKit.notice } : {}),
         };
       },
       // This create was untransacted before ENG-1978, so wrapping it introduced Prisma's 5s

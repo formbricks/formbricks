@@ -3,7 +3,7 @@ import { type TAuthorizationActor, can } from "@/lib/authorization";
 import { getCustomCssPermission } from "@/modules/ee/license-check/lib/utils";
 
 export const WORKSPACE_CUSTOM_CSS_PERMISSION_MESSAGE =
-  "Only organization owners and managers can change workspace custom CSS. API keys need manage access to the workspace.";
+  "Only organization owners and managers can change workspace custom CSS. API keys need Access Control write access to the organization.";
 
 export const CUSTOM_CSS_PLAN_REQUIRED_MESSAGE =
   "Adding or editing custom CSS requires the Scale plan. Existing custom CSS keeps applying, and you can still remove it.";
@@ -17,9 +17,10 @@ export const getCustomCssPlanAllowed = async (organizationId: string): Promise<b
   getCustomCssPermission(organizationId);
 
 /**
- * Workspace CSS reaches every survey in the workspace, so writing it is narrower than writing a survey:
- * organization owners and managers for a signed-in user (session or OAuth), and a `manage` grant on that
- * workspace for an API key — a Read & write grant is not enough.
+ * Workspace CSS is the Workspace default kit's CSS (ADR-0067), which other workspaces may share, so writing
+ * it takes what managing a kit takes (ENG-7670): organization owners and managers for a signed-in user
+ * (session or OAuth), and Access Control write on the organization for an API key — a workspace grant,
+ * even `manage`, is not enough.
  *
  * `organizationId` must be the workspace's own organization, resolved server-side from the workspace,
  * never taken from a request.
@@ -36,5 +37,5 @@ export const canWriteWorkspaceCustomCss = async (
     return can(actor, "organization.manage", { type: "organization", id: workspace.organizationId });
   }
 
-  return can(actor, "workspace.manage", { type: "workspace", id: workspace.workspaceId });
+  return can(actor, "organization.manage_access", { type: "organization", id: workspace.organizationId });
 };

@@ -5,6 +5,7 @@ type TAuthorizationObjectType = TAuthorizationActor["type"] | TAuthorizationReso
 
 const SPICEDB_OBJECT_TYPE_MAP = {
   apiKey: "api_key",
+  brandKit: "brand_kit",
   dashboardPage: "dashboard_page",
   feedbackDirectory: "feedback_directory",
   feedbackDirectoryAssignment: "feedback_directory_assignment",

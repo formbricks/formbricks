@@ -27,6 +27,16 @@ programming or UI concepts, and no implementation details.
 
 **Scope** — The OAuth string an MCP client requests, such as `surveys:write`. It caps what a grant can give that client; it is not the grant itself. _Avoid_ (in UI copy): scope, for anything the user picks.
 
+## Account security
+
+**Second factor** — Proof besides the password that the person signing in owns the account: an authenticator code or a backup code. _Avoid_: MFA, OTP.
+
+**Authenticator code** — The six-digit code an authenticator app shows, which changes every 30 seconds. Each code works once. _Avoid_ (in user-facing text): TOTP, two-factor code.
+
+**Backup code** — One of the single-use codes a user saves when turning on 2FA, for when the authenticator isn't available. _Avoid_: recovery code.
+
+**2FA enrollment** — A user's 2FA setup. It is pending from the password step until the first authenticator code confirms it, then active until turned off. _Avoid_: registration, activation.
+
 ## Survey runtime
 
 **Display** — One showing of a survey to a respondent, whether or not they answer it.
@@ -150,6 +160,16 @@ programming or UI concepts, and no implementation details.
 **Outcome** — The single status of a response. It is empty unless a reviewer or a survey rule sets one; Low quality is the only value for now.
 
 **Low quality** — The outcome of a response that should not count. A reviewer or a survey rule sets it, only a reviewer undoes it, nothing is deleted, and the response drops out of the Analysis export and of Dashboards. _Avoid_: rejected, deleted.
+
+## Brand kits
+
+**Brand kit** — An organization-level look for surveys: a theme, a logo, custom CSS, a favicon and a link preview image, with an "Allow survey-level styling" lock. It is available in all workspaces or in selected ones, and every survey uses exactly one. _Avoid_: theme, look & feel, workspace styling, brand.
+
+**Workspace default kit** — The brand kit a workspace's new surveys start with. Changing it does not move existing surveys. _Avoid_: workspace theme, workspace kit.
+
+**Organization default kit** — The brand kit a new workspace starts with as its Workspace default kit. An organization has at most one; without one, a new workspace gets a fresh kit. _Avoid_: global kit, main kit.
+
+**Survey-level styling** — A survey's own styling, logo and custom CSS, turned on with "Use custom styling for this survey". It applies only while the survey's brand kit allows it; a locked kit ignores it but keeps it. _Avoid_: survey theme, style overwrite, override styling.
 
 ## Survey import and export
 

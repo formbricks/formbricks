@@ -12,6 +12,7 @@ import {
 import { ColorPicker } from "@/modules/ui/components/color-picker";
 import { FormControl, FormDescription, FormField, FormItem, FormLabel } from "@/modules/ui/components/form";
 import { useStylingAppearance } from "@/modules/ui/components/styling-appearance";
+import { useColorFieldAttention } from "@/modules/ui/components/styling-fields/color-field-attention";
 import type { TStylingFieldPath, TStylingForm } from "@/modules/ui/components/styling-fields/types";
 
 interface ColorFieldProps {
@@ -47,6 +48,7 @@ export const ColorField = ({
   const darkDisplayColor = isDark ? getDarkDisplayColor(form.watch(), name) : undefined;
   // Brand colors keep their light value in dark unless overridden (D12); everything else derives.
   const isBrandColor = (BRAND_PRESERVED_COLOR_KEYS as readonly string[]).includes(getColorKey(name) ?? "");
+  const attention = useColorFieldAttention(getColorKey(name));
 
   // A color object always needs `light` (ZStylingColor). Styling saved before a field existed can
   // lack it, so a dark edit fills the light slot with its default instead of failing validation.
@@ -65,7 +67,7 @@ export const ColorField = ({
       control={form.control}
       name={fieldName}
       render={({ field }) => (
-        <FormItem className="space-y-1">
+        <FormItem ref={attention.ref} className="space-y-1">
           <FormLabel>{label}</FormLabel>
           {description && <FormDescription>{description}</FormDescription>}
           <FormControl>
@@ -76,8 +78,10 @@ export const ColorField = ({
               placeholderColor={isDark ? darkDisplayColor : undefined}
               onChange={(color) => (isDark ? setDarkValue(field.onChange, color) : field.onChange(color))}
               containerClass={containerClass || "w-full"}
+              hasWarning={attention.message !== undefined}
             />
           </FormControl>
+          {attention.message && <p className="text-xs text-amber-700">{attention.message}</p>}
           {isShared && (
             <p className="text-xs text-slate-500">{t("workspace.look.appearance_shared_color")}</p>
           )}

@@ -48,7 +48,11 @@ const readEnvelope = async <T>(response: Response): Promise<T> => {
   }
 };
 
-const request = async <T>(url: string, init: RequestInit): Promise<T> => {
+const request = async <T>(
+  url: string,
+  init: RequestInit,
+  onResponse?: (response: Response) => void
+): Promise<T> => {
   let response: Response;
   try {
     response = await fetch(url, init);
@@ -57,6 +61,7 @@ const request = async <T>(url: string, init: RequestInit): Promise<T> => {
     if (init.signal?.aborted && init.signal.reason?.name === "AbortError") throw error;
     throw transportError(error);
   }
+  onResponse?.(response);
   return readEnvelope<T>(response);
 };
 
@@ -84,6 +89,7 @@ export const sendApiRequest = async <T>(
     timeoutMs = API_MUTATION_TIMEOUT_MS,
     signal,
     headers,
+    onResponse,
   }: {
     method: "POST" | "PUT" | "PATCH" | "DELETE";
     body?: unknown;
@@ -93,19 +99,27 @@ export const sendApiRequest = async <T>(
     signal?: AbortSignal;
     /** Request headers beside the JSON content type, such as an `Idempotency-Key`. */
     headers?: Record<string, string>;
+    /** Sees the response (its headers) before the body is read, whether it succeeded or not. */
+    onResponse?: (response: Response) => void;
   }
 ): Promise<T> => {
   const timeout = timeoutMs === null ? undefined : AbortSignal.timeout(timeoutMs);
   const combined = signal && timeout ? AbortSignal.any([signal, timeout]) : (signal ?? timeout);
   return unwrap(
-    await request<{ data: T }>(url, {
-      method,
-      cache: "no-store",
-      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-      ...(body === undefined && !headers
-        ? {}
-        : { headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers } }),
-      ...(combined ? { signal: combined } : {}),
-    })
+    await request<{ data: T }>(
+      url,
+      {
+        method,
+        cache: "no-store",
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        ...(body === undefined && !headers
+          ? {}
+          : {
+              headers: { ...(body === undefined ? {} : { "Content-Type": "application/json" }), ...headers },
+            }),
+        ...(combined ? { signal: combined } : {}),
+      },
+      onResponse
+    )
   );
 };

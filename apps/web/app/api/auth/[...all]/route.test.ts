@@ -399,9 +399,9 @@ describe("[...all] Better Auth route — a change written before Better Auth fai
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true, message: "User deleted" });
       expect(response.headers.getSetCookie()).toEqual([
-        "formbricks.session_token=; Max-Age=0; Path=/; HttpOnly",
-        "formbricks.session_data=; Max-Age=0; Path=/; HttpOnly",
-        "formbricks.session_data.0=; Max-Age=0; Path=/; HttpOnly",
+        "formbricks.session_token=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
+        "formbricks.session_data=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
+        "formbricks.session_data.0=; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly",
       ]);
       expect(retryCleanupMock).toHaveBeenCalledWith("user_1");
     }

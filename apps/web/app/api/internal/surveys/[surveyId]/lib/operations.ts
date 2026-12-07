@@ -168,6 +168,7 @@ async function authorizeSave(
 
 /** The write's options: custom CSS charged to the user, and targeting checked against what they can see. */
 const writeOptions = async ({ userId, organizationId }: TSaveScope) => ({
+  actor: { type: "user", id: userId } as const,
   customCssPrincipal: userId,
   targetingActor: await resolveSurveyActorContext({ type: "user", id: userId }, organizationId),
 });

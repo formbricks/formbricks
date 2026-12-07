@@ -1,0 +1,85 @@
+type: object
+description: >-
+  Each field left out stays as it is; send at least one field besides `expectedUpdatedAt`. `styling` replaces the whole theme, its lock
+  included. `null` removes the logo, the custom CSS, the favicon or the link preview image.
+additionalProperties: false
+anyOf:
+  - required:
+      - name
+  - required:
+      - styling
+  - required:
+      - logo
+  - required:
+      - logoPlacement
+  - required:
+      - customCss
+  - required:
+      - faviconUrl
+  - required:
+      - linkPreviewImageUrl
+  - required:
+      - availability
+properties:
+  name:
+    type: string
+    maxLength: 100
+    description: >-
+      Trimmed, as on create: blank is a **422** `brand_kit_name_required`, over 100 characters a **422**
+      naming `name` (`limit_exceeded`), taken a **409** `brand_kit_name_taken`.
+  styling:
+    $ref: ./BrandKitStyling.yml
+  logo:
+    anyOf:
+      - $ref: ./BrandKitLogo.yml
+      - type: "null"
+  logoPlacement:
+    type: string
+    enum:
+      - topLeft
+      - topCenter
+      - topRight
+      - card
+  customCss:
+    anyOf:
+      - $ref: ./CustomCssInput.yml
+      - type: "null"
+    description: >-
+      Source only. Adding or editing needs the Scale plan on Formbricks Cloud (**403**
+      `custom_css_plan_required`); clearing never does. CSS that cannot be processed is a **422**.
+      Constructs the processor removes come back as top-level `warnings`.
+  faviconUrl:
+    type:
+      - string
+      - "null"
+    maxLength: 4096
+    description: >-
+      A storage path (`/storage/…`) of a workspace of the kit's organization, or an http(s) URL. A new
+      storage path of another organization's workspace is a **422** `brand_kit_image_location` naming the
+      field. Setting a new one needs a plan that can remove branding (**403**
+      `brand_kit_images_plan_required`); keeping or removing one never does.
+  linkPreviewImageUrl:
+    type:
+      - string
+      - "null"
+    maxLength: 4096
+    description: Same rules as `faviconUrl`.
+  availability:
+    $ref: ./BrandKitAvailability.yml
+  expectedUpdatedAt:
+    type: string
+    format: date-time
+    description: >-
+      Optimistic-concurrency precondition: the kit's `updatedAt` from your last read. The change is
+      applied only if the kit hasn't changed since; otherwise nothing is written and the request answers
+      **409** `brand_kit_changed`. Omit it to apply the change to the kit as it is stored when the
+      request runs.
+example:
+  styling:
+    allowStyleOverwrite: false
+    brandColor:
+      light: "#cc0000"
+  availability:
+    type: workspaces
+    workspaceIds:
+      - clwsp000000000000000000001

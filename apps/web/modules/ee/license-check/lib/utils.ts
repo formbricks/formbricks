@@ -265,6 +265,22 @@ export const getCustomCssPermission = async (organizationId: string): Promise<bo
   );
 };
 
+/**
+ * More than one brand kit (ENG-7130, ENG-7662): every plan has one kit; another needs Scale on Cloud or an
+ * Enterprise licence self-hosted. There is no brand-kit entitlement in the Stripe catalog, so Cloud reads
+ * Scale from its Scale-only `custom-css` key, and self-hosted asks for any active licence, like the bigger
+ * upload size. Only creating a kit is gated: existing kits stay editable and pickable after a downgrade.
+ */
+export const getMultipleBrandKitsPermission = async (organizationId: string): Promise<boolean> => {
+  if (IS_FORMBRICKS_CLOUD) {
+    return hasOrganizationEntitlementWithLicenseGuard(
+      organizationId,
+      CLOUD_STRIPE_FEATURE_LOOKUP_KEYS.CUSTOM_CSS
+    );
+  }
+  return (await getOrganizationEntitlementsContext(organizationId)).licenseActive;
+};
+
 export const getOrganizationWorkspacesLimit = async (organizationId: string): Promise<number> => {
   const entitlementsContext = await getOrganizationEntitlementsContext(organizationId);
 

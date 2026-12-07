@@ -86,14 +86,14 @@ export const LinkSurveyPage = async (props: LinkSurveyPageProps) => {
   });
   if (!singleUse.allowed) {
     // Need to fetch workspace for error page - fetch environmentContext for it
-    const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId);
+    const environmentContext = await getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId);
     return <SurveyInactive status="link invalid" workspace={environmentContext.workspace} />;
   }
   const { singleUseId } = singleUse;
 
   // Stage 2: Parallel fetch of all remaining data
   const [workspaceContext, locale, acceptedLanguages, singleUseResponse] = await Promise.all([
-    getWorkspaceContextForLinkSurvey(survey.workspaceId),
+    getWorkspaceContextForLinkSurvey(survey.workspaceId, survey.brandKitId),
     findMatchingLocale(),
     getAcceptedLanguages(),
     // Only fetch single-use response if we have a validated ID

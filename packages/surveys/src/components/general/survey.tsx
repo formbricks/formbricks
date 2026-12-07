@@ -29,6 +29,7 @@ import { getNotShownElementIds } from "@formbricks/types/surveys/not-shown";
 import { getPipedOtherText, withPipedOtherOption } from "@formbricks/types/surveys/other-text-piping";
 import { dropAnswers, withOptionsShown } from "@formbricks/types/surveys/show-if";
 import { BlockConditional } from "@/components/general/block-conditional";
+import { CardLogo } from "@/components/general/card-logo";
 import { EndingCard } from "@/components/general/ending-card";
 import { ErrorComponent } from "@/components/general/error-component";
 import { FormbricksBranding } from "@/components/general/formbricks-branding";
@@ -264,6 +265,7 @@ export function Survey({
   offlineSupport = false,
   onOfflineStatusChange,
   showCardlessPreviewLogoSlot = false,
+  cardLogo,
 }: Readonly<SurveyContainerProps>) {
   const { t } = useTranslation();
   const workspaceId = workspaceIdProp ?? environmentId;
@@ -1864,6 +1866,7 @@ export function Survey({
           )}>
           <div className={cn("relative")}>
             {renderCardTopBar(isLanguageSwitchVisible, isCloseButtonVisible, isCloseButtonBesideContent)}
+            {offset === 0 && !isCardless && cardLogo?.url ? <CardLogo logo={cardLogo} /> : null}
             <div
               ref={contentRef}
               className={cn(
