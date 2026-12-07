@@ -19,6 +19,10 @@ type TExpect<TValue extends true> = TValue;
 type TExpectedAuthorizationAction =
   | "apiKey.read"
   | "apiKey.manage"
+  | "knowledgeGraph.read"
+  | "knowledgeGraph.manage"
+  | "knowledgeGraphOrganization.read"
+  | "knowledgeGraphOrganization.create"
   | "organization.read"
   | "organization.write"
   | "organization.manage"

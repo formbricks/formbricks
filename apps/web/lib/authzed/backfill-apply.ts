@@ -6,6 +6,7 @@ import {
   deleteFeedbackDirectoryAssignmentRelationships,
   reconcileFeedbackDirectoryRelationships,
 } from "./feedback-directory";
+import { reconcileKnowledgeGraphRelationships } from "./knowledge-graph";
 import { reconcileMcpGrantRelationships } from "./mcp-grant";
 import { reconcileOrganizationMemberships } from "./organization-membership";
 import { reconcileSurveyRelationships } from "./survey";
@@ -18,6 +19,7 @@ const inert = () => Promise.resolve(INERT_RESULT);
 export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
   deleteFeedbackDirectoryAssignmentResources: inert,
   reconcileApiKeys: inert,
+  reconcileKnowledgeGraphs: inert,
   reconcileDashboards: inert,
   reconcileFeedbackDirectories: inert,
   reconcileMcpGrants: inert,
@@ -30,6 +32,7 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
 export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
   deleteFeedbackDirectoryAssignmentResources: deleteFeedbackDirectoryAssignmentRelationships,
   reconcileApiKeys: reconcileApiKeyRelationships,
+  reconcileKnowledgeGraphs: reconcileKnowledgeGraphRelationships,
   reconcileDashboards: reconcileDashboardRelationships,
   reconcileFeedbackDirectories: reconcileFeedbackDirectoryRelationships,
   reconcileMcpGrants: reconcileMcpGrantRelationships,

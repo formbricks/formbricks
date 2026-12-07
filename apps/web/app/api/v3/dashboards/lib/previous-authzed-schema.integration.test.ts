@@ -10,6 +10,7 @@ import {
   ZV3DashboardListQuery,
 } from "@/app/api/v3/dashboards/lib/schemas";
 import { getV3DashboardWidget } from "@/app/api/v3/dashboards/lib/widget-operations";
+import { removeKnowledgeGraphRelationshipsForPreviousSchema } from "@/integration/authzed";
 import { createTestDashboard, createTestWidget } from "@/integration/dashboard-rows";
 import { type TDashboardsFixture, seedDashboardsFixture, sessionOf } from "@/integration/dashboards-fixture";
 import { getAuthzedClient } from "@/lib/authzed/client";
@@ -87,6 +88,7 @@ beforeAll(async () => {
     })
   ).id;
 
+  await removeKnowledgeGraphRelationshipsForPreviousSchema();
   await getAuthzedClient().writeSchema(await readFile(PREVIOUS_SCHEMA_URL, "utf8"));
 
   // A viewer the 6.1 graph cannot hold: in PostgreSQL only, as right after the release's migration.

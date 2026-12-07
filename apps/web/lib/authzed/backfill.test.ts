@@ -23,6 +23,7 @@ vi.mock("./backfill-source", () => ({
 }));
 
 const apply = {
+  reconcileKnowledgeGraphs: vi.fn(),
   deleteFeedbackDirectoryAssignmentResources: vi.fn(),
   reconcileApiKeys: vi.fn(),
   reconcileDashboards: vi.fn(),
@@ -40,6 +41,8 @@ const PROJECTED = { passes: 1, status: "projected" } as const;
 // Annotated, so adding a field to the source type is a compile error here rather than a pile of
 // `undefined.length` failures at runtime.
 const emptySource: TAuthzedOrganizationSource = {
+  knowledgeGraphIds: [],
+  knowledgeGraphOrganizationIds: [],
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
   dashboardIds: [],
@@ -70,6 +73,7 @@ const emptyPage = { cursor: null, relationships: [], snapshot: null };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  apply.reconcileKnowledgeGraphs.mockResolvedValue(PROJECTED);
   apply.reconcileApiKeys.mockResolvedValue(PROJECTED);
   apply.reconcileDashboards.mockResolvedValue(PROJECTED);
   apply.deleteFeedbackDirectoryAssignmentResources.mockResolvedValue(PROJECTED);
@@ -726,6 +730,8 @@ describe("scope and observation completeness", () => {
       { resourceType: "dashboard_page" },
       { resourceType: "feedback_directory" },
       { resourceType: "feedback_directory_assignment" },
+      { resourceType: "knowledge_graph" },
+      { resourceType: "knowledge_graph_organization" },
       { resourceType: "organization" },
       { resourceType: "team" },
       { resourceType: "workspace" },

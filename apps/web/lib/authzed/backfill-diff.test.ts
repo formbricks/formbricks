@@ -226,6 +226,8 @@ describe("resource type classification", () => {
       "dashboard_page",
       "feedback_directory",
       "feedback_directory_assignment",
+      "knowledge_graph",
+      "knowledge_graph_organization",
       "organization",
       "survey",
       "team",

@@ -49,6 +49,20 @@ definition api_key {
  */
 definition mcp_grant {}
 
+/** Organization-owned business context; workspace and access-control grants confer no authority. */
+definition knowledge_graph {
+    relation organization: organization
+    permission read: user = organization->manage
+    permission manage: user = organization->manage
+}
+
+/** Separate object so old organization projectors cannot erase graph-creation grants. */
+definition knowledge_graph_organization {
+    relation organization: organization
+    permission read: user = organization->manage
+    permission create: user = organization->manage
+}
+
 /**
  * The billing and membership boundary, identified by the Prisma
  * `Organization.id`. Roles mirror `Membership.role` (exactly one per user).

@@ -45,6 +45,7 @@ import type { TDashboardProjectionTargets } from "./dashboard";
 import { AUTHZED_ERROR_CODES, AuthzedError } from "./errors";
 import type { TFeedbackDirectoryProjectionTargets } from "./feedback-directory";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
+import type { TKnowledgeGraphProjectionTargets } from "./knowledge-graph";
 import type { TMcpGrantProjectionTargets } from "./mcp-grant";
 import type { TOrganizationMembershipProjectionTargets } from "./organization-membership";
 import type { TAuthzedProjectionResult } from "./projection";
@@ -75,6 +76,7 @@ import type { TTeamWorkspaceProjectionTargets } from "./team-workspace";
 
 /** Mutation capability. Supplied by the CLI; a dry run supplies no-ops. */
 export type TAuthzedBackfillApply = Readonly<{
+  reconcileKnowledgeGraphs: (targets: TKnowledgeGraphProjectionTargets) => Promise<TAuthzedProjectionResult>;
   deleteFeedbackDirectoryAssignmentResources: (
     assignmentIds: ReadonlyArray<string>
   ) => Promise<TAuthzedProjectionResult>;
@@ -270,6 +272,8 @@ const toErrorCode = (error: unknown): Readonly<{ attempts: number; code: string;
 
 /** The seven target lists the three reconcilers accept between them. */
 type TReconcileTargets = Readonly<{
+  knowledgeGraphIds: ReadonlyArray<string>;
+  knowledgeGraphOrganizationIds: ReadonlyArray<string>;
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
   dashboardIds: ReadonlyArray<string>;
@@ -287,6 +291,8 @@ type TReconcileTargets = Readonly<{
 }>;
 
 const NO_TARGETS: TReconcileTargets = {
+  knowledgeGraphIds: [],
+  knowledgeGraphOrganizationIds: [],
   apiKeyIds: [],
   apiKeyWorkspaceGrants: [],
   dashboardIds: [],
@@ -312,6 +318,8 @@ const NO_TARGETS: TReconcileTargets = {
  * indirection is the core reason repair is safe.
  */
 const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTargets => {
+  const knowledgeGraphIds: string[] = [];
+  const knowledgeGraphOrganizationIds: string[] = [];
   const apiKeyIds: string[] = [];
   const apiKeyWorkspaceGrants: TAuthzedApiKeyWorkspaceTarget[] = [];
   const dashboardIds: string[] = [];
@@ -329,6 +337,12 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
 
   for (const ref of refs) {
     switch (ref.kind) {
+      case "knowledgeGraph":
+        knowledgeGraphIds.push(ref.graphId);
+        break;
+      case "knowledgeGraphOrganization":
+        knowledgeGraphOrganizationIds.push(ref.organizationId);
+        break;
       case "apiKey":
         apiKeyIds.push(ref.apiKeyId);
         break;
@@ -379,6 +393,8 @@ const toRepairTargets = (refs: ReadonlyArray<TAuthzedSourceRef>): TReconcileTarg
   }
 
   return {
+    knowledgeGraphIds,
+    knowledgeGraphOrganizationIds,
     apiKeyIds,
     apiKeyWorkspaceGrants,
     dashboardIds,
@@ -444,6 +460,10 @@ const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthze
   const activeAssignmentIds = expectedFeedbackDirectoryAssignmentIds(source.expectedRelationships);
 
   return [
+    ...source.knowledgeGraphIds.map((graphId): TAuthzedSourceRef => ({ graphId, kind: "knowledgeGraph" })),
+    ...source.knowledgeGraphOrganizationIds.map(
+      (organizationId): TAuthzedSourceRef => ({ kind: "knowledgeGraphOrganization", organizationId })
+    ),
     ...source.memberships.map(
       ({ organizationId, userId }): TAuthzedSourceRef => ({ kind: "membership", organizationId, userId })
     ),
@@ -487,6 +507,11 @@ const toSourceRefs = (source: TAuthzedOrganizationSource): ReadonlyArray<TAuthze
 };
 
 const mergeTargets = (left: TReconcileTargets, right: TReconcileTargets): TReconcileTargets => ({
+  knowledgeGraphIds: [...left.knowledgeGraphIds, ...right.knowledgeGraphIds],
+  knowledgeGraphOrganizationIds: [
+    ...left.knowledgeGraphOrganizationIds,
+    ...right.knowledgeGraphOrganizationIds,
+  ],
   apiKeyIds: [...left.apiKeyIds, ...right.apiKeyIds],
   apiKeyWorkspaceGrants: [...left.apiKeyWorkspaceGrants, ...right.apiKeyWorkspaceGrants],
   dashboardIds: [...left.dashboardIds, ...right.dashboardIds],
@@ -524,6 +549,11 @@ const reconcileTargets = async (
   // Stops at the first reconciler that does not project. Continuing would spend two more three-attempt
   // retry budgets against an instance already known to be unreachable, and the unit is failed either way.
   const steps = [
+    () =>
+      runChunked(apply.reconcileKnowledgeGraphs, {
+        graphIds: targets.knowledgeGraphIds,
+        organizationIds: targets.knowledgeGraphOrganizationIds,
+      }),
     () => runChunked(apply.reconcileMemberships, { memberships: targets.memberships }),
     () =>
       runChunked(apply.reconcileTeamWorkspace, {
@@ -630,6 +660,11 @@ const observeOrganizationResources = async (
   source: TAuthzedOrganizationSource
 ): Promise<Readonly<{ relationships: ReadonlyArray<TAuthzedRelationship>; snapshot: string | null }>> => {
   const filters = [
+    ...source.knowledgeGraphIds.map((id) => ({ resourceId: id, resourceType: "knowledge_graph" })),
+    ...source.knowledgeGraphOrganizationIds.map((id) => ({
+      resourceId: id,
+      resourceType: "knowledge_graph_organization",
+    })),
     { resourceId: organizationId, resourceType: "organization" },
     ...source.teamIds.map((teamId) => ({ resourceId: teamId, resourceType: "team" })),
     ...source.workspaceIds.map((workspaceId) => ({ resourceId: workspaceId, resourceType: "workspace" })),
@@ -923,6 +958,8 @@ const processOrganization = async (ctx: TRunContext, organizationId: string): Pr
     ctx.apply,
     mergeTargets(
       {
+        knowledgeGraphIds: source.knowledgeGraphIds,
+        knowledgeGraphOrganizationIds: source.knowledgeGraphOrganizationIds,
         apiKeyIds: source.apiKeyIds,
         apiKeyWorkspaceGrants: source.apiKeyWorkspaceGrants,
         dashboardIds: source.dashboardIds,
@@ -1253,6 +1290,7 @@ const processWorkspace = async (ctx: TRunContext, workspaceId: string): Promise<
     ctx.apply,
     mergeTargets(
       {
+        ...NO_TARGETS,
         apiKeyIds: [],
         apiKeyWorkspaceGrants: source.apiKeyWorkspaceGrants,
         dashboardIds: source.dashboardIds,

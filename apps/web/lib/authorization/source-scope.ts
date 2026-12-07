@@ -6,6 +6,7 @@ import {
   isNeverAcknowledged,
 } from "@/lib/survey/visibility/policy";
 import type { TAuthorizationActor, TAuthorizationResource, TAuthorizationResourceType } from "./contract";
+import { getKnowledgeGraphAuthorizationScope } from "./knowledge-graph-scope";
 import {
   type TSurveyAuthorizationScopeRow,
   getActiveAuthorizationUserIds,
@@ -143,10 +144,20 @@ const resolveResponseScope = async (responseId: string): Promise<TResourceScope 
 
 const resolveResourceScope = async (resource: TAuthorizationResource): Promise<TResourceScope | null> => {
   switch (resource.type) {
-    case "organization": {
+    case "organization":
+    case "knowledgeGraphOrganization": {
       const organizationId = await getAuthorizationOrganizationId(resource.id);
       return organizationId
         ? { organizationId, permissionResource: { type: resource.type, id: resource.id } }
+        : null;
+    }
+    case "knowledgeGraph": {
+      const graph = await getKnowledgeGraphAuthorizationScope(resource.id);
+      return graph
+        ? {
+            organizationId: graph.organizationId,
+            permissionResource: { type: resource.type, id: resource.id },
+          }
         : null;
     }
     case "workspace":

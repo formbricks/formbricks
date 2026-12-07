@@ -51,6 +51,8 @@ export type TAuthzedRelationshipRef = Readonly<{
  * needs in order to act: "this membership has no row" is diagnosable, "this tuple looks wrong" is not.
  */
 export type TAuthzedSourceRef =
+  | Readonly<{ graphId: string; kind: "knowledgeGraph" }>
+  | Readonly<{ kind: "knowledgeGraphOrganization"; organizationId: string }>
   | Readonly<{ apiKeyId: string; kind: "apiKey" }>
   | Readonly<{ apiKeyId: string; kind: "apiKeyWorkspaceGrant"; workspaceId: string }>
   | Readonly<{ dashboardId: string; kind: "dashboard" }>
@@ -281,6 +283,14 @@ const toDashboardPageSourceRef: TSourceRefResolver = ({ relation, resource, subj
  * deliberately unsuffixed while the team relations are not.
  */
 const SOURCE_REF_RESOLVERS = {
+  knowledge_graph: ({ relation, resource, subject }) =>
+    relation === PARENT_RELATION && subject.objectType === "organization"
+      ? { graphId: resource.objectId, kind: "knowledgeGraph" }
+      : null,
+  knowledge_graph_organization: ({ relation, resource, subject }) =>
+    relation === PARENT_RELATION && subject.objectType === "organization"
+      ? { kind: "knowledgeGraphOrganization", organizationId: resource.objectId }
+      : null,
   api_key: toApiKeySourceRef,
   dashboard: toDashboardSourceRef,
   dashboard_page: toDashboardPageSourceRef,
@@ -358,7 +368,13 @@ export type TAuthzedParentEdge =
 
 export type TAuthzedOrganizationParentEdge = Readonly<{
   childId: string;
-  childType: "api_key" | "feedback_directory" | "team" | "workspace";
+  childType:
+    | "api_key"
+    | "feedback_directory"
+    | "team"
+    | "workspace"
+    | "knowledge_graph"
+    | "knowledge_graph_organization";
   organizationId: string;
   /**
    * The relation that asserted the ownership.
@@ -476,6 +492,8 @@ const toParentEdge = (relationship: TAuthzedRelationship): TAuthzedParentEdge | 
   }
   if (
     resource.objectType !== "api_key" &&
+    resource.objectType !== "knowledge_graph" &&
+    resource.objectType !== "knowledge_graph_organization" &&
     resource.objectType !== "feedback_directory" &&
     resource.objectType !== "team" &&
     resource.objectType !== "workspace"

@@ -74,6 +74,8 @@ export const PRISMA_AUTHORIZATION_RESOURCE_INVENTORY = {
   // `manage_access`, copied onto the membership on acceptance, deleted with the invite.
   InviteAttributeValue: "parent_derived_or_data_integrity",
   Language: "parent_derived_or_data_integrity",
+  KnowledgeGraph: "direct_authorization_resource",
+  KnowledgeGraphRevision: "parent_derived_or_data_integrity",
   // Member attributes (ENG-7468): keys and values are organization settings, read behind
   // `organization.manage` / `read_access` and written behind `manage_access`
   // (`app/api/v3/lib/organization-access.ts`); values are deleted with their membership.

@@ -10,6 +10,8 @@ import "server-only";
  */
 export const AUTHORIZATION_PERMISSION_MAP = {
   apiKey: ["read", "manage"],
+  knowledgeGraph: ["read", "manage"],
+  knowledgeGraphOrganization: ["read", "create"],
   organization: [
     "read",
     "write",

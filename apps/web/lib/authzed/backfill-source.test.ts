@@ -18,6 +18,7 @@ vi.mock("node:crypto", async (importOriginal) => importOriginal());
 
 vi.mock("@formbricks/database", () => ({
   prisma: {
+    knowledgeGraph: { findMany: vi.fn() },
     apiKey: { findMany: vi.fn() },
     apiKeyWorkspace: { findMany: vi.fn() },
     dashboard: { findMany: vi.fn() },
@@ -27,7 +28,7 @@ vi.mock("@formbricks/database", () => ({
     mcpGrantOrganization: { findMany: vi.fn() },
     mcpGrantWorkspace: { findMany: vi.fn() },
     membership: { findMany: vi.fn() },
-    organization: { count: vi.fn(), findMany: vi.fn() },
+    organization: { count: vi.fn(), findMany: vi.fn(), findUnique: vi.fn() },
     survey: { findMany: vi.fn() },
     team: { findMany: vi.fn() },
     teamDashboard: { findMany: vi.fn() },
@@ -40,6 +41,8 @@ vi.mock("@formbricks/database", () => ({
 const ORGANIZATION_ID = "org-1";
 
 const setEmptySource = (): void => {
+  vi.mocked(prisma.knowledgeGraph.findMany).mockResolvedValue([]);
+  vi.mocked(prisma.organization.findUnique).mockResolvedValue(null);
   vi.mocked(prisma.membership.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.team.findMany).mockResolvedValue([] as never);
   vi.mocked(prisma.workspace.findMany).mockResolvedValue([] as never);
@@ -169,6 +172,8 @@ describe("readOrganizationSource", () => {
     ] as never);
 
     await expect(readOrganizationSource(ORGANIZATION_ID)).resolves.toEqual({
+      knowledgeGraphIds: [],
+      knowledgeGraphOrganizationIds: [],
       apiKeyIds: ["key-1"],
       apiKeyWorkspaceGrants: [{ apiKeyId: "key-1", workspaceId: "ws-1" }],
       dashboardIds: [],
@@ -400,6 +405,8 @@ describe("readOrganizationSource", () => {
     const source = await readOrganizationSource(ORGANIZATION_ID);
 
     expect(source).toEqual({
+      knowledgeGraphIds: [],
+      knowledgeGraphOrganizationIds: [],
       apiKeyIds: [],
       apiKeyWorkspaceGrants: [],
       dashboardIds: [],

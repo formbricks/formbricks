@@ -20,6 +20,10 @@ import {
 } from "./dashboard-source";
 import { getFeedbackDirectoryAssignmentObjectId } from "./feedback-directory-assignment-id";
 import {
+  readKnowledgeGraphOrganizationSource,
+  readKnowledgeGraphProjectionReferences,
+} from "./knowledge-graph";
+import {
   MCP_GRANT_RELATION,
   MCP_GRANT_SUBJECT_TYPE,
   ORGANIZATION_ACCESS_RELATIONS,
@@ -73,6 +77,8 @@ export type TAuthzedFeedbackDirectoryAssignmentTarget = Readonly<{
  * a complete set of targets for one organization can be enumerated without consulting any other.
  */
 export type TAuthzedOrganizationSource = Readonly<{
+  knowledgeGraphIds: ReadonlyArray<string>;
+  knowledgeGraphOrganizationIds: ReadonlyArray<string>;
   apiKeyIds: ReadonlyArray<string>;
   apiKeyWorkspaceGrants: ReadonlyArray<TAuthzedApiKeyWorkspaceTarget>;
   /** The dashboards of the organization's workspaces (ADR-0060), observed and reconciled with it. */
@@ -554,6 +560,7 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     mcpGrantWorkspaceSelections,
     dashboards,
     dashboardPages,
+    knowledgeGraphs,
   ] = await Promise.all([
     prisma.membership.findMany({
       where: { organizationId, user: AUTHZED_PROJECTED_USER },
@@ -625,6 +632,7 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     readMcpGrantWorkspaceSelections({ workspace: { organizationId } }),
     readDashboardProjectionRows({ workspace: { organizationId } }),
     readDashboardPageProjectionRows({ dashboard: { workspace: { organizationId } } }),
+    readKnowledgeGraphOrganizationSource(organizationId),
   ]);
   const dashboardLimitedTeamIds = await readDashboardLimitedTeamIds(teams.map(({ id }) => id));
 
@@ -693,9 +701,12 @@ export const readOrganizationSource = async (organizationId: string): Promise<TA
     ...mcpGrantSelections.map(toMcpGrantSelectionRelationship),
     ...dashboards.flatMap(expectedDashboardRelationships),
     ...dashboardPages.flatMap(expectedDashboardPageRelationships),
+    ...knowledgeGraphs.expectedRelationships,
   ];
 
   return {
+    knowledgeGraphIds: knowledgeGraphs.graphIds,
+    knowledgeGraphOrganizationIds: knowledgeGraphs.organizationIds,
     apiKeyIds: apiKeys.map(({ id }) => id),
     apiKeyWorkspaceGrants: keyGrants.valid.map(toApiKeyWorkspaceTarget),
     dashboardIds: dashboards.map(({ id }) => id),
@@ -756,6 +767,8 @@ export const findMismatchedParentEdges = async (
   const idsFor = (childType: TAuthzedParentEdge["childType"]): ReadonlyArray<string> => [
     ...new Set(edges.filter((edge) => edge.childType === childType).map((edge) => edge.childId)),
   ];
+  const graphIds = idsFor("knowledge_graph");
+  const graphOrganizationIds = idsFor("knowledge_graph_organization");
   const teamIds = idsFor("team");
   const workspaceIds = idsFor("workspace");
   const apiKeyIds = idsFor("api_key");
@@ -764,53 +777,78 @@ export const findMismatchedParentEdges = async (
   const dashboardIds = idsFor("dashboard");
   const dashboardPageIds = idsFor("dashboard_page");
 
-  const [teams, workspaces, apiKeys, feedbackDirectories, surveys, dashboards, dashboardPages] =
-    await Promise.all([
-      teamIds.length === 0
-        ? []
-        : prisma.team.findMany({
-            where: { id: { in: [...teamIds] } },
-            select: { id: true, organizationId: true },
-          }),
-      workspaceIds.length === 0
-        ? []
-        : prisma.workspace.findMany({
-            where: { id: { in: [...workspaceIds] } },
-            select: { id: true, organizationId: true },
-          }),
-      apiKeyIds.length === 0
-        ? []
-        : prisma.apiKey.findMany({
-            where: { id: { in: [...apiKeyIds] } },
-            select: { id: true, organizationId: true },
-          }),
-      feedbackDirectoryIds.length === 0
-        ? []
-        : prisma.feedbackDirectory.findMany({
-            where: { id: { in: [...feedbackDirectoryIds] } },
-            select: { id: true, organizationId: true },
-          }),
-      surveyIds.length === 0
-        ? []
-        : prisma.survey.findMany({
-            where: { id: { in: [...surveyIds] } },
-            select: { id: true, workspaceId: true },
-          }),
-      dashboardIds.length === 0
-        ? []
-        : prisma.dashboard.findMany({
-            where: { id: { in: [...dashboardIds] } },
-            select: { id: true, workspaceId: true },
-          }),
-      dashboardPageIds.length === 0
-        ? []
-        : prisma.dashboardPage.findMany({
-            where: { id: { in: [...dashboardPageIds] } },
-            select: { dashboardId: true, id: true },
-          }),
-    ]);
+  const [
+    teams,
+    workspaces,
+    apiKeys,
+    feedbackDirectories,
+    surveys,
+    dashboards,
+    dashboardPages,
+    graphs,
+    graphOrganizations,
+  ] = await Promise.all([
+    teamIds.length === 0
+      ? []
+      : prisma.team.findMany({
+          where: { id: { in: [...teamIds] } },
+          select: { id: true, organizationId: true },
+        }),
+    workspaceIds.length === 0
+      ? []
+      : prisma.workspace.findMany({
+          where: { id: { in: [...workspaceIds] } },
+          select: { id: true, organizationId: true },
+        }),
+    apiKeyIds.length === 0
+      ? []
+      : prisma.apiKey.findMany({
+          where: { id: { in: [...apiKeyIds] } },
+          select: { id: true, organizationId: true },
+        }),
+    feedbackDirectoryIds.length === 0
+      ? []
+      : prisma.feedbackDirectory.findMany({
+          where: { id: { in: [...feedbackDirectoryIds] } },
+          select: { id: true, organizationId: true },
+        }),
+    surveyIds.length === 0
+      ? []
+      : prisma.survey.findMany({
+          where: { id: { in: [...surveyIds] } },
+          select: { id: true, workspaceId: true },
+        }),
+    dashboardIds.length === 0
+      ? []
+      : prisma.dashboard.findMany({
+          where: { id: { in: [...dashboardIds] } },
+          select: { id: true, workspaceId: true },
+        }),
+    dashboardPageIds.length === 0
+      ? []
+      : prisma.dashboardPage.findMany({
+          where: { id: { in: [...dashboardPageIds] } },
+          select: { dashboardId: true, id: true },
+        }),
+    graphIds.length === 0
+      ? []
+      : prisma.knowledgeGraph.findMany({
+          where: { id: { in: [...graphIds] } },
+          select: { id: true, organizationId: true },
+          take: AUTHZED_TARGET_CHUNK_SIZE,
+        }),
+    graphOrganizationIds.length === 0
+      ? []
+      : prisma.organization.findMany({
+          where: { id: { in: [...graphOrganizationIds] } },
+          select: { id: true },
+          take: AUTHZED_TARGET_CHUNK_SIZE,
+        }),
+  ]);
 
   const trueParents = new Map<string, string>([
+    ...graphs.map(({ id, organizationId }): [string, string] => [`knowledge_graph:${id}`, organizationId]),
+    ...graphOrganizations.map(({ id }): [string, string] => [`knowledge_graph_organization:${id}`, id]),
     ...teams.map(({ id, organizationId }): [string, string] => [`team:${id}`, organizationId]),
     ...workspaces.map(({ id, organizationId }): [string, string] => [`workspace:${id}`, organizationId]),
     ...apiKeys.map(({ id, organizationId }): [string, string] => [`api_key:${id}`, organizationId]),
@@ -870,6 +908,8 @@ export const findMissingSourceRefs = async (
     return inChunks(refs, findMissingSourceRefs);
   }
 
+  const graphRefs = byKind(refs, "knowledgeGraph");
+  const graphOrganizationRefs = byKind(refs, "knowledgeGraphOrganization");
   const apiKeyRefs = byKind(refs, "apiKey");
   const membershipRefs = byKind(refs, "membership");
   const teamRefs = byKind(refs, "team");
@@ -905,6 +945,7 @@ export const findMissingSourceRefs = async (
     mcpGrantWorkspaces,
     dashboards,
     dashboardPages,
+    graphReferences,
   ] = await Promise.all([
     apiKeyRefs.length === 0
       ? []
@@ -1020,8 +1061,14 @@ export const findMissingSourceRefs = async (
           where: { id: { in: dashboardPageRefs.map(({ pageId }) => pageId) } },
           select: { id: true },
         }),
+    readKnowledgeGraphProjectionReferences(
+      graphRefs.map(({ graphId }) => graphId),
+      graphOrganizationRefs.map(({ organizationId }) => organizationId)
+    ),
   ]);
 
+  const existingGraphIds = new Set(graphReferences.graphs.map(({ id }) => id));
+  const existingGraphOrganizationIds = new Set(graphReferences.organizationIds);
   const existingApiKeyIds = new Set(apiKeys.map(({ id }) => id));
   const existingTeamIds = new Set(teams.map(({ id }) => id));
   const existingWorkspaceIds = new Set(workspaces.map(({ id }) => id));
@@ -1055,6 +1102,10 @@ export const findMissingSourceRefs = async (
 
   const isPresent = (ref: TAuthzedSourceRef): boolean => {
     switch (ref.kind) {
+      case "knowledgeGraph":
+        return existingGraphIds.has(ref.graphId);
+      case "knowledgeGraphOrganization":
+        return existingGraphOrganizationIds.has(ref.organizationId);
       case "apiKey":
         return existingApiKeyIds.has(ref.apiKeyId);
       case "apiKeyWorkspaceGrant":

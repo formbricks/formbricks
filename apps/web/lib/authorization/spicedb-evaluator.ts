@@ -21,7 +21,7 @@ import {
 import type { AuthorizationEvaluator } from "./evaluator";
 import { isMcpReachMissingFromSchema, toMcpGrantSubject } from "./mcp-reach";
 import { getSpicedbObjectType } from "./object-type";
-import { isPermissionMissingFromSchema } from "./schema-drift";
+import { isKnowledgeGraphDefinitionMissingFromSchema, isPermissionMissingFromSchema } from "./schema-drift";
 import {
   type TPendingPrivateSurveyPolicy,
   type TResolvedAuthorizationScope,
@@ -267,7 +267,12 @@ export const checkSpicedbPermissionAtScope = async <TAction extends TAuthorizati
     // The previous release's schema lacks `mcp_reach`: the grant reaches nothing until it is applied,
     // exactly as the list lookups treat it.
     const reachMissing = mcpGrant !== null && isMcpReachMissingFromSchema(error);
-    if (!reachMissing && !isPermissionMissingFromSchema(error, check.permission)) throw error;
+    const graphMissing = isKnowledgeGraphDefinitionMissingFromSchema(
+      error,
+      getSpicedbObjectType(check.resource.type)
+    );
+    if (!reachMissing && !graphMissing && !isPermissionMissingFromSchema(error, check.permission))
+      throw error;
     if (reachMissing) recordMcpReachDenied();
     logger.warn(
       {

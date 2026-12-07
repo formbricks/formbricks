@@ -33,6 +33,14 @@ const namesMissingSchemaElement = (error: AuthzedError, name: string): boolean =
   return text.includes(name) && text.includes("not found");
 };
 
+/** New graph definitions can be absent during a rolling upgrade; other missing definitions are errors. */
+export const isKnowledgeGraphDefinitionMissingFromSchema = (error: unknown, definition: string): boolean =>
+  (definition === "knowledge_graph" || definition === "knowledge_graph_organization") &&
+  error instanceof AuthzedError &&
+  (error.code === AUTHZED_ERROR_CODES.FAILED_PRECONDITION ||
+    error.code === AUTHZED_ERROR_CODES.INVALID_REQUEST) &&
+  namesMissingSchemaElement(error, definition);
+
 /**
  * Whether `error` is SpiceDB refusing a relationship write because the schema does not define
  * `relation`, for one of the relations above: SpiceDB answers that with FAILED_PRECONDITION or
