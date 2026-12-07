@@ -1,0 +1,115 @@
+type: object
+description: >-
+  A brand kit: the look surveys use — theme, logo and where link surveys show it, custom CSS, favicon,
+  link preview image — and where it can be picked. A survey stores its kit; the kit's lock
+  (`styling.allowStyleOverwrite: false`) makes its surveys ignore their own styling, logo and CSS.
+additionalProperties: false
+required:
+  - id
+  - organizationId
+  - name
+  - styling
+  - logo
+  - logoPlacement
+  - customCss
+  - faviconUrl
+  - linkPreviewImageUrl
+  - availability
+  - isOrganizationDefault
+  - defaultForWorkspaces
+  - surveyCount
+  - updatedAt
+properties:
+  id:
+    type: string
+    format: cuid2
+  organizationId:
+    type: string
+    format: cuid2
+  name:
+    type: string
+    maxLength: 100
+    description: Unique in the organization.
+  styling:
+    $ref: ./BrandKitStyling.yml
+  logo:
+    anyOf:
+      - $ref: ./BrandKitLogo.yml
+      - type: "null"
+  logoPlacement:
+    type: string
+    enum:
+      - topLeft
+      - topCenter
+      - topRight
+      - card
+    description: Where link surveys show the logo. `card` draws it on the survey card.
+  customCss:
+    anyOf:
+      - $ref: ./CustomCssInput.yml
+      - type: "null"
+    description: >-
+      The kit's custom CSS **source**, `null` when it has none. Compiled output is never exposed.
+  faviconUrl:
+    type:
+      - string
+      - "null"
+    description: The favicon of link surveys using the kit. Shown only on plans that can remove branding.
+  linkPreviewImageUrl:
+    type:
+      - string
+      - "null"
+    description: >-
+      The image link previews of the kit's link surveys show, unless a survey sets its own. Shown only on
+      plans that can remove branding.
+  availability:
+    $ref: ./BrandKitResourceAvailability.yml
+  isOrganizationDefault:
+    type: boolean
+    description: The Organization default kit, the kit new workspaces start with. It can't be deleted.
+  defaultForWorkspaces:
+    type: array
+    description: The workspaces whose Workspace default kit this is, by name.
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+  surveyCount:
+    type: integer
+    minimum: 0
+    description: How many surveys use the kit.
+  updatedAt:
+    type: string
+    format: date-time
+example:
+  id: clkit000000000000000000001
+  organizationId: clorg000000000000000000001
+  name: AEG
+  styling:
+    allowStyleOverwrite: false
+    brandColor:
+      light: "#cc0000"
+  logo:
+    url: https://cdn.example.com/aeg-logo.png
+  logoPlacement: topLeft
+  customCss: null
+  faviconUrl: null
+  linkPreviewImageUrl: null
+  availability:
+    type: workspaces
+    workspaceIds:
+      - clwsp000000000000000000001
+  isOrganizationDefault: false
+  defaultForWorkspaces:
+    - id: clwsp000000000000000000001
+      name: Germany
+  surveyCount: 40
+  updatedAt: "2026-12-01T10:00:00.000Z"

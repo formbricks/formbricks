@@ -33,6 +33,8 @@ const DefaultTextCell = ({
   }
 
   if (isRichText) {
+    // The text is sanitized with DOMPurify.
+    // nosemgrep: javascript.react.dangerouslysetinnerhtml
     return (
       <div
         className="text-sm text-slate-700"

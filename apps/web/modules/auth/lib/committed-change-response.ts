@@ -49,11 +49,17 @@ const requiresSecure = (name: string, attributes: TCookieAttributes): boolean =>
   name.startsWith("__Secure-") ||
   name.startsWith("__Host-");
 
-/** The `Set-Cookie` value that expires `name`, with the attributes it was set with. */
+/**
+ * The `Set-Cookie` value that expires `name`, with the attributes it was set with. It carries `Expires` as well
+ * as `Max-Age=0`: when a route has also set cookies through Next's `cookies()` (Better Auth's `nextCookies`),
+ * Next re-serializes the response's cookies and drops a zero `Max-Age`, which would leave an empty session
+ * cookie instead of an expired one.
+ */
 const expiryOf = (name: string, attributes: TCookieAttributes): string =>
   [
     `${name}=`,
     "Max-Age=0",
+    "Expires=Thu, 01 Jan 1970 00:00:00 GMT",
     `Path=${attributes.path ?? "/"}`,
     attributes.domain ? `Domain=${attributes.domain}` : null,
     attributes.httpOnly === false ? null : "HttpOnly",
@@ -69,7 +75,11 @@ const expiryOf = (name: string, attributes: TCookieAttributes): string =>
  * `deleteSessionCookie` would have: the token, the cache cookie and its chunks (`<name>.0`, `<name>.1`, …),
  * and the remember flag. The token and the cache cookie are always expired.
  */
-export const expiredSessionCookies = (request: Request, cookies: TSessionCookies): string[] => {
+export const expiredSessionCookies = (request: Request, cookies: TSessionCookies): string[] =>
+  expiredSessionCookiesFor(request.headers.get("cookie"), cookies);
+
+/** `expiredSessionCookies` for a request known only by its `Cookie` header (a route handler's `headers()`). */
+export const expiredSessionCookiesFor = (cookieHeader: string | null, cookies: TSessionCookies): string[] => {
   const { sessionToken, sessionData, dontRememberToken } = cookies;
   const attributesOf = (name: string): TCookieAttributes | null => {
     if (name === sessionToken.name) return sessionToken.attributes;
@@ -80,7 +90,7 @@ export const expiredSessionCookies = (request: Request, cookies: TSessionCookies
   };
 
   const names = new Set([sessionToken.name, sessionData.name]);
-  for (const pair of (request.headers.get("cookie") ?? "").split(";")) {
+  for (const pair of (cookieHeader ?? "").split(";")) {
     const name = cookieNameOf(pair);
     if (name !== null && attributesOf(name) !== null) names.add(name);
   }

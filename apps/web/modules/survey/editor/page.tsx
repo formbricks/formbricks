@@ -14,12 +14,14 @@ import {
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getUserVisibleSurveyWhere } from "@/lib/survey/visibility/actor-context";
 import { getTranslate } from "@/lingodotdev/server";
+import { canManageBrandKits } from "@/modules/brand-kits/lib/authorization";
+import { getSurveyBrandKit } from "@/modules/brand-kits/lib/service";
 import { getCustomCssSource } from "@/modules/custom-css/components/lib/draft";
 import { hasStylesInHeadScripts } from "@/modules/custom-css/components/lib/hints";
 import { type TSurveyCustomCssEditorConfig } from "@/modules/custom-css/components/types";
 import { getCustomCssPlanAllowed } from "@/modules/custom-css/lib/access";
 import { getCustomCssHealth, toDeliveredCustomCss } from "@/modules/custom-css/lib/delivery";
-import { getWorkspaceCustomCssRecord, parseStoredCustomCss } from "@/modules/custom-css/lib/service";
+import { parseStoredCustomCss } from "@/modules/custom-css/lib/service";
 import { getContactAttributeKeys } from "@/modules/ee/contacts/lib/contact-attribute-keys";
 import { getWorkspaceContactDirectoryId } from "@/modules/ee/contacts/lib/contact-directory";
 import { getSegments } from "@/modules/ee/contacts/segments/lib/segments";
@@ -101,6 +103,7 @@ export const SurveyEditorPage = async (props: {
     segments,
     contactDirectoryId,
     otherDirectorySegmentId,
+    surveyBrandKit,
   ] = await Promise.all([
     getSurvey(params.surveyId),
     getWorkspaceWithTeamIds(params.workspaceId),
@@ -114,6 +117,8 @@ export const SurveyEditorPage = async (props: {
     ),
     getWorkspaceContactDirectoryId(workspace.id),
     getOtherDirectorySegmentId(params.surveyId),
+    // ENG-7663: the Styling tab, the preview and the inherited CSS start from the survey's own kit.
+    getSurveyBrandKit(params.surveyId),
   ]);
 
   if (!workspaceWithTeamIds) {
@@ -139,6 +144,7 @@ export const SurveyEditorPage = async (props: {
     isUserTargetingAllowed,
     isWorkflowsAllowed,
     isCustomCssPlanAllowed,
+    canEditBrandKits,
   ] = await Promise.all([
     getSurveyFollowUpsPermission(workspaceWithTeamIds.organizationId),
     getIsSpamProtectionEnabled(workspaceWithTeamIds.organizationId),
@@ -148,6 +154,8 @@ export const SurveyEditorPage = async (props: {
     // Drives the Follow-ups deprecation: the tab only survives where Workflows cannot replace it.
     getIsWorkflowsEnabled(workspaceWithTeamIds.organizationId),
     getCustomCssPlanAllowed(workspaceWithTeamIds.organizationId),
+    // The Styling tab links owners and managers to the kit's editor.
+    canManageBrandKits({ type: "user", id: session.user.id }, workspaceWithTeamIds.organizationId),
   ]);
 
   const quotas = isQuotasAllowed && survey ? await getQuotas(survey.id) : [];
@@ -174,10 +182,11 @@ export const SurveyEditorPage = async (props: {
       getSurveyLinkedCreatives({ surveyId: survey.id, workspaceId: survey.workspaceId }),
     ]);
 
-  // The workspace row reaches the editor without its CSS columns (source, compiled output and the
-  // previous revision); the editor gets only what the Custom CSS card shows, read here on the server.
+  // The kit's CSS (source, compiled output and the previous revision) stays on the server; the editor gets
+  // only what the Custom CSS card shows. It is the CSS of the kit the survey is saved with (ENG-7663).
+  const { customCss: storedKitCustomCss, ...brandKit } = surveyBrandKit;
   const customCssEditor = await getSurveyCustomCssEditorConfig({
-    storedWorkspaceCustomCss: (await getWorkspaceCustomCssRecord(workspaceWithTeamIds.id)).customCss,
+    storedWorkspaceCustomCss: storedKitCustomCss,
     survey,
     workspaceHeadScripts: workspaceWithTeamIds.customHeadScripts,
     organizationId: workspaceWithTeamIds.organizationId,
@@ -224,6 +233,8 @@ export const SurveyEditorPage = async (props: {
       customCssEditor={customCssEditor}
       dataRetention={dataRetention}
       linkedCreatives={linkedCreatives}
+      brandKit={brandKit}
+      canEditBrandKits={canEditBrandKits}
     />
   );
 };

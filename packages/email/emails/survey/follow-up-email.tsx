@@ -30,6 +30,8 @@ export function FollowUpEmail({
   return (
     <EmailTemplate logoUrl={logoUrl} hideLogo={hideLogo} t={t} {...legalProps}>
       <>
+        {/* The body is run through sanitize-html before it gets here (survey-response-email.ts). */}
+        {/* nosemgrep: javascript.react.dangerouslysetinnerhtml */}
         <div dangerouslySetInnerHTML={{ __html: body }} dir="auto" />
 
         {responseData.length > 0 ? (

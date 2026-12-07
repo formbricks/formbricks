@@ -1,6 +1,7 @@
 import "server-only";
 import { reconcileApiKeyRelationships } from "./api-key";
 import type { TAuthzedBackfillApply } from "./backfill";
+import { reconcileBrandKitRelationships } from "./brand-kit";
 import { reconcileDashboardRelationships } from "./dashboard";
 import {
   deleteFeedbackDirectoryAssignmentRelationships,
@@ -18,6 +19,7 @@ const inert = () => Promise.resolve(INERT_RESULT);
 export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
   deleteFeedbackDirectoryAssignmentResources: inert,
   reconcileApiKeys: inert,
+  reconcileBrandKits: inert,
   reconcileDashboards: inert,
   reconcileFeedbackDirectories: inert,
   reconcileMcpGrants: inert,
@@ -30,6 +32,7 @@ export const createAuthzedBackfillNoopApply = (): TAuthzedBackfillApply => ({
 export const createAuthzedBackfillApply = (): TAuthzedBackfillApply => ({
   deleteFeedbackDirectoryAssignmentResources: deleteFeedbackDirectoryAssignmentRelationships,
   reconcileApiKeys: reconcileApiKeyRelationships,
+  reconcileBrandKits: reconcileBrandKitRelationships,
   reconcileDashboards: reconcileDashboardRelationships,
   reconcileFeedbackDirectories: reconcileFeedbackDirectoryRelationships,
   reconcileMcpGrants: reconcileMcpGrantRelationships,

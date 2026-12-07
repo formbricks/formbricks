@@ -265,6 +265,7 @@ export const PUT = withV1ApiWrapper({
         const updatedSurvey = await updateSurvey(
           { ...inputValidation.data, id: params.surveyId },
           {
+            actor: { type: "apiKey", id: authentication.apiKeyId },
             targetingActor: await resolveSurveyActorContext(
               { type: "apiKey", id: authentication.apiKeyId },
               organization.id

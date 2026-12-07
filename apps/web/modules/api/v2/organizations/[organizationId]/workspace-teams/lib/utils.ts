@@ -48,7 +48,11 @@ export const getWorkspaceTeamsQuery = (organizationId: string, params: TGetWorks
   const baseFilter = pickCommonFilter(params);
 
   if (baseFilter) {
-    query = buildCommonFilterQuery<Prisma.WorkspaceTeamFindManyArgs>(query, baseFilter);
+    // WorkspaceTeam has no `id`; its key is (workspaceId, teamId).
+    query = buildCommonFilterQuery<Prisma.WorkspaceTeamFindManyArgs>(query, baseFilter, [
+      "workspaceId",
+      "teamId",
+    ]);
   }
 
   return query;

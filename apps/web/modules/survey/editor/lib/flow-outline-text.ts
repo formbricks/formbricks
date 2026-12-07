@@ -1,6 +1,5 @@
 import type { TFunction } from "i18next";
 import { RESERVED_FIELD_CATALOG, getSurveyEmbeddedFields } from "@formbricks/types/embedded-data-resolver";
-import type { TI18nString } from "@formbricks/types/i18n";
 import type { TSurveyBlockLogic, TSurveyBlockLogicAction } from "@formbricks/types/surveys/blocks";
 import { type TSurveyElement, TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TExpression } from "@formbricks/types/surveys/expressions";
@@ -16,13 +15,13 @@ import { getTextContent } from "@formbricks/types/surveys/validation";
 import { getLocalizedValue } from "@/lib/i18n/utils";
 import { isConditionGroup } from "@/lib/surveyLogic/utils";
 import { formatStoredDateValue } from "@/lib/utils/datetime";
-import { recallToHeadline } from "@/lib/utils/recall";
 import { getBlockDisplayName } from "@/modules/survey/editor/lib/blocks";
 import {
   formatFormula,
   getFormulaReferences,
   segmentFormulaText,
 } from "@/modules/survey/editor/lib/expression-formula";
+import { getFlowElementName, getHeadlineText } from "@/modules/survey/editor/lib/flow-element-name";
 import { CALCULATE_SYMBOLS } from "@/modules/survey/editor/lib/operator-symbols";
 import {
   type TFlowTextPart,
@@ -31,7 +30,6 @@ import {
 } from "@/modules/survey/editor/lib/reference-chips";
 import { getConditionOperatorOptions } from "@/modules/survey/editor/lib/utils";
 import { getElementsFromBlocks } from "@/modules/survey/lib/client-utils";
-import { getElementBadgeText } from "@/modules/survey/lib/element-code-label";
 
 /**
  * The one-line summaries the Flow tab shows on a collapsed rule row ("If “services” is empty →
@@ -84,10 +82,10 @@ const fieldChip = (survey: TSurvey, storageKey: string, plainPrefix = ""): TFlow
   };
 };
 
-/** A question as a chip with its type icon and code; plain, its code in quotes. */
+/** A question as a chip with its type icon and code (a CTA's headline); plain, that name in quotes. */
 const questionChip = (survey: TSurvey, elementId: string): TFlowTextPart => {
   const element = findElement(survey, elementId);
-  const label = element ? getElementBadgeText(element) : elementId;
+  const label = element ? getFlowElementName(element, survey) : elementId;
   return {
     kind: "reference",
     chip: { kind: "question", label, ...(element ? { elementType: element.type } : { missing: true }) },
@@ -244,10 +242,6 @@ export const describeConditionGroup = (
   t: TFunction,
   format: TFlowTextFormat = {}
 ): string => toPlainText(describeConditionGroupParts(group, survey, t, format));
-
-/** A question's or ending's text as plain words, with recalled answers shown by name. */
-export const getHeadlineText = (headline: TI18nString | undefined, survey: TSurvey): string =>
-  headline ? getTextContent(recallToHeadline(headline, survey, false, "default").default ?? "") : "";
 
 export const getEndingLabel = (ending: TSurveyEnding, survey: TSurvey, t: TFunction): string => {
   if (ending.type === "redirectToUrl") {

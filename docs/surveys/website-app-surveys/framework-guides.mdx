@@ -694,7 +694,7 @@ formbricks.setAppearance("light");
 - `"system"` follows the visitor's browser setting and updates if it changes. If your app has its own light/dark toggle, pass `"light"` or `"dark"` from that toggle instead, because the SDK cannot see your app's theme.
 - A survey that is already open switches in place. Answers, progress and focus are kept.
 - `setAppearance` can be called before `setup`. The value is kept for the page session and survives `logout`.
-- The dark colors are derived from your brand color, which is the same in light and dark. Override any other color in **Look & Feel** (or a survey's **Styling** tab) with the **Light / Dark** toggle at the top of the styling settings.
+- The dark colors are derived from your brand color, which is the same in light and dark. Override any other color in the brand kit (**Organization settings → Brand kits**) or a survey's **Styling** tab with the **Light / Dark** toggle at the top of the styling settings.
 - Link surveys always render light: they do not follow dark mode. For a dark link survey, design it dark in the light theme: pick a dark color in **Background styling**, set light text, input and button colors, and use the **Cardless** card arrangement so the background fills the page.
 - `setAppearance` needs a recent SDK. If you support older SDK versions, check `typeof formbricks.setAppearance === "function"` before calling it.
 

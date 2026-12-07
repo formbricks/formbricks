@@ -128,6 +128,7 @@ const ORGANIZATION_SETTINGS_SLUGS = new Set([
   "general",
   "teams",
   "api-keys",
+  "brand-kits",
   "feedback-directories",
   "contact-directories",
 ]);

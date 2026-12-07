@@ -38,7 +38,6 @@ vi.mock("@/modules/email", () => ({
   sendVerificationLinkEmail: vi.fn(async () => true),
   // The SSO-recovery pair (ENG-2783): startSsoRecovery sends the first, completeSsoRecovery the second.
   sendVerificationEmail: vi.fn(async () => true),
-  sendSsoRecoveryFactorsRemovedEmail: vi.fn(async () => true),
   // ENG-3262: forgot-password sends this instead of a reset link to an account with no password.
   sendSsoSignInHintEmail: vi.fn(async () => true),
   sendPasswordResetLinkEmail: vi.fn(async () => true),
@@ -49,6 +48,14 @@ vi.mock("@/modules/email", () => ({
   sendAttachmentExportReadyEmail: vi.fn(() => Promise.resolve(true)),
   sendInviteAcceptedEmail: vi.fn(async () => undefined), // returns void, not boolean
   sendInviteMemberEmail: vi.fn(() => Promise.resolve(true)),
+}));
+// The account-security senders live in their own module; the same rule holds for it.
+vi.mock("@/modules/email/lib/account-security-emails", () => ({
+  sendSsoRecoveryEmail: vi.fn(() => Promise.resolve(true)),
+  // SSO recovery (ENG-2783, ENG-7420): completeSsoRecovery sends one of these two.
+  sendSsoRecoveryFactorsRemovedEmail: vi.fn(() => Promise.resolve(true)),
+  sendSsoIdentityLinkedEmail: vi.fn(() => Promise.resolve(true)),
+  sendTwoFactorChangedEmail: vi.fn(() => Promise.resolve(true)),
 }));
 
 /**

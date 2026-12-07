@@ -513,6 +513,51 @@ definition dashboard_page {
 }
 
 /**
+ * A brand kit, identified by the Prisma `BrandKit.id` and owned by its organization (ADR-0067),
+ * projected from its row and its `BrandKitWorkspace` rows (ADR-0068).
+ *
+ * Using a kit in a workspace is a question about two objects, so it is asked in two parts, both here:
+ * `workspace#write` on the workspace (the survey's, or the one whose default kit changes), and
+ * `available_in` on the kit with that workspace as the subject, or the workspace's organization for a
+ * kit available in all workspaces. The second needs no edge per workspace: "All workspaces" is a
+ * self-marker, and a workspace created later is reached through its organization.
+ */
+definition brand_kit {
+    /** The owning organization (`BrandKit.organizationId`). Always written. */
+    relation organization: organization
+
+    /**
+     * A workspace the kit is available in (`BrandKitWorkspace`), written only while the kit's
+     * availability is Only selected workspaces and only for workspaces of the kit's own organization.
+     */
+    relation workspace: workspace
+
+    /**
+     * Self-marker (`brand_kit:K#all_workspaces@brand_kit:K`), written while the kit is available in all
+     * workspaces (`BrandKit.availability = all`). Never names another kit.
+     */
+    relation all_workspaces: brand_kit
+
+    /**
+     * Where the kit can be used: each selected workspace, and, while the kit is available in all
+     * workspaces, its organization (standing for every workspace of it, later ones included). The
+     * marker points back at this kit, so the arrow reads this kit's own organization edge.
+     */
+    permission available_in: workspace | organization = workspace + all_workspaces->organization
+
+    /**
+     * Create, edit, set availability of, or delete the kit, and set the Organization default kit:
+     * organization owners and managers (`organization.manage`). A workspace's Manage access does not
+     * reach it. Users only: an API key is authorized for kits by its organization's Access Control in
+     * the app (ADR-0068), never by this permission.
+     */
+    permission manage: user = organization->manage
+
+    /** MCP grants that reach the kit's organization, or one of the workspaces it is selected for. */
+    permission mcp_reach: mcp_grant = organization->mcp_reach + workspace->mcp_reach
+}
+
+/**
  * A survey response, identified by the Prisma `Response.id`. Responses belong
  * to a survey and inherit all access from it.
  */

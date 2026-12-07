@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowLeftIcon, SettingsIcon, UsersIcon } from "lucide-react";
+import { SettingsIcon, UsersIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 import {
   type Dispatch,
@@ -59,8 +59,8 @@ import { type TSurveyVisibilityUiGate, showVisibilityControls } from "@/modules/
 import { Alert, AlertButton, AlertTitle } from "@/modules/ui/components/alert";
 import { AlertDialog } from "@/modules/ui/components/alert-dialog";
 import { Button } from "@/modules/ui/components/button";
+import { EditorMenuBar } from "@/modules/ui/components/editor-menu-bar";
 import { InfoTooltipContent } from "@/modules/ui/components/info-tooltip";
-import { Input } from "@/modules/ui/components/input";
 import { Tooltip, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
 import { saveSurvey, saveSurveyDraft } from "../lib/api-client";
 import { type TAutoSaveFailure } from "../lib/auto-save-badge";
@@ -837,45 +837,31 @@ export const SurveyMenuBar = ({
   };
 
   return (
-    <div className="border-b border-slate-200 bg-white px-5 py-2.5 sm:flex sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3">
-      <div className="flex h-full min-w-0 flex-wrap items-center gap-2 whitespace-nowrap">
-        {!isCxMode && (
-          <Button
-            size="sm"
-            variant="secondary"
-            className="h-full"
-            onClick={() => {
-              handleBack();
-            }}>
-            <ArrowLeftIcon />
-            {t("common.back")}
-          </Button>
-        )}
-        <p className="hidden pl-4 font-semibold md:block">{workspace.name} / </p>
-        <Input
-          defaultValue={localSurvey.name}
-          onChange={(e) => {
+    <>
+      <EditorMenuBar
+        back={isCxMode ? undefined : { onClick: handleBack }}
+        prefix={workspace.name}
+        nameInputProps={{
+          defaultValue: localSurvey.name,
+          onChange: (e) => {
             const updatedSurvey = { ...localSurvey, name: e.target.value };
             setLocalSurvey(updatedSurvey);
-          }}
+          },
           // With Collaborate next to it, the input is sized to the name (so the button sits right after
           // it) and widens while editing; browsers without field-sizing keep the input's default width.
-          className={
-            canManageVisibility
-              ? "field-sizing-content h-8 w-auto max-w-72 min-w-16 border-white py-0 hover:border-slate-200 focus:max-w-md focus:min-w-72"
-              : "h-8 w-72 border-white py-0 hover:border-slate-200"
-          }
-          aria-label={t("workspace.surveys.rename_survey_placeholder")}
-        />
-        {canManageVisibility && (
-          <Button size="sm" variant="secondary" onClick={() => setIsCollaborateModalOpen(true)}>
-            <UsersIcon />
-            {t("common.collaborate")}
-          </Button>
-        )}
-      </div>
-
-      <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 sm:ms-auto sm:mt-0">
+          className: canManageVisibility
+            ? "field-sizing-content w-auto max-w-72 min-w-16 focus:max-w-md focus:min-w-72"
+            : undefined,
+          "aria-label": t("workspace.surveys.rename_survey_placeholder"),
+        }}
+        afterName={
+          canManageVisibility && (
+            <Button size="sm" variant="secondary" onClick={() => setIsCollaborateModalOpen(true)}>
+              <UsersIcon />
+              {t("common.collaborate")}
+            </Button>
+          )
+        }>
         <AutoSaveIndicator
           isDraft={localSurvey.status === "draft"}
           // Scheduled drafts are not auto-saved (the interval is torn down), so the badge says paused.
@@ -971,7 +957,7 @@ export const SurveyMenuBar = ({
             </Button>
           </ErrorBlockedTooltip>
         )}
-      </div>
+      </EditorMenuBar>
       <AlertDialog
         headerText={t("workspace.surveys.edit.confirm_survey_changes")}
         open={isConfirmDialogOpen}
@@ -1007,6 +993,6 @@ export const SurveyMenuBar = ({
           />
         </>
       )}
-    </div>
+    </>
   );
 };

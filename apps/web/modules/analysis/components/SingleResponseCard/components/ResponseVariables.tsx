@@ -6,6 +6,7 @@ import { type TLinkedEmbeddedField } from "@formbricks/types/embedded-data-resol
 import { TResponseVariables } from "@formbricks/types/responses";
 import { displayEmbeddedFieldValue } from "@/modules/embedded-data/lib/value-display";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
+import { useViewerTimeZone } from "@/modules/ui/hooks/use-viewer-time-zone";
 
 interface ResponseVariablesProps {
   /** The survey's computed Embedded Data fields, resolved through `getSurveyEmbeddedFields`. */
@@ -16,12 +17,18 @@ interface ResponseVariablesProps {
 export const ResponseVariables = ({ variables, variablesData }: Readonly<ResponseVariablesProps>) => {
   const { t, i18n } = useTranslation();
   const locale = i18n.resolvedLanguage ?? i18n.language ?? "en-US";
+  const timeZone = useViewerTimeZone();
   return (
     <div className="mt-6 flex flex-col gap-6">
       {variables.map(({ field, link }) => {
         // A date field set by now() keeps its time (P65); the stored value is the tooltip. A true/false
         // field (ENG-6973) reads true / false.
-        const shown = displayEmbeddedFieldValue(variablesData[link.storageKey], field.dataType, locale);
+        const shown = displayEmbeddedFieldValue(
+          variablesData[link.storageKey],
+          field.dataType,
+          locale,
+          timeZone
+        );
         if (shown === null) return null;
         return (
           <div key={link.storageKey}>
