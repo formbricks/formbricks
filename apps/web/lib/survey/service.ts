@@ -797,6 +797,84 @@ const assertSurveyIsEditable = (currentSurvey: TSurvey, updatedSurvey: TSurvey):
   }
 };
 
+// By language id, not code: the id is what the write stores, and the workspace check validates it, while
+// the code in the payload is the client's own claim.
+const getDefaultLanguageId = (survey: TSurvey): string | undefined =>
+  survey.languages.find((surveyLanguage) => surveyLanguage.default)?.language.id;
+
+/**
+ * The default a save would store: the language id, `null` when the payload lists languages but marks
+ * none as the default (the write then clears every stored default flag, which changes the default as
+ * much as naming another one does), `undefined` when it lists no languages and so leaves the default to
+ * the existing handling.
+ */
+const getSavedDefaultLanguageId = (survey: TSurvey): string | null | undefined =>
+  survey.languages.length === 0 ? undefined : (getDefaultLanguageId(survey) ?? null);
+
+const refuseDefaultLanguageChangeWithResponses = async (
+  db: Pick<Prisma.TransactionClient, "response">,
+  surveyId: string
+): Promise<void> => {
+  const responseCount = await db.response.count({ where: { surveyId } });
+  if (responseCount > 0) {
+    throw new InvalidInputError(
+      "The default language cannot be changed because this survey already has responses."
+    );
+  }
+};
+
+/**
+ * The same refusal as {@link assertDefaultLanguageChangeHasNoResponses}, raised before the save writes
+ * anything. The segment edits of a save commit outside its transaction, so a refusal that only comes
+ * from inside it would leave them behind; this one, from the snapshot and without a lock, stops the
+ * ordinary case first. The locked check below stays the one that decides under concurrency.
+ */
+const assertDefaultLanguageChangeLooksAllowed = async (
+  currentSurvey: TSurvey,
+  updatedSurvey: TSurvey
+): Promise<void> => {
+  const currentId = getDefaultLanguageId(currentSurvey);
+  const updatedId = getSavedDefaultLanguageId(updatedSurvey);
+  if (!currentId || updatedId === undefined || currentId === updatedId) return;
+  await refuseDefaultLanguageChangeWithResponses(prisma, currentSurvey.id);
+};
+
+const SURVEY_LANGUAGE_LOCK_PREFIX = "survey-language:";
+
+/**
+ * A default-language change rewrites which language each stored text is in, so it is only safe while
+ * no response has been recorded against the survey. The editor only offers it for a draft with zero
+ * responses, but it decides that when it loads, so the save repeats the check on the stored survey.
+ *
+ * Runs inside the save's transaction and decides from the stored default, never from the snapshot the
+ * save read before it:
+ *
+ * 1. An advisory lock serializes saves of one survey that carry languages, so a save that keeps `en`
+ *    cannot skip the check because a concurrent save has already moved the default to `de`. It does not
+ *    touch responses, so ordinary saves never delay a respondent.
+ * 2. Only when the stored default differs from the payload's, `FOR UPDATE` locks the survey row. A
+ *    response insert takes a share lock on its survey row through the foreign key, which that conflicts
+ *    with: a response that is mid-insert is waited for and counted, and one that arrives afterwards
+ *    waits for this save to commit. Without it a response could commit between the count and the write.
+ */
+const assertDefaultLanguageChangeHasNoResponses = async (
+  tx: Prisma.TransactionClient,
+  surveyId: string,
+  payloadDefaultId: string | null | undefined
+): Promise<void> => {
+  if (payloadDefaultId === undefined) return;
+
+  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${SURVEY_LANGUAGE_LOCK_PREFIX + surveyId}))`;
+  const stored = await tx.surveyLanguage.findFirst({
+    where: { surveyId, default: true },
+    select: { languageId: true },
+  });
+  if (!stored || stored.languageId === payloadDefaultId) return;
+
+  await tx.$queryRaw`SELECT "id" FROM "Survey" WHERE "id" = ${surveyId} FOR UPDATE`;
+  await refuseDefaultLanguageChangeWithResponses(tx, surveyId);
+};
+
 /** Every Embedded Data refusal a save can meet, raised before anything is written. */
 const assertEmbeddedFieldsAreStorable = async (
   embeddedFields: NonNullable<TSurvey["embeddedFields"]>,
@@ -1266,6 +1344,7 @@ export const updateSurveyInternal = async (
     }
 
     if (languages) {
+      await assertDefaultLanguageChangeLooksAllowed(currentSurvey, updatedSurvey);
       data.languages = buildSurveyLanguagesUpdate(currentSurvey, updatedSurvey, languages);
     }
 
@@ -1293,6 +1372,14 @@ export const updateSurveyInternal = async (
 
     const persistedSurvey = await prisma.$transaction(
       async (tx) => {
+        if (languages) {
+          await assertDefaultLanguageChangeHasNoResponses(
+            tx,
+            surveyId,
+            getSavedDefaultLanguageId(updatedSurvey)
+          );
+        }
+
         if (creativeBlockedChange) {
           await lockSurveyVisibility(tx, surveyId);
           await assertNoLinkedCreatives(tx, linkedCreativesSurvey, creativeBlockedChange);
