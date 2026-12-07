@@ -1,3 +1,5 @@
+import { parse } from "csv-parse/sync";
+import type { TFunction } from "i18next";
 import { describe, expect, test } from "vitest";
 import {
   CSV_AT_LEAST_ONE_ROW_ERROR_CODE,
@@ -7,6 +9,8 @@ import {
   CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
   CSV_MAX_RECORDS_ERROR_CODE,
   MAX_CSV_VALUES,
+  createFeedbackCSVDataSchema,
+  getTranslatedFeedbackSourceError,
 } from "@/modules/ee/unify-feedback/sources/types";
 import { CsvImportValidationError, type TCsvImportErrorCode, parseCsvImportFile } from "./csv-file-import";
 
@@ -93,5 +97,44 @@ describe("parseCsvImportFile", () => {
       code: CSV_INCONSISTENT_COLUMNS_ERROR_CODE,
       row: 2,
     });
+  });
+});
+
+// ENG-1803: the upload preview (createFeedbackCSVDataSchema) and the server import (parseCsvImportFile)
+// must reject the same CSV with the same error, so a file the preview accepts is not refused on import
+// with a different reason, and the two rule sets cannot drift apart again.
+describe("parseCsvImportFile and the preview schema agree", () => {
+  const t = ((key: string, values?: Record<string, string>) =>
+    values ? `${key}:${JSON.stringify(values)}` : key) as unknown as TFunction;
+
+  const parseLikeThePreview = (csv: string): Record<string, string>[] =>
+    parse(csv, { columns: true, relax_column_count: true, skip_empty_lines: true });
+
+  test.each([
+    ["valid", "submission_id,field_id\nsub-1,q1\nsub-2,q2"],
+    ["header only", "submission_id,field_id\n"],
+    [
+      "over the record cap",
+      [
+        "submission_id,field_id",
+        ...Array.from({ length: MAX_CSV_VALUES.RECORDS + 1 }, (_, i) => `sub-${i.toString()},q1`),
+      ].join("\n"),
+    ],
+    ["empty header", "submission_id,\nsub-1,q1"],
+    ["inconsistent columns", "submission_id,field_id\nsub-1,q1\nsub-2"],
+    ["empty header and inconsistent columns", "submission_id,,field_id\nsub-1,x,q1\nsub-2,y"],
+  ])("%s", async (_label, csv) => {
+    const preview = createFeedbackCSVDataSchema(t).safeParse(parseLikeThePreview(csv));
+    const previewMessage = preview.success ? null : preview.error.issues[0].message;
+
+    let serverMessage: string | null = null;
+    try {
+      await parseCsvImportFile(createFile("data.csv", csv));
+    } catch (error) {
+      if (!(error instanceof CsvImportValidationError)) throw error;
+      serverMessage = getTranslatedFeedbackSourceError(error.code, t, { row: error.row, max: error.max });
+    }
+
+    expect(previewMessage).toBe(serverMessage);
   });
 });

@@ -242,45 +242,54 @@ export const MAX_CSV_VALUES = {
   RECORDS: 10_000, // 10,000 records
 } as const;
 
+export type TCsvRowValidationIssue =
+  | { code: typeof CSV_AT_LEAST_ONE_ROW_ERROR_CODE }
+  | { code: typeof CSV_MAX_RECORDS_ERROR_CODE; max: number }
+  | { code: typeof CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE }
+  | { code: typeof CSV_INCONSISTENT_COLUMNS_ERROR_CODE; row: number };
+
+/**
+ * The CSV row rules shared by the upload preview (`createFeedbackCSVDataSchema`) and the server
+ * import (`parseCsvImportFile`), so both reject the same file with the same error (ENG-1803).
+ * Returns the first rule the rows break, or `null` when they pass. `row` is 1-based over data rows.
+ */
+export const validateCsvRows = (rows: Record<string, string>[]): TCsvRowValidationIssue | null => {
+  if (rows.length === 0) {
+    return { code: CSV_AT_LEAST_ONE_ROW_ERROR_CODE };
+  }
+
+  if (rows.length > MAX_CSV_VALUES.RECORDS) {
+    return { code: CSV_MAX_RECORDS_ERROR_CODE, max: MAX_CSV_VALUES.RECORDS };
+  }
+
+  const firstRowKeys = Object.keys(rows[0]);
+  if (firstRowKeys.some((key) => key.trim() === "")) {
+    return { code: CSV_EMPTY_COLUMN_HEADERS_ERROR_CODE };
+  }
+
+  const localeSort = (a: string, b: string) => a.localeCompare(b);
+  const firstRowKeysFingerprint = [...firstRowKeys].sort(localeSort).join(",");
+  for (let i = 1; i < rows.length; i++) {
+    const rowKeysFingerprint = Object.keys(rows[i]).sort(localeSort).join(",");
+    if (rowKeysFingerprint !== firstRowKeysFingerprint) {
+      return { code: CSV_INCONSISTENT_COLUMNS_ERROR_CODE, row: i + 1 };
+    }
+  }
+
+  return null;
+};
+
 export const createFeedbackCSVDataSchema = (t: TFunction) =>
-  z
-    .array(z.record(z.string(), z.string()))
-    .min(1, { message: t("workspace.unify.csv_at_least_one_row") })
-    .max(MAX_CSV_VALUES.RECORDS, {
-      message: t("workspace.unify.csv_max_records", {
-        max: MAX_CSV_VALUES.RECORDS.toLocaleString(),
-      }),
-    })
-    .superRefine((rows, ctx) => {
-      // `.min(1)` above already reports empty input, but zod still runs this refinement, so guard
-      // against `rows[0]` being undefined — otherwise `Object.keys(undefined)` throws a raw TypeError
-      // out of safeParse instead of surfacing the friendly CSV_AT_LEAST_ONE_ROW error (ENG-1799).
-      if (rows.length === 0) {
-        return;
-      }
-      const localeSort = (a: string, b: string) => a.localeCompare(b);
-      const firstRowKeyList = Object.keys(rows[0]);
-      const firstRowKeys = [...firstRowKeyList].sort(localeSort).join(",");
-
-      for (let i = 1; i < rows.length; i++) {
-        const rowKeys = Object.keys(rows[i]).sort(localeSort).join(",");
-        if (rowKeys !== firstRowKeys) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: t("workspace.unify.csv_inconsistent_columns", { row: (i + 1).toString() }),
-          });
-          return;
-        }
-      }
-
-      const emptyHeaders = firstRowKeyList.filter((k) => k.trim() === "");
-      if (emptyHeaders.length > 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: t("workspace.unify.csv_empty_column_headers"),
-        });
-      }
-    });
+  z.array(z.record(z.string(), z.string())).superRefine((rows, ctx) => {
+    const issue = validateCsvRows(rows);
+    if (issue) {
+      const { code, ...values } = issue;
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: getTranslatedFeedbackSourceError(code, t, values),
+      });
+    }
+  });
 
 export type TFeedbackCSVData = z.infer<ReturnType<typeof createFeedbackCSVDataSchema>>;
 
