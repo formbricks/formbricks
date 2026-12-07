@@ -22,5 +22,5 @@ description: >-
   is not a matrix, an unknown column or a row the source lacks `invalid_reference`, each at its exact
   path; a key the shorthand does not take, and a row that also sends its own `showIf`, are refused too.
   Expanded rows count
-  against the same per-write limits as `optionsCopiedFrom`: 10,000 server-filled items and 8 MiB of
-  filled text (`limit_exceeded`).
+  against the same per-write limits as `optionsCopiedFrom`: 10,000 server-filled items and 8
+  million characters of filled text (`limit_exceeded`).

@@ -432,7 +432,7 @@ export function registerSurveyTools(server: McpServer): void {
         "Operations apply in order and atomically — either all of them land or none do.",
         "Call get_survey first and pass its `updatedAt` as `expectedUpdatedAt`; on a 409 re-read and retry.",
         "An `update` replaces the whole block, so build it from a fresh read — anything you omit is dropped, and block content must carry every configured language.",
-        "An inserted block gets an id automatically; supply your own only if a later op in the same request needs to anchor after it.",
+        "An inserted block gets every id it omits generated — its own, its elements', options', rules', conditions' and actions'; supply your own only if a later op in the same request needs to anchor on it. An update keeps its elements' and options' ids (collected answers are keyed by them) and generates its rules', conditions' and actions' ids.",
         "Removing a block orphans any answers already collected for it, and the API cannot undo that — on a survey that is not a draft, confirm with the user before removing.",
         "On a survey that is not a draft and already has responses, nothing changes until you pass confirm: true: the call returns the editor's caution text instead, so show it to the user and retry only after they agree.",
       ].join(" "),
