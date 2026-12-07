@@ -8,8 +8,9 @@ import { clickUntilVisible } from "./utils/click-until";
  * is seeded as an OAuth callback would leave it, with credentials Slack won't accept, so the page's
  * channel lookup fails; neither step needs it. Asserted on what the database holds, so it holds before and
  * after the pages moved from server actions onto `/api/internal/integrations` (ENG-3984). That a mapping
- * change keeps the stored credentials, encrypted at rest (ENG-7311), is covered
- * in `lib/integration/service.test.ts`.
+ * change keeps the stored credentials, encrypted at rest (ENG-7311), is covered against a real database in
+ * `apps/web/integration/integration-key-race.integration.test.ts` ("keeps the stored key when the client
+ * sends redacted credentials") and `apps/web/integration/integration-token-encryption.integration.test.ts`.
  */
 test.describe("Integrations", () => {
   test("removes a Slack channel mapping and disconnects Slack", async ({ page, users }) => {
