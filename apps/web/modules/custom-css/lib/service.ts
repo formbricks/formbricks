@@ -15,6 +15,7 @@ import {
 } from "@formbricks/types/custom-css";
 import { InvalidInputError, OperationNotAllowedError, ResourceNotFoundError } from "@formbricks/types/errors";
 import { cache } from "@/lib/cache";
+import { invalidateBrandKitCaches } from "@/modules/brand-kits/lib/kit-cache";
 import { applyRateLimit } from "@/modules/core/rate-limit/helpers";
 import { rateLimitConfigs } from "@/modules/core/rate-limit/rate-limit-configs";
 import {
@@ -274,6 +275,7 @@ export const resolveCustomCssWriteOrThrow = async (
 };
 
 const ZPayloadSource = z.string().max(CUSTOM_CSS_MAX_SOURCE_BYTES.workspace);
+// oxlint-disable-next-line formbricks/no-loose-schema -- only `source` is read; other keys are dropped.
 const ZPayloadEntry = z.object({ source: ZPayloadSource }).loose().nullable();
 
 /**
@@ -288,6 +290,7 @@ export const readCustomCssPayloadSource = (payload: unknown): TCustomCssInput | 
   if (payload === undefined) {
     return undefined;
   }
+  // oxlint-disable-next-line formbricks/no-loose-schema -- only `source` is read; other keys are dropped.
   const parsed = z
     .object({ light: ZPayloadEntry, dark: ZPayloadEntry })
     .loose()
@@ -322,20 +325,24 @@ export type TWorkspaceCustomCssRecord = {
   previous: TCustomCssStored | null;
 };
 
-/** Current and previous workspace CSS. Throws `ResourceNotFoundError` for an unknown workspace. */
+/**
+ * Current and previous workspace CSS: the CSS of the Workspace default kit (ADR-0067), which the
+ * Appearance page, `/api/v3/workspaces/{id}/custom-css` and the MCP custom CSS tools keep editing until the
+ * kit editor takes over. Throws `ResourceNotFoundError` for an unknown workspace.
+ */
 export const getWorkspaceCustomCssRecord = async (
   workspaceId: string
 ): Promise<TWorkspaceCustomCssRecord> => {
   const row = await prisma.workspace.findUnique({
     where: { id: workspaceId },
-    select: { customCss: true, customCssPrevious: true },
+    select: { defaultBrandKit: { select: { customCss: true, customCssPrevious: true } } },
   });
   if (!row) {
     throw new ResourceNotFoundError("Workspace", workspaceId);
   }
   return {
-    customCss: parseStored(row.customCss, "workspace.customCss"),
-    previous: parseStored(row.customCssPrevious, "workspace.customCssPrevious"),
+    customCss: parseStored(row.defaultBrandKit.customCss, "brandKit.customCss"),
+    previous: parseStored(row.defaultBrandKit.customCssPrevious, "brandKit.customCssPrevious"),
   };
 };
 
@@ -357,7 +364,7 @@ export const invalidateCustomCssCaches = async (workspaceId: string): Promise<vo
   }
 };
 
-type TWorkspaceCustomCssLockRow = { customCss: unknown };
+type TWorkspaceCustomCssLockRow = { brandKitId: string; customCss: unknown };
 
 /** Optimistic saves that process outside the row lock before one falls back to deciding under it. */
 const WORKSPACE_CUSTOM_CSS_OPTIMISTIC_ATTEMPTS = 2;
@@ -379,42 +386,43 @@ const readWorkspaceCustomCss = async (
 ): Promise<TCustomCssStored | null> => {
   const row = await prisma.workspace.findUnique({
     where: { id: workspaceId, organizationId },
-    select: { customCss: true },
+    select: { defaultBrandKit: { select: { customCss: true } } },
   });
   if (!row) {
     throw new ResourceNotFoundError("Workspace", workspaceId);
   }
-  return parseStored(row.customCss, "workspace.customCss");
+  return parseStored(row.defaultBrandKit.customCss, "brandKit.customCss");
 };
 
 /**
- * Locks the workspace row, re-reads its CSS and lets `decide` settle the save against it: the outcome to
+ * Locks the Workspace default kit's row, re-reads its CSS and lets `decide` settle the save against it: the outcome to
  * persist, or `null` when the row is no longer what the outcome was resolved against. On a real change
  * the value being replaced becomes `customCssPrevious` — the one recoverable revision — unless there was
  * nothing to replace, in which case the older revision stays recoverable.
  */
-const commitWorkspaceCustomCss = async <TOutcome extends TCustomCssWriteOutcome | null>(
+const commitWorkspaceCustomCss = <TOutcome extends TCustomCssWriteOutcome | null>(
   workspaceId: string,
   organizationId: string,
   decide: (current: TCustomCssStored | null) => TOutcome | Promise<TOutcome>
-): Promise<{ outcome: TOutcome; current: TCustomCssStored | null }> =>
+): Promise<{ outcome: TOutcome; current: TCustomCssStored | null; brandKitId: string }> =>
   prisma.$transaction(
     async (tx) => {
       const [row] = await tx.$queryRaw<TWorkspaceCustomCssLockRow[]>`
-        SELECT "customCss"
-        FROM "Workspace"
-        WHERE "id" = ${workspaceId} AND "organizationId" = ${organizationId}
-        FOR UPDATE
+        SELECT k."id" AS "brandKitId", k."customCss"
+        FROM "Workspace" w
+        JOIN "BrandKit" k ON k."id" = w."defaultBrandKitId"
+        WHERE w."id" = ${workspaceId} AND w."organizationId" = ${organizationId}
+        FOR UPDATE OF k
       `;
       if (!row) {
         throw new ResourceNotFoundError("Workspace", workspaceId);
       }
 
-      const current = parseStored(row.customCss, "workspace.customCss");
+      const current = parseStored(row.customCss, "brandKit.customCss");
       const outcome = await decide(current);
       if (outcome?.ok && outcome.changed) {
-        await tx.workspace.update({
-          where: { id: workspaceId, organizationId },
+        await tx.brandKit.update({
+          where: { id: row.brandKitId },
           data: {
             customCss: toJsonColumn(outcome.stored),
             ...(current ? { customCssPrevious: current } : {}),
@@ -422,7 +430,7 @@ const commitWorkspaceCustomCss = async <TOutcome extends TCustomCssWriteOutcome 
           select: { id: true },
         });
       }
-      return { outcome, current };
+      return { outcome, current, brandKitId: row.brandKitId };
     },
     { timeout: 20_000, maxWait: 10_000 }
   );
@@ -457,12 +465,14 @@ export const updateWorkspaceCustomCss = async (args: {
   };
   const finish = async (
     outcome: TCustomCssWriteOutcome,
-    replaced: TCustomCssStored | null
+    replaced: TCustomCssStored | null,
+    brandKitId: string
   ): Promise<TWorkspaceCustomCssWriteOutcome> => {
     if (!outcome.ok || !outcome.changed) {
       return outcome;
     }
-    await invalidateCustomCssCaches(workspaceId);
+    // The CSS is the Workspace default kit's, which other workspaces may use too (ENG-7670).
+    await invalidateBrandKitCaches(brandKitId);
     return { ...outcome, replaced };
   };
 
@@ -473,8 +483,12 @@ export const updateWorkspaceCustomCss = async (args: {
     attemptsLeft: number
   ): Promise<TWorkspaceCustomCssWriteOutcome> => {
     if (attemptsLeft === 0) {
-      const { outcome, current } = await commitWorkspaceCustomCss(workspaceId, organizationId, resolve);
-      return await finish(outcome, current);
+      const { outcome, current, brandKitId } = await commitWorkspaceCustomCss(
+        workspaceId,
+        organizationId,
+        resolve
+      );
+      return await finish(outcome, current, brandKitId);
     }
 
     const resolved = await resolve(existing);
@@ -486,7 +500,7 @@ export const updateWorkspaceCustomCss = async (args: {
       isSameStoredCustomCss(current, existing) ? resolved : null
     );
     if (commit.outcome) {
-      return await finish(commit.outcome, commit.current);
+      return await finish(commit.outcome, commit.current, commit.brandKitId);
     }
     return await save(commit.current, attemptsLeft - 1);
   };

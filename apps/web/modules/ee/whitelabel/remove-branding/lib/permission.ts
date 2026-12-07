@@ -6,10 +6,8 @@ import { getRemoveBrandingPermission } from "@/modules/ee/license-check/lib/util
 type TBrandingInput = Readonly<{ inAppSurveyBranding?: boolean; linkSurveyBranding?: boolean }>;
 
 /**
- * The remove-branding licence gate, for every write that can set a workspace's branding: creating a
- * workspace, the workspace settings update and the branding update. Setting either field at all needs
- * the licence, as it always has on update, so no entry point can store a value the others would refuse
- * (ENG-6840).
+ * The remove-branding licence gate on the organization's branding write. Setting either field at all
+ * needs the licence, re-showing the badge included, as it always has (ENG-6840).
  */
 export const assertBrandingChangeAllowed = async (
   organizationId: string,

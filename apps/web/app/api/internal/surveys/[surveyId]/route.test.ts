@@ -199,6 +199,7 @@ describe("PUT /api/internal/surveys/{surveyId}", () => {
     expect(checkedActions()[0]).toEqual(["survey.write", { type: "survey", id: SURVEY_ID }]);
     expect(operationLimits()).toEqual([[rateLimitConfigs.actions.stateMutation.namespace, WORKSPACE_ID]]);
     expect(mocks.updateSurvey).toHaveBeenCalledWith(expect.objectContaining({ id: SURVEY_ID }), {
+      actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
     });
@@ -362,6 +363,7 @@ describe("PUT /api/internal/surveys/{surveyId}/draft", () => {
 
     expect(response.status).toBe(200);
     expect(mocks.updateSurveyDraft).toHaveBeenCalledWith(expect.objectContaining({ id: SURVEY_ID }), {
+      actor: { type: "user", id: USER_ID },
       customCssPrincipal: USER_ID,
       targetingActor: ACTOR_CONTEXT,
     });

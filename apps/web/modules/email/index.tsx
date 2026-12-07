@@ -16,12 +16,10 @@ import {
   renderNewEmailVerification,
   renderPasswordResetNotifyEmail,
   renderResponseFinishedEmail,
-  renderSsoRecoveryFactorsRemovedEmail,
   renderSsoSignInHintEmail,
   renderSurveyRetentionNoticeEmail,
   renderVerificationEmail,
 } from "@formbricks/email";
-import { TEmailTemplateLegalProps } from "@formbricks/email/src/types/email";
 import { logger } from "@formbricks/logger";
 import type { TLinkSurveyEmailData } from "@formbricks/types/email";
 import { ResourceNotFoundError } from "@formbricks/types/errors";
@@ -29,7 +27,7 @@ import type { TResponse } from "@formbricks/types/responses";
 import { TSurveyElementTypeEnum } from "@formbricks/types/surveys/elements";
 import type { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserEmail, TUserLocale } from "@formbricks/types/user";
-import { IMPRINT_ADDRESS, IMPRINT_URL, MAIL_FROM, PRIVACY_URL, TERMS_URL, WEBAPP_URL } from "@/lib/constants";
+import { MAIL_FROM, WEBAPP_URL } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import {
   createEmailChangeToken,
@@ -41,14 +39,12 @@ import {
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
 import { TElementResponseMappingSurvey, getElementResponseMapping } from "@/lib/responses";
 import { getTranslate } from "@/lingodotdev/server";
-import {
-  TVerificationRequestPurpose,
-  VERIFICATION_LINK_TTL_SECONDS,
-  buildVerificationLinks,
-} from "@/modules/auth/lib/verification-links";
+import { VERIFICATION_LINK_TTL_SECONDS, buildVerificationLinks } from "@/modules/auth/lib/verification-links";
 import { getEmailLogo } from "@/modules/ee/whitelabel/email-customization/lib/email-logo";
+import { sendSsoRecoveryEmail } from "@/modules/email/lib/account-security-emails";
 import { toEmailDisplayText } from "@/modules/email/lib/email-display-text";
 import type { TEmailRateLimitContext } from "@/modules/email/lib/email-rate-limits";
+import { legalProps } from "@/modules/email/lib/legal-props";
 import { sendEmail } from "@/modules/email/lib/send-email";
 import { buildVerifiedLinkSurveyUrl } from "@/modules/email/lib/verified-link-survey-url";
 import { resolveStorageUrl } from "@/modules/storage/utils";
@@ -56,13 +52,6 @@ import { resolveStorageUrl } from "@/modules/storage/utils";
 export { IS_SMTP_CONFIGURED } from "@/lib/constants";
 export type { TAttachmentExportFailureReason };
 export { sendEmail } from "@/modules/email/lib/send-email";
-
-const legalProps: TEmailTemplateLegalProps = {
-  privacyUrl: PRIVACY_URL || undefined,
-  termsUrl: TERMS_URL || undefined,
-  imprintUrl: IMPRINT_URL || undefined,
-  imprintAddress: IMPRINT_ADDRESS || undefined,
-};
 
 export type TResponseFinishedEmailSurvey = TElementResponseMappingSurvey &
   // `variables` / `hiddenFields` are the resolver's fallback; `embeddedFields` carries the joined
@@ -94,34 +83,43 @@ export const sendVerificationNewEmail = async (
   }
 };
 
-export const sendVerificationEmail = async ({
-  id,
-  email,
-  locale,
-  callbackUrl,
-  purpose = "email_verification",
-  linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
-  ssoRecoveryStateId,
-}: {
-  id: string;
-  email: TUserEmail;
-  locale: TUserLocale;
-  callbackUrl?: string;
-  purpose?: TVerificationRequestPurpose;
-  /**
-   * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
-   * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
-   */
-  linkTtlSeconds?: number;
-  /** The SSO recovery the link is for, signed into its token so it cannot be pointed at another (ENG-7310). */
-  ssoRecoveryStateId?: string;
-}): Promise<boolean> => {
+export const sendVerificationEmail = async (
+  params: {
+    id: string;
+    email: TUserEmail;
+    locale: TUserLocale;
+    callbackUrl?: string;
+    /**
+     * Overridden only by an SSO-recovery resend, which has to mint a link no longer-lived than the intent
+     * it points at — see `getSsoRecoveryPairedTtlSeconds`. Everything else gets the full window.
+     */
+    linkTtlSeconds?: number;
+  } & (
+    | { purpose?: "email_verification" }
+    | {
+        purpose: "sso_recovery";
+        /** The recovery the link is for, signed into its token so it can't point at another (ENG-7310). */
+        ssoRecoveryStateId?: string;
+        /** The provider the recovery would link, as the login page names it, named in the mail (ENG-7420). */
+        ssoRecoveryProviderName: string;
+      }
+  )
+): Promise<boolean> => {
+  const {
+    id,
+    email,
+    locale,
+    callbackUrl,
+    purpose = "email_verification",
+    linkTtlSeconds = VERIFICATION_LINK_TTL_SECONDS,
+  } = params;
+  // The narrowed params, so the type ties the recovery fields to the `sso_recovery` purpose.
+  const ssoRecovery = params.purpose === "sso_recovery" ? params : undefined;
   try {
-    const t = await getTranslate(locale);
     const token = createToken(id, {
       expiresIn: linkTtlSeconds,
       purpose,
-      ...(ssoRecoveryStateId ? { ssoRecoveryStateId } : {}),
+      ...(ssoRecovery?.ssoRecoveryStateId ? { ssoRecoveryStateId: ssoRecovery.ssoRecoveryStateId } : {}),
     });
     const { verifyLink, verificationRequestLink } = buildVerificationLinks({
       token,
@@ -131,6 +129,17 @@ export const sendVerificationEmail = async ({
       verificationRequestToken: createEmailToken(email),
     });
 
+    if (ssoRecovery) {
+      return await sendSsoRecoveryEmail({
+        email,
+        locale,
+        recoveryLink: verifyLink,
+        providerName: ssoRecovery.ssoRecoveryProviderName,
+        linkTtlSeconds,
+      });
+    }
+
+    const t = await getTranslate(locale);
     const html = await renderVerificationEmail({
       verificationRequestLink,
       verifyLink,
@@ -139,7 +148,7 @@ export const sendVerificationEmail = async ({
     });
 
     return await sendEmail({
-      emailType: purpose === "sso_recovery" ? "sso_recovery_verification" : "email_verification",
+      emailType: "email_verification",
       auditContext: { trigger: "system" },
       to: email,
       subject: t("emails.verification_email_subject"),
@@ -254,49 +263,6 @@ export const sendAccountDeletedEmail = async (user: {
     auditContext: { trigger: "system" },
     to: user.email,
     subject: t("emails.account_deleted_email_subject"),
-    html,
-  });
-};
-
-/**
- * Tell a user that SSO recovery removed the local sign-in factors from their account (ENG-2633).
- *
- * Recovery strips the password and any second factor from an account whose address was never proven,
- * because marking it verified would otherwise leave an attacker who registered on someone else's
- * address holding a live credential. No signal separates that attacker from an owner who simply never
- * clicked a verification link, so the strip is unconditional and this mail is what keeps the
- * legitimate case from being a silent downgrade: it names what went and links to re-enrolment.
- */
-export const sendSsoRecoveryFactorsRemovedEmail = async ({
-  email,
-  locale,
-  passwordRemoved,
-  twoFactorRemoved,
-  apiKeysRemoved,
-}: {
-  email: string;
-  locale: TUserLocale;
-  passwordRemoved: boolean;
-  twoFactorRemoved: boolean;
-  /** Keys the account had created were deleted with the strip (ENG-2634). */
-  apiKeysRemoved: boolean;
-}): Promise<boolean> => {
-  const t = await getTranslate(locale);
-  const html = await renderSsoRecoveryFactorsRemovedEmail({
-    passwordRemoved,
-    twoFactorRemoved,
-    apiKeysRemoved,
-    // The account profile page is where both factors this mail can name are re-enrolled — the password
-    // form and the 2FA card both live there. There is no separate /settings/security route.
-    securitySettingsLink: `${WEBAPP_URL}/account/settings/profile`,
-    t,
-    ...legalProps,
-  });
-  return await sendEmail({
-    emailType: "sso_recovery_notification",
-    auditContext: { trigger: "system" },
-    to: email,
-    subject: t("emails.sso_recovery_factors_removed_email_subject"),
     html,
   });
 };

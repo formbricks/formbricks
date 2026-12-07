@@ -7,6 +7,7 @@ import {
   ValidationError,
 } from "@formbricks/types/errors";
 import { SAME_ORIGIN_HEADERS } from "@/app/api/v3/lib/test-utils";
+import { BrandKitLimitReachedError } from "@/modules/brand-kits/lib/kit-errors";
 import { GET, POST } from "./route";
 
 const mocks = vi.hoisted(() => ({
@@ -98,6 +99,7 @@ const createdWorkspace = {
   config: { channel: null, industry: null },
   languages: [{ code: "en-US" }],
   customHeadScripts: null,
+  freshBrandKit: null,
 };
 
 const BASE_URL = "http://localhost/api/internal/workspaces";
@@ -247,7 +249,11 @@ describe("POST /api/internal/workspaces", () => {
 
     expect(response.status).toBe(201);
     expect(response.headers.get("Location")).toBe(`/api/internal/workspaces/${WORKSPACE_ID}`);
-    expect((await response.json()).data).toEqual({ id: WORKSPACE_ID, name: "New Workspace" });
+    expect((await response.json()).data).toEqual({
+      id: WORKSPACE_ID,
+      name: "New Workspace",
+      freshBrandKit: null,
+    });
     expect(checks()).toEqual([
       {
         actor: { type: "user", id: USER_ID },
@@ -283,6 +289,22 @@ describe("POST /api/internal/workspaces", () => {
       { organization_id: ORG_ID, workspace_id: WORKSPACE_ID, name: "New Workspace" },
       { organizationId: ORG_ID, workspaceId: WORKSPACE_ID }
     );
+  });
+
+  test("names the fresh brand kit a workspace got because the organization has no default kit (ENG-7666)", async () => {
+    mocks.createWorkspace.mockResolvedValueOnce({
+      ...createdWorkspace,
+      freshBrandKit: { id: "clkit11111111111111111111", name: "New Workspace" },
+    });
+
+    const response = await create({ name: "New Workspace" });
+
+    expect(response.status).toBe(201);
+    expect((await response.json()).data).toEqual({
+      id: WORKSPACE_ID,
+      name: "New Workspace",
+      freshBrandKit: { id: "clkit11111111111111111111", name: "New Workspace" },
+    });
   });
 
   test("creates a workspace without teams, and asks nothing of the access-control licence", async () => {
@@ -356,6 +378,21 @@ describe("POST /api/internal/workspaces", () => {
     expect(response.status).toBe(403);
     expect((await response.json()).detail).toBe("Organization workspace limit reached");
     expect(auditEvent()).toMatchObject({ status: "failure", organizationId: ORG_ID });
+  });
+
+  test("answers 422 brand_kit_limit_reached, naming the limit, when the workspace's fresh kit would pass it", async () => {
+    mocks.createWorkspace.mockRejectedValue(
+      new BrandKitLimitReachedError(100, 100, "At most 100 brand kits.")
+    );
+
+    const response = await create();
+
+    expect(response.status).toBe(422);
+    expect(await response.json()).toMatchObject({
+      code: "brand_kit_limit_reached",
+      detail: "At most 100 brand kits.",
+      details: { count: 100, limit: 100 },
+    });
   });
 
   test("refuses assigning teams without the access-control licence", async () => {

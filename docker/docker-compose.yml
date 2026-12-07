@@ -448,11 +448,15 @@ services:
     image: ghcr.io/formbricks/formbricks:latest
     entrypoint: ["formbricks-authzed"]
     command: ["health"]
+    # Upgrade preparation (`--entrypoint formbricks-authzed-prepare`) runs the app's database migrations, and
+    # the 6.3 copy of legacy two-factor setups reads ENCRYPTION_KEY and the auth secret. This service therefore
+    # takes the app's own environment and .env; only the values below override it.
+    env_file:
+      - path: .env
+        required: false
     environment:
-      # Backfill is the only operation that reads Formbricks PostgreSQL. The other required values are
-      # inert placeholders for the shared server environment validator and are not application secrets.
-      <<: *formbricks-database
-      ENCRYPTION_KEY: authzed-ops-unused
+      <<: *app-environment
+      # Inert placeholders for the shared server environment validator: no operation here calls these.
       CUBEJS_API_SECRET: authzed-ops-unused
       CUBEJS_API_URL: http://localhost
       HUB_API_KEY: authzed-ops-unused

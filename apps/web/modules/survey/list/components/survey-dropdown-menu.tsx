@@ -38,6 +38,7 @@ import type { TSurveyExportFormat } from "@/modules/survey/export/lib/formats";
 import { CopySurveyModal } from "@/modules/survey/list/components/copy-survey-modal";
 import { RenameSurveyModal } from "@/modules/survey/list/components/rename-survey-modal";
 import { copySurvey } from "@/modules/survey/list/lib/api-client";
+import { getBrandKitCopyNotice } from "@/modules/survey/list/lib/brand-kit-notice";
 import { getCustomCssCopyNotice } from "@/modules/survey/list/lib/custom-css-notice";
 import { surveyKeys } from "@/modules/survey/list/lib/query";
 import { shouldWarnBeforeEditing } from "@/modules/survey/list/lib/utils";
@@ -261,6 +262,8 @@ export const SurveyDropDownMenu = ({
       toast.success(t("workspace.surveys.survey_duplicated_successfully"));
       const customCssNotice = getCustomCssCopyNotice(copy, t);
       if (customCssNotice) toast.error(customCssNotice, { duration: 8000 });
+      const brandKitNotice = getBrandKitCopyNotice(copy, t);
+      if (brandKitNotice) toast(brandKitNotice, { duration: 8000 });
       await queryClient.invalidateQueries({ queryKey: surveyKeys.lists() });
     } catch (error) {
       logger.error(error);

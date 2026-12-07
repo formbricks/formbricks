@@ -118,8 +118,8 @@ Supported scopes:
 
 | Scope                   | Use                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css`, `list_creatives`, `get_creative`, `get_creative_stats`                                                                                                                                                                                                                                                                                   |
-| `surveys:write`         | `create_survey`, `generate_survey`, `import_survey_text`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`                                                                                                                                               |
+| `surveys:read`          | `list_surveys`, `get_survey`, `get_survey_visibility`, `validate_survey`, `get_workspace_custom_css` (deprecated), `list_brand_kits`, `get_brand_kit`, `list_creatives`, `get_creative`, `get_creative_stats`                                                                                                                                                                                                                                                                                   |
+| `surveys:write`         | `create_survey`, `generate_survey`, `import_survey_text`, `patch_survey`, `edit_survey_blocks`, `set_survey_block_order`, `archive_survey`, `restore_survey`, `set_survey_visibility`, `delete_survey` (deprecated), `patch_workspace_custom_css` (deprecated), `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit`, `set_workspace_default_brand_kit`, `set_organization_default_brand_kit`, `create_creative`, `patch_creative`, `delete_creative`, `duplicate_creative`, `archive_creative`, `restore_creative`                                                                                                                                               |
 | `workflows:read`        | `list_workflows`, `get_workflow`, `list_workflow_runs`, `get_workflow_run`, `test_workflow`                                                                                                                                                                                                                                                                                                                           |
 | `workflows:write`       | `create_workflow`, `patch_workflow`, `duplicate_workflow`, `delete_workflow`, the enable/disable/archive/unarchive mutations, and the Webhook trigger tools `get_webhook_url`, `regenerate_webhook_url`, `set_sample_payload`, `send_test_request`, `set_expected_response`, and `run_test`                                                                                                                                                                                                                                                                                      |
 | `feedbackRecords:read`  | `list_feedback_datasets`, `list_feedback_records`, `count_feedback_records`, `get_feedback_record`, `search_feedback_records`, `find_similar_feedback_records`                                                                                                                                                                                                                                                        |
@@ -361,7 +361,11 @@ API key permissions are enforced through the same workspace access checks as the
 | `delete_survey` (deprecated)                                                                                                                                                                                | `write` or `manage`                                                                                                                                                           |
 | `get_survey_visibility`, `set_survey_visibility`                                                                                                                                                            | not available: visibility needs a signed-in owner or organization owner/manager, so both tools refuse API keys                                                                |
 | `get_workspace_custom_css`                                                                                                                                                                                  | `read`                                                                                                                                                                        |
-| `patch_workspace_custom_css`                                                                                                                                                                                | `manage` for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write`                                                                   |
+| `patch_workspace_custom_css`                                                                                                                                                                                | Access Control write on the organization for an API key; an organization owner or manager for an OAuth user — stricter than `surveys:write` |
+| `list_brand_kits`, `get_brand_kit` | Access Control read on the organization (`organization.read_access`); an organization owner or manager for an OAuth user, whose grant limited to selected workspaces reads only the kits available in them, narrowed to those workspaces |
+| `create_brand_kit`, `patch_brand_kit`, `delete_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
+| `set_workspace_default_brand_kit` | `manage` on the workspace, and the kit available there |
+| `set_organization_default_brand_kit` | Access Control write on the organization (`organization.manage_access`); an organization owner or manager for an OAuth user |
 | `list_creatives`                                                                                                                                                                                            | `read`                                                                                                                                                                        |
 | `get_creative`                                                                                                                                                                                              | `read`                                                                                                                                                                        |
 | `get_creative_stats`                                                                                                                                                                                        | `read`                                                                                                                                                                        |
@@ -1431,9 +1435,10 @@ successful write that processed CSS returns the removed constructs as a top-leve
 `data`; adding or editing CSS on a Cloud organization without the Scale plan is a `403`
 `custom_css_plan_required`, clearing it never is. `get_survey` returns the source in `customCss`.
 
-### get_workspace_custom_css
+### get_workspace_custom_css (deprecated)
 
-Reads a workspace's shared survey CSS: `customCss` and `previous` (the one recoverable revision) as
+Deprecated: use `get_brand_kit`. The CSS lives on the workspace's default brand kit, which may be shared
+with other workspaces. Reads a workspace's shared survey CSS: `customCss` and `previous` (the one recoverable revision) as
 source, `status` (`ok`, `stale` — recompiled from source because the processor changed — or `withheld`,
 when that source no longer passes and respondents get none of it), and `canEdit` / `planAllowed` for the
 caller. Read-only and idempotent; `surveys:read` plus read access to the workspace.
@@ -1446,17 +1451,19 @@ Input:
 }
 ```
 
-### patch_workspace_custom_css
+### patch_workspace_custom_css (deprecated)
 
-Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of
+Deprecated: use `patch_brand_kit`. Writes the CSS of the workspace's default brand kit, so the change
+reaches every survey using that kit, in every workspace it is available in. Saves or clears the workspace's shared survey CSS. `customCss` replaces both fields; `null` clears all of
 it, and unchanged source writes nothing. Removed constructs come back as top-level `warnings`; CSS the
 processor rejects is a `422` with `details.errors`, and the saved CSS stays in effect. The replaced value
 becomes `previous`, restored by sending its source back.
 
 The scope is `surveys:write` because this is shared survey CSS, but the scope is only the first gate:
 the operation still requires an **organization owner or manager** (OAuth or session user) or an API key
-with **`manage`** on the workspace — a `write` grant is refused — and, on Cloud, the Scale plan to add or
-edit. Both refusals, like a scope refusal, are audited.
+with **Access Control write** on the workspace's organization — a `write` or `manage` grant on the
+workspace is refused — and, on Cloud, the Scale plan to add or edit. Both refusals, like a scope refusal,
+are audited.
 
 Input:
 
@@ -1472,6 +1479,34 @@ Input:
 
 Both tools declare an `outputSchema`: the workspace custom CSS resource under `data`, plus `warnings` on
 a write.
+
+### Brand kit tools
+
+Seven tools over the v3 Brand Kits operations (`modules/mcp/tools/brand-kits.ts`, ENG-7674), all on the
+existing Survey styling permission: Read for the two reads, Write for the rest. No new permission or scope,
+so no grant needed migrating.
+
+| Tool                              | Does                                                                                     | Permission           |
+| --------------------------------- | ---------------------------------------------------------------------------------------- | -------------------- |
+| `list_brand_kits`                 | One page of an organization's kits by name (`limit`, `cursor`), each in full            | Survey styling: Read  |
+| `get_brand_kit`                   | One kit                                                                                  | Survey styling: Read  |
+| `create_brand_kit`                | A new kit with the default theme, available in all workspaces                            | Survey styling: Write |
+| `patch_brand_kit`                 | Name, styling and its lock, logo, CSS, images, availability; `data` is the v3 patch body | Survey styling: Write |
+| `delete_brand_kit`                | Confirms first; a kit in use is the v3 `409 brand_kit_in_use` with its usage             | Survey styling: Write |
+| `set_workspace_default_brand_kit` | The Workspace default kit; a kit available in the workspace                              | Survey styling: Write |
+| `set_organization_default_brand_kit` | The Organization default kit new workspaces start with; one of the organization's kits | Survey styling: Write |
+
+A survey's kit is set with `patch_survey` (`data.brandKitId`), checked as a use of the kit in the survey's
+workspace. The tools declare no `outputSchema`: the v3 kit resource has no Zod schema to build one from.
+
+- **Who.** Organization owners and managers, or an API key with Access Control access to the kit's
+  organization (ADR-0068).
+- **Workspace-limited grants.** A grant limited to selected workspaces reads the kits available in them, an
+  all-workspaces kit included, and of each only those workspaces and their surveys. It changes no kit: a kit
+  applies across workspaces, so a kit write needs a grant that reaches the organization, and answers not
+  found otherwise. It can still set a Workspace default kit or a survey's kit in its workspaces.
+- **Untrusted text.** Kit names, CSS and image URLs are written by people. They come back as data; the read
+  descriptions say so, and `brand-kits.test.ts` carries an injection fixture.
 
 ### edit_survey_blocks
 
@@ -2800,6 +2835,13 @@ survey operations used by the REST routes:
 | `delete_survey`              | `DELETE /api/v3/surveys/{surveyId}`                 |
 | `get_workspace_custom_css`   | `GET /api/v3/workspaces/{workspaceId}/custom-css`   |
 | `patch_workspace_custom_css` | `PATCH /api/v3/workspaces/{workspaceId}/custom-css` |
+| `list_brand_kits` | `GET /api/v3/brand-kits?organizationId=…` |
+| `get_brand_kit` | `GET /api/v3/brand-kits/{brandKitId}` |
+| `create_brand_kit` | `POST /api/v3/brand-kits` |
+| `patch_brand_kit` | `PATCH /api/v3/brand-kits/{brandKitId}` |
+| `delete_brand_kit` | `DELETE /api/v3/brand-kits/{brandKitId}` |
+| `set_workspace_default_brand_kit` | `PATCH /api/v3/workspaces/{workspaceId}` (`defaultBrandKitId`) |
+| `set_organization_default_brand_kit` | `PATCH /api/v3/organizations/{organizationId}` (`defaultBrandKitId`) |
 
 When the v3 OpenAPI contract changes, update the MCP schemas and this page together. The v3 spec is
 hand-authored under `docs/api-v3-reference/src/` and bundled to `docs/api-v3-reference/openapi.yml`. For

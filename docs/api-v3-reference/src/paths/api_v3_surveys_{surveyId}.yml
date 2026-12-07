@@ -384,17 +384,22 @@ patch:
         (404 not used; avoids existence leak). Adding or editing `customCss` on an
         organization without the Scale plan (Formbricks Cloud) is refused with
         `code: custom_css_plan_required`; clearing it, or a patch that leaves it unchanged, is not.
+        A new `brandKitId` not available in the survey's workspace is a 403.
       content:
         application/problem+json:
           schema:
             $ref: ../components/schemas/Problem.yml
+    "404":
+      $ref: ../components/responses/V3BrandKitNotFound.yml
     "409":
       description: >-
         Conflict — a round-tripped `updatedAt` did not match the stored survey, so it changed since
         your read. Nothing was written. `details` carries `expectedUpdatedAt` and the live
         `currentUpdatedAt`, so a client can re-read and retry without guessing.
         Also returned, without `details`, when the patch changes `targeting.filters` and the
-        survey's targeting changed since this request read it; re-read and retry.
+        survey's targeting changed since this request read it, or when it sends back the survey's
+        `brandKitId` and another save moved the survey to another kit since this request read it;
+        re-read and retry.
       content:
         application/problem+json:
           schema:

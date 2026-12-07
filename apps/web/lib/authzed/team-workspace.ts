@@ -1,6 +1,7 @@
 import "server-only";
 import { prisma } from "@formbricks/database";
 import type { TeamUserRole, WorkspaceTeamPermission } from "@formbricks/database/prisma";
+import { brandKitRelationshipsOnWorkspaceFilter } from "./brand-kit";
 import {
   type TAuthzedClient,
   type TAuthzedRelationshipFilter,
@@ -266,7 +267,9 @@ const writeSnapshot = async (
       deletionFilters.push(
         { resourceId: workspaceId, resourceType: "workspace" },
         surveyRelationshipsOnWorkspaceFilter(workspaceId),
-        dashboardRelationshipsOnWorkspaceFilter(workspaceId)
+        dashboardRelationshipsOnWorkspaceFilter(workspaceId),
+        // ADR-0068: the brand kits selected for the workspace.
+        brandKitRelationshipsOnWorkspaceFilter(workspaceId)
       );
     }
   }

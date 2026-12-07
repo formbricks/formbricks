@@ -77,6 +77,8 @@
     "@formbricks/logger": "workspace:*",
     "@formbricks/types": "workspace:*",
     "@formbricks/workflows": "workspace:*",
+    "@noble/ciphers": "2.2.0",
+    "@noble/hashes": "2.3.0",
     "@paralleldrive/cuid2": "catalog:",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "catalog:",

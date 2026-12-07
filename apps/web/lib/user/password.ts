@@ -5,6 +5,14 @@ import { InvalidInputError } from "@formbricks/types/errors";
 import { verifyPassword } from "@/modules/auth/lib/utils";
 
 /**
+ * The Account filter for the user's own password sign-in: the `credential` account keyed by the user's id,
+ * with a password set. The same row `getCredentialPasswordHash` reads, for a query that only needs to know
+ * it exists (in a relation `where`, say).
+ */
+export const credentialPasswordAccountWhere = (userId: string) =>
+  ({ provider: "credential", providerAccountId: userId, password: { not: null } }) as const;
+
+/**
  * Returns the bcrypt password hash on the user's Better Auth `credential` Account
  * (provider = "credential", providerAccountId = userId), or null when the user has no credential
  * account (e.g. SSO-only users). Post-ENG-1054 the password lives here, NOT on `User.password`

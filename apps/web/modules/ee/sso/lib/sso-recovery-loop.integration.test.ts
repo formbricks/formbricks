@@ -14,6 +14,11 @@ import { completeSsoRecovery } from "@/modules/ee/sso/lib/sso-recovery";
 import { captureSsoIdentity, runWithSsoRequestContext } from "@/modules/ee/sso/lib/sso-request-context";
 import { cookieHeaderFrom, proofCookieOf } from "@/modules/ee/sso/lib/tests/recovery-cookies";
 
+// Completing a recovery queues its notice with `after()`, which throws outside a request.
+vi.mock("next/server", async (importOriginal) =>
+  (await import("@/integration/after")).withAfterMock(await importOriginal<typeof import("next/server")>())
+);
+
 /**
  * ENG-2783 end to end, through the hook the IdP callback actually runs, against real Postgres and real
  * Redis.

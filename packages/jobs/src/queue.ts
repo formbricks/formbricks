@@ -1,6 +1,7 @@
 import { type Job, type JobsOptions, Queue } from "bullmq";
 import type IORedis from "ioredis";
 import { logger } from "@formbricks/logger";
+import { loggableError } from "@formbricks/logger/loggable-error";
 import { closeRedisConnection, createProducerConnection, getRedisUrlFromEnv } from "@/src/connection";
 import {
   ATTACHMENT_EXPORT_JOB_OPTIONS,
@@ -11,6 +12,7 @@ import {
   JOBS_QUEUE_NAMES,
   JOB_NAMES,
   type TJobsQueueName,
+  TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
   WEBHOOK_DELIVERY_JOB_OPTIONS,
 } from "@/src/constants";
 import type { AnyBackgroundJobDefinition, BackgroundJobProducer, EnqueuedJob } from "@/src/contracts";
@@ -28,6 +30,8 @@ import {
   type TAttachmentExportJobData,
   type TResponsePipelineJobData,
   type TTestLogJobData,
+  type TTwoFactorSessionRevocationJobData,
+  TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS,
   type TWebhookDeliveryJobData,
   type TWorkflowHttpRequestDeliveryJobData,
   type TWorkflowRunJobData,
@@ -317,6 +321,34 @@ export const enqueueAttachmentExportJob = async (
   }
 };
 
+/**
+ * Enqueues the retry of a two-factor change's sign-out, once per change, under an id of its own (BullMQ rejects `:`
+ * in custom ids). An id derived from the payload would let a change reuse the id of an earlier one whose job was
+ * kept after it failed, and BullMQ would then drop the new job. The id names the user, never a session.
+ * A set past the payload bound is queued as `null`, which signs out every session but the kept one: session
+ * count is the one input someone holding the password can grow, so it must not cost the retry.
+ */
+export const enqueueTwoFactorSessionRevocationJob = async (
+  input: TTwoFactorSessionRevocationJobData
+): Promise<Job> => {
+  const data =
+    input.sessionIds !== null && input.sessionIds.length > TWO_FACTOR_SESSION_REVOCATION_MAX_SESSION_IDS
+      ? { ...input, sessionIds: null }
+      : input;
+  try {
+    return await enqueueBackgroundJob(JOB_NAMES.twoFactorSessionRevocation, data, {
+      ...TWO_FACTOR_SESSION_REVOCATION_JOB_OPTIONS,
+      jobId: `two-factor-sessions-${data.userId}-${crypto.randomUUID()}`,
+    });
+  } catch (error) {
+    logger.error(
+      { ...loggableError(error), jobName: JOB_NAMES.twoFactorSessionRevocation, userId: data.userId },
+      "Failed to enqueue BullMQ two-factor session revocation job"
+    );
+    throw error;
+  }
+};
+
 export const enqueueWorkflowRunJob = async (
   data: TWorkflowRunJobData,
   options?: { jobId: string }
@@ -500,6 +532,7 @@ export const recurringJobs = Object.freeze(
 export const ONE_SHOT_JOB_NAMES = Object.freeze({
   attachmentExport: JOB_NAMES.attachmentExport,
   responsePipeline: JOB_NAMES.responsePipeline,
+  twoFactorSessionRevocation: JOB_NAMES.twoFactorSessionRevocation,
   webhookDelivery: JOB_NAMES.webhookDelivery,
   workflowRun: JOB_NAMES.workflowRun,
   workflowHttpRequestDelivery: JOB_NAMES.workflowHttpRequestDelivery,

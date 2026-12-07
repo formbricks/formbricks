@@ -1,7 +1,9 @@
 type: object
 description: >-
-  A workspace's shared survey CSS (ENG-3641): editable source for authorized readers, never compiled
-  output. It applies to every survey in the workspace, beneath each survey's own CSS.
+  The Custom CSS of the workspace's Workspace default kit (ENG-3641, ADR-0067): editable source for
+  authorized readers, never compiled output. It applies to every survey that uses that kit, in this
+  workspace or another one, beneath each survey's own CSS. A survey of this workspace that uses another
+  kit gets that kit's CSS instead.
 required:
   - workspaceId
   - customCss
@@ -16,7 +18,7 @@ properties:
     anyOf:
       - $ref: ./CustomCssInput.yml
       - type: "null"
-    description: Current source; `null` when the workspace has no custom CSS.
+    description: Current source; `null` when the kit has no custom CSS.
   previous:
     anyOf:
       - $ref: ./CustomCssInput.yml
@@ -43,8 +45,9 @@ properties:
   canEdit:
     type: boolean
     description: >-
-      Whether this caller may PATCH it: organization owners and managers for signed-in users, a
-      `manage` grant on this workspace for API keys.
+      Whether this caller may PATCH it: organization owners and managers for signed-in users, Access
+      Control write on the workspace's organization for API keys. A key's `manage` grant on the
+      workspace is not enough. Whether the plan allows the write is `planAllowed`.
   planAllowed:
     type: boolean
     description: >-

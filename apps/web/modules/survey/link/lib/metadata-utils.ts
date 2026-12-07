@@ -1,8 +1,6 @@
 import { Metadata } from "next";
 import { resolveSurveyLanguage } from "@formbricks/i18n-utils/survey-language-match";
-import { TSurveyStyling } from "@formbricks/types/surveys/types";
 import { getTextContent } from "@formbricks/types/surveys/validation";
-import { TWorkspaceStyling } from "@formbricks/types/workspace";
 import { IS_FORMBRICKS_CLOUD } from "@/lib/constants";
 import { getPublicDomain } from "@/lib/getPublicUrl";
 import { getLocalizedValue } from "@/lib/i18n/utils";
@@ -100,23 +98,6 @@ export const getBasicSurveyMetadata = async (
     survey: surveyData,
     ogImage,
   };
-};
-
-/**
- * Determines the brand color for OG metadata based on workspace and survey styling settings.
- * Uses workspace brand color unless the workspace allows style overwrite AND the survey overrides the theme.
- */
-export const getMetadataBrandColor = (
-  workspaceStyling: TWorkspaceStyling,
-  surveyStyling?: TSurveyStyling | null
-): string | undefined => {
-  if (!workspaceStyling.allowStyleOverwrite) {
-    return workspaceStyling.brandColor?.light;
-  }
-
-  return surveyStyling?.overwriteThemeStyling
-    ? surveyStyling.brandColor?.light
-    : workspaceStyling.brandColor?.light;
 };
 
 /**

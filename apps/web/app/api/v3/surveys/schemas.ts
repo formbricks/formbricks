@@ -377,6 +377,7 @@ function createV3SurveyDocumentNormalizer(options: {
 const ROOT_KEYS = new Set([
   "customCss",
   "workspaceId",
+  "brandKitId",
   "visibility",
   "name",
   "type",
@@ -399,14 +400,18 @@ const ROOT_KEYS = new Set([
 /**
  * The create body's root keys a survey document has as a Formbricks file carries it: without the
  * workspace; without `metadata`, the link survey's share settings, which are the survey's own and not
- * content to carry to another one; and without `visibility`, an authorization fact of this workspace
- * rather than survey content — a file must not be able to import a survey as restricted.
+ * content to carry to another one; without `brandKitId` (ENG-7664): a file carries no styling, and an
+ * import takes the target workspace's default kit; and without `visibility`, an authorization fact of
+ * this workspace rather than survey content — a file must not be able to import a survey as restricted.
  */
 const DOCUMENT_ROOT_KEYS = new Set(
-  [...ROOT_KEYS].filter((key) => key !== "workspaceId" && key !== "metadata" && key !== "visibility")
+  [...ROOT_KEYS].filter(
+    (key) => key !== "workspaceId" && key !== "metadata" && key !== "brandKitId" && key !== "visibility"
+  )
 );
 const PATCH_ROOT_KEYS = new Set([
   "customCss",
+  "brandKitId",
   "name",
   "status",
   "metadata",
@@ -1563,6 +1568,9 @@ function createV3SurveyPatchShape(options?: TV3LanguageCompatibilityOptions) {
     targeting: ZV3SurveyTargeting.optional(),
     // Omitted: unchanged. `null`: clear both fields. An object: replaces both fields.
     customCss: ZV3SurveyCustomCss.optional(),
+    // ENG-7670: the survey's brand kit. Not part of the survey document: `prepareV3SurveyPatchInput`
+    // takes it out before the merge, and the patch checks it is usable in the survey's workspace.
+    brandKitId: z.cuid2().optional(),
   };
 }
 
@@ -1610,6 +1618,9 @@ const ZV3CreateSurveyBodyBase = z.preprocess(
   z
     .object({
       workspaceId: z.cuid2(),
+      // ENG-7670: `brandKitId` is the create body's, not the document's (a Formbricks file has none).
+      // Omitted, the survey starts with the workspace's default kit.
+      brandKitId: z.cuid2().optional(),
       // ENG-7508: the create-only initial visibility. Omitted, the rule is unchanged: a signed-in
       // creator gets `restricted` when the gates are on, everyone else `workspace`. A requested
       // `restricted` is honoured or refused — never downgraded. PATCH does not accept it.

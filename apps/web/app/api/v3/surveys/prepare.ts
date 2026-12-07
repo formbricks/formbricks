@@ -40,6 +40,11 @@ type TV3SurveyPrepareSuccess<TDocument> = {
    * surfaced rather than verified here — the compare-and-set in executeV3SurveyPatch is what enforces it.
    */
   precondition?: { expectedUpdatedAt: Date };
+  /**
+   * ENG-7670: the brand kit a PATCH sent. Not part of the survey document, so it is taken out before the
+   * merge; `patchV3Survey` checks it is usable in the survey's workspace and writes it.
+   */
+  brandKitId?: string;
 };
 
 type TV3SurveyPrepareFailure = {
@@ -692,9 +697,10 @@ export function prepareV3SurveyPatchInput(
 
   // The patch alone decides which legacy keys were sent: the merge below fills the rest from the
   // stored survey, which says nothing about whether this request agrees with itself.
-  const settledPatch = settleDocumentEmbeddedFields(parsedPatch.data, {
-    variables: parsedPatch.data.variables !== undefined,
-    hiddenFields: parsedPatch.data.hiddenFields !== undefined,
+  const { brandKitId, ...patchBody } = parsedPatch.data;
+  const settledPatch = settleDocumentEmbeddedFields(patchBody, {
+    variables: patchBody.variables !== undefined,
+    hiddenFields: patchBody.hiddenFields !== undefined,
   });
   if (!settledPatch.ok) {
     return settledPatch;
@@ -758,5 +764,6 @@ export function prepareV3SurveyPatchInput(
     validation: { valid: true, invalidParams: [] },
     languageRequests: deriveV3SurveyLanguageRequests(patchedDocument),
     ...(readOnly.precondition ? { precondition: readOnly.precondition } : {}),
+    ...(brandKitId ? { brandKitId } : {}),
   };
 }

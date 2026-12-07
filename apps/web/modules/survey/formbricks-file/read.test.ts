@@ -382,6 +382,19 @@ describe("readFormbricksFile", () => {
     ]);
   });
 
+  // ENG-7664: a Formbricks file carries no styling, so an import always gets the Workspace default kit.
+  // A kit id in a file names a kit of another organization at best: it is dropped, never refused.
+  test("drops a brand kit the file names, with one warning", () => {
+    const read = readFormbricksFile(
+      file({ survey: { ...survey(), brandKitId: "clkit0000000000000000001" } })
+    );
+
+    expect(read.content.survey).toEqual(survey());
+    expect(read.issues).toEqual([
+      { code: "unknown_key_dropped", severity: "warning", params: { field: "survey.brandKitId" } },
+    ]);
+  });
+
   test("drops a dotted key without following its name out of the file: Object.prototype keeps its methods", () => {
     // The survey's unknown-key issue names the key by a dotted path, so `__proto__.hasOwnProperty`
     // reads like the path survey → __proto__ → hasOwnProperty.

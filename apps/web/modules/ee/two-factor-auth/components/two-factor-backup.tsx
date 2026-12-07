@@ -2,8 +2,8 @@
 
 import { UseFormReturn } from "react-hook-form";
 import { useTranslation } from "react-i18next";
+import { BackupCodeInput } from "@/modules/ee/two-factor-auth/components/backup-code-input";
 import { FormControl, FormField, FormItem } from "@/modules/ui/components/form";
-import { Input } from "@/modules/ui/components/input";
 
 interface TwoFactorBackupProps {
   readonly form: UseFormReturn<{
@@ -28,13 +28,12 @@ export const TwoFactorBackup = ({ form }: TwoFactorBackupProps) => {
         render={({ field }) => (
           <FormItem className="w-full">
             <FormControl>
-              <Input
+              <BackupCodeInput
                 id="totpBackup"
                 required
-                placeholder="XXXXX-XXXXX"
                 className="block w-full rounded-md border-slate-300 shadow-xs focus:border-brand-dark focus:ring-brand-dark sm:text-sm"
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
+                value={field.value ?? ""}
+                onChange={field.onChange}
               />
             </FormControl>
           </FormItem>

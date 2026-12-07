@@ -1,7 +1,6 @@
 import { CalendarClockIcon, CheckCircle2Icon, HelpCircleIcon, PauseCircleIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { Workspace } from "@formbricks/database/prisma-browser";
 import { TSurveyClosedMessage } from "@formbricks/types/surveys/types";
 import { getTranslate } from "@/lingodotdev/server";
 import { Button } from "@/modules/ui/components/button";
@@ -16,7 +15,7 @@ export const SurveyInactive = async ({
   readonly status: "paused" | "completed" | "link invalid" | "response submitted" | "link expired";
   readonly isScheduled?: boolean;
   readonly surveyClosedMessage?: TSurveyClosedMessage | null;
-  readonly workspace?: Pick<Workspace, "linkSurveyBranding">;
+  readonly workspace?: { linkSurveyBranding: boolean };
 }) => {
   const t = await getTranslate();
   const icons = {
