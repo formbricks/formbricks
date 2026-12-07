@@ -179,9 +179,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     needs:
+      - check-latest-release
       - docker-build-community
       - helm-chart-release
-    if: ${{ !github.event.release.prerelease }}
+    # Only the release marked latest moves the chart default on main. A patch on an older line (5.4.x
+    # shipped alongside 6.2.x) would otherwise open a PR that rolls appVersion back, and the nightly
+    # container-security scan reads its image tag from that appVersion.
+    if: ${{ !github.event.release.prerelease && needs.check-latest-release.outputs.is_latest == 'true' }}
     permissions:
       contents: read
     steps:
@@ -229,13 +233,13 @@ jobs:
       - name: Validate Helm update PR app configuration
         if: steps.update.outputs.changed == 'true'
         env:
-          APP_CLIENT_ID: ${{ vars.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
+          APP_CLIENT_ID: ${{ secrets.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
           APP_PRIVATE_KEY: ${{ secrets.HELM_APP_VERSION_PR_APP_PRIVATE_KEY }}
         run: |
           set -euo pipefail
 
           if [[ -z "$APP_CLIENT_ID" || -z "$APP_PRIVATE_KEY" ]]; then
-            echo "::error::Configure HELM_APP_VERSION_PR_APP_CLIENT_ID as a repository variable and HELM_APP_VERSION_PR_APP_PRIVATE_KEY as a repository secret."
+            echo "::error::Configure HELM_APP_VERSION_PR_APP_CLIENT_ID and HELM_APP_VERSION_PR_APP_PRIVATE_KEY as repository secrets."
             exit 1
           fi
 
@@ -244,7 +248,7 @@ jobs:
         if: steps.update.outputs.changed == 'true'
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
+          client-id: ${{ secrets.HELM_APP_VERSION_PR_APP_CLIENT_ID }}
           private-key: ${{ secrets.HELM_APP_VERSION_PR_APP_PRIVATE_KEY }}
           permission-contents: write
           permission-pull-requests: write
