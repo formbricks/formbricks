@@ -54,6 +54,22 @@ export const WORKFLOW_RESPONSE_VALUES: Record<TWorkflowResponseValueName, TWorkf
 };
 
 /**
+ * The values only Workflows read (`responseLink`, `contactId`) as a run holds them under `response.`.
+ * A Send email body's `response.` recall is resolved by the survey's own recall, which knows neither,
+ * so the step hands these over with it.
+ */
+export const pickWorkflowResponseValues = (
+  data: Readonly<Record<string, unknown>> | undefined
+): Record<string, string | number> => {
+  const values: Record<string, string | number> = {};
+  for (const name of Object.keys(WORKFLOW_RESPONSE_VALUES)) {
+    const value = data?.[name];
+    if (typeof value === "string" || typeof value === "number") values[name] = value;
+  }
+  return values;
+};
+
+/**
  * Survey info's order in the @ picker: the response's and survey's IDs and the link, the invite and
  * the contact, the timings, then where and on what the survey was answered. A name not in it (a
  * catalog entry added later) follows these, in catalog order. `inviteId` has its place before its

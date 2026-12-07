@@ -170,6 +170,20 @@ describe("buildSurveyResponseEmailHtml", () => {
     expect(rendered.body).not.toContain("<img");
   });
 
+  test("a workflow's own values reach the body's recall, and the survey's value of the same name wins", async () => {
+    await buildSurveyResponseEmailHtml({
+      body: "#recall:responseLink/fallback:#",
+      survey,
+      response,
+      attachResponseData: false,
+      workflowValues: { responseLink: "https://app.example.com/r/1", name: "from the workflow" },
+    });
+
+    const lookup = mockParseRecallInfo.mock.calls[0][1];
+    expect(lookup.responseLink).toBe("https://app.example.com/r/1");
+    expect(lookup).toMatchObject(response.data);
+  });
+
   // Lists used to be stripped while their items were kept, so "1. Banana / 2. Mango" arrived as
   // "BananaMango" on a single line.
   test("keeps ordered list structure and numbering", async () => {

@@ -194,4 +194,18 @@ describe("send_email with a survey response", () => {
 
     expect(buildResponseHtml).toHaveBeenCalledWith(expect.objectContaining({ includeVariables: true }));
   });
+
+  test("a Response completed email hands the survey's recall the run's response link, which the survey doesn't know", async () => {
+    const responseLink =
+      "https://app.example.com/workspaces/ws_1/surveys/survey_1/responses?responseId=response_1";
+    await run(
+      node({ to: "team@example.com", body: "<p>Open it: #recall:response.responseLink/fallback:#</p>" }),
+      { steps: {}, response: { data: { responseId: "response_1", responseLink, q1: "yes" } } },
+      environment({ surveyResponse: { survey, response } })
+    );
+
+    expect(buildResponseHtml).toHaveBeenCalledWith(
+      expect.objectContaining({ workflowValues: { responseLink } })
+    );
+  });
 });

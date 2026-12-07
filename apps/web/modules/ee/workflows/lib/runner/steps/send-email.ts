@@ -18,6 +18,7 @@ import {
   buildWorkflowEmailHtml,
   resolveResponseRecipient,
 } from "@/modules/email/lib/survey-response-email";
+import { pickWorkflowResponseValues } from "../../response-variables";
 import type { WorkflowRunEnvironment } from "../run-environment";
 import type { WorkflowStepExecutor, WorkflowStepOutcome } from "./types";
 
@@ -156,6 +157,7 @@ const renderEmailHtml = async (
     logoUrl: environment.logoUrl,
     hideLogo: environment.hideLogo,
     locale: toResponseLocale(response.language),
+    workflowValues: pickWorkflowResponseValues(context.response?.data),
   });
 };
 
