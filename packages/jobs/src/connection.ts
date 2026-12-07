@@ -42,19 +42,32 @@ const addConnectionErrorLogging = (connection: IORedis, label: string): IORedis 
  * response's webhooks, integrations and follow-up emails never run. Keeping the connection busy stops the
  * drop. Workers need no heartbeat: they hold blocking reads open.
  */
+const idleHeartbeats = new WeakMap<IORedis, ReturnType<typeof setInterval>>();
+
+const stopIdleHeartbeat = (connection: IORedis): void => {
+  clearInterval(idleHeartbeats.get(connection));
+  idleHeartbeats.delete(connection);
+};
+
 const addIdleHeartbeat = (connection: IORedis, label: string, intervalMs: number): IORedis => {
   const heartbeat = setInterval(() => {
     if (connection.status !== "ready") {
       return;
     }
 
+    // Best effort: the ping can fail with "Connection is closed." or a command timeout when the socket
+    // drops between the status check and the write. The "error" listener reports the drop itself, and the
+    // next tick pings again once the connection is ready.
     connection.ping().catch((error: unknown) => {
       logger.warn({ err: error, label }, "BullMQ Redis heartbeat failed");
     });
   }, intervalMs);
   heartbeat.unref();
+  idleHeartbeats.set(connection, heartbeat);
+  // "end" covers a close that ioredis completes itself; closeRedisConnection covers a disconnect while it
+  // waits to reconnect, which emits no "end".
   connection.once("end", () => {
-    clearInterval(heartbeat);
+    stopIdleHeartbeat(connection);
   });
 
   return connection;
@@ -107,6 +120,8 @@ export const getRedisUrlFromEnv = (): string => {
 };
 
 export const closeRedisConnection = async (connection: IORedis): Promise<void> => {
+  stopIdleHeartbeat(connection);
+
   if (connection.status === "end") {
     return;
   }

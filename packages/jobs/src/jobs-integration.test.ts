@@ -1,8 +1,8 @@
 import { type Queue, QueueEvents } from "bullmq";
 import IORedis from "ioredis";
-import { type Server, type Socket, connect as connectTcp, createServer } from "node:net";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { logger } from "@formbricks/logger";
+import { startRedisProxy } from "../test/redis-proxy";
 import {
   AUTHZED_PROJECTION_QUEUE_NAME,
   AUTHZED_RECONCILIATION_QUEUE_NAME,
@@ -32,58 +32,6 @@ const getPendingJobIdsForScheduler = async (queue: Queue, schedulerId: string): 
   return pendingJobs
     .map((job) => job.id)
     .filter((jobId): jobId is string => jobId !== undefined && jobId.startsWith(`repeat:${schedulerId}:`));
-};
-
-/**
- * A TCP proxy in front of Redis that can be taken down and brought back, standing in for the Redis or
- * DNS outage of formbricks#9697. While down it drops every open connection and refuses new ones, so
- * the runtime sees exactly what a vanished Redis looks like and goes through its reconnect path.
- */
-const startRedisOutageProxy = async (
-  target: URL
-): Promise<{ close: () => Promise<void>; restore: () => void; takeDown: () => void; url: string }> => {
-  const sockets = new Set<Socket>();
-  let up = true;
-  const server: Server = createServer((client) => {
-    if (!up) {
-      client.destroy();
-      return;
-    }
-    const upstream = connectTcp(Number(target.port || 6379), target.hostname);
-    for (const socket of [client, upstream]) {
-      sockets.add(socket);
-      socket.on("error", () => undefined);
-      socket.on("close", () => {
-        sockets.delete(socket);
-        client.destroy();
-        upstream.destroy();
-      });
-    }
-    client.pipe(upstream);
-    upstream.pipe(client);
-  });
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Redis outage proxy did not bind a port");
-
-  const proxied = new URL(target.toString());
-  proxied.hostname = "127.0.0.1";
-  proxied.port = String(address.port);
-
-  return {
-    close: async () => {
-      for (const socket of sockets) socket.destroy();
-      await new Promise<void>((resolve) => server.close(() => resolve()));
-    },
-    restore: () => {
-      up = true;
-    },
-    takeDown: () => {
-      up = false;
-      for (const socket of sockets) socket.destroy();
-    },
-    url: proxied.toString(),
-  };
 };
 
 let redisUrl: string | undefined;
@@ -401,7 +349,7 @@ describe("BullMQ integration tests", () => {
       return;
     }
 
-    const proxy = await startRedisOutageProxy(new URL(redisUrl));
+    const proxy = await startRedisProxy(new URL(redisUrl));
     // The outage is the point of the test; its connection errors are expected, not output.
     const errorLog = vi.spyOn(logger, "error").mockImplementation(() => undefined);
     let deliveries = 0;

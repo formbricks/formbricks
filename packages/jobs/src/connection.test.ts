@@ -140,6 +140,21 @@ describe("@formbricks/jobs connection helpers", () => {
       expect(vi.getTimerCount()).toBe(0);
     });
 
+    test("stops the heartbeat when a reconnecting producer connection is closed", async () => {
+      // ioredis emits no "end" when disconnect() lands while it waits to reconnect, so the close helper
+      // has to stop the heartbeat itself.
+      const connection = createProducerConnection({
+        redisUrl: "redis://localhost:6379",
+        heartbeatIntervalMs: 1000,
+      });
+      mockRedisConnection.status = "reconnecting";
+
+      await closeRedisConnection(connection);
+
+      expect(mockRedisConnection.disconnect).toHaveBeenCalledTimes(1);
+      expect(vi.getTimerCount()).toBe(0);
+    });
+
     test("logs a failed heartbeat instead of rejecting unhandled", async () => {
       const pingError = new Error("Connection is closed.");
       mockRedisConnection.ping.mockRejectedValueOnce(pingError);
