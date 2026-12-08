@@ -1832,9 +1832,103 @@ const NO_SETUP_UPGRADE: TSetupCheckoutUpgradeResult = {
   targetPlan: null,
 };
 
+type TSetupCheckoutSessionRef = Pick<Stripe.Checkout.Session, "id" | "created">;
+
+const getStripeCreatedAt = (created: number): Date => new Date(created * 1000);
+
+// Finalization runs as Stripe redirects back, right after the card is saved; a reload after a lost answer
+// or a pending 3DS step comes soon after. Older sessions are not finalized (ENG-7090).
+const SETUP_CHECKOUT_FINALIZE_WINDOW_MS = 60 * 60 * 1000;
+
+/**
+ * When the setup checkout completed. In setup mode Checkout creates the card's PaymentMethod as the
+ * customer submits it, so its creation time is the completion time; a session started long before is
+ * still accepted. Falls back to the session's own creation when the card is not expanded.
+ */
+const getSetupCheckoutCompletedAt = (session: Stripe.Checkout.Session): Date => {
+  const setupIntent = session.setup_intent;
+  const paymentMethod =
+    setupIntent && typeof setupIntent !== "string" && setupIntent.payment_method
+      ? setupIntent.payment_method
+      : null;
+  return getStripeCreatedAt(
+    paymentMethod && typeof paymentMethod !== "string" ? paymentMethod.created : session.created
+  );
+};
+
+const isSetupCheckoutAlreadyFulfilled = (
+  session: TSetupCheckoutSessionRef,
+  fulfilled: TOrganizationStripeBilling["fulfilledSetupCheckout"]
+): boolean => {
+  if (!fulfilled) return false;
+  if (fulfilled.sessionId === session.id) return true;
+  const fulfilledCreatedAt = getDateFromBilling(fulfilled.createdAt);
+  // A security check fails closed: an unreadable record refuses every session.
+  if (!fulfilledCreatedAt) return true;
+  return getStripeCreatedAt(session.created) < fulfilledCreatedAt;
+};
+
+const recordFulfilledSetupCheckout = async (
+  organizationId: string,
+  session: TSetupCheckoutSessionRef
+): Promise<void> => {
+  // Re-read right before the write, so the spread carries what the plan switch just synced.
+  const billing = await ensureOrganizationBillingRecord(organizationId);
+  if (!billing) return;
+
+  await prisma.organizationBilling.update({
+    where: { organizationId },
+    data: {
+      stripe: {
+        ...billing.stripe,
+        fulfilledSetupCheckout: {
+          sessionId: session.id,
+          createdAt: getStripeCreatedAt(session.created).toISOString(),
+        },
+      },
+    },
+  });
+  await invalidateOrganizationBillingCache(organizationId);
+};
+
+/** Makes the card a setup checkout saved the customer's default, and the replaced subscription's. */
+const attachSetupCheckoutCard = async (
+  client: Stripe,
+  session: Stripe.Checkout.Session,
+  customerId: string
+): Promise<void> => {
+  const setupIntent =
+    session.setup_intent && typeof session.setup_intent !== "string" ? session.setup_intent : null;
+  const paymentMethodId =
+    typeof setupIntent?.payment_method === "string"
+      ? setupIntent.payment_method
+      : setupIntent?.payment_method?.id;
+
+  if (paymentMethodId) {
+    await client.customers.update(customerId, {
+      invoice_settings: { default_payment_method: paymentMethodId },
+    });
+    const subscriptionId = session.metadata?.subscriptionId;
+    if (subscriptionId) {
+      // A repeated finalize finds this (legacy) subscription already replaced and canceled; the card is
+      // the customer default either way, and the plan switch then no-ops on the new subscription.
+      await client.subscriptions
+        .update(subscriptionId, { default_payment_method: paymentMethodId })
+        .catch((error: unknown) => {
+          if (!isCanceledSubscriptionUpdateError(error)) throw error;
+        });
+    }
+  }
+};
+
 /**
  * Finalizes a completed setup-mode Checkout upgrade: attaches the saved card synchronously (no
  * webhook dependency), applies the upgrade, and returns any client_secret for 3DS completion.
+ *
+ * Each session is fulfilled once (ENG-7090): a session already fulfilled, older than the last fulfilled
+ * one, or completed more than an hour ago is a no-op, so replaying an old session cannot re-attach its card or re-apply
+ * its plan change. A session whose payment still needs 3DS is not yet fulfilled, so a reload within the
+ * window can still answer it.
  */
 export const applySetupCheckoutUpgrade = async (input: {
   organizationId: string;
@@ -1843,7 +1937,7 @@ export const applySetupCheckoutUpgrade = async (input: {
   if (!stripeClient) return NO_SETUP_UPGRADE;
 
   const session = await stripeClient.checkout.sessions.retrieve(input.checkoutSessionId, {
-    expand: ["setup_intent"],
+    expand: ["setup_intent.payment_method"],
   });
 
   if (session.metadata?.organizationId !== input.organizationId) {
@@ -1860,33 +1954,28 @@ export const applySetupCheckoutUpgrade = async (input: {
   const targetInterval: TCloudBillingInterval =
     session.metadata?.targetInterval === "yearly" ? "yearly" : "monthly";
 
+  if (Date.now() - getSetupCheckoutCompletedAt(session).getTime() > SETUP_CHECKOUT_FINALIZE_WINDOW_MS) {
+    logger.warn(
+      { organizationId: input.organizationId, checkoutSessionId: session.id },
+      "Ignoring finalize of a setup checkout older than the finalize window"
+    );
+    return NO_SETUP_UPGRADE;
+  }
+
   const customerId = typeof session.customer === "string" ? session.customer : session.customer?.id;
   if (!customerId) {
     throw new ResourceNotFoundError("stripeCustomer", input.organizationId);
   }
 
-  const setupIntent =
-    session.setup_intent && typeof session.setup_intent !== "string" ? session.setup_intent : null;
-  const paymentMethodId =
-    typeof setupIntent?.payment_method === "string"
-      ? setupIntent.payment_method
-      : setupIntent?.payment_method?.id;
-
-  if (paymentMethodId) {
-    await stripeClient.customers.update(customerId, {
-      invoice_settings: { default_payment_method: paymentMethodId },
-    });
-    const subscriptionId = session.metadata?.subscriptionId;
-    if (subscriptionId) {
-      // A repeated finalize finds this (legacy) subscription already replaced and canceled; the card is
-      // the customer default either way, and the switch below then no-ops on the new subscription.
-      await stripeClient.subscriptions
-        .update(subscriptionId, { default_payment_method: paymentMethodId })
-        .catch((error: unknown) => {
-          if (!isCanceledSubscriptionUpdateError(error)) throw error;
-        });
-    }
+  const billing = await ensureOrganizationBillingRecord(input.organizationId);
+  if (billing?.stripeCustomerId !== customerId) {
+    throw new OperationNotAllowedError("checkout_session_mismatch");
   }
+  if (isSetupCheckoutAlreadyFulfilled(session, billing.stripe?.fulfilledSetupCheckout)) {
+    return NO_SETUP_UPGRADE;
+  }
+
+  await attachSetupCheckoutCard(stripeClient, session, customerId);
 
   const result = await switchOrganizationToCloudPlan({
     organizationId: input.organizationId,
@@ -1895,6 +1984,10 @@ export const applySetupCheckoutUpgrade = async (input: {
     targetInterval,
     replacesSubscriptionId: session.metadata?.subscriptionId,
   });
+
+  if (!result.requiresAction) {
+    await recordFulfilledSetupCheckout(input.organizationId, session);
+  }
 
   return {
     mode: result.mode,
