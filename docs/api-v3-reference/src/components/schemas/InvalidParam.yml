@@ -31,6 +31,7 @@ properties:
       - file_unreadable
       - forbidden_identifier
       - immutable_answer_code
+      - immutable_date_format
       - immutable_identifier
       - immutable_option_deletion
       - immutable_option_text
@@ -65,6 +66,12 @@ properties:
       `name` points at the offending field (at the option list for a deletion) and `identifier` is the
       option id, or the element id when the option is not the subject. Adding questions and options is
       still allowed.
+
+
+      `immutable_date_format`: once a survey has responses, in any status, the order (`format`) of a
+      date question it already stored cannot change, because earlier answers are read in that order.
+      `name` points at the question's `format` and `identifier` is the element id. The display type
+      can still change.
 
 
       `limit_exceeded`: the field is well formed but past a limit the operation states, which

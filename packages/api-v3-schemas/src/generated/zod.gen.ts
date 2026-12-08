@@ -48,6 +48,7 @@ export const zInvalidParam = z.strictObject({
       "file_unreadable",
       "forbidden_identifier",
       "immutable_answer_code",
+      "immutable_date_format",
       "immutable_identifier",
       "immutable_option_deletion",
       "immutable_option_text",

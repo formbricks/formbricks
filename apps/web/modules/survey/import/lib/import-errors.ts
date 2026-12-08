@@ -127,6 +127,7 @@ export const getSurveyImportFieldProblemHeadline = (code: TV3InvalidParam["code"
     case "immutable_question_type":
     case "immutable_option_text":
     case "immutable_option_deletion":
+    case "immutable_date_format":
       return t("workspace.surveys.import.errors.field_problems.immutable_published");
     case "read_only_field":
       return t("workspace.surveys.import.errors.field_problems.read_only_field");

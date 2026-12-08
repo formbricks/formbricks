@@ -176,6 +176,7 @@ export const describeLockRefusal = (
     question_type_changed: t("workspace.surveys.edit.lock_explanation_type"),
     option_text_changed: t("workspace.surveys.edit.lock_explanation_option_text"),
     option_deleted: t("workspace.surveys.edit.lock_explanation_option_delete"),
+    date_format_changed: t("workspace.surveys.edit.date_order_locked_with_responses"),
   };
   const questionName = (elementId: string): string => {
     for (const block of survey.blocks) {

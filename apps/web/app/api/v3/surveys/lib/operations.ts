@@ -42,6 +42,7 @@ import type { V3WorkspaceContext } from "@/app/api/v3/lib/workspace-context";
 import { recordSurveyListPredicateMismatch } from "@/lib/authorization/metrics";
 import { filterReadableSurveyIds } from "@/lib/authorization/resource-list";
 import { capturePostHogEvent } from "@/lib/posthog";
+import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { getSurveysWithCustomCssAndOwnerName } from "@/lib/survey/service";
 import {
   SurveyCreationVisibilityNotAllowedError,
@@ -1823,6 +1824,7 @@ export async function validateV3Survey({
         resolved.ok
           ? prepareV3SurveyPatchInput(survey, resolved.input, {
               reportedVisibility: serializeV3SurveyVisibilityFields(survey, visibility.ownerName, visibility),
+              hasResponses: await hasResponsesLockingDateFormats(survey),
             })
           : { ok: false, validation: { valid: false, invalidParams: resolved.invalidParams } },
         previewPayloadCustomCss(validationBody.data)

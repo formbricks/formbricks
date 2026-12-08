@@ -19,6 +19,7 @@ import type { TAuthorizationActor } from "@/lib/authorization";
 import { reconcileEmbeddedData } from "@/lib/embedded-data/reconcile";
 import { scheduleFeedbackSourceReconciliation } from "@/lib/feedback-source/mapping-reconciliation";
 import { getOrganizationByWorkspaceId } from "@/lib/organization/service";
+import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { APP_SURVEY_TRIGGER_REQUIRED_MESSAGE } from "@/lib/survey/publish-rule";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
@@ -834,7 +835,10 @@ export async function patchV3Survey(
     throw new V3SurveyEmbeddedFieldsError(resolved.invalidParams);
   }
 
-  const preparation = prepareV3SurveyPatchInput(currentSurvey, resolved.input, { reportedVisibility });
+  const preparation = prepareV3SurveyPatchInput(currentSurvey, resolved.input, {
+    reportedVisibility,
+    hasResponses: await hasResponsesLockingDateFormats(currentSurvey),
+  });
   if (!preparation.ok) {
     throw toV3SurveyPreparationError(preparation.origin, preparation.validation.invalidParams);
   }

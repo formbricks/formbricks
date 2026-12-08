@@ -22,7 +22,8 @@ export type TPublishedLockViolationKind =
   | "answer_code_changed"
   | "question_type_changed"
   | "option_text_changed"
-  | "option_deleted";
+  | "option_deleted"
+  | "date_format_changed";
 
 export type TPublishedLockViolation = {
   kind: TPublishedLockViolationKind;
@@ -250,6 +251,35 @@ export const getPublishedLockViolations = (
     for (const list of OPTION_LISTS) {
       violations.push(...checkOptionList(storedElement, nextElement, list));
     }
+  }
+
+  return violations;
+};
+
+/**
+ * ENG-3944: once a survey has responses, the order (`format`) of a date question it already stored is locked.
+ * Answers saved before the Dropdowns display type are read in that order, so changing it would show them as
+ * different dates. Unlike the published lock this one keys on responses, not on the status, so it runs on
+ * drafts too; the caller decides whether the survey has any, and only needs to ask when this list is not
+ * empty. The display type stays free: it does not change how a stored answer is read.
+ */
+export const getDateFormatLockViolations = (
+  stored: TPublishedLockNextSurvey,
+  next: TPublishedLockNextSurvey
+): TPublishedLockViolation[] => {
+  const nextElements = collectElements(next.blocks);
+  const violations: TPublishedLockViolation[] = [];
+
+  for (const storedElement of collectElements(stored.blocks).values()) {
+    const nextElement = nextElements.get(storedElement.id);
+    if (storedElement.raw.type !== "date" || nextElement?.raw.type !== "date") continue;
+    if (nextElement.raw.format === storedElement.raw.format) continue;
+    violations.push({
+      kind: "date_format_changed",
+      path: ["blocks", nextElement.blockIndex, "elements", nextElement.elementIndex, "format"],
+      elementId: nextElement.id,
+      message: `The order of date question "${nextElement.id}" cannot be changed once the survey has responses: older answers would show as different dates.`,
+    });
   }
 
   return violations;

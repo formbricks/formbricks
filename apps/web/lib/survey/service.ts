@@ -33,6 +33,7 @@ import {
 import { carryOverCodes } from "@formbricks/types/surveys/fill-missing-codes";
 import {
   describePublishedLockViolations,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import {
@@ -59,6 +60,7 @@ import {
   getOrganizationByWorkspaceId,
   subscribeOrganizationMembersToSurveyResponses,
 } from "@/lib/organization/service";
+import { hasResponsesLockingDateFormats } from "@/lib/survey/date-format-lock";
 import { fillSurveyBlockCodes } from "@/lib/survey/fill-codes";
 import { isOwnPrivateSegment } from "@/lib/survey/segment-ownership";
 import type { TSurveyCreationFacts } from "@/lib/survey/visibility/creation";
@@ -881,6 +883,20 @@ const assertDefaultLanguageChangeHasNoResponses = async (
   await refuseDefaultLanguageChangeWithResponses(tx, surveyId);
 };
 
+/**
+ * ENG-3944: once the survey has responses, a stored date question keeps its order, in any status. Refused
+ * with the published lock's marker, so the editor's save toast explains it the same way.
+ */
+const assertDateFormatsAreEditable = async (
+  currentSurvey: TSurvey,
+  updatedSurvey: TSurvey
+): Promise<void> => {
+  const violations = getDateFormatLockViolations(currentSurvey, updatedSurvey);
+  if (violations.length > 0 && (await hasResponsesLockingDateFormats(currentSurvey))) {
+    throw new InvalidInputError(describePublishedLockViolations(violations));
+  }
+};
+
 /** Every Embedded Data refusal a save can meet, raised before anything is written. */
 const assertEmbeddedFieldsAreStorable = async (
   embeddedFields: NonNullable<TSurvey["embeddedFields"]>,
@@ -1263,6 +1279,7 @@ export const updateSurveyInternal = async (
     }
 
     assertSurveyIsEditable(currentSurvey, updatedSurvey);
+    await assertDateFormatsAreEditable(currentSurvey, updatedSurvey);
 
     // ENG-1749: workspaceId and id are the survey's tenant anchors. Always resolve the workspace from
     // the existing survey (never the client payload), and strip workspaceId/id from the update below,

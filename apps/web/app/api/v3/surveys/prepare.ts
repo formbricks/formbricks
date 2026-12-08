@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   type TPublishedLockViolation,
   type TPublishedLockViolationKind,
+  getDateFormatLockViolations,
   getPublishedLockViolations,
 } from "@formbricks/types/surveys/published-lock";
 import type { TSurvey as TInternalSurvey } from "@formbricks/types/surveys/types";
@@ -316,6 +317,7 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
   question_type_changed: "immutable_question_type",
   option_text_changed: "immutable_option_text",
   option_deleted: "immutable_option_deletion",
+  date_format_changed: "immutable_date_format",
 } as const satisfies Record<TPublishedLockViolationKind, InvalidParam["code"]>;
 
 /**
@@ -325,9 +327,15 @@ const PUBLISHED_LOCK_INVALID_PARAM_CODES = {
  */
 export function getPublishedLockIssues(
   currentDocument: TV3SurveyDocument,
-  patchedDocument: TV3SurveyDocument
+  patchedDocument: TV3SurveyDocument,
+  { hasResponses = false }: Readonly<{ hasResponses?: boolean }> = {}
 ): InvalidParam[] {
-  return getPublishedLockViolations(currentDocument, patchedDocument).map(
+  // ENG-3944: a date question's order is locked by responses, not by the status.
+  const violations = [
+    ...getPublishedLockViolations(currentDocument, patchedDocument),
+    ...(hasResponses ? getDateFormatLockViolations(currentDocument, patchedDocument) : []),
+  ];
+  return violations.map(
     (violation: TPublishedLockViolation): InvalidParam => ({
       // The document keys the default language's text as `default`; the wire speaks its language code.
       name: (violation.languageCode === "default"
@@ -647,7 +655,11 @@ function dropEchoedVisibilityFields(input: unknown, reported?: TV3SurveyReported
 export function prepareV3SurveyPatchInput(
   survey: TInternalSurvey,
   rawInput: unknown,
-  options: Readonly<{ reportedVisibility?: TV3SurveyReportedVisibility }> = {}
+  options: Readonly<{
+    reportedVisibility?: TV3SurveyReportedVisibility;
+    /** Whether the survey has responses: they lock the order of its date questions (ENG-3944). */
+    hasResponses?: boolean;
+  }> = {}
 ): TV3SurveyPrepareResult<TV3SurveyDocument> {
   const input = dropEchoedVisibilityFields(rawInput, options.reportedVisibility);
   const allowedLanguageCodes = getV3SurveyPatchAllowedLanguageCodes(survey);
@@ -691,7 +703,9 @@ export function prepareV3SurveyPatchInput(
     return invalidPreparation(immutableElementIdIssues);
   }
 
-  const publishedLockIssues = getPublishedLockIssues(currentDocument.document, patchedDocument);
+  const publishedLockIssues = getPublishedLockIssues(currentDocument.document, patchedDocument, {
+    hasResponses: options.hasResponses,
+  });
   if (publishedLockIssues.length > 0) {
     return invalidPreparation(publishedLockIssues);
   }
