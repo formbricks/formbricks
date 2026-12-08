@@ -45,7 +45,8 @@ type TFinish = (
 
 const finishers: Record<string, TFinish> = {
   v1: (fixture, responseId, input) => updateV1(responseId, fixture.surveyId, input),
-  v2: (fixture, responseId, input) => updateV2(responseId, fixture.surveyId, input),
+  v2: (fixture, responseId, input) =>
+    updateV2(responseId, { workspaceId: fixture.workspaceId, surveyId: fixture.surveyId }, input),
   v3: async (fixture, responseId, input) => {
     const survey = await getSurveyForV3Write(fixture.surveyId);
     if (!survey) throw new Error("fixture survey missing");
