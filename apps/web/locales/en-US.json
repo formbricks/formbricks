@@ -6280,6 +6280,7 @@
         "ttc_survey_tooltip": "Average time to complete the survey.",
         "ttc_tooltip": "Average time to complete the question.",
         "unknown_question_type": "Unknown Question Type",
+        "unmapped_values_note": "{count, plural, one {{count} answer doesn't match any option. You'll find it in the export.} other {{count} answers don't match any option. You'll find them in the export.}}",
         "use_personal_links": "Use personal links",
         "whats_next": "What is next?",
         "your_survey_is_active": "Your survey is active.",
