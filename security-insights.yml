@@ -44,9 +44,6 @@ project:
     - name: flutter
       url: https://github.com/formbricks/flutter
       comment: The Flutter SDK.
-    - name: wordpress
-      url: https://github.com/formbricks/wordpress
-      comment: The Formbricks WordPress plugin.
   vulnerability-reporting:
     reports-accepted: true
     bug-bounty-available: false
