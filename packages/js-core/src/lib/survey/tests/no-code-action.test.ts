@@ -540,7 +540,7 @@ describe("no-code-event-listeners file", () => {
           urlFilters[0]?.value === "valid-scroll"
       );
       (trackNoCodeAction as Mock).mockResolvedValue({ ok: true });
-      (checkSetup as Mock).mockReturnValue({ ok: true });
+      vi.mocked(checkSetup).mockReturnValue({ ok: true, data: undefined });
 
       const mockActionValid = {
         name: "scrollValid",

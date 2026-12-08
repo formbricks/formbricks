@@ -13,7 +13,11 @@ import { getIsDebug } from "@/lib/common/utils";
 import { reconcileCreatives } from "@/lib/creatives/creatives";
 import * as Action from "@/lib/survey/action";
 import { EmbeddedDataStore, type TEmbeddedDataInput } from "@/lib/survey/embedded-data";
-import { checkPageUrl, checkPageUrlOnRouteChange } from "@/lib/survey/no-code-action";
+import {
+  checkPageUrlOnRouteChange,
+  resetPageUrlCheck,
+  schedulePageUrlCheck,
+} from "@/lib/survey/no-code-action";
 import * as Attribute from "@/lib/user/attribute";
 import * as User from "@/lib/user/user";
 import { type TConfigInput, type TLegacyConfigInput } from "@/types/config";
@@ -32,6 +36,9 @@ const setup = async (setupConfigWithAppearance: TConfigInput): Promise<void> => 
   // Appearance is local, not part of the persisted setup config, and must be in place before the
   // first survey renders, so it is applied here rather than through the queue.
   const { appearance, ...setupConfig } = setupConfigWithAppearance;
+  // A fresh setup evaluates the current page once, whether its own check or a `registerRouteChange()`
+  // made alongside it runs first.
+  resetPageUrlCheck();
   if (appearance !== undefined) setAppearance(appearance);
 
   // If the initConfig has a userId or attributes, we need to use the legacy init
@@ -60,12 +67,10 @@ const setup = async (setupConfigWithAppearance: TConfigInput): Promise<void> => 
   // wait for setup to complete
   await queue.wait();
 
-  // Schedule checkPageUrl to run in the next event loop iteration.
-  // This ensures that any user actions (like setUserId) called synchronously after setup()
-  // will be queued BEFORE the page view actions are processed.
-  setTimeout(() => {
-    void checkPageUrl();
-  }, 0);
+  // Check the page in the next event loop iteration, so any user actions (like setUserId) called
+  // synchronously after setup() are queued BEFORE the page view actions are processed. A
+  // `registerRouteChange()` that already evaluated this page since the reset above makes it a no-op.
+  schedulePageUrlCheck();
 };
 
 const setUserId = async (userId: string): Promise<void> => {

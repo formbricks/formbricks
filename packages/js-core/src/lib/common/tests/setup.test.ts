@@ -9,6 +9,7 @@ import { setIsSetup } from "@/lib/common/status";
 import { filterSurveys, getIsDebug, isNowExpired } from "@/lib/common/utils";
 import type * as Utils from "@/lib/common/utils";
 import { removeCreatives, showCachedCreatives } from "@/lib/creatives/creatives";
+import { resetPageUrlCheck } from "@/lib/survey/no-code-action";
 import { addLiveRegionContainer, prefetchSurveysScript } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID } from "@/lib/user/state";
 import { sendUpdatesToBackend } from "@/lib/user/update";
@@ -81,6 +82,7 @@ vi.mock("@/lib/user/update", () => ({
 // 8) Mock checkPageUrl
 vi.mock("@/lib/survey/no-code-action", () => ({
   checkPageUrl: vi.fn(),
+  resetPageUrlCheck: vi.fn(),
 }));
 
 // Creatives draw into the page; here only when setup asks for it matters.
@@ -1108,6 +1110,8 @@ describe("setup.ts", () => {
         })
       );
       expect(filterSurveys).toHaveBeenCalled();
+      // The next visitor's page-view actions evaluate again on the same URL (ENG-3780).
+      expect(resetPageUrlCheck).toHaveBeenCalled();
     });
   });
 

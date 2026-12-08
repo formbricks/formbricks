@@ -75,7 +75,11 @@ let isHistoryPatched = false;
 // (the `load` event, a `replaceState` that keeps the URL, `registerRouteChange()` after the history
 // patch already fired) does not evaluate them, roll display percentages or push to the dataLayer again.
 let lastCheckedHref: string | null = null;
-let isPageUrlCheckScheduled = false;
+
+/** Forgets the evaluated href, so the next page check evaluates: on setup and when the visitor changes. */
+export const resetPageUrlCheck = (): void => {
+  lastCheckedHref = null;
+};
 export const setIsHistoryPatched = (value: boolean): void => {
   isHistoryPatched = value;
 };
@@ -196,22 +200,22 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
 };
 
 /**
- * `checkPageUrl` for a route change: skipped when the href is the one the page-view actions were last
- * evaluated for. `registerRouteChange()` and the history listeners use it; setup calls `checkPageUrl`
- * directly, because a fresh setup evaluates the current page whatever ran before it.
+ * `checkPageUrl` for a route change: page-view and time-on-page actions are skipped when the href is the
+ * one they were last evaluated for. Creatives are still reconciled, as on every route change before.
  */
 export const checkPageUrlOnRouteChange = async (): Promise<Result<void, unknown>> => {
-  if (window.location.href === lastCheckedHref) return { ok: true, data: undefined };
-  return checkPageUrl();
+  if (window.location.href !== lastCheckedHref) return checkPageUrl();
+  reconcileCreatives();
+  return { ok: true, data: undefined };
 };
 
-// Coalesces the history events of one tick (a router's `pushState` then `replaceState`, `popstate`
-// then `hashchange`) into one check of the URL they leave behind.
-const checkPageUrlWrapper = (): void => {
-  if (isPageUrlCheckScheduled) return;
-  isPageUrlCheckScheduled = true;
+/**
+ * Runs `checkPageUrlOnRouteChange` after the current tick, so the history events of one navigation (a
+ * router's `pushState` then `replaceState`, `popstate` then `hashchange`) all see the URL they leave
+ * behind, and the href check lets only the first of them evaluate.
+ */
+export const schedulePageUrlCheck = (): void => {
   setTimeout(() => {
-    isPageUrlCheckScheduled = false;
     void checkPageUrlOnRouteChange();
   });
 };
@@ -243,7 +247,7 @@ export const addPageUrlEventListeners = (): void => {
   }
 
   events.forEach((event) => {
-    window.addEventListener(event, checkPageUrlWrapper);
+    window.addEventListener(event, schedulePageUrlCheck);
   });
   arePageUrlEventListenersAdded = true;
 };
@@ -251,7 +255,7 @@ export const addPageUrlEventListeners = (): void => {
 export const removePageUrlEventListeners = (): void => {
   if (typeof window === "undefined" || !arePageUrlEventListenersAdded) return;
   events.forEach((event) => {
-    window.removeEventListener(event, checkPageUrlWrapper);
+    window.removeEventListener(event, schedulePageUrlCheck);
   });
   arePageUrlEventListenersAdded = false;
 };
@@ -350,10 +354,10 @@ const checkScrollDepth = async (): Promise<void> => {
 
   // Decide from the config before touching layout: reading `scrollHeight` forces a reflow when the host
   // page has pending style changes, and a workspace without a scroll-depth action has no use for it.
-  const noCodefiftyPercentScrollActionClasses = getActionClasses()?.filter(
+  const scrollActionClasses = getActionClasses()?.filter(
     (action) => action.type === "noCode" && action.noCodeConfig?.type === "fiftyPercentScroll"
   );
-  if (!noCodefiftyPercentScrollActionClasses?.length) return;
+  if (!scrollActionClasses?.length) return;
 
   const scrollPosition = window.scrollY;
   const windowSize = window.innerHeight;
@@ -366,7 +370,7 @@ const checkScrollDepth = async (): Promise<void> => {
   if (!scrollDepthTriggered && scrollPosition / (bodyHeight - windowSize) >= 0.5) {
     scrollDepthTriggered = true;
 
-    for (const event of noCodefiftyPercentScrollActionClasses) {
+    for (const event of scrollActionClasses) {
       const urlFilters = event.noCodeConfig?.urlFilters ?? [];
       const connector = event.noCodeConfig?.urlFiltersConnector ?? "or";
       const isValidUrl = handleUrlFilters(urlFilters, connector);

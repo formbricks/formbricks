@@ -9,6 +9,7 @@ import type { TWorkspaceStateActionClass } from "@/types/config";
 // often the scroll handler reads layout.
 
 const state = vi.hoisted(() => ({ actionClasses: [] as unknown[] }));
+const reconcileCreatives = vi.hoisted(() => vi.fn());
 const trackNoCodeAction = vi.hoisted(() => vi.fn(() => Promise.resolve({ ok: true, data: undefined })));
 
 vi.mock("@/lib/common/config", () => ({
@@ -39,7 +40,7 @@ vi.mock("@/lib/common/command-queue", async (importOriginal) => {
 
 vi.mock("@/lib/survey/action", () => ({ trackNoCodeAction }));
 vi.mock("@/lib/survey/widget", () => ({ setIsSurveyRunning: vi.fn() }));
-vi.mock("@/lib/creatives/creatives", () => ({ reconcileCreatives: vi.fn() }));
+vi.mock("@/lib/creatives/creatives", () => ({ reconcileCreatives }));
 
 const pageViewAction = {
   id: "page-view",
@@ -67,6 +68,7 @@ let noCode: typeof NoCodeAction;
 beforeEach(async () => {
   vi.useFakeTimers();
   trackNoCodeAction.mockClear();
+  reconcileCreatives.mockClear();
   window.history.replaceState(null, "", "/start");
   // `vitest.setup.ts` resets the module registry before each test, so this is a fresh copy whose
   // listener flags start cleared.
@@ -133,6 +135,26 @@ describe("page URL listeners", () => {
     // The router kept a reference to the unpatched method, so no history event fires.
     History.prototype.pushState.call(window.history, null, "", "/settings");
 
+    await noCode.checkPageUrlOnRouteChange();
+
+    expect(pageViewEvaluations()).toBe(2);
+  });
+
+  test("a route change for an already evaluated URL still reconciles creatives", async () => {
+    window.history.pushState(null, "", "/pricing");
+    await vi.runAllTimersAsync();
+    reconcileCreatives.mockClear();
+
+    await noCode.checkPageUrlOnRouteChange();
+
+    expect(pageViewEvaluations()).toBe(1);
+    expect(reconcileCreatives).toHaveBeenCalledTimes(1);
+  });
+
+  test("after a reset (setup, a visitor change) a route change on the same URL evaluates again", async () => {
+    await noCode.checkPageUrlOnRouteChange();
+
+    noCode.resetPageUrlCheck();
     await noCode.checkPageUrlOnRouteChange();
 
     expect(pageViewEvaluations()).toBe(2);
