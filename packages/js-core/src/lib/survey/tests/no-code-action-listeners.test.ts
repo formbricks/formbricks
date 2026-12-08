@@ -151,6 +151,17 @@ describe("page URL listeners", () => {
     expect(reconcileCreatives).toHaveBeenCalledTimes(1);
   });
 
+  test("after a workspace refresh a route change on the same URL evaluates again", async () => {
+    await noCode.checkPageUrlOnRouteChange();
+
+    // A refresh installs a new workspace state, so the action classes are a new list.
+    state.actionClasses = [pageViewAction];
+    await noCode.checkPageUrlOnRouteChange();
+    await noCode.checkPageUrlOnRouteChange();
+
+    expect(pageViewEvaluations()).toBe(2);
+  });
+
   test("after a reset (setup, a visitor change) a route change on the same URL evaluates again", async () => {
     await noCode.checkPageUrlOnRouteChange();
 

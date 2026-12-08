@@ -75,6 +75,9 @@ let isHistoryPatched = false;
 // (the `load` event, a `replaceState` that keeps the URL, `registerRouteChange()` after the history
 // patch already fired) does not evaluate them, roll display percentages or push to the dataLayer again.
 let lastCheckedHref: string | null = null;
+// The action classes that check used. A workspace refresh installs a new list, so a route change on the
+// same URL evaluates again with the refreshed actions.
+let lastCheckedActionClasses: TWorkspaceStateActionClass[] | null = null;
 
 /** Forgets the evaluated href, so the next page check evaluates: on setup and when the visitor changes. */
 export const resetPageUrlCheck = (): void => {
@@ -176,6 +179,7 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
   if (!actionClasses) return { ok: true, data: undefined };
 
   lastCheckedHref = window.location.href;
+  lastCheckedActionClasses = actionClasses;
 
   const noCodePageViewActionClasses = actionClasses.filter(
     (action) => action.type === "noCode" && action.noCodeConfig?.type === "pageView"
@@ -200,11 +204,14 @@ export const checkPageUrl = async (): Promise<Result<void, unknown>> => {
 };
 
 /**
- * `checkPageUrl` for a route change: page-view and time-on-page actions are skipped when the href is the
- * one they were last evaluated for. Creatives are still reconciled, as on every route change before.
+ * `checkPageUrl` for a route change: page-view and time-on-page actions are skipped when the href and the
+ * workspace's action classes are the ones they were last evaluated with. Creatives are still reconciled,
+ * as on every route change before.
  */
 export const checkPageUrlOnRouteChange = async (): Promise<Result<void, unknown>> => {
-  if (window.location.href !== lastCheckedHref) return checkPageUrl();
+  if (window.location.href !== lastCheckedHref || getActionClasses() !== lastCheckedActionClasses) {
+    return checkPageUrl();
+  }
   reconcileCreatives();
   return { ok: true, data: undefined };
 };
