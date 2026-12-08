@@ -2222,9 +2222,9 @@ paths:
           schema:
             type: string
             enum:
-              - '-createdAt'
+              - -createdAt
               - createdAt
-            default: '-createdAt'
+            default: -createdAt
           description: |
             Sort order. `-createdAt` (newest first) is the default; `createdAt` sorts oldest first, which is what a consumer doing an incremental backfill wants. The leading `-` marks descending.
 
@@ -7433,10 +7433,10 @@ paths:
             type: string
             enum:
               - createdAt
-              - '-createdAt'
+              - -createdAt
               - name
               - updatedAt
-              - '-updatedAt'
+              - -updatedAt
           description: |
             Sort order. `name` sorts by the display name (falling back to `key`), case-insensitively. A leading `-` sorts newest first. Omit for the original order (by `id`).
       responses:
@@ -7553,9 +7553,9 @@ paths:
           schema:
             type: string
             enum:
-              - '-createdAt'
+              - -createdAt
               - createdAt
-            default: '-createdAt'
+            default: -createdAt
           description: '`-createdAt` (newest first, default) or `createdAt` (oldest first).'
         - in: query
           name: filter[createdAt][gte]
@@ -7763,10 +7763,10 @@ paths:
           schema:
             type: string
             enum:
-              - '-updatedAt'
-              - '-createdAt'
+              - -updatedAt
+              - -createdAt
               - title
-            default: '-updatedAt'
+            default: -updatedAt
           description: '`-updatedAt` (default), `-createdAt` (both newest first) or `title` (A–Z).'
       responses:
         '200':
