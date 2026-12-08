@@ -237,7 +237,8 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/storage#build",
-        "@formbricks/redis-config#build"
+        "@formbricks/redis-config#build",
+        "@formbricks/web-shell#build"
       ],
       "persistent": true
     },
@@ -251,7 +252,8 @@
         "@formbricks/jobs#build",
         "@formbricks/logger#build",
         "@formbricks/storage#build",
-        "@formbricks/redis-config#build"
+        "@formbricks/redis-config#build",
+        "@formbricks/web-shell#build"
       ],
       "persistent": true
     },
@@ -298,6 +300,14 @@
     },
     "@formbricks/web-shell#build": {
       "dependsOn": ["^build", "@formbricks/surveys#build"],
+      "outputs": [
+        "dist/**",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",
+        "$TURBO_ROOT$/apps/web/public/js/sdk/web-debug.*"
+      ]
+    },
+    "@formbricks/web-shell#build:dev": {
+      "dependsOn": ["^build:dev", "@formbricks/sdk-core#build"],
       "outputs": [
         "dist/**",
         "$TURBO_ROOT$/apps/web/public/js/sdk/web.*",

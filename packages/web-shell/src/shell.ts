@@ -78,6 +78,8 @@ export interface TFormbricks {
 export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormbricks => {
   const pendingCommands = new Map<string, (result: TCommandResult) => void>();
   let nextCommandId = 0;
+  // Set by a setup SDK Core refused: its 60 s recovery can still complete it, and announces that.
+  let wirePageOnSetup: (() => void) | null = null;
 
   // Messages for SDK Core, delivered in order on a later turn, so `receive` never runs from inside `send`
   // (a host `on()` handler that calls a method, for one, runs inside `send`).
@@ -134,9 +136,14 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
       case "log":
         log(message.level, message.message);
         return;
-      case "event":
+      case "event": {
         dispatchCoreEvent(message.name, message.payload);
+        if (message.name !== "formbricks_setup_successful") return;
+        const wirePage = wirePageOnSetup;
+        wirePageOnSetup = null;
+        wirePage?.();
         return;
+      }
       // The web build's own messages (`@formbricks/sdk-core` `web/messages.ts`).
       case "web.storage.save":
         writeWebStorage(message.area, message.key, message.value);
@@ -227,14 +234,7 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
 
   const checkPageUrl = (): Promise<void> => runAndForget("checkPageUrl", { url: window.location.href });
 
-  const setup = async (config: TSetupConfig): Promise<void> => {
-    if (config.appearance !== undefined) setCreativeAppearance(config.appearance);
-    const result = await run("setup", config);
-    const appUrl = config.appUrl ?? config.apiHost;
-    // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
-    if (isDebug && appUrl) loadDebugPanel(appUrl);
-    if (!("ok" in result)) return;
-
+  const wirePage = (config: TSetupConfig, appUrl: string | undefined): void => {
     addLiveRegion();
     if (config.prefetch !== false && appUrl) prefetchRenderer(appUrl);
     addPageListeners({
@@ -244,6 +244,22 @@ export const createWebShell = (createSdkCore: (host: THost) => TSdkCore): TFormb
     // A turn later, so a method called right after `setup()` (a `setUserId`) is queued before the page's
     // first view is tracked.
     setTimeout(() => void checkPageUrl(), 0);
+  };
+
+  const setup = async (config: TSetupConfig): Promise<void> => {
+    if (config.appearance !== undefined) setCreativeAppearance(config.appearance);
+    wirePageOnSetup = null;
+    const result = await run("setup", config);
+    const appUrl = config.appUrl ?? config.apiHost;
+    // Also after a failed setup, as the old JS Core did: the panel shows what happened on the page.
+    if (isDebug && appUrl) loadDebugPanel(appUrl);
+    if (!("ok" in result)) {
+      // A failed refresh of saved state leaves SDK Core retrying every 60 s; when that works, the page
+      // gets what an ok answer would have given it.
+      wirePageOnSetup = () => wirePage(config, appUrl);
+      return;
+    }
+    wirePage(config, appUrl);
   };
 
   return {

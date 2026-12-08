@@ -1,17 +1,18 @@
 import { isDebugEnabled } from "@/bridge/host";
-import { startRepeatingTimer } from "@/bridge/timers";
 import { Config, hasSavedErrorState } from "@/lib/common/config";
 import { FORMBRICKS_EVENTS, emitFormbricksEvent } from "@/lib/common/events";
 import { getExtensions } from "@/lib/common/extensions";
 import { Logger } from "@/lib/common/logger";
-import { getUntiedOldSdkUser } from "@/lib/common/old-sdk-data";
+import { applyLegacyMigration, usersToCarry } from "@/lib/common/setup-legacy";
+import { isFirstServer, noteFirstOrigin } from "@/lib/common/setup-origin";
+import { type TSetupTarget, setupFromSavedState, stopRecovery } from "@/lib/common/setup-refresh";
 import { getIsSetup, setIsSetup } from "@/lib/common/status";
 import { filterSurveys, isNowExpired } from "@/lib/common/utils";
 import { closeSurvey } from "@/lib/survey/widget";
 import { DEFAULT_USER_STATE_NO_USER_ID, addUserStateExpiryCheckListener } from "@/lib/user/state";
 import { UpdateQueue } from "@/lib/user/update-queue";
 import { addWorkspaceStateExpiryCheckListener, fetchWorkspaceState } from "@/lib/workspace/state";
-import { type TConfig, type TConfigInput, type TLegacyConfig, type TUserState } from "@/types/config";
+import { type TConfig, type TConfigInput, type TUserState } from "@/types/config";
 import {
   type InvalidInputError,
   type MissingFieldError,
@@ -22,101 +23,6 @@ import {
   ok,
   okVoid,
 } from "@/types/error";
-
-/**
- * Upgrades a saved config from before the workspace rename (`environmentId → workspaceId`). Reads the
- * config `start.saved` loaded; the old JS Core read `localStorage` itself.
- */
-const migrateLocalStorage = (config: Config): { changed: boolean; newState?: TLegacyConfig } => {
-  const existingConfig = config.peek() as TLegacyConfig | null;
-
-  if (existingConfig) {
-    let parsedConfig = existingConfig;
-    let changed = false;
-
-    // Migrate intermediate format: environmentId → workspaceId, environment → workspace
-    if (parsedConfig.environmentId ?? parsedConfig.environment) {
-      const { environmentId, environment, ...rest } = parsedConfig;
-      const workspace = environment
-        ? (() => {
-            const envData = environment.data as unknown as Record<string, unknown>;
-            const migratedData = { ...envData };
-
-            if (migratedData.project) {
-              migratedData.settings = migratedData.project;
-              delete migratedData.project;
-            }
-
-            if (migratedData.workspace) {
-              migratedData.settings = migratedData.workspace;
-              delete migratedData.workspace;
-            }
-            return { ...environment, data: migratedData };
-          })()
-        : undefined;
-
-      parsedConfig = {
-        ...rest,
-        workspaceId: environmentId ?? (rest as unknown as TConfig).workspaceId,
-        ...(workspace && { workspace }),
-      } as TLegacyConfig;
-      changed = true;
-    }
-
-    if (changed) {
-      return { changed: true, newState: parsedConfig };
-    }
-  }
-
-  return { changed: false };
-};
-
-/**
- * Rebuild a legacy `user` into a complete `TUserState`.
- *
- * A legacy blob is unchecked JSON: `data` can be absent, or present with missing fields or wrong
- * types. Spreading it over the default is not enough on its own — a spread only fills keys that are
- * absent, so a stored `displays: null` would win over the default and reach `filterSurveys`, which
- * calls `.filter` on it. The three fields it destructures as arrays are therefore type-checked.
- *
- * A repaired state is marked already-expired rather than trusted, because a half-empty one is not
- * merely incomplete, it is wrong: an identified user completed to `segments: []` is filtered down
- * to no surveys at all. Expiring it makes setup re-sync instead of rendering nothing.
- */
-const completeLegacyUserState = (legacyUser: TLegacyConfig["user"]): TUserState => {
-  const legacyData = legacyUser?.data;
-
-  if (!legacyData) {
-    return DEFAULT_USER_STATE_NO_USER_ID;
-  }
-
-  const defaults = DEFAULT_USER_STATE_NO_USER_ID.data;
-  const wasRepaired =
-    !Array.isArray(legacyData.segments) ||
-    !Array.isArray(legacyData.displays) ||
-    !Array.isArray(legacyData.responses);
-
-  return {
-    // `new Date(0)` reads as expired wherever `expiresAt` is checked, which is what forces the sync.
-    expiresAt: wasRepaired ? new Date(0) : (legacyUser.expiresAt ?? null),
-    data: {
-      ...defaults,
-      ...legacyData,
-      segments: Array.isArray(legacyData.segments) ? legacyData.segments : defaults.segments,
-      displays: Array.isArray(legacyData.displays) ? legacyData.displays : defaults.displays,
-      responses: Array.isArray(legacyData.responses) ? legacyData.responses : defaults.responses,
-    },
-  };
-};
-
-/** Where setup takes the SDK: the workspace and app URL the `setup` command names. */
-interface TSetupTarget {
-  appUrl: string;
-  workspaceId: string;
-}
-
-const environmentUrl = ({ appUrl, workspaceId }: TSetupTarget): string =>
-  `${appUrl}/api/v1/client/${workspaceId}/environment`;
 
 /** Whether saved data has the parts setup reads; anything less is a clean start. */
 const isUsableSavedState = (saved: TConfig): boolean => {
@@ -140,105 +46,6 @@ const isUsableSavedState = (saved: TConfig): boolean => {
 const keepsSavedState = (saved: TConfig, target: TSetupTarget): boolean =>
   isUsableSavedState(saved) && saved.workspaceId === target.workspaceId && saved.appUrl === target.appUrl;
 
-const refreshWorkspace = async (
-  target: TSetupTarget,
-  always: boolean
-): Promise<Result<void, NetworkError>> => {
-  const logger = Logger.getInstance();
-  const config = Config.getInstance();
-  if (!always && !isNowExpired(new Date(config.get().workspace.expiresAt))) return okVoid();
-
-  logger.debug(always ? "Refetching workspace state" : "Workspace state expired. Syncing.");
-  const workspaceResponse = await fetchWorkspaceState(target);
-  if (!workspaceResponse.ok) {
-    logger.error(
-      `Error fetching workspace state: ${workspaceResponse.error.code} (status ${workspaceResponse.error.status.toString()})`
-    );
-    return err({
-      code: "network_error",
-      message: "Error fetching workspace state",
-      status: 500,
-      url: environmentUrl(target),
-      responseMessage: workspaceResponse.error.message,
-    });
-  }
-  // The 60 s recovery check's fetch can come back after a newer setup moved to another workspace.
-  const current = config.peek();
-  if (current?.workspaceId !== target.workspaceId || current.appUrl !== target.appUrl) {
-    return err({
-      code: "network_error",
-      message: "Error fetching workspace state",
-      status: 500,
-      url: environmentUrl(target),
-      responseMessage: "Setup moved on",
-    });
-  }
-  const workspace = workspaceResponse.data;
-  logger.debug(`Fetched ${workspace.data.surveys.length.toString()} surveys from the backend`);
-  config.update({ ...current, workspace });
-  return okVoid();
-};
-
-const refreshUser = async (target: TSetupTarget, always: boolean): Promise<Result<void, NetworkError>> => {
-  const logger = Logger.getInstance();
-  const config = Config.getInstance();
-  const { user } = config.get();
-  const isExpired = user.expiresAt !== null && isNowExpired(new Date(user.expiresAt));
-  if (!always && !isExpired) return okVoid();
-
-  if (!user.data.userId) {
-    if (!always) config.update({ ...config.get(), user: DEFAULT_USER_STATE_NO_USER_ID });
-    return okVoid();
-  }
-
-  logger.debug(always ? "Refetching user state" : "User state expired. Syncing.");
-  const updateQueue = UpdateQueue.getInstance();
-  updateQueue.updateUserId(user.data.userId);
-  if (await updateQueue.processUpdates({ now: true })) return okVoid();
-
-  logger.error("Error updating user state");
-  return err({
-    code: "network_error",
-    message: "Error updating user state",
-    status: 500,
-    url: `${target.appUrl}/api/v2/client/${target.workspaceId}/user`,
-    responseMessage: "Unknown error",
-  });
-};
-
-/**
- * Refreshes a kept saved state: the workspace and the identified user when they expired, or both when
- * `always` (debug mode, `force`). The user goes through the update queue like every `/user` call
- * (ENG-7620 #13). An anonymous user whose state expired goes back to the default.
- */
-const refreshSavedState = async (
-  target: TSetupTarget,
-  { always }: { always: boolean }
-): Promise<Result<void, NetworkError>> => {
-  const workspace = await refreshWorkspace(target, always);
-  if (!workspace.ok) return workspace;
-  const user = await refreshUser(target, always);
-  if (!user.ok) return user;
-
-  // Filtered again even when nothing expired: the saved list may predate the rules this SDK Core applies.
-  const config = Config.getInstance();
-  const filteredSurveys = filterSurveys(config.get().workspace, config.get().user);
-  config.update({ ...config.get(), filteredSurveys });
-  Logger.getInstance().debug(
-    `${filteredSurveys.length.toString()} surveys could be shown to current user on trigger: ${filteredSurveys.map((s) => s.id).join(", ")}`
-  );
-  return okVoid();
-};
-
-const RECOVERY_CHECK_INTERVAL_MS = 60_000;
-
-let stopRecoveryCheck: (() => void) | null = null;
-
-const stopRecovery = (): void => {
-  stopRecoveryCheck?.();
-  stopRecoveryCheck = null;
-};
-
 /** From here on the SDK is set up: the two 60 s checks run, and the host hears it once. */
 const completeSetup = (target: TSetupTarget): void => {
   const logger = Logger.getInstance();
@@ -257,28 +64,6 @@ const completeSetup = (target: TSetupTarget): void => {
   // and error-state returns never reach it, so a repeated `setup()` call cannot double-fire the host's
   // tags. The target, not the saved config: it is what this setup just ran with.
   emitFormbricksEvent(FORMBRICKS_EVENTS.setupSuccessful, { workspaceId: target.workspaceId });
-};
-
-/**
- * ENG-7620 #4: a failed refresh of saved state leaves the SDK not set up, with no error-state wait. The
- * 60 s check tries the refresh again every minute until it works, so a mobile app recovers without
- * calling `setup` again. The old JS Core never started its checks after a failed refresh.
- */
-const startRecoveryCheck = (target: TSetupTarget, always: boolean): void => {
-  stopRecovery();
-  const stopThisCheck = startRepeatingTimer(async () => {
-    if (getIsSetup()) {
-      stopRecovery();
-      return;
-    }
-    Logger.getInstance().debug("Not set up: trying the saved state's refresh again.");
-    const refreshed = await refreshSavedState(target, { always });
-    // A newer setup replaced this check while the refresh was out; that setup completes on its own.
-    if (!refreshed.ok || stopRecoveryCheck !== stopThisCheck || getIsSetup()) return;
-    stopRecovery();
-    completeSetup(target);
-  }, RECOVERY_CHECK_INTERVAL_MS);
-  stopRecoveryCheck = stopThisCheck;
 };
 
 /** No usable saved state for this target: fetch the workspace, then identify the user setup named. */
@@ -355,21 +140,6 @@ const setupFromScratch = async (
   }
 };
 
-/** Upgrades saved data from before the workspace rename, if that's what was saved. Returns whether it did. */
-const applyLegacyMigration = (config: Config): boolean => {
-  const { changed, newState } = migrateLocalStorage(config);
-  if (!changed) return false;
-
-  config.resetConfig();
-  // Persist the migrated state for every legacy config, identified or not. `resetConfig()` has just
-  // wiped storage, so skipping the write leaves no config at all and the fresh-setup path would silently
-  // downgrade an identified user to anonymous.
-  if (newState) {
-    config.update({ ...newState, user: completeLegacyUserState(newState.user) });
-  }
-  return true;
-};
-
 /**
  * What a saved error state means for this setup: `"skip"` while it lasts, `"ignore"` in debug mode
  * (ENG-7620 #4: debug mode skips it), `"continue"` once it has run out or when there is none.
@@ -402,18 +172,6 @@ const checkErrorState = (
   return "continue";
 };
 
-/**
- * The scheme, host and port of an app URL, without `URL` (not in the runtime baseline). A default port is
- * dropped, as `URL` would: `https://x:443` is `https://x`.
- */
-const originOf = (appUrl: string): string =>
-  (/^[^:/?#]+:\/\/[^/?#]*/.exec(appUrl)?.[0] ?? appUrl)
-    .toLowerCase()
-    .replace(/^(https:.*):443$|^(http:.*):80$/, "$1$2");
-
-/** The origin of the first setup this SDK Core ran, set up or not. A new run starts a new SDK Core. */
-let firstOrigin: string | null = null;
-
 /** The workspace and app URL setup names, or the field that's missing. */
 const resolveTarget = (configInput: TConfigInput): Result<TSetupTarget, MissingFieldError> => {
   const logger = Logger.getInstance();
@@ -438,52 +196,8 @@ const resolveTarget = (configInput: TConfigInput): Result<TSetupTarget, MissingF
     return err({ code: "missing_field", field: "appUrl" });
   }
 
-  firstOrigin ??= originOf(configInput.appUrl);
+  noteFirstOrigin(configInput.appUrl);
   return ok({ appUrl: configInput.appUrl, workspaceId: effectiveId });
-};
-
-/** Refreshes a kept saved state. When that fails, the SDK is not set up and the 60 s check tries again. */
-const setupFromSavedState = async (
-  target: TSetupTarget,
-  always: boolean
-): Promise<Result<void, NetworkError>> => {
-  let refreshed: Result<void, NetworkError>;
-  try {
-    refreshed = await refreshSavedState(target, { always });
-  } catch (error) {
-    refreshed = err({
-      code: "network_error",
-      message: error instanceof Error ? error.message : "Error during sync",
-      status: 500,
-      url: environmentUrl(target),
-      responseMessage: "Unknown error",
-    });
-  }
-  if (!refreshed.ok) {
-    getExtensions().onRefreshFailed?.();
-    startRecoveryCheck(target, always);
-  }
-  return refreshed;
-};
-
-/**
- * The users a clean start carries over. A migrated legacy config reaches the clean start whenever it
- * carried no workspace state to reuse; it can still carry an identified user. Scoped to the config the
- * migration just wrote: another workspace or app URL is another integration, and its user must not be
- * carried across. Untied Old SDK data (ENG-7625 #4) is carried the same way, but for whatever workspace
- * and app URL this setup names.
- */
-const usersToCarry = (
-  saved: TConfig | undefined,
-  migratedLegacyConfig: boolean,
-  target: TSetupTarget
-): { migratedUser: TUserState | null; oldSdkUser: TUserState | null } => {
-  const oldSdkUser = getUntiedOldSdkUser(saved);
-  const migratedUser =
-    migratedLegacyConfig && saved?.workspaceId === target.workspaceId && saved.appUrl === target.appUrl
-      ? saved.user
-      : oldSdkUser;
-  return { migratedUser, oldSdkUser };
 };
 
 type TSetupInput = TConfigInput | (TConfigInput & { userId: string; attributes: Record<string, string> });
@@ -495,8 +209,7 @@ type TSetupInput = TConfigInput | (TConfigInput & { userId: string; attributes: 
 export const setup = async (
   configInput: TSetupInput
 ): Promise<Result<void, MissingFieldError | NetworkError | MissingPersonError | InvalidInputError>> => {
-  const { appUrl } = configInput;
-  if (firstOrigin === null || !appUrl || originOf(appUrl) === firstOrigin) return runSetup(configInput);
+  if (isFirstServer(configInput.appUrl)) return runSetup(configInput);
   const message = "The app URL changed. Restart the app to use the new server.";
   Logger.getInstance().error(message);
   return err({ code: "invalid_input", message });
@@ -553,7 +266,7 @@ const runSetup = async (
     // Web build: shows the cached state's creatives right away; a failed refresh below takes them off.
     getExtensions().onCachedStateLoaded?.();
 
-    const refreshed = await setupFromSavedState(target, force || isDebug);
+    const refreshed = await setupFromSavedState(target, force || isDebug, () => completeSetup(target));
     if (!refreshed.ok) return refreshed;
   } else {
     // A forced clean start can find a survey on screen; it belongs to the state thrown away.

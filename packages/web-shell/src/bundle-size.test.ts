@@ -33,8 +33,11 @@ import { buildWebShellFile } from "@/tests/build";
  * Raised to 31,900 by the second review round (31,811 B gz, to the next 100): an anonymous logout drops the
  * user's unknown saved fields too, a default port is the same origin, and the 60 s workspace check drops an
  * answer that comes back after a forced setup moved to another workspace (~80 B together).
+ *
+ * Raised to 32,000 by the third review round (31,923 B gz, to the next 100): `setAttributes` takes booleans,
+ * a refused command is logged at error, and a setup the 60 s recovery completes wires the page (~25 B).
  */
-const WEB_SHELL_MAX_GZIP_BYTES = 31_900;
+const WEB_SHELL_MAX_GZIP_BYTES = 32_000;
 
 describe("bundle size", () => {
   test("web.umd.cjs stays within its budget", async () => {

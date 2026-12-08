@@ -58,7 +58,8 @@ export interface TCommandArgs {
     force?: boolean;
   };
   setUserId: { userId: string };
-  setAttributes: { attributes: Record<string, string | number> };
+  /** A boolean is sent as its string, as the old JS Core's server call stored it. */
+  setAttributes: { attributes: Record<string, string | number | boolean> };
   setLanguage: { language: string };
   setAppearance: { appearance: string };
   track: { code: string; properties?: { hiddenFields: Record<string, string | number | string[]> } };

@@ -16,7 +16,12 @@ import { type Result, err, okVoid } from "@/types/error";
 
 type TCommandResult = Result<void, unknown>;
 
-const invalidInput = (message: string): TCommandResult => err({ code: "invalid_input", message });
+// At error, as the command queue logs its own failures: a refused call changes nothing, and the shells
+// log a command's answer only at debug.
+const invalidInput = (message: string): TCommandResult => {
+  Logger.getInstance().error(message);
+  return err({ code: "invalid_input", message });
+};
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -27,9 +32,22 @@ const toArgs = (args: unknown): Record<string, unknown> | null => {
   return isRecord(args) ? args : null;
 };
 
-const isStringOrNumberRecord = (value: unknown): value is Record<string, string | number> =>
+const isAttributeRecord = (value: unknown): value is Record<string, string | number | boolean> =>
   isRecord(value) &&
-  Object.values(value).every((entry) => typeof entry === "string" || typeof entry === "number");
+  Object.values(value).every(
+    (entry) => typeof entry === "string" || typeof entry === "number" || typeof entry === "boolean"
+  );
+
+/** A boolean becomes the string the server would store for it (`contacts/lib/attributes.ts`). */
+const toAttributes = (
+  attributes: Record<string, string | number | boolean>
+): Record<string, string | number> =>
+  Object.fromEntries(
+    Object.entries(attributes).map(([key, value]) => [
+      key,
+      typeof value === "boolean" ? String(value) : value,
+    ])
+  );
 
 /**
  * A command that queued a user update answers once that update has gone out: the queue coalesces a
@@ -80,11 +98,11 @@ const handlers: Record<Exclude<TCommandName, TMobileCommandName>, TCommandHandle
     return afterUserUpdates(await queue().add(User.setUserId, CommandType.UserAction, true, args.userId));
   },
   setAttributes: async (args) => {
-    if (!isStringOrNumberRecord(args.attributes)) {
-      return invalidInput("setAttributes needs `attributes` with string or number values");
+    if (!isAttributeRecord(args.attributes)) {
+      return invalidInput("setAttributes needs `attributes` with string, number or boolean values");
     }
     return afterUserUpdates(
-      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, args.attributes)
+      await queue().add(Attribute.setAttributes, CommandType.UserAction, true, toAttributes(args.attributes))
     );
   },
   setLanguage: async (args) => {
