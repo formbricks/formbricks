@@ -193,7 +193,7 @@ export const WorkflowCreateInviteForm = ({
         questionIds={facts?.questionIds ?? []}
         questionLabels={inviteSurvey.questionLabels}
       />
-      <CreateInviteVariablesCard nodeId={node.id} recallSource={picker.recallSource} />
+      <CreateInviteVariablesCard nodeId={node.id} />
       {picker.pickerElement}
     </div>
   );
