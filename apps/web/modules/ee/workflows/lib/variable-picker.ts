@@ -477,6 +477,13 @@ const isWebhookTrigger = (
   trigger: TWorkflowDefinition["trigger"] | undefined
 ): trigger is TWorkflowWebhookTriggerNode => trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK;
 
+/**
+ * A Webhook or Schedule trigger: its runs have no survey and no response, so a Send email goes to team
+ * members or to an address in a Variable, and its body inserts Variables.
+ */
+export const isTriggerWithoutSurvey = (trigger: TWorkflowDefinition["trigger"] | undefined): boolean =>
+  trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK || trigger?.triggerType === WORKFLOW_TRIGGERS.SCHEDULE;
+
 const EMPTY_STEP_CONTEXT: TWorkflowStepVariableContext = { stepSamples: {} };
 
 /**
@@ -609,7 +616,7 @@ export const getWorkflowInviteLinkTargets = (
  * - `none` before there is a trigger.
  * - `survey` for a Response completed trigger: the recall picker it has always had (answers,
  *   Embedded Data, auto-captured fields), with the earlier steps' outputs added as groups.
- * - `variables` for a Webhook trigger: the Variable picker.
+ * - `variables` for a Webhook or Schedule trigger: the Variable picker.
  */
 export const getSendEmailBodyRecall = (
   trigger: TWorkflowDefinition["trigger"] | undefined,
@@ -617,7 +624,7 @@ export const getSendEmailBodyRecall = (
 ): "none" | "inviteLinks" | "survey" | "variables" => {
   if (isVariableEmailRecipient(to)) return "inviteLinks";
   if (isResponseCompletedTrigger(trigger)) return "survey";
-  if (isWebhookTrigger(trigger)) return "variables";
+  if (isTriggerWithoutSurvey(trigger)) return "variables";
   return "none";
 };
 

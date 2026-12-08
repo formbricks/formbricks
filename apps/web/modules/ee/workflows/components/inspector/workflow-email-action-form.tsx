@@ -7,7 +7,6 @@ import { useTranslation } from "react-i18next";
 import {
   type TWorkflowSendEmailActionNode,
   type TWorkflowSendEmailContentField,
-  WORKFLOW_TRIGGERS,
   getBlankSendEmailContentFields,
   getTriggerSurveyId,
   isVariableEmailRecipient,
@@ -33,6 +32,7 @@ import {
 import {
   getSendEmailBodyRecall,
   getWorkflowInviteLinkTargets,
+  isTriggerWithoutSurvey,
   withWorkflowVariableItems,
 } from "@/modules/ee/workflows/lib/variable-picker";
 import { openWorkflowNodeConfigModalAtom, workflowDefinitionAtom } from "@/modules/ee/workflows/state/editor";
@@ -222,9 +222,9 @@ export const WorkflowEmailActionForm = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [triggerSurveyId]);
 
-  // A Webhook workflow has no survey: its email goes to team members (or, ENG-7182, a Variable) and
-  // its body inserts Variables from the payload and earlier steps (ENG-7113).
-  const isWebhookTrigger = definition?.trigger?.triggerType === WORKFLOW_TRIGGERS.WEBHOOK;
+  // A Webhook or Schedule workflow has no survey: its email goes to team members (or, ENG-7182, a
+  // Variable) and its body inserts Variables from the payload, the schedule and earlier steps (ENG-7113).
+  const hasNoSurvey = isTriggerWithoutSurvey(definition?.trigger);
   const bodyRecall = getSendEmailBodyRecall(definition?.trigger, node.config.to);
   // A fixed email's @ offers Create invite links only, and says why (ADR 0082).
   const variablePicker = useWorkflowVariablePicker({
@@ -261,7 +261,7 @@ export const WorkflowEmailActionForm = ({
   );
 
   const emailSendToOptions: EmailSendToOption[] = useMemo(() => {
-    if ((!survey && !isWebhookTrigger) || !authoringContext) return [];
+    if ((!survey && !hasNoSurvey) || !authoringContext) return [];
     return buildEmailSendToOptions({
       survey,
       teamMemberDetails: authoringContext.teamMemberDetails,
@@ -269,12 +269,12 @@ export const WorkflowEmailActionForm = ({
       selectedLanguageCode: DEFAULT_LANGUAGE_CODE,
       t,
     });
-  }, [survey, isWebhookTrigger, authoringContext, t]);
+  }, [survey, hasNoSurvey, authoringContext, t]);
 
   // Without a resolvable bound survey there is nothing meaningful to author — the recipient
   // options and recall body both come from the survey. Point the user at the trigger instead of
   // rendering degraded plain inputs (and the seed's placeholder values).
-  if (!survey && !isWebhookTrigger) {
+  if (!survey && !hasNoSurvey) {
     return (
       <div className="flex flex-col gap-3 rounded-md border border-slate-200 bg-slate-50 p-3">
         <p className="text-sm text-slate-600">{t("workspace.workflows.email_needs_survey")}</p>
@@ -308,9 +308,9 @@ export const WorkflowEmailActionForm = ({
         }>
         <WorkflowEmailRecipientField
           options={emailSendToOptions}
-          // A Webhook workflow can also send to an address in the payload (ENG-7169).
+          // A Webhook or Schedule workflow can also send to an address in a Variable (ENG-7169).
           variableOptions={
-            isWebhookTrigger ? getRecipientVariableOptions(variablePicker.groups, node.config.to) : []
+            hasNoSurvey ? getRecipientVariableOptions(variablePicker.groups, node.config.to) : []
           }
           value={toRecipientSelectValue(node.config.to)}
           isEditable={isEditable}
@@ -413,8 +413,8 @@ export const WorkflowEmailActionForm = ({
         </div>
       </InspectorCard>
 
-      {/* A Webhook run has no response to attach. */}
-      {isWebhookTrigger ? null : (
+      {/* A Webhook or Schedule run has no response to attach. */}
+      {hasNoSurvey ? null : (
         <WorkflowEmailResponseDataFields node={node} isEditable={isEditable} updateConfig={updateConfig} />
       )}
     </div>

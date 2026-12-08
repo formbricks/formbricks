@@ -523,6 +523,16 @@ describe("getSendEmailBodyRecall", () => {
     expect(getSendEmailBodyRecall(webhookTrigger, "person@example.com")).toBe("variables");
   });
 
+  test("a Schedule workflow picks Variables: it has no survey to recall from", () => {
+    const scheduleTrigger = {
+      id: "trigger",
+      type: "trigger",
+      triggerType: "schedule",
+      config: { timeZone: "Europe/Berlin", schedule: { type: "every_hour", minute: 0 } },
+    } as TWorkflowTriggerNode;
+    expect(getSendEmailBodyRecall(scheduleTrigger, "person@example.com")).toBe("variables");
+  });
+
   test("offers Create invite links only when a Variable chooses the recipient: the email must be fixed", () => {
     const variableRecipient = { type: "variable", ref: "payload.customer.email" } as const;
 
