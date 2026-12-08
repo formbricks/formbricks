@@ -110,6 +110,8 @@ export const useWorkflowVariablePicker = ({
     () => ({
       getRecallItems: (text) => getWorkflowVariableRecallItems(text, groups),
       getRecallItemLabel: (id) => getWorkflowVariableLabel(groups, id),
+      // A run fills in nothing for a missing value, so a Variable needs no fallback.
+      isFallbackOptional: true,
       renderPicker: ({ recallItems, addRecallItem, setShowRecallItemSelect }) => (
         <WorkflowVariablePicker
           groups={pickerGroups}

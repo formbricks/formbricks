@@ -180,6 +180,7 @@ export const RecallInput = ({
             open={showFallbackInput}
             setOpen={setShowFallbackInput}
             focusItemId={fallbackPopover.focusItemId}
+            isOptional={recallSource.isFallbackOptional}
           />
         </div>
       )}

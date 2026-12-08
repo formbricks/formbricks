@@ -569,6 +569,8 @@ export const withWorkflowVariableItems = (
   getRecallItems: (text) => [...source.getRecallItems(text), ...getWorkflowVariableRecallItems(text, groups)],
   getRecallItemLabel: (id) => source.getRecallItemLabel(id) ?? getWorkflowVariableLabel(groups, id),
   renderPicker: source.renderPicker,
+  // Workflows only: a run fills in nothing for a missing value, so no fallback is required.
+  isFallbackOptional: true,
 });
 
 /**

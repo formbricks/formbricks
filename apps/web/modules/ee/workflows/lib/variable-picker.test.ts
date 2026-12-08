@@ -826,3 +826,13 @@ describe("a Create invite step's link in an email", () => {
     ]);
   });
 });
+describe("withWorkflowVariableItems", () => {
+  test("lets a chip stay without a fallback: a workflow run fills in nothing for a missing value", () => {
+    const source = {
+      getRecallItems: () => [],
+      getRecallItemLabel: () => undefined,
+      renderPicker: () => null,
+    };
+    expect(withWorkflowVariableItems(source, []).isFallbackOptional).toBe(true);
+  });
+});

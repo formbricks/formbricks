@@ -19,6 +19,8 @@ interface FallbackInputProps {
   readonly triggerButton?: ReactNode;
   /** The recall item whose field takes focus on open (a clicked chip); else the newest one's. */
   readonly focusItemId?: string;
+  /** A fallback may be left empty (workflow Variables): Done and Enter close the popover regardless. */
+  readonly isOptional?: boolean;
 }
 
 export const FallbackInput = ({
@@ -30,11 +32,13 @@ export const FallbackInput = ({
   setOpen,
   triggerButton,
   focusItemId,
+  isOptional = false,
 }: FallbackInputProps) => {
   const { t } = useTranslation();
   // The newest recall item's fallback, which is the one the user just inserted.
   const lastInputRef = useRef<HTMLInputElement>(null);
   const containsEmptyFallback = () => {
+    if (isOptional) return false;
     const fallBacksList = Object.values(fallbacks);
     return fallBacksList.length === 0 || fallBacksList.map((value) => value.trim()).includes("");
   };
@@ -67,7 +71,11 @@ export const FallbackInput = ({
             (focusItemId ? document.getElementById(`fallback-${focusItemId}`) : null) ?? lastInputRef.current
           )
         }>
-        <p className="font-medium">{t("workspace.surveys.edit.add_fallback_placeholder")}</p>
+        <p className="font-medium">
+          {isOptional
+            ? t("workspace.surveys.edit.add_fallback_placeholder_optional")
+            : t("workspace.surveys.edit.add_fallback_placeholder")}
+        </p>
 
         <div className="mt-2 space-y-3">
           {filteredRecallItems.map((recallItem, idx) => {
@@ -115,7 +123,7 @@ export const FallbackInput = ({
               addFallback();
               setOpen(false);
             }}>
-            {t("common.save")}
+            {isOptional ? t("common.done") : t("common.save")}
           </Button>
         </div>
       </PopoverContent>

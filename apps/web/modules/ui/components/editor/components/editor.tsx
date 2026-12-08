@@ -273,6 +273,7 @@ export const Editor = (props: TextEditorProps) => {
           open={showFallbackInput}
           setOpen={setShowFallbackInput}
           focusItemId={fallbackPopover.focusItemId}
+          isOptional={recallSource?.isFallbackOptional}
         />
       )}
     </>

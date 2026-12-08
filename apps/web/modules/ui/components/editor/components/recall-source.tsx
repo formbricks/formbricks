@@ -28,6 +28,11 @@ export interface TEditorRecallSource {
    * included). Left out, it always may; a workflow URL field allows it only in the path (ADR 0053).
    */
   canInsertAt?: (textBefore: string) => boolean;
+  /**
+   * Whether a chip may stay without a fallback. A workflow Variable may: a run fills in nothing. Left
+   * out, a fallback is required, as survey recall needs one.
+   */
+  isFallbackOptional?: boolean;
 }
 
 /**
