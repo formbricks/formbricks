@@ -25,6 +25,7 @@ const EVERY_SCOPE = [
   "feedbackRecords:write",
   "audience:read",
   "organization:read",
+  "knowledgeGraphs:write",
 ];
 const FULL_CAP = getMcpGrantPermissionsForScopes(EVERY_SCOPE);
 const ALL_PERMISSIONS = Object.keys(MCP_PERMISSIONS) as TMcpPermission[];
@@ -41,6 +42,7 @@ describe("getMcpGrantEditorCategories", () => {
       "feedback",
       "audience",
       "organization",
+      "knowledgeGraphs",
     ]);
     expect(categories[0].permissions).toEqual(["surveys", "creatives", "surveyStyling"]);
     expect(categories.flatMap(({ permissions }) => permissions)).toEqual(ALL_PERMISSIONS);
@@ -392,6 +394,7 @@ describe("getMcpGrantSummary", () => {
       { category: "feedback", level: "none" },
       { category: "audience", level: "none" },
       { category: "organization", level: "none" },
+      { category: "knowledgeGraphs", level: "none" },
     ]);
   });
 

@@ -135,6 +135,7 @@ export const getMcpGrantPermissionsForScopes = (scopes: readonly string[]): TMcp
  * connections made before grants, and the grants of `skipConsent` clients, which are never shown one.
  */
 const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
+  "knowledgeGraphs",
   "tags",
   "contacts",
   "contactAttributes",
@@ -144,7 +145,7 @@ const PERMISSIONS_ONLY_A_USER_GIVES: ReadonlySet<TMcpPermission> = new Set([
 
 /**
  * The grant a connection gets without a consent screen: what its scopes give
- * ({@link getMcpGrantPermissionsForScopes}), with Tags and Audience at No access. The rule the grant
+ * ({@link getMcpGrantPermissionsForScopes}), with Tags, Audience and Knowledge Graphs at No access. The rule the grant
  * migration applied to every connection made before grants.
  */
 export const getUnconsentedMcpGrantPermissions = (scopes: readonly string[]): TMcpGrantPermissions =>

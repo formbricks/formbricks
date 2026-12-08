@@ -1,0 +1,88 @@
+"use client";
+
+import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { Button } from "@/modules/ui/components/button";
+import { Input } from "@/modules/ui/components/input";
+import {
+  KnowledgeGraphContentFileError,
+  readKnowledgeGraphContentFile,
+  serializeKnowledgeGraphContentFile,
+} from "../lib/content-file";
+import type { TKnowledgeGraphDocument } from "../lib/document";
+
+export const KnowledgeGraphContentFiles = ({
+  savedDocument,
+  disabled,
+  onImport,
+  onBusyChange,
+}: Readonly<{
+  savedDocument?: TKnowledgeGraphDocument;
+  disabled: boolean;
+  onImport: (document: TKnowledgeGraphDocument) => void;
+  onBusyChange: (busy: boolean) => void;
+}>) => {
+  const { t } = useTranslation();
+  const input = useRef<HTMLInputElement>(null);
+  const [error, setError] = useState<"file_limit" | "invalid_content" | null>(null);
+  const importFile = async (file: File) => {
+    setError(null);
+    onBusyChange(true);
+    try {
+      onImport(await readKnowledgeGraphContentFile(file));
+    } catch (error) {
+      setError(error instanceof KnowledgeGraphContentFileError ? error.code : "invalid_content");
+    } finally {
+      onBusyChange(false);
+    }
+  };
+  const exportFile = () => {
+    if (!savedDocument) return;
+    const url = URL.createObjectURL(
+      new Blob([serializeKnowledgeGraphContentFile({ document: savedDocument })], {
+        type: "application/json",
+      })
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "knowledge-graph.json";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-2">
+        <Input
+          ref={input}
+          type="file"
+          accept=".json,application/json"
+          aria-label={t("knowledge_graphs.import_json")}
+          className="sr-only"
+          disabled={disabled}
+          onChange={(event) => {
+            const file = event.currentTarget.files?.[0];
+            event.currentTarget.value = "";
+            if (file) void importFile(file);
+          }}
+        />
+        <Button type="button" variant="secondary" disabled={disabled} onClick={() => input.current?.click()}>
+          {t("knowledge_graphs.import_json")}
+        </Button>
+        {savedDocument && (
+          <Button type="button" variant="secondary" disabled={disabled} onClick={exportFile}>
+            {t("knowledge_graphs.export_json")}
+          </Button>
+        )}
+      </div>
+      <p className="text-xs text-slate-500">{t("knowledge_graphs.file_help")}</p>
+      {error && (
+        <p role="alert" className="text-sm text-red-700">
+          {t(`knowledge_graphs.import_${error}`)}
+        </p>
+      )}
+    </div>
+  );
+};

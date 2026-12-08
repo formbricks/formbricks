@@ -109,15 +109,18 @@ test.each(["invalid", "-5", "1.5", "99999999999999999999999999999", "Sun, 06 Nov
   "an invalid, past or shorter Retry-After %s preserves the local retry backoff",
   async (header) => {
     const f = await fixture();
-    const before = Date.now();
     const client = await receiver(async (response) => {
       response.writeHead(503, { "Content-Type": "application/json", "Retry-After": header });
       response.end("{}");
     });
     expect(await drainTaxonomyContextDeliveries({ client })).toEqual({ delivered: 0, failed: 1 });
     const state = await f.read();
-    expect(state.nextAttemptAt.getTime() - before).toBeGreaterThanOrEqual(59_000);
-    expect(state.nextAttemptAt.getTime() - Date.now()).toBeLessThanOrEqual(60_000);
+    const [timing] = await prisma.$queryRaw<{ remainingMs: number }[]>`
+      SELECT EXTRACT(EPOCH FROM "nextAttemptAt" - clock_timestamp())::float * 1000 AS "remainingMs"
+      FROM "TaxonomyContextDelivery" WHERE "feedbackDirectoryId"=${f.dataset.id}`;
+    expect(timing.remainingMs).toBeGreaterThanOrEqual(59_000);
+    // The persisted TIMESTAMP(3) deadline may round up by half a millisecond.
+    expect(timing.remainingMs).toBeLessThanOrEqual(60_001);
     expect(state.attempts).toBe(1);
   }
 );

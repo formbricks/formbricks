@@ -1706,13 +1706,36 @@ export const zKnowledgeGraphCreateRequest = z.strictObject({
 
 export type KnowledgeGraphCreateRequestZodType = z.infer<typeof zKnowledgeGraphCreateRequest>;
 
+/**
+ * Stored version 1 context content. Reads and exports preserve existing content across changes to edit limits. New and replaced content is validated against KnowledgeGraphDocument.
+ */
+export const zKnowledgeGraphStoredDocument = z.strictObject({
+  schemaVersion: z.literal(1),
+  sections: z.array(
+    z.strictObject({
+      id: z.string(),
+      name: z.string(),
+      description: z.string(),
+      items: z.array(
+        z.strictObject({
+          id: z.string(),
+          name: z.string(),
+          description: z.string(),
+        })
+      ),
+    })
+  ),
+});
+
+export type KnowledgeGraphStoredDocumentZodType = z.infer<typeof zKnowledgeGraphStoredDocument>;
+
 export const zKnowledgeGraphResource = z.strictObject({
   id: z.cuid2(),
   name: z.string().min(1).max(200),
   revision: z.int().gte(1),
   updatedAt: z.iso.datetime({ offset: true }),
   isDefault: z.boolean(),
-  document: zKnowledgeGraphDocument,
+  document: zKnowledgeGraphStoredDocument,
 });
 
 export type KnowledgeGraphResourceZodType = z.infer<typeof zKnowledgeGraphResource>;
@@ -1725,8 +1748,18 @@ export const zKnowledgeGraphUpdateRequest = z.strictObject({
 
 export type KnowledgeGraphUpdateRequestZodType = z.infer<typeof zKnowledgeGraphUpdateRequest>;
 
+export const zKnowledgeGraphAssignmentReference = z.strictObject({
+  id: z.cuid2(),
+  name: z.string(),
+});
+
+export type KnowledgeGraphAssignmentReferenceZodType = z.infer<typeof zKnowledgeGraphAssignmentReference>;
+
 export const zKnowledgeGraphArchiveImpact = z.strictObject({
+  workspaces: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  datasets: z.array(zKnowledgeGraphAssignmentReference).max(10000),
   graphId: z.cuid2(),
+  name: z.string(),
   isDefault: z.boolean(),
   workspaceIds: z.array(z.cuid2()).max(10000),
   datasetIds: z.array(z.cuid2()).max(10000),
@@ -1763,6 +1796,8 @@ export const zKnowledgeGraphGroupPreviewRequest = z.strictObject({
 export type KnowledgeGraphGroupPreviewRequestZodType = z.infer<typeof zKnowledgeGraphGroupPreviewRequest>;
 
 export const zKnowledgeGraphGroup = z.strictObject({
+  workspaces: z.array(zKnowledgeGraphAssignmentReference).max(10000),
+  datasets: z.array(zKnowledgeGraphAssignmentReference).max(10000),
   workspaceIds: z.array(z.cuid2()).max(10000),
   datasetIds: z.array(z.cuid2()).max(10000),
   knowledgeGraphId: z.cuid2(),

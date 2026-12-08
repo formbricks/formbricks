@@ -20,7 +20,9 @@ type TCredentialRequest = {
   instance?: string;
 };
 
-const authorizeIssuer = async (params: TCredentialRequest) => {
+export const authorizeKnowledgeGraphCredentialIssuer = async (
+  params: Pick<TCredentialRequest, "authentication" | "organizationId" | "requestId" | "instance">
+) => {
   if (
     !params.authentication ||
     !("user" in params.authentication) ||
@@ -44,7 +46,7 @@ const authorizeIssuer = async (params: TCredentialRequest) => {
 export const readKnowledgeGraphCredentialOperation = async (
   params: TCredentialRequest & { cursor?: string }
 ) => {
-  const access = await authorizeIssuer(params);
+  const access = await authorizeKnowledgeGraphCredentialIssuer(params);
   if (access instanceof Response) return access;
   try {
     const result =
@@ -69,7 +71,7 @@ export const readKnowledgeGraphCredentialOperation = async (
 export const updateKnowledgeGraphCredentialOperation = async (
   params: TCredentialRequest & { body: unknown; auditLog?: TV3AuditLog }
 ) => {
-  const access = await authorizeIssuer(params);
+  const access = await authorizeKnowledgeGraphCredentialIssuer(params);
   if (access instanceof Response) return access;
   if (params.auditLog) {
     params.auditLog.organizationId = access.organizationId;

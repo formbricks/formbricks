@@ -30,7 +30,7 @@ patch:
           knowledgeGraphId: clgraph000000000000000001
           expectedGroupHash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
   responses:
-    '200':
+    "200":
       description: Reassign a shared Knowledge Graph group succeeded
       headers:
         X-Request-Id:
@@ -56,21 +56,25 @@ patch:
               workspaceIds:
                 - clworkspace0000000000001
               datasetIds: []
+              workspaces:
+                - id: clworkspace0000000000001
+                  name: Product feedback
+              datasets: []
               knowledgeGraphId: clgraph000000000000000001
               hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
-    '400':
+    "400":
       $ref: ../components/responses/V3BadRequest.yml
-    '401':
+    "401":
       $ref: ../components/responses/V3Unauthorized.yml
-    '403':
+    "403":
       $ref: ../components/responses/V3Forbidden.yml
-    '409':
+    "409":
       $ref: ../components/responses/V3KnowledgeGraphConflict.yml
-    '413':
+    "413":
       $ref: ../components/responses/V3KnowledgeGraphPayloadTooLarge.yml
-    '429':
+    "429":
       $ref: ../components/responses/V3TooManyRequests.yml
-    '500':
+    "500":
       $ref: ../components/responses/V3InternalServerError.yml
   security:
     - sessionAuth: []

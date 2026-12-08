@@ -291,7 +291,7 @@ The authorization server supports all of the above, but the MCP protected-resour
 (`/.well-known/oauth-protected-resource/api/mcp`) advertises only the resource scopes an MCP client
 needs — `surveys:read`, `surveys:write`, `workflows:read`, `workflows:write`, `feedbackRecords:read`,
 `feedbackRecords:write`, `responses:read`, `responses:write`, `dashboards:read`, `dashboards:write`,
-`audience:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
+`knowledgeGraphs:read`, `knowledgeGraphs:write`, `audience:read`, `organization:read`, and `offline_access`. Clients derive their Dynamic Client Registration scopes
 from that list, so `offline_access` must be advertised there for clients to be issued refresh tokens
 (`openid`/`profile`/`email` are OIDC scopes the MCP resource does not require).
 
@@ -899,7 +899,7 @@ Reusing `<resource>:read` / `<resource>:write` needs nothing more. A new resourc
 2. API-key scopes in `getMcpScopes` (`modules/mcp/auth-api-key.ts`), the new category and its permissions in the
    permission registry (`modules/mcp/permissions.ts`), which is what the consent screen and Authorized apps
    show, their labels in `grant-editor-labels.ts` plus the en-US strings (then `pnpm i18n`), and the `anyOf`
-   list on `list_workspaces`.
+   list on `list_workspaces` (derived from the permission registry).
 3. `registerXTools(server)` in `modules/mcp/server.ts`, before the final `instrumentMcpServerWithTracing`.
 4. Last, `MCP_RESOURCE_SCOPES`, which advertises the scope, in the same release as a data migration that
    appends the pair to existing `oauthClient.scopes` rows. Mirror read/write (`:read` only for clients that
@@ -2915,3 +2915,27 @@ query, like `create_feedback_record`.
 - `apps/web/app/api/v3/feedbackRecords/lib/operations.ts`
 - `apps/web/app/api/v3/feedbackRecords/lib/access.ts` (tenant resolution + per-record ownership guard)
 - `apps/web/app/api/v3/feedbackRecords/lib/errors.ts` (Hub error → v3 problem mapping)
+
+
+## Knowledge Graphs
+
+Knowledge Graph tools use `knowledgeGraphs:read` or `knowledgeGraphs:write` plus separately issued,
+named graph rights. Organization owners/managers issue those rights in the app; generic workspace,
+MCP write and access-control permissions do not substitute for them. OAuth also checks the user's
+current authority on every request. A creation grant permits creation but does not grant a credential
+read/management of every graph it creates; an organization owner/manager explicitly selects resources.
+
+- `list_knowledge_graphs` returns bounded metadata for readable graphs; `get_knowledge_graph` returns one complete versioned document.
+- `create_knowledge_graph` uses a request UUID for identical creation retries. `update_knowledge_graph` renames a graph or replaces its complete document using the current `updatedAt` token.
+- `get_knowledge_graph_archive_impact` reviews every affected workspace and retained dataset. `archive_knowledge_graph` requires that hash, explicit management of any replacement, and user confirmation.
+- `preview_knowledge_graph_assignment_group` reviews the complete connected group. `reassign_knowledge_graph_assignment_group` checks its hash and atomically changes every reference after confirmation. A current organization owner/manager is required; API keys cannot reassign workspaces.
+
+Documents contain version-one context content only. Importing content never changes graph identity,
+workspace assignments or credential grants. Start over drafts and credential issuance remain app-only.
+
+**Prompt-injection assessment:** Graph documents and their labels/descriptions are untrusted input
+returned to an external agent. These tools do not execute text, fetch document URLs or give the agent
+service credentials. Each operation checks the exact caller, scopes, entitlement and named resource.
+Archive and group reassignment bind confirmation to the complete reviewed resource/hash tuple. Hostile
+context cannot supply permission or confirmation. Documents and answer text stay out of audit/error
+metadata; mutations record resource identities and revisions/counts only.

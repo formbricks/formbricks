@@ -146,6 +146,7 @@ export const MCP_SCOPE_FAMILIES = [
   "feedbackRecords",
   "responses",
   "dashboards",
+  "knowledgeGraphs",
 ] as const;
 
 /**

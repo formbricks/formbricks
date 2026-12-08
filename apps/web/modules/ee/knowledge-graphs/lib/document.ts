@@ -1,5 +1,5 @@
-import { z } from "zod";
-import { zKnowledgeGraphDocument } from "@formbricks/api-v3-schemas";
+import type { z } from "zod";
+import { zKnowledgeGraphDocument, zKnowledgeGraphStoredDocument } from "@formbricks/api-v3-schemas";
 
 export const KNOWLEDGE_GRAPH_LIMITS = {
   sections: 100,
@@ -8,8 +8,10 @@ export const KNOWLEDGE_GRAPH_LIMITS = {
   nameCharacters: 200,
   descriptionCharacters: 8000,
   documentBytes: 262144,
+  importFileBytes: 1048576,
   graphsPerOrganization: 100,
   assignmentGroupMembers: 10000,
+  selectionSearchCharacters: 200,
   credentialSelections: 100,
   credentialsPerGraph: 10000,
   credentialReadPage: 250,
@@ -19,13 +21,7 @@ export const KNOWLEDGE_GRAPH_LIMITS = {
 } as const;
 
 // The content format intentionally has no graph, workspace or credential identity.
-const storedItem = z.object({ id: z.string(), name: z.string(), description: z.string() }).strict();
-export const ZStoredKnowledgeGraphDocument = z
-  .object({
-    schemaVersion: z.literal(1),
-    sections: z.array(storedItem.extend({ items: z.array(storedItem) })),
-  })
-  .strict();
+export const ZStoredKnowledgeGraphDocument = zKnowledgeGraphStoredDocument;
 const unsupportedText = (value: string) => value.includes("\u0000") || /[\uD800-\uDFFF]/u.test(value);
 const unsupportedTextMessage = "Text must contain well-formed Unicode without NUL";
 // Go's Unicode whitespace check also includes NEL, which ECMAScript trim leaves intact.

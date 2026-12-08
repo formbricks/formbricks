@@ -21,3 +21,8 @@ export const ZKnowledgeGraphCredentialAccessInput = z
       !input.grants || new Set(input.grants.map(({ graphId }) => graphId)).size === input.grants.length,
     "Each Knowledge Graph may be selected once"
   );
+
+export type TKnowledgeGraphCredentialAccessInput = z.infer<typeof ZKnowledgeGraphCredentialAccessInput>;
+export type TKnowledgeGraphCredentialGrant = NonNullable<
+  TKnowledgeGraphCredentialAccessInput["grants"]
+>[number];

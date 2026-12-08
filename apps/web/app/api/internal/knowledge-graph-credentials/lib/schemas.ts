@@ -15,3 +15,12 @@ export const ZGraphCredentialQuery = z
   })
   .strict();
 export const ZGraphCredentialBody = ZKnowledgeGraphCredentialAccessInput;
+
+export const ZGraphCredentialOptionsQuery = z
+  .object({
+    organizationId: z.cuid2(),
+    type: z.enum(["apiKey", "mcpGrant"]),
+    search: z.string().trim().max(KNOWLEDGE_GRAPH_LIMITS.selectionSearchCharacters).default(""),
+    after: z.cuid2().optional(),
+  })
+  .strict();

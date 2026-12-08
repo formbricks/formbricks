@@ -22,7 +22,12 @@ test("archiving replaces every reference, including detached datasets, and trans
     idempotencyKey: randomUUID(),
   });
   const impact = await getKnowledgeGraphArchiveImpact(org.id, original.id);
-  expect(impact).toMatchObject({ workspaceIds: [workspace.id], datasetIds: [detached.id] });
+  expect(impact).toMatchObject({
+    workspaceIds: [workspace.id],
+    datasetIds: [detached.id],
+    workspaces: [{ id: workspace.id, name: "Team" }],
+    datasets: [{ id: detached.id, name: "Retained data" }],
+  });
   await expect(
     archiveKnowledgeGraph(org.id, original.id, { expectedImpactHash: impact.hash })
   ).rejects.toThrow("replacement");

@@ -39,6 +39,13 @@ test("reassignment reviews and moves the entire connected set, retaining detache
       .map((dataset) => dataset.id)
       .sort()
   );
+  expect(preview).toMatchObject({
+    workspaces: workspaces.map(({ id, name }) => ({ id, name })).sort((a, b) => a.id.localeCompare(b.id)),
+    datasets: datasets
+      .slice(0, 2)
+      .map(({ id, name }) => ({ id, name }))
+      .sort((a, b) => a.id.localeCompare(b.id)),
+  });
   const destination = await createKnowledgeGraph(org.id, {
     name: "Business unit",
     idempotencyKey: randomUUID(),

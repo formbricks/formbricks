@@ -13,6 +13,7 @@ import { registerAudienceTools } from "./tools/audience";
 import { registerCreativeTools } from "./tools/creatives";
 import { registerDashboardTools } from "./tools/dashboards";
 import { registerFeedbackRecordTools } from "./tools/feedback-records";
+import { registerKnowledgeGraphTools } from "./tools/knowledge-graphs";
 import { registerMemberAttributeTools } from "./tools/member-attributes";
 import { registerResponseTools } from "./tools/responses";
 import { registerSurveyTools } from "./tools/surveys";
@@ -135,6 +136,7 @@ export const mcpHandler = createMcpHandler((server) => {
   registerFeedbackRecordTools(server);
   registerResponseTools(server);
   registerTagTools(server);
+  registerKnowledgeGraphTools(server);
   registerCreativeTools(server);
   registerDashboardTools(server);
   registerAudienceTools(server);

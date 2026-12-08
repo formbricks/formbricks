@@ -25,4 +25,4 @@ properties:
   isDefault:
     type: boolean
   document:
-    $ref: KnowledgeGraphDocument.yml
+    $ref: KnowledgeGraphStoredDocument.yml

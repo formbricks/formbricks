@@ -60,12 +60,14 @@ const loadGroup = async (
     .sort();
   const workspaces = await tx.workspace.findMany({
     where: { organizationId, id: { in: workspaceIds } },
-    select: { knowledgeGraphId: true },
+    select: { id: true, name: true, knowledgeGraphId: true },
+    orderBy: { id: "asc" },
     take: KNOWLEDGE_GRAPH_LIMITS.assignmentGroupMembers,
   });
   const datasets = await tx.feedbackDirectory.findMany({
     where: { organizationId, id: { in: datasetIds } },
-    select: { knowledgeGraphId: true },
+    select: { id: true, name: true, knowledgeGraphId: true },
+    orderBy: { id: "asc" },
     take: KNOWLEDGE_GRAPH_LIMITS.assignmentGroupMembers,
   });
   const graphs = new Set([...workspaces, ...datasets].map((item) => item.knowledgeGraphId));
@@ -82,6 +84,8 @@ const loadGroup = async (
   return {
     workspaceIds,
     datasetIds,
+    workspaces: workspaces.map(({ id, name }) => ({ id, name })),
+    datasets: datasets.map(({ id, name }) => ({ id, name })),
     knowledgeGraphId,
     hash: createHash("sha256")
       .update(JSON.stringify({ workspaceIds, datasetIds, knowledgeGraphId }))

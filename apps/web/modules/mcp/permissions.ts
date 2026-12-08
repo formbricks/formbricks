@@ -34,6 +34,7 @@ export const MCP_PERMISSION_CATEGORIES = [
   "feedback",
   "audience",
   "organization",
+  "knowledgeGraphs",
 ] as const;
 
 export type TMcpPermissionCategory = (typeof MCP_PERMISSION_CATEGORIES)[number];
@@ -96,6 +97,12 @@ export const MCP_PERMISSIONS = {
     category: "organization",
     scopeFamily: "organization",
     levels: READ_ONLY,
+  },
+  knowledgeGraphs: {
+    name: "Knowledge Graphs",
+    category: "knowledgeGraphs",
+    scopeFamily: "knowledgeGraphs",
+    levels: READ_WRITE,
   },
 } as const satisfies Record<string, TMcpPermissionDefinition>;
 

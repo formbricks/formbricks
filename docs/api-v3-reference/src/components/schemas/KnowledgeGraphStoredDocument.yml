@@ -1,0 +1,46 @@
+type: object
+additionalProperties: false
+required:
+  - schemaVersion
+  - sections
+properties:
+  schemaVersion:
+    type: integer
+    enum:
+      - 1
+  sections:
+    type: array
+    items:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+        - description
+        - items
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - description
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+description: >-
+  Stored version 1 context content. Reads and exports preserve existing content across changes to
+  edit limits. New and replaced content is validated against KnowledgeGraphDocument.

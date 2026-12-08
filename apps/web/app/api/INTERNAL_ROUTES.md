@@ -55,7 +55,9 @@ carry no stability promise and no spec entry; this list is their inventory. CI f
 | `/api/internal/invites/{inviteId}/share-links` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/[inviteId]/share-links/route.ts` |
 | `/api/internal/invites/acceptances` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/acceptances/route.ts` |
 | `/api/internal/invites/batches` | POST | session | dashboard | `/api/internal` | `app/api/internal/invites/batches/route.ts` |
+| `/api/internal/knowledge-graph-assignment-targets` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-assignment-targets/route.ts` |
 | `/api/internal/knowledge-graph-credentials/{credentialType}/{credentialId}` | GET, PATCH | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-credentials/[credentialType]/[credentialId]/route.ts` |
+| `/api/internal/knowledge-graph-credentials/options` | GET | session | dashboard | `/api/internal` | `app/api/internal/knowledge-graph-credentials/options/route.ts` |
 | `/api/internal/languages` | GET, POST | session | dashboard | `/api/internal` | `app/api/internal/languages/route.ts` |
 | `/api/internal/languages/{languageId}` | PATCH, DELETE | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/route.ts` |
 | `/api/internal/languages/{languageId}/surveys` | GET | session | dashboard | `/api/internal` | `app/api/internal/languages/[languageId]/surveys/route.ts` |

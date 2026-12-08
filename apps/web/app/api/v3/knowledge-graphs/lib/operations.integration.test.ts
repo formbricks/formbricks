@@ -75,6 +75,89 @@ const parseGraph = async (response: Response, status = 200) => {
   return zKnowledgeGraphResource.parse((await response.json()).data);
 };
 
+test("an outdated archive review preserves references and reloading exposes the current graph name", async () => {
+  const f = await fixture();
+  const workspace = await prisma.workspace.create({
+    data: { organizationId: f.organization.id, name: "Reviewed workspace" },
+  });
+  const replacement = await createKnowledgeGraph(f.organization.id, {
+    name: "Replacement context",
+    idempotencyKey: crypto.randomUUID(),
+  });
+  const params = { ...f.context, knowledgeGraphId: f.graph.id };
+  const preview = await getV3KnowledgeGraphArchiveImpact(params);
+  expect(preview.status).toBe(200);
+  const { data: old } = await preview.json();
+  await parseGraph(
+    await updateV3KnowledgeGraph({
+      ...params,
+      body: { expectedUpdatedAt: f.graph.updatedAt.toISOString(), name: "Current context name" },
+    })
+  );
+  const refused = await archiveV3KnowledgeGraph({
+    ...params,
+    body: { expectedImpactHash: old.hash, replacementKnowledgeGraphId: replacement.id },
+  });
+  expect(refused.status).toBe(409);
+  const fresh = await getV3KnowledgeGraphArchiveImpact(params);
+  expect(fresh.status).toBe(200);
+  const { data: current } = await fresh.json();
+  expect(current).toMatchObject({
+    name: "Current context name",
+    isDefault: true,
+    workspaces: [{ id: workspace.id, name: "Reviewed workspace" }],
+    workspaceIds: [workspace.id],
+  });
+  expect(current.hash).not.toBe(old.hash);
+  expect(
+    (
+      await archiveV3KnowledgeGraph({
+        ...params,
+        body: { expectedImpactHash: current.hash, replacementKnowledgeGraphId: replacement.id },
+      })
+    ).status
+  ).toBe(200);
+});
+
+test("reads and renames stored historical content above current edit caps without weakening writes", async () => {
+  const f = await fixture();
+  const document = {
+    schemaVersion: 1,
+    sections: Array.from({ length: 101 }, (_, index) => ({
+      id: `historical-${index}`,
+      name: "Historical section",
+      description: "Retained business context",
+      items: [],
+    })),
+  };
+  const historical = await prisma.knowledgeGraph.create({
+    data: { organizationId: f.organization.id, name: "Historical stored graph", document },
+  });
+  await synchronizeAuthzedIntegrationFixture();
+  const read = await getV3KnowledgeGraph({ ...f.context, knowledgeGraphId: historical.id });
+  expect(read.status).toBe(200);
+  const { data } = await read.json();
+  expect(data.document.sections).toHaveLength(101);
+  expect(zKnowledgeGraphResource.safeParse(data).success).toBe(true);
+  const renamed = await parseGraph(
+    await updateV3KnowledgeGraph({
+      ...f.context,
+      knowledgeGraphId: historical.id,
+      body: { expectedUpdatedAt: data.updatedAt, name: "Historical context renamed" },
+    })
+  );
+  expect(renamed.document.sections).toHaveLength(101);
+  const refused = await updateV3KnowledgeGraph({
+    ...f.context,
+    knowledgeGraphId: historical.id,
+    body: { expectedUpdatedAt: renamed.updatedAt, document },
+  });
+  expect(refused.status).toBe(413);
+  expect(
+    await parseGraph(await getV3KnowledgeGraph({ ...f.context, knowledgeGraphId: historical.id }))
+  ).toEqual(renamed);
+});
+
 test.each(["owner", "manager"] as const)(
   "%s creates idempotently and replaces complete content with stale-write protection",
   async (role) => {

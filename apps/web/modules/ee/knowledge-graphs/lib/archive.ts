@@ -16,19 +16,19 @@ export const ZArchiveKnowledgeGraph = zKnowledgeGraphArchiveRequest;
 const archiveImpact = async (tx: Prisma.TransactionClient, organizationId: string, graphId: string) => {
   const graph = await tx.knowledgeGraph.findFirst({
     where: { id: graphId, organizationId, archivedAt: null },
-    select: { id: true, isDefault: true, updatedAt: true },
+    select: { id: true, name: true, isDefault: true, updatedAt: true },
   });
   if (!graph) throw new ResourceNotFoundError("Knowledge Graph", graphId);
   const [workspaces, datasets] = await Promise.all([
     tx.workspace.findMany({
       where: { organizationId, knowledgeGraphId: graphId },
-      select: { id: true },
+      select: { id: true, name: true },
       orderBy: { id: "asc" },
       take: KNOWLEDGE_GRAPH_LIMITS.assignmentGroupMembers + 1,
     }),
     tx.feedbackDirectory.findMany({
       where: { organizationId, knowledgeGraphId: graphId },
-      select: { id: true },
+      select: { id: true, name: true },
       orderBy: { id: "asc" },
       take: KNOWLEDGE_GRAPH_LIMITS.assignmentGroupMembers + 1,
     }),
@@ -42,9 +42,12 @@ const archiveImpact = async (tx: Prisma.TransactionClient, organizationId: strin
   const datasetIds = datasets.map((dataset) => dataset.id);
   return {
     graphId,
+    name: graph.name,
     isDefault: graph.isDefault,
     workspaceIds,
     datasetIds,
+    workspaces,
+    datasets,
     hash: createHash("sha256")
       .update(JSON.stringify({ graphId, updatedAt: graph.updatedAt.toISOString(), workspaceIds, datasetIds }))
       .digest("hex"),

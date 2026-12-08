@@ -9,6 +9,7 @@ import { getApiKeyKnowledgeGraphAccess } from "@/modules/ee/knowledge-graphs/lib
 import { getKnowledgeGraphs } from "@/modules/ee/knowledge-graphs/lib/service";
 import { createApiKey } from "@/modules/organization/settings/api-keys/lib/api-key";
 import { GET, PATCH } from "../[credentialType]/[credentialId]/route";
+import { GET as GET_OPTIONS } from "../options/route";
 
 const frameworkRequest = vi.hoisted(() => ({ headers: new Headers(), tasks: new Array<() => unknown>() }));
 // Only Next's request/lifecycle adapters are supplied by the harness. Session verification, the
@@ -112,7 +113,31 @@ test("credential issuance requires a live owner session and a same-origin write"
     grants: [{ graphId: graph.id, permission: "manage" }],
   });
   expect((await invoke("PATCH", sameOrigin, { ...body, userId })).status).toBe(400);
+  const invokeOptions = async (query: Record<string, string>, headers: HeadersInit) => {
+    const optionsUrl = new URL(`${BASE_URL}/api/internal/knowledge-graph-credentials/options`);
+    optionsUrl.search = new URLSearchParams({
+      organizationId: organization.id,
+      type: "apiKey",
+      ...query,
+    }).toString();
+    const request = new NextRequest(optionsUrl, { headers });
+    frameworkRequest.headers = new Headers(request.headers);
+    const response = await GET_OPTIONS(request, { params: Promise.resolve({}) });
+    for (const task of frameworkRequest.tasks.splice(0)) await task();
+    return response;
+  };
+  const options = await invokeOptions({}, { cookie });
+  expect(options.status).toBe(200);
+  expect(await options.json()).toEqual({
+    data: { items: [{ id: key.id, name: "Real machine credential" }], nextCursor: null },
+  });
+  expect((await invokeOptions({}, machineHeaders)).status).toBe(401);
+  expect((await invokeOptions({ search: "x".repeat(200) }, { cookie })).status).toBe(200);
+  expect((await invokeOptions({ search: "x".repeat(201) }, { cookie })).status).toBe(400);
+  expect((await invokeOptions({ type: "organization" }, { cookie })).status).toBe(400);
+  expect((await invokeOptions({ userId }, { cookie })).status).toBe(400);
   // A cached signed cookie cannot keep issuing privileges after its authoritative session is gone.
   await prisma.session.deleteMany({ where: { userId } });
   expect((await invoke("GET", { cookie })).status).toBe(401);
+  expect((await invokeOptions({}, { cookie })).status).toBe(401);
 });

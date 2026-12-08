@@ -23,6 +23,14 @@ export type TDeclaredGate = TScopeGate;
  * `survey.change_visibility` gate is what limits who may read its payload.
  */
 export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
+  preview_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
+  reassign_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
+  list_knowledge_graphs: ["knowledgeGraphs:read"],
+  get_knowledge_graph: ["knowledgeGraphs:read"],
+  create_knowledge_graph: ["knowledgeGraphs:write"],
+  update_knowledge_graph: ["knowledgeGraphs:write"],
+  get_knowledge_graph_archive_impact: ["knowledgeGraphs:write"],
+  archive_knowledge_graph: ["knowledgeGraphs:write"],
   list_surveys: ["surveys:read"],
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
@@ -67,6 +75,7 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
       "feedbackRecords:read",
       "audience:read",
       "organization:read",
+      "knowledgeGraphs:read",
     ],
   },
   get_workspace_custom_css: ["surveys:read"],
@@ -180,6 +189,14 @@ export const SCOPES_BEFORE_PERMISSIONS: Record<string, TScopeGate> = {
  * the wrong permission of its family would still pass it; this one fails.
  */
 export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
+  preview_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
+  reassign_knowledge_graph_assignment_group: ["knowledgeGraphs:write"],
+  list_knowledge_graphs: ["knowledgeGraphs:read"],
+  get_knowledge_graph: ["knowledgeGraphs:read"],
+  create_knowledge_graph: ["knowledgeGraphs:write"],
+  update_knowledge_graph: ["knowledgeGraphs:write"],
+  get_knowledge_graph_archive_impact: ["knowledgeGraphs:write"],
+  archive_knowledge_graph: ["knowledgeGraphs:write"],
   list_surveys: ["surveys:read"],
   get_survey: ["surveys:read"],
   create_survey: ["surveys:write"],
@@ -231,6 +248,7 @@ export const DECLARED_PERMISSIONS: Record<string, TDeclaredGate> = {
       "actionClasses:read",
       "memberAttributes:read",
       "accessSettings:read",
+      "knowledgeGraphs:read",
     ],
   },
   get_workspace_custom_css: ["surveyStyling:read"],

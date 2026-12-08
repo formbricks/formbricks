@@ -13,6 +13,12 @@ import {
  * hand so the registry is checked against the spec rather than against itself.
  */
 const SPEC_CATALOGUE = {
+  knowledgeGraphs: {
+    name: "Knowledge Graphs",
+    category: "knowledgeGraphs",
+    scopeFamily: "knowledgeGraphs",
+    levels: ["none", "read", "write"],
+  },
   surveys: {
     name: "Surveys",
     category: "surveys",
@@ -113,6 +119,7 @@ describe("MCP permission registry", () => {
       "feedback",
       "audience",
       "organization",
+      "knowledgeGraphs",
     ]);
   });
 

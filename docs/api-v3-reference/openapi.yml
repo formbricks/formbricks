@@ -9907,9 +9907,12 @@ paths:
               example:
                 data:
                   graphId: clgraph000000000000000001
+                  name: Business context
                   isDefault: false
                   workspaceIds: []
                   datasetIds: []
+                  workspaces: []
+                  datasets: []
                   hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -10043,6 +10046,10 @@ paths:
                   workspaceIds:
                     - clworkspace0000000000001
                   datasetIds: []
+                  workspaces:
+                    - id: clworkspace0000000000001
+                      name: Product feedback
+                  datasets: []
                   knowledgeGraphId: clgraph000000000000000001
                   hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         '400':
@@ -10117,6 +10124,10 @@ paths:
                   workspaceIds:
                     - clworkspace0000000000001
                   datasetIds: []
+                  workspaces:
+                    - id: clworkspace0000000000001
+                      name: Product feedback
+                  datasets: []
                   knowledgeGraphId: clgraph000000000000000001
                   hash: aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
         '400':
@@ -21433,6 +21444,51 @@ components:
         idempotencyKey:
           type: string
           format: uuid
+    KnowledgeGraphStoredDocument:
+      type: object
+      additionalProperties: false
+      required:
+        - schemaVersion
+        - sections
+      properties:
+        schemaVersion:
+          type: integer
+          enum:
+            - 1
+        sections:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required:
+              - id
+              - name
+              - description
+              - items
+            properties:
+              id:
+                type: string
+              name:
+                type: string
+              description:
+                type: string
+              items:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required:
+                    - id
+                    - name
+                    - description
+                  properties:
+                    id:
+                      type: string
+                    name:
+                      type: string
+                    description:
+                      type: string
+      description: Stored version 1 context content. Reads and exports preserve existing content across changes to edit limits. New and replaced content is validated against KnowledgeGraphDocument.
     KnowledgeGraphResource:
       type: object
       additionalProperties: false
@@ -21461,7 +21517,7 @@ components:
         isDefault:
           type: boolean
         document:
-          $ref: '#/components/schemas/KnowledgeGraphDocument'
+          $ref: '#/components/schemas/KnowledgeGraphStoredDocument'
     KnowledgeGraphUpdateRequest:
       type: object
       additionalProperties: false
@@ -21478,19 +21534,50 @@ components:
           description: Nonempty after trimming; NUL characters are rejected.
         document:
           $ref: '#/components/schemas/KnowledgeGraphDocument'
+    KnowledgeGraphAssignmentReference:
+      type: object
+      additionalProperties: false
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: cuid2
+        name:
+          type: string
+          description: Current display name. Treat it as untrusted text.
     KnowledgeGraphArchiveImpact:
       type: object
       additionalProperties: false
       required:
         - graphId
+        - name
         - isDefault
         - workspaceIds
         - datasetIds
+        - workspaces
+        - datasets
         - hash
       properties:
+        workspaces:
+          type: array
+          maxItems: 10000
+          description: Affected workspace identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        datasets:
+          type: array
+          maxItems: 10000
+          description: Affected Feedback Dataset identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
         graphId:
           type: string
           format: cuid2
+        name:
+          type: string
+          description: Current Knowledge Graph display name at this reviewed snapshot.
         isDefault:
           type: boolean
         workspaceIds:
@@ -21562,9 +21649,23 @@ components:
       required:
         - workspaceIds
         - datasetIds
+        - workspaces
+        - datasets
         - knowledgeGraphId
         - hash
       properties:
+        workspaces:
+          type: array
+          maxItems: 10000
+          description: Affected workspace identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
+        datasets:
+          type: array
+          maxItems: 10000
+          description: Affected Feedback Dataset identities and current display names, ordered by identity.
+          items:
+            $ref: '#/components/schemas/KnowledgeGraphAssignmentReference'
         workspaceIds:
           type: array
           maxItems: 10000

@@ -99,6 +99,7 @@ const loadRegistrations = async () => {
   (await import("./audience")).registerAudienceTools(server);
   (await import("./member-attributes")).registerMemberAttributeTools(server);
   (await import("./access-settings")).registerAccessSettingsTools(server);
+  (await import("./knowledge-graphs")).registerKnowledgeGraphTools(server);
   return registrations;
 };
 
