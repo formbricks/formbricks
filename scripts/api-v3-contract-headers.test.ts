@@ -11,7 +11,9 @@ test("the v3 contract job runs the response header check", () => {
   const workflow = yaml.load(
     readFileSync(new URL("../.github/workflows/api-v3-contract-tests.yml", import.meta.url), "utf8")
   ) as { jobs: Record<string, { steps: { name?: string; run?: string }[] }> };
-  const step = workflow.jobs["contract-tests"].steps.find((candidate) => candidate.name === "Run v3 contract tests");
+  const step = workflow.jobs["contract-tests"].steps.find(
+    (candidate) => candidate.name === "Run v3 contract tests"
+  );
   const checks = /--checks\s+(\S+)/.exec(step?.run ?? "")?.[1].split(",");
 
   expect(checks).toEqual(
