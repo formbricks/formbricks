@@ -289,6 +289,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -539,6 +541,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -651,6 +655,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -951,6 +957,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1094,6 +1102,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1329,6 +1339,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1453,6 +1465,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -1547,6 +1561,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1672,6 +1688,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1767,6 +1785,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1850,6 +1870,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -1937,6 +1959,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2102,6 +2126,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2269,6 +2295,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2489,6 +2517,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2615,6 +2645,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2716,6 +2748,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2818,6 +2852,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2904,6 +2940,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -2969,6 +3007,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3231,6 +3271,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3298,6 +3340,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -3387,6 +3431,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3493,6 +3539,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -3605,6 +3653,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3666,6 +3716,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3714,6 +3766,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3777,6 +3831,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -3805,6 +3861,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -3851,6 +3909,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
         '400':
           $ref: '#/components/responses/V3BadRequest'
@@ -3898,6 +3958,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -4098,6 +4160,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4194,6 +4258,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4245,6 +4311,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4419,6 +4487,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4499,6 +4569,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4583,6 +4655,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4672,6 +4746,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4756,6 +4832,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4814,6 +4892,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -4876,6 +4956,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -4945,6 +5027,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5020,6 +5104,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5073,6 +5159,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5131,6 +5219,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5195,6 +5285,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -5274,6 +5366,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5337,6 +5431,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -5422,6 +5518,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5478,6 +5576,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -5539,6 +5639,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5593,6 +5695,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5663,6 +5767,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5691,6 +5797,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -5775,6 +5883,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -5838,6 +5948,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -5905,6 +6017,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -5999,6 +6113,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
             Location:
               required: true
@@ -6058,6 +6174,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6115,6 +6233,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6222,6 +6342,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6250,6 +6372,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6275,6 +6399,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6373,6 +6499,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6401,6 +6529,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -6491,6 +6621,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6584,6 +6716,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6753,6 +6887,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6878,6 +7014,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -6933,6 +7071,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7091,6 +7231,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7185,6 +7327,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7231,6 +7375,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7282,6 +7428,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7353,6 +7501,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7493,6 +7643,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7626,6 +7778,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7758,6 +7912,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7842,6 +7998,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -7961,6 +8119,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8024,6 +8184,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8348,6 +8510,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8426,6 +8590,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/json:
@@ -8593,6 +8759,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -9219,6 +9387,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -9320,6 +9490,8 @@ paths:
               required: true
               schema:
                 type: string
+                enum:
+                  - private, no-store
               example: private, no-store
           content:
             application/problem+json:
@@ -22288,6 +22460,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22311,6 +22485,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22328,6 +22504,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22345,6 +22523,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
         Retry-After:
           schema:
@@ -22366,6 +22546,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22383,6 +22565,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22400,6 +22584,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22426,6 +22612,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22459,6 +22647,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22489,6 +22679,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22515,6 +22707,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22538,6 +22732,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22556,6 +22752,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -22587,6 +22785,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22604,6 +22804,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -22647,6 +22849,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22664,6 +22868,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22697,6 +22903,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22714,6 +22922,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22731,6 +22941,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22773,6 +22985,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22790,6 +23004,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22807,6 +23023,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22824,6 +23042,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22875,6 +23095,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22892,6 +23114,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:
@@ -22909,6 +23133,8 @@ components:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:

@@ -27,6 +27,8 @@ get:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -81,6 +83,8 @@ patch:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -151,6 +155,8 @@ put:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/json:
@@ -183,6 +189,8 @@ put:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
       content:
         application/problem+json:

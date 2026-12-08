@@ -30,6 +30,8 @@ post:
           required: true
           schema:
             type: string
+            enum:
+              - private, no-store
           example: private, no-store
         Location:
           required: true

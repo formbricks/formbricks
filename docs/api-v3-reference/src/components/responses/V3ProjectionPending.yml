@@ -19,6 +19,8 @@ headers:
     required: true
     schema:
       type: string
+      enum:
+        - private, no-store
     example: private, no-store
 content:
   application/problem+json:
