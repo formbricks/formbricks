@@ -2280,7 +2280,11 @@ describe("patchV3Survey", () => {
 
       await expect(
         patchV3Survey(published, { name: "raced" }, { requestId: "req_cas_2b", organizationId: "org_1" })
-      ).rejects.toMatchObject({ name: "V3SurveyStaleError", detectedAt: "write", currentUpdatedAt: movedOnAt });
+      ).rejects.toMatchObject({
+        name: "V3SurveyStaleError",
+        detectedAt: "write",
+        currentUpdatedAt: movedOnAt,
+      });
       expect(prisma.survey.update).toHaveBeenCalledWith(
         expect.objectContaining({
           where: { id: currentSurvey.id, archivedAt: null, updatedAt: currentSurvey.updatedAt },
