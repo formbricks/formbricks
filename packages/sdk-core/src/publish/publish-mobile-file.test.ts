@@ -91,9 +91,11 @@ describe("which build publishes", () => {
       .flatMap((plugin) => (plugin && typeof plugin === "object" && "name" in plugin ? [plugin.name] : []));
   };
 
+  // Each config load bundles vite.config.ts, about 2 s apiece on CI with coverage on: three of them
+  // ran past the default 5 s there.
   test("only the mobile build publishes the mobile file; the conformance and web builds never do", async () => {
     expect(await pluginNames("mobile")).toContain("sdk-core-publish-mobile-file");
     expect(await pluginNames("conformance")).not.toContain("sdk-core-publish-mobile-file");
     expect(await pluginNames("web")).not.toContain("sdk-core-publish-mobile-file");
-  });
+  }, 60_000);
 });
