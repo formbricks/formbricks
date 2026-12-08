@@ -74,8 +74,11 @@ export const CreateInviteLinkParametersCard = ({
   return (
     <InspectorCard
       title={t("workspace.workflows.create_invite_link_parameters")}
-      description={t("workspace.workflows.create_invite_link_parameters_description")}
-      footer={t("workspace.workflows.create_invite_link_parameters_footer")}>
+      info={{
+        label: t("workspace.workflows.create_invite_link_parameters_about"),
+        content: t("workspace.workflows.create_invite_link_parameters_footer"),
+      }}
+      description={t("workspace.workflows.create_invite_link_parameters_description")}>
       {fixedEmail ? (
         <p className="text-xs text-slate-500">
           {t("workspace.workflows.create_invite_link_parameters_fixed_email", {

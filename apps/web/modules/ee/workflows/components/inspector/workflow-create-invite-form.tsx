@@ -178,8 +178,11 @@ export const WorkflowCreateInviteForm = ({
 
       <InspectorCard
         title={t("workspace.workflows.create_invite_external_reference")}
-        description={t("workspace.workflows.create_invite_external_reference_description")}
-        footer={t("workspace.workflows.create_invite_external_reference_footer")}>
+        info={{
+          label: t("workspace.workflows.create_invite_external_reference_about"),
+          content: t("workspace.workflows.create_invite_external_reference_footer"),
+        }}
+        description={t("workspace.workflows.create_invite_external_reference_description")}>
         <WorkflowVariableInput
           value={config.externalReference}
           disabled={!isEditable}

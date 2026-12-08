@@ -21,8 +21,16 @@ export const CreateInviteVariablesCard = ({
   return (
     <InspectorCard
       title={t("workspace.workflows.create_invite_variables")}
+      info={{
+        label: t("workspace.workflows.create_invite_variables_about"),
+        content: (
+          <span className="flex flex-col gap-2">
+            <span>{t("workspace.workflows.create_invite_variables_help")}</span>
+            <span>{t("workspace.workflows.create_invite_variables_footer")}</span>
+          </span>
+        ),
+      }}
       description={t("workspace.workflows.create_invite_variables_description")}
-      footer={t("workspace.workflows.create_invite_variables_footer")}
       bodyClassName="gap-0 p-0">
       {getCreateInviteVariables(nodeId, t).map((variable) => (
         <div
@@ -39,9 +47,6 @@ export const CreateInviteVariablesCard = ({
           />
         </div>
       ))}
-      <p className="px-3 py-2 text-xs text-slate-500">
-        {t("workspace.workflows.create_invite_variables_help")}
-      </p>
     </InspectorCard>
   );
 };

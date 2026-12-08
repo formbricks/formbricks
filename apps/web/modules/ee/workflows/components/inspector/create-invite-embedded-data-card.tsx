@@ -27,17 +27,18 @@ export const CreateInviteEmbeddedDataCard = ({
   TCreateInviteCardProps & { embedded: { rows: TCreateInviteEmbeddedRow[]; hiddenCount: number } }
 >) => {
   const { t } = useTranslation();
-  const footer = [
-    t("workspace.workflows.create_invite_embedded_data_footer"),
+  // Which fields aren't listed depends on the survey, so it stays in view; the general rule is behind (i).
+  const footer =
     embedded.hiddenCount > 0
       ? t("workspace.workflows.create_invite_embedded_data_hidden", { count: embedded.hiddenCount })
-      : null,
-  ]
-    .filter(Boolean)
-    .join(" ");
+      : undefined;
   return (
     <InspectorCard
       title={t("workspace.workflows.create_invite_embedded_data")}
+      info={{
+        label: t("workspace.workflows.create_invite_embedded_data_about"),
+        content: t("workspace.workflows.create_invite_embedded_data_footer"),
+      }}
       description={t("workspace.workflows.create_invite_embedded_data_description")}
       footer={footer}>
       {embedded.rows.length === 0 ? (
