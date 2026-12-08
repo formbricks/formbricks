@@ -4673,6 +4673,13 @@ export const ZSurveyElementSummaryOpenText = z.object({
 export type TSurveyElementSummaryOpenText = z.infer<typeof ZSurveyElementSummaryOpenText>;
 
 /**
+ * ADR 0069: how many answers (values, ranked entries or matrix cells) match no option of a question
+ * that has no Other option, so the summary can say they exist and point to the export. Left out when
+ * there are none. They still count towards the totals and percentages.
+ */
+const ZSummaryUnmappedCount = z.number().int().positive().optional();
+
+/**
  * Option bases (ENG-6937). `shownCount`: how many of the respondents in the element's base were shown
  * the option (or matrix row), set only when that is fewer than all of them; percentages are over it.
  * `hidden`: the option is Hidden (retired on a live survey) and stays in results labelled so.
@@ -4690,6 +4697,7 @@ export const ZSurveyElementSummaryMultipleChoice = z.object({
   element: ZSurveyMultipleChoiceElement,
   responseCount: z.number(),
   selectionCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),
@@ -4927,6 +4935,7 @@ export const ZSurveyElementSummaryMatrix = z.object({
   type: z.literal(TSurveyElementTypeEnum.Matrix),
   element: ZSurveyMatrixElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   data: z.array(
     z.object({
       rowLabel: z.string(),
@@ -5001,6 +5010,7 @@ export const ZSurveyElementSummaryRanking = z.object({
   type: z.literal(TSurveyElementTypeEnum.Ranking),
   element: ZSurveyRankingElement,
   responseCount: z.number(),
+  unmappedCount: ZSummaryUnmappedCount,
   choices: z.array(
     z.object({
       value: z.string(),

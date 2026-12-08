@@ -35,6 +35,7 @@ import { V3ApiError, getV3ApiErrorMessage } from "@/modules/api/lib/v3-client";
 import type { TCustomCssValidationStatus } from "@/modules/custom-css/components/lib/validation";
 import { type TWorkspaceWithoutCustomCss } from "@/modules/custom-css/lib/types";
 import { createSegment } from "@/modules/ee/contacts/segments/lib/api-client";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { describeLockRefusal } from "@/modules/survey/editor/lib/code-messages";
 import {
   getSurveyToAutosave,
@@ -203,6 +204,8 @@ export const SurveyMenuBar = ({
 }: Readonly<SurveyMenuBarProps>) => {
   const workspaceBasePath = `/workspaces/${workspace.id}`;
   const { t } = useTranslation();
+  // ADR 0069: a save of a published survey carries the option texts the editor unlocked.
+  const { unlockedOptionTexts } = useOptionTextUnlocks();
   const router = useRouter();
   const [audiencePrompt, setAudiencePrompt] = useState(true);
   const [isConfirmDialogOpen, setConfirmDialogOpen] = useState(false);
@@ -343,6 +346,8 @@ export const SurveyMenuBar = ({
         isOpenedByCreative,
         isCustomCssBlocking: isCustomCssBlockingManualSave(customCssValidationStatus),
         locale,
+        // ADR 0069: an unlocked option text the server would refuse is marked on its input before the save.
+        publishedLock: { storedSurvey: survey, unlockedOptionTexts },
       },
       t
     );
@@ -581,7 +586,7 @@ export const SurveyMenuBar = ({
     // The same comparison the server made, rendered with the editor's translated explanations; the server's
     // own sentence (English, with internal IDs) is the fallback when this one finds nothing.
     const violations = [
-      ...getPublishedLockViolations(survey, localSurvey),
+      ...getPublishedLockViolations(survey, localSurvey, { unlockedOptionTexts }),
       // ENG-3944: the order of a date question is locked by responses, not by the status.
       ...(responseCount > 0 ? getDateFormatLockViolations(survey, localSurvey) : []),
     ];
@@ -648,7 +653,8 @@ export const SurveyMenuBar = ({
       // isSecondPublish is a transient save flag, not part of the survey — strip it so it
       // doesn't linger in editor state and get echoed back on the next update.
       const { isSecondPublish: _isSecondPublish, ...updatedSurvey } = await saveSurvey(
-        withPageDates({ ...surveyToSave, segment })
+        withPageDates({ ...surveyToSave, segment }),
+        unlockedOptionTexts
       );
 
       setIsSurveySaving(false);
@@ -716,7 +722,10 @@ export const SurveyMenuBar = ({
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
 
-      const publishResult = await saveSurvey(withPageDates({ ...localSurvey, status, segment }));
+      const publishResult = await saveSurvey(
+        withPageDates({ ...localSurvey, status, segment }),
+        unlockedOptionTexts
+      );
 
       // Publishing stays "in progress" until the editor unmounts: the summary page can take a while to
       // render for a large survey, and resetting here re-enabled Activate mid-navigation, inviting a
@@ -756,7 +765,7 @@ export const SurveyMenuBar = ({
       const segment = await handleSegmentUpdate();
       clearSurveyLocalStorage();
 
-      await saveSurvey(withPageDates({ ...localSurvey, status, segment }));
+      await saveSurvey(withPageDates({ ...localSurvey, status, segment }), unlockedOptionTexts);
 
       // Stays in progress until the editor unmounts, as in handleSurveyPublish.
       isSuccessfullySavedRef.current = true;

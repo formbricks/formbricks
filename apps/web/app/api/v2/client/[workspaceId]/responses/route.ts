@@ -3,7 +3,11 @@ import { logger } from "@formbricks/logger";
 import { type TIngestFlag } from "@formbricks/types/embedded-data-ingest";
 import { InvalidInputError, UniqueConstraintError } from "@formbricks/types/errors";
 import { TResponseWithQuotaFull } from "@formbricks/types/quota";
-import { isPlainRecord, pickAutoCapturedResponseMeta } from "@formbricks/types/responses";
+import {
+  type TResponseCoordinates,
+  isPlainRecord,
+  pickAutoCapturedResponseMeta,
+} from "@formbricks/types/responses";
 import { findRecentDuplicateResponse } from "@/app/api/client/[workspaceId]/responses/lib/duplicate-response";
 import { checkSurveyValidity } from "@/app/api/v2/client/[workspaceId]/responses/lib/utils";
 import { reportApiError } from "@/app/lib/api/api-error-reporter";
@@ -13,6 +17,7 @@ import { sendToPipeline } from "@/app/lib/pipelines";
 import { applyAnonymizePolicy } from "@/lib/response/anonymize";
 import { resolveResponseCountry } from "@/lib/response/country";
 import { applyIngestContractToResponseInput } from "@/lib/response/ingest";
+import { resolveResponseLocation } from "@/lib/response/location";
 import { getSurvey } from "@/lib/survey/service";
 import { getElementsFromBlocks } from "@/lib/survey/utils";
 import { getClientIpFromHeaders } from "@/lib/utils/client-ip";
@@ -154,12 +159,14 @@ const createResponseForRequest = async ({
   survey,
   responseInputData,
   country,
+  location,
   ingestFlags,
 }: {
   request: Request;
   survey: TResponseSurvey;
   responseInputData: TResponseInputV2;
   country: string | undefined;
+  location: TResponseCoordinates | undefined;
   ingestFlags: readonly TIngestFlag[];
 }): Promise<TResponseWithQuotaFull | Response> => {
   const userAgent = request.headers.get("user-agent") || undefined;
@@ -180,6 +187,7 @@ const createResponseForRequest = async ({
         os: agent.getOS().name,
       },
       country,
+      ...location,
       action: responseInputData?.meta?.action,
       // Only the creative's id comes from the client; the server checks it and stamps the name.
       ...(responseInputData.meta?.openedByCreativeId
@@ -250,6 +258,11 @@ export const POST = async (request: Request, context: Context): Promise<Response
 
   const { responseInputData } = validatedInput;
   const country = resolveResponseCountry(responseInputData.meta?.country, request.headers);
+  const location = resolveResponseLocation(
+    responseInputData.meta?.latitude,
+    responseInputData.meta?.longitude,
+    request.headers
+  );
 
   try {
     const contactsDisabledResponse = await getContactsDisabledResponse(
@@ -305,6 +318,7 @@ export const POST = async (request: Request, context: Context): Promise<Response
       survey,
       responseInputData,
       country,
+      location,
       ingestFlags: ingestResult.flags,
     });
     if (createdResponse instanceof Response) {

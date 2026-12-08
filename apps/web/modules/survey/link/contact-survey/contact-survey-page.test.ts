@@ -6,6 +6,7 @@ import { verifyContactSurveyToken } from "@/modules/ee/contacts/lib/contact-surv
 import { SurveyInactive } from "@/modules/survey/link/components/survey-inactive";
 import { renderSurvey } from "@/modules/survey/link/components/survey-renderer";
 import { getExistingContactResponse, getResponseBySingleUseId } from "@/modules/survey/link/lib/data";
+import { getLinkSurveyResponseCount } from "@/modules/survey/link/lib/response-count";
 import { getServableLinkSurvey } from "@/modules/survey/link/lib/servable-survey";
 import { getLinkSurveySingleUseAccess } from "@/modules/survey/link/lib/single-use-link";
 import { getWorkspaceContextForLinkSurvey } from "@/modules/survey/link/lib/workspace";
@@ -19,7 +20,7 @@ vi.mock("@formbricks/logger", () => ({ logger: { warn: vi.fn(), error: vi.fn() }
 vi.mock("@/lib/utils/locale", () => ({ findMatchingLocale: vi.fn(), getAcceptedLanguages: vi.fn() }));
 vi.mock("@/lingodotdev/server", () => ({ getTranslate: vi.fn() }));
 vi.mock("@/modules/ee/contacts/lib/contact-survey-link", () => ({ verifyContactSurveyToken: vi.fn() }));
-vi.mock("@/modules/survey/lib/response", () => ({ getResponseCountBySurveyId: vi.fn() }));
+vi.mock("@/modules/survey/link/lib/response-count", () => ({ getLinkSurveyResponseCount: vi.fn() }));
 vi.mock("@/modules/survey/link/components/survey-inactive", () => ({ SurveyInactive: vi.fn() }));
 vi.mock("@/modules/survey/link/components/survey-renderer", () => ({ renderSurvey: vi.fn() }));
 vi.mock("@/modules/survey/link/lib/data", () => ({
@@ -135,6 +136,37 @@ describe("ContactSurveyPage single-use response handoff", () => {
         singleUseResponse: { id: "contact-response-1", finished: false },
       })
     );
+  });
+
+  // ENG-3774: the count only depends on the survey, so it is read alongside the page's other reads
+  // instead of after them.
+  test("reads the response count in parallel with the page's other reads", async () => {
+    vi.mocked(getServableLinkSurvey).mockResolvedValue({
+      id: "survey-1",
+      status: "inProgress",
+      workspaceId: "workspace-1",
+      welcomeCard: { showResponseCount: true },
+    } as never);
+    vi.mocked(getLinkSurveySingleUseAccess).mockReturnValue({ allowed: true, singleUseId: undefined });
+    let releaseWorkspace: (value: never) => void = () => {};
+    vi.mocked(getWorkspaceContextForLinkSurvey).mockReturnValue(
+      new Promise((resolve) => {
+        releaseWorkspace = resolve;
+      })
+    );
+    vi.mocked(getLinkSurveyResponseCount).mockResolvedValue(42);
+
+    const page = ContactSurveyPage({
+      params: Promise.resolve({ jwt: "contact-token" }),
+      searchParams: Promise.resolve({}),
+    });
+    await vi.waitFor(() => expect(getWorkspaceContextForLinkSurvey).toHaveBeenCalled());
+
+    expect(getLinkSurveyResponseCount).toHaveBeenCalledWith("survey-1");
+
+    releaseWorkspace({ workspace: {} } as never);
+    await page;
+    expect(renderSurvey).toHaveBeenCalledWith(expect.objectContaining({ responseCount: 42 }));
   });
 });
 

@@ -96,6 +96,8 @@ export const createCacheKey = {
 
   // Response-related keys
   response: {
+    // ENG-3774: the welcome-card count on public link pages, cached for 60 s and never invalidated. A
+    // caller that needs the exact count must not read it from here.
     countBySurveyId: (surveyId: string): CacheKey => makeCacheKey("response", surveyId, "count"),
   },
 

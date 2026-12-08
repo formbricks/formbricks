@@ -1585,7 +1585,7 @@ export async function editV3SurveyBlocksResponse({
     });
   }
 
-  const { ops, expectedUpdatedAt } = parsed.data;
+  const { ops, expectedUpdatedAt, unlockedOptionTexts } = parsed.data;
 
   return runV3SurveyDocumentMutation({
     ...params,
@@ -1610,7 +1610,7 @@ export async function editV3SurveyBlocksResponse({
 
       return {
         ok: true,
-        input: { blocks: result.blocks },
+        input: { blocks: result.blocks, ...(unlockedOptionTexts ? { unlockedOptionTexts } : {}) },
         logFields: { ...result.summary, blockCount: result.blocks.length },
         remapInvalidParam: (param) => remapBlockInvalidParamPath(param, result.blockPathByIndex),
       };

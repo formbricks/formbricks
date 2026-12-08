@@ -19,6 +19,7 @@ import {
   createTranslationActionBatches,
   partitionTranslationFieldsByLength,
 } from "@/modules/ee/ai-translation/lib/translation-batches";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { Button } from "@/modules/ui/components/button";
 import {
   Dialog,
@@ -35,7 +36,7 @@ import {
   DropdownMenuTrigger,
 } from "@/modules/ui/components/dropdown-menu";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/modules/ui/components/tooltip";
-import { isTranslationPathLocked } from "../lib/published-translation-lock";
+import { getTranslationPathOption, isTranslationPathLocked } from "../lib/published-translation-lock";
 import { type TranslatableString } from "../lib/types";
 import {
   extractTranslatableStrings,
@@ -102,6 +103,7 @@ export const ManageTranslationsModal = ({
   aiUnavailableReason,
 }: ManageTranslationsModalProps) => {
   const { t } = useTranslation();
+  const { unlockedOptionTexts, unlockOptionText } = useOptionTextUnlocks();
 
   const strings = useMemo(() => extractTranslatableStrings(localSurvey, t), [localSurvey, t]);
 
@@ -373,7 +375,17 @@ export const ManageTranslationsModal = ({
                   localSurvey={mergedSurvey}
                   languageCode={languageCode}
                   disabled={translatingPaths.has(s.path)}
-                  locked={isTranslationPathLocked(localSurvey, persistedSurvey, s.path, languageCode)}
+                  locked={isTranslationPathLocked(
+                    localSurvey,
+                    persistedSurvey,
+                    s.path,
+                    languageCode,
+                    unlockedOptionTexts
+                  )}
+                  onUnlock={() => {
+                    const option = getTranslationPathOption(localSurvey, s.path, languageCode);
+                    if (option) unlockOptionText(option);
+                  }}
                 />
               ))}
             </tbody>

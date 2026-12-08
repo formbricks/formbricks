@@ -205,11 +205,19 @@ overrides:
   # GHSA-g3hv-75wg-m249 (ENG-6986): 7.0.0-11.0.0 also vulnerable, patched in 11.0.1, so this moves to 11.0.8 (11.0.9 is still inside the release cooldown)
   # (same `minimatch`/`Minimatch` exports and engines as 10). load-bearing: archiver>readdir-glob@3 (runtime,
   # apps/web, ^10.0.0) and eslint-plugin-sonarjs (dev).
-  minimatch@10: 11.0.8
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): a `__proto__` key in minimatch's options poisons the shared
+  # matcher cache for every later caller of the same pattern; covers 11.0.6-11.0.9 (11.0.8 included) and is patched
+  # in 11.0.10, the lowest version that closes it and every advisory above (raises the pin from 11.0.8).
+  minimatch@10: 11.0.10
   # GHSA-g3hv-75wg-m249 (#986) + ENG-7706 / GHSA-c859-jr93-m5j4 (Dependabot #1024): minimatch 7.x-11.0.7 is vulnerable and
   # the 9.x line has no patch, so the 9.x copy moves to 11.0.8 as well (same exports as above; node `20 || >=22`).
   # load-bearing: @trivago/prettier-plugin-sort-imports and @vue/language-core (both dev) resolve 9.0.9.
-  minimatch@9: 11.0.8
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): raised from 11.0.8 to 11.0.10 with the 10.x entry above.
+  minimatch@9: 11.0.10
+  # ENG-7824 / GHSA-3924-r96c-gp9w (Dependabot #1050): the same cache-poisoning advisory covers 11.0.6-11.0.9;
+  # patched in 11.0.10 (same major, so no API change). Scoped to 11 so 3.x/5.x copies stay with their consumers.
+  # load-bearing: glob 14.0.6 (the glob@10/@13 overrides and the workspace catalog) asks for ^11 and resolves 11.0.9.
+  minimatch@11: 11.0.10
   # GHSA-r28c-9q8g-f849 and GHSA-fxqj-rqcc-2cmp: postcss path traversal and parser
   # denial-of-service findings are patched in 8.5.23.
   # load-bearing: next pins 8.4.31 and @tailwindcss/postcss pins 8.5.15.
@@ -249,6 +257,11 @@ overrides:
   ws@8: 8.23.0
   # load-bearing: simple-websocket (via @redocly/cli) resolves 7.5.11.
   ws@7: 7.5.14
+  # ENG-7821 / GHSA-c8pq-854x-25q2 (CVE-2026-144306, Dependabot #1053): Engine.IO buffers a chunked polling POST
+  # without bound, so many tiny chunks exhaust memory; covers <6.6.13 and is patched in 6.6.13, the lowest fixed
+  # version (inside socket.io's `~6.6.0`). Like ws above, only react-email's `email dev` preview server runs it.
+  # load-bearing: socket.io 4.8.2 (via react-email in @formbricks/email) resolves 6.6.12.
+  engine.io: 6.6.13
   # Dependabot security batch (transitive-only; direct deps vite/ua-parser-js bumped in package.json).
   # ENG-1355 / GHSA-8988-4f7v-96qf (<2.8.0). Raised to 2.11.0 with ENG-7229 because sdk-node 0.222.0 pins core
   # 2.11.0 exactly; 2.8.0 would downgrade it. load-bearing: the 0.208.0/0.211.0/0.212.0 exporter lines resolve 2.2.0–2.7.1.

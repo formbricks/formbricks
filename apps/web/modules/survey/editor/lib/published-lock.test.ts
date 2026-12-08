@@ -119,6 +119,22 @@ describe("getElementLock", () => {
       );
     }
   });
+
+  test("an option text the editor unlocked is open, and the server accepts its new text (ADR 0069)", () => {
+    const stored = survey("inProgress", [element()]);
+    const unlockedOptionTexts = [
+      { elementId: "q-one", list: "choices" as const, optionId: "a", language: "default" },
+    ];
+    const lock = getElementLock(stored, "q-one", unlockedOptionTexts);
+
+    expect(lock.isOptionTextLocked("choices", "a", "default")).toBe(false);
+    expect(lock.isOptionTextLocked("choices", "b", "default")).toBe(true);
+
+    const renamed = survey("inProgress", [
+      element({ choices: [choice("a", "Apricot", "1"), ...element().choices.slice(1)] }),
+    ]);
+    expect(getPublishedLockViolations(stored, renamed, { unlockedOptionTexts })).toEqual([]);
+  });
 });
 
 describe("isDateFormatLocked", () => {
