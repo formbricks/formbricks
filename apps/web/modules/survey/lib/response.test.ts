@@ -108,9 +108,8 @@ describe("getResponseCountsBySurveyId", () => {
   });
 
   const mockGroups = (groups: { finished: boolean; _count: { _all: number } }[]) =>
-    vi
-      .mocked(prisma.response.groupBy)
-      .mockResolvedValue(groups as unknown as Awaited<ReturnType<typeof prisma.response.groupBy>>);
+    // The grouped row holds only `finished` and `_count`, which the mock's full-row signature cannot model.
+    vi.mocked(prisma.response.groupBy).mockResolvedValue(groups as never);
 
   test("reads the total and the finished count in one grouped query", async () => {
     mockGroups([
@@ -154,5 +153,14 @@ describe("getResponseCountsBySurveyId", () => {
     );
 
     await expect(getResponseCountsBySurveyId(surveyId)).rejects.toThrow(DatabaseError);
+  });
+});
+
+describe("getResponseCountsBySurveyId errors", () => {
+  test("passes an unknown error through unchanged", async () => {
+    const genericError = new Error("Test Generic Error");
+    vi.mocked(prisma.response.groupBy).mockRejectedValue(genericError);
+
+    await expect(getResponseCountsBySurveyId(surveyId)).rejects.toThrow(genericError);
   });
 });

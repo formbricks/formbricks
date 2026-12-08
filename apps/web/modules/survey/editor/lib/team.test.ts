@@ -14,10 +14,10 @@ vi.mock("@formbricks/database", () => ({
   },
 }));
 
+// The query selects only email and name; the mock's signature models the whole user row, which a
+// partial mock cannot narrow, so the fixture goes in as `never` like the repo's other select mocks.
 const mockUsers = (users: TFollowUpEmailToUser[]) =>
-  vi
-    .mocked(prisma.user.findMany)
-    .mockResolvedValue(users as unknown as Awaited<ReturnType<typeof prisma.user.findMany>>);
+  vi.mocked(prisma.user.findMany).mockResolvedValue(users as never);
 
 describe("getTeamMemberDetails", () => {
   beforeEach(() => {
@@ -73,8 +73,8 @@ describe("getTeamMemberDetails", () => {
   });
 
   test("keeps users without a name", async () => {
-    // A user without a name, which the type does not allow but the database can hold
-    mockUsers([{ email: "user1@example.com", name: null as unknown as string }]);
+    // A user without a name, which the follow-up type does not allow but the database can hold
+    vi.mocked(prisma.user.findMany).mockResolvedValue([{ email: "user1@example.com", name: null }] as never);
 
     const result = await getTeamMemberDetails(["team1"]);
     expect(result).toEqual([{ email: "user1@example.com", name: null }]);

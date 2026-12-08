@@ -93,10 +93,93 @@ export const SurveyEditorPage = async (props: {
     return notFound();
   }
 
-  // ENG-3793: everything below depends only on the route and the auth context, so it is read in one
-  // round rather than in dependent stages. The organization comes from the auth context, which loaded
-  // it for the workspace, so the editor no longer re-reads it (or its billing) to prove it exists.
+  // ENG-3793: every read below starts at once. Each waits only for what it actually needs (a few for
+  // the survey or an entitlement), not for an earlier stage. The organization comes from the auth
+  // context, which loaded it for the workspace, so the editor no longer re-reads it (or its billing).
   const organizationId = organization.id;
+  const userId = session.user.id;
+
+  const surveyPromise = getSurvey(params.surveyId);
+  const workspaceWithTeamIdsPromise = getWorkspaceWithTeamIds(params.workspaceId);
+  const surveyBrandKitPromise = getSurveyBrandKit(params.surveyId);
+  const isSurveyFollowUpsAllowedPromise = getSurveyFollowUpsPermission(organizationId);
+  const isQuotasAllowedPromise = getIsQuotasEnabled(organizationId);
+  // Drives the Follow-ups deprecation: the tab only survives where Workflows cannot replace it.
+  const isWorkflowsAllowedPromise = getIsWorkflowsEnabled(organizationId);
+  const isCustomCssPlanAllowedPromise = getCustomCssPlanAllowed(organizationId);
+
+  const editorDataPromise = Promise.all([
+    surveyPromise,
+    workspaceWithTeamIdsPromise,
+    getActionClasses(workspace.id),
+    getContactAttributeKeys(workspace.id),
+    getResponseCountsBySurveyId(params.surveyId),
+    // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
+    getUserVisibleSurveyWhere(userId, organizationId).then((where) => getSegments(workspace.id, where)),
+    getWorkspaceContactDirectoryId(workspace.id),
+    getOtherDirectorySegmentId(params.surveyId),
+    getWorkspaceLanguages(workspace.id),
+    isQuotasAllowedPromise.then((isAllowed) => (isAllowed ? getQuotas(params.surveyId) : [])),
+    // getSurveyAuth has proven the survey belongs to this workspace.
+    getSurveyLinkedCreatives({ surveyId: params.surveyId, workspaceId: workspace.id }),
+  ]);
+
+  const entitlementsPromise = Promise.all([
+    isSurveyFollowUpsAllowedPromise,
+    getIsSpamProtectionEnabled(organizationId),
+    isQuotasAllowedPromise,
+    getExternalUrlsPermission(organizationId),
+    getIsContactsEnabled(organizationId),
+    isWorkflowsAllowedPromise,
+    // The Styling tab links owners and managers to the kit's editor.
+    canManageBrandKits({ type: "user", id: userId }, organizationId),
+  ]);
+
+  const viewerDataPromise = Promise.all([
+    getUserLocale(userId),
+    getUserEmail(userId),
+    getSurveyDataRetentionContext(organization, userId),
+    surveyPromise.then((loadedSurvey) => getSurveyVisibilityViewer(loadedSurvey, userId, organizationId)),
+    // The recipient picker lives in the Follow-ups tab, so its team members load only with the tab.
+    Promise.all([
+      surveyPromise,
+      workspaceWithTeamIdsPromise,
+      isSurveyFollowUpsAllowedPromise,
+      isWorkflowsAllowedPromise,
+    ]).then(([loadedSurvey, loadedWorkspace, followUpsAllowed, workflowsAllowed]) =>
+      getFollowUpTeamMemberDetails({
+        teamIds: loadedWorkspace?.teamIds ?? [],
+        followUpCount: loadedSurvey.followUps.length,
+        isSurveyFollowUpsAllowed: followUpsAllowed,
+        isWorkflowsAllowed: workflowsAllowed,
+      })
+    ),
+    // The kit's CSS (source, compiled output and the previous revision) stays on the server; the editor
+    // gets only what the Custom CSS card shows. It is the CSS of the kit the survey is saved with (ENG-7663).
+    Promise.all([
+      surveyPromise,
+      workspaceWithTeamIdsPromise,
+      surveyBrandKitPromise,
+      isCustomCssPlanAllowedPromise,
+    ]).then(
+      async ([loadedSurvey, loadedWorkspace, { customCss: storedKitCustomCss, ...kit }, planAllowed]) => ({
+        brandKit: kit,
+        customCssEditor: await getSurveyCustomCssEditorConfig({
+          storedWorkspaceCustomCss: storedKitCustomCss,
+          survey: loadedSurvey,
+          workspaceHeadScripts: loadedWorkspace?.customHeadScripts ?? null,
+          organizationId,
+          planAllowed,
+        }),
+      })
+    ),
+  ]);
+
+  const [editorData, entitlements, viewerData] = await Promise.all([
+    editorDataPromise,
+    entitlementsPromise,
+    viewerDataPromise,
+  ]);
   const [
     survey,
     workspaceWithTeamIds,
@@ -106,91 +189,38 @@ export const SurveyEditorPage = async (props: {
     segments,
     contactDirectoryId,
     otherDirectorySegmentId,
-    surveyBrandKit,
-    locale,
-    userEmail,
     workspaceLanguages,
+    quotas,
+    linkedCreatives,
+  ] = editorData;
+  const [
     isSurveyFollowUpsAllowed,
     isSpamProtectionAllowed,
     isQuotasAllowed,
     isExternalUrlsAllowed,
     isUserTargetingAllowed,
     isWorkflowsAllowed,
-    isCustomCssPlanAllowed,
     canEditBrandKits,
-  ] = await Promise.all([
-    getSurvey(params.surveyId),
-    getWorkspaceWithTeamIds(params.workspaceId),
-    getActionClasses(workspace.id),
-    getContactAttributeKeys(workspace.id),
-    getResponseCountsBySurveyId(params.surveyId),
-    // ENG-3282: segments reach the browser, so their survey references name only surveys this viewer sees.
-    getUserVisibleSurveyWhere(session.user.id, organizationId).then((where) =>
-      getSegments(workspace.id, where)
-    ),
-    getWorkspaceContactDirectoryId(workspace.id),
-    getOtherDirectorySegmentId(params.surveyId),
-    // ENG-7663: the Styling tab, the preview and the inherited CSS start from the survey's own kit.
-    getSurveyBrandKit(params.surveyId),
-    getUserLocale(session.user.id),
-    getUserEmail(session.user.id),
-    getWorkspaceLanguages(workspace.id),
-    getSurveyFollowUpsPermission(organizationId),
-    getIsSpamProtectionEnabled(organizationId),
-    getIsQuotasEnabled(organizationId),
-    getExternalUrlsPermission(organizationId),
-    getIsContactsEnabled(organizationId),
-    // Drives the Follow-ups deprecation: the tab only survives where Workflows cannot replace it.
-    getIsWorkflowsEnabled(organizationId),
-    getCustomCssPlanAllowed(organizationId),
-    // The Styling tab links owners and managers to the kit's editor.
-    canManageBrandKits({ type: "user", id: session.user.id }, organizationId),
-  ]);
+  ] = entitlements;
+  const [
+    locale,
+    userEmail,
+    dataRetention,
+    { surveyVisibilityGate, visibility, surveyAccess, ownerName },
+    teamMemberDetails,
+    { brandKit, customCssEditor },
+  ] = viewerData;
 
-  if (!workspaceWithTeamIds) {
+  if (!workspaceWithTeamIds || !survey) {
     return notFound();
   }
 
-  if (!survey) {
-    return notFound();
-  }
-
-  if (!actionClasses || !contactAttributeKeys || !workspaceWithTeamIds || !userEmail) {
+  if (!actionClasses || !contactAttributeKeys || !userEmail) {
     return <ErrorComponent />;
   }
 
   const isCxMode = searchParams.mode === "cx";
   const publicDomain = getPublicDomain();
-  const [
-    { surveyVisibilityGate, visibility, surveyAccess, ownerName },
-    dataRetention,
-    linkedCreatives,
-    quotas,
-    teamMemberDetails,
-  ] = await Promise.all([
-    getSurveyVisibilityViewer(survey, session.user.id, workspaceWithTeamIds.organizationId),
-    getSurveyDataRetentionContext(organization, session.user.id),
-    getSurveyLinkedCreatives({ surveyId: survey.id, workspaceId: survey.workspaceId }),
-    isQuotasAllowed ? getQuotas(survey.id) : [],
-    // The recipient picker lives in the Follow-ups tab, so its team members load only with the tab.
-    getFollowUpTeamMemberDetails({
-      teamIds: workspaceWithTeamIds.teamIds,
-      followUpCount: survey.followUps.length,
-      isSurveyFollowUpsAllowed,
-      isWorkflowsAllowed,
-    }),
-  ]);
-
-  // The kit's CSS (source, compiled output and the previous revision) stays on the server; the editor gets
-  // only what the Custom CSS card shows. It is the CSS of the kit the survey is saved with (ENG-7663).
-  const { customCss: storedKitCustomCss, ...brandKit } = surveyBrandKit;
-  const customCssEditor = await getSurveyCustomCssEditorConfig({
-    storedWorkspaceCustomCss: storedKitCustomCss,
-    survey,
-    workspaceHeadScripts: workspaceWithTeamIds.customHeadScripts,
-    organizationId: workspaceWithTeamIds.organizationId,
-    planAllowed: isCustomCssPlanAllowed,
-  });
 
   return (
     <SurveyEditor

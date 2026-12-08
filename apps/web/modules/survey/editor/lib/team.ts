@@ -1,7 +1,10 @@
 import { cache as reactCache } from "react";
 import { prisma } from "@formbricks/database";
 import { TFollowUpEmailToUser } from "@/modules/survey/editor/types/survey-follow-up";
-import { shouldShowFollowUpsTab } from "@/modules/survey/follow-ups/lib/deprecation";
+import {
+  type FollowUpsTabVisibilityInput,
+  shouldShowFollowUpsTab,
+} from "@/modules/survey/follow-ups/lib/deprecation";
 
 /** The members of the given teams, once per email, read in a single query whatever the team count. */
 export const getTeamMemberDetails = reactCache(async (teamIds: string[]): Promise<TFollowUpEmailToUser[]> => {
@@ -24,16 +27,9 @@ export const getTeamMemberDetails = reactCache(async (teamIds: string[]): Promis
  */
 export const getFollowUpTeamMemberDetails = async ({
   teamIds,
-  followUpCount,
-  isSurveyFollowUpsAllowed,
-  isWorkflowsAllowed,
-}: {
-  teamIds: string[];
-  followUpCount: number;
-  isSurveyFollowUpsAllowed: boolean;
-  isWorkflowsAllowed: boolean;
-}): Promise<TFollowUpEmailToUser[]> => {
-  if (!shouldShowFollowUpsTab({ followUpCount, isSurveyFollowUpsAllowed, isWorkflowsAllowed })) {
+  ...tabVisibility
+}: FollowUpsTabVisibilityInput & { teamIds: string[] }): Promise<TFollowUpEmailToUser[]> => {
+  if (!shouldShowFollowUpsTab(tabVisibility)) {
     return [];
   }
 
