@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { getStepOutputRecallGroups } from "./email-body-recall";
+import { getStepOutputRecallGroups, getSurveyInfoRecallGroup } from "./email-body-recall";
 import type { TWorkflowVariableGroup } from "./variable-picker";
 
 const t = ((key: string) => (key === "workspace.workflows.create_invite" ? "Create invite" : key)) as never;
@@ -40,5 +40,40 @@ describe("getStepOutputRecallGroups", () => {
 
   test("offers nothing when no earlier step gives a value", () => {
     expect(getStepOutputRecallGroups([], t)).toEqual([]);
+  });
+});
+
+describe("getSurveyInfoRecallGroup", () => {
+  const surveyInfo = (names: string[]): TWorkflowVariableGroup => ({
+    kind: "response",
+    section: "surveyInfo",
+    options: names.map((name) => ({
+      path: `response.${name}`,
+      label: name,
+      typeHint: "text",
+      isPickable: true,
+    })),
+  });
+
+  test("offers the values the survey recall picker leaves out: server-only and Workflows-only ones", () => {
+    const groups = [
+      surveyInfo(["responseId", "responseLink", "country", "durationSeconds", "url", "utmSource"]),
+    ];
+
+    expect(getSurveyInfoRecallGroup(groups, t)).toEqual([
+      {
+        label: "workspace.surveys.edit.flow.survey_info",
+        options: [
+          { id: "response.responseId", label: "responseId", type: "variable" },
+          { id: "response.responseLink", label: "responseLink", type: "variable" },
+          { id: "response.country", label: "country", type: "variable" },
+          { id: "response.durationSeconds", label: "durationSeconds", type: "variable" },
+        ],
+      },
+    ]);
+  });
+
+  test("adds no group when there is no Survey info, as for a Webhook or Schedule trigger", () => {
+    expect(getSurveyInfoRecallGroup([], t)).toEqual([]);
   });
 });
