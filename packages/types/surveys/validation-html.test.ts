@@ -53,6 +53,13 @@ describe("getTextContent", () => {
     expect(getTextContent("1 < 2")).toBe("1 < 2");
   });
 
+  test("falls back to the trimmed string when text extraction throws", () => {
+    // node-html-parser parses this, but its recursive `textContent` overflows the stack.
+    const deeplyNested = ` ${"<b>".repeat(5000)}x${"</b>".repeat(5000)} `;
+
+    expect(getTextContent(deeplyNested)).toBe(deeplyNested.trim());
+  });
+
   test("does not parse a plain-text label", () => {
     getTextContent("What is your name?");
 

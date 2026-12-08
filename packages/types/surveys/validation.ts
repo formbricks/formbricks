@@ -58,7 +58,12 @@ export const getTextContent = (str: string): string => {
   const root = parseHtml(str);
   if (root === null || !hasElementNode(root)) return str.trim();
 
-  return root.textContent.trim();
+  try {
+    return root.textContent.trim();
+  } catch {
+    // Deeply nested markup overflows the parser's recursive `textContent`; treat it as plain text.
+    return str.trim();
+  }
 };
 
 // Defined in `link-survey-params` so the link page can read them without this module's HTML parser.
