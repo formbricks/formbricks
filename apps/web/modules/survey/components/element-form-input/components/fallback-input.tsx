@@ -58,10 +58,12 @@ export const FallbackInput = ({
       </PopoverTrigger>
 
       <PopoverContent
-        className="w-auto border border-slate-300 bg-slate-50 p-3 text-xs shadow-lg"
+        // Never taller than the room the screen has: the title and the button stay, the fields scroll.
+        className="flex max-h-[var(--radix-popover-content-available-height)] w-auto flex-col border border-slate-300 bg-slate-50 p-3 text-xs shadow-lg"
         align="start"
         side="bottom"
         sideOffset={4}
+        collisionPadding={8}
         // Closes on a click outside or Escape, never on focus leaving: the recall picker that opens
         // this popover hands focus back to the editor as it closes, which would close it at once.
         onFocusOutside={(event) => event.preventDefault()}
@@ -71,13 +73,14 @@ export const FallbackInput = ({
             (focusItemId ? document.getElementById(`fallback-${focusItemId}`) : null) ?? lastInputRef.current
           )
         }>
-        <p className="font-medium">
+        <p className="shrink-0 font-medium">
           {isOptional
             ? t("workspace.surveys.edit.add_fallback_placeholder_optional")
             : t("workspace.surveys.edit.add_fallback_placeholder")}
         </p>
 
-        <div className="mt-2 space-y-3">
+        {/* `-mx-1 px-1` keeps the inputs' focus rings inside the scrolling box. */}
+        <div className="-mx-1 mt-2 min-h-0 flex-1 space-y-3 overflow-y-auto px-1 pb-1">
           {filteredRecallItems.map((recallItem, idx) => {
             if (!recallItem) return null;
             const inputId = `fallback-${recallItem.id}`;
@@ -114,7 +117,7 @@ export const FallbackInput = ({
           })}
         </div>
 
-        <div className="flex w-full justify-end">
+        <div className="flex w-full shrink-0 justify-end">
           <Button
             className="mt-2 h-9"
             disabled={containsEmptyFallback()}
