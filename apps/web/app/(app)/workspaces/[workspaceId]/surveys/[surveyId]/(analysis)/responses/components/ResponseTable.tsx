@@ -2,7 +2,7 @@
 
 import { arrayMove } from "@dnd-kit/sortable";
 import { VisibilityState, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { useEffect, useMemo, useState } from "react";
+import { startTransition, useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TResponseTableData, TResponseWithQuotas } from "@formbricks/types/responses";
@@ -46,8 +46,6 @@ interface ResponseTableProps {
   locale: TUserLocale;
   isQuotasAllowed: boolean;
   quotas: TSurveyQuota[];
-  selectedResponseId: string | null;
-  setSelectedResponseId: (id: string | null) => void;
   toolbar: TResponseToolbarState;
   /** Marking and restoring Low quality, wired to the page's list. */
   outcomeActions: TOutcomeActions;
@@ -78,8 +76,6 @@ export const ResponseTable = ({
   locale,
   isQuotasAllowed,
   quotas,
-  selectedResponseId,
-  setSelectedResponseId,
   toolbar,
   outcomeActions,
 
@@ -88,6 +84,12 @@ export const ResponseTable = ({
   const { t } = useTranslation();
   const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
   const [rowSelection, setRowSelection] = useState({});
+  // The opened response lives here rather than in ResponseDataView, so opening one re-renders only
+  // this table and its modal, not the parent that maps the loaded responses into rows.
+  const [selectedResponseId, setSelectedResponseIdState] = useState<string | null>(null);
+  const setSelectedResponseId = useCallback((id: string | null) => {
+    startTransition(() => setSelectedResponseIdState(id));
+  }, []);
   const selectedResponse = responses?.find((response) => response.id === selectedResponseId) ?? null;
   const [isExpanded, setIsExpanded] = useState<boolean | null>(null);
   // Set while the Export modal is open for a selection of rows.

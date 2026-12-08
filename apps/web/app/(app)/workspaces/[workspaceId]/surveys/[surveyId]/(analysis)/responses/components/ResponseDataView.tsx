@@ -49,11 +49,12 @@ export const ResponseDataView: React.FC<Readonly<ResponseDataViewProps>> = ({
   isOpenedByCreatives,
   outcomeActions,
 }) => {
-  const [selectedResponseId, setSelectedResponseId] = React.useState<string | null>(null);
-  const setSelectedResponseIdTransition = React.useCallback((id: string | null) => {
-    React.startTransition(() => setSelectedResponseId(id));
-  }, []);
-  const data = mapResponsesToTableData(responses, survey, locale);
+  // Rebuilt only when the loaded responses or the survey change, so the table's row model stays put
+  // while a response is opened or the modal moves next/back.
+  const data = React.useMemo(
+    () => mapResponsesToTableData(responses, survey, locale),
+    [responses, survey, locale]
+  );
 
   return (
     <div className="w-full">
@@ -73,8 +74,6 @@ export const ResponseDataView: React.FC<Readonly<ResponseDataViewProps>> = ({
         isQuotasAllowed={isQuotasAllowed}
         quotas={quotas}
         toolbar={toolbar}
-        selectedResponseId={selectedResponseId}
-        setSelectedResponseId={setSelectedResponseIdTransition}
         isOpenedByCreatives={isOpenedByCreatives}
         outcomeActions={outcomeActions}
       />

@@ -6,6 +6,7 @@ import {
   TResponseVariables,
   TResponseWithQuotas,
 } from "@formbricks/types/responses";
+import { TSurveyElement } from "@formbricks/types/surveys/elements";
 import { TSurvey } from "@formbricks/types/surveys/types";
 import { TUserLocale } from "@formbricks/types/user";
 import { getReservedColumnValues } from "@/app/(app)/workspaces/[workspaceId]/surveys/[surveyId]/(analysis)/responses/lib/utils";
@@ -32,10 +33,18 @@ const formatContactInfoData = (responseValue: TResponseDataValue): Record<string
   return formatArrayToRecord(responseValue, contactInfoKeys);
 };
 
-const extractResponseData = (response: TResponseWithQuotas, survey: TSurvey): TResponseData => {
-  const responseData: TResponseData = {};
+/** What every row needs from the survey, derived once per mapping instead of once per response. */
+interface TSurveyColumnSources {
+  elements: TSurveyElement[];
+  ingestedStorageKeys: string[];
+  computedStorageKeys: string[];
+}
 
-  const elements = getElementsFromBlocks(survey.blocks);
+const extractResponseData = (
+  response: TResponseWithQuotas,
+  { elements, ingestedStorageKeys }: TSurveyColumnSources
+): TResponseData => {
+  const responseData: TResponseData = {};
 
   for (const element of elements) {
     const responseValue = response.data[element.id];
@@ -56,7 +65,7 @@ const extractResponseData = (response: TResponseWithQuotas, survey: TSurvey): TR
     }
   }
 
-  for (const fieldId of getIngestedStorageKeys(survey)) {
+  for (const fieldId of ingestedStorageKeys) {
     responseData[fieldId] = response.data[fieldId];
   }
 
@@ -68,16 +77,22 @@ export const mapResponsesToTableData = (
   survey: TSurvey,
   locale: TUserLocale
 ): TResponseTableData[] => {
+  const sources: TSurveyColumnSources = {
+    elements: getElementsFromBlocks(survey.blocks),
+    ingestedStorageKeys: getIngestedStorageKeys(survey),
+    computedStorageKeys: getComputedEmbeddedFields(survey).map(({ link }) => link.storageKey),
+  };
+
   return responses.map((response) => ({
-    responseData: extractResponseData(response, survey),
+    responseData: extractResponseData(response, sources),
     createdAt: response.createdAt,
     status: response.finished ? "complete" : "notCompleted",
     responseId: response.id,
     singleUseId: response.singleUseId,
     tags: response.tags,
     // The raw slot, uncoerced: a response predating a field has no key and the cell stays empty.
-    variables: getComputedEmbeddedFields(survey).reduce((acc, { link }) => {
-      return Object.assign(acc, { [link.storageKey]: response.variables[link.storageKey] });
+    variables: sources.computedStorageKeys.reduce((acc, storageKey) => {
+      return Object.assign(acc, { [storageKey]: response.variables[storageKey] });
     }, {} as TResponseVariables),
     verifiedEmail: typeof response.data["verifiedEmail"] === "string" ? response.data["verifiedEmail"] : "",
     language: response.language,
