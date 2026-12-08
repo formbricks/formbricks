@@ -146,10 +146,11 @@ repository:
           release: true
         results: {}
         comment: |
-          .github/workflows/docker-security-scan.yml scans the published images daily and each release image
-          by digest, and uploads the results to GitHub code scanning. .github/workflows/container-security.yml
-          scans the images the Compose files and Helm charts reference, daily. .github/workflows/cube-image.yml
-          gates changes to the bundled Cube image on a scan.
+          .github/workflows/docker-security-scan.yml scans the image tagged latest and the Cube image the
+          Helm chart installs daily, and each new release image by digest when it is built; it uploads the
+          results to GitHub code scanning. Older release images are not rescanned.
+          .github/workflows/container-security.yml scans the images the Compose files and Helm charts
+          reference, daily. .github/workflows/cube-image.yml gates changes to the bundled Cube image on a scan.
       - name: OpenSSF Scorecard
         type: other
         rulesets:
