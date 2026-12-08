@@ -19,6 +19,7 @@ import { TContactAttributeKey } from "@formbricks/types/contact-attribute-key";
 import { TSurveyQuota } from "@formbricks/types/quota";
 import { TSegment } from "@formbricks/types/segment";
 import type { TSurveyBlockLogic } from "@formbricks/types/surveys/blocks";
+import type { TUnlockedOptionText } from "@formbricks/types/surveys/published-lock";
 import {
   TSurvey,
   TSurveyEditorTabs,
@@ -61,6 +62,10 @@ import { ElementsView } from "@/modules/survey/editor/components/elements-view";
 import { EMBEDDED_DATA_CARD_ID } from "@/modules/survey/editor/components/embedded-data-card";
 import { FlowView } from "@/modules/survey/editor/components/flow-view";
 import { LoadingSkeleton } from "@/modules/survey/editor/components/loading-skeleton";
+import {
+  OptionTextUnlocksProvider,
+  type TOptionTextUnlocks,
+} from "@/modules/survey/editor/components/option-text-unlocks-context";
 import { SettingsView } from "@/modules/survey/editor/components/settings-view";
 import { StylingView } from "@/modules/survey/editor/components/styling-view";
 import { SurveyEditorTabs } from "@/modules/survey/editor/components/survey-editor-tabs";
@@ -172,6 +177,20 @@ interface SurveyEditorProps {
   canEditBrandKits: boolean;
 }
 
+const withUnlockedOptionText = (
+  current: TUnlockedOptionText[],
+  unlocked: TUnlockedOptionText
+): TUnlockedOptionText[] =>
+  current.some(
+    (entry) =>
+      entry.elementId === unlocked.elementId &&
+      entry.list === unlocked.list &&
+      entry.optionId === unlocked.optionId &&
+      entry.language === unlocked.language
+  )
+    ? current
+    : [...current, unlocked];
+
 export const SurveyEditor = ({
   survey,
   workspace,
@@ -251,6 +270,16 @@ export const SurveyEditor = ({
   // Fields cards edit it and every editor surface reads it — so it must arrive here exactly as the
   // server sent it and be sent back the same way, which is also what keeps that comparison honest.
   const [localSurvey, setLocalSurvey] = useState<TSurvey | null>(() => structuredClone(survey));
+  // ADR 0069: option texts unlocked on a published survey stay unlocked until the editor reloads.
+  const [unlockedOptionTexts, setUnlockedOptionTexts] = useState<TUnlockedOptionText[]>([]);
+  const optionTextUnlocks = useMemo<TOptionTextUnlocks>(
+    () => ({
+      unlockedOptionTexts,
+      unlockOptionText: (unlocked) =>
+        setUnlockedOptionTexts((current) => withUnlockedOptionText(current, unlocked)),
+    }),
+    [unlockedOptionTexts]
+  );
   // Only the preview trails; the editor panes keep reading `localSurvey` so input stays immediate.
   const debouncedPreviewSurvey = useDebouncedValue(localSurvey, PREVIEW_DEBOUNCE_MS);
   const { t, i18n } = useTranslation();
@@ -828,5 +857,9 @@ export const SurveyEditor = ({
     </div>
   );
 
-  return <EditorIssuesProvider value={issues}>{editor}</EditorIssuesProvider>;
+  return (
+    <EditorIssuesProvider value={issues}>
+      <OptionTextUnlocksProvider value={optionTextUnlocks}>{editor}</OptionTextUnlocksProvider>
+    </EditorIssuesProvider>
+  );
 };

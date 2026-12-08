@@ -21,6 +21,7 @@ import {
   OptionHideButton,
   type TSetOptionHidden,
 } from "@/modules/survey/editor/components/option-hide-button";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
@@ -70,6 +71,7 @@ export const ElementOptionChoice = ({
   onSetOptionHidden,
 }: ChoiceProps) => {
   const { t } = useTranslation();
+  const { unlockOptionText } = useOptionTextUnlocks();
   const isSpecialChoice = choice.id === "other" || choice.id === "none";
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: choice.id,
@@ -180,7 +182,19 @@ export const ElementOptionChoice = ({
       </div>
       <div className="flex items-center gap-2">
         {isHidden && <HiddenOptionBadge />}
-        {isTextLocked && <PublishedLockNotice kind="optionText" />}
+        {isTextLocked && (
+          <PublishedLockNotice
+            kind="optionText"
+            onUnlock={() =>
+              unlockOptionText({
+                elementId: element.id,
+                list: "choices",
+                optionId: choice.id,
+                language: "default",
+              })
+            }
+          />
+        )}
         {/* An option added since launch has no lock; keep its row in line with the locked ones. */}
         {lock.isActive && !isTextLocked && <span aria-hidden="true" className="size-6 shrink-0" />}
         <CopyIdButton id={choice.id} label={t("workspace.surveys.edit.copy_option_id")} />

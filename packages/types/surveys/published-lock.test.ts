@@ -545,6 +545,7 @@ describe("getPublishedLockViolations: unlocked option texts (ADR 0069)", () => {
         kind: "option_text_reused",
         optionId: "b",
         languageCode: "default",
+        text: "Pear",
         path: ["blocks", 0, "elements", 0, "choices", 1, "label", "default"],
       },
     ]);

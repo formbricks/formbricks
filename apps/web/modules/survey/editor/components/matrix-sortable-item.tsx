@@ -16,6 +16,7 @@ import {
   OptionHideButton,
   type TSetOptionHidden,
 } from "@/modules/survey/editor/components/option-hide-button";
+import { useOptionTextUnlocks } from "@/modules/survey/editor/components/option-text-unlocks-context";
 import {
   LOCK_TOOLTIP_DELAY_MS,
   PublishedLockNotice,
@@ -48,6 +49,7 @@ export const MatrixSortableItem = ({
   type,
   index,
   localSurvey,
+  element,
   elementIdx,
   updateMatrixLabel,
   onDelete,
@@ -60,6 +62,7 @@ export const MatrixSortableItem = ({
   onSetOptionHidden,
 }: MatrixSortableItemProps): JSX.Element => {
   const { t } = useTranslation();
+  const { unlockOptionText } = useOptionTextUnlocks();
 
   const { attributes, listeners, setNodeRef, transform, transition } = useSortable({
     id: choice.id,
@@ -100,7 +103,20 @@ export const MatrixSortableItem = ({
           />
         </div>
         {isHidden && <HiddenOptionBadge className="ml-2" />}
-        {isTextLocked && <PublishedLockNotice kind="optionText" className="ml-2" />}
+        {isTextLocked && (
+          <PublishedLockNotice
+            kind="optionText"
+            className="ml-2"
+            onUnlock={() =>
+              unlockOptionText({
+                elementId: element.id,
+                list: listKey,
+                optionId: choice.id,
+                language: "default",
+              })
+            }
+          />
+        )}
         {lock.isActive && !isTextLocked && <span aria-hidden="true" className="ml-2 size-6 shrink-0" />}
         {onSetOptionHidden && (
           <OptionHideButton

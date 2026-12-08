@@ -1291,3 +1291,60 @@ test.describe("Publishing a survey with errors", () => {
     });
   });
 });
+
+test.describe("Renaming an option on a live survey (ADR 0069)", () => {
+  // A live survey with responses shows the caution alert in the menu bar (and an instance without file
+  // storage a second alert), which at the default width wrap Save out of reach.
+  test.use({ viewport: { width: 1920, height: 1080 } });
+
+  test("an editor unlocks an option's text, renames it, and earlier answers still count on it", async ({
+    page,
+    users,
+  }) => {
+    const user = await users.create();
+    await user.login();
+    const workspaceId = user.workspaceId!;
+    const headline = "Which fruit do you like?";
+    const survey = await seedPublishedSurvey({
+      workspaceId,
+      userId: user.id,
+      elements: [
+        {
+          id: "fruit",
+          type: "multipleChoiceSingle",
+          headline: { default: headline },
+          required: true,
+          shuffleOption: "none",
+          choices: [
+            { id: "apple", label: { default: "Apple" } },
+            { id: "banana", label: { default: "Banana" } },
+          ],
+        },
+      ] as never,
+    });
+    await seedResponse({ surveyId: survey.id, data: { fruit: "Apple" } });
+
+    await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/edit`);
+    await page.getByText(headline).first().click();
+    const firstOption = page.locator("#choice-0");
+    await expect(firstOption).toBeDisabled();
+
+    await page.getByTestId("published-lock-optionText").first().click();
+    await expect(page.getByText("Unlock this text?")).toBeVisible();
+    await page.getByRole("button", { name: "Unlock", exact: true }).click();
+
+    await expect(firstOption).toBeEnabled();
+    await firstOption.clear();
+    await firstOption.pressSequentially("Green apple");
+    // The option input hands its text to the editor after a short debounce; the preview shows it then.
+    await expect(page.locator("#survey-preview").getByText("Green apple", { exact: true })).toBeVisible();
+    await page.locator("[data-save-button]").click();
+    await expect(page.getByText("Changes saved")).toBeVisible();
+
+    await page.goto(`/workspaces/${workspaceId}/surveys/${survey.id}/summary`);
+    const greenApple = page.getByText("Green apple", { exact: true });
+    await expect(greenApple).toBeVisible();
+    await expect(page.getByText("1 selection", { exact: true }).first()).toBeVisible();
+    await expect(page.getByText("100%")).toBeVisible();
+  });
+});

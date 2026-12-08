@@ -225,4 +225,27 @@ describe("describeLockRefusal", () => {
     // No internal IDs reach the author.
     expect(message).not.toContain("blocks");
   });
+
+  test("a reused text is named, and is the one place an earlier text shows in the editor (ADR 0069)", () => {
+    const options = (second: Record<string, unknown>) => [
+      {
+        ...element("a", "q1"),
+        headline: { default: "Fruit?" },
+        choices: [
+          { id: "apple", code: "1", label: { default: "Apple" }, earlierLabels: { default: ["Pear"] } },
+          second,
+        ],
+      },
+    ];
+    const stored = surveyOf(options({ id: "banana", code: "2", label: { default: "Banana" } }));
+    const next = surveyOf(options({ id: "banana", code: "2", label: { default: "Pear" } }));
+
+    const violations = getPublishedLockViolations(stored, next, {
+      unlockedOptionTexts: [{ elementId: "a", list: "choices", optionId: "banana", language: "default" }],
+    });
+
+    expect(describeLockRefusal(violations, next, t)).toBe(
+      `Fruit?: ${en.workspace.surveys.edit.lock_explanation_option_text_reused.replace("{text}", "Pear")}`
+    );
+  });
 });

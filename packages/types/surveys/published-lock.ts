@@ -47,6 +47,8 @@ export type TPublishedLockViolation = {
   optionId?: string;
   /** Only for the option text kinds: the language key (`default`, `de`, ...) whose text changed. */
   languageCode?: string;
+  /** Only for `option_text_reused`: the text another option of the question has or had. */
+  text?: string;
   message: string;
 };
 
@@ -268,6 +270,7 @@ const checkOptionTextReuse = (
         elementId,
         optionId: option.id,
         languageCode,
+        text,
         message: `"${text}" is ${how} ${languageName(languageCode)} text of ${list.noun} "${otherId}" in question "${elementId}", so ${list.noun} "${option.id}" cannot use it: answers given with it would match both.`,
       });
     }
