@@ -452,6 +452,25 @@ describe("translationsFromBook", () => {
     });
   });
 
+  test("finds its locators below blank rows in a named Translations sheet", () => {
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
+    XLSX.utils.book_append_sheet(
+      book,
+      XLSX.utils.aoa_to_sheet([
+        ["Locator", "English (en)"],
+        ...Array.from({ length: 21 }, () => ["", ""]),
+        ["survey > welcomeCard > headline", "Welcome"],
+      ]),
+      "Translations"
+    );
+    const bytes = new Uint8Array(
+      XLSX.write(book, { type: "array", bookType: "xlsx", bookSST: true, compression: true })
+    );
+
+    expect(refusalOf(bytes)).toBe("missing_default");
+  });
+
   test("refuses a named Translations sheet that lost its default marker but holds translation rows", () => {
     const book = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(book, XLSX.utils.aoa_to_sheet([["Question", "Answer"]]), "Sheet1");
