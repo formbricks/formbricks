@@ -256,12 +256,18 @@ describe("the error state", () => {
     expect(storageWrites.at(-1)).toEqual({ type: "storage.remove" });
   });
 
-  test("cleanup leaves saved data that holds no error state alone", async () => {
-    const harness = await startWith(makeSavedData());
+  test("cleanup before setup logs out a saved user and keeps the workspace: the next setup is anonymous", async () => {
+    const harness = await startWith(
+      makeSavedData({ user: makeUserState({ userId: "user-1", contactId: "contact-1" }, inMinutes(60)) })
+    );
 
-    await harness.run("cleanup");
-
+    expect(await harness.run("cleanup")).toMatchObject({ ok: true });
     expect(harness.messages("storage.remove")).toEqual([]);
+    expect(harness.lastSaved()).toMatchObject({ workspaceId: WORKSPACE_ID, user: makeUserState() });
+
+    expect(await harness.run("setup", SETUP)).toMatchObject({ ok: true });
+    expect(harness.requests(isUserRequest)).toEqual([]);
+    expect(harness.lastSaved()).toMatchObject({ user: makeUserState() });
   });
 });
 
